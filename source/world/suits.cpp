@@ -11,6 +11,7 @@
 #include <new>
 
 #include "core/log.h"
+#include "core/nearest.h"
 #include "ui/projection.h"
 #include "world/suit_tables.h"
 
@@ -623,17 +624,41 @@ void SuitActors::update(float dt, u32 nowMs, const CollisionWorld* collision) {
     nowMs_ = nowMs;
     for (Actor& a : actors_) {
         if (!a.active) continue;
+        a.walkerCulled = false;
         a.animTime += dt;
         if (a.needBuild) buildPath(a);
         evaluate(a, nowMs, collision);
     }
 }
 
+void SuitActors::selectStreetWalkers(const render::Renderer& renderer, float playerX, float playerY, bool stereo) {
+    const render::Quality& q = render::activeQuality();
+    if (!branch_ || q.new3ds) return;
+
+    // Leave four of the twelve head slots for the battle. Only ordinary path
+    // walkers compete; battle poses are Frozen and scripted actors are External.
+    int nearest[kMaxHeads - net::kBattleSuits];
+    tt::nearestIndices(kMax, [&](int i) {
+        Actor& a = actors_[i];
+        if (!a.active || a.mode != Mode::Walk || !a.poseValid || !a.pose.visible || a.pose.alpha <= 0) return false;
+        a.walkerCulled = true;
+        if (stereo) return true; // shared list, let each eye cull individual meshes
+        const float h = heightOf(a);
+        return renderer.inView(FVec3_New(a.pose.x, a.pose.y, a.pose.z + h * 0.5f), h);
+    }, [&](int i) {
+        const SuitPose& p = actors_[i].pose;
+        const float dx = p.x - playerX, dy = p.y - playerY;
+        return dx * dx + dy * dy;
+    }, q.drawDistance * q.drawDistance, nearest);
+    for (int i : nearest)
+        if (i >= 0) actors_[i].walkerCulled = false;
+}
+
 void SuitActors::draw(render::Renderer& renderer) {
     if (!model_.loaded()) return;
     C3D_Mtx m;
     for (const Actor& a : actors_) {
-        if (!a.active || !a.poseValid || !a.pose.visible || a.pose.alpha <= 0.0f) continue;
+        if (!a.active || a.walkerCulled || !a.poseValid || !a.pose.visible || a.pose.alpha <= 0.0f) continue;
         const SuitAsset* info = a.type >= 0 ? findSuitAsset(kSuitTypes[a.type].code) : nullptr;
         if (info && loadBody(info->body - 'a' + (a.skelecog ? 3 : 0))) {
             Mtx_Identity(&m);
@@ -664,7 +689,7 @@ void SuitActors::draw(render::Renderer& renderer) {
 
 void SuitActors::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view) const {
     for (const Actor& a : actors_) {
-        if (!a.active || !a.poseValid || !a.pose.visible || a.pose.alpha < 0.5f) continue;
+        if (!a.active || a.walkerCulled || !a.poseValid || !a.pose.visible || a.pose.alpha < 0.5f) continue;
         // MovieUtil.createSuitDeathTrack hides the Cog (and its nametag) for its lose actor.
         if (a.pose.anim == 13) continue;
         float sx, sy, depth;
@@ -679,7 +704,7 @@ void SuitActors::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const 
 int SuitActors::shadowPositions(float* xyzs, int maxOut) const {
     int n = 0;
     for (const Actor& a : actors_) {
-        if (!a.active || !a.poseValid || !a.pose.visible || n >= maxOut) continue;
+        if (!a.active || a.walkerCulled || !a.poseValid || !a.pose.visible || n >= maxOut) continue;
         xyzs[4 * n] = a.pose.x;
         xyzs[4 * n + 1] = a.pose.y;
         xyzs[4 * n + 2] = a.pose.groundZ;
@@ -730,6 +755,7 @@ bool SuitActors::setExternal(u32 doId, const char* code, int levelDist, float x,
     actor->pose.x = x, actor->pose.y = y, actor->pose.z = actor->pose.groundZ = z, actor->pose.h = h;
     actor->externalScale = std::clamp(externalScale, 0.1f, 3.0f); // cogdo source scale
     actor->pose.alpha = 1.0f;
+    actor->walkerCulled = false;
     actor->pose.visible = visible;
     actor->pose.anim = walking ? kSuitWalk : kSuitNeutral;
     actor->legType = walking ? kLegWalk : kLegOff;
@@ -758,6 +784,7 @@ void SuitActors::overridePose(u32 doId, float x, float y, float z, float h, bool
         a.pose.x = x, a.pose.y = y, a.pose.z = a.pose.groundZ = z, a.pose.h = h;
         a.pose.visible = !hidden;
         a.pose.alpha = 1.0f;
+        a.walkerCulled = false;
         a.poseValid = true;
         a.mode = Mode::Frozen; // the battle owns it now; a later setPathState resumes the walk
         a.flash = flash;

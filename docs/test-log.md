@@ -2199,3 +2199,12 @@ is at boot on empty models, the other follows the frame fence before either
 eye. Only `tt` has separate cloud files in the shipped RomFS. Initial sky,
 map and laff reads moved to setup, not eliminated. Cold startup, gameplay
 frame times and memory peaks still need measurement. No new Azahar run.
+
+### Old street walker cap, fd1443b plus actor selection
+
+Locked devkitARM syntax-only review of main and suits returned 0 with
+warnings as errors. Checked that selection follows battle overrides,
+precedes shadows and runs once for both eyes. Only path walkers compete
+for the eight slots. Contact and network state do not read the draw flag.
+Dense street turns, labels, shadows, battle visibility, frame time and
+memory on both profiles remain unverified at 2.4G free disk.

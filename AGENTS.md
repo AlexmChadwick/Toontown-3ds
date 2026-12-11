@@ -497,6 +497,10 @@ Lessons recorded for agents:
   body until exit, so Cogs went headless after 12 types in one session. Re-point the least
   recently used slot through the asset batch (it frees the old data at the fence) and draw
   nothing from that slot until then.
+- Old 3DS selects up to eight nearby street path walkers before body, shadow and label
+  submission. Mono uses the view cone; stereo shares one distance list. Battle overrides
+  and scripted actors bypass the walker limit. Never use the draw list for collision,
+  battle contact, network interest or simulation.
 - **Check battle props against their source node types.** `explosion.bam` is a 10-frame
   SequenceNode (one batch per frame, `Renderer::setOnlyBatch`), squirt hits use the splat actor
   (`splash-from-splat`), not `splash.bam`, and props that upstream recolours with `setColor` must

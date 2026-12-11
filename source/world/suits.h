@@ -45,6 +45,8 @@ public:
     void handleEvent(const net::Event& ev, const net::Client& client, u32 nowMs);
     // collision: ground for the door legs (DistributedSuit enables its floor ray there).
     void update(float dt, u32 nowMs, const CollisionWorld* collision);
+    // After battle overrides and beginWorld, before shadows. Leaves simulation untouched.
+    void selectStreetWalkers(const render::Renderer& renderer, float playerX, float playerY, bool stereo);
     void draw(render::Renderer& renderer);
     void addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view) const;
     // x y z scale per visible cog standing on the ground; returns the count written.
@@ -108,6 +110,7 @@ private:
         // Current pose.
         SuitPose pose{};
         bool poseValid = false;
+        bool walkerCulled = false; // rendering only, including shadow and label
         u8 legType = kLegOff;
         float flash = 0.0f; // battle hit tint, set by overridePose for one frame
         float externalScale = 1; // cogdo: per-maze suit scale; ordinary actors retain 1
