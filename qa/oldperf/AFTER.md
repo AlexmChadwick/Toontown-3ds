@@ -40,13 +40,23 @@ are unchanged. Asset checks do not validate how low meshes look up close.
 
 ## Host regressions
 
-At `72f111c` the [host replay](host-regressions.txt) returned OK for 34
-synthetic fidelity scorer fixtures and three ground-split tests. The SD
-manifest regenerated the checked-in Cog table exactly. The 24 body meshes
+At `72f111c` the [SD manifest check](host-regressions.txt) regenerated
+the checked-in Cog table exactly. The 24 body meshes
 have nonempty batches for clothing and hand tint or skeleton ties. Normal
-clips have head attachments, including defeat clips. Neither the fixtures
-nor the asset checks exercise rendering. The far-color tests still need
-Panda, NumPy and Pillow in one environment.
+clips have head attachments, including defeat clips.
+
+At `71a2fa9` a temporary Panda3D 1.10.15 wheel unblocked the
+[pipeline replay](pipeline-checks.txt). All 66 fixtures returned OK:
+29 far-color, three ground-split and 34 synthetic fidelity scorer tests.
+They check geometry, texture handling and scoring logic, not rendered frames.
+
+At `f331894` five [host timing and selection checks](timing-fixtures.txt)
+exited 0. The profiler reported the injected 125 ms hitch under loads.
+With `shots off`, the parser produced the same inputs, step times, labels
+and completion tick as with capture enabled, including all four TTC views
+and the Cog attack series. This checks the script, not the frame cost of
+playing a battle. The host fixture now uses the same touch type and key
+bits as the pad tables and includes the front end's tutorial skip setter.
 
 ## Still to measure
 

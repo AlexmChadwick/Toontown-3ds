@@ -1,4 +1,4 @@
-72f111c2c6f0d39221fd02b93f2a1307485fb60d
+f331894e4b2a1c702ab99bdcc80a6e9bc2218038
 
 # Old 3DS performance evidence, 2026-12-11
 
@@ -8,7 +8,7 @@ timings or visual gate results are included. Do not use this as sign-off.
 - Branch: `perf/old-3ds`
 - Baseline: `21cabb52bd467bcd82822ddc494fa45b569c37b4`
 - Product: `c723ca162e2495a0bbea5207bfd9dff9f3ac5a91`
-- Evidence tip before this pack: `72f111c2c6f0d39221fd02b93f2a1307485fb60d`
+- Evidence tip before this pack: `f331894e4b2a1c702ab99bdcc80a6e9bc2218038`
   (same runtime, build inputs and RomFS as product).
 - Pack commit: `git log -1 --format=%H -- qa/oldperf/QA-PACK.md` on this branch.
 
@@ -38,8 +38,14 @@ measurement. The archived runs used a different TTC bake from the static
 sample. They cannot establish a speedup. See [baseline](BASELINE.md),
 [after and outstanding checks](AFTER.md), [product host checks](host-checks.txt),
 [host regressions](host-regressions.txt) and [archive replay](replay-checks.txt).
-Each log starts with the checkout
-used for that check. The replay identifies the older emulator SHA separately.
+Each log starts with the checkout used for that check. The replay identifies
+the older emulator SHA separately.
+
+The [66 Python fixtures](pipeline-checks.txt) and
+[five focused C++ checks](timing-fixtures.txt) cover mesh and scoring
+logic, hitch reporting, capture controls, asset replacement and selection.
+The script produced identical inputs and step times with screenshots
+disabled. These checks did not render a frame or time a live fight.
 
 ## Open before hardware testing
 
