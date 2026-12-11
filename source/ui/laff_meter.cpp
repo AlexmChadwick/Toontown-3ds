@@ -28,7 +28,6 @@ constexpr float kPulseChange = 0.333f; // ToontownIntervals.PULSE_GUI_CHANGE
 constexpr float kPulseSeconds = 0.2f;  // PULSE_GUI_DURATION, each half
 
 render::Model gAtlas;
-bool gTried = false;
 
 } // namespace
 
@@ -37,10 +36,6 @@ bool gTried = false;
 // laff and max numbers sit in the eyes (hpLabel / maxLabel).
 bool drawLaffMeter(const LaffFace& v, float x0, float y0, float size, const C2D_Text* hpText,
                    const C2D_Text* maxText, float z) {
-    if (!gTried) {
-        gTried = true;
-        if (!gAtlas.load("romfs:/baked/laff_meter.ttm")) TT_LOG("hud: no laff_meter.ttm");
-    }
     C3D_Tex* tex = gAtlas.loaded() ? gAtlas.texture(0) : nullptr;
     if (!tex) return false;
     auto part = [&](int index, const C2D_ImageTint* tint) {
@@ -123,6 +118,7 @@ float LaffPulse::update(int hp) {
 }
 
 bool LaffDisplay::init() {
+    if (!gAtlas.loaded() && !gAtlas.load("romfs:/baked/laff_meter.ttm")) TT_LOG("hud: no laff_meter.ttm");
     buf_ = C2D_TextBufNew(16);
     return buf_ != nullptr;
 }

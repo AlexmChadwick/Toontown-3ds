@@ -330,6 +330,9 @@ Key decisions:
    - Every target is cleared every frame (`C3D_RenderTargetClear` / `C2D_TargetClear`).
    - Call `C2D_Prepare()` before 2D drawing after any custom shader use.
    - Use one `C3D_FrameBegin`/`C3D_FrameEnd` pair per frame.
+   - Load the initial TTC sky and minimap with the place and the shared laff atlas
+     during UI setup. `Sky::setZone` replaces GPU data: call it only at boot or
+     after `C3D_FrameBegin(C3D_FRAME_SYNCDRAW)` before drawing either eye.
    - **Sky.** Toon hoods draw their `Hood.skyFile` dome first (`world/sky.*`,
      `Renderer::drawSky`, RomFS `baked/sky/` from `tools/pipeline/bake_sky.py`): TT_sky with its
      two cloud groups turning at h / -0.8 h, BR_sky for The Brrrgh and Donald's Dock, MM_sky,

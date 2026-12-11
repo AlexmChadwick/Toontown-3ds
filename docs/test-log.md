@@ -2190,3 +2190,12 @@ by TTM/TTA headers. Checked the five movie lookup tables against the
 remaining loads. Locked devkitARM `-fsyntax-only -Wall -Wextra -Werror`
 on both battle sources returned 0. No frame or memory measurements on
 device; low disk still prevents builds and emulator verification.
+
+### TTC first-frame review, 394dcee plus startup changes
+
+Locked devkitARM syntax-only check of main, sky and laff_meter returned
+0 with warnings as errors. Checked the two `sky.setZone` calls: the first
+is at boot on empty models, the other follows the frame fence before either
+eye. Only `tt` has separate cloud files in the shipped RomFS. Initial sky,
+map and laff reads moved to setup, not eliminated. Cold startup, gameplay
+frame times and memory peaks still need measurement. No new Azahar run.

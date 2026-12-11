@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "core/gpu_sync.h"
 #include "world/place.h"
 
 namespace tt::world {
@@ -47,7 +46,6 @@ void Sky::setZone(u32 zoneId, bool indoors) {
             if (s.hood == zoneId) want = &s;
     }
     if (want ? dome_.loaded() && !strcmp(name_, want->name) : !dome_.loaded()) return;
-    ::tt::gpu::frameSync();
     shutdown();
     if (!want) return;
     snprintf(name_, sizeof(name_), "%s", want->name);
@@ -56,13 +54,10 @@ void Sky::setZone(u32 zoneId, bool indoors) {
     char path[64];
     snprintf(path, sizeof(path), "romfs:/baked/sky/%s.ttm", name_);
     dome_.load(path);
-    snprintf(path, sizeof(path), "romfs:/baked/sky/%s_cloud1.ttm", name_);
-    FILE* f = fopen(path, "rb");
-    if (f) {
-        fclose(f);
-        cloud1_.load(path);
-        snprintf(path, sizeof(path), "romfs:/baked/sky/%s_cloud2.ttm", name_);
-        cloud2_.load(path);
+    // bake_sky.py emits separate cloud groups only for TT_sky.
+    if (!strcmp(name_, "tt")) {
+        cloud1_.load("romfs:/baked/sky/tt_cloud1.ttm");
+        cloud2_.load("romfs:/baked/sky/tt_cloud2.ttm");
     }
 }
 

@@ -1,6 +1,6 @@
 // LaffMeter drawing (toontown/toon/LaffMeter.py) shared by the top-screen HUD and the bottom
-// screen's Toon tab: one copy of romfs:/baked/laff_meter.ttm (bake_laff_meter.py), loaded on
-// first use on the main thread.
+// screen's Toon tab: one copy of romfs:/baked/laff_meter.ttm (bake_laff_meter.py), loaded by
+// LaffDisplay::init during UI setup.
 #pragma once
 
 #include <3ds.h>

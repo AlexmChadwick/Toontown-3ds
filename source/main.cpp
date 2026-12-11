@@ -391,6 +391,10 @@ int main() {
     // The zone we're in (starts in the Toontown Central playground).
     static tt::world::Place place;
     place.load(kStartZone);
+    // These synchronous reads otherwise land on the first playable frame.
+    static tt::world::Sky sky;
+    sky.setZone(kStartZone, false);
+    ui.setMapZone(kStartZone);
 
     tt::boot::stage("Dressing up the toons", 0.6f);
     // Toon parts/clothing shared by every toon (SD set, RomFS boot set fallback).
@@ -541,7 +545,6 @@ int main() {
     gsBoards.init();
     static tt::world::Butterflies butterflies;
     static tt::world::DGFlower dgFlower;
-    static tt::world::Sky sky; // the hood's sky dome (Hood.skyFile)
     static tt::world::Water water; // swimming in Donald's Dock / Acorn Acres (world/water.*)
     trolley.setZone(kStartZone);
     waterfall.setZone(kStartZone);

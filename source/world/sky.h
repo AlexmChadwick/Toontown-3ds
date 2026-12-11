@@ -13,7 +13,8 @@ namespace tt::world {
 
 class Sky {
 public:
-    // New place: loads the hood's sky, or a Cog HQ place's own sky box (none indoors).
+    // Only at boot or after FrameBegin(SYNCDRAW), before drawing either eye:
+    // replaces the previous sky immediately. No sky indoors.
     void setZone(u32 zoneId, bool indoors);
     void update(float dt) { cloudH_ += dt * 0.25f; }
     // Fixed-camera autotest steps: clouds at their start heading, so Old/New grabs match.
