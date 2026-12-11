@@ -38,6 +38,16 @@ scripted actors, contact or networking. Stereo shares the list between
 eyes. The existing nearest-eight remote Toon cap and local Toon detail
 are unchanged. Asset checks do not validate how low meshes look up close.
 
+## Host regressions
+
+At `72f111c` the [host replay](host-regressions.txt) returned OK for 34
+synthetic fidelity scorer fixtures and three ground-split tests. The SD
+manifest regenerated the checked-in Cog table exactly. The 24 body meshes
+have nonempty batches for clothing and hand tint or skeleton ties. Normal
+clips have head attachments, including defeat clips. Neither the fixtures
+nor the asset checks exercise rendering. The far-color tests still need
+Panda, NumPy and Pillow in one environment.
+
 ## Still to measure
 
 1. Rebuild and inspect both packages. Check the actual CIA exheader and

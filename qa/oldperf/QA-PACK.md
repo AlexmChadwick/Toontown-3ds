@@ -1,4 +1,4 @@
-1fffa5a92126fdf5b1d9226db04906d2dfcb8735
+72f111c2c6f0d39221fd02b93f2a1307485fb60d
 
 # Old 3DS performance evidence, 2026-12-11
 
@@ -8,7 +8,7 @@ timings or visual gate results are included. Do not use this as sign-off.
 - Branch: `perf/old-3ds`
 - Baseline: `21cabb52bd467bcd82822ddc494fa45b569c37b4`
 - Product: `c723ca162e2495a0bbea5207bfd9dff9f3ac5a91`
-- Evidence tip before this pack: `1fffa5a92126fdf5b1d9226db04906d2dfcb8735`
+- Evidence tip before this pack: `72f111c2c6f0d39221fd02b93f2a1307485fb60d`
   (same runtime, build inputs and RomFS as product).
 - Pack commit: `git log -1 --format=%H -- qa/oldperf/QA-PACK.md` on this branch.
 
@@ -36,8 +36,9 @@ depends on its loader.
 The first four rows are static counts. The ceiling is not an allocation
 measurement. The archived runs used a different TTC bake from the static
 sample. They cannot establish a speedup. See [baseline](BASELINE.md),
-[after and outstanding checks](AFTER.md), [product host checks](host-checks.txt)
-and [archive replay](replay-checks.txt). Each log starts with the checkout
+[after and outstanding checks](AFTER.md), [product host checks](host-checks.txt),
+[host regressions](host-regressions.txt) and [archive replay](replay-checks.txt).
+Each log starts with the checkout
 used for that check. The replay identifies the older emulator SHA separately.
 
 ## Open before hardware testing
