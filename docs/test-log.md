@@ -2240,3 +2240,17 @@ and place override checks, nearest-eight selection and SD asset counts.
 The scratch profile test initially needed `<initializer_list>`; the saved
 fixture and the focused checks exited 0. No new fps, heap, linear or VRAM
 measurements. `qa/oldperf/AFTER.md` lists the static deltas and open checks.
+
+### 2026-12-11 TTC log analysis at 9864e78 plus ttc_stats.py
+
+Replayed the six archived Azahar r7 logs from build `198a68e2` through
+`tools/perf_test/ttc_stats.py`. Across three runs per profile, 150 fixed
+pose samples each: Old 21.4 to 30.0 fps, New 22.3 to 30.0 fps. Both
+peaked at 9248 KiB sampled heap used and bottomed at 4194 KiB VRAM free.
+Minimum linear free was 10664 KiB Old and 10103 KiB New. Each run had
+one TTC hitch over 100 ms. Checked rejection of missing SHA, joined logs,
+missing end marker, missing view, unpaired stats and malformed hitch.
+An in-memory 100.00 ms substitution did not count as over 100 ms.
+`old_assets.py` output matched `qa/oldperf/host-checks.txt` byte for byte.
+These are historical and static checks only. Disk below 4 GB prevented
+new builds and emulator measurements.

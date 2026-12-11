@@ -45,6 +45,11 @@ are unchanged. Asset checks do not validate how low meshes look up close.
 2. Rerun host regressions and the Old/New visual gate. Compare the same
    SD content and poses. Inspect close Cog faces, joint attachments,
    disguises, defeat clips, crowd turns, shadows and labels in both eyes.
+   Save each `log.txt` with the full tested commit as line 1, then run
+   `python3 -I -B tools/perf_test/ttc_stats.py <log.txt>` on each copy.
+   This includes entry hitches and every paired fps/memory sample in the
+   four fixed TTC poses. Compare only logs from matching bakes. Keep the
+   original logs for per-frame causes and review of the visual gate.
 3. On the same local setup run the front end through Toontorial and TTC.
    Measure cold launch and zone entry separately. With `shots off`, record
    all fps samples and hitches through a walk and a confirmed four-Cog
