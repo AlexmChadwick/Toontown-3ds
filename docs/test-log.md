@@ -2267,3 +2267,18 @@ and hand tint or tie slots, and regular clips for head attachments. The
 extended `old_assets.py` rejected 48 in-memory omissions (24 texture slot,
 12 hand tint and 12 attachment cases). The original counts did not change.
 No native build, Azahar, hardware, fps, heap, linear or VRAM measurement.
+
+### 2026-12-11 Old 3DS timing fixtures at 71a2fa9 plus host stub repairs
+
+On the clean tip, a temporary Panda3D 1.10.15 wheel for Python 3.13
+unblocked the far-color suite. All 66 Python fixtures returned OK. The
+host profiler identified a simulated 125.00 ms load hitch. The capture
+test initially failed to compile because its stub redefined the pad
+tables' host touch type and lacked the tutorial skip setter.
+
+After repairing the stubs, the sanitized host replay compared the real
+autotest parser with capture on and off through movement, the Cog attack
+series, SOS touch and back, and four TTC views. The two runners agreed on
+inputs, script labels, step time and completion. Disabling capture hid all
+pending shots. No gameplay, screenshot, Azahar, hardware, fps, heap, linear
+or VRAM result. The shared disk remained below the 4 GB build threshold.
