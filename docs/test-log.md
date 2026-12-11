@@ -2168,3 +2168,15 @@ no hardware run. Evidence: `/workspace/shots/3ds-visual/r59-qa/`.
   29.9 fps, heap used 2420K, linear free was 13631K and VRAM free was 4194K.
 - These isolated trials checked the near-view texture columns. The lane's
   `qa/QA-R7-PACK.md` records the full Old/New gate, sweeps and comparison crops.
+
+## 2026-12-11 Old 3DS performance baseline, 21cabb52
+
+Host only: `python3 -I -B tools/perf_test/old_assets.py` on the read-only
+3ds-visual SD data (TTC 3dec9118). Validated 18 TTC chunks and checked
+144 Cog clip pairs. Four regular C bodies plus four heads: 33 batches,
+1816 triangles full, 1396 low. See `qa/oldperf/BASELINE.md` for asset
+counts, provenance and limitations. Recounted three archived Old Azahar
+runs at 198a68e2: TTC 21.4 to 30.0 fps, sampled heap used up to 9248 KiB,
+linear free as low as 10664 KiB, VRAM free 4194 KiB, first near frames
+277.66 to 327.80 ms. No new emulator or hardware run (2.4G free on the
+shared volume). No current live battle or load-to-control measurements.
