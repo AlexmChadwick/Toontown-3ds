@@ -2254,3 +2254,16 @@ An in-memory 100.00 ms substitution did not count as over 100 ms.
 `old_assets.py` output matched `qa/oldperf/host-checks.txt` byte for byte.
 These are historical and static checks only. Disk below 4 GB prevented
 new builds and emulator measurements.
+
+### 2026-12-11 Old 3DS host regressions at f92d76a plus asset checks
+
+The three ground-split tests and 34 synthetic fidelity scorer tests returned
+OK. The far-color suite did not start: the installed Panda 1.10.15 is for
+Python 3.9, separate from the NumPy and Pillow environment. No game frames
+were scored. The SD manifest regenerated `suit_assets.h` byte for byte.
+All 32 heads had geometry and all 126 populated attack entries resolved for
+both profiles, including skeletons. Checked the 24 body models for clothing
+and hand tint or tie slots, and regular clips for head attachments. The
+extended `old_assets.py` rejected 48 in-memory omissions (24 texture slot,
+12 hand tint and 12 attachment cases). The original counts did not change.
+No native build, Azahar, hardware, fps, heap, linear or VRAM measurement.

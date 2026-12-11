@@ -23,6 +23,20 @@ def report(label, models):
     print(label, *map(sum, zip(*models)))
 
 
+def check_suit_slots(model, blob):
+    """SuitActors overrides department cloth and hand tint, or a skeleton's tie."""
+    header = tz.TTM_HEADER.unpack_from(blob)
+    batch = struct.Struct("<4xBxB13xI")  # render::Batch: tint, texSlot, numIndices
+    slots = set()
+    for i in range(header[4]):
+        tint, texture, indices = batch.unpack_from(blob, header[14] + i * batch.size)
+        if indices:
+            slots.add((tint, texture))
+    required = {(0, 4)} if "_skeleton_" in model.stem else {(0, 1), (0, 2), (0, 3), (4, 0)}
+    if not required.issubset(slots):
+        raise ValueError(f"{model}: missing (tint, texture) slots {sorted(required - slots)}")
+
+
 def clips(model, vertices):
     """Check that all morph tracks match this mesh. Keep timing and head attachment for comparison."""
     tracks = {}
@@ -34,6 +48,9 @@ def clips(model, vertices):
             if (magic != b"TTA1" or version != 1 or nv != vertices or stride != nv * 8
                     or not frames or fps <= 0 or start + frames * stride > size):
                 raise ValueError(f"invalid morph track: {path}")
+            # Two matching LODs can both be missing the joint used by drawReal.
+            if not (flags & 1) and "_skeleton_" not in model.stem:
+                raise ValueError(f"missing head attachment: {path}")
             if flags & 1:
                 src.seek(attach)
                 joints = src.read(48 * frames)
@@ -59,7 +76,9 @@ def suits(root):
             for suffix in ("", "_lose"):
                 for lod in ("full", "low"):
                     model = root / f"{stem}{suffix}_{lod}.ttm"
-                    stats = mesh(model.read_bytes())
+                    blob = model.read_bytes()
+                    stats = mesh(blob)
+                    check_suit_slots(model, blob)
                     tracks = clips(model, stats[1])
                     # Anim::load places every morph frame in linear memory.
                     # Use all baked actions as a ceiling, not a gameplay trace.
