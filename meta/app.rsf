@@ -44,8 +44,7 @@ AccessControlInfo:
   MemoryType                    : Application
   # Baseline: Old 3DS production memory layout (64 MB). Do NOT raise for correctness.
   SystemMode                    : 64MB
-  # New 3DS: keep default 124MB mode off for now; CPU speedup is requested at runtime
-  # via osSetSpeedupEnable() which is a no-op on Old 3DS.
+  # Both devices use the baseline clock and memory layout. APT selects render detail only.
   SystemModeExt                 : Legacy
   CpuSpeed                      : 268MHz
   EnableL2Cache                 : false

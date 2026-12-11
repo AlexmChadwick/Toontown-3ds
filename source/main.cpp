@@ -253,15 +253,18 @@ int main() {
            static_cast<unsigned>(heapRep.remainingAtBoot / 1024), heapRep.allocFailures);
 
     bool isNew3ds = false;
-    APT_CheckNew3DS(&isNew3ds);
+    if (R_FAILED(APT_CheckNew3DS(&isNew3ds))) {
+        isNew3ds = false;
+        TT_LOG("boot: could not identify device, using Old 3DS settings");
+    }
     // No osSetSpeedupEnable: it needs ptm:sysm, a system service the game does not need. Old 3DS
     // speed is the baseline either way.
     tt::render::setActiveQuality(isNew3ds);
     {
         const tt::render::Quality& q = tt::render::activeQuality();
-        TT_LOG("render: %s profile far %.0f draw %.0f lod %.0f/%.0f must %.0f fog %.0f-%.0f",
+        TT_LOG("render: %s profile far %.0f draw %.0f lod %.0f/%.0f must %.0f fog %.0f-%.0f cogs %s",
                q.new3ds ? "New 3DS" : "Old 3DS", double(q.farPlane), double(q.drawDistance), double(q.lodNear),
-               double(q.lodKeep), double(q.lodMust), double(q.fogStart), double(q.fogEnd));
+               double(q.lodKeep), double(q.lodMust), double(q.fogStart), double(q.fogEnd), q.cogLod());
     }
     TT_LOG("boot: %s, romfs %08lx", isNew3ds ? "New 3DS" : "Old 3DS", static_cast<unsigned long>(romfsRc));
 

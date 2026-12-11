@@ -94,9 +94,11 @@ void SuitActors::loadDepartments() {
     TT_LOG("suits: department pack %s", ok ? "loaded" : "missing or bad");
 }
 
-// File stem of body index b: "suitA" .. "suitC", then "suitA_skeleton" .. "suitC_skeleton".
-static void bodyStem(int b, char* out, size_t size) {
-    snprintf(out, size, "suit%c%s", static_cast<char>('A' + b % 3), b >= 3 ? "_skeleton" : "");
+// Keep models and all their morph tracks on the same vertex layout, even in
+// places that override the camera profile. Longest stem: suitC_skeleton_lose_full.
+static void bodyStem(int b, char (&out)[32], bool lose = false) {
+    snprintf(out, sizeof(out), "suit%c%s%s_%s", static_cast<char>('A' + b % 3),
+             b >= 3 ? "_skeleton" : "", lose ? "_lose" : "", render::baseQuality().cogLod());
 }
 
 bool SuitActors::loadBody(int b) {
@@ -104,13 +106,13 @@ bool SuitActors::loadBody(int b) {
     Body& body = bodies_[b];
     if (body.tried) return body.model.loaded();
     body.tried = true;
-    char stem[24], path[96];
-    bodyStem(b, stem, sizeof(stem));
-    snprintf(path, sizeof(path), "%s%s_full.ttm", kSuitDir, stem);
+    char stem[32], path[96];
+    bodyStem(b, stem);
+    snprintf(path, sizeof(path), "%s%s.ttm", kSuitDir, stem);
     if (!assetBatch_.load(body.model, path)) return false;
-    snprintf(path, sizeof(path), "%s%s_full_neutral.tta", kSuitDir, stem);
+    snprintf(path, sizeof(path), "%s%s_neutral.tta", kSuitDir, stem);
     assetBatch_.load(body.neutral, path);
-    snprintf(path, sizeof(path), "%s%s_full_walk.tta", kSuitDir, stem);
+    snprintf(path, sizeof(path), "%s%s_walk.tta", kSuitDir, stem);
     assetBatch_.load(body.walk, path);
     if (b >= 3) loadTies();
     return body.model.loaded();
@@ -202,9 +204,9 @@ const render::Anim* SuitActors::battleClip(int b, const char* name) {
     body.clipEvicting[slot] = body.clipName[slot][0] != 0;
     body.clipUsedMs[slot] = nowMs_;
     snprintf(body.clipName[slot], sizeof(body.clipName[slot]), "%s", name);
-    char stem[24], path[112];
-    bodyStem(b, stem, sizeof(stem));
-    snprintf(path, sizeof(path), "%s%s_full_%s.tta", kSuitDir, stem, name);
+    char stem[32], path[112];
+    bodyStem(b, stem);
+    snprintf(path, sizeof(path), "%s%s_%s.tta", kSuitDir, stem, name);
     assetBatch_.load(body.clips[slot], path);
     return nullptr;
 }
@@ -216,11 +218,11 @@ bool SuitActors::loadLose(int b) {
     // the moment the Cog died); overridePose requests it as soon as the Cog joins a fight.
     if (!body.loseTried) {
         body.loseTried = true;
-        char stem[24], path[112];
-        bodyStem(b, stem, sizeof(stem));
-        snprintf(path, sizeof(path), "%s%s_lose_full.ttm", kSuitDir, stem);
+        char stem[32], path[112];
+        bodyStem(b, stem, true);
+        snprintf(path, sizeof(path), "%s%s.ttm", kSuitDir, stem);
         assetBatch_.load(body.loseModel, path);
-        snprintf(path, sizeof(path), "%s%s_lose_full_lose.tta", kSuitDir, stem);
+        snprintf(path, sizeof(path), "%s%s_lose.tta", kSuitDir, stem);
         assetBatch_.load(body.loseClip, path);
     }
     const bool ready = body.loseModel.loaded() && body.loseClip.loaded();

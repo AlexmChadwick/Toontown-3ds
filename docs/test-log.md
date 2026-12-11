@@ -2208,3 +2208,13 @@ precedes shadows and runs once for both eyes. Only path walkers compete
 for the eight slots. Contact and network state do not read the draw flag.
 Dense street turns, labels, shadows, battle visibility, frame time and
 memory on both profiles remain unverified at 2.4G free disk.
+
+### Device profiles, 15484e2 plus Cog LOD
+
+Locked devkitARM syntax-only checks of main and suits, plus compile-time
+assertions for Old low, New full, distance order and Old fog bounds,
+returned 0. Rechecked the SD sample: 144 paired clips and all 12 model
+variants per profile, with matching head tracks. Across all six body types
+the neutral, walk and defeat frame buffers would occupy 2810032 bytes low
+vs 6591952 full, excluding attack clips and models. No timing, visual,
+memory high-water or packaged exheader result yet.

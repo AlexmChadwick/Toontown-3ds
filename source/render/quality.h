@@ -23,6 +23,9 @@ struct Quality {
     float fogStart;
     float fogEnd;
     bool new3ds;
+
+    // One resident mesh and matching morph tracks per Cog body, including defeat models.
+    constexpr const char* cogLod() const { return new3ds ? "full" : "low"; }
 };
 
 // The far plane sits past the fog so the sky is the fog colour, not a clip edge.
@@ -46,7 +49,7 @@ struct Quality {
 // submitted set counts the mesh on screen (150 draws and 15k triangles), so a
 // published far stays up while its near mesh is still loading. With no camera
 // the whole cell stays inside 15k triangles and 150 draws.
-inline Quality qualityFor(bool new3ds) {
+constexpr Quality qualityFor(bool new3ds) {
     if (new3ds) return {900.0f, 740.0f, 260.0f, 290.0f, 64.0f, 180.0f, 680.0f, true};
     return {520.0f, 440.0f, 160.0f, 185.0f, 48.0f, 110.0f, 400.0f, false};
 }

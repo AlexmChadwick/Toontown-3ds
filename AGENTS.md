@@ -501,6 +501,9 @@ Lessons recorded for agents:
   submission. Mono uses the view cone; stereo shares one distance list. Battle overrides
   and scripted actors bypass the walker limit. Never use the draw list for collision,
   battle contact, network interest or simulation.
+- `Quality::cogLod()` uses the baked low body set on Old and full on New, including
+  skeletons, disguises and defeat models. Install both sets. Keep the matching suffix
+  on every morph clip. Heads and the local Toon stay at their existing detail.
 - **Check battle props against their source node types.** `explosion.bam` is a 10-frame
   SequenceNode (one batch per frame, `Renderer::setOnlyBatch`), squirt hits use the splat actor
   (`splash-from-splat`), not `splash.bam`, and props that upstream recolours with `setColor` must
