@@ -50,6 +50,9 @@ def clips(model, vertices):
 
 def suits(root):
     pairs = 0
+    base = {"full": 0, "low": 0}
+    per_body = {"full": 0, "low": 0}
+    shared = {"full": [], "low": []}
     for body in "ABC":
         for variant in ("", "_skeleton"):
             stem = f"suit{body}{variant}"
@@ -58,6 +61,17 @@ def suits(root):
                     model = root / f"{stem}{suffix}_{lod}.ttm"
                     stats = mesh(model.read_bytes())
                     tracks = clips(model, stats[1])
+                    # Anim::load places every morph frame in linear memory.
+                    # Use all baked actions as a ceiling, not a gameplay trace.
+                    actions = []
+                    for name, (frames, _, _) in tracks.items():
+                        size = frames * stats[1] * 8
+                        if suffix or name in ("neutral", "walk"):
+                            base[lod] += size
+                        else:
+                            actions.append(size)
+                    per_body[lod] += sum(sorted(actions, reverse=True)[:10])
+                    shared[lod].extend(actions)
                     if lod == "full":
                         reference = tracks
                     elif tracks != reference:
@@ -71,6 +85,10 @@ def suits(root):
                                      for code in ("f", "bf", "cc", "sc")]
                             report("four_C_with_heads_" + lod, [stats] * 4 + heads)
     print("matched full/low clip pairs:", pairs)
+    print("LOD base_frames_B base_plus_10_per_body_B base_plus_8_shared_B")
+    for lod in base:
+        print(lod, base[lod], base[lod] + per_body[lod],
+              base[lod] + sum(sorted(shared[lod], reverse=True)[:8]))
 
 
 def main():

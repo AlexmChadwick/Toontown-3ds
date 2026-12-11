@@ -2218,3 +2218,16 @@ variants per profile, with matching head tracks. Across all six body types
 the neutral, walk and defeat frame buffers would occupy 2810032 bytes low
 vs 6591952 full, excluding attack clips and models. No timing, visual,
 memory high-water or packaged exheader result yet.
+
+### Shared battle clip pool, c31c338 plus cache changes
+
+Locked host `tools/perf_test/asset_batch.cpp` with the fake loader returned
+0 (160 destinations, four simultaneous, 41 pumps). Checked pending state
+before and after replacing a loaded animation, a head observed only after
+replacement while another job is pending, cancellation and a deliberate
+`bad.tta` failure. Locked ARM syntax check of suits and main returned 0.
+`old_assets.py` gives a conservative frame payload ceiling of 6008000 bytes
+for Old low bodies with eight shared actions vs 41702448 for full bodies
+with ten per body. Counts all baked actions as candidates, including ones
+the runtime may never request. Not a measured peak or a no-OOM guarantee.
+Actual repeated four-Cog battles and hardware timings remain outstanding.

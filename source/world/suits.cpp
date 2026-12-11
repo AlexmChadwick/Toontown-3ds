@@ -149,8 +149,7 @@ SuitActors::Head* SuitActors::head(const char* code) {
         if (!h.tried || strcmp(h.code, code)) continue;
         h.usedMs = nowMs_;
         if (h.evicting) {
-            // The batch frees the previous head at the frame fence, then loads this one.
-            if (h.model.loaded()) return nullptr;
+            if (assetBatch_.pending(&h.model)) return nullptr;
             h.evicting = false;
         }
         return h.model.loaded() ? &h : nullptr;
@@ -168,46 +167,41 @@ SuitActors::Head* SuitActors::head(const char* code) {
     if (!slot) return nullptr; // every head drawn within the last second
     char path[96];
     snprintf(path, sizeof(path), "%shead_%s.ttm", kSuitDir, code);
+    if (!assetBatch_.load(slot->model, path)) return nullptr;
     if (slot->tried) TT_LOG("suits: head cache full, %s replaces %s", code, slot->code);
     slot->evicting = slot->tried;
     slot->tried = true;
     slot->usedMs = nowMs_;
     snprintf(slot->code, sizeof(slot->code), "%s", code);
-    assetBatch_.load(slot->model, path);
     return nullptr;
 }
 
 const render::Anim* SuitActors::battleClip(int b, const char* name) {
     if (!name || !*name || b < 0 || b >= 6) return nullptr;
-    Body& body = bodies_[b];
-    for (int i = 0; i < Body::kClips; i++) {
-        if (!body.clipName[i][0] || strcmp(body.clipName[i], name)) continue;
-        body.clipUsedMs[i] = nowMs_;
-        if (body.clipEvicting[i]) {
-            if (body.clips[i].loaded()) return nullptr; // the previous clip, until the fence frees it
-            body.clipEvicting[i] = false;
+    BattleClip* slot = nullptr;
+    u32 oldest = 0;
+    for (BattleClip& clip : battleClips_) {
+        if (clip.body == b && !strcmp(clip.name, name)) {
+            clip.usedMs = nowMs_;
+            if (clip.replacing && assetBatch_.pending(&clip.anim)) return nullptr;
+            clip.replacing = false;
+            return clip.anim.loaded() ? &clip.anim : nullptr;
         }
-        return body.clips[i].loaded() ? &body.clips[i] : nullptr;
-    }
-    // A free slot, else the clip unplayed for the longest (at least 1 s): reactions and every
-    // Cog type's attacks add up to more than ten clips per body over a session.
-    int slot = -1;
-    for (int i = 0; i < Body::kClips; i++) {
-        if (!body.clipName[i][0]) {
-            slot = i;
-            break;
+        const u32 age = clip.body < 0 ? UINT32_MAX : nowMs_ - clip.usedMs;
+        if (age >= 1000 && age > oldest) {
+            slot = &clip;
+            oldest = age;
         }
-        if (nowMs_ - body.clipUsedMs[i] >= 1000 && (slot < 0 || body.clipUsedMs[i] < body.clipUsedMs[slot])) slot = i;
     }
-    if (slot < 0) return nullptr;
-    if (body.clipName[slot][0]) TT_LOG("suits: body %d clips full, %s replaces %s", b, name, body.clipName[slot]);
-    body.clipEvicting[slot] = body.clipName[slot][0] != 0;
-    body.clipUsedMs[slot] = nowMs_;
-    snprintf(body.clipName[slot], sizeof(body.clipName[slot]), "%s", name);
+    if (!slot) return nullptr; // all played in the last second
     char stem[32], path[112];
     bodyStem(b, stem);
     snprintf(path, sizeof(path), "%s%s_%s.tta", kSuitDir, stem, name);
-    assetBatch_.load(body.clips[slot], path);
+    if (!assetBatch_.load(slot->anim, path)) return nullptr;
+    slot->replacing = slot->body >= 0;
+    slot->body = b;
+    slot->usedMs = nowMs_;
+    snprintf(slot->name, sizeof(slot->name), "%s", name);
     return nullptr;
 }
 
@@ -381,15 +375,15 @@ void SuitActors::shutdown() {
     graphBranch_ = 0;
     ::tt::gpu::frameSync();
     model_.unload();
+    for (BattleClip& clip : battleClips_) {
+        clip.anim.unload();
+        clip.body = -1;
+        clip.replacing = false;
+    }
     for (Body& b : bodies_) {
         b.model.unload();
         b.neutral.unload();
         b.walk.unload();
-        for (int i = 0; i < Body::kClips; i++) {
-            b.clips[i].unload();
-            b.clipName[i][0] = 0;
-            b.clipEvicting[i] = false;
-        }
         b.loseModel.unload();
         b.loseClip.unload();
         b.loseTried = b.loseBad = false;

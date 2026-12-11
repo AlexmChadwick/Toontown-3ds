@@ -135,12 +135,6 @@ private:
         bool tried = false;
         render::Model model;
         render::Anim neutral, walk;
-        // Battle clips (react, attacks, lose), loaded the first time a fight needs them.
-        static constexpr int kClips = 10;
-        char clipName[kClips][24] = {};
-        render::Anim clips[kClips];
-        u32 clipUsedMs[kClips] = {};    // last frame a Cog played the clip
-        bool clipEvicting[kClips] = {}; // re-pointed: held back until the old clip is freed
         // Suit.getLoseActor: a defeated Cog swaps to its lose-mod model with its own 'lose'
         // animation (the head is instanced onto its joint_head); loaded the first time.
         bool loseTried = false, loseBad = false;
@@ -149,6 +143,16 @@ private:
     };
     bool loadLose(int body);
     bool loadRental();
+    // One attack/reaction set plus one previous set across all body layouts.
+    static constexpr int kBattleClips = 2 * net::kBattleSuits;
+    struct BattleClip {
+        int body = -1;
+        char name[24] = {};
+        u32 usedMs = 0;
+        bool replacing = false;
+        render::Anim anim;
+    };
+    BattleClip battleClips_[kBattleClips];
     const render::Anim* battleClip(int body, const char* name);
     struct Head {
         char code[4] = {};
@@ -163,8 +167,8 @@ private:
     Head* head(const char* code);
     void loadDepartments();
     void drawReal(render::Renderer& renderer, const Actor& a, const C3D_Mtx& world);
-    // 6 bodies * (model + neutral + walk + 10 clips + lose model + lose clip) + 12 heads = 102.
-    BasicAssetBatch<104> assetBatch_;
+    // Per body: model, neutral, walk, defeat model and defeat clip.
+    BasicAssetBatch<6 * 5 + kMaxHeads + kBattleClips> assetBatch_;
     Body bodies_[6];
     C3D_Tex tieTex_[4] = {}; // skeleton_ties.ttx: a skelecog's tie per department (c l m s)
     bool tiesLoaded_ = false;

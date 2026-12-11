@@ -504,6 +504,14 @@ Lessons recorded for agents:
 - `Quality::cogLod()` uses the baked low body set on Old and full on New, including
   skeletons, disguises and defeat models. Install both sets. Keep the matching suffix
   on every morph clip. Heads and the local Toon stay at their existing detail.
+- Attack and reaction clips share eight LRU slots across all six Cog bodies, keyed
+  by body and clip name. Neutral, walk and defeat clips stay with the body. On
+  replacement, check the batch destination rather than waiting for a draw to see
+  an unloaded model: a head or clip can be offscreen for the whole replacement.
+- Attack and reaction clips share eight LRU slots across all six Cog bodies, keyed
+  by body and clip name. Neutral, walk and defeat clips stay with the body. On
+  replacement, check the batch destination rather than waiting for a draw to see
+  an unloaded model: a head or clip can be offscreen for the whole replacement.
 - **Check battle props against their source node types.** `explosion.bam` is a 10-frame
   SequenceNode (one batch per frame, `Renderer::setOnlyBatch`), squirt hits use the splat actor
   (`splash-from-splat`), not `splash.bam`, and props that upstream recolours with `setColor` must
