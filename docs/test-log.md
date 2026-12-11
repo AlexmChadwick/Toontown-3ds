@@ -2180,3 +2180,13 @@ runs at 198a68e2: TTC 21.4 to 30.0 fps, sampled heap used up to 9248 KiB,
 linear free as low as 10664 KiB, VRAM free 4194 KiB, first near frames
 277.66 to 327.80 ms. No new emulator or hardware run (2.4G free on the
 shared volume). No current live battle or load-to-control measurements.
+
+### Battle startup audit, 117b319 plus prop changes
+
+On the same SD sample, the two init paths now reference 40 prop model/clip
+files instead of 50, 496768 instead of 557440 file bytes. The ten removed
+loads account for 56222 bytes of vertex, index, texture and morph payload
+by TTM/TTA headers. Checked the five movie lookup tables against the
+remaining loads. Locked devkitARM `-fsyntax-only -Wall -Wextra -Werror`
+on both battle sources returned 0. No frame or memory measurements on
+device; low disk still prevents builds and emulator verification.

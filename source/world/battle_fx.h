@@ -195,13 +195,6 @@ private:
     render::Model flowerModel_;
     render::Model watergunModel_;
     render::Model bottleModel_;
-    render::Model megaphoneModel_;
-    render::Model buttonModel_;
-    render::Model featherModel_;
-    render::Anim featherAnim_;
-    render::Model lipstickModel_;
-    render::Model phoneModel_;
-    render::Model receiverModel_;
     render::Model explosionModel_; // phase_3.5 explosion: the Cog-death burst
     ToonLookup toonLookup_ = nullptr;
     void* toonLookupUser_ = nullptr;

@@ -71,13 +71,8 @@ bool BattleMovies::init() {
     megaphoneModel_.load("sdmc:/3ds/toontown3ds/data/props/megaphone.ttm");
     lipstickModel_.load("sdmc:/3ds/toontown3ds/data/props/lipstick.ttm");
     caneModel_.load("sdmc:/3ds/toontown3ds/data/props/cane.ttm");
-    hatModel_.load("sdmc:/3ds/toontown3ds/data/props/hat.ttm");
     cubesModel_.load("sdmc:/3ds/toontown3ds/data/props/cubes_full.ttm");
     ladderModel_.load("sdmc:/3ds/toontown3ds/data/props/ladder.ttm");
-
-    // Load SOS props
-    phoneModel_.load("sdmc:/3ds/toontown3ds/data/props/phone.ttm");
-    receiverModel_.load("sdmc:/3ds/toontown3ds/data/props/receiver.ttm");
 
     modelsLoaded_ = true;
     reset();
@@ -120,12 +115,8 @@ void BattleMovies::shutdown() {
     megaphoneModel_.unload();
     lipstickModel_.unload();
     caneModel_.unload();
-    hatModel_.unload();
     cubesModel_.unload();
     ladderModel_.unload();
-
-    phoneModel_.unload();
-    receiverModel_.unload();
 
     modelsLoaded_ = false;
 }

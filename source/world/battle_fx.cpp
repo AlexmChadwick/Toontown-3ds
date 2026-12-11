@@ -330,12 +330,6 @@ bool BattleFx::init() {
         {"sdmc:/3ds/toontown3ds/data/props/squirting-flower.ttm", &flowerModel_},
         {"sdmc:/3ds/toontown3ds/data/props/water-gun.ttm", &watergunModel_},
         {"sdmc:/3ds/toontown3ds/data/props/bottle.ttm", &bottleModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/megaphone.ttm", &megaphoneModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/button.ttm", &buttonModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/feather_full.ttm", &featherModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/lipstick.ttm", &lipstickModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/phone.ttm", &phoneModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/receiver.ttm", &receiverModel_},
         {"sdmc:/3ds/toontown3ds/data/props/explosion.ttm", &explosionModel_},
     };
 
@@ -346,7 +340,6 @@ bool BattleFx::init() {
     }
 
     splatAnim_.load("sdmc:/3ds/toontown3ds/data/props/splat_full_action.tta");
-    featherAnim_.load("sdmc:/3ds/toontown3ds/data/props/feather_full_action.tta");
 
     movies_.init();
     // [cog attacks]
@@ -370,13 +363,6 @@ void BattleFx::shutdown() {
     flowerModel_.unload();
     watergunModel_.unload();
     bottleModel_.unload();
-    megaphoneModel_.unload();
-    buttonModel_.unload();
-    featherModel_.unload();
-    featherAnim_.unload();
-    lipstickModel_.unload();
-    phoneModel_.unload();
-    receiverModel_.unload();
     explosionModel_.unload();
 
     for (int i = 0; i < kMaxJntSlots; ++i) jntSlots_[i].track.unload();
@@ -401,6 +387,7 @@ void BattleFx::reset() {
 }
 
 render::Model* BattleFx::getPropModel(int track, int level) {
+    // BattleMovies owns every level of Heal, Trap, Lure, Sound and Drop.
     if (render::Model* m = movies_.getPropModel(track, level)) {
         return m;
     }
@@ -413,13 +400,6 @@ render::Model* BattleFx::getPropModel(int track, int level) {
         if (level == 2) return &watergunModel_;
         if (level >= 3) return &bottleModel_;
         return &watergunModel_;
-    } else if (track == 3) { // Sound
-        return &megaphoneModel_;
-    } else if (track == 6) { // Drop
-        return &buttonModel_;
-    } else if (track == 0) { // Heal
-        if (level >= 2) return &lipstickModel_;
-        return &featherModel_;
     }
     return &tartModel_;
 }

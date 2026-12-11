@@ -118,12 +118,9 @@ private:
     render::Model megaphoneModel_;
     render::Model lipstickModel_;
     render::Model caneModel_;
-    render::Model hatModel_;
     render::Model cubesModel_;
     render::Model ladderModel_;
 
-    render::Model phoneModel_;
-    render::Model receiverModel_;
     render::Model dropShadowModel_;
 
     static constexpr int kMaxTraps = net::kBattleSuits;
