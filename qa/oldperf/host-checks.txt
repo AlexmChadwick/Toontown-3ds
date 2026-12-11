@@ -1,0 +1,49 @@
+c723ca162e2495a0bbea5207bfd9dff9f3ac5a91
+2026-12-11 America/New_York. Focused check transcript (selected output).
+Product SHA above. quality.cpp is the accompanying test fixture.
+Compiler jobs ran individually under flock /workspace/.native-build.lock, nice -n 15.
+
+devkitARM arm-none-eabi-g++ -fsyntax-only -O2 -Wall -Wextra -Werror -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -Isource -I$DEVKITPRO/libctru/include -D__3DS__ -std=gnu++17 -fno-rtti -fno-exceptions source/main.cpp source/world/battle_fx.cpp source/world/battle_movies.cpp source/world/sky.cpp source/world/suits.cpp source/ui/laff_meter.cpp
+exit 0, no diagnostics. No ELF, CIA or 3DSX built.
+
+g++ -std=c++17 -O0 -Wall -Wextra -Werror -Itools/perf_test/stubs -Isource tools/perf_test/asset_batch.cpp tools/nettest/log_host.cpp -o .oldperf-batch-check
+./.oldperf-batch-check
+[17:41:30.220] assets: batch failed bad.tta
+AssetBatch 160 destinations: direct main-thread loads 160 -> 0, peak staging 4, admissions/publications spread over 41 frames
+exit 0. bad.tta is the intentional fake loader failure.
+
+g++ -std=c++17 -O0 -Wall -Wextra -Werror -Isource tools/perf_test/quality.cpp -o .oldperf-quality-check
+./.oldperf-quality-check
+Old: low draw 440 lod 160 fog 110..400; override restored
+New: full draw 740 lod 260 fog 180..680; override restored
+Old: low draw 440 lod 160 fog 110..400; override restored
+nearest eight: stable ties, inactive slot and strict cutoff checked
+exit 0
+
+python3 -I -B tools/perf_test/old_assets.py /workspace/tt-agents/3ds-visual/Toontown-3ds/sdmc-out/3ds/toontown3ds/data
+2000.tz sha256: 3dec91182254bd6ac7b883c605fee03f22e1d41f5c56a73ac6a888210c431b7e
+TZ version, chunks, bytes: 3 18 10256128
+workload batches vertices triangles geom_B tex_B etc_B
+TTC_near 171 59757 19919 1075626 8624704 7216064
+TTC_far 91 35592 11864 640656 2850304 1452544
+toon_500 14 581 611 12962 122592 25888
+toon_250 14 336 261 6942 122592 25888
+suitA_full 7 428 427 9410 17664 10880
+suitA_low 7 347 322 7484 17664 10880
+suitA_skeleton_full 7 1409 1336 30560 30528 11520
+suitA_skeleton_low 7 476 394 9980 30528 11520
+suitB_full 7 415 409 9094 17664 10880
+suitB_low 7 341 321 7382 17664 10880
+suitB_skeleton_full 8 1746 1494 36900 33280 16960
+suitB_skeleton_low 8 578 396 11624 33280 16960
+suitC_full 7 440 428 9608 17664 10880
+four_C_with_heads_full 33 1850 1816 40496 201664 174528
+suitC_low 7 350 323 7538 17664 10880
+four_C_with_heads_low 33 1490 1396 32216 201664 174528
+suitC_skeleton_full 8 1514 1492 33176 30528 16960
+suitC_skeleton_low 8 464 397 9806 30528 16960
+matched full/low clip pairs: 144
+LOD base_frames_B base_plus_10_per_body_B base_plus_8_shared_B
+full 6591952 41702448 16430552
+low 2810032 17886576 6008000
+exit 0

@@ -2231,3 +2231,12 @@ for Old low bodies with eight shared actions vs 41702448 for full bodies
 with ten per body. Counts all baked actions as candidates, including ones
 the runtime may never request. Not a measured peak or a no-OOM guarantee.
 Actual repeated four-Cog battles and hardware timings remain outstanding.
+
+### 2026-12-11 focused checks at c723ca1
+
+`qa/oldperf/host-checks.txt` records devkitARM syntax-only review of all
+six changed translation units, host batch assertions, Old/New/Old profile
+and place override checks, nearest-eight selection and SD asset counts.
+The scratch profile test initially needed `<initializer_list>`; the saved
+fixture and the focused checks exited 0. No new fps, heap, linear or VRAM
+measurements. `qa/oldperf/AFTER.md` lists the static deltas and open checks.
