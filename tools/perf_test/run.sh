@@ -11,7 +11,7 @@ rg -q "test hitch.*hitch total 125" "$OUT/profile.log"
 rg -q 'compact.*peak ui 3.00' "$OUT/profile.log"
 test "$(grep -c 'prof: .compact.' "$OUT/profile.log")" = 1
 test "$(grep -c 'prof: .verbose.' "$OUT/profile.log")" = 14
-for NAME in prefill hot_paths text nearest quality hood; do
+for NAME in prefill sfx_prefix hot_paths text nearest quality hood; do
     clang++ "${FLAGS[@]}" tools/perf_test/$NAME.cpp -o "$OUT/$NAME"
     "$OUT/$NAME"
 done

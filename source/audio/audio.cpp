@@ -1,6 +1,7 @@
 #include "core/gpu_sync.h"
 #include "audio/audio.h"
 #include "audio/prefill.h"
+#include "audio/tsnd.h"
 
 #include "core/crash.h"
 
@@ -15,55 +16,8 @@ namespace tt::audio {
 
 namespace {
 
-// ---- .tsnd format (mirror of tools/pipeline/audio_tsnd.py, keep in sync) ----
-constexpr char kTsndMagic[4] = {'T', 'S', 'N', 'D'};
-constexpr uint16_t kTsndVersion = 1;
-constexpr uint8_t kEncPcm16 = 1;
-constexpr uint8_t kEncAdpcm = 2;
-constexpr uint32_t kFlagLoop = 1;
-constexpr uint32_t kBlockHeaderBytes = 32;
-constexpr uint32_t kAdpcmSamplesPerFrame = 14;
-constexpr uint32_t kAdpcmBytesPerFrame = 8;
-
-struct TsndHeader {
-    char magic[4];
-    uint16_t version;
-    uint8_t encoding;
-    uint8_t channels;
-    uint32_t sampleRate;
-    uint32_t numSamples;
-    uint32_t loopStart;
-    uint32_t loopEnd;
-    uint32_t flags;
-    uint32_t blockSamples;
-    uint32_t blockBytes;
-    uint32_t blockStride;
-    uint32_t numBlocks;
-    uint32_t numFrames;
-    uint32_t dataOffset;
-    uint32_t dataSize;
-    uint8_t reserved[8];
-};
-static_assert(sizeof(TsndHeader) == 64, "TSND header layout");
-
-struct AdpcmCtx {
-    uint16_t ps;
-    int16_t hist0;
-    int16_t hist1;
-    uint16_t pad;
-};
-static_assert(sizeof(AdpcmCtx) == 8, "TSND ctx layout");
-
-struct TsndChannel {
-    int16_t coefs[16];
-    AdpcmCtx loopCtx;
-    uint8_t reserved[8];
-};
-static_assert(sizeof(TsndChannel) == 48, "TSND channel layout");
-
-// Reads and validates header + channel table. Leaves the file position undefined.
-bool readHeader(FILE* f, const char* path, TsndHeader& h, TsndChannel ch[2]) {
-    if (fread(&h, sizeof(h), 1, f) != 1 || memcmp(h.magic, kTsndMagic, 4) != 0) {
+bool validHeader(const char* path, const TsndHeader& h) {
+    if (memcmp(h.magic, kTsndMagic, 4) != 0) {
         TT_LOG("audio: %s: not a .tsnd file", path);
         return false;
     }
@@ -86,6 +40,11 @@ bool readHeader(FILE* f, const char* path, TsndHeader& h, TsndChannel ch[2]) {
         TT_LOG("audio: %s: bad tsnd header", path);
         return false;
     }
+    return true;
+}
+
+bool readHeader(FILE* f, const char* path, TsndHeader& h, TsndChannel ch[2]) {
+    if (fread(&h, sizeof(h), 1, f) != 1 || !validHeader(path, h)) return false;
     if (fread(ch, sizeof(TsndChannel), h.channels, f) != h.channels) {
         TT_LOG("audio: %s: truncated", path);
         return false;
@@ -576,9 +535,14 @@ SfxId loadSfx(const char* path) {
         return kInvalidSfx;
     }
     setvbuf(f, nullptr, _IONBF, 0);
-    TsndHeader h;
-    TsndChannel ch[2];
-    if (!readHeader(f, path, h, ch)) {
+    SfxPrefix prefix;
+    const TsndHeader& h = prefix.header;
+    if (!readSfxPrefix(f, prefix)) {
+        TT_LOG("audio: %s: truncated SFX prefix", path);
+        fclose(f);
+        return kInvalidSfx;
+    }
+    if (!validHeader(path, h)) {
         fclose(f);
         return kInvalidSfx;
     }
@@ -598,10 +562,7 @@ SfxId loadSfx(const char* path) {
         fclose(f);
         return kInvalidSfx;
     }
-    AdpcmCtx ctx{};
-    bool ok = fseek(f, long(h.dataOffset), SEEK_SET) == 0 && fread(&ctx, sizeof(ctx), 1, f) == 1 &&
-              fseek(f, long(h.dataOffset + kBlockHeaderBytes), SEEK_SET) == 0 &&
-              fread(data, bytes, 1, f) == 1;
+    const bool ok = fread(data, bytes, 1, f) == 1;
     fclose(f);
     if (!ok) {
         TT_LOG("audio: %s: truncated", path);
@@ -616,8 +577,8 @@ SfxId loadSfx(const char* path) {
     s.numSamples = h.numSamples;
     s.sampleRate = h.sampleRate;
     s.encoding = h.encoding;
-    memcpy(s.coefs, ch[0].coefs, sizeof(s.coefs));
-    s.ctx = ctx;
+    memcpy(s.coefs, prefix.channel.coefs, sizeof(s.coefs));
+    s.ctx = prefix.ctx;
     gLinearUsed += bytes;
     return id;
 }
