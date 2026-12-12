@@ -1,7 +1,7 @@
 #include "core/gpu_sync.h"
 #include "audio/audio.h"
 #include "audio/prefill.h"
-#include "audio/tsnd.h"
+#include "audio/sfx_stage.h"
 
 #include "core/crash.h"
 
@@ -341,6 +341,7 @@ struct Voice {
 };
 
 Sfx gSfx[kMaxSfx];
+SfxStage gStage;
 Voice gVoices[kNumSfxVoices];
 uint32_t gVoiceSeq = 0;
 
@@ -438,6 +439,7 @@ void shutdown() {
         gMusic.thread = nullptr;
     }
     for (int v = 0; v < kNumSfxVoices; ++v) stopVoiceIndex(v);
+    cancelPreparedSfx();
     for (SfxId i = 0; i < kMaxSfx; ++i) freeSfx(i);
     gNdspUp = false;
     ndspExit();
@@ -517,6 +519,46 @@ void setMusicVolume(float v) {
     if (gOk && gMusic.file) applyMusicGain();
 }
 
+void prepareSfx(const char* path) {
+    if (gOk) gStage.queue(path);
+}
+
+void cancelPreparedSfx() {
+    if (auto* data = gStage.release()) {
+        mem::LinearGuard guard;
+        linearFree(data);
+        gLinearUsed -= gStage.prefix.header.blockBytes;
+    }
+}
+
+static void advancePreparedSfx() {
+    if (!gStage.path[0] || gStage.ready()) return;
+    const bool ok = gStage.advance([](const TsndHeader& h) -> uint8_t* {
+        constexpr size_t budget = 2 * 1024 * 1024;
+        if (!validHeader(gStage.path, h) || h.channels != 1 || h.numBlocks != 1 ||
+            !h.blockBytes || h.blockBytes > 256 * 1024 || gLinearUsed + h.blockBytes > budget)
+            return nullptr;
+        mem::LinearGuard guard;
+        // Leave room for foreground loads. Prefetch is optional on tight maps.
+        if (linearSpaceFree() < h.blockBytes + 1024 * 1024) return nullptr;
+        auto* data = static_cast<uint8_t*>(linearAlloc(h.blockBytes));
+        if (data) gLinearUsed += h.blockBytes;
+        return data;
+    });
+    if (!ok) cancelPreparedSfx();
+    else if (gStage.ready()) DSP_FlushDataCache(gStage.data, gStage.offset);
+}
+
+static void publishSfx(Sfx& s, const SfxPrefix& prefix, void* data) {
+    s.data = data;
+    s.bytes = prefix.header.blockBytes;
+    s.numSamples = prefix.header.numSamples;
+    s.sampleRate = prefix.header.sampleRate;
+    s.encoding = prefix.header.encoding;
+    memcpy(s.coefs, prefix.channel.coefs, sizeof(s.coefs));
+    s.ctx = prefix.ctx;
+}
+
 SfxId loadSfx(const char* path) {
     if (!gOk) return kInvalidSfx;
     SfxId id = kInvalidSfx;
@@ -525,6 +567,19 @@ SfxId loadSfx(const char* path) {
             id = i;
             break;
         }
+    if (gStage.path[0] && !strcmp(gStage.path, path)) {
+        if (id != kInvalidSfx && gStage.data && !gStage.ready()) {
+            // A slow card or skipped frames used up the lead-in. Finish only
+            // the remaining bytes now, rather than reopening a partial file.
+            if (gStage.readChunk(UINT32_MAX)) DSP_FlushDataCache(gStage.data, gStage.offset);
+        }
+        if (id != kInvalidSfx && gStage.ready()) {
+            auto* payload = gStage.release();
+            publishSfx(gSfx[id], gStage.prefix, payload);
+            return id;
+        }
+        cancelPreparedSfx();
+    }
     if (id == kInvalidSfx) {
         TT_LOG("audio: sfx table full (%d)", kMaxSfx);
         return kInvalidSfx;
@@ -557,6 +612,12 @@ SfxId loadSfx(const char* path) {
         mem::LinearGuard g; // the asset loader thread allocates linear memory too
         data = linearAlloc(bytes);
     }
+    if (!data && gStage.data) {
+        // A foreground cue always takes precedence over a future one.
+        cancelPreparedSfx();
+        mem::LinearGuard guard;
+        data = linearAlloc(bytes);
+    }
     if (!data) {
         TT_LOG("audio: %s: out of linear memory (%lu B)", path, (unsigned long)bytes);
         fclose(f);
@@ -571,14 +632,7 @@ SfxId loadSfx(const char* path) {
         return kInvalidSfx;
     }
     DSP_FlushDataCache(data, bytes);
-    Sfx& s = gSfx[id];
-    s.data = data;
-    s.bytes = bytes;
-    s.numSamples = h.numSamples;
-    s.sampleRate = h.sampleRate;
-    s.encoding = h.encoding;
-    memcpy(s.coefs, prefix.channel.coefs, sizeof(s.coefs));
-    s.ctx = prefix.ctx;
+    publishSfx(gSfx[id], prefix, data);
     gLinearUsed += bytes;
     return id;
 }
@@ -676,6 +730,7 @@ void setMasterVolume(float v) {
 
 void update() {
     if (!gOk) return;
+    advancePreparedSfx();
     Music& m = gMusic;
     // Once per session, distinguish a request from DSP-confirmed playback.
     static bool heardMusic = false, heardSfx = false;

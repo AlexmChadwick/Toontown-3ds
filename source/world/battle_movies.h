@@ -56,6 +56,7 @@ public:
     bool init();
     void shutdown();
     void reset();
+    static const char* soundCue(int level);
 
     // Trap queries and controls
     void placeTrap(uint32_t suitId, int level, uint32_t nowMs, const Battle& battle);

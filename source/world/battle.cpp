@@ -789,6 +789,12 @@ void Battle::buildMovie(const net::Client& client, const net::BattleMovie& m) {
         else if (r.track == kTrackSquirt) { attackDur = 3300; hitAt = t + 2700; }
         else if (r.track == kTrackDrop)   { attackDur = 4500; hitAt = t + 3800; }
 
+#ifdef __3DS__
+        // The first gag starts 300 ms into the movie. Use the idle lead-in
+        // for Sound without changing the scheduled attack or its playback.
+        if (k == 0 && r.track == kTrackSound && battleFx_)
+            battleFx_->prepareCue(BattleMovies::soundCue(r.level));
+#endif
         addFx(t, kFxAttack, who, target, attackDur, r.track, r.level);
         bool any = false;
         if (r.track == kTrackHeal) {

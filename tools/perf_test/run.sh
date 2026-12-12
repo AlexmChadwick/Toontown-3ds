@@ -11,6 +11,8 @@ rg -q "test hitch.*hitch total 125" "$OUT/profile.log"
 rg -q 'compact.*peak ui 3.00' "$OUT/profile.log"
 test "$(grep -c 'prof: .compact.' "$OUT/profile.log")" = 1
 test "$(grep -c 'prof: .verbose.' "$OUT/profile.log")" = 14
+clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/sfx_stage.cpp -o "$OUT/sfx_stage"
+"$OUT/sfx_stage" romfs/baked/audio/*.tsnd
 for NAME in prefill sfx_prefix hot_paths text nearest quality hood; do
     clang++ "${FLAGS[@]}" tools/perf_test/$NAME.cpp -o "$OUT/$NAME"
     "$OUT/$NAME"

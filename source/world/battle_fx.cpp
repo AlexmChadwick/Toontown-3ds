@@ -377,6 +377,7 @@ void BattleFx::shutdown() {
 }
 
 void BattleFx::reset() {
+    audio::cancelPreparedSfx();
     movies_.reset();
     // [cog attacks]
     cogAttacks_.reset();
@@ -424,6 +425,18 @@ JntTrack* BattleFx::getJnt(const char* path) {
     }
     jntSlots_[best].lastUsed = nowMs_;
     return &jntSlots_[best].track;
+}
+
+void BattleFx::prepareCue(const char* name) {
+    bool free = false;
+    for (const auto& slot : sfxSlots_) {
+        if (slot.id == audio::kInvalidSfx) free = true;
+        else if (!strcmp(slot.name, name)) return;
+    }
+    if (!free) return; // Never evict a playing voice for speculative work.
+    char path[80];
+    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", name);
+    audio::prepareSfx(path);
 }
 
 void BattleFx::playCue(const char* name, float volume) {
@@ -578,6 +591,7 @@ void BattleFx::onDie(uint32_t cogId, uint32_t startMs) {
             kapows_[i].durMs = 600;
             kapows_[i].playedAudio = false;
             kapows_[i].playedSpin = false;
+            prepareCue("Cog_Death");
             break;
         }
     }
@@ -670,6 +684,7 @@ void BattleFx::update(float dt, uint32_t nowMs, const Battle* battle, const Toon
             if (nowMs + 4600 >= kapows_[i].startMs && !kapows_[i].playedSpin) {
                 kapows_[i].playedSpin = true;
                 playCue("Cog_Death", 0.8f);
+                prepareCue("ENC_cogfall_apart");
             }
             if (nowMs + 400 >= kapows_[i].startMs && !kapows_[i].playedAudio) {
                 kapows_[i].playedAudio = true;
