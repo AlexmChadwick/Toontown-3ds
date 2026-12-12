@@ -636,8 +636,7 @@ bool admitFrame(uint32_t& draws, uint32_t& tris, uint32_t addD, uint32_t addT) {
     return true;
 }
 
-// When the submitted set is over the cap, near meshes stay and far meshes are skipped first.
-void recountZone(Zone::Impl& z) {
+static void recountMemory(Zone::Impl& z) {
     z.geom = z.tex = 0;
     for (uint32_t i = 0; i < z.h.chunks; ++i) {
         if (z.resident[i]) {
@@ -650,6 +649,11 @@ void recountZone(Zone::Impl& z) {
             z.tex += z.chunks[i].tex;
         }
     }
+}
+
+// Admission only needs resident bytes. Count visible meshes once after all
+// publications, parked restores and headroom evictions for this update.
+static void recountFrame(Zone::Impl& z) {
     z.tris = z.draws = 0;
     if (!z.haveCamera) {
         uint32_t nearDraws = 0, nearTris = 0, farDraws = 0, farTris = 0;
@@ -1223,7 +1227,6 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
 #endif
         synced=true;
     };
-    auto recompute=[&]() { recountZone(z); };
     z.inflightGeom=0;
     z.inflightTex=0;
 #ifdef __3DS__
@@ -1342,7 +1345,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     for (uint32_t j=0;j<z.numOrder;++j) if (z.choice[z.order[j]]==0) restoreHigh(z.order[j]);
     for (uint32_t j=0;j<z.numWarm;++j)
         if (z.warm[z.warmOrder[j]] && z.warmLod[z.warmOrder[j]]==0) restoreHigh(z.warmOrder[j]);
-    recompute();
+    recountMemory(z);
     // A mesh draw() can submit this frame. makeRoom and the headroom loop must
     // not drop it to free bytes for a read whose replacement is not published yet.
     const float shownDist=tt::render::activeQuality().drawDistance;
@@ -1433,7 +1436,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             else z.parked[i]=false;
 #endif
             if (rank==1) z.choice[i]=1; // the near mesh no longer fits; the far mesh may load
-            recompute();
+            recountMemory(z);
         }
         return true;
     };
@@ -1469,7 +1472,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             if (!z.keepHigh[i]) z.models[i].unload();
 #endif
             z.resident[i]=true; z.lod[i]=lod;
-            recompute();
+            recountMemory(z);
             return 1;
         }
         const bool keep=z.keepHigh[i] && z.resident[i];
@@ -1520,7 +1523,6 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
 #endif
         return 1;
     };
-    recompute();
     makeRoom(0,0,0,0,-1,false); // hidden chunks leave; a mesh in view stays
     // The card's far reads take loader slots first, so the card is not stuck
     // behind a 500 KB near mesh. The cell and anything inside lodMust then read
@@ -1604,7 +1606,6 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         }
     }
     makeRoom(0,0,0,0,-1,true); // LRU only once the retain budget is actually full
-    recompute();
     if (z.preload) {
         bool pending=false;
         for (uint32_t j=0;j<z.numWarm;++j) {
@@ -1637,15 +1638,16 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         z.models[i].unload(); z.parkedModels[i].unload();
         z.resident[i]=false; z.parked[i]=false; z.keepHigh[i]=false;
         z.warm[i]=false;
-        recompute();
         return true;
     };
+    bool evicted=false;
     while (linearSpaceFree()<kLinearHeadroom) {
-        if (evictOne(false)) continue;
-        if (evictOne(true)) continue;
-        break;
+        if (!evictOne(false) && !evictOne(true)) break;
+        evicted=true;
     }
+    if (evicted) recountMemory(z);
 #endif
+    recountFrame(z);
     return true;
 }
 bool Zone::loading() const {
@@ -1782,7 +1784,7 @@ int Zone::completeLoads() {
         j.used=false;
         ++n;
     }
-    if (n) recountZone(z);
+    if (n) { recountMemory(z); recountFrame(z); }
     return n;
 #endif
 }
