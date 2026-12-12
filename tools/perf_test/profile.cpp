@@ -32,6 +32,12 @@ int main() {
     lap(kLoads);
     frameBegin();
     logWindow("test hitch");
+    ticks += 8043356;
+    lap(kLoads);
+    ticks += 9383915;
+    lap(kWait);
+    frameBegin();
+    logWindow("second wait");
     for (int i = 0; i < 360; ++i) {
         ticks += 804336;
         lap(kBottomUi);

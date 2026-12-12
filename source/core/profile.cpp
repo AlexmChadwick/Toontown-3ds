@@ -51,7 +51,7 @@ int append(char* buf, size_t cap, int n, const char* fmt, const char* a, double 
 
 struct State {
     bool hitchPending = false;
-    float hitchTotal = 0, hitchBusy = 0, hitchLargest = 0;
+    float hitchTotal = 0, hitchBusy = 0, hitchLargest = 0, hitchWait = 0;
     Section hitchSection = kOther;
     uint64_t frameStart = 0;
     uint64_t lastLap = 0;
@@ -103,8 +103,12 @@ void frameBegin() {
             s.hitchPending = true;
             s.hitchTotal = ticksToMs(total);
             s.hitchBusy = ticksToMs(total - s.frameAcc[kWait]);
+            s.hitchWait = ticksToMs(s.frameAcc[kWait]);
             s.hitchLargest = 0;
+            s.hitchSection = kOther;
             for (int index = 0; index < kCount; ++index) {
+                // A normal FrameBegin can hide a second sync earlier in this frame.
+                if (index == kWait) continue;
                 const float value = ticksToMs(s.frameAcc[index]);
                 if (value > s.hitchLargest) {
                     s.hitchLargest = value;
@@ -169,8 +173,8 @@ int windowFrames() {
 void logWindow(const char* label, bool detailed) {
     State& s = gS;
     if (s.hitchPending) {
-        log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f", label, double(s.hitchTotal),
-                   double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest));
+        log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f wait %.2f", label, double(s.hitchTotal),
+                   double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest), double(s.hitchWait));
         s.hitchPending = false;
     }
     if (s.windows == 0 || s.windows - s.loggedWindows < static_cast<uint32_t>(kLogPeriodSec))
