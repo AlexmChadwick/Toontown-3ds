@@ -2815,3 +2815,18 @@ checks free space inside its own allocation guard. Old, New and fallback
 profile checks passed with ASan and UBSan. No emulator or hardware frame
 time or heap samples measured by this static check. Exercise camera turns
 and street arrivals with active background loads on a real system.
+
+### 2026-12-12 TTC Toon HQ black door regression
+
+Host only, e447876 plus the ray check. Run
+`python3 -I -B tools/perf_test/ttc_doors.py /path/to/zones/2000.tz`.
+The older TZ v2 (SHA-256 prefix b7d24cf395d9) failed both near rays.
+At z=7, door 0 (x=24.8) had solid black at y=24.658 ahead of the
+textured door at 24.702. Door 1 (x=37.5, opposite direction) had
+black at y=37.499 ahead of 37.457. Both came from g10 batch 8, layer 1.
+The two far rays already hit textured geometry first. The fresh bake
+(2bfbd65b5b99) passed all four. The first opaque hits were textured
+in g11, y=24.702 and 24.587 for near and far door 0, and y=37.457
+and 37.470 for door 1. These rays test geometry order at the two
+entrances. Texture contents, animated doors, frame rates, memory and
+actual device output still need a separate check.
