@@ -44,3 +44,35 @@ if restore_test_sd; then exit 1; fi
 [[ -f "$AZ_SAVE/log.txt" ]]
 unset -f cp
 restore_test_sd
+
+# Mock Launch Services to check startup ordering without touching the real app.
+printf '%s\n' '[Audio]' 'volume=0' 'volume\default=false' > "$CFG"
+swiftc() {
+    [[ "$2" == -o && "$3" == "$LOCK/hide_azahar" ]] || return 1
+    printf '%s\n' '#!/bin/bash' '[[ "$1" == 4242 ]]' > "$3"
+    chmod +x "$3"
+}
+open() {
+    [[ -x "$LOCK/hide_azahar" ]] || return 1
+    [[ "$#" == 6 && "$1 $2 $3 $4 $5" == "-g -j -n /Applications/Azahar.app --args" && "$6" == "$LOCK/Test title.app" ]] || return 1
+    touch "$LOCK/opened"
+}
+pgrep() { [[ -f "$LOCK/opened" ]] && echo 4242; }
+azahar_owned() { [[ "$AZ_PID" == 4242 ]]; }
+caffeinate() { :; }
+LOCK=$(cd "$LOCK" && pwd)
+start_azahar "$LOCK/Test title.app"
+[[ -f "$LOCK/opened" ]]
+rm "$LOCK/opened"
+swiftc() { return 1; }
+if start_azahar "$LOCK/Test title.app"; then exit 1; fi
+[[ ! -e "$LOCK/opened" ]]
+
+swiftc() { printf '%s\n' '[Audio]' 'volume=1' 'volume\default=false' > "$CFG"; }
+if start_azahar "$LOCK/Test title.app" 2>/dev/null; then exit 1; fi
+[[ ! -e "$LOCK/opened" ]]
+printf '%s\n' '[Audio]' 'volume=0' 'volume\default=false' > "$CFG"
+swiftc() { :; }
+pgrep() { echo 1234; }
+if start_azahar "$LOCK/Test title.app"; then exit 1; fi
+[[ ! -e "$LOCK/opened" ]]

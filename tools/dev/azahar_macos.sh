@@ -55,15 +55,23 @@ verify_azahar_mute() {
     ' "$CFG" || { echo "Cannot verify muted Azahar audio. Skipping launch." >&2; return 1; }
 }
 
+prepare_azahar_helper() {
+    # Finish compiling before open so Qt cannot get ahead of the helper.
+    swiftc "$(dirname "${BASH_SOURCE[0]}")/hide_azahar.swift" -o "${LOCK:?}/hide_azahar"
+}
+
 hide_azahar() {
     # Qt can show its main window again during startup despite open -j.
     # Use the verified PID directly. Do not activate the app or target other windows.
     azahar_owned || return 1
-    swift "$(dirname "${BASH_SOURCE[0]}")/hide_azahar.swift" "$AZ_PID"
+    "$LOCK/hide_azahar" "$AZ_PID"
 }
 
 start_azahar() {
     local attempts=0
+    verify_azahar_mute || return 1
+    prepare_azahar_helper || return 1
+    if pgrep -x azahar >/dev/null; then return 1; fi
     verify_azahar_mute || return 1
     AZ_TITLE="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
     open -g -j -n /Applications/Azahar.app --args "$AZ_TITLE" || return 1
