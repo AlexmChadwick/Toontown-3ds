@@ -35,6 +35,14 @@ constexpr uint16_t kEjectBadVersion = 125;      // CLIENT_DISCONNECT_BAD_VERSION
 constexpr uint16_t kEjectHeartbeat = 345;       // CLIENT_DISCONNECT_NO_HEARTBEAT
 constexpr uint32_t kTimeSyncWaitMs = 3000;
 
+constexpr bool isStreetCell(uint32_t zone) {
+    return zone < 10000 && zone % 1000 >= 100 && zone % 1000 < 500;
+}
+
+constexpr uint32_t placeBranch(uint32_t zone) {
+    return isStreetCell(zone) ? zone - zone % 100 : zone;
+}
+
 // ---- compile-time layout checks ------------------------------------------
 // Every field parsed or built by hand below is pinned to the signature dcgen
 // extracted from the .dc files; a .dc change that moves a type fails the build.
@@ -782,8 +790,8 @@ void Client::handleMessage(DatagramReader& r) {
         if (t && r.ok()) {
             t->parentId = parent;
             t->zoneId = zone;
-            // Still visible if it moved to another zone of our interest (street visgroups).
-            bool inInterest = zone == cfg_.zoneId;
+            // Match sendPlaceInterest, including the branch even when omitted by the PVS.
+            bool inInterest = zone == cfg_.zoneId || zone == placeBranch(cfg_.zoneId);
             for (int i = 0; i < numVisZones_ && !inInterest; ++i) inInterest = visZones_[i] == zone;
             if (parent != shardId_ || !inInterest) handleLeaving(doId);
         }
@@ -3103,8 +3111,7 @@ void Client::dropZoneObjects() {
 void Client::sendPlaceInterest(uint32_t cellZone) {
     // Street.doEnterZone (Astron): the branch zone comes first. It holds the street's
     // DistributedBuildings and suit planner, which would leave on every cell change otherwise.
-    const bool street = cellZone < 10000 && cellZone % 1000 >= 100 && cellZone % 1000 < 500;
-    const uint32_t branchZone = street ? cellZone - cellZone % 100 : cellZone;
+    const uint32_t branchZone = placeBranch(cellZone);
     uint32_t zones[kMaxVisZones + 2];
     int n = 0;
     zones[n++] = branchZone;
@@ -3115,7 +3122,7 @@ void Client::sendPlaceInterest(uint32_t cellZone) {
     zoneCtx_ = nextContext_;
     if (n == 1) sendAddInterest(kZoneInterest, shardId_, cellZone);
     else sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
-    if (street) TT_LOG("net: street cell %u (%d zones in interest)", unsigned(cellZone), n);
+    if (isStreetCell(cellZone)) TT_LOG("net: street cell %u (%d zones in interest)", unsigned(cellZone), n);
 }
 
 bool Client::changeStreetCell(uint32_t cellZone, const uint16_t* visZones, int numVisZones) {
