@@ -1076,3 +1076,10 @@ The tenth book page uses TTGroupsManager at 4722. Enable with
 otp.dc, toon.dc, platform.dc and groups.dc in that order even if badges
 are off in the client. Run `bash tools/groups_test/run.sh` for the DC,
 wire, layout and host checks. See docs/design/groups.md.
+
+### Account pairing
+
+`net/device_pairing.h` is a dormant account flow. Keep it separate from the
+stock development login, saved settings, logs, screenshots and reconnect path.
+Require verified account and game transports before any device integration.
+See `docs/design/device_pairing.md` and `bash tools/device_pairing_test/run.sh`.

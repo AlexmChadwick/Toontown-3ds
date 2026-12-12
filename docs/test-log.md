@@ -2830,3 +2830,18 @@ in g11, y=24.702 and 24.587 for near and far door 0, and y=37.457
 and 37.470 for door 1. These rays test geometry order at the two
 entrances. Texture contents, animated doors, frame rates, memory and
 actual device output still need a separate check.
+
+## 2026-12-12 device pairing, host only
+
+Source based on `582c37b`. Ran `bash tools/device_pairing_test/run.sh`
+with DEVKITARM, TT_WEB_ROOT and NODE configured. The ARMv6K compile passed
+with warnings as errors. ASan and UBSan passed on the host. The 104-byte
+host state model exercised both link guards, pending and delayed replies,
+stale responses, cancellation, malformed fields, expiry, a clock moving
+backward, send failures, state cleanup and one-time delivery.
+
+The optional in-process account service test passed. A pending request was
+denied, the browser approved the displayed code, and the Python backend
+resolved both grants to one account. The device grant and ticket could
+not be reused. No account transport is enabled on Old or New 3DS. No
+emulator, console, network TLS, FPS, heap, linear or VRAM measurements.
