@@ -2,7 +2,9 @@
 
 Use the same external build lock as azahar_test.sh. Set TT_ETC, TT_DATA and
 TMPDIR. Default is input only. --movies replays two scripted rounds through
-the real client in response to its commands. No stock AI or persistence.
+the real client in response to its commands. --battles N (with --movies)
+fights N battles in a row, each with four fresh Cogs, and repeats the
+autotest steps (autotest "repeat") for memory soaks. No stock AI or persistence.
 """
 import argparse
 import asyncio
@@ -55,17 +57,28 @@ def movie(toon, suits, final):
     return str(tuple(fields))
 
 
+def battle_ids(k):
+    """The first battle keeps the historical ids; later ones get fresh ones."""
+    if k == 0:
+        return BATTLE, [fake.SUIT_ID + i for i in range(4)]
+    base = 200000100 + 10 * k
+    return base + 9, [base + i for i in range(4)]
+
+
 class Fixture(fake.ClientConn):
     phase = 'WaitForInput'
     rounds = 0
+    battle = BATTLE
+    fought = 0
+    battles = 1
 
     def state(self, phase):
         self.phase = phase
-        self.send(fake.set_field(BATTLE, fake.CLS['DistributedBattle'], 'setState',
+        self.send(fake.set_field(self.battle, fake.CLS['DistributedBattle'], 'setState',
                                  f'("{phase}", {fake.net_time16()})'))
 
     async def handle_field(self, doId, fnum, data):
-        if doId != BATTLE or not self.avatar:
+        if doId != self.battle or not self.avatar:
             return await super().handle_field(doId, fnum, data)
         field = fake.CLS['DistributedBattle'].getFieldByIndex(fnum)
         if not field or not field.isClsend() or not fake.unpack_ok(field, data):
@@ -74,11 +87,15 @@ class Fixture(fake.ClientConn):
         if not self.avatar.movies:
             return fake.log(f'fixture: {name} (holding input state)')
         fake.log(f'fixture: {self.phase} {name}')
+        if name == 'toonRequestJoin':
+            # A fresh battle can appear around a Toon still standing in the last
+            # circle; it is already a member, so the join changes nothing here.
+            return
         if self.phase == 'WaitForInput' and name == 'requestAttack':
             if struct.unpack('<bbi', data) != (3, 1, -1):
                 return await self.eject(113, 'expected group Sound')
             self.rounds += 1
-            self.send(fake.set_field(BATTLE, fake.CLS['DistributedBattle'], 'setMovie',
+            self.send(fake.set_field(self.battle, fake.CLS['DistributedBattle'], 'setMovie',
                                      movie(self.avatar.doId, self.suits, self.rounds == 2)))
             self.state('PlayMovie')
         elif self.phase == 'PlayMovie' and name == 'movieDone':
@@ -91,6 +108,9 @@ class Fixture(fake.ClientConn):
         elif self.phase == 'Reward' and name == 'rewardDone':
             self.state('Resume')
             self.send(fake.set_field(self.avatar.doId, fake.TOON, 'setBattleId', '(0)'))
+            self.fought += 1
+            if self.fought < self.battles:
+                asyncio.get_running_loop().call_later(3.0, self.next_battle)
         else:
             await self.eject(113, f'unexpected {name} during {self.phase}')
 
@@ -100,21 +120,32 @@ class Fixture(fake.ClientConn):
         self.interests[handle] = (parent, zone)
         self.send(fake.msg(fake.CLIENT_DONE_INTEREST_RESP, struct.pack('<IH', ctx, handle)))
         self.send(generate('DistributedSuitPlanner', fake.PLANNER_ID, setZoneId='(2100)'))
-        suits = []
-        for code, dept in ((b'f', b'c'), (b'cc', b's'), (b'sc', b'm'), (b'bf', b'l')):
+        self.spawn(0)
+
+    def spawn(self, k):
+        self.battle, suits = battle_ids(k)
+        for doId, code, dept in zip(suits, (b'f', b'cc', b'sc', b'bf'), (b'c', b's', b'm', b'l')):
             dna = fake.dna_hex(b's' + code.ljust(3, b'\0') + dept)
-            suits.append(fake.SUIT_ID + len(suits))
-            self.send(generate('DistributedSuit', suits[-1], setDNAString=f'({dna})',
-                               setLevelDist='(1)', setHP='(12)', setSPDoId=f'({fake.PLANNER_ID})',
-                               setPathState='(3)'))
+            self.send(generate('DistributedSuit', doId, setDNAString=f'({dna})', setLevelDist='(1)',
+                               setHP='(12)', setSPDoId=f'({fake.PLANNER_ID})', setPathState='(3)'))
         now = fake.net_time16()
         self.suits = suits
         members = f'({suits}, "", "", "0123", "", "9999", [{self.avatar.doId}], "", "", "0", "", {now})'
-        self.send(generate('DistributedBattle', BATTLE, setZoneId='(2000)', setPosition='(0, 0, 4)',
+        self.send(generate('DistributedBattle', self.battle, setZoneId='(2000)', setPosition='(0, 0, 4)',
                            setInitialSuitPos='(0, 8, 4)', setMembers=members,
                            setState=f'("WaitForInput", {now})'))
-        self.send(fake.set_field(self.avatar.doId, fake.TOON, 'setBattleId', f'({BATTLE})'))
-        fake.log(f'fixture: input round {BATTLE}, suits {suits}')
+        self.send(fake.set_field(self.avatar.doId, fake.TOON, 'setBattleId', f'({self.battle})'))
+        fake.log(f'fixture: input round {self.battle}, suits {suits}')
+
+    def next_battle(self):
+        # The defeated Cogs and the finished battle leave, as the AI deletes them.
+        for doId in self.suits + [self.battle]:
+            self.send(fake.msg(fake.CLIENT_OBJECT_LEAVING, struct.pack('<I', doId)))
+        self.send(fake.set_field(self.avatar.doId, fake.TOON, 'setHp', '(15)'))
+        self.send(fake.set_field(self.avatar.doId, fake.TOON, 'setInventory', inventory(2)))
+        self.rounds = 0
+        self.phase = 'WaitForInput'
+        self.spawn(self.fought)
 
 
 async def run(args):
@@ -123,7 +154,9 @@ async def run(args):
     fake.world.accounts[TOKEN] = [toon]
 
     async def connect(reader, writer):
-        await Fixture(reader, writer, argparse.Namespace(clerks='')).run()
+        fixture = Fixture(reader, writer, argparse.Namespace(clerks=''))
+        fixture.battles = args.battles
+        await fixture.run()
 
     # Let the OS reserve a private ephemeral port for this one process.
     async with await asyncio.start_server(connect, '127.0.0.1', 0) as server:
@@ -133,7 +166,7 @@ async def run(args):
             step = 'battle: sound,battle: drop,fight: rounds'
         env = dict(os.environ, TT_HOST='127.0.0.1', TT_PORT=str(port), TT_TOKEN=TOKEN,
                    TT_OFFLINE='', NEW3DS='', STEREO='1' if args.stereo else '', AUTOTEST_ONLY=step,
-                   AUTOTEST_EXTRA='battle hold 2;shots off' if args.movies else
+                   AUTOTEST_EXTRA=f'battle hold 2;shots off;repeat {args.battles}' if args.movies else
                    'battle hold 60' + ('' if args.capture else ';shots off'))
         proc = await asyncio.create_subprocess_exec(
             'bash', 'tools/dev/azahar_test.sh', str(args.app.resolve()), str(args.seconds),
@@ -150,10 +183,11 @@ async def run(args):
         if f'battle: cog {fake.SUIT_ID + i} {code} hp 12/12' not in log:
             raise SystemExit(f'missing participant: {code}')
     if args.movies:
-        if any(log.count(key) != 2 for key in ('requestAttack track 3 level 1 target -1',
+        if any(log.count(key) != 2 * args.battles for key in ('requestAttack track 3 level 1 target -1',
                                                'battle: movie:', ': movieDone')):
-            raise SystemExit('expected two Sound rounds and acknowledgements')
-        for key in (', 5 steps,', ', 1 steps,', ': rewardDone', f'battle: left {BATTLE}'):
+            raise SystemExit('expected two Sound rounds and acknowledgements per battle')
+        left = [f'battle: left {battle_ids(k)[0]}' for k in range(args.battles)]
+        for key in [', 5 steps,', ', 1 steps,', ': rewardDone'] + left:
             if key not in log:
                 raise SystemExit(f'missing movie evidence: {key}')
     if ('battle: left' in log and not args.movies) or any(
@@ -166,8 +200,12 @@ if __name__ == '__main__':
     parser.add_argument('app', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('--seconds', type=int, default=66)
+    parser.add_argument('--battles', type=int, default=1, help='with --movies: battles in a row')
     parser.add_argument('--stereo', action='store_true', help='3D slider at max (azahar_test.sh STEREO=1)')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--capture', action='store_true')
     mode.add_argument('--movies', action='store_true', help='two scripted rounds, allow at least 100 seconds')
-    asyncio.run(run(parser.parse_args()))
+    args = parser.parse_args()
+    if args.battles < 1 or (args.battles > 1 and not args.movies):
+        parser.error('--battles N needs --movies')
+    asyncio.run(run(args))
