@@ -2520,3 +2520,14 @@ peak heap / minimum free linear / VRAM 4990 / 9572 / 4194 KiB. Both
 movies and Reward acknowledged. Worst active hitch 72.72 ms, then
 100.43 ms after exit. Nine damaged log variants rejected. Replayed
 the original four timing logs unchanged. No stock server or console.
+
+2026-12-11, Old Azahar 100 percent, Xvfb and Null audio, installed
+CIAs `r7-cia` (f89712c2) and `r7-cover` (447b1503, checkout `04e283c`
+plus read-only VRAM). Used `tools/dev/azahar_cia_test.sh` offline
+with `AUTOTEST_ONLY=idle,run forward,running jump`, 28 s. Both had six
+samples from 26.9 to 29.9 fps including capture, peak heap / minimum
+free linear / VRAM 3771 / 11808 / 4194 KiB. Reviewed four pairs. Old
+dumps black despite successful writes, 1024 unmapped reads in fwrite.
+After mapping, boot art and TTC at the Speedway entrance, no such
+reads. Both logged DSP memory mapped then ndspInit failed 0xD880A7FA.
+No firmware on this isolated SD. No hardware or playback result.

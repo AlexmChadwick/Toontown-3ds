@@ -332,6 +332,9 @@ Key decisions:
    3DSX stay small.
 8. **Render rules.**
    - Every target is cleared every frame (`C3D_RenderTargetClear` / `C2D_TargetClear`).
+   - Keep the standard CIA read-only VRAM mapping for CPU render-target dumps.
+     A successful write can contain only zeros if this mapping is absent.
+     Verify both screens with `tools/perf_test/cia_profile.py --capture`.
    - Call `C2D_Prepare()` before 2D drawing after any custom shader use.
    - Use one `C3D_FrameBegin`/`C3D_FrameEnd` pair per frame.
    - Load the initial TTC sky and minimap with the place and the shared laff atlas

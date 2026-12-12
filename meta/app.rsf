@@ -56,6 +56,9 @@ AccessControlInfo:
   OtherUserSaveDataId2          : 0x00000
   OtherUserSaveDataId3          : 0x00000
   ExtSaveDataId                 : 0x00000
+  # dumpTarget reads the two color buffers on the CPU during autotest.
+  MemoryMapping:
+    - 1f000000-1f5fffff:r
   # ndsp reads and writes the DSP channel buffers, not just the service.
   IORegisterMapping:
     - 1ff00000-1ff7ffff
