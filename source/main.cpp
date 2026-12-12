@@ -707,7 +707,7 @@ int main() {
 
     TT_LOG("boot: heap %u KB used, linear %lu KB free, vram %lu KB free",
            static_cast<unsigned>(mallinfo().uordblks / 1024),
-           static_cast<unsigned long>(linearSpaceFree() / 1024),
+           static_cast<unsigned long>(tt::mem::linearFreeBytes() / 1024),
            static_cast<unsigned long>(vramSpaceFree() / 1024));
 
     tt::prof::init();
@@ -758,7 +758,7 @@ int main() {
                    static_cast<unsigned long>(lastStats.bufferBinds));
             TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f",
                    autotest.label(), static_cast<unsigned>(mallinfo().uordblks / 1024),
-                   static_cast<unsigned long>(linearSpaceFree() / 1024),
+                   static_cast<unsigned long>(tt::mem::linearFreeBytes() / 1024),
                    static_cast<unsigned long>(vramSpaceFree() / 1024), uiState.stressToons, remoteToons.count(),
                    player.x(), player.y(), player.z(), player.headingDeg());
         }

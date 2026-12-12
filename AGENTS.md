@@ -574,6 +574,8 @@ server.
   LRU in the 4 MB budget. Loading runs on a **loader thread**: libctru's `linearAlloc`
   is not thread-safe, so every runtime linear alloc/free holds `tt::mem::LinearGuard`,
   and toons draw the resident default body until their parts are ready.
+  Free list reads need the same lock. Use `tt::mem::linearFreeBytes()` for
+  snapshots, or `linearSpaceFree()` inside an existing LinearGuard.
 - ✅ **Front end** (`game/front_end.*`). Title → connect → Pick-a-Toon → 5-step
   Make-a-Toon → Toontorial → playground (an account's first Toon goes straight into the
   Toontorial; later Toons get Enter / Skip, and only Skip sends `requestSkipTutorial`). The

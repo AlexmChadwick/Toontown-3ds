@@ -19,3 +19,23 @@ for owner in main ui boss_battle ceo_battle cj_battle cogdo_runtime; do
         }
     '
 done
+
+# No free-list reads outside the guard. Audio has its own guard around
+# the whole check-and-allocate transaction and must not nest a second one.
+for owner in main ui zone memory; do
+    "$dump" -drC "$objects/$owner.o" | awk -v owner="$owner" '
+        /^[[:xdigit:]]+ </ { snapshot = index($0, "<tt::mem::linearFreeBytes()>") }
+        /R_ARM_(CALL|JUMP24)/ {
+            if ($NF == "linearSpaceFree" && !snapshot) bad = 1
+            if ($NF == "tt::mem::linearFreeBytes()") uses++
+            if (snapshot) calls[$NF]++
+        }
+        END {
+            if (owner == "memory") {
+                if (!calls["linearSpaceFree"] || !calls["LightLock_Lock"] || !calls["LightLock_Unlock"]) bad = 1
+            } else if (!uses) bad = 1
+            printf "%s: guarded linear reads %s\n", owner, bad ? "FAIL" : "PASS"
+            exit bad
+        }
+    '
+done

@@ -948,7 +948,7 @@ void Ui::drawDebug(const Context& c) {
         const mem::HeapReport heaps = mem::heapReport();
         const unsigned heapKB = mallinfo().uordblks / 1024;
         const unsigned heapLimitKB = heaps.heap / 1024;
-        const unsigned linearKB = linearSpaceFree() / 1024;
+        const unsigned linearKB = tt::mem::linearFreeBytes() / 1024;
         const unsigned linearLimitKB = heaps.linear / 1024;
         const unsigned vramKB = vramSpaceFree() / 1024;
         debugLine(8, 60, 0.5f, heapKB < heapLimitKB ? kWhite : bad, "heap  %u / %u KB used", heapKB, heapLimitKB);
