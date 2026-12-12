@@ -29,14 +29,20 @@ class AssetLoader {
 public:
     static constexpr int kSlots = 24; // fixed queue: one cchar spawn needs 5
 
-    // Starts the thread (idempotent). Without a thread the work runs from pump().
+    // Starts the thread (idempotent). Optional callers can check availability first.
     static void init();
+    static bool available();
     // Cancels everything and joins the thread. Call before the linear heap is torn down.
     static void shutdown();
 
     // Queue a file; kNoTicket when every slot is busy (try again next frame).
     static LoadTicket requestModel(const char* path);
     static LoadTicket requestAnim(const char* path);
+    // Optional SD lookahead, serviced after model and animation requests.
+    // No ticket without a running worker. takeOpen transfers the descriptor
+    // to the caller, or returns -1. Cancel any ticket that was not taken.
+    static LoadTicket requestOpen(const char* path);
+    static int takeOpen(LoadTicket t);
 
     static LoadStatus poll(LoadTicket t);
     // Ready -> moves the staged data into `dst` and frees the ticket. `dst` must be empty:

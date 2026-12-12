@@ -6,6 +6,7 @@
 //       --host H --port P --token T --seconds S
 //       --expect-zone        fail unless we reached InZone and saw a moving toon
 //       --expect-reconnect   fail unless we got back InZone after a drop
+//       --estate             exercise Go Home and EstateManager removal on loopback
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -176,6 +177,8 @@ struct Options {
     int seconds = 15;
     bool expectZone = false;
     bool expectReconnect = false;
+    bool dynamicHop = false; // after entering, move into dynamic zone 61000 (a facility floor)
+    bool estate = false;
 };
 
 int runClient(const Options& o) {
@@ -190,6 +193,9 @@ int runClient(const Options& o) {
     cfg.port = uint16_t(o.port);
     cfg.playToken = o.token;
     client.start(conn, cfg);
+    // The loopback playground has no TutorialManager. Choose the stock skip path
+    // for new avatars, matching the fixture's acknowledged returning avatars.
+    client.setTutorialChoice(Client::TutorialChoice::Skip);
 
     uint32_t start = plat::nowMs();
     uint32_t lastSend = 0;
@@ -198,6 +204,8 @@ int runClient(const Options& o) {
     int emotes=0;bool sentEmote=false;
     float angle = 0.0f;
     uint32_t maxUpdateUs = 0;
+    bool hopped = false;
+    uint32_t relocatedTo = 0;
     while (plat::nowMs() - start < uint32_t(o.seconds) * 1000u) {
         uint32_t now = plat::nowMs();
         uint32_t t0 = now;
@@ -209,6 +217,13 @@ int runClient(const Options& o) {
             CHECK(!client.sendEmote(25));CHECK(!client.sendEmote(-2));
             CHECK(!client.sendEmote(0,NAN));
             CHECK(client.sendEmote(0));CHECK(client.sendEmote(-1));sentEmote=true;
+        }
+        if (o.dynamicHop && !hopped && client.inZone() && zoneEntries == 1 && client.zoneId() == 2000)
+            hopped = client.changeZone(61000);
+        uint32_t relocated = 0;
+        if (client.takeRelocation(&relocated)) {
+            relocatedTo = relocated;
+            TT_LOG("test: RELOCATED to zone %u", unsigned(relocated));
         }
         Event ev;
         while (client.pollEvent(ev)) {
@@ -223,6 +238,9 @@ int runClient(const Options& o) {
                 }
                 break;
             case EventType::Despawn: ++despawns; TT_LOG("test: DESPAWN %u", unsigned(ev.doId)); break;
+            case EventType::ClearSmoothing:
+                TT_LOG("test: reset pose %u", unsigned(ev.doId));
+                break;
             case EventType::Pose:
                 if (++poses % 25 == 1 && t) {
                     TT_LOG("test: pose #%d %u (%.1f, %.1f, %.1f) h %.1f sample age %d ms", poses,
@@ -244,9 +262,26 @@ int runClient(const Options& o) {
             case EventType::Chat:
                 ++chats;
                 if (t) TT_LOG("test: chat %u \"%s\": %s", unsigned(t->doId), t->name, t->chat);
+                // A SpeedChat sent after a stop identifies the peer's latest
+                // position even when the fixture Walker produces other poses.
+                if (t && t->scIndex >= 0) {
+                    TT_LOG("test: peer %u sc %d pose %.1f %.1f %.1f h %.1f moving %d", unsigned(t->doId),
+                           int(t->scIndex), t->x, t->y, t->z, t->h, int(t->moving));
+                }
                 break;
             case EventType::EnteredZone:
                 ++zoneEntries;
+                if (o.estate && zoneEntries == 1) {
+                    CHECK(client.zoneId() == 2000);
+                    CHECK(client.hasEstateManager());
+                    CHECK(client.requestHome());
+                } else if (o.estate && zoneEntries == 2) {
+                    CHECK(client.zoneId() == 61000);
+                    CHECK(!client.hasEstateManager());
+                    const auto before = client.messagesOut();
+                    CHECK(!client.requestHome());
+                    CHECK(client.messagesOut() == before);
+                }
                 TT_LOG("test: ENTERED ZONE as %u \"%s\" in \"%s\", %d toons, time synced %d",
                        unsigned(client.avatarId()), client.avatarName(), client.districtName(),
                        client.numRemoteToons(), int(client.timeSynced()));
@@ -271,6 +306,7 @@ int runClient(const Options& o) {
             }
         }
 
+        if (o.estate && zoneEntries >= 2) break;
         // Our toon walks a small circle at 5 Hz.
         if (client.inZone()) {
             if (!sentAnim) sentAnim = client.sendAnimState("run", 1.0f);
@@ -304,10 +340,16 @@ int runClient(const Options& o) {
         printf("FAIL: expected to enter the zone and see a moving toon\n");
         rc = 1;
     }
+    if (o.dynamicHop && (!hopped || relocatedTo != 2000)) {
+        printf("FAIL: a drop in dynamic zone 61000 should rejoin at 2000 (hopped %d, relocated %u)\n", int(hopped),
+               unsigned(relocatedTo));
+        rc = 1;
+    }
     if (o.expectReconnect && (zoneEntries < 2 || leftZone < 1)) {
         printf("FAIL: expected a drop and a successful re-entry\n");
         rc = 1;
     }
+    if (o.estate) CHECK(zoneEntries == 2 && leftZone == 0);
     return rc || gFailures?1:0;
 }
 
@@ -331,12 +373,15 @@ int main(int argc, char** argv) {
             else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) o.seconds = atoi(argv[++i]);
             else if (!strcmp(argv[i], "--expect-zone")) o.expectZone = true;
             else if (!strcmp(argv[i], "--expect-reconnect")) o.expectReconnect = true;
+            else if (!strcmp(argv[i], "--dynamic-hop")) o.dynamicHop = true;
+            else if (!strcmp(argv[i], "--estate")) o.estate = true;
         }
+        if (o.estate && (strcmp(o.host, "127.0.0.1") || o.dynamicHop || o.expectReconnect || o.expectZone)) return 2;
         int rc = runClient(o);
         printf("client test: %s\n", rc ? "FAIL" : "PASS");
         return rc;
     }
     printf("usage: nettest unit <dc_vectors.bin> | nettest client [--host H] [--port P] [--token T] "
-           "[--seconds S] [--expect-zone] [--expect-reconnect]\n");
+           "[--seconds S] [--expect-zone] [--expect-reconnect] [--estate]\n");
     return 2;
 }

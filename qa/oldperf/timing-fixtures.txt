@@ -1,0 +1,29 @@
+f331894e4b2a1c702ab99bdcc80a6e9bc2218038
+2026-12-11 18:02 EST. Host checks, selected output.
+Product c723ca162e2495a0bbea5207bfd9dff9f3ac5a91
+git diff --exit-code c723ca1 HEAD -- source shaders Makefile meta romfs
+exit 0
+
+Five focused tests from tools/perf_test/run.sh, run individually in a
+temporary lane directory under flock /workspace/.native-build.lock, nice -n 15.
+clang++ 21.0.0 x86_64 Linux, -std=c++17 -O2 -g -Wall -Wextra -Werror -Isource
+profile, autotest and asset_batch also used -fsanitize=address,undefined
+-fno-omit-frame-pointer and UBSAN_OPTIONS=halt_on_error=1.
+
+profile exit 0
+[18:02:46.456] prof: [test hitch] hitch total 125.00 busy 125.00 ms largest loads 125.00
+autotest exit 0
+[18:02:48.007] autotest: finished
+[18:02:48.007] autotest: finished
+Capture parity: 4 TTC views, 140 attack shots, 1 run, 1 battle touch
+asset_batch exit 0
+[18:02:48.605] assets: batch failed bad.tta
+quality exit 0
+Old: low draw 440 lod 160 fog 110..400; override restored
+New: full draw 740 lod 260 fog 180..680; override restored
+Old: low draw 440 lod 160 fog 110..400; override restored
+nearest eight: stable ties, inactive slot and strict cutoff checked
+nearest exit 0
+
+The profiler clock and bad.tta load failure were injected. Shot counts
+are parser requests only. No screenshots, live battle or 3DS measurements.

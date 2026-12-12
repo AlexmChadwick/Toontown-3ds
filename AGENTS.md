@@ -98,8 +98,8 @@ The baseline is **Old 3DS**:
 - 64 MB app memory (`SystemMode 64MB`, APPMEMTYPE 0).
 - 6 MB VRAM.
 
-New 3DS may enable `osSetSpeedupEnable(true)` (804 MHz + L2), more draw distance or LOD
-bias. Nothing may *depend* on it.
+New 3DS requests `osSetSpeedupEnable(true)` (804 MHz + L2) after a positive APT check.
+Nothing may *depend* on the request succeeding. Keep the 268 MHz CIA baseline.
 
 ### Memory budget (Old 3DS, enforced in `source/core/memory.*`)
 
@@ -124,18 +124,36 @@ debug builds):
 | Reserve | 2 MB |
 
 **Measure, don't guess.** The bottom-screen debug overlay always shows heap, linear and
-VRAM usage plus frame time. Every Azahar or hardware test logs those numbers in
+VRAM usage plus frame time. Sample free lists on Debug text refresh and use the
+actual boot allocations for the displayed limits. Keep boot and autotest samples
+independent. Every Azahar or hardware test logs those numbers in
 `docs/test-log.md`.
 
 ### Frame budget
 - **Target 30 fps locked** on Old 3DS, which is 33.3 ms per frame. Never trade
   stability for 60 fps.
 - **Rough GPU envelope** to validate in Phase 1: ≤ 15k triangles and ≤ 150 draw calls
-  per frame on the top screen.
+per frame on the top screen. When a camera is set, world chunks spend the
+130-draw and 15k-triangle caps (`Zone::kDrawBudget`) on what that frame submits,
+in view and nearer first (`Quality::lodMust` is that near band: 48 Old / 64 New),
+so a chunk behind the toon cannot take Toon Hall's budget. Memory caps still
+cover the whole cell. With no camera the same caps cover the cell (host tests).
+The playground and Cog HQ baker raises the grid until the far view fits 130 draws.
 - **CPU per frame:** ≤ 6 ms for animation and skinning, ≤ 3 ms for networking.
-- **Draw distance:** fog, plus the far plane at about 120 units in the playground.
-  Streets use visgroup PVS (only `vis[]` groups of the current cell are drawn and
-  resident).
+- **Draw distance:** `source/render/quality.h`. Old 3DS draws to 440 and fogs from
+  110 to 400, with the far plane at 520 so the sky is fog colour rather than a clip
+  edge. New 3DS (detected with `APT_CheckNew3DS`) draws to
+  740 and fogs from 180 to 680, far plane 900. High LOD is used inside 160 (Old) or
+  260 (New); past that the chunk is the coarse far mesh. Streets still stream by
+  DNA visgroup. A chunk past the profile draw distance is not loaded. Donald's Dock
+  white fog and underwater fog stay owned by `world/water.cpp`.
+  Toon hoods match upstream's DefaultCameraFar 400. Cog HQ hoods (not facilities or
+  interiors) use upstream's camera far instead, with no fog: Sellbot 900, Cashbot 2000,
+  Lawbot and Bossbot 3000; Acorn Acres and Goofy Speedway 8000 (SpeedwayCameraFar;
+  Acorn Acres keeps its underwater fog) (`render::setPlaceFar`, `world::cameraFar`).
+  Their in-view chunks past the baked 760 PVS join as far meshes under the same frame caps. Warm
+  rings keep the device radius. Re-baking the HQs with a 2000 vis radius was rejected:
+  every cell then saw the whole yard and the far mesh coarsened to voxel 32.
 
 ## 4. Architecture
 
@@ -169,14 +187,96 @@ Key decisions:
    - Cells: playgrounds are split into a uniform grid. Streets use DNA visgroups.
    - Each chunk is one contiguous blob that can be read straight into `linearAlloc`
      memory.
+   - **TZ v3** (current) stores each distinct texture payload once in a per-file pool;
+     chunk TTMs point into it (`docs/design/streets.md`). Interiors share one
+     `interiors/textures.ttp` (pooled TTM v2, `tools/pipeline/ttm_pool.py`). Never let a
+     baker copy the same atlas page into every chunk file again: that doubled the SD set.
 3. **Baked mesh data.**
    - Positions are quantized to `int16`; UVs use `int16` or `u8`.
    - Vertex color is `u8×4`.
    - Indices are `u16`, as triangle lists or strips.
    - Batches are merged per texture after atlasing. The ≤150 draw calls per frame target
      drives this.
+   - Far meshes (`street_lod.simplify`) cluster vertices per voxel to the mean of the
+     corners in it, never to the voxel centre. When the uniform voxel would pass 2 units,
+     corners on up-facing faces only (split ground, roof middles) take a coarser lattice
+     (twice the uniform, at least 24) so walls, rocks and buildings keep a finer one: the
+     20-unit ground split had pushed Acorn Acres to 16 and Cashbot / Lawbot HQ to 48.
+     Plain far meshes fold two-sided faces into the one-sided draw like the near atlas.
+     A merged corner takes the area-weighted mean colour of the corners that landed on
+     it (Cashbot's lit stair treads had made a white band). Blended cards whose visible
+     texels are all near black (drop shadows) are left out of far meshes: forced to
+     alpha test they were black wedges (Toon HQ's shadow under the brim). Soft blended cards (under
+     a fifth of the visible texels opaque: Dreamland's clouds, glass) stay blended on their own texture: alpha tested they were
+     grey slabs in the sky. Up-facing faces
+     under 40 square units keep a far body texture (the HQ brim); larger ones stay
+     coloured as ground. An upright alpha-cut strip that repeats along a wrapping u
+     stays a textured card when it would otherwise be coloured (Bossbot's hedges had
+     become black slabs). Each far body page carries a white tile, and the chunk's
+     vertex-coloured opaque faces ride on it (`merge_white`), so textured far bodies
+     cost no draw; when decal pages do not fit, bodies alone are kept (at most 3 MiB of
+     far pages per view). Lawbot's skyline had been grey slabs. A ground-limited grid
+     zone is re-binned with ground cut at the grid lines (`split_grid(straight=True)`),
+     and its far seam corners merge along those lines with one mapping for every chunk
+     (`street_lod.seam_line_moves`), so the edge stays on the near neighbour's line.
+     Pinned seam strips were half of Cashbot HQ's far triangles (voxel 16, the vault
+     stairs a slab; now 0.75). The ground lattice is chosen from 24/32/48 by the least
+     ground + 8 x detail voxel.
 4. **Textures.**
    - Max 128×128 for props and buildings, 256×256 for terrain and atlases, mipmapped.
+   - Streamed zones (`bake_street.py`, `street_atlas.build_local`) give each chunk
+     its own near atlas pages (128 to 512 px; opaque ETC1 and alpha ETC1A4 apart).
+     A tile holds only the UV rectangle that chunk samples, sized by screen need:
+     0.5 texel per top-screen pixel at the closest walkable floor point (eye height,
+     distance clamped 12..160), capped by the source, multiples of 16 up to 240,
+     8px gutter, four per-tile mips, skyline packed. Near tiles are not sharpened by default;
+     `bake_street.NEAR_SHARPEN` opts a zone into a clamped unsharp mask after resampling.
+     The clamp uses the 3x3 local range of the bilinear resample (QA-20261119-84).
+     Zone 2100 uses 150%; Donald's Dock and TTC use 400% within the existing
+     high-pass and overshoot ceilings (QA-20261119-168). TTC preserves the
+     resampled colours within two texels of cutout edges. Its standalone ground
+     textures with upstream anisotropy apply a 150% clamped mask to each detailed
+     mip with wrapped borders, keeping the terminal mean level. Ground textures stay standalone
+     at 256 only where atlasing their repeats would multiply triangles. PICA mips
+     stop at 8x8 and clamp there, so a repeating standalone texture's last level is
+     its mean colour (alpha keeps its pattern): otherwise a pattern repeated along a
+     face seen edge-on strobes (the TTC gag shop awning streak) where PC averages it. A small
+     repeating texture on mostly non-ground faces is stored as 2x2 copies (UVs / 2), so
+     it has one more real level before that mean one: awnings keep their stripes at range.
+     That choice is per triangle (a clamped axis must stay inside 0..1), so one texture can
+     be 2x2 for the TTC trolley valance and single for the gag shop end cap that leaves it. A shared
+     64px-tile page (the old scheme, still used by Cog HQs) shrank 256px palettes
+     such as the TTC tunnel rock to 64px and cost a draw per nine tiles. The far mesh samples those textures into
+     vertex colour, so a long PVS fits the 8 MiB copy budget. Alpha cutouts
+     (balloons, palm fronds, tree leaves) and decals (windows, doors, shop signs)
+     with unit UVs keep their texture on one small per-chunk far atlas page (16px
+     tiles, two mips, 64/128/256 page): a corner texel of a cutout is clear, so its
+     vertex-coloured copy vanished on Old 3DS past 160. Each far tile is a crop of the palette rectangle the chunk
+     samples (a whole palette in 16px made Daisy Gardens' daisies grey-green), shrunk with
+     alpha-weighted mips, and the page keeps source culling (all two-sided, Elm Street's
+     awning backs floated over the houses). Textured far attempts go down to a 1 unit voxel. Wall-like cutouts that repeat along u
+     (fences, hedges) keep a full-width wrapping row of that page, so the TTC fence
+     is not a flat salmon band past 160. Far decals are not voxel
+     snapped (they z-fought), sign letters keep priority, and far hill cards are
+     128px so far pages still fit Old's 4 MiB texture retain with Toon Hall's near
+     mesh. The default of `street_atlas.build` is still the 32px single-mip page
+     used by cog HQs. The RomFS playground mesh stays at 128 because the whole
+     playground is one resident model and a 256px set does not fit the 8 MiB
+     texture budget. Runtime filtering is linear,
+     plus a linear mip when the texture has more than one level. PICA has no anisotropic
+     filtering: a streamed-zone standalone ground texture whose source asks for
+     anisotropic_degree > 1 (the hood ground set: TTC cobbles, grass, trolley paving; DD
+     boardwalk) sets batch flags bit1, and the runtime samples it one mip finer
+     (`kAnisoLodBias` -1, `Model::applyAnisoLodBias`). An extra 2x level 0 does not do this:
+     mip choice is measured against level 0, so it only renumbers the same texels.
+   - The optional TTC bake uses `TT_ATLAS_TTC_DETAIL=1` with
+     `tools/pipeline/bake_street.py --zone 2000 --separate-boat --out DATA/zones`.
+     The 96px tunnel signs stay within their existing near pages and fall back
+     if a page fails to pack. The HQ door crops align with source pixels.
+     Keep the four mips, 8px gutters, far geometry and page budgets unchanged.
+     For pre-v3 near playground chunks only, the staging reader restores the
+     ground sampler flag on six known grass and paving textures. Exclude
+     street reuse, other materials and far LODs.
    - Format by use:
      - **ETC1** for opaque textures.
      - **ETC1A4** when there is alpha.
@@ -199,7 +299,10 @@ Key decisions:
    - **"Draw in front"** (eyes over face, pupils over eyes) uses a per-batch `layer`
      that adds a depth bias (`kLayerDepthBias` in `render/renderer.cpp`).
 5. **Toons.**
-   - Runtime animation catalog: 51 stable clip IDs, shared model/clothing cache,
+   - Some early standalone SD head and eyelash files lack eye slot tags.
+     Restore only complete recognized sets at load time. Preserve vertex
+     order and authored slots. Legacy open-only lashes hide during a blink.
+   - Runtime animation catalog: 67 stable clip IDs (52-66 are the battle gag clips of the Movie*.py tracks), shared model/clothing cache,
      bounded two-frame active/staging windows (12 three-part groups, 576 KiB).
      The complete Toon cache has a hard 4 MiB admission limit. Call `ToonCache::pump`
      before GPU frame submission; it fences publication and retired-resource reuse.
@@ -211,7 +314,30 @@ Key decisions:
      4×3 matrices).
    - Color (DNA `armColor`, `legColor`, `headColor`) is a per-draw uniform. Clothes come
      from an atlas.
-   - LOD 250 or 500 is used for remote toons, and 1000 only for the local toon on New 3DS.
+   - The local toon and every toon inside the 120-unit far plane use LOD 500. LOD 250
+     is only past that plane. There is no LOD 1000 asset. The local look is pinned
+     in the 4 MiB cache and is not released on a quiet-zone change.
+   - Holding B uses OTPGlobals slow speeds (forward 6, reverse 2.5, rotate 33), which
+     stay under RunCutOff 8 so the walk cycle plays. Full run stays the run cycle at
+     rate 1, matching Toon.setSpeed.
+   - Door leaves rotate about the baked hinge. An extra hinge translation made them
+     slide. When leaving an interior, check the landing with the player's capsule.
+     Keep the authored heading if possible. A narrow landing can end one unit
+     nearer the door center. Only reverse for a clear landing at threshold height.
+   - Battle music is `encntr_general_bg` while a battle is active. Attempt it
+     once on entry with working audio. Never probe SD every silent frame.
+     `tools/perf_test/four_cogs.py` holds an isolated four-Cog input round
+     for timings. Its optional `--movies` replays two scripted rounds with
+     four Cog replies and four defeats. Neither mode runs stock AI. `movieDone` is
+     resent until PlayMovie ends. Squirt plays its spray when the water leaves.
+     An opening Sound gag, delayed Cog attacks and defeat cues can request
+     one effect ahead. After frame submission audio::update does one open,
+     metadata read or 16 KiB payload read on the main thread. No new voice
+     or cache slot is reserved. Keep actual playback on its original event,
+     with synchronous fallback and cancellation on battle reset.
+   - The HQ desk title is the string `Toon Platoon` in MickeyFont
+     (`romfs/baked/fonts/mickey.bcfnt`). That sign font has no lowercase, and
+     TextNode draws a-z with the A-Z glyphs, so the title reads as capitals.
 6. **Threads.**
    - The main thread runs simulation and rendering at prio 0x30.
    - The net thread is a blocking socket with a ring buffer, prio 0x31, on core 0.
@@ -220,18 +346,53 @@ Key decisions:
      buffers. No allocation happens off the main thread.
    - The APT hook pauses the sim and net heartbeat logic correctly on HOME and sleep.
      Heartbeats keep flowing while suspended where possible; otherwise we reconnect.
-7. **Storage.** A small boot set goes in RomFS (UI, fonts, the default toon). Zones and
-   audio live on SD at `sdmc:/3ds/toontown3ds/data/` and are streamed, so the CIA and
-   3DSX stay small.
+7. **Storage.** Keep the small boot set in RomFS. Development builds can
+   stream from `sdmc:/3ds/toontown3ds/data/`. A standalone CIA with
+   `romfs:/full-game` streams game data only from `romfs:/data/`, including
+   worker opens and existence checks. Keep settings, saves and firmware
+   external. Verify standalone builds with an empty game data directory
+   and with older data still present.
+   On the full heap profile, preload up to 1600 KiB of immutable travel
+   assets in ordinary memory before starting workers. Only the full CIA
+   may prepare destination metadata and raw collision during departure.
+   Accept a matching completed job only. Keep validation of collision data,
+   live state and network interests on the main thread. Skip RomFS teardown
+   when a timed-out worker could still hold a stream.
 8. **Render rules.**
    - Every target is cleared every frame (`C3D_RenderTargetClear` / `C2D_TargetClear`).
+   - Keep the standard CIA read-only VRAM mapping for CPU render-target dumps.
+     A successful write can contain only zeros if this mapping is absent.
+     Verify both screens with `tools/perf_test/cia_profile.py --capture`.
    - Call `C2D_Prepare()` before 2D drawing after any custom shader use.
-   - Use one `C3D_FrameBegin`/`C3D_FrameEnd` pair per frame.
-   - Stereo 3D is off by default (`gfxSet3D(false)`). When it is enabled in settings, the
-     top screen renders twice with an IOD from `osGet3DSliderState()`. That roughly
-     halves the triangle budget, so stereo forces LOD down.
+   - Use one `tt::gpu::frameBegin`/`tt::gpu::frameEnd` pair per frame.
+     Count vblanks at 60 Hz and space frame starts at least two ticks apart.
+     Only fence submitted work. Recheck the internal queue wait against
+     citro3d 1.7.1 before changing library versions.
+   - Load the initial TTC sky and minimap with the place and the shared laff atlas
+     during UI setup. `Sky::setZone` replaces GPU data: call it only at boot or
+     after `C3D_FrameBegin(C3D_FRAME_SYNCDRAW)` before drawing either eye.
+   - **Sky.** Toon hoods draw their `Hood.skyFile` dome first (`world/sky.*`,
+     `Renderer::drawSky`, RomFS `baked/sky/` from `tools/pipeline/bake_sky.py`): TT_sky with its
+     two cloud groups turning at h / -0.8 h, BR_sky for The Brrrgh and Donald's Dock, MM_sky,
+     DL_sky, and cog_sky in the Sellbot courtyard and factory exterior only. It is centred on the
+     camera at world z 0, scaled inside the far plane, with no depth and no fog (Donald's Dock
+     fogs it, as DDHood.setWhiteFog). The clear and the draw-distance fog take the hood's horizon
+     colour. The other Cog HQ places' own sky boxes, which the zone bake stashes, bake in world space
+     to `hq<zone>.ttm` and draw first with no depth, scaled about the eye into the far plane.
+     Fixed-camera autotest steps (`view:`, `pose:`) hold the clouds at their start heading.
+   - In world play `gfxSet3D` follows the stereo option, enabled by default.
+     A zero slider keeps capability enabled but spends one world pass. At
+     nonzero separation, nametags use the horizontal projection row of each
+     eye and the speaker's clip depth. Mono-only scenes disable stereo.
 
 ## 5. Dual-screen and control design
+
+The shared Map and Book key uses the same silhouettes as the map. Keep
+the marker footprint at eight pixels and preserve the touch and pad tables.
+Tab and destination faces share a 32 KiB linear atlas painted once during
+UI setup. Standard single-line name labels use a 1 KiB three-slice sprite
+inside the shared stereo layout. Both have geometry fallbacks if the
+texture allocation fails. Keep speech and multiline labels independent.
 
 **Top screen (400×240).** Shows only the 3D world, nametags over toons, and a minimal
 HUD (laff meter, a toast for incoming chat).
@@ -309,6 +470,16 @@ hardware. See `docs/test-log.md`.
   - Why `C2D_DrawCircleSolid` (proctex) fails after the 3D pass.
 
 Lessons recorded for agents:
+- **Camera and the near plane.** The follow camera is LocalAvatar position 0: camHeight =
+  max(toon height, 3), eye 3 camHeight behind at head height, look-at 1.5 ahead, level. It
+  sweeps a 1.75-unit sphere from the
+  toon's head to the ideal eye (`CollisionWorld::cameraSphereCast`) and eases the boom
+  back out only. Pull-in is instant. `Renderer::kNear` stays 1.0: closer, and the PICA200
+  clipper shatters triangles that cross the near plane; the sphere is what keeps walls
+  outside the near-plane corners (about 1.32 at the stock fov, 1.53 at the old 55, with the stereo slider maxed).
+  Do not shrink `kNear`, and do not raise it without raising `kCamClearance` in
+  `world/player.cpp`. Both eyes share that near plane. NPC talk uses the same
+  pull-in and keeps its own look-at.
 - **Command buffer.** The citro3d command buffer overflows into an svcBreak PANIC.
   Keep per-draw state changes minimal: one `BufInfo` per model (indices are rebased to
   absolute at load), and `C3D_GetCmdBufUsage()` guards each model.
@@ -324,6 +495,9 @@ Lessons recorded for agents:
   - Overlapping runs once killed each other's emulator (it looked like app crashes) and left
     the user's config in test mode.
   - `make` does not repack RomFS when only a data file changes; delete the `.3dsx`.
+  - Never rebuild while Azahar runs the tree's `.3dsx`: the emulator reads RomFS from that
+    file on demand, so a relink mid-run feeds the test shifted data. Copy it first
+    (`cp toontown3ds.3dsx /tmp/run.3dsx; tools/dev/azahar_test.sh /tmp/run.3dsx ...`).
 - **Main-thread stack.** It is 256 KB (`__stacksize__` in `main.cpp`). `main()` keeps a 16 KB
   frame of subsystems; the 32 KB default crashed at startup (PC 0).
 - **CPU faults** on the main thread are logged by `core/crash.*` (type, pc, fault address,
@@ -348,6 +522,14 @@ Lessons recorded for agents:
   heartbeats then arrive minutes apart, and Astron ejects it with code 345. That fakes
   "connection closed by server" bugs. `azahar_test.sh` turns App Nap off for the run, and
   agent builds run under `nice -n 19`. Compare log time with real time before blaming the client.
+  On the Linux/Xvfb rig (software GL) facilities run at ~25-40% speed even alone; start the
+  server with `ASTRON_HEARTBEAT_TIMEOUT_MS=300000` for those passes.
+- **3DS sockets differ from Azahar** (`net/net_platform.cpp`). SOC has no POLLERR/POLLHUP: 0x08
+  is POLLWRNORM (the real "writable" bit, which libctru's poll.h calls POLLERR) and 0x10 is
+  POLLWRBAND (libctru's POLLOUT). `getsockopt(SO_ERROR)` returns the raw SOC -26 after a good
+  connect (libctru#412). Connect completion is decided by calling `connect()` again (0 / EISCONN),
+  never by SO_ERROR or POLLERR. Every connect failure names its step, errno and revents on screen
+  and in log.txt.
 - **Every hand-parsed field needs a layout check, and every handled class must be in the
   table.** Golf was dead twice over:
   - `DistributedGolfKart.setState` was read without its i16 timestamp.
@@ -357,6 +539,29 @@ Lessons recorded for agents:
   `net: PARSE ...` now logs any message a handler reads only partly or past its end.
 - **Labels are not tests.** Several autotest steps (`cog building: *`) existed without driver
   code. A step must log what it did and fail visibly when its target is absent.
+- **Fixed asset caches must evict.** `SuitActors` once kept 12 Cog heads and 10 battle clips per
+  body until exit, so Cogs went headless after 12 types in one session. Re-point the least
+  recently used slot through the asset batch (it frees the old data at the fence) and draw
+  nothing from that slot until then.
+- Old 3DS selects up to eight nearby street path walkers before body, shadow and label
+  submission. Mono uses the view cone; stereo shares one distance list. Battle overrides
+  and scripted actors bypass the walker limit. Never use the draw list for collision,
+  battle contact, network interest or simulation.
+- `Quality::cogLod()` uses the baked low body set on Old and full on New, including
+  skeletons, disguises and defeat models. Install both sets. Keep the matching suffix
+  on every morph clip. Heads and the local Toon stay at their existing detail.
+- Attack and reaction clips share eight LRU slots across all six Cog bodies, keyed
+  by body and clip name. Neutral, walk and defeat clips stay with the body. On
+  replacement, check the batch destination rather than waiting for a draw to see
+  an unloaded model: a head or clip can be offscreen for the whole replacement.
+- Attack and reaction clips share eight LRU slots across all six Cog bodies, keyed
+  by body and clip name. Neutral, walk and defeat clips stay with the body. On
+  replacement, check the batch destination rather than waiting for a draw to see
+  an unloaded model: a head or clip can be offscreen for the whole replacement.
+- **Check battle props against their source node types.** `explosion.bam` is a 10-frame
+  SequenceNode (one batch per frame, `Renderer::setOnlyBatch`), squirt hits use the splat actor
+  (`splash-from-splat`), not `splash.bam`, and props that upstream recolours with `setColor` must
+  bake white (the splat's own ColorAttrib is dark navy).
 - **Codex helpers cannot commit.** The Codex sandbox cannot write `.git`. That includes a
   worktree's metadata in the main checkout. Give Codex a standalone clone; the main agent reviews,
   commits and fetches the branch.
@@ -371,6 +576,9 @@ Lessons recorded for agents:
 - ✅ M2.4 per-part vertex animation (`.tta`, `shaders/morph.v.pica`,
   `world/toon_avatar.*`).
 - ✅ M2.6 audio: DSP-ADPCM `.tsnd`, `audio/audio.*`, music streaming plus footsteps.
+  The CIA needs both `dsp::DSP` and the read/write 1ff00000..1ff7ffff
+  mapping. Verify the packaged exheader with `tools/perf_test/cia_profile.py`.
+  Audio logs mapping, ndsp initialization and first playing channels separately.
 - Open:
   - M2.5 baked minimap image (the map shows markers only).
   - Per-visgroup chunking and atlasing of zones (TTC is one 157-batch model).
@@ -397,8 +605,11 @@ server.
   LRU in the 4 MB budget. Loading runs on a **loader thread**: libctru's `linearAlloc`
   is not thread-safe, so every runtime linear alloc/free holds `tt::mem::LinearGuard`,
   and toons draw the resident default body until their parts are ready.
+  Free list reads need the same lock. Use `tt::mem::linearFreeBytes()` for
+  snapshots, or `linearSpaceFree()` inside an existing LinearGuard.
 - ✅ **Front end** (`game/front_end.*`). Title → connect → Pick-a-Toon → 5-step
-  Make-a-Toon → playground. `requestSkipTutorial` is sent for new toons. The
+  Make-a-Toon → Toontorial → playground (an account's first Toon goes straight into the
+  Toontorial; later Toons get Enter / Skip, and only Skip sends `requestSkipTutorial`). The
   `autotest_fe` trigger drives the whole flow.
 - ✅ **Zone objects.** NPC toons stand at the DNA anchors listed in the `.pts`
   sidecar of `bake_zone.py`. Treasures can be grabbed (the AI refuses at full laff:
@@ -419,6 +630,104 @@ server.
   Every visible set fits 117 draws / 15,000 tris / 810 KB geometry; the per-zone table
   is in `docs/design/streets.md`. Street cell changes come from floor zone ids
   (`Client::changeStreetCell`).
+  Chunks outside the camera cone keep a resident near mesh until the retain
+  budget evicts them. That mesh is not replaced by the far blob, and it is not
+  submitted. Only the cell's visible set (its vis list plus extra-visible zones) is
+  drawn: a warm-ring or previous-cell far mesh that happens to be in view is not (Old
+  3DS once showed a house floating over Silly Street's fence that New had evicted).
+  Inside the cone every chunk that fits is drawn, at least at its
+  far mesh. Near upgrades stop at 130 draws (`Zone::kDrawBudget`). The submitted
+  set also stops at 150 draws and 15,000 triangles. A resident near mesh inside
+  `lodMust` may stay up to that 150 (Toon Hall). `lodKeep` does not bypass the
+  cap. `Zone::draw` does not skip an in-cone chunk the plan kept. With no camera
+  the whole cell stays inside 15,000 triangles and 150 draws (the file's far-set
+  cap); a chunk that would pass it is not loaded.
+  The loading card waits for a first mesh in the cell underfoot, the in-cone
+  `lodMust` band and the distant projected-area prefix (`Zone::cardPending`).
+  The cell and close street chunks selected for near read it directly. Other
+  playground grid chunks read far first. Cover missing chunks before detail
+  upgrades. Replan within the 4 degree camera margin or 4 units of eye travel.
+  Initial TTC queues during setup and waits up to 4 s for first coverage.
+  A profiled near chunk is about 500 KB and about 330 ms of SD read.
+  A mesh that is already in view is not evicted or swapped out until its
+  replacement is uploaded and published. First publication needs no wait.
+  Replaced, evicted and parked meshes of the main place go to an
+  eight-slot retire list freed at `Zone::frameFence` after FrameBegin, so
+  their buffers stay valid without a VBlank wait inside `Zone::update`
+  (a battle camera cut evicting the last view's chunks cost a 67 ms frame
+  per sync). Count retired bytes toward free linear memory for the next
+  upload. Keep replacements charged to zone limits until the fence.
+  If the list fills, defer optional work and allow one frameSync for
+  urgent coverage. Free a mesh at once if neither eye used it since the
+  last fence. Track both eyes independently of `drawnLast`. Profiler
+  hitch lines name any frameSync in the frame (`sync <ms> x<n> at <pc>`).
+  Resolve the pc with `arm-none-eabi-addr2line -f -e toontown3ds.elf`.
+  Pump uncovered chunks before upgrades. During playground
+  turns, delay distant near upgrades over a real far substitute until six
+  updates after the last turn replan. Keep close detail and coverage live.
+  On Old 3DS, give distant offscreen playground meshes in the forward
+  half of a turn up to twice their size rank for cover reads. Keep the
+  order of visible and close meshes and the New 3DS plan unchanged.
+  While an upgrade is paused on a single-zone plan, an idle loader may
+  fill one missing far mesh after the card clears. Keep the usual cover,
+  linear memory and slot limits. The warm ring still waits for detail.
+  Empty LODs are completion markers. A zero-byte far marker cannot release
+  the loading card while a real near mesh is planned for that card chunk.
+  Neither retain eviction nor the
+  linear headroom loop can recover any memory by dropping one. Keep the
+  marker and skip the GPU wait unless replacing a real allocation.
+  The frame cap counts that shown mesh,
+  not the near mesh that is still loading, so a published far stays in the cone
+  while its near read is in flight. Vertex, index and texture upload are sliced
+  at 64 KB inside the 10 ms pump budget. A clock that does not move during the
+  copy still ends the pump after one slice, and frames at or above 50 ms log a
+  hitch. Up to two on-screen signs (letter decals on `palette_2tmlc`, ranked by
+  letter-batch screen density, out to twice `lodNear`) may take a near mesh.
+  The denser sign is first. Each still has to fit the retain cap and 130 draws.
+  Out-of-cone far textures do not count against that fit, and only the generic
+  near mesh blocking that sign is demoted. Other letter chunks stay on the
+  `lodNear` test. Choice-0 chunks outside the cell and `lodMust` read far first
+  and keep that far on screen until the near mesh publishes, including chunks
+  first planned after the card drops. Near-plan chunks and in-flight reads are
+  pinned against retain eviction for about 2 s. Only visible plans refresh
+  the near pin. The submitted set admits every
+  near mesh before far meshes; when the 150-draw cap bites, generic far scenery
+  drops before near draws or sign stand-ins. Up to two picked signs on Old 3DS
+  sample only their sign-letter textures (palette_2tmlc) one mip finer.
+  Refresh resident signs when the selection changes and restore the original
+  filtering for a sign that leaves the pair. Biasing the whole chunk caused
+  aliasing on Toon Hall's plaza tiles. GPU upload stays near
+  8 ms and at most two mesh publishes run per `Place::update`. Near upgrades stop
+  at 130 draws. Before an in-cone chunk is dropped for the frame caps, earlier near chunks (not
+  the cell, farthest first) step down to far: lodMust near meshes had spent Daisy Gardens' 15k
+  triangles and its hedge backdrop vanished. `warmAround` fills a ring outside the cone after the cone is at its chosen LOD; a finished warm
+  upload is kept, and eviction does not drop a warm hold while that preload is
+  in progress. The ring
+  only queues chunks that fit in the retain budget. Retain is 2 MiB geometry /
+  6 MiB textures on Old 3DS and 3 / 7 MiB on New 3DS (a cone's geometry stays
+  under 1 MB; the chunk-local near atlases need the texture side). Out-of-cone far
+  meshes leave the plan's cap before any near upgrade. Zone chunks draw the opaque
+  batches of every chunk first, then the blended ones (`Renderer::setBlendPass`),
+  so a sign split across chunks keeps its letters. Zone textures may be 512 px.
+  On device the guarded `tt::mem::linearFreeBytes()` check normally trims
+  offscreen meshes below 12 MiB free. Visible-set far meshes behind the camera
+  can use spare zone space for cover while at least 8 MiB remains free.
+  Count pending reads and resident meshes together, reclassifying both on a turn.
+  The allowance is 1 MiB geometry and 2 MiB textures on Old, 1 and 1 on New,
+  within the 6 / 8 MiB zone limits. New can use idle ordinary retain space for
+  more far reads under the 12 MiB rule. Trim protected cover last for critical
+  in-view reads or below 8 MiB free. Optional trims wait for the usual GPU fence.
+  Keep orbit tracing off in timing runs with `shots off`.
+  `Zone::load` reads its metadata through a separate unbuffered handle. Small seeks
+  through the loader's 128 KiB stdio buffer refilled a whole block each. The loader thread reads a chunk's
+  vertex, index and inline-texture span in one shot (`ModelStaging::read`).
+  Keep that span inside the chunk: TZ3 pool pages live in the same file
+  beyond unrelated chunks. Read adjacent pages straight into staging and
+  seek over gaps. The main thread uploads within the 8 ms pump budget.
+  Street and playground arrival does not call `finishLoading`. `finishLoading`
+  (boss / cogdo) waits for the full cone plan, not the card and not the warm ring.
+  Textures are already tiled at bake time, and new bakes store absolute indices
+  (TTM header flags bit 0) when the model fits in 16-bit indices.
 - ✅ **All 536 building interiors** (`bake_interior.py`, `docs/design/interiors.md`),
   entered with the upstream zone formula `zone - zone%100 + 500 + block`.
 - ✅ **Classic characters** (`world/cchar.*`, `docs/design/chars.md`). Mickey, Minnie,
@@ -432,7 +741,8 @@ server.
     - `setChat` chatter
     - Donald at the wheel rides the moving `DistributedBoat` (`world/boat.*`, `docs/design/boat.md`);
       the local toon rides it too (deck collision, `setParent` 3) and the boat has bell/foghorn/creak/lap
-      sounds (built, not yet run in Azahar); remaining: animated piers
+      sounds (built, not yet run in Azahar); the two pier ramps (`1000_pier_*`) are drawn and walkable at
+      DistributedBoat's pitch per boat state (raised with no boat)
     - Character and boat models now load on the shared background loader
       (`world/asset_loader.*`: fixed slots, thread prio 0x31, staging `Model`/`Anim` swapped in by the
       main thread; never hold `LinearGuard` around `Model::load`)
@@ -532,7 +842,8 @@ combat/gags, shops, tasks, pets, the full name shop, and stereo polish.
   interaction, shops, the catalog, estates, pets, fishing, gardening, racing, golf,
   minigames, trolley, parties, cog HQs, boss battles, friends lists, whispers, typed
   chat, the name shop (toons keep the server default name).
-- The tutorial. The client skips straight to the playground; the server allows this.
+- The tutorial is the default for a new Toon (docs/design/tutorial.md); `skip` in autotest_fe keeps
+  the old skip path for regressions.
 - Street zones (2100 and others), interiors, doors, tunnels between zones. Only the TTC
   playground (2000) is in scope.
 - Particles (`.ptf`), dynamic shadows (a blob shadow quad is fine), the full lighting
@@ -581,11 +892,32 @@ ref/resources/*.jpg ─┘      ├─ dna.py        DNA text parser + storage r
 | `tools/pipeline/bake_facility_floors.py` | every mint / DA office / country-club floor, assembled by the stock upstream layout code → `.tlf` (`docs/design/levels.md`) |
 | `tools/dcgen/dcgen.py` | DC → `source/net/dc_generated.h` (IDs, hash, field descriptors) |
 | `tools/gen_speedchat.py`, `tools/gen_toon_tables.py` | generated SpeedChat and ToonDNA tables |
-| `tools/server/` | local Open Toontown server (`setup.sh`, `start.sh`, `stop.sh`, `smoke_test.py` bot) |
+| `tools/server/` | local Open Toontown server (`setup.sh` on macOS, `setup_linux.sh` on Linux x86_64, `start.sh`, `stop.sh`, `smoke_test.py` bot) |
+| `tools/pipeline/ttm_pool.py` | one shared `textures.ttp` per model directory (interiors), TTM v2; `tz.py <files>` repacks `.tz` to v3 |
 | `tools/dev/azahar_test.sh` | unattended Old 3DS emulator pass (restores the user's Azahar config) |
 | `tools/dev/make_sd_package.sh` | assembles `dist/sd/` (3DSX + SD data set + placeholder `server.txt`) for the SD card; rsync, no network |
+| `tools/pipeline/bake_sky.py` | the hood skies (TT_sky + its two cloud groups, BR_sky, MM_sky, DL_sky, cog_sky) → `romfs/baked/sky/*.ttm` |
+| `tools/pipeline/bake_cog_exterior.py` | the street look of a Cog-owned building: suit landmarks, suit walls / door, cab icons (`data/cogbldg`), cogdo walls for field offices, per street `<zone>.tsb` hide boxes + Cog flats and `<zone>_cogsign.ttm` signs (Cog building and field office) (`docs/design/cogbuildings.md`) |
+| `tools/pipeline/bake_hq_elevators.py` | the Cog HQ elevators upstream loads at run time (factory, mint / DA office with their sign text, VP / CFO / CJ / CEO lobby elevators) → `data/cogbldg/hqelev_*` + per zone `<zone>.thq` / `<zone>_hqsign.ttm`; drawn while the server's elevator exists (`docs/design/cogbuildings.md`) |
+| `tools/pipeline/bake_waterfall.py` | Acorn Acres' waterfall (an Actor OZSafeZoneLoader adds at run time) → `data/zones/6000_waterfall.ttm`; `world/waterfall.*` scrolls its texture through the world shader's `uvShift` (`Renderer::setUvShift`) at the anim's 0.42 v per second |
+| `tools/pipeline/bake_moving_props.py` | called by `bake_street.py`: pulls the playground movers out of the static zone into their own `.ttm` (trolley cars, Donald's Dock piers, Goofy Speedway's GS_blimp, which `world/gs_blimp.*` flies on GSPlayground's 360 s circle). Goofy Speedway's three leader boards get the AI's cycling `setDisplay` text from `world/gs_leaderboard.*` (projected 2D text, like the HQ interior board), and the twelve race tunnel signs get DistributedRacePad's track / race type / deposit / qualify / countdown text there too (`tools/gen_gs_tunnel_signs.py` -> `source/world/gs_tunnel_signs.h`) |
+| `tools/pipeline/bake_race_town.py` | City Circuit / Blizzard Boulevard towns (DistributedRace.loadUrbanTrack's DNA) → ignored SD `data/racing/town_<A|B>_<n>.ttm` + `.trt` index; `world/race_town.*` streams showBuildings' window around the kart; `bake_racing.py` writes each urban track's polySurface8 skyline as `<track>_bg.ttm` (`docs/design/racing.md`) |
+| `tools/pipeline/bake_cashbot_train.py` | Cashbot HQ's freight trains (safezone/Train.py: the locomotive and three car types, each on its own `street_atlas.build_local` pages) → `data/zones/12000_train_*.ttm`; `world/cashbot_trains.*` replays each track's runs from the network clock (`random.seed(track + run)` through `world/py_random.h`), squishes the Toon a train meets (`squish(10)`, ownsend) and pushes it off the track |
+| `tools/pipeline/bake_br_snow.py` | The Brrrgh's falling snow (BRSafeZoneLoader starts snowdisk.ptf on the camera in the playground) → `data/zones/3000_snow.ttm`, one 64 x 64 x 30 tile of snowflake_particle cards at the emitter's live density (sized and faded as random moments of their 4.5 s life); `world/br_snow.*` draws 2 x 2 world-anchored tiles around the camera, scrolling down at the mean fall speed |
+| `tools/pipeline/anim_props.py` | called by `bake_street.py`: DNA animated props as the stock client runs them with no holiday. Interactive props (street hydrants / mailboxes / trash cans) stay static but are posed at their hood's `idle0` frame 0 (InteractiveAnimatedProp.enter), not the bind pose. `animated_prop_generic_*` props (they loop), the TTC Toon HQ periscope / telescope (frame-range tracks), each playground pet shop's window fish (PetShopFishAnimatedProp loops `swim`) and Dreamland's SleepingHydrantAnimatedProp (its Sz bob baked as a 2 pi s loop) leave the chunks (collision kept): `data/animprops/<stem>.ttm` + `.tta` (12 fps, long clips down to 4 fps under 800 KB) and `zones/<zone>.tap`; `world/anim_props.*` draws the nearest in-view ones (10 / 6,000 triangles at most) with `drawMorph`. Fixed-camera autotest steps (`view:` / `pose:`) call `holdTime(0)` so Old and New grabs share one frame; the phase otherwise follows the 3DS system tick, which drifts from the step's log clock |
+| `tools/pipeline/runtime_props.py` | called by `bake_street.py`: playground props and collision a distributed object adds at run time (Acorn Acres' DistributedPicnicTable game tables at the DNA `game_table_<n>` spots, and the seat / tablecloth spheres of those and the picnic tables) |
+| `tools/pipeline/bake_dg_flower.py` | Daisy Gardens' big flower (DistributedDGFlower loads DG_flower-mod at run time) → `data/zones/5000_flower.ttm`; `world/dg_flower.*` spins it, raises it to the AI's `setHeight` and sends `avatarEnter` / `avatarExit` from its trigger sphere |
+| `tools/pipeline/bake_butterfly.py`, `tools/gen_butterfly_points.py` | the TTC / DG butterflies (DistributedButterfly): six wing-set models with flutter / land tracks → `data/butterfly/`, and ButterflyGlobals' points → `source/world/butterfly_points.h` (`docs/design/butterflies.md`) |
 | `tools/pipeline/bake_suit_paths.py` | street DNA → `.tsp` suit point/edge graph (spec in the file; cogs walk it, `source/world/suit_path.*`) |
 | `tools/pipeline/bake_suit_placeholder.py` | the `romfs/baked/suit_placeholder.ttm` stand-in cog box |
+| `tools/pipeline/bake_timer_clock.py`, `bake_fishing_gui.py`, `bake_book_tabs.py`, `bake_purchase_gui.py`, `bake_pick_a_toon.py`, `bake_mat_gui.py` (shared `ui_atlas.py`) | ToontownTimer's alarm clock, fishingGui's cast interface, the Shtiker Book page tab icons, the purchase screens' sign plank and bean jar, AvatarChooser's background, squares and trashcan, and Make-A-Toon's round, gender and shuffle buttons → RomFS `.ttm` atlases plus generated `source/ui/*_atlas.h` geometry |
+| `tools/pipeline/bake_fish_photos.py` | FishPhoto's picture of each fish genus (FishFileDict's actor, lens and placement, the clip frame where it arrives near full size) plus the jellybean jar, old boot and quest package → `romfs/baked/fish_photos.ttm` + `source/ui/fish_photo_atlas.h`; the HUD draws FishPanel / itemGui over the world after a catch (`ui/fish_photo.*`) |
+| `tools/pipeline/bake_fish_trophies.py`, `bake_fishing_ripples.py` | FishPage's seven FishingTrophy statues / bowls → `romfs/baked/fish_trophies.ttm` + `source/ui/fish_trophy_atlas.h` (the album's trophy row); the bob's Ripples flipbook → SD `data/fishing/ripples.ttm` |
+| `tools/pipeline/bake_quest_poster.py` | QuestPoster's art (stickerbook_gui questCard / questPictureFrame, the trolley, package, building and cog icons) → `romfs/baked/quest_poster.ttm` + `source/ui/quest_poster_atlas.h`, and each quest NPC's species and head colour from NPCToons DNA → `source/ui/quest_npc_heads.h` (drawn with the laff-meter heads) |
+| `tools/pipeline/bake_loading_screen.py` | ToontownLoadingScreen's art: progress-background's radial `bg` as a 3D quad (`loading_bg.ttm`, drawn behind the front-end Toon) and toon_council's scroll for the TOON TIP (`loading_gui.ttm` + `source/ui/loading_atlas.h`); tips in `source/game/loading_tips.h` |
+| `tools/pipeline/bake_mat_room.py` | Make-A-Toon's room (`tt_m_ara_mat_room`): floor / background / spotlight plus each shop's walls and props → pooled `romfs/baked/mat_room/` (TTM v2 + `textures.ttp`), and the roomDrop / roomSquish / propSquish joint tracks → `source/ui/mat_room_tracks.h`; drawn behind the Toon with MakeAToon's camera |
+| `tools/fidelity/` | the Old vs New 3DS gate (`run_gate.sh` -> `views_run.sh` + `az_grab_wrapper.sh` + `view_grabs.py` in Azahar, scored by `compare_views.py`, from Codex af25ec7 with the QA-20261119-19 ruling of 2026-11-20 and QA-20261119-74: near detail (`near_views.detail`, stock and 3DS both scored without the toon / nametag column x 165-245) must reach 1.3x the stock render and 1.0x r11 (491 / 167 / 281 masked); for ttc_near / dd_near only, the gag shop awning cell x 280-320 y 0-40 is also masked for the r11 floor (375 / 212) and (b), never for 1.3x stock (QA-20261119-168), and against sharpening halos (QA-20261119-84) 3 px off-edge detail >= 1.0x stock, sigma 1.5 high-pass amplitude <= 1.2x stock and mean edge overshoot <= 1.5x stock (`near_views.py`, all four printed per near view); the stock counts only with the `stock_meta.json` that `stock_detail.py` writes, whose lens and poses must equal main.cpp `kViewFovYDeg` / `kViews`, whose PNG hashes must match, and whose TT_RESOURCES commit (rechecked with git), render-script hash and PNG bytes must equal `compare_views.STOCK_PIN` (the render is byte-deterministic); the Old >= 0.9x New draw check is waived only for street_near, only for byte-identical frames and only with `--plan` naming the chunks Old keeps far; each column prints PASS or FAIL; the three `_near` `view:` steps pin the 55 degree lens their r11 detail baseline was shot with (the others keep the game lens their sky boxes were set on), and `Zone::setCamera` takes that lens for its cone), `poses_run.sh` (autotest `pose:` shots from a `poses/*.txt` list), `stock_detail.py` (near-view texture detail of the stock assets at the game camera), and the offline facility / boss sweeps (`levelsweep.py`, `bosssweep.py`: stock scene vs bake, `sweep-manifest.json` with per-frame void / black / white / flat checks from `sweep_check.py`, exit 1 on a failing frame; `sweep_check.py <manifest>` re-scores every frame from the sheet PNGs) |
+| `tools/zone_test/view_plan.cpp` | host dump of what Old and New 3DS plan and draw at each autotest `view:` camera (one view, or several walked in order on one zone) |
 | `tools/pipeline/bake_golf_physics.py` | golf BAM collision nodes → versioned `.gph` meshes (grass, slick, cup, hard) |
 | `tools/gen_suit_tables.py` | upstream cog tables → `source/world/suit_tables.h` |
 | `tools/shop_test/` | gag shop rules and inventory blob vs the real upstream `InventoryBase` (`docs/design/shop.md`) |
@@ -753,8 +1085,8 @@ A/B checks. This task prohibited emulator execution.
 
 ### Toontorial protocol and assets (tutorial, 2026-10-26)
 
-New avatars choose **Play the Toontorial** or **Skip** before creation; Skip remains the
-default. TutorialManager's runtime-allocated zones are never baked by id: `world/tutorial_zones.h`
+New avatars take the Toontorial by default, as upstream NameShop: the first Toon goes straight
+in, later Toons get Enter / Skip (B goes back, never skips). TutorialManager's runtime-allocated zones are never baked by id: `world/tutorial_zones.h`
 maps them to canonical 20000/20001/20501/20502 assets at the client boundary and translates
 destinations back before Astron location updates. `tools/gen_quest_scripts.py` emits the five
 stock tutorial QuestScripts and rejects unrecognised source data. `tools/tutorial_test/run.sh`
@@ -778,9 +1110,31 @@ emulator verification; host/build checks do not establish a live tutorial play-t
   frame fence. Hard asset/ToonCache budgets remain in effect.
 - The requested completed racing asset delivery is committed explicitly under
   `sdmc-out/3ds/toontown3ds/data/racing/`, following the Cogdo/clerk SD kit precedent.
-  Those 634 Disney-derived binaries are excluded from MIT; see
+  Those 638 Disney-derived binaries are excluded from MIT; see
   `THIRD_PARTY_NOTICES.md` and the per-file racing_assets.json SHA-256 manifest.
 - Full-frame Old 3DS 30 FPS, stereo, memory high-water marks and live stock-server
   payout are pending the main agent's Azahar/hardware pass. Rigid wheels, the
   unavailable-in-the-51-clip-catalog feedPet flourish and presentation/audio gaps
   are listed explicitly in racing.md; do not claim complete visual parity.
+
+### Optional platform badges
+
+Use `badges=1` in server.txt only with TTPlatformManager at 4721.
+The default client sends no badge traffic. The optional `platform=`
+override sets the reported platform for testing. Keep the stock
+CLIENT_HELLO hash 547155168. Run `PY=.venv/bin/python bash tools/platform_test/run.sh`.
+
+### Optional Groups page
+
+The tenth book page uses TTGroupsManager at 4722. Enable with
+`groups=1` only on a server with that manager. The wire requires
+otp.dc, toon.dc, platform.dc and groups.dc in that order even if badges
+are off in the client. Run `bash tools/groups_test/run.sh` for the DC,
+wire, layout and host checks. See docs/design/groups.md.
+
+### Account pairing
+
+`net/device_pairing.h` is a dormant account flow. Keep it separate from the
+stock development login, saved settings, logs, screenshots and reconnect path.
+Require verified account and game transports before any device integration.
+See `docs/design/device_pairing.md` and `bash tools/device_pairing_test/run.sh`.

@@ -1,0 +1,17 @@
+b468f739335e5056320fd9cfad8272e9882daa49
+[4006018094273] boot: Old 3DS, romfs 00000000
+[4006018095142] shot: sdmc:/3ds/toontown3ds/shot_boot_top.bin ok
+[4006018095192] shot: sdmc:/3ds/toontown3ds/shot_boot_bottom.bin ok
+[4006018100162] boot: TTC foreground ready=1 wait=958 ms
+[4006018100198] autotest: step 0 'idle'
+[4006018102207] autotest: step 1 'run forward'
+[4006018105270] shot: sdmc:/3ds/toontown3ds/shot_run_top.bin ok
+[4006018105321] shot: sdmc:/3ds/toontown3ds/shot_run_bottom.bin ok
+[4006018105326] autotest: step 2 'run + turn right'
+[4006018107288] autotest: step 3 'running jump'
+[4006018108291] autotest: step 4 'walk (B)'
+[4006018110296] autotest: step 5 'camera orbit (L)'
+[4006018112270] orbit: cell 11 11:0/0* 6:0/0* 10:0/0* 5:0/0* 7:1/0* 1:1/0* 3:1/0* 2:1/0* 0:x/1
+[4006018112357] shot: sdmc:/3ds/toontown3ds/shot_orbit_top.bin ok
+[4006018112407] shot: sdmc:/3ds/toontown3ds/shot_orbit_bottom.bin ok
+[4006018112411] autotest: finished

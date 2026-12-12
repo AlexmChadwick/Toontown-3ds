@@ -1,8 +1,15 @@
+#include "core/gpu_sync.h"
 #include "audio/audio.h"
+#include "audio/prefill.h"
+#include "audio/sfx_stage.h"
+#include "world/asset_loader.h"
+
+#include "core/crash.h"
 
 #include <3ds.h>
 #include <cstdio>
 #include <cstring>
+#include <unistd.h>
 
 #include "core/log.h"
 #include "core/memory.h"
@@ -11,55 +18,8 @@ namespace tt::audio {
 
 namespace {
 
-// ---- .tsnd format (mirror of tools/pipeline/audio_tsnd.py, keep in sync) ----
-constexpr char kTsndMagic[4] = {'T', 'S', 'N', 'D'};
-constexpr uint16_t kTsndVersion = 1;
-constexpr uint8_t kEncPcm16 = 1;
-constexpr uint8_t kEncAdpcm = 2;
-constexpr uint32_t kFlagLoop = 1;
-constexpr uint32_t kBlockHeaderBytes = 32;
-constexpr uint32_t kAdpcmSamplesPerFrame = 14;
-constexpr uint32_t kAdpcmBytesPerFrame = 8;
-
-struct TsndHeader {
-    char magic[4];
-    uint16_t version;
-    uint8_t encoding;
-    uint8_t channels;
-    uint32_t sampleRate;
-    uint32_t numSamples;
-    uint32_t loopStart;
-    uint32_t loopEnd;
-    uint32_t flags;
-    uint32_t blockSamples;
-    uint32_t blockBytes;
-    uint32_t blockStride;
-    uint32_t numBlocks;
-    uint32_t numFrames;
-    uint32_t dataOffset;
-    uint32_t dataSize;
-    uint8_t reserved[8];
-};
-static_assert(sizeof(TsndHeader) == 64, "TSND header layout");
-
-struct AdpcmCtx {
-    uint16_t ps;
-    int16_t hist0;
-    int16_t hist1;
-    uint16_t pad;
-};
-static_assert(sizeof(AdpcmCtx) == 8, "TSND ctx layout");
-
-struct TsndChannel {
-    int16_t coefs[16];
-    AdpcmCtx loopCtx;
-    uint8_t reserved[8];
-};
-static_assert(sizeof(TsndChannel) == 48, "TSND channel layout");
-
-// Reads and validates header + channel table. Leaves the file position undefined.
-bool readHeader(FILE* f, const char* path, TsndHeader& h, TsndChannel ch[2]) {
-    if (fread(&h, sizeof(h), 1, f) != 1 || memcmp(h.magic, kTsndMagic, 4) != 0) {
+bool validHeader(const char* path, const TsndHeader& h) {
+    if (memcmp(h.magic, kTsndMagic, 4) != 0) {
         TT_LOG("audio: %s: not a .tsnd file", path);
         return false;
     }
@@ -82,6 +42,11 @@ bool readHeader(FILE* f, const char* path, TsndHeader& h, TsndChannel ch[2]) {
         TT_LOG("audio: %s: bad tsnd header", path);
         return false;
     }
+    return true;
+}
+
+bool readHeader(FILE* f, const char* path, TsndHeader& h, TsndChannel ch[2]) {
+    if (fread(&h, sizeof(h), 1, f) != 1 || !validHeader(path, h)) return false;
     if (fread(ch, sizeof(TsndChannel), h.channels, f) != h.channels) {
         TT_LOG("audio: %s: truncated", path);
         return false;
@@ -100,7 +65,13 @@ inline u16 ndspFormat(uint8_t enc) {
 
 inline float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
+// True only between a successful ndspInit and ndspExit. Every ndsp* call checks it: with
+// ndspInit failed (no DSP firmware) a channel call writes DSP memory that is not mapped (an
+// older hardware crash was a data abort in ndspChnWaveBufClear at 0x1ff57ffe).
+bool gNdspUp = false;
+
 void setMix(int chn, float left, float right) {
+    if (!gNdspUp) return;
     float mix[12] = {};
     mix[0] = left;
     mix[1] = right;
@@ -183,7 +154,7 @@ bool allSlotsFree() {
 }
 
 // Stream thread: read the next segment into slot s and queue it. Returns false on IO error.
-bool fillSlot(int s) {
+bool fillSlot(int s, bool prefetched = false) {
     Music& m = gMusic;
     const TsndHeader& h = m.hdr;
     const uint32_t end = m.loop ? h.loopEnd : h.numSamples;
@@ -193,14 +164,16 @@ bool fillSlot(int s) {
     if (segEnd > end) segEnd = end;
 
     uint8_t* slot = m.ring + size_t(s) * h.blockStride;
-    long off = long(h.dataOffset) + long(block) * long(h.blockStride);
-    if (off != m.filePos && fseek(m.file, off, SEEK_SET) != 0) return false;
-    if (fread(slot, h.blockStride, 1, m.file) != 1) {
-        m.filePos = -1;
-        return false;
+    if (!prefetched) {
+        long off = long(h.dataOffset) + long(block) * long(h.blockStride);
+        if (off != m.filePos && fseek(m.file, off, SEEK_SET) != 0) return false;
+        if (fread(slot, h.blockStride, 1, m.file) != 1) {
+            m.filePos = -1;
+            return false;
+        }
+        m.filePos = off + long(h.blockStride);
+        DSP_FlushDataCache(slot, h.blockStride);
     }
-    m.filePos = off + long(h.blockStride);
-    DSP_FlushDataCache(slot, h.blockStride);
 
     const AdpcmCtx* blockCtx = reinterpret_cast<const AdpcmCtx*>(slot);
     for (int c = 0; c < h.channels; ++c) {
@@ -216,7 +189,7 @@ bool fillSlot(int s) {
             m.ctx[s][c] = inBlock == 0 ? blockCtx[c] : m.ch[c].loopCtx;
             wb.adpcm_data = reinterpret_cast<ndspAdpcmData*>(&m.ctx[s][c]);
         }
-        ndspChnWaveBufAdd(c == 0 ? kMusicChannelL : kMusicChannelR, &wb);
+        if (gNdspUp) ndspChnWaveBufAdd(c == 0 ? kMusicChannelL : kMusicChannelR, &wb);
     }
 
     m.cursor = segEnd;
@@ -230,6 +203,7 @@ bool fillSlot(int s) {
 }
 
 void setupMusicChannels() {
+    if (!gNdspUp) return;
     const TsndHeader& h = gMusic.hdr;
     for (int c = 0; c < h.channels; ++c) {
         int chn = c == 0 ? kMusicChannelL : kMusicChannelR;
@@ -246,6 +220,7 @@ void setupMusicChannels() {
 }
 
 void stopMusicChannels() {
+    if (!gNdspUp) return;
     ndspChnWaveBufClear(kMusicChannelL);
     ndspChnWaveBufClear(kMusicChannelR);
     ndspChnReset(kMusicChannelL);
@@ -253,6 +228,7 @@ void stopMusicChannels() {
 }
 
 void streamThread(void*) {
+    tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
     Music& m = gMusic;
     for (;;) {
         if (m.streaming)
@@ -271,15 +247,28 @@ void streamThread(void*) {
                 continue;
             }
             if (cmd == Cmd::Start) {
-                // Prefill every slot while paused, then start L and R together.
+                // Main waits for this acknowledgement. Queue a safe lead for
+                // both channels, then fill the rest on the stream thread.
+                const size_t fullBytes = prefillBytes(m.loop ? m.hdr.loopEnd : m.hdr.numSamples,
+                    m.hdr.blockSamples, m.hdr.numBlocks, m.hdr.blockStride, m.numSlots, kMusicRingBytes);
+                const int initial = startupSlots(m.numSlots, m.hdr.blockSamples, m.hdr.sampleRate, fullBytes);
+                const size_t bytes = fullBytes ? size_t(initial) * m.hdr.blockStride : 0;
                 bool ok = true;
-                for (int s = 0; s < m.numSlots && ok && !m.eof; ++s) {
-                    ok = fillSlot(s);
+                if (bytes) {
+                    ok = fseek(m.file, long(m.hdr.dataOffset), SEEK_SET) == 0 &&
+                         fread(m.ring, 1, bytes, m.file) == bytes;
+                    if (ok) {
+                        m.filePos = long(m.hdr.dataOffset) + long(bytes);
+                        DSP_FlushDataCache(m.ring, bytes);
+                    }
+                }
+                for (int s = 0; s < initial && ok && !m.eof; ++s) {
+                    ok = fillSlot(s, bytes != 0);
                     m.nextSlot = (s + 1) % m.numSlots;
                 }
                 if (ok) {
                     for (int c = 0; c < m.hdr.channels; ++c)
-                        ndspChnSetPaused(c == 0 ? kMusicChannelL : kMusicChannelR, false);
+                        if (gNdspUp) ndspChnSetPaused(c == 0 ? kMusicChannelL : kMusicChannelR, false);
                     m.streaming = true;
                 } else {
                     stopMusicChannels();
@@ -316,7 +305,10 @@ void sendCmd(Cmd c) {
     LightEvent_Clear(&gMusic.ack);
     gMusic.cmd = c;
     LightEvent_Signal(&gMusic.wake);
-    LightEvent_Wait(&gMusic.ack);
+    // Bounded: a stream thread stuck in an SD read must not hang the exit path.
+    if (tt::gpu::vblankLive()) LightEvent_Wait(&gMusic.ack);
+    else if (LightEvent_WaitTimeout(&gMusic.ack, 500LL * 1000 * 1000) != 0) // exiting
+        TT_LOG("audio: stream thread did not ack cmd %d in 500 ms", int(c));
 }
 
 void stopMusicNow() {
@@ -352,6 +344,8 @@ struct Voice {
 };
 
 Sfx gSfx[kMaxSfx];
+SfxStage gStage;
+world::LoadTicket gStageOpen = world::kNoTicket;
 Voice gVoices[kNumSfxVoices];
 uint32_t gVoiceSeq = 0;
 
@@ -365,7 +359,7 @@ bool voiceBusy(int v) {
 }
 
 void stopVoiceIndex(int v) {
-    ndspChnWaveBufClear(voiceChannel(v));
+    if (gNdspUp) ndspChnWaveBufClear(voiceChannel(v));
     gVoices[v].sfx = kInvalidSfx;
 }
 
@@ -393,18 +387,35 @@ void voiceMix(int v, float volume, float pan) {
 
 bool init() {
     if (gOk) return true;
+    // ndsp uses shared channel buffers all the way to 0x1ff7ffff.
+    // A service grant alone does not map those pages in an installed CIA.
+    for (u32 addr = 0x1ff00000; addr < 0x1ff80000;) {
+        MemInfo mem{};
+        PageInfo page{};
+        const Result query = svcQueryMemory(&mem, &page, addr);
+        const u32 end = mem.base_addr + mem.size;
+        if (R_FAILED(query) || end <= addr || (mem.perm & MEMPERM_READWRITE) != MEMPERM_READWRITE) {
+            TT_LOG("audio: DSP memory unavailable at %08lX (query %08lX perm %lu) - silent mode",
+                   (unsigned long)addr, (unsigned long)query, (unsigned long)mem.perm);
+            return false;
+        }
+        addr = end;
+    }
+    TT_LOG("audio: DSP memory mapped");
     Result rc = ndspInit();
     if (R_FAILED(rc)) {
         TT_LOG("audio: ndspInit failed 0x%08lX (missing sdmc:/3ds/dspfirm.cdc?) - silent mode",
                (unsigned long)rc);
         return false;
     }
+    gNdspUp = true;
     ndspSetOutputMode(NDSP_OUTPUT_STEREO);
     ndspSetMasterVol(1.0f);
 
     gMusic.ring = static_cast<uint8_t*>(linearAlloc(kMusicRingBytes));
     if (!gMusic.ring) {
         TT_LOG("audio: no linear memory for music ring - silent mode");
+        gNdspUp = false;
         ndspExit();
         return false;
     }
@@ -419,7 +430,7 @@ bool init() {
     }
     for (Voice& v : gVoices) v = Voice{};
     gOk = true;
-    TT_LOG("audio: ndsp ok, music ring %u KB", unsigned(kMusicRingBytes / 1024));
+    TT_LOG("audio: ndspInit OK, music ring %u KB", unsigned(kMusicRingBytes / 1024));
     return true;
 }
 
@@ -428,12 +439,13 @@ void shutdown() {
     stopMusicNow();
     if (gMusic.thread) {
         sendCmd(Cmd::Quit);
-        threadJoin(gMusic.thread, U64_MAX);
-        threadFree(gMusic.thread);
+        tt::gpu::joinBounded(gMusic.thread, "audio stream");
         gMusic.thread = nullptr;
     }
     for (int v = 0; v < kNumSfxVoices; ++v) stopVoiceIndex(v);
+    cancelPreparedSfx();
     for (SfxId i = 0; i < kMaxSfx; ++i) freeSfx(i);
+    gNdspUp = false;
     ndspExit();
     linearFree(gMusic.ring);
     gMusic.ring = nullptr;
@@ -511,6 +523,63 @@ void setMusicVolume(float v) {
     if (gOk && gMusic.file) applyMusicGain();
 }
 
+void prepareSfx(const char* path) {
+    if (!gOk || gStage.path[0]) return;
+    gStage.queue(path);
+    // The SD open alone can take 20 ms. Keep the existing incremental
+    // main-thread path when there is no worker or no spare loader slot.
+    if (gStage.path[0]) gStageOpen = world::AssetLoader::requestOpen(gStage.path);
+}
+
+void cancelPreparedSfx() {
+    if (gStageOpen) {
+        world::AssetLoader::cancel(gStageOpen);
+        gStageOpen = world::kNoTicket;
+    }
+    if (auto* data = gStage.release()) {
+        mem::LinearGuard guard;
+        linearFree(data);
+        gLinearUsed -= gStage.prefix.header.blockBytes;
+    }
+}
+
+static void advancePreparedSfx() {
+    if (!gStage.path[0] || gStage.ready()) return;
+    if (gStageOpen) {
+        if (world::AssetLoader::poll(gStageOpen) == world::LoadStatus::Pending) return;
+        const int fd = world::AssetLoader::takeOpen(gStageOpen);
+        if (fd < 0) { cancelPreparedSfx(); return; }
+        gStageOpen = world::kNoTicket;
+        gStage.file = fdopen(fd, "rb");
+        if (!gStage.file) { close(fd); cancelPreparedSfx(); return; }
+        setvbuf(gStage.file, nullptr, _IONBF, 0);
+    }
+    const bool ok = gStage.advance([](const TsndHeader& h) -> uint8_t* {
+        constexpr size_t budget = 2 * 1024 * 1024;
+        if (!validHeader(gStage.path, h) || h.channels != 1 || h.numBlocks != 1 ||
+            !h.blockBytes || h.blockBytes > 256 * 1024 || gLinearUsed + h.blockBytes > budget)
+            return nullptr;
+        mem::LinearGuard guard;
+        // Leave room for foreground loads. Prefetch is optional on tight maps.
+        if (linearSpaceFree() < h.blockBytes + 1024 * 1024) return nullptr;
+        auto* data = static_cast<uint8_t*>(linearAlloc(h.blockBytes));
+        if (data) gLinearUsed += h.blockBytes;
+        return data;
+    });
+    if (!ok) cancelPreparedSfx();
+    else if (gStage.ready()) DSP_FlushDataCache(gStage.data, gStage.offset);
+}
+
+static void publishSfx(Sfx& s, const SfxPrefix& prefix, void* data) {
+    s.data = data;
+    s.bytes = prefix.header.blockBytes;
+    s.numSamples = prefix.header.numSamples;
+    s.sampleRate = prefix.header.sampleRate;
+    s.encoding = prefix.header.encoding;
+    memcpy(s.coefs, prefix.channel.coefs, sizeof(s.coefs));
+    s.ctx = prefix.ctx;
+}
+
 SfxId loadSfx(const char* path) {
     if (!gOk) return kInvalidSfx;
     SfxId id = kInvalidSfx;
@@ -519,6 +588,23 @@ SfxId loadSfx(const char* path) {
             id = i;
             break;
         }
+    // A cue can arrive after the loader publishes its descriptor but before
+    // the next update. Reuse it immediately instead of opening the file twice.
+    if (id != kInvalidSfx && gStageOpen && !strcmp(gStage.path, path))
+        advancePreparedSfx();
+    if (gStage.path[0] && !strcmp(gStage.path, path)) {
+        if (id != kInvalidSfx && gStage.data && !gStage.ready()) {
+            // A slow card or skipped frames used up the lead-in. Finish only
+            // the remaining bytes now, rather than reopening a partial file.
+            if (gStage.readChunk(UINT32_MAX)) DSP_FlushDataCache(gStage.data, gStage.offset);
+        }
+        if (id != kInvalidSfx && gStage.ready()) {
+            auto* payload = gStage.release();
+            publishSfx(gSfx[id], gStage.prefix, payload);
+            return id;
+        }
+        cancelPreparedSfx();
+    }
     if (id == kInvalidSfx) {
         TT_LOG("audio: sfx table full (%d)", kMaxSfx);
         return kInvalidSfx;
@@ -529,9 +615,14 @@ SfxId loadSfx(const char* path) {
         return kInvalidSfx;
     }
     setvbuf(f, nullptr, _IONBF, 0);
-    TsndHeader h;
-    TsndChannel ch[2];
-    if (!readHeader(f, path, h, ch)) {
+    SfxPrefix prefix;
+    const TsndHeader& h = prefix.header;
+    if (!readSfxPrefix(f, prefix)) {
+        TT_LOG("audio: %s: truncated SFX prefix", path);
+        fclose(f);
+        return kInvalidSfx;
+    }
+    if (!validHeader(path, h)) {
         fclose(f);
         return kInvalidSfx;
     }
@@ -546,15 +637,18 @@ SfxId loadSfx(const char* path) {
         mem::LinearGuard g; // the asset loader thread allocates linear memory too
         data = linearAlloc(bytes);
     }
+    if (!data && gStage.data) {
+        // A foreground cue always takes precedence over a future one.
+        cancelPreparedSfx();
+        mem::LinearGuard guard;
+        data = linearAlloc(bytes);
+    }
     if (!data) {
         TT_LOG("audio: %s: out of linear memory (%lu B)", path, (unsigned long)bytes);
         fclose(f);
         return kInvalidSfx;
     }
-    AdpcmCtx ctx{};
-    bool ok = fseek(f, long(h.dataOffset), SEEK_SET) == 0 && fread(&ctx, sizeof(ctx), 1, f) == 1 &&
-              fseek(f, long(h.dataOffset + kBlockHeaderBytes), SEEK_SET) == 0 &&
-              fread(data, bytes, 1, f) == 1;
+    const bool ok = fread(data, bytes, 1, f) == 1;
     fclose(f);
     if (!ok) {
         TT_LOG("audio: %s: truncated", path);
@@ -563,14 +657,7 @@ SfxId loadSfx(const char* path) {
         return kInvalidSfx;
     }
     DSP_FlushDataCache(data, bytes);
-    Sfx& s = gSfx[id];
-    s.data = data;
-    s.bytes = bytes;
-    s.numSamples = h.numSamples;
-    s.sampleRate = h.sampleRate;
-    s.encoding = h.encoding;
-    memcpy(s.coefs, ch[0].coefs, sizeof(s.coefs));
-    s.ctx = ctx;
+    publishSfx(gSfx[id], prefix, data);
     gLinearUsed += bytes;
     return id;
 }
@@ -663,12 +750,27 @@ int freeVoices() {
 }
 
 void setMasterVolume(float v) {
-    if (gOk) ndspSetMasterVol(clamp01(v));
+    if (gOk && gNdspUp) ndspSetMasterVol(clamp01(v));
 }
 
 void update() {
     if (!gOk) return;
+    advancePreparedSfx();
     Music& m = gMusic;
+    // Once per session, distinguish a request from DSP-confirmed playback.
+    static bool heardMusic = false, heardSfx = false;
+    if (!heardMusic && m.file && ndspChnIsPlaying(kMusicChannelL)) {
+        TT_LOG("audio: DSP music playing");
+        heardMusic = true;
+    }
+    if (!heardSfx) {
+        for (int i = 0; i < kNumSfxVoices; ++i) {
+            if (gVoices[i].sfx == kInvalidSfx || !ndspChnIsPlaying(voiceChannel(i))) continue;
+            TT_LOG("audio: DSP SFX playing, id %d", int(gVoices[i].sfx));
+            heardSfx = true;
+            break;
+        }
+    }
     if (m.ioError) {
         m.ioError = false;
         TT_LOG("audio: music read error, stream stopped");

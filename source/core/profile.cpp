@@ -51,8 +51,14 @@ int append(char* buf, size_t cap, int n, const char* fmt, const char* a, double 
 
 struct State {
     bool hitchPending = false;
-    float hitchTotal = 0, hitchBusy = 0, hitchLargest = 0;
+    float hitchTotal = 0, hitchBusy = 0, hitchLargest = 0, hitchWait = 0;
     Section hitchSection = kOther;
+    float hitchSync = 0;
+    uint32_t hitchSyncs = 0;
+    uintptr_t hitchSyncPc = 0;
+    uint64_t syncTicks = 0, syncLongest = 0;
+    uint32_t syncCount = 0;
+    uintptr_t syncPc = 0;
     uint64_t frameStart = 0;
     uint64_t lastLap = 0;
     bool open = false;
@@ -97,14 +103,21 @@ void frameBegin() {
         // Uninstrumented tails stay visible; never mislabel an early owner as audio.
         s.frameAcc[kOther] += now - s.lastLap;
         // A five-second log cadence must not miss a bad intervening frame.
-        constexpr float kHitchMs = 100.0f; // task's interactive-frame ceiling
+        constexpr float kHitchMs = 50.0f; // post-card frames should stay under this
         const uint64_t total = now - s.frameStart;
         if (ticksToMs(total) >= kHitchMs) {
             s.hitchPending = true;
             s.hitchTotal = ticksToMs(total);
             s.hitchBusy = ticksToMs(total - s.frameAcc[kWait]);
+            s.hitchWait = ticksToMs(s.frameAcc[kWait]);
             s.hitchLargest = 0;
+            s.hitchSection = kOther;
+            s.hitchSync = ticksToMs(s.syncTicks);
+            s.hitchSyncs = s.syncCount;
+            s.hitchSyncPc = s.syncPc;
             for (int index = 0; index < kCount; ++index) {
+                // A normal FrameBegin can hide a second sync earlier in this frame.
+                if (index == kWait) continue;
                 const float value = ticksToMs(s.frameAcc[index]);
                 if (value > s.hitchLargest) {
                     s.hitchLargest = value;
@@ -140,7 +153,20 @@ void frameBegin() {
         s.windows++;
     }
     s.frameStart = s.lastLap = now;
+    s.syncTicks = s.syncLongest = 0;
+    s.syncCount = 0;
+    s.syncPc = 0;
     s.open = true;
+}
+
+void noteSync(uint64_t ticks, uintptr_t caller) {
+    State& s = gS;
+    s.syncTicks += ticks;
+    s.syncCount++;
+    if (ticks >= s.syncLongest) {
+        s.syncLongest = ticks;
+        s.syncPc = caller;
+    }
 }
 
 void lap(Section sec) {
@@ -166,16 +192,33 @@ int windowFrames() {
     return gS.framesShown;
 }
 
-void logWindow(const char* label) {
+void logWindow(const char* label, bool detailed) {
     State& s = gS;
     if (s.hitchPending) {
-        log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f", label, double(s.hitchTotal),
-                   double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest));
+        if (s.hitchSyncs)
+            log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f wait %.2f sync %.2f x%u at %08lx",
+                       label, double(s.hitchTotal), double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest),
+                       double(s.hitchWait), double(s.hitchSync), unsigned(s.hitchSyncs),
+                       static_cast<unsigned long>(s.hitchSyncPc));
+        else
+            log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f wait %.2f", label, double(s.hitchTotal),
+                       double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest), double(s.hitchWait));
         s.hitchPending = false;
     }
     if (s.windows == 0 || s.windows - s.loggedWindows < static_cast<uint32_t>(kLogPeriodSec))
         return;
     s.loggedWindows = s.windows;
+    if (!detailed) {
+        // During ordinary play avoid formatting 74 floats and emitting 14
+        // lines on one frame. Keep immediate hitch diagnostics above.
+        int peak = kInput;
+        for (int i = 1; i < kCount; ++i) {
+            if (i != kWait && s.max[i] > s.max[peak]) peak = i;
+        }
+        log::write("prof: [%s] frames %d total %.2f busy %.2f ms peak %s %.2f", label,
+                   s.framesShown, double(s.totalAvg), double(s.busyAvg), kNames[peak], double(s.max[peak]));
+        return;
+    }
     char line[200];
     int n = snprintf(line, sizeof(line), "prof: [%s] frames %d total %.2f busy %.2f ms avg:", label,
                      s.framesShown, static_cast<double>(s.totalAvg), static_cast<double>(s.busyAvg));

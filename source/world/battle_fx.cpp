@@ -161,8 +161,6 @@ const GagSubTex kGagSubTextures[7][7] = {
     },
 };
 
-#ifdef __3DS__
-
 // ----------------------------------------------------------------------
 // JNT1 Loader Implementation
 // ----------------------------------------------------------------------
@@ -171,6 +169,9 @@ bool JntTrack::load(const char* path) {
     FILE* f = fopen(path, "rb");
     if (!f) return false;
 
+    // Cover a standard two-hand track in a single stdio refill. This buffer
+    // belongs to the file and is released by fclose, including on errors.
+    setvbuf(f, nullptr, _IOFBF, 10 * 1024);
     struct Header {
         char magic[4];
         uint16_t version;
@@ -183,38 +184,62 @@ bool JntTrack::load(const char* path) {
         uint32_t pad;
     } h;
 
-    if (fread(&h, 1, sizeof(h), f) != sizeof(h) || memcmp(h.magic, "JNT1", 4) != 0 || h.version != 1) {
+    // JNT1 baking and validation both fix the sample rate at 12 FPS.
+    if (fread(&h, 1, sizeof(h), f) != sizeof(h) || memcmp(h.magic, "JNT1", 4) != 0 || h.version != 1 ||
+        h.fps != 12.0f || !h.jointCount || h.jointCount > 4 || !h.frameCount || h.frameStride != h.jointCount * 48u ||
+        h.frameCount > UINT32_MAX / h.frameStride) {
         fclose(f);
         return false;
     }
 
-    jointCount = h.jointCount;
-    frameCount = h.frameCount;
-    fps = h.fps;
-    dataOffset = h.dataOffset;
-    frameStride = h.frameStride;
-
-    if (jointCount > 4) jointCount = 4;
-    fseek(f, h.nameTableOffset, SEEK_SET);
-    for (uint16_t i = 0; i < jointCount; ++i) {
-        fread(names[i], 1, 32, f);
-        names[i][31] = '\0';
+    const size_t tableBytes = h.jointCount * sizeof(names[0]);
+    const uint32_t dataBytes = h.frameCount * h.frameStride;
+    const uint64_t tableEnd = uint64_t(h.nameTableOffset) + tableBytes;
+    const uint64_t dataEnd = uint64_t(h.dataOffset) + dataBytes;
+    const uint64_t extent = tableEnd > dataEnd ? tableEnd : dataEnd;
+    // The console uses signed 32-bit file positions. Both sections must
+    // fit and be disjoint, even if a nonstandard file stores samples first.
+    if (h.nameTableOffset < sizeof(h) || h.dataOffset < sizeof(h) || extent > INT32_MAX ||
+        (h.nameTableOffset < dataEnd && h.dataOffset < tableEnd)) {
+        fclose(f);
+        return false;
     }
 
-    const uint32_t dataBytes = frameCount * frameStride;
+    // Standard tracks fit the names and alignment padding in the names
+    // array. Keep them strictly sequential, with short reads checked below.
+    if (extent <= 64 * 1024 && h.nameTableOffset == sizeof(h) && h.dataOffset <= sizeof(h) + sizeof(names)) {
+        const size_t bytes = h.dataOffset - sizeof(h);
+        if (fread(names, 1, bytes, f) != bytes) {
+            fclose(f);
+            return false;
+        }
+    } else {
+        // Check large claims against the file before allocating frame data.
+        const long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+        if (size < 0 || uint64_t(size) < extent || fseek(f, h.nameTableOffset, SEEK_SET) != 0 ||
+            fread(names, 1, tableBytes, f) != tableBytes || fseek(f, h.dataOffset, SEEK_SET) != 0) {
+            fclose(f);
+            return false;
+        }
+    }
+    for (uint16_t i = 0; i < h.jointCount; ++i) names[i][31] = '\0';
+
     data = static_cast<float*>(malloc(dataBytes));
     if (!data) {
         fclose(f);
         return false;
     }
-
-    fseek(f, dataOffset, SEEK_SET);
     const size_t read = fread(data, 1, dataBytes, f);
     fclose(f);
     if (read != dataBytes) {
         unload();
         return false;
     }
+    jointCount = h.jointCount;
+    frameCount = h.frameCount;
+    fps = h.fps;
+    dataOffset = h.dataOffset;
+    frameStride = h.frameStride;
     return true;
 }
 
@@ -231,6 +256,8 @@ int JntTrack::findJoint(const char* name) const {
     }
     return -1;
 }
+
+#ifdef __3DS__
 
 bool JntTrack::sample(int jointIdx, float t, C3D_Mtx* out) const {
     if (!data || jointIdx < 0 || jointIdx >= jointCount || frameCount == 0 || !out) return false;
@@ -266,6 +293,9 @@ GagAtlas& GagAtlas::instance() {
 
 bool GagAtlas::init() {
     if (model_.loaded()) return true;
+    hiRes_ = model_.load("romfs:/baked/inventory_gui.ttm") && model_.texture(1);
+    if (hiRes_) return true;
+    model_.unload();
     return model_.load("sdmc:/3ds/toontown3ds/data/props/inventory_atlas.ttm");
 }
 
@@ -278,20 +308,28 @@ void GagAtlas::drawIcon(int track, int level, float x, float y, float size, floa
     C3D_Tex* tex = model_.texture(0);
     if (!tex) return;
 
-    const GagSubTex& st = kGagSubTextures[track][level];
     Tex3DS_SubTexture sub;
-    sub.width = st.width;
-    sub.height = st.height;
-    sub.left = st.left;
-    sub.top = st.top;
-    sub.right = st.right;
-    sub.bottom = st.bottom;
+    if (hiRes_) {
+        // ui/inventory_gui_atlas.h: cell (level * 36, track * 36), one clear pixel of border.
+        constexpr float kCell = 36.0f, kTex = 256.0f;
+        const float x0 = level * kCell + 1, y0 = track * kCell + 1, n = kCell - 2;
+        sub = {uint16_t(n), uint16_t(n), x0 / kTex, 1.0f - y0 / kTex, (x0 + n) / kTex, 1.0f - (y0 + n) / kTex};
+    } else {
+        const GagSubTex& st = kGagSubTextures[track][level];
+        sub.width = st.width;
+        sub.height = st.height;
+        sub.left = st.left;
+        sub.top = st.top;
+        sub.right = st.right;
+        sub.bottom = st.bottom;
+    }
+    const uint16_t stWidth = sub.width;
 
     C2D_Image img;
     img.tex = tex;
     img.subtex = &sub;
 
-    const float scale = size / float(st.width);
+    const float scale = size / float(stWidth);
     if (alpha < 0.99f) {
         C2D_ImageTint tint;
         C2D_AlphaImageTint(&tint, alpha);
@@ -319,13 +357,6 @@ bool BattleFx::init() {
         {"sdmc:/3ds/toontown3ds/data/props/squirting-flower.ttm", &flowerModel_},
         {"sdmc:/3ds/toontown3ds/data/props/water-gun.ttm", &watergunModel_},
         {"sdmc:/3ds/toontown3ds/data/props/bottle.ttm", &bottleModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/splash.ttm", &splashModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/megaphone.ttm", &megaphoneModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/button.ttm", &buttonModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/feather_full.ttm", &featherModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/lipstick.ttm", &lipstickModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/phone.ttm", &phoneModel_},
-        {"sdmc:/3ds/toontown3ds/data/props/receiver.ttm", &receiverModel_},
         {"sdmc:/3ds/toontown3ds/data/props/explosion.ttm", &explosionModel_},
     };
 
@@ -336,7 +367,6 @@ bool BattleFx::init() {
     }
 
     splatAnim_.load("sdmc:/3ds/toontown3ds/data/props/splat_full_action.tta");
-    featherAnim_.load("sdmc:/3ds/toontown3ds/data/props/feather_full_action.tta");
 
     movies_.init();
     // [cog attacks]
@@ -360,17 +390,9 @@ void BattleFx::shutdown() {
     flowerModel_.unload();
     watergunModel_.unload();
     bottleModel_.unload();
-    splashModel_.unload();
-    megaphoneModel_.unload();
-    buttonModel_.unload();
-    featherModel_.unload();
-    featherAnim_.unload();
-    lipstickModel_.unload();
-    phoneModel_.unload();
-    receiverModel_.unload();
     explosionModel_.unload();
 
-    for (int i = 0; i < kMaxJntSlots; ++i) jntSlots_[i].track.unload();
+    hands_.clear();
     for (int i = 0; i < kMaxSfxSlots; ++i) {
         if (sfxSlots_[i].id != audio::kInvalidSfx) {
             audio::freeSfx(sfxSlots_[i].id);
@@ -382,6 +404,7 @@ void BattleFx::shutdown() {
 }
 
 void BattleFx::reset() {
+    audio::cancelPreparedSfx();
     movies_.reset();
     // [cog attacks]
     cogAttacks_.reset();
@@ -392,6 +415,7 @@ void BattleFx::reset() {
 }
 
 render::Model* BattleFx::getPropModel(int track, int level) {
+    // BattleMovies owns every level of Heal, Trap, Lure, Sound and Drop.
     if (render::Model* m = movies_.getPropModel(track, level)) {
         return m;
     }
@@ -404,37 +428,20 @@ render::Model* BattleFx::getPropModel(int track, int level) {
         if (level == 2) return &watergunModel_;
         if (level >= 3) return &bottleModel_;
         return &watergunModel_;
-    } else if (track == 3) { // Sound
-        return &megaphoneModel_;
-    } else if (track == 6) { // Drop
-        return &buttonModel_;
-    } else if (track == 0) { // Heal
-        if (level >= 2) return &lipstickModel_;
-        return &featherModel_;
     }
     return &tartModel_;
 }
 
-JntTrack* BattleFx::getJnt(const char* path) {
-    int best = -1;
-    for (int i = 0; i < kMaxJntSlots; ++i) {
-        if (jntSlots_[i].track.loaded() && !strcmp(jntSlots_[i].path, path)) {
-            jntSlots_[i].lastUsed = nowMs_;
-            return &jntSlots_[i].track;
-        }
-        if (best == -1 || (!jntSlots_[i].track.loaded() && jntSlots_[best].track.loaded()) ||
-            jntSlots_[i].lastUsed < jntSlots_[best].lastUsed) {
-            best = i;
-        }
+void BattleFx::prepareCue(const char* name) {
+    bool free = false;
+    for (const auto& slot : sfxSlots_) {
+        if (slot.id == audio::kInvalidSfx) free = true;
+        else if (!strcmp(slot.name, name)) return;
     }
-    if (best < 0) return nullptr;
-    jntSlots_[best].track.unload();
-    strncpy(jntSlots_[best].path, path, sizeof(jntSlots_[best].path) - 1);
-    if (!jntSlots_[best].track.load(path)) {
-        return nullptr;
-    }
-    jntSlots_[best].lastUsed = nowMs_;
-    return &jntSlots_[best].track;
+    if (!free) return; // Never evict a playing voice for speculative work.
+    char path[80];
+    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", name);
+    audio::prepareSfx(path);
 }
 
 void BattleFx::playCue(const char* name, float volume) {
@@ -557,12 +564,8 @@ void BattleFx::onHit(uint32_t targetId, uint32_t attackerId, int track, int leve
         } else {
             playCue("throw_slice_hit");
         }
-    } else if (track == 5) { // Squirt
-        if (miss) {
-            playCue(level == 0 ? "squirt_flower_miss" : "squirt_gun_miss");
-        } else {
-            playCue(level == 0 ? "squirt_flower_hit" : "squirt_gun_hit");
-        }
+    } else if (track == 5) { // Squirt: the spray already played at release; a miss has its own cue
+        if (miss) playCue(level <= 0 ? "squirt_flower_miss" : level == 1 ? "squirt_glass_miss" : "squirt_gun_miss");
     } else if (track < 0) { // Cog attack hit toon
         if (!miss) playCue("toon_hit");
     }
@@ -577,7 +580,6 @@ void BattleFx::onHit(uint32_t targetId, uint32_t attackerId, int track, int leve
                 splats_[i].level = level;
                 splats_[i].startMs = nowMs_;
                 splats_[i].durMs = 500;
-                splats_[i].isSplash = (track == 5);
                 break;
             }
         }
@@ -594,6 +596,7 @@ void BattleFx::onDie(uint32_t cogId, uint32_t startMs) {
             kapows_[i].durMs = 600;
             kapows_[i].playedAudio = false;
             kapows_[i].playedSpin = false;
+            prepareCue("Cog_Death");
             break;
         }
     }
@@ -644,6 +647,10 @@ void BattleFx::update(float dt, uint32_t nowMs, const Battle* battle, const Toon
             if (!p.soundPlayed && nowMs >= p.arc.startMs) {
                 p.soundPlayed = true;
                 if (p.track == 4) playCue("pie_throw");
+                else if (p.track == 5) {
+                    // MovieSquirt plays the spray as the water leaves, not only on the hit frame.
+                    playCue(p.level <= 0 ? "squirt_flower_hit" : p.level == 1 ? "squirt_glass_hit" : "squirt_gun_hit");
+                }
             }
 
             if (p.arc.done(nowMs)) {
@@ -682,6 +689,7 @@ void BattleFx::update(float dt, uint32_t nowMs, const Battle* battle, const Toon
             if (nowMs + 4600 >= kapows_[i].startMs && !kapows_[i].playedSpin) {
                 kapows_[i].playedSpin = true;
                 playCue("Cog_Death", 0.8f);
+                prepareCue("ENC_cogfall_apart");
             }
             if (nowMs + 400 >= kapows_[i].startMs && !kapows_[i].playedAudio) {
                 kapows_[i].playedAudio = true;
@@ -697,7 +705,37 @@ void BattleFx::update(float dt, uint32_t nowMs, const Battle* battle, const Toon
     cogAttacks_.update(dt, nowMs, battle);
 }
 
-void BattleFx::drawExplosion(render::Renderer& renderer, float x, float y, float z) const {
+void BattleFx::drawSplatDemo(render::Renderer& renderer, int track, int level, float x, float y, float z, float h,
+                             float age) {
+    if (!modelsLoaded_) return;
+    ActiveSplat keep[kMaxSplats];
+    memcpy(keep, splats_, sizeof keep);
+    const uint32_t keepNow = nowMs_;
+    for (ActiveSplat& o : splats_) o.active = false;
+    ActiveSplat& s = splats_[0];
+    s = ActiveSplat{};
+    s.active = true;
+    s.track = track;
+    s.level = level;
+    s.x = x, s.y = y, s.z = z, s.h = h;
+    nowMs_ = 1000000u;
+    s.startMs = nowMs_ - uint32_t(age * 1000.0f);
+    s.durMs = 0xFFFFFFu;
+    draw(renderer, nullptr, nullptr);
+    memcpy(splats_, keep, sizeof keep);
+    if (render::Model* prop = getPropModel(track, level); prop && prop->loaded()) {
+        // The thrown or squirted prop itself, a little above the splat.
+        C3D_Mtx m;
+        Mtx_Identity(&m);
+        Mtx_Translate(&m, x, y, z + 4.5f, true);
+        Mtx_RotateZ(&m, h * kDegToRad, true);
+        renderer.drawModel(*prop, m);
+    }
+    if (track == 4 && level == 2) drawExplosion(renderer, x, y, z + 7.0f, float(keepNow % 1250u) / 1000.0f); // Cog death
+    nowMs_ = keepNow;
+}
+
+void BattleFx::drawExplosion(render::Renderer& renderer, float x, float y, float z, float age) const {
     if (!explosionModel_.loaded()) return;
     // setBillboardPointEye: the card's +Y points from the eye through the burst.
     const C3D_FVec& eye = renderer.eye();
@@ -709,7 +747,11 @@ void BattleFx::drawExplosion(render::Renderer& renderer, float x, float y, float
     Mtx_RotateZ(&m, atan2f(-dx, dy), true);
     Mtx_RotateX(&m, atan2f(dz, flat), true);
     Mtx_Scale(&m, 0.4f, 0.4f, 0.4f);
+    // Older bakes flattened the frames into one overlapping card (two batches); draw those whole.
+    const int frames = int(explosionModel_.numBatches());
+    if (frames > 2) renderer.setOnlyBatch(int(age * 24.0f) % frames);
     renderer.drawModel(const_cast<render::Model&>(explosionModel_), m);
+    renderer.setOnlyBatch(-1);
 }
 
 void BattleFx::draw(render::Renderer& renderer, const Battle* battle, const ToonLook* localLook) {
@@ -754,11 +796,9 @@ void BattleFx::draw(render::Renderer& renderer, const Battle* battle, const Toon
             Mtx_RotateZ(&m, s.h * kDegToRad, true);
             Mtx_Scale(&m, cfg.scale, cfg.scale, cfg.scale);
 
-            if (s.isSplash) {
-                renderer.setBaseTint(cfg.r, cfg.g, cfg.b, cfg.a);
-                if (splashModel_.loaded()) renderer.drawModel(splashModel_, m);
-                renderer.setBaseTint(1.0f, 1.0f, 1.0f, 1.0f);
-            } else if (splatModel_.loaded() && splatAnim_.loaded()) {
+            // Squirt hits are MovieSquirt's 'splash-from-splat': the same splat actor as the
+            // pies, coloured (0.75, 0.75, 1). (splash.bam is a 4-frame water flipbook.)
+            if (splatModel_.loaded() && splatAnim_.loaded()) {
                 u32 a = 0, b = 0;
                 float blend = 0.0f;
                 render::sampleClip(splatAnim_, age, &a, &b, &blend);
@@ -773,7 +813,8 @@ void BattleFx::draw(render::Renderer& renderer, const Battle* battle, const Toon
     // billboarded to the eye, at the Cog's height - 0.2, for 0.6 s.
     for (int i = 0; i < kMaxKapows; ++i) {
         const ActiveKapow& k = kapows_[i];
-        if (k.active && nowMs_ >= k.startMs) drawExplosion(renderer, k.x, k.y, k.z + (k.height > 0 ? k.height - 0.2f : 3.0f));
+        if (k.active && nowMs_ >= k.startMs) drawExplosion(renderer, k.x, k.y, k.z + (k.height > 0 ? k.height - 0.2f : 3.0f),
+                                                        float(nowMs_ - k.startMs) / 1000.0f);
     }
 
     // 4. Draw held props
@@ -794,10 +835,7 @@ void BattleFx::draw(render::Renderer& renderer, const Battle* battle, const Toon
             const ToonAvatar* av = isToon && toonLookup_ ? toonLookup_(toonLookupUser_, pr.actorId) : nullptr;
             ToonAvatar::TorsoFrame torso;
             if (av && av->torsoFrame(&torso) && torso.torsoKey) {
-                char path[96];
-                snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/toon/%s_%s.jnt", torso.torsoKey,
-                         kToonAnimNames[torso.anim]);
-                const JntTrack* jnt = getJnt(path);
+                const JntTrack* jnt = hands_.get(torso.torsoKey, torso.anim, pr.startMs, nowMs_);
                 C3D_Mtx hand;
                 const int right = jnt ? jnt->joint("def_joint_right_hold") : -1;
                 if (jnt && right >= 0 && jnt->sample(right, torso.time, &hand)) {

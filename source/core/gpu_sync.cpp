@@ -1,0 +1,71 @@
+#include "core/gpu_sync.h"
+
+#include "core/log.h"
+#include "core/profile.h"
+
+// Internal to citro3d 1.7.1. This waits for the GX queue, then clears
+// it. Only call it after submission, never during command recording.
+extern "C" void C3Di_RenderQueueWaitDone(void);
+
+namespace tt::gpu {
+namespace {
+volatile bool gVblankLive = true;
+bool gHaveBegin = false;
+u32 gLastBegin = 0;
+bool gSubmitted = false;
+// Main-thread joins only. A timed-out reader still owns its file handle.
+bool gLeftWorker = false;
+}
+
+bool vblankLive() { return gVblankLive; }
+void setVblankLive(bool live) { gVblankLive = live; }
+
+bool frameBegin() {
+    // At C3D_FrameRate(60) the counter advances every vblank. Wait out the
+    // first tick only if it hasn't happened yet. SYNCDRAW waits for the next
+    // tick and the previous GPU submission. A slight overrun thus costs three
+    // ticks instead of rounding up to the next even tick at four.
+    while (vblankLive() && gHaveBegin && C3D_FrameCounter(0) == gLastBegin)
+        gspWaitForAnyEvent();
+    if (!vblankLive() || !C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) return false;
+    gSubmitted = false;
+    gLastBegin = C3D_FrameCounter(0);
+    gHaveBegin = true;
+    return true;
+}
+
+void frameEnd() {
+    C3D_FrameEnd(0);
+    gSubmitted = true;
+}
+
+__attribute__((noinline)) void frameSync() {
+    if (!vblankLive() || !gSubmitted) return;
+#if TT_PROFILE
+    const uint64_t t0 = svcGetSystemTick();
+#endif
+    C3Di_RenderQueueWaitDone();
+    gSubmitted = false;
+    if (vblankLive()) C3D_FrameSync();
+#if TT_PROFILE
+    prof::noteSync(svcGetSystemTick() - t0, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
+#endif
+}
+
+bool allWorkersJoined() { return !gLeftWorker; }
+
+bool joinBounded(Thread t, const char* name, u64 timeoutNs) {
+    if (!t) return true;
+    const Result rc = threadJoin(t, gVblankLive ? U64_MAX : timeoutNs);
+    if (R_FAILED(rc)) {
+        gLeftWorker = true;
+        TT_LOG("exit: %s thread did not stop in %u ms (0x%08lX); leaving it", name,
+               unsigned(timeoutNs / 1000000ULL), (unsigned long)rc);
+        tt::log::flush();
+        return false;
+    }
+    threadFree(t);
+    return true;
+}
+
+} // namespace tt::gpu

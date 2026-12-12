@@ -55,6 +55,11 @@ plan, and [docs/test-log.md](docs/test-log.md) for measured results.
 
 ## Build
 
+The frame scheduler uses the internal citro3d 1.7.1 queue wait
+`C3Di_RenderQueueWaitDone` after submission. Recheck that symbol and its
+queue-clearing semantics before updating citro3d. Run the pacing checks in
+`tools/perf_test/round_host.sh` and test HOME Close on both device profiles.
+
 Pre-baked Phase 1 assets are committed in `romfs/baked/`. To re-bake them from
 `ref/resources` (needs the submodules and the Python venv), run:
 ```bash
@@ -69,7 +74,36 @@ and
 ```bash
 make cia
 ```
-produces `toontown3ds.cia`.
+produces the small development `toontown3ds.cia` for use with external data.
+
+### Build a single installer
+
+After `make`, point `DATA` at the complete baked game data directory. It
+must contain the current TTC zone, all 37 zone and minimap sets, the 539
+interiors, character packs, sound, and the other game assets. A partial
+developer bake or a directory of changed files alone is insufficient.
+
+When baking the release assets, enable `TT_ATLAS_WORLD_DETAIL=1` for
+the 23 verified zones in `tools/pipeline/near_detail.py` and
+`TT_ATLAS_TTC_DETAIL=1` for zone 2000. The first option uses tile IDs
+from the current source art and layout. Revalidate them after art changes.
+Check the result in the pipeline virtual environment with
+`TT_DETAIL_ZONES=/path/to/complete/data/zones python -I -B tools/pipeline/test_near_detail.py`.
+
+```bash
+python3 -B tools/release/test_stage_game.py
+DATA=/path/to/complete/data tools/release/build_one_scan_cia.sh
+```
+
+The script needs Python 3, makerom and bannertool on PATH. It stages a
+fresh RomFS and verifies the memory profile, hashes and every staged file
+before replacing `toontown3ds-one-scan.cia`. Allow space for the staging
+copy and the installer. Pass an output path as the first argument to
+choose another name. Set `STAGE` to an unused path to retain the staged
+tree for inspection. No server configuration or DSP firmware belongs
+in the game data.
+
+### Assemble a developer SD card
 
 To assemble the SD-card tree (the 3DSX, the SD data set and a placeholder `server.txt`)
 in `dist/sd/`, run `make` and then:
@@ -82,23 +116,29 @@ It mirrors `sdmc-out/3ds/toontown3ds/data/` with rsync, prints the size and leav
 
 ## Install on a 3DS
 
-Copy the contents of `dist/sd/` to the root of the SD card. Merge the `3ds` folder,
+**Single installer.** Install the full CIA directly. No game data copy or
+patch is needed. Old data files can stay in place. This build streams
+assets from its own RomFS, including the updated Toon HQ doors. It still
+reads your local server settings and uses the console's DSP firmware for
+sound. See steps 4 and 5 below.
+
+**Development builds.** Copy the contents of `dist/sd/` to the root of the SD card. Merge the `3ds` folder,
 do not replace it. The result looks like this:
 
 ```
 sdmc:/3ds/toontown3ds/toontown3ds.3dsx   Homebrew Launcher app
-sdmc:/3ds/toontown3ds/data/             baked SD data set, about 480 MB
+sdmc:/3ds/toontown3ds/data/             external game data for development
 sdmc:/3ds/toontown3ds/server.txt        server settings (see below)
 ```
 
 1. **3DSX (Homebrew Launcher).** Launch "Toontown 3DS" from the Homebrew Launcher. It
    finds `/3ds/toontown3ds/toontown3ds.3dsx` by the folder-per-app convention.
-2. **CIA (FBI).** Build `toontown3ds.cia` with `make cia` and copy it to the SD card,
+2. **Development CIA (FBI).** Build `toontown3ds.cia` with `make cia` and copy it to the SD card,
    in any folder on the card. In FBI, choose *SD*, select the file, then *Install*.
-   The CIA reads the same `sdmc:/3ds/toontown3ds/` data folder, so the data set still
+   This small CIA reads the same `sdmc:/3ds/toontown3ds/` data folder, so the data set still
    has to be on the card.
 3. **SD data set.** It holds every toon species and clothing pack, the streets, all
-   536 building interiors, the playgrounds with their music and the character and
+   539 building interiors, the playgrounds with their music and the character and
    boat assets. Without it you only get the default toon and the TTC playground from
    RomFS. See "Bake the SD data set" for how to produce it.
 4. **Sound.** Dump the DSP firmware once with the "DSP1" homebrew
@@ -114,10 +154,9 @@ sdmc:/3ds/toontown3ds/server.txt        server settings (see below)
    online=1            # 0 = offline, no network at all
    ```
 
-   The defaults are `host=127.0.0.1`, `port=7198`, `token=3ds-player`, `online=1`.
-   On the 3DS, `127.0.0.1` means the console itself, so set `host` to your PC's LAN
-   address. The PC and the 3DS must be on the same network, and the firewall must allow
-   TCP 7198 in.
+   Without a local override the client uses the built-in settings in
+   `source/core/config.h`. For LAN development, use the PC's LAN address
+   and allow TCP 7198 through its firewall.
 
 ## Bake the SD data set
 
@@ -159,6 +198,12 @@ tools/server/start.sh --reset   # wipe accounts and toons first
 
 `start.sh` needs `ref/open-toontown` and `ref/resources`. The prebuilt `astrond` is
 x86_64, so on Apple silicon it runs under Rosetta. Logs go to `tools/server/logs/`.
+
+On Linux x86_64, run `tools/server/setup_linux.sh` once instead of `setup.sh`. It needs
+only curl and git (no sudo, no system compiler): it fetches a conda-forge toolchain with
+micromamba into `tools/server/.deps/`, builds `astrond` from Astron and the Panda3D fork
+from source, and creates `tools/server/.venv`. `start.sh` and `stop.sh` work on both
+systems.
 Test the server from the PC with `tools/server/smoke_test.py` before you involve the
 3DS. Then set `host=` in `server.txt` to the PC's LAN address.
 
@@ -209,7 +254,8 @@ see [docs/test-log.md](docs/test-log.md). Record results there.
 | `tools/pipeline` | offline bam/DNA → 3DS asset baker (Python) |
 | `tools/dev` | dev helpers (render-target dump decoder) |
 | `tools/toolchain` | from-source devkitARM bootstrap |
-| `meta` | icon, banner, CIA `app.rsf` |
+| `meta` | icon, 3D HOME banner (`banner.bnr` / `banner.cgfx`), CIA `app.rsf` |
+| `tools/banner` | Regenerate HOME Menu CBMD + BCWAV from `ref/resources` (see `tools/banner/README.md`) |
 | `ref` | upstream submodules: open-toontown (code) and resources (assets) |
 
 ## License

@@ -1,0 +1,287 @@
+ccb89c20d2515c04c629782ba9211b7bfbb6377f
+
+# Old 3DS after changes, 2026-12-12
+
+## Dec 12 round 2: GPU syncs on battle camera cuts
+
+Old Azahar, loopback four-Cog fixture with two scripted rounds, same SD
+bake ([evidence](r2-sync.txt)). `789cc33` makes hitch lines name any
+frameSync in the frame and its caller. Nine of the twelve active round
+hitches were one 27 to 29 ms sync inside `Zone::update`: the headroom and
+retain eviction dropped chunks the previous battle camera had submitted.
+`c844e53` retires those meshes to an eight-slot list freed at the next
+frame fence, and frees the loading card after the fence.
+
+| Metric (Old Azahar) | `789cc33` | `c844e53` |
+| --- | ---: | ---: |
+| Two rounds mean fps | 29.64 | 29.81 |
+| Active hitches at least 50 ms / over 100 ms | 12 / 0 | 3 / 0 |
+| Slowest active frame, ms | 67.53 | 66.90 |
+| First hitch after leaving, ms | 67.35 | none |
+| Min linear free, KiB | 8863 | 8863 |
+| TTC motion fps windows / hole frames | same / 0 of 269 | same / 0 of 269 |
+| Card-drop frame 2226 / 2200 / 2000 / 2301, ms (vs `dec12-travel`) | 99.65 / 133.05 / 66.22 / 99.61 | 91.37 / 124.78 / 50.80 / 91.36 |
+
+`ccb89c2` loads the battle timer clock at startup and the street path
+graph behind the loading card: two rounds 29.83 fps mean, 3 hitches,
+slowest 56.30 ms; the 33.62 ms join frame from the clock is gone.
+
+In `c844e53` the three hitches left are not syncs (net 37.74, hud 33.62, dact 39.82 ms
+largest sections, plus one 27.88 ms wait). On hardware every avoided sync
+is a dropped frame on each battle camera cut; emulator timing is not cycle
+accurate and charges no GPU time.
+
+## Dec 12 later: zone open and turning cover
+
+Old Azahar, same settings and SD bake. Not cycle accurate; Azahar models
+SD read delay but not GPU time.
+
+* [Load](dec12-load.txt), `b18aaed`: opening 2200 / 2300 fell from 752 to
+  233 ms and TTC from 368 to 121 ms. To playable: 2226 1943 to 1408,
+  2200 3083 to 2548, 2301 1575 to 1040, 2000 2746 to 2512 ms. Longest
+  loading frame 1737.98 to 1377.85 ms, still behind the card.
+* [Orbit](dec12-orbit.txt), `3a759f3` and `458cbd0`: frames with an
+  in-cone chunk lacking a mesh, 29 of 57 during the orbit before, 0 of 59
+  after, and 0 of 208 across run, run and turn, and B walk. 12 windows
+  mean 29.64 fps, minimum linear free 10263 KiB (10986 before).
+* Four-Cog loopback rounds on the cover build: 46 windows, 29.62 fps
+  mean, 13 hitches, none over 100 ms, slowest 73.45 ms (67.30 before),
+  minimum linear free 8863 KiB (9572 before), no load failures.
+* Emulator caveat for loading frames: a temporary timing build (not
+  committed, `dec12-tq`) logged 136 SD opens at 14.9 to 25.2 ms each
+  and 65 RomFS opens at most 6.7 ms. Small model and animation loads
+  ended on 16.7 ms boundaries (33 or 50 ms) whatever their size. The
+  TTC place frame (about 1.6 s) is mostly about one frame per SD file
+  across 21 files. Azahar seems to finish FS requests on frame boundaries.
+  Treat these loading pauses as emulator figures; console load timing is owed.
+
+## Dec 12: return to play and movement on one product
+
+Old Azahar at 100 percent with Null audio, stereo off and no gameplay
+screenshots. This is not cycle accurate. See the [pack](QA-PACK.md)
+for package hashes and the hardware checklist.
+
+* [TTC](dec12-ttc.txt): 5.925 s from boot log to first scripted step,
+  including 958 ms foreground wait. The motion and four-view results
+  reproduced the round 6 rows below, including four and three hitches
+  respectively. Sampled heap peaked at 3771 KiB. Linear and VRAM free
+  minima were 10598 and 4194 KiB. Loading a new place still pauses much
+  longer: [travel](dec12-travel.txt) recorded a 1737.98 ms frame.
+* [Four Cogs](dec12-exit.txt): scripted loopback, two rounds at 29.62
+  fps mean across 46 windows, 33.78 ms mean reciprocal, 13 hitches up
+  to 67.30 ms. Peak sampled heap 4990 KiB, minimum free linear and VRAM
+  9572 and 4194 KiB. The single hitch after leaving fell from 100.43 to
+  67.00 ms. The clip list only stores IDs and a reference. Clearing it
+  no longer waits an additional VBlank. The actual pose cache still
+  publishes and releases buffers after the regular GPU fence.
+
+## Round 6: one product, Old Azahar
+
+Same [baseline](BASELINE.md) bake, 100 percent Old model and aggregation,
+Null audio, stereo off. The [TTC log](r6-timing.txt) includes all four
+TTC views and no gameplay screenshots. The [orbit dump](r6-orbit.txt)
+was a separate run. These are means of one-second samples and reciprocal
+frame times, not percentiles. Emulation is not cycle accurate.
+
+| Workload | Samples | fps min / mean / max | Approx ms | Hitches >=50 ms | Worst ms |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Initial idle | 2 | 29.7 / 29.80 / 29.9 | 33.56 | 0 | none logged |
+| Run, turn, jump, walk, orbit | 10 | 26.9 / 29.50 / 29.9 | 33.93 | 4 | 67.18 |
+| Four TTC views | 49 | 28.9 / 29.84 / 29.9 | 33.52 | 3 | 67.64 |
+| Four-Cog input | 20 | 27.8 / 29.79 / 29.9 | 33.57 | 1 | 73.90 |
+
+Offline boot log to first step was 5.891 s, including 0.959 s for
+foreground coverage. This is 0.769 s longer than the original baseline
+and 2.240 s shorter than the round 5 after run. Peak sampled heap was
+3771 KiB; minimum free linear / VRAM 10598 / 4194 KiB. The 12 MiB
+linear target is still missed. All seven hitches were wait-dominated.
+No offline timing frame logged over 100 ms. See [streaming](FLICKER.md)
+for read sizes and the limits of the orbit result.
+
+[Loopback input](r6-battle.txt) uses the same four opponents and
+WaitForInput interval as the baseline. Peak heap 4599 KiB, minimum free
+linear / VRAM 12298 / 4194 KiB. HUD took 40.87 ms of the 73.90 ms
+frame. There was also a 66.83 ms network entry hitch just before the
+active interval. No working DSP, stock AI or attack movies. These figures
+cannot establish sustained 30 fps in a fight. HARDWARE-OWED.
+
+Recalculate with `python3 -I tools/perf_test/round_stats.py qa/oldperf/{before-timing,r6-timing,before-battle,r6-battle}.txt`.
+
+## Round 5: Old Azahar, not hardware
+
+Same TTC bake, emulator profile and sample aggregation as [baseline](BASELINE.md).
+The [TTC run](after-timing.txt) used 2f902f1, before the final change
+to **online battle music only**. The [input run](final-battle.txt) used
+d251bfd. No gameplay captures during timing. All times below are emulated.
+
+| Workload | Samples | fps min / mean / max | Approx ms | Hitches >=50 ms | Worst ms |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Initial idle | 2 | 29.8 / 29.85 / 29.9 | 33.50 | 0 | none logged |
+| Run, turn, jump, walk, orbit | 10 | 27.9 / 29.30 / 29.9 | 34.15 | 6 | 66.85 |
+| Four TTC views | 49 | 27.9 / 29.68 / 29.9 | 33.70 | 11 | 67.64 |
+| Four-Cog input | 19 | 27.4 / 29.72 / 29.9 | 33.67 | 3 | 73.36 |
+
+Peak sampled heap / minimum free linear / minimum free VRAM in KiB:
+9252 / 10867 / 4194 offline, 9653 / 12298 / 4194 in battle. Offline
+boot log to first input went from 5.122 to 8.131 s, including 3.215 s
+waiting for initial coverage. This is not a measured street transition.
+The first idle hitch moved out of gameplay. Some 67 ms frames remain.
+The offline linear minimum is below the 12 MiB eviction target.
+
+The existing `battle: sound` label supplies the 20 s clock, with a 60 s
+input hold. `tools/perf_test/four_cogs.py` uses only a private loopback
+test connection, the pinned DC packer and the unmodified client binary.
+Set `TT_ETC` to stock `etc`, `TT_DATA` to the installed bake and `TMPDIR`
+to a lane directory. Under the native lock with nice 15, run
+`.venv/bin/python -I -B tools/perf_test/four_cogs.py APP OUTPUT --seconds 75`.
+Use `--capture` separately for a short visual check. The test requires
+an active input state, four suit IDs and completion. It does not time
+Sound or other movies. The baseline repeatedly opened the battle track
+on SD even without audio. A separate intermediate run at 2f902f1 also
+showed about 37 ms under actors but did not finish and is excluded.
+After the fix, the active round settled near 29.9 fps. Both runs were
+silent. This difference does not predict the result with working DSP.
+
+HARDWARE-OWED: emulation is not cycle accurate. These timings do not
+establish 30 fps, memory safety, load time or audio on an Old console.
+
+## Loopy Lane HQ pressure repro, round 5
+
+The round 5 table predates `9eb199c`. That revision was measured
+separately at the second Loopy Lane HQ door with the same first four
+poses as `d251bfd`. At pose 4, the last 15 sampled windows averaged
+14.98 fps [before](before-hq.txt) and 29.92 fps [after](after-hq.txt).
+Both delivered 109 draws and 9445 triangles in the last window. All four
+top-screen pose images matched byte for byte. The repeated wait was for
+an empty chunk under linear pressure. [Flicker notes](FLICKER.md) give
+the repro, residual capture and wait hitches, and limits of the images.
+
+## Earlier static counts
+
+| Cost | Before 21cabb52 | After c723ca1 |
+| --- | ---: | ---: |
+| BattleFx + BattleMovies initial SD prop model and clip requests | 50 | 40 |
+| File bytes for those requests | 557440 | 496768 |
+| Old street path walkers submitted to model drawing | up to 96 actor slots | up to 8 walkers |
+| Four type C bodies plus f, bf, cc, sc heads: vertices | 1850 | 1490 |
+| Same sample: triangles | 1816 | 1396 |
+| Same sample: batches | 33 | 33 |
+| Type B skeleton body: triangles | 1494 | 396 |
+| Six bodies: neutral, walk and defeat morph frames, bytes | 6591952 | 2810032 |
+| Attack/reaction slots across the six bodies | 60 | 8 |
+| Old morph frame payload ceiling including actions, bytes | 41702448 | 6008000 |
+| TTC near and far geometry, textures and fog | see baseline | unchanged |
+
+The prop delta removes nine model reads and one animation read. The initial
+sky, minimap and laff atlas reads moved to setup, so those reads still count
+against cold launch. The shared cache reuses the least recently played
+eligible slot and waits for the batch to publish replacements. The ceiling
+sums all six base groups and the largest ten other baked actions per body
+before, or eight largest overall after. It deliberately includes actions
+that may never play. It excludes allocator overhead, staged/cancelled work,
+geometry, textures, attachment matrices and other subsystems. The old
+ceiling exceeded the entire 24 MiB linear heap; it was not measured usage.
+New retains full meshes and shares the eight-slot limit (16430552 bytes
+by the same conservative calculation). Repeated fights still need a soak.
+
+The street limit applies only to walking paths, not battle overrides,
+scripted actors, contact or networking. Stereo shares the list between
+eyes. The existing nearest-eight remote Toon cap and local Toon detail
+are unchanged. Asset checks do not validate how low meshes look up close.
+
+## Host regressions
+
+At `72f111c` the [SD manifest check](host-regressions.txt) regenerated
+the checked-in Cog table exactly. The 24 body meshes
+have nonempty batches for clothing and hand tint or skeleton ties. Normal
+clips have head attachments, including defeat clips.
+
+At `71a2fa9` a temporary Panda3D 1.10.15 wheel unblocked the
+[pipeline replay](pipeline-checks.txt). All 66 fixtures returned OK:
+29 far-color, three ground-split and 34 synthetic fidelity scorer tests.
+They check geometry, texture handling and scoring logic, not rendered frames.
+
+At `f331894` five [host timing and selection checks](timing-fixtures.txt)
+exited 0. The profiler reported the injected 125 ms hitch under loads.
+With `shots off`, the parser produced the same inputs, step times, labels
+and completion tick as with capture enabled, including all four TTC views
+and the Cog attack series. This checks the script, not the frame cost of
+playing a battle. The host fixture now uses the same touch type and key
+bits as the pad tables and includes the front end's tutorial skip setter.
+
+## Fixed-camera visual comparison
+
+Both profiles completed all eight views at d251bfd. The unmodified
+[scorer returned 1](visual-r5.txt). Old vs New SSIM was at least 0.9992,
+but both missed the near texture and off-edge targets against pinned
+stock at TTC and Donald's Dock. Silly Street near frames were identical
+with Old chunks 6 and 54 at far detail. These captures include slow
+render-target dumps and loads, so they are excluded from the timing table.
+
+## Still to measure
+
+1. Install and time both packages on a console. The built CIA profile
+   check found Legacy, 64 MB, no L2, 268 MHz and DSP read/write mapping.
+2. See round 7 for the two baseline near comparisons. Recheck on new
+   SD content at the same poses. Inspect close Cog faces, joint attachments,
+   disguises, defeat clips, crowd turns, shadows and labels in both eyes.
+   Save each `log.txt` with the full tested commit as line 1, then run
+   `python3 -I -B tools/perf_test/ttc_stats.py <log.txt>` on each copy.
+   This includes entry hitches and every paired fps/memory sample in the
+   four fixed TTC poses. Compare only logs from matching bakes. Keep the
+   original logs for per-frame causes and review of the visual gate.
+3. On the same local setup run the front end through Toontorial and TTC.
+   Measure cold launch and zone entry separately. With `shots off`, record
+   all fps samples and hitches through a walk and a confirmed four-Cog
+   fight, including movie changes. Log heap, linear and VRAM through
+   repeated fights and transitions. Keep screenshots separate from timing.
+4. Real Old 3DS or 2DS still owes 30 fps in both scenarios, no stutter over
+   100 ms, TTC under 20 s and no crashes or allocation failures. Emulator
+   numbers alone cannot establish those outcomes.
+
+## Two scripted rounds on Old Azahar
+
+The [movie log](r7-movies.txt) records checkout `9295aa0`, the same
+`b468f73` 3DSX, plus the new local fixture. Use the loopback setup above
+with `--movies --seconds 104`. Recalculate with
+`python3 -I tools/perf_test/round_stats.py qa/oldperf/r7-movies.txt`.
+The client chooses group Sound twice from inventory. The fixture uses
+stock DC packing and predetermined results. The first movie contains
+Sound and four Cog replies (29678 ms). The second includes four defeats
+(9600 ms). The client acknowledged both movies and the reward and left
+after Resume. The script labels supply time only. There is no Drop gag.
+
+From first active input to battle exit, 46 samples averaged **29.62 fps**
+(27.8 to 29.9, mean reciprocal 33.78 ms). Thirteen hitches reached 50 ms,
+worst 72.72 ms. Entry took a separate 66.83 ms frame. **After exit there
+was a 100.43 ms hitch** as the tabs reopened, with 33.85 ms in place.
+Peak sampled heap was 4990 KiB, minimum free linear / VRAM 9572 / 4194 KiB.
+Peak sampled draws and triangles were 197 and 16264, over the provisional
+whole-frame targets. No skipped draws were logged. Boot captures only.
+Timing says nothing about movie appearance, physical DSP, stock AI or a
+console. HARDWARE-OWED.
+
+## Round 7 package and fidelity checks
+
+The [current comparison](visual-r7.txt) still exits 1. Both failing
+near views on Old matched the rebuilt 21cabb52 baseline in every RGB
+pixel. The original baseline sweep stopped early, so Dock was checked
+separately. The product runs both finished all eight views. These
+results narrow the two misses to content or behavior already present
+on this SD set. They do not rule out missing scenery during play.
+
+The installed CIA could write zero-filled screenshots. The first 1024
+unmapped reads started at VRAM address 0x1f000000 in `__sfvwrite_r`.
+The standard CIA now carries the same read-only VRAM range as
+`tools/release/one_scan.rsf`. No 3DSX byte changed. The installed CIA
+[replay](r7-cia.txt) logged zero unmapped VRAM reads and produced
+visible images on both screens. This fixes the debug capture path.
+It does not establish the cause of dark geometry on hardware.
+
+Use an isolated SD with `TT_OFFLINE=1`, the same `TT_DATA`, and
+`AUTOTEST_ONLY='idle,run forward,running jump'` with
+`tools/dev/azahar_cia_test.sh "$PWD/toontown3ds.cia" 28 OUT`.
+Check `python3 -I tools/perf_test/cia_profile.py toontown3ds.cia --capture OUT`.
+The CIA confirmed DSP memory mapped. Neither package reached working
+DSP on this setup. The CIA reported ndspInit failure 0xD880A7FA.
+The complete host performance suite returned 0 on `eb83dee`.

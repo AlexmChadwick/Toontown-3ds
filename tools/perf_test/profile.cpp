@@ -32,5 +32,34 @@ int main() {
     lap(kLoads);
     frameBegin();
     logWindow("test hitch");
+    ticks += 8043356;
+    lap(kLoads);
+    ticks += 9383915;
+    lap(kWait);
+    frameBegin();
+    logWindow("second wait");
+    for (int i = 0; i < 360; ++i) {
+        ticks += 804336;
+        lap(kBottomUi);
+        ticks += 8043356;
+        lap(kWait);
+        frameBegin();
+        logWindow(i < 180 ? "compact" : "verbose", i >= 180);
+    }
+    // A sync inside a section is named on the hitch line, then cleared.
+    ticks += 2681119;
+    lap(kPlace);
+    noteSync(7507313, 0x123456);
+    ticks += 7507313;
+    lap(kPlace);
+    ticks += 8043356;
+    lap(kWait);
+    ticks += 2681119;
+    lap(kDrawPlace);
+    frameBegin();
+    logWindow("sync hitch");
+    ticks += 268112;
+    frameBegin();
+    logWindow("after sync");
     std::puts("Exclusive profiler, early-owner tail, names and busy/wait accounting PASS");
 }

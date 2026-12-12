@@ -65,6 +65,9 @@ void setMusicVolume(float v); // 0..1, default 0.8 (upstream base.playMusic volu
 
 // SFX. Loads the whole sound into linear memory. Returns kInvalidSfx on error.
 SfxId loadSfx(const char* path);
+// Hint only. loadSfx still owns playback time and synchronously handles misses.
+void prepareSfx(const char* path);
+void cancelPreparedSfx();
 void freeSfx(SfxId id); // stops any voice playing it
 // volume 0..1, pan -1 (left) .. +1 (right). loop=true repeats until stopVoice()
 // (used for the upstream footstep loops). With all voices busy the oldest

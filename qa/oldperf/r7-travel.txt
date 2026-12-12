@@ -1,0 +1,86 @@
+88f349a2e42b5a3d1602c59deb5a0e46d6049a5c
+[4006019021031] boot: Old 3DS, romfs 00000000
+[4006019021900] shot: sdmc:/3ds/toontown3ds/shot_boot_top.bin ok
+[4006019021950] shot: sdmc:/3ds/toontown3ds/shot_boot_bottom.bin ok
+[4006019026920] boot: TTC foreground ready=1 wait=958 ms
+[4006019026956] autotest: step 356 'travel: map'
+[4006019027461] autotest: step 357 'travel: approach linktunnel_tt_2226_DNARoot_origin'
+[4006019027461] travel: running toward linktunnel_tt_2226_DNARoot_origin in 2000
+[4006019028965] autotest: step 358 'travel: Loopy Lane'
+[4006019031126] shot: sdmc:/3ds/toontown3ds/shot_zone_load_top.bin ok
+[4006019031176] shot: sdmc:/3ds/toontown3ds/shot_zone_load_bottom.bin ok
+[4006019031177] prof: [travel: Loopy Lane] hitch total 1219.17 busy 1211.13 ms largest place 1076.70
+[4006019031744] transition: loaded zone 2226 (arriving)
+[4006019031744] load: zone 2226 stream 710 ms, playable 1943 ms
+[4006019035083] transition: tunnel in complete in zone 2226 (pos: -80.00, 95.00, 0.03, h: 90.0)
+[4006019040218] shot: sdmc:/3ds/toontown3ds/shot_travel_loopy_top.bin ok
+[4006019040268] shot: sdmc:/3ds/toontown3ds/shot_travel_loopy_bottom.bin ok
+[4006019040272] autotest: step 359 'travel: approach tb42:toon_landmark_hqTT_DNARoot/door_0'
+[4006019040272] travel: running toward tb42:toon_landmark_hqTT_DNARoot/door_0 in 2226
+[4006019040463] prof: [travel: approach tb42:toon_landmark_hqTT_DNARoot/door_0] hitch total 133.70 busy 111.17 ms largest place 108.02
+[4006019040864] autotest: step 360 'travel: inside front'
+[4006019041923] transition: loaded zone 2742 (arriving)
+[4006019041923] load: zone 2742 stream 30 ms, playable 690 ms
+[4006019041998] prof: [travel: inside front] hitch total 625.14 busy 625.14 ms largest place 624.58
+[4006019042903] transition: door in complete in zone 2742 (pos: -3.50, -6.98, 0.03, h: 359.0)
+[4006019048508] shot: sdmc:/3ds/toontown3ds/shot_travel_inside0_top.bin ok
+[4006019048558] shot: sdmc:/3ds/toontown3ds/shot_travel_inside0_bottom.bin ok
+[4006019048561] autotest: step 361 'travel: approach door_origin_1'
+[4006019048561] travel: running toward door_origin_1 in 2742
+[4006019049120] autotest: step 362 'travel: outside back'
+[4006019051384] prof: [travel: outside back] hitch total 1738.02 busy 1729.91 ms largest place 1561.73
+[4006019052536] transition: loaded zone 2200 (arriving)
+[4006019052572] load: zone 2200 stream 1364 ms, playable 3083 ms
+[4006019052628] prof: [travel: outside back] hitch total 133.08 busy 133.08 ms largest place 132.96
+[4006019053534] transition: door in complete in zone 2200 (pos: -383.50, 94.00, 0.03, h: 359.0)
+[4006019057935] shot: sdmc:/3ds/toontown3ds/shot_travel_outside1_top.bin ok
+[4006019057985] shot: sdmc:/3ds/toontown3ds/shot_travel_outside1_bottom.bin ok
+[4006019057988] autotest: step 363 'travel: approach tb42:toon_landmark_hqTT_DNARoot/door_1'
+[4006019057988] travel: running toward tb42:toon_landmark_hqTT_DNARoot/door_1 in 2200
+[4006019058147] prof: [travel: approach tb42:toon_landmark_hqTT_DNARoot/door_1] hitch total 100.51 busy 76.42 ms largest place 72.87
+[4006019058548] autotest: step 364 'travel: inside back'
+[4006019059606] transition: loaded zone 2742 (arriving)
+[4006019059606] load: zone 2742 stream 30 ms, playable 689 ms
+[4006019059681] prof: [travel: inside back] hitch total 608.37 busy 608.37 ms largest place 608.02
+[4006019060586] transition: door in complete in zone 2742 (pos: -6.50, 66.98, 0.03, h: 179.0)
+[4006019066191] shot: sdmc:/3ds/toontown3ds/shot_travel_inside1_top.bin ok
+[4006019066241] shot: sdmc:/3ds/toontown3ds/shot_travel_inside1_bottom.bin ok
+[4006019066244] autotest: step 365 'travel: approach door_origin_0'
+[4006019066244] travel: running toward door_origin_0 in 2742
+[4006019066804] autotest: step 366 'travel: outside front'
+[4006019069051] prof: [travel: outside front] hitch total 1721.35 busy 1696.53 ms largest place 1561.68
+[4006019070219] transition: loaded zone 2200 (arriving)
+[4006019070255] load: zone 2200 stream 1364 ms, playable 3083 ms
+[4006019070311] prof: [travel: outside front] hitch total 133.06 busy 133.06 ms largest place 132.94
+[4006019071218] transition: door in complete in zone 2200 (pos: -386.50, 64.00, 0.03, h: 179.0)
+[4006019075584] shot: sdmc:/3ds/toontown3ds/shot_travel_outside0_top.bin ok
+[4006019075634] shot: sdmc:/3ds/toontown3ds/shot_travel_outside0_bottom.bin ok
+[4006019075638] autotest: step 367 'travel: Playground touch'
+[4006019075639] map: playground from 2200 -> 2000
+[4006019080741] prof: [travel: Playground touch] hitch total 1611.78 busy 1592.32 ms largest place 1591.01
+[4006019081718] transition: loaded zone 2000 (arriving)
+[4006019081718] load: zone 2000 stream 997 ms, playable 2745 ms
+[4006019083018] transition: teleport in complete in zone 2000
+[4006019086214] shot: sdmc:/3ds/toontown3ds/shot_travel_touch_top.bin ok
+[4006019086264] shot: sdmc:/3ds/toontown3ds/shot_travel_touch_bottom.bin ok
+[4006019086269] autotest: step 368 'travel: approach linktunnel_tt_2301_DNARoot_origin'
+[4006019086269] travel: running toward linktunnel_tt_2301_DNARoot_origin in 2000
+[4006019087730] autotest: step 369 'travel: Punchline Place'
+[4006019089800] prof: [travel: Punchline Place] hitch total 1077.05 busy 1052.22 ms largest place 1025.57
+[4006019090142] transition: loaded zone 2301 (arriving)
+[4006019090142] load: zone 2301 stream 394 ms, playable 1575 ms
+[4006019093480] transition: tunnel in complete in zone 2301 (pos: 5.00, 20.00, 0.03, h: 270.0)
+[4006019098850] shot: sdmc:/3ds/toontown3ds/shot_travel_punchline_top.bin ok
+[4006019098900] shot: sdmc:/3ds/toontown3ds/shot_travel_punchline_bottom.bin ok
+[4006019098903] autotest: step 370 'travel: focus map'
+[4006019099362] autotest: step 371 'travel: focus Playground'
+[4006019099864] autotest: step 372 'travel: Playground pad'
+[4006019099864] padnav: tab_map activate 100
+[4006019099865] map: playground from 2301 -> 2000
+[4006019105009] prof: [travel: Playground pad] hitch total 1611.80 busy 1609.06 ms largest place 1607.97
+[4006019105986] transition: loaded zone 2000 (arriving)
+[4006019105987] load: zone 2000 stream 981 ms, playable 2745 ms
+[4006019107287] transition: teleport in complete in zone 2000
+[4006019110516] shot: sdmc:/3ds/toontown3ds/shot_travel_pad_top.bin ok
+[4006019110566] shot: sdmc:/3ds/toontown3ds/shot_travel_pad_bottom.bin ok
+[4006019110570] autotest: finished

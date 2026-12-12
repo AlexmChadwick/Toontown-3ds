@@ -25,7 +25,21 @@ public:
     bool loading() const {
         return remaining_ > 0;
     }
+    // A replacement destination can still contain its previous data until
+    // pump admits it at the GPU fence. loaded() alone cannot identify it.
+    bool pending(const void *destination) const {
+        if (!destination || !loading())
+            return false;
+        for (int i = 0; i < count_; ++i) {
+            const Job &job = jobs_[i];
+            if (job.model == destination || job.anim == destination)
+                return !job.done;
+        }
+        return false;
+    }
     void pump() {
+        if (!loading())
+            return;
         int active = 0;
         for (int i = 0; i < count_; ++i) {
             Job &job = jobs_[i];

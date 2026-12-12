@@ -44,8 +44,7 @@ AccessControlInfo:
   MemoryType                    : Application
   # Baseline: Old 3DS production memory layout (64 MB). Do NOT raise for correctness.
   SystemMode                    : 64MB
-  # New 3DS: keep default 124MB mode off for now; CPU speedup is requested at runtime
-  # via osSetSpeedupEnable() which is a no-op on Old 3DS.
+  # Keep the baseline at startup. Only confirmed New devices request speedup in main.
   SystemModeExt                 : Legacy
   CpuSpeed                      : 268MHz
   EnableL2Cache                 : false
@@ -57,6 +56,12 @@ AccessControlInfo:
   OtherUserSaveDataId2          : 0x00000
   OtherUserSaveDataId3          : 0x00000
   ExtSaveDataId                 : 0x00000
+  # dumpTarget reads the two color buffers on the CPU during autotest.
+  MemoryMapping:
+    - 1f000000-1f5fffff:r
+  # ndsp reads and writes the DSP channel buffers, not just the service.
+  IORegisterMapping:
+    - 1ff00000-1ff7ffff
   SystemCallAccess:
     ControlMemory: 1
     QueryMemory: 2

@@ -134,11 +134,19 @@ bool Anim::readWindow(FILE* file, float time, bool loop, u32 vertices, float per
         (h.attachOffset<end || uint64_t(h.attachOffset)+uint64_t(h.numFrames)*48>uint64_t(size)))) return false;
     for (int i=0;i<3;i++) if (!std::isfinite(h.posScale[i]) || h.posScale[i]<=0 || !std::isfinite(h.posOffset[i])) return false;
     const auto sample=world::clipSample(time,h.fps,h.numFrames,loop,period);
-    if (!readAt(file,h.framesOffset+sample.a*h.frameStride,frames_,h.frameStride) ||
-        !readAt(file,h.framesOffset+sample.b*h.frameStride,static_cast<u8*>(frames_)+h.frameStride,h.frameStride)) return false;
+    // Adjacent keys are contiguous on SD. Only a loop boundary needs a second seek.
+    auto readPair = [&](u32 offset, u32 stride, void* dst) {
+        const u32 first = offset + sample.a * stride;
+        if (sample.b == sample.a + 1) return readAt(file, first, dst, 2 * stride);
+        if (!readAt(file, first, dst, stride)) return false;
+        auto* second = static_cast<u8*>(dst) + stride;
+        if (sample.a != sample.b) return readAt(file, offset + sample.b * stride, second, stride);
+        memcpy(second, dst, stride);
+        return true;
+    };
+    if (!readPair(h.framesOffset, h.frameStride, frames_)) return false;
     if (h.flags&1) {
-        if (!readAt(file,h.attachOffset+sample.a*48,attach_,48) ||
-            !readAt(file,h.attachOffset+sample.b*48,attach_+12,48)) return false;
+        if (!readPair(h.attachOffset, 48, attach_)) return false;
         for (int i=0;i<24;i++) if (!std::isfinite(attach_[i])) return false;
     }
     numVertices_=vertices; numFrames_=2; frameStride_=h.frameStride; fps_=h.fps;
@@ -176,11 +184,16 @@ void Anim::attach(u32 a, u32 b, float t, C3D_Mtx* out) const {
 void sampleClip(const Anim& anim, float t, u32* a, u32* b, float* blend) {
     const u32 n = anim.numFrames();
     float f = t * anim.fps();
-    f = fmodf(f, static_cast<float>(n));
-    if (f < 0.0f) f += n; // negative play rates (walking backwards)
+    if (!(f >= 0.0f && f < n)) {
+        f = n && std::isfinite(f) ? fmodf(f, static_cast<float>(n)) : 0.0f;
+        if (f < 0.0f) f += n; // negative play rates (walking backwards)
+    }
+    // Adding n to a tiny negative remainder can round to n. Wrap the
+    // frame index only, keeping the original integer part for the blend.
     const u32 i = static_cast<u32>(f);
-    *a = i % n;
-    *b = (i + 1) % n;
+    const u32 first = i < n ? i : 0;
+    *a = first;
+    *b = first + 1 < n ? first + 1 : 0;
     *blend = f - static_cast<float>(i);
 }
 

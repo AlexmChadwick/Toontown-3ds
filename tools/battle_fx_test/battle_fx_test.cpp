@@ -3,8 +3,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
+#include <limits>
 
 #include "world/battle_fx.h"
+#include "world/battle_hands.h"
 
 namespace {
 
@@ -12,6 +15,141 @@ constexpr float kEps = 0.001f;
 
 bool approx(float a, float b, float eps = kEps) {
     return std::fabs(a - b) <= eps;
+}
+
+struct HandFixture {
+    static inline int reads = 0;
+    static inline bool missing = false;
+    bool ready = false;
+    bool loaded() const { return ready; }
+    void unload() { ready = false; }
+    bool load(const char* path) {
+        assert(!ready);
+        ++reads;
+        assert(std::strstr(path, "sdmc:/3ds/toontown3ds/data/toon/torso_") == path);
+        assert(std::strstr(path, "_500_sound.jnt"));
+        ready = !missing;
+        return ready;
+    }
+};
+
+void testBattleHands() {
+    using namespace tt::world;
+    BattleHands<HandFixture> hands;
+    const char* torso = "torso_ms_500";
+    for (auto anim : {kAnimNeutral, kAnimWalk, kAnimRun, kAnimCount})
+        assert(!hands.get(torso, anim, 100, 100));
+    assert(HandFixture::reads == 0);
+
+    // The next frame has the correct pose. Another attack and both eyes reuse it.
+    const auto* first = hands.get(torso, kAnimSound, 100, 133);
+    assert(first && hands.get(torso, kAnimSound, 100, 133) == first);
+    assert(hands.get(torso, kAnimSound, 4000, 4033) == first);
+    assert(HandFixture::reads == 1);
+
+    HandFixture::missing = true;
+    for (int frame = 0; frame < 75; ++frame)
+        for (int eye = 0; eye < 2; ++eye)
+            assert(!hands.get("torso_md_500", kAnimSound, 4000, 4033 + frame * 33));
+    assert(HandFixture::reads == 2);
+    HandFixture::missing = false;
+    assert(hands.get("torso_md_500", kAnimSound, 8000, 8033));
+    assert(HandFixture::reads == 3);
+
+    // Fill the four remaining slots, refresh the first, then replace the oldest.
+    const char* others[] = {"torso_ss_500", "torso_sd_500", "torso_ls_500", "torso_ld_500"};
+    for (auto key : others) assert(hands.get(key, kAnimSound, 9000, 9033));
+    assert(hands.get(torso, kAnimSound, 10000, 10033) == first);
+    assert(hands.get("torso_m_500", kAnimSound, 11000, 11033));
+    assert(hands.get(torso, kAnimSound, 12000, 12033) == first);
+    assert(HandFixture::reads == 8);
+    assert(hands.get("torso_md_500", kAnimSound, 13000, 13033));
+    assert(HandFixture::reads == 9);
+    hands.clear();
+    assert(!first->loaded());
+    printf("  Battle hand track cache tests passed.\n");
+}
+
+void testHandRates() {
+    // One JNT1 frame, two hands. Only the rate changes between loads.
+    unsigned char bytes[128 + 96] = {'J', 'N', 'T', '1', 1, 0, 2, 0, 1, 0, 0, 0,
+                                    0, 0, 0, 0, 128, 0, 0, 0, 96, 0, 0, 0, 32};
+    char path[] = "/tmp/tt_battle_fps_XXXXXX";
+    FILE* file = fdopen(mkstemp(path), "wb");
+    assert(file);
+    tt::world::JntTrack track;
+    using Limits = std::numeric_limits<float>;
+    for (float fps : {12.0f, 0.0f, -1.0f, Limits::infinity(), -Limits::infinity(),
+                      Limits::quiet_NaN(), Limits::max(), 12.0f}) {
+        std::memcpy(bytes + 12, &fps, sizeof(fps));
+        std::rewind(file);
+        assert(std::fwrite(bytes, 1, sizeof(bytes), file) == sizeof(bytes));
+        assert(std::fflush(file) == 0);
+        assert(track.load(path) == (fps == 12.0f));
+        assert(track.loaded() == (fps == 12.0f));
+    }
+    track.unload();
+    std::fclose(file);
+    std::remove(path);
+}
+
+void testHandExtents() {
+    constexpr uint32_t frames = 700;
+    unsigned char bytes[128 + 96 * frames] = {'J', 'N', 'T', '1', 1, 0, 2, 0};
+    const float rate = 12.0f;
+    const uint32_t stride = 96;
+    std::memcpy(bytes + 12, &rate, sizeof(rate));
+    std::memcpy(bytes + 20, &stride, sizeof(stride));
+    char path[] = "/tmp/tt_battle_extents_XXXXXX";
+    FILE* file = fdopen(mkstemp(path), "wb");
+    assert(file);
+    tt::world::JntTrack track;
+    auto load = [&](uint32_t names, uint32_t data, uint32_t count = 1, size_t size = 352) {
+        std::memcpy(bytes + 8, &count, sizeof(count));
+        std::memcpy(bytes + 16, &data, sizeof(data));
+        std::memcpy(bytes + 24, &names, sizeof(names));
+        std::rewind(file);
+        assert(std::fwrite(bytes, 1, size, file) == size);
+        assert(std::fflush(file) == 0);
+        const bool ok = track.load(path);
+        assert(track.loaded() == ok);
+        return ok;
+    };
+
+    const float sample = 3.5f;
+    std::memcpy(bytes + 64, "left", 5);
+    std::memcpy(bytes + 256, &sample, sizeof(sample));
+    assert(load(64, 256) && track.joint("left") == 0 && track.data[0] == sample);
+    assert(load(128, 32)); // samples end exactly at the table
+    assert(!load(31, 128) && !load(128, 31)); // header overlap
+    assert(!load(32, 95) && !load(127, 32)); // either section overlaps the other
+    assert(!load(UINT32_MAX - 31, 128) && !load(32, UINT32_MAX - 31));
+    assert(!load(32, 128, UINT32_MAX) && !load(32, 128, UINT32_MAX / stride));
+    assert(!load(32, 128, frames)); // short file claiming more than 64 KiB
+    assert(load(32, 128, frames, sizeof(bytes)) && track.frameCount == frames);
+    track.unload();
+    std::fclose(file);
+    std::remove(path);
+}
+
+// Optional baked JNT1 paths exercise the same loader used on the console.
+void testBakedHands(const char* path) {
+    tt::world::JntTrack track;
+    assert(track.load(path));
+    assert(track.jointCount == 2 && track.frameStride == 96 && track.dataOffset == 128);
+    assert(track.joint("def_joint_left_hold") == 0);
+    assert(track.joint("def_joint_right_hold") == 1);
+    FILE* f = std::fopen(path, "rb");
+    assert(f && std::fseek(f, 128, SEEK_SET) == 0);
+    for (uint32_t i = 0; i < track.frameCount; ++i) {
+        float frame[24];
+        assert(std::fread(frame, sizeof(frame), 1, f) == 1);
+        assert(!std::memcmp(track.data + i * 24, frame, sizeof(frame)));
+    }
+    assert(std::fgetc(f) == EOF);
+    std::fclose(f);
+    track.unload();
+    assert(!track.loaded());
 }
 
 void testProjectileArc() {
@@ -180,8 +318,13 @@ void testGagAtlasSubtextures() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     printf("=== Battle Fx Host Test ===\n");
+    testBattleHands();
+    testHandRates();
+    testHandExtents();
+    for (int i = 1; i < argc; ++i) testBakedHands(argv[i]);
+    if (argc > 1) printf("  Verified all frames of %d baked hand tracks.\n", argc - 1);
     testProjectileArc();
     testMovieTimings();
     testSplatConfigs();

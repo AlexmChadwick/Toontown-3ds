@@ -1,8 +1,13 @@
+#include "render/ui_font.h"
 #include "ui/balloons.h"
 
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+
+#include "core/memory.h"
+#include "ui/name_plate.h"
+#include "ui/platform_badges_atlas.h"
 
 namespace tt::ui {
 
@@ -11,11 +16,12 @@ namespace {
 constexpr float kZ = 0.5f;
 constexpr float kNameScale = 0.45f;
 constexpr float kTextScale = 0.45f;
-constexpr float kNamePad = 3.0f, kNameRadius = 4.0f;
+constexpr float kNameInset = 5.0f, kNamePad = 3.0f, kNameRadius = 4.0f;
 constexpr float kBubblePadX = 7.0f, kBubblePadY = 5.0f, kBubbleRadius = 7.0f;
 constexpr float kTailH = 9.0f, kTailHalfW = 5.0f;
 constexpr float kScreenPad = 2.0f;
 constexpr int kMaxLines = 6;
+constexpr float kBadgeGap = 2.0f; // badge to name
 
 // Quarter-circle offsets (cos, sin) for rounded corners, 3 segments.
 constexpr int kArcSegs = 3;
@@ -57,10 +63,42 @@ bool Balloons::init() {
     fontScale_ = g && g->cellHeight ? 30.0f / g->cellHeight : 1.0f;
     buf_ = C2D_TextBufNew(kGlyphCapacity);
     cache_ = static_cast<Entry*>(calloc(kCacheSlots, sizeof(Entry)));
+    // Platform badges: 4 KiB of linear memory, once. Without it nametags just have no badge.
+    {
+        mem::LinearGuard g;
+        badgeReady_ = C3D_TexInit(&badgeTex_, kBadgeTexW, kBadgeTexH, GPU_RGBA4);
+    }
+    if (badgeReady_) {
+        memcpy(badgeTex_.data, kBadgeTexels, sizeof(kBadgeTexels));
+        C3D_TexFlush(&badgeTex_);
+        C3D_TexSetFilter(&badgeTex_, GPU_NEAREST, GPU_NEAREST); // drawn 1:1 at whole pixels
+        C3D_TexSetWrap(&badgeTex_, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+    }
+    {
+        mem::LinearGuard g;
+        plateReady_ = C3D_TexInit(&plateTex_, plate::kWidth, plate::kHeight, GPU_RGBA4);
+    }
+    if (plateReady_) {
+        static constexpr auto pixels = plate::pixels();
+        memcpy(plateTex_.data, pixels.data(), pixels.size() * sizeof(uint16_t));
+        C3D_TexFlush(&plateTex_);
+        C3D_TexSetFilter(&plateTex_, GPU_LINEAR, GPU_LINEAR);
+        C3D_TexSetWrap(&plateTex_, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+    }
     return buf_ && cache_;
 }
 
 void Balloons::shutdown() {
+    if (plateReady_) {
+        mem::LinearGuard g;
+        C3D_TexDelete(&plateTex_);
+        plateReady_ = false;
+    }
+    if (badgeReady_) {
+        mem::LinearGuard g;
+        C3D_TexDelete(&badgeTex_);
+    }
+    badgeReady_ = false;
     if (buf_) C2D_TextBufDelete(buf_);
     buf_ = nullptr;
     free(cache_);
@@ -70,17 +108,42 @@ void Balloons::shutdown() {
 void Balloons::begin() { numSpeakers_ = 0; }
 
 void Balloons::addSpeaker(float sx, float sy, const char* name, const char* phrase, float ageSec, float depth,
-                          u32 nameColor) {
+                          u32 nameColor, bool reversed, u8 badge) {
     if (numSpeakers_ >= kMaxSpeakers) return;
     Speaker& s = speakers_[numSpeakers_++];
     s.sx = sx;
     s.sy = sy;
     s.age = ageSec;
     s.depth = depth;
-    s.name = name && name[0] ? name : nullptr;
-    s.phrase = phrase && phrase[0] && ageSec < kHoldSec + kFadeSec ? phrase : nullptr;
+    s.speech = phrase && phrase[0] && ageSec < kHoldSec + kFadeSec;
+    s.text = s.speech ? phrase : (name && name[0] ? name : nullptr);
     s.nameColor = nameColor;
-    s.nameEntry = s.phraseEntry = -1;
+    s.entry = -1;
+    s.reversed = reversed;
+    s.badge = badge >= 1 && badge <= kBadgeCount ? badge : 0;
+}
+
+void Balloons::drawBadge(u8 platform, float x, float y) const {
+    Tex3DS_SubTexture sub;
+    sub.width = kBadgeCell;
+    sub.height = kBadgeCell;
+    sub.left = float((platform - 1) * kBadgeCell) / kBadgeTexW;
+    sub.right = float(platform * kBadgeCell) / kBadgeTexW;
+    sub.top = 1.0f; // first texel row = image top (tex3ds orientation)
+    sub.bottom = 0.0f;
+    C2D_Image img{const_cast<C3D_Tex*>(&badgeTex_), &sub};
+    C2D_DrawImageAt(img, floorf(x + 0.5f), floorf(y + 0.5f), kZ);
+}
+
+// Three quads instead of a fan at each corner. The middle slice has
+// matching neighbours on both sides, even on subpixel stereo projections.
+static void drawPlate(C3D_Tex& tex, float x, float y, float w, float h) {
+    static const Tex3DS_SubTexture slices[] = {
+        {8, 16, 0.00f, 1, 0.25f, 0}, {16, 16, 0.25f, 1, 0.75f, 0}, {8, 16, 0.75f, 1, 1.00f, 0}};
+    const float sy = h / plate::kHeight;
+    C2D_DrawImageAt({&tex, &slices[0]}, x, y, kZ, nullptr, 1, sy);
+    C2D_DrawImageAt({&tex, &slices[1]}, x + plate::kCap, y, kZ, nullptr, (w - 2 * plate::kCap) / 16, sy);
+    C2D_DrawImageAt({&tex, &slices[2]}, x + w - plate::kCap, y, kZ, nullptr, 1, sy);
 }
 
 void Balloons::flush() {
@@ -167,32 +230,36 @@ int Balloons::resolve(const char* s, bool wrap) {
     e.str[kMaxStr - 1] = '\0';
     e.wrapped = wrap;
     e.used = 1;
-    C2D_TextParse(&e.text, buf_, tmp);
+    tt::render::textParse(&e.text, buf_, tmp);
     C2D_TextOptimize(&e.text);
     const float sc = wrap ? kTextScale : kNameScale;
     C2D_TextGetDimensions(&e.text, sc, sc, &e.w, &e.h);
     return freeSlot;
 }
 
-void Balloons::draw(C3D_RenderTarget* top, float parallaxPx) {
+void Balloons::draw(C3D_RenderTarget* top, C3D_RenderTarget* right, const C3D_FVec* eyeRows) {
     if (!buf_ || !cache_) return;
 
-    // Resolve text. A miss that does not fit flushes the cache and restarts once; one
-    // frame's strings (<= 2 * kMaxSpeakers) always fit an empty cache.
-    for (int pass = 0; pass < 2; pass++) {
-        bool ok = true;
-        for (int i = 0; i < numSpeakers_ && ok; i++) {
+    // A crowded frame can exceed the glyph budget. Flush once and retain
+    // the subset that fits. Never draw entries from a cleared text buffer.
+    for (int pass = 0; pass < 2; ++pass) {
+        bool complete = true;
+        for (int i = 0; i < numSpeakers_; ++i) {
             Speaker& s = speakers_[i];
-            s.nameEntry = s.phraseEntry = -1;
-            if (s.phrase) ok = (s.phraseEntry = resolve(s.phrase, true)) >= 0;
-            else if (s.name) ok = (s.nameEntry = resolve(s.name, false)) >= 0;
+            if (!s.text) continue;
+            s.entry = resolve(s.text, s.speech);
+            if (s.entry < 0) {
+                complete = false;
+                if (!pass) break;
+            }
         }
-        if (ok) break;
+        if (complete || pass) break;
         flush();
     }
 
-    // Far to near, so nearer speakers overlap farther ones (insertion sort, n <= 12).
-    int order[kMaxSpeakers];
+    // Resolve, sort and place once for both eyes. Far to near for drawing.
+    Layout layout;
+    u8* order = layout.order;
     for (int i = 0; i < numSpeakers_; i++) {
         int j = i;
         while (j > 0 && speakers_[order[j - 1]].depth < speakers_[i].depth) {
@@ -202,6 +269,31 @@ void Balloons::draw(C3D_RenderTarget* top, float parallaxPx) {
         order[j] = i;
     }
 
+    const bool stereo = right && eyeRows;
+    layout.tagCount = 0;
+    for (int oi = numSpeakers_ - 1; oi >= 0; --oi) {
+        const Speaker& s = speakers_[order[oi]];
+        if (s.entry < 0 || s.speech) continue;
+        const Entry& e = cache_[s.entry];
+        const bool badge = s.badge && badgeReady_;
+        const float w = e.w + (badge ? kBadgeCell + kBadgeGap : 0.0f) + 2 * kNameInset;
+        const float h = badge && kBadgeCell + 2.0f > e.h + kNamePad ? kBadgeCell + 2.0f : e.h + kNamePad;
+        const auto tagX = [&](float shift) {
+            return clampf(s.sx + shift - w * 0.5f, kScreenPad, kTopW - kScreenPad - w);
+        };
+        NameRect box{tagX(stereo ? stereoShift(eyeRows[0], s.depth) : 0.0f),
+                     clampf(s.sy - h, kScreenPad, kTopH - kScreenPad - h), w, h,
+                     stereo ? tagX(stereoShift(eyeRows[1], s.depth)) : 0.0f};
+        placeName(box, layout.tags, layout.tagCount, stereo, kTopW, kScreenPad);
+        layout.tags[layout.tagCount++] = box;
+    }
+
+    drawEye(top, layout, stereo ? &eyeRows[0] : nullptr, false);
+    if (stereo) drawEye(right, layout, &eyeRows[1], true);
+}
+
+void Balloons::drawEye(C3D_RenderTarget* top, const Layout& layout, const C3D_FVec* eyeRow, bool right) {
+    int tagCount = layout.tagCount;
     C2D_SceneBegin(top);
     // The world left its depth buffer on this target; overlays must not be depth tested.
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
@@ -212,17 +304,19 @@ void Balloons::draw(C3D_RenderTarget* top, float parallaxPx) {
     const u32 kInk = C2D_Color32(0x00, 0x00, 0x00, 0xFF);
 
     for (int oi = 0; oi < numSpeakers_; oi++) {
-        const Speaker& s = speakers_[order[oi]];
-        const float headX = s.sx + parallaxPx;
-        if (s.phraseEntry >= 0) {
-            const Entry& e = cache_[s.phraseEntry];
+        const Speaker& s = speakers_[layout.order[oi]];
+        if (s.entry < 0) continue;
+        const Entry& e = cache_[s.entry];
+        if (s.speech) {
+            const float headX = s.sx + (eyeRow ? stereoShift(*eyeRow, s.depth) : 0.0f);
             const float a = s.age <= kHoldSec ? 1.0f : clampf(1.0f - (s.age - kHoldSec) / kFadeSec, 0.0f, 1.0f);
             const float bw = e.w + 2 * kBubblePadX, bh = e.h + 2 * kBubblePadY;
             const float tipX = clampf(headX, kScreenPad + kBubbleRadius + kTailHalfW,
                                       kTopW - kScreenPad - kBubbleRadius - kTailHalfW);
             const float tipY = clampf(s.sy, bh + kTailH + kScreenPad, kTopH);
-            // Bubble sits up-and-right of the tail like Toontown's balloon, clamped on screen.
-            const float bx = clampf(tipX - bw * 0.35f, kScreenPad, kTopW - kScreenPad - bw);
+            // Bubble sits up-and-right of the tail like Toontown's balloon (up-and-left when
+            // CFReversed mirrors it), clamped on screen.
+            const float bx = clampf(tipX - bw * (s.reversed ? 0.65f : 0.35f), kScreenPad, kTopW - kScreenPad - bw);
             const float by = tipY - kTailH - bh;
             const float tailX = clampf(tipX, bx + kBubbleRadius + kTailHalfW, bx + bw - kBubbleRadius - kTailHalfW);
             const u32 ol = withAlpha(kOutline, a), fill = withAlpha(kBubble, a);
@@ -234,14 +328,20 @@ void Balloons::draw(C3D_RenderTarget* top, float parallaxPx) {
                              fill, kZ);
             C2D_DrawText(&e.text, C2D_WithColor, bx + kBubblePadX, by + kBubblePadY, kZ, kTextScale, kTextScale,
                          withAlpha(kInk, a));
-        } else if (s.nameEntry >= 0) {
-            const Entry& e = cache_[s.nameEntry];
-            const float bw = e.w + 2 * kNamePad, bh = e.h + kNamePad;
-            const float bx = clampf(headX - bw * 0.5f, kScreenPad, kTopW - kScreenPad - bw);
-            const float by = clampf(s.sy - bh, kScreenPad, kTopH - kScreenPad - bh);
-            roundRect(bx, by, bw, bh, kNameRadius, kWhiteA);
-            C2D_DrawText(&e.text, C2D_WithColor, bx + kNamePad, by + kNamePad * 0.5f, kZ, kNameScale, kNameScale,
-                         s.nameColor);
+        } else {
+            // Platform badge left of the name, inside the tag (1:1, about the name's cap height).
+            const bool badge = s.badge && badgeReady_;
+            const float badgeW = badge ? kBadgeCell + kBadgeGap : 0.0f;
+            const float textH = e.h + kNamePad;
+            const NameRect& box = layout.tags[--tagCount];
+            const float bw = box.w, bh = box.h;
+            const float bx = right ? box.rightX : box.x;
+            const float by = box.y;
+            if (plateReady_ && bw > 2 * plate::kCap && bh <= 20.0f) drawPlate(plateTex_, bx, by, bw, bh);
+            else roundRect(bx, by, bw, bh, kNameRadius, kWhiteA);
+            if (badge) drawBadge(s.badge, bx + kNameInset, by + (bh - kBadgeCell) * 0.5f);
+            C2D_DrawText(&e.text, C2D_WithColor, bx + kNameInset + badgeW, by + (bh - textH) * 0.5f + kNamePad * 0.5f,
+                         kZ, kNameScale, kNameScale, s.nameColor);
         }
     }
 

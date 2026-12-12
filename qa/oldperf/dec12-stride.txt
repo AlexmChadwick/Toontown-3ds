@@ -1,0 +1,13 @@
+28385815b71ec5436176214baa214fb16be1a39a
+Product source for 4c1906442b0b5eea00f2d287e6262309f3164c90601496ad0f841c3651d4a3e6 (3DSX)
+Trial checkout 72f343d plus the clip wait and gait changes. Old Azahar, offline, only stride:.
+tools/anim_test/run.py under flock and nice 15, ASan and UBSan:
+72f343d runtime with updated test: stream_test.cpp:96 rejected the first run sample.
+Updated runtime: playback and stream/cache exited 0. Peak simulated linear 4000128 bytes.
+Three capture windows at 17.9 to 20.0 fps. Peak heap 3328 KiB.
+Minimum linear free 11808 KiB and VRAM free 4194 KiB.
+Local screenshots: ../dec12-stride/review.png and ../dec12-stride/switch.png.
+[4006026617440] player: anim 1 at 0.0,-19.7,3.26 (ground 3.26)
+[4006026619089] player: anim 2 at 0.0,-9.8,3.26 (ground 3.26)
+[4006026620393] player: anim 0 at 0.0,10.2,3.26 (ground 3.26)
+[4006026621161] autotest: finished

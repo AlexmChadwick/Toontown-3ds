@@ -15,19 +15,18 @@
 #include "render/model.h"
 #include "render/renderer.h"
 #include "world/collision.h"
+#include "world/hood.h"
+#include "world/place_exit.h"
 #include "world/zone.h"
 
 namespace tt::world {
 
 enum class PlaceKind : u8 { Playground, Street, Interior };
 PlaceKind placeKind(u32 zoneId);
-u32 hoodOf(u32 zoneId); // 2000 for every TTC zone (2000, 21xx, 25xx, ...)
-
-struct Exit {
-    enum Kind : u8 { None, Tunnel, Door } kind = None;
-    u32 targetZone = 0;
-    char name[64] = {}; // the trigger owner (DNA root names reach 40+ characters)
-};
+// ZoneUtil.getSafeZoneId: the hood, with a Cog HQ mapped to its neighbour (HQToSafezone).
+u32 safeZoneOf(u32 zoneId);
+// Upstream camera far of a Cog HQ hood (ToontownGlobals *HQCameraFar), 0 elsewhere.
+float cameraFar(u32 zoneId);
 
 class Place {
 public:
@@ -39,6 +38,9 @@ public:
 
     // True if this zone's files are present (so a tunnel/door can lead there).
     static bool available(u32 zoneId);
+    // Main thread only. Zero abandons any outstanding destination.
+    static void preview(u32 zoneId);
+    static void shutdownPreview();
     bool load(u32 zoneId);
     void unload();
     u32 zoneId() const { return zoneId_; }
@@ -53,8 +55,17 @@ public:
     const float* boundsMax() const { return zone_.loaded() ? zone_.boundsMax() : model_.boundsMax(); }
     // Streams chunks for the toon's cell; cb fires when the server cell (street visgroup)
     // changes, with [branch] + vis zones for the interest. Call once per frame.
+    // setCamera before update: the draw/triangle cap follows that view (fovYDeg: Renderer::fovY).
+    void setCamera(const C3D_FVec& eye, const C3D_FVec& target, float fovYDeg);
     void update(float x, float y, float z, Zone::CellChanged cb, void* user);
-    // Blocks until the chunks around (x, y, z) are resident (arrival; no pop-in).
+    // Queues the draw plan, then a ring of neighbouring chunks. The loader thread
+    // does the reads. Call update() until streamReady(). streamReady is the part of
+    // the cone that covers most of the screen; near upgrades and the ring continue
+    // after the card drops.
+    void beginStreaming(float x, float y, float z, Zone::CellChanged cb, void* user);
+    bool streamReady() const;
+    float streamProgress() const;
+    // Blocks until the chunks around (x, y, z) are resident (boss / cogdo arrival).
     void finishLoading(float x, float y, float z, Zone::CellChanged cb, void* user);
     void draw(render::Renderer& renderer, const C3D_FVec& eye);
     const char* pointsPath() const { return pointsPath_; }

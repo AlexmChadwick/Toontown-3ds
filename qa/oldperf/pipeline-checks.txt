@@ -1,0 +1,30 @@
+71a2fa9692a50bacad284abb0d12a11ef5f9f68a
+2026-12-11 17:57 EST. Host regression replay, selected output.
+Product c723ca162e2495a0bbea5207bfd9dff9f3ac5a91
+Python 3.13.5, NumPy 2.5.5, SciPy 1.18.1, Pillow 13.0.0, Panda3D 1.10.15.
+The missing Panda dependency in host-regressions.txt was supplied by a
+temporary stock cp313 wheel. No renderer, game images or device timings.
+
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 TMPDIR="$PWD/.." nice -n 15 python3 -I -B -c 'import sys,subprocess,tempfile,unittest,site,shutil
+with tempfile.TemporaryDirectory(prefix="oldperf-r4-") as deps:
+ subprocess.run([sys.executable,"-I","-B","-m","pip","--disable-pip-version-check","--no-cache-dir","install","--only-binary=:all:","--no-compile","--no-deps","--target",deps,"panda3d==1.10.15"],check=True)
+ print("Free bytes:",shutil.disk_usage("/workspace").free, flush=True)
+ sys.path[:0]=[deps,"tools/pipeline","tools/fidelity"]
+ sys.path.append(site.getusersitepackages())
+ from panda3d.core import loadPrcFileData
+ loadPrcFileData("", "window-type offscreen\naudio-library-name null\nmodel-cache-dir")
+ unittest.main(module=None,argv=["host","test_far_color","test_ground_split","test_compare_views"],verbosity=2)'
+
+Successfully installed panda3d-1.10.15
+Free bytes: 3170205696
+Ran 66 tests in 3.888s
+
+OK
+29 far-color, 3 ground-split, 34 synthetic scoring fixtures. Exit 0.
+
+Initial host C++ checks with ASan and UBSan, same commit:
+[17:57:27.519] prof: [test hitch] hitch total 125.00 busy 125.00 ms largest loads 125.00
+profile exit 0 (injected clock)
+autotest compile exit 1:
+source/ui/focus.h:33:8: error: redefinition of 'touchPosition'
+source/core/autotest.cpp:499:29: error: no member named 'setTestSkipTutorial' in 'tt::game::FrontEnd'

@@ -1,0 +1,43 @@
+596490c215eb93b8f36baa160ba57afc8407ac5f (zone.cpp change uncommitted at capture, 3DSX 7ab15cb99df4be4ec26af617147cc7e446146e6447ec3a72aa6ffbdb437e5b1d)
+Offline Old 3DS Azahar travel route, same script and SD data, before dec12-travel (2838581) vs after dec12-load.
+Emulator timing is not cycle accurate; Azahar models SD read delay but real hardware decides.
+
+dec12-travel
+  zone open 2000: 368 ms
+  zone open 2226: 752 ms
+  zone open 2200: 752 ms
+  zone open 2200: 752 ms
+  zone open 2000: 368 ms
+  zone open 2301: 752 ms
+  zone open 2000: 368 ms
+  arrival 2226: stream 710 ms, playable 1943 ms
+  arrival 2742: stream 30 ms, playable 690 ms
+  arrival 2200: stream 1364 ms, playable 3083 ms
+  arrival 2742: stream 30 ms, playable 689 ms
+  arrival 2200: stream 1364 ms, playable 3083 ms
+  arrival 2000: stream 981 ms, playable 2746 ms
+  arrival 2301: stream 393 ms, playable 1575 ms
+  arrival 2000: stream 981 ms, playable 2746 ms
+  cumulative zone metadata at last report: 3802113 us
+  largest frames ms: 1737.98 1721.32 1611.82 1611.78 1269.35 1077.02 625.15 608.29
+  autotest finished: True
+
+dec12-load
+  zone open 2000: 121 ms
+  zone open 2226: 233 ms
+  zone open 2200: 233 ms
+  zone open 2200: 233 ms
+  zone open 2000: 121 ms
+  zone open 2301: 233 ms
+  zone open 2000: 121 ms
+  arrival 2226: stream 693 ms, playable 1408 ms
+  arrival 2742: stream 30 ms, playable 690 ms
+  arrival 2200: stream 1347 ms, playable 2548 ms
+  arrival 2742: stream 30 ms, playable 689 ms
+  arrival 2200: stream 1347 ms, playable 2548 ms
+  arrival 2000: stream 981 ms, playable 2512 ms
+  arrival 2301: stream 376 ms, playable 1040 ms
+  arrival 2000: stream 981 ms, playable 2512 ms
+  cumulative zone metadata at last report: 969668 us
+  largest frames ms: 1377.85 1377.76 1236.59 1203.10 701.07 625.05 608.24 542.17
+  autotest finished: True

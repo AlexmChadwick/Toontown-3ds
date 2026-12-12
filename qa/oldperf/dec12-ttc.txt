@@ -1,0 +1,160 @@
+28385815b71ec5436176214baa214fb16be1a39a
+3DSX SHA-256 4c1906442b0b5eea00f2d287e6262309f3164c90601496ad0f841c3651d4a3e6
+[4006026670532] boot: heaps 24576 KB + linear 24576 KB (commit free at start 94484 KB, 0 retries)
+[4006026670532] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400 cogs low
+[4006026670532] boot: Old 3DS, romfs 00000000
+[4006026670616] audio: DSP memory unavailable at 1FF00000 (query 00000000 perm 0) - silent mode
+[4006026671401] shot: sdmc:/3ds/toontown3ds/shot_boot_top.bin ok
+[4006026671451] shot: sdmc:/3ds/toontown3ds/shot_boot_bottom.bin ok
+[4006026676421] boot: TTC foreground ready=1 wait=958 ms
+[4006026676457] autotest: step 0 'idle'
+[4006026677430] stats: [idle] fps 29.7 cpu 0.00 gpu 0.50 cmdbuf 10% skipped 0 draws 124 tris 13807 uniforms 47 texbinds 105 vbo 29
+[4006026677430] stats: [idle] heap 3771K linfree 13231K vramfree 4194K toons 0 remote 0 pos 0.0,-20.0,3.3 h 0
+[4006026678433] stats: [idle] fps 29.9 cpu 5.05 gpu 0.50 cmdbuf 10% skipped 0 draws 134 tris 14489 uniforms 47 texbinds 115 vbo 29
+[4006026678433] stats: [idle] heap 2424K linfree 11892K vramfree 4194K toons 0 remote 0 pos 0.0,-20.0,3.3 h 0
+[4006026678466] autotest: step 1 'run forward'
+[4006026678467] player: anim 2 at 0.0,-19.3,3.26 (ground 3.26)
+[4006026679436] stats: [run forward] fps 29.9 cpu 5.26 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14143 uniforms 45 texbinds 109 vbo 27
+[4006026679436] stats: [run forward] heap 2543K linfree 11883K vramfree 4194K toons 0 remote 0 pos 0.0,-0.6,3.3 h 0
+[4006026680439] stats: [run forward] fps 29.9 cpu 4.83 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 14065 uniforms 43 texbinds 109 vbo 26
+[4006026680439] stats: [run forward] heap 2424K linfree 11808K vramfree 4194K toons 0 remote 0 pos 0.0,19.4,3.3 h 0
+[4006026681441] stats: [run forward] fps 29.9 cpu 4.73 gpu 0.51 cmdbuf 10% skipped 0 draws 127 tris 14065 uniforms 43 texbinds 109 vbo 26
+[4006026681442] stats: [run forward] heap 2510K linfree 12372K vramfree 4194K toons 0 remote 0 pos 0.0,39.5,0.0 h 0
+[4006026681476] autotest: step 2 'run + turn right'
+[4006026682444] stats: [run + turn right] fps 29.9 cpu 4.75 gpu 0.50 cmdbuf 9% skipped 0 draws 103 tris 11292 uniforms 39 texbinds 88 vbo 23
+[4006026682444] stats: [run + turn right] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 11.2,54.4,0.3 h -74
+[4006026683045] prof: [run + turn right] hitch total 66.95 busy 33.70 ms largest wait 33.26
+[4006026683447] stats: [run + turn right] fps 28.9 cpu 4.58 gpu 0.50 cmdbuf 9% skipped 0 draws 111 tris 12928 uniforms 28 texbinds 96 vbo 21
+[4006026683447] stats: [run + turn right] heap 2472K linfree 12382K vramfree 4194K toons 0 remote 0 pos 15.5,57.6,1.4 h -150
+[4006026683480] autotest: step 3 'running jump'
+[4006026683480] player: anim 3 at 15.1,57.3,2.09 (ground 1.30)
+[4006026684216] player: anim 2 at 10.9,51.8,0.03 (ground 0.03)
+[4006026684450] stats: [running jump] fps 29.9 cpu 5.35 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 13810 uniforms 43 texbinds 113 vbo 26
+[4006026684450] stats: [running jump] heap 2424K linfree 12249K vramfree 4194K toons 0 remote 0 pos 11.7,48.3,1.1 h -153
+[4006026684483] autotest: step 4 'walk (B)'
+[4006026684484] player: anim 1 at 12.1,47.6,1.33 (ground 1.33)
+[4006026685453] stats: [walk (B)] fps 29.9 cpu 4.74 gpu 0.50 cmdbuf 10% skipped 0 draws 129 tris 13810 uniforms 43 texbinds 113 vbo 26
+[4006026685453] stats: [walk (B)] heap 3574K linfree 12133K vramfree 4194K toons 0 remote 0 pos 14.7,42.6,2.9 h -153
+[4006026686456] stats: [walk (B)] fps 29.9 cpu 4.98 gpu 0.50 cmdbuf 10% skipped 0 draws 135 tris 14786 uniforms 43 texbinds 116 vbo 26
+[4006026686456] stats: [walk (B)] heap 2424K linfree 11415K vramfree 4194K toons 0 remote 0 pos 17.4,37.2,4.0 h -153
+[4006026686490] autotest: step 5 'camera orbit (L)'
+[4006026686491] player: anim 0 at 17.5,37.0,4.01 (ground 4.01)
+[4006026687458] stats: [camera orbit (L)] fps 29.9 cpu 4.81 gpu 0.50 cmdbuf 9% skipped 0 draws 100 tris 11113 uniforms 39 texbinds 84 vbo 22
+[4006026687458] stats: [camera orbit (L)] heap 2483K linfree 10986K vramfree 4194K toons 0 remote 0 pos 17.5,37.0,4.0 h -153
+[4006026687625] prof: [camera orbit (L)] hitch total 67.18 busy 34.08 ms largest wait 33.10
+[4006026687926] prof: [camera orbit (L)] hitch total 66.83 busy 33.75 ms largest wait 33.08
+[4006026688294] prof: [camera orbit (L)] hitch total 66.84 busy 33.77 ms largest wait 33.08
+[4006026688461] stats: [camera orbit (L)] fps 26.9 cpu 4.84 gpu 0.50 cmdbuf 10% skipped 0 draws 125 tris 13122 uniforms 40 texbinds 106 vbo 24
+[4006026688461] stats: [camera orbit (L)] heap 2449K linfree 10788K vramfree 4194K toons 0 remote 0 pos 17.5,37.0,4.0 h -153
+[4006026688527] prof: [view: ttc_near] hitch total 66.03 busy 33.10 ms largest wait 32.93
+[4006026688527] autotest: step 321 'view: ttc_near'
+[4006026689463] stats: [view: ttc_near] fps 28.9 cpu 9.07 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026689463] stats: [view: ttc_near] heap 2425K linfree 10598K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026690466] stats: [view: ttc_near] fps 29.9 cpu 4.17 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026690466] stats: [view: ttc_near] heap 2423K linfree 12363K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026691469] stats: [view: ttc_near] fps 29.9 cpu 3.90 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026691469] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026692472] stats: [view: ttc_near] fps 29.9 cpu 3.91 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026692472] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026693475] stats: [view: ttc_near] fps 29.9 cpu 3.91 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026693475] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026694477] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026694478] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026695480] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026695480] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026696483] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026696483] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026697486] stats: [view: ttc_near] fps 29.9 cpu 3.88 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026697486] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026698489] stats: [view: ttc_near] fps 29.9 cpu 3.91 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026698489] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026699491] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026699492] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026700494] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026700494] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026701497] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026701497] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026702500] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026702500] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026703503] stats: [view: ttc_near] fps 29.9 cpu 3.91 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026703503] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026704506] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026704506] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026705508] stats: [view: ttc_near] fps 29.9 cpu 3.88 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026705509] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026706511] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026706511] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026707514] stats: [view: ttc_near] fps 29.9 cpu 3.87 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006026707514] stats: [view: ttc_near] heap 2424K linfree 12303K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006026708484] player: anim 3 at 75.7,1.0,5.00 (ground 4.00)
+[4006026708516] stats: [view: ttc_mid] fps 29.9 cpu 3.91 gpu 0.50 cmdbuf 7% skipped 0 draws 54 tris 6417 uniforms 20 texbinds 47 vbo 11
+[4006026708517] stats: [view: ttc_mid] heap 2499K linfree 12303K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,5.0 h -90
+[4006026708517] autotest: step 322 'view: ttc_mid'
+[4006026708650] player: anim 0 at 75.7,1.0,4.00 (ground 4.00)
+[4006026709519] stats: [view: ttc_mid] fps 29.9 cpu 3.84 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006026709520] stats: [view: ttc_mid] heap 2447K linfree 12318K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006026710522] stats: [view: ttc_mid] fps 29.9 cpu 3.85 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006026710522] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006026711525] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006026711525] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006026712528] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006026712528] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006026713531] stats: [view: ttc_mid] fps 29.9 cpu 3.67 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006026713531] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006026714534] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006026714534] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006026715536] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006026715537] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006026716539] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006026716539] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006026717542] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006026717542] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006026718512] player: anim 3 at 101.0,-117.0,5.00 (ground 3.26)
+[4006026718579] prof: [view: ttc_far] hitch total 67.64 busy 34.55 ms largest wait 33.08
+[4006026718579] stats: [view: ttc_far] fps 28.9 cpu 3.66 gpu 0.50 cmdbuf 6% skipped 0 draws 117 tris 12727 uniforms 36 texbinds 102 vbo 28
+[4006026718579] stats: [view: ttc_far] heap 2879K linfree 12296K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,5.0 h 19
+[4006026718579] autotest: step 323 'view: ttc_far'
+[4006026718746] player: anim 0 at 101.0,-117.0,3.26 (ground 3.26)
+[4006026719582] stats: [view: ttc_far] fps 29.9 cpu 4.72 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006026719582] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006026720585] stats: [view: ttc_far] fps 29.9 cpu 5.30 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006026720585] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006026721588] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006026721588] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006026722591] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006026722591] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006026723593] stats: [view: ttc_far] fps 29.9 cpu 5.11 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006026723594] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006026724596] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006026724596] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006026725599] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006026725599] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006026726602] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006026726602] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006026727605] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006026727605] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006026728541] player: anim 3 at -38.0,31.6,1.00 (ground -0.70)
+[4006026728607] prof: [view: ttc_tree] hitch total 66.14 busy 33.45 ms largest wait 32.69
+[4006026728607] stats: [view: ttc_tree] fps 28.9 cpu 5.11 gpu 0.50 cmdbuf 10% skipped 0 draws 82 tris 8765 uniforms 39 texbinds 69 vbo 22
+[4006026728607] stats: [view: ttc_tree] heap 3437K linfree 13630K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,1.0 h 100
+[4006026728607] autotest: step 324 'view: ttc_tree'
+[4006026728774] player: anim 0 at -38.0,31.6,-0.70 (ground -0.70)
+[4006026729610] stats: [view: ttc_tree] fps 29.9 cpu 6.02 gpu 0.50 cmdbuf 9% skipped 0 draws 110 tris 10784 uniforms 36 texbinds 93 vbo 21
+[4006026729610] stats: [view: ttc_tree] heap 3033K linfree 13182K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006026730613] stats: [view: ttc_tree] fps 29.9 cpu 4.65 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006026730613] stats: [view: ttc_tree] heap 2424K linfree 12310K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006026731616] stats: [view: ttc_tree] fps 29.9 cpu 4.68 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006026731616] stats: [view: ttc_tree] heap 2424K linfree 12310K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006026732618] stats: [view: ttc_tree] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006026732619] stats: [view: ttc_tree] heap 2424K linfree 12310K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006026733621] stats: [view: ttc_tree] fps 29.9 cpu 4.51 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006026733622] stats: [view: ttc_tree] heap 2424K linfree 12310K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006026734624] stats: [view: ttc_tree] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006026734624] stats: [view: ttc_tree] heap 2424K linfree 12310K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006026735627] stats: [view: ttc_tree] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006026735627] stats: [view: ttc_tree] heap 2424K linfree 12310K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006026736630] stats: [view: ttc_tree] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006026736630] stats: [view: ttc_tree] heap 2424K linfree 12310K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006026737633] stats: [view: ttc_tree] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006026737633] stats: [view: ttc_tree] heap 2424K linfree 12310K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006026738602] autotest: finished

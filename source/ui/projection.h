@@ -23,6 +23,12 @@ namespace tt::ui {
 constexpr float kTopW = 400.0f;
 constexpr float kTopH = 240.0f;
 
+// Mtx_PerspStereoTilt changes only the z and w terms of the horizontal
+// row. For the right-handed world camera eye.z = -clip.w = -depth.
+inline float stereoShift(const C3D_FVec& row, float depth) {
+    return depth > 0.0f ? (row.z - row.w / depth) * (kTopW * 0.5f) : 0.0f;
+}
+
 // Returns false when the point is behind the near plane or more than `margin` pixels
 // outside the screen. On success writes the logical pixel and, optionally, the eye-space
 // distance (clip w), useful for sorting and distance scaling.

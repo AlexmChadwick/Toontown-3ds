@@ -15,6 +15,8 @@ FILE* gFile = nullptr;
 LightLock gLock;
 bool gLockReady = false;
 u64 gLastFlushMs = 0;
+bool gFlushEveryLine = true; // before the first loading screen and during shutdown
+char gFileBuffer[4096];
 char gRing[kRingLines][kLineLength];
 int gHead = 0;
 
@@ -26,11 +28,21 @@ void init() {
     mkdir("sdmc:/3ds", 0777);
     mkdir("sdmc:/3ds/toontown3ds", 0777);
     gFile = fopen("sdmc:/3ds/toontown3ds/log.txt", "w");
+    if (gFile) setvbuf(gFile, gFileBuffer, _IOFBF, sizeof(gFileBuffer));
+}
+
+void setFlushEveryLine(bool on) {
+    if (gLockReady) LightLock_Lock(&gLock);
+    gFlushEveryLine = on;
+    if (gLockReady) LightLock_Unlock(&gLock);
 }
 
 void flush() {
     if (gLockReady) LightLock_Lock(&gLock);
-    if (gFile) fflush(gFile);
+    if (gFile) {
+        fflush(gFile);
+        gLastFlushMs = osGetTime();
+    }
     if (gLockReady) LightLock_Unlock(&gLock);
 }
 
@@ -55,7 +67,7 @@ void write(const char* fmt, ...) {
         fprintf(gFile, "[%llu] %s\n", now, line);
         // SD writes can stall for milliseconds on hardware: flush at most once a second
         // (flush() is also called on suspend/sleep and exit).
-        if (now - gLastFlushMs >= 1000) {
+        if (gFlushEveryLine || now - gLastFlushMs >= 1000) {
             fflush(gFile);
             gLastFlushMs = now;
         }

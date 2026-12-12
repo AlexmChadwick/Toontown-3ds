@@ -1,0 +1,186 @@
+// Decode real remote toon messages in memory, without a socket.
+#include <cassert>
+#define private public
+#include "net/client.h"
+#undef private
+#include "net/connection.h"
+#include "net/msg_types.h"
+
+using namespace tt::net;
+namespace smooth = tt::dc::DistributedSmoothNode;
+constexpr uint32_t remoteId = 456;
+
+// Transport closed with a final batch of poses waiting in the receive ring.
+struct Closed : Transport {
+    bool read = false;
+    void connect(const char*, uint16_t) override {}
+    void disconnect() override {}
+    Status status() const override { return Status::Disconnected; }
+    uint32_t session() const override { return 1; }
+    const char* lastError() const override { return ""; }
+    bool sendMessage(const uint8_t*, uint32_t) override { return false; }
+    void setHeartbeat(bool) override {}
+    int recvMessage(uint8_t* bytes, uint32_t cap) override {
+        if (read) return 0;
+        read = true;
+        DatagramWriter w(bytes, cap);
+        w.u16(msg::CLIENT_OBJECT_SET_FIELDS);
+        w.u32(remoteId);
+        w.u16(kEventQueue - 1);
+        for (int i = 1; i < kEventQueue; ++i) {
+            w.u16(smooth::k_setSmH);
+            w.i16(i);
+            w.i16(i);
+        }
+        assert(w.ok());
+        return w.size();
+    }
+};
+
+int main() {
+    static Client c;
+    c.now_ = 655360;
+    c.timeSynced_ = true;
+    uint8_t bytes[8192] = {}, blank[1024] = {};
+    DatagramWriter enter(bytes, sizeof(bytes));
+    enter.u16(msg::CLIENT_ENTER_OBJECT_REQUIRED_OTHER);
+    enter.u32(remoteId);
+    enter.u32(123);
+    enter.u32(2226);
+    const auto& cls = *findClass(tt::dc::DistributedToon::kClassId);
+    enter.u16(cls.classId);
+    for (int i = 0; i < cls.otherCount; ++i) {
+        DatagramReader field(blank, sizeof(blank));
+        assert(skipField(field, requiredOther(cls)[i]));
+        enter.bytes(blank, field.pos());
+    }
+    // A stored timestamp 400 s old decodes 255.36 s ahead on the live clock.
+    const int16_t old = c.networkTime(c.now_ - 400000);
+    assert(c.networkToLocal(old, c.now_) == c.now_ + 255360);
+    enter.u16(1);
+    enter.u16(smooth::k_setComponentT);
+    enter.i16(old);
+    DatagramReader spawn(bytes, enter.size());
+    c.handleMessage(spawn);
+    assert(spawn.ok() && !spawn.remaining());
+    const auto* toon = c.toonById(remoteId);
+    assert(toon && toon->sampleMs == c.now_);
+    Event ev;
+    assert(c.pollEvent(ev) && ev.type == EventType::Spawn && ev.doId == remoteId);
+    assert(!c.pollEvent(ev));
+
+    // A reset and live pose may arrive together. Preserve both field order
+    // and the live timestamp even when the sender is behind the local clock.
+    c.now_ += 100;
+    DatagramWriter update(bytes, sizeof(bytes));
+    update.u16(msg::CLIENT_OBJECT_SET_FIELDS);
+    update.u32(remoteId);
+    update.u16(2);
+    update.u16(smooth::k_clearSmoothing);
+    const auto truncated = update.size();
+    update.i8(0);
+    update.u16(smooth::k_setSmXYH);
+    update.i16(10);
+    update.i16(-20);
+    update.i16(300);
+    update.i16(c.networkTime(c.now_ - 30));
+    DatagramReader live(bytes, update.size());
+    c.handleMessage(live);
+    assert(live.ok() && !live.remaining());
+    assert(c.pollEvent(ev) && ev.type == EventType::ClearSmoothing && ev.doId == remoteId);
+    assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
+    assert(!c.pollEvent(ev));
+    assert(toon->sampleMs == c.now_ - 30 && toon->x == 1 && toon->y == -2 && toon->h == 30);
+
+    DatagramReader incomplete(bytes, truncated);
+    c.handleMessage(incomplete);
+    assert(!incomplete.ok() && toon->moving && !c.pollEvent(ev));
+
+    // A timestamp-only stop after clear has no new coordinates to snap to.
+    auto stop = [&](bool clear) {
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELDS);
+        w.u32(remoteId);
+        w.u16(clear ? 2 : 1);
+        if (clear) {
+            w.u16(smooth::k_clearSmoothing);
+            w.i8(0);
+        }
+        w.u16(smooth::k_setSmStop);
+        w.i16(c.networkTime(c.now_));
+        DatagramReader r(bytes, w.size());
+        c.handleMessage(r);
+        assert(r.ok() && !r.remaining() && !toon->moving);
+    };
+    stop(true);
+    assert(c.pollEvent(ev) && ev.type == EventType::ClearSmoothing && ev.doId == remoteId);
+    assert(!c.pollEvent(ev));
+
+    // The next partial pose retains the last coordinates and resumes movement.
+    c.now_ += 100;
+    DatagramWriter heading(bytes, sizeof(bytes));
+    heading.u16(msg::CLIENT_OBJECT_SET_FIELD);
+    heading.u32(remoteId);
+    heading.u16(smooth::k_setSmH);
+    heading.i16(400);
+    heading.i16(c.networkTime(c.now_));
+    DatagramReader turn(bytes, heading.size());
+    c.handleMessage(turn);
+    assert(turn.ok() && !turn.remaining() && toon->moving);
+    assert(toon->x == 1 && toon->y == -2 && toon->h == 40 && toon->sampleMs == c.now_);
+    assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
+    assert(!c.pollEvent(ev));
+
+    stop(false);
+    assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
+    stop(false);
+    assert(!c.pollEvent(ev));
+
+    DatagramWriter stored(bytes, sizeof(bytes));
+    stored.u16(msg::CLIENT_OBJECT_SET_FIELD);
+    stored.u32(remoteId);
+    stored.u16(smooth::k_setComponentT);
+    stored.i16(old);
+    DatagramReader snapshot(bytes, stored.size());
+    c.handleMessage(snapshot);
+    assert(snapshot.ok() && !snapshot.remaining() && toon->sampleMs == c.now_);
+    assert(c.pollEvent(ev) && ev.type == EventType::ClearSmoothing && ev.doId == remoteId);
+    assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
+    assert(!c.pollEvent(ev));
+
+    Closed closed;
+    static uint8_t rx[65536];
+    c.rx_ = rx;
+    c.transport_ = &closed;
+    c.state_ = State::InZone;
+    c.session_ = closed.session();
+    c.evTail_ = c.evHead_ = uint32_t(0) - kEventQueue; // cross counter wrap
+    c.pushEventArg(EventType::TwoDToonAction, remoteId, 7);
+    c.update(c.now_ + 100);
+    assert(c.state() == State::Backoff && !c.numRemoteToons());
+    assert(c.pollEvent(ev) && ev.type == EventType::TwoDToonAction && ev.arg == 7);
+    c.pushEvent(EventType::Spawn, 789); // re-use the just-freed slot
+    for (int i = 1; i < kEventQueue; ++i)
+        assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
+    assert(c.pollEvent(ev) && ev.type == EventType::LeftZone && !ev.doId);
+    assert(c.pollEvent(ev) && ev.type == EventType::Spawn && ev.doId == 789);
+    assert(!c.pollEvent(ev) && c.droppedEvents() == 1); // only the per-toon Despawn
+
+    // An unsaturated reset keeps the normal per-object cleanup order.
+    c.state_ = State::InZone;
+    c.toons_[0].active = true;
+    c.numToons_ = 1;
+    c.resetWorld();
+    assert(c.pollEvent(ev) && ev.type == EventType::Despawn && ev.doId == remoteId);
+    assert(c.pollEvent(ev) && ev.type == EventType::LeftZone);
+    assert(!c.pollEvent(ev));
+
+    // A quiet reconnect can leave the ring empty exactly at the boundary.
+    c.state_ = State::InZone;
+    for (int i = 0; i < kEventQueue; ++i) c.pushEvent(EventType::Pose, remoteId);
+    c.resetWorld();
+    for (int i = 0; i < kEventQueue; ++i)
+        assert(c.pollEvent(ev) && ev.type == EventType::Pose);
+    assert(c.pollEvent(ev) && ev.type == EventType::LeftZone);
+    assert(!c.pollEvent(ev) && c.droppedEvents() == 1);
+}

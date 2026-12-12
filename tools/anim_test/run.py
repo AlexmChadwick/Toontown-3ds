@@ -9,6 +9,10 @@ OUT.mkdir(parents=True,exist_ok=True)
 COMMON=['c++','-std=c++17','-fno-rtti','-fno-exceptions','-O1','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(ROOT/'source')]
 subprocess.run(COMMON+[str(ROOT/'tools/anim_test/playback_test.cpp'),str(ROOT/'source/ui/speedchat_data.cpp'),'-o',str(OUT/'playback')],check=True)
 subprocess.run([str(OUT/'playback')],check=True)
+subprocess.run(COMMON+['-I',str(ROOT/'tools/anim_test/stubs'),'-I',str(ROOT/'tools/perf_test/stubs'),
+    '-include',str(ROOT/'tools/anim_test/remote_stubs.h'),str(ROOT/'tools/anim_test/remote_test.cpp'),
+    str(ROOT/'source/world/remote_toons.cpp'),str(ROOT/'source/world/toon_dna.cpp'),'-o',str(OUT/'remote')],check=True)
+subprocess.run([str(OUT/'remote')],check=True)
 subprocess.run(COMMON+['-I',str(ROOT/'tools/anim_test/stubs'),str(ROOT/'tools/anim_test/stream_test.cpp'),str(ROOT/'source/render/anim.cpp'),str(ROOT/'source/world/toon_cache.cpp'),str(ROOT/'source/world/toon_dna.cpp'),'-o',str(OUT/'stream')],check=True)
 DATA=OUT/'sdmc:/3ds/toontown3ds/data/toon'
 DATA.mkdir(parents=True,exist_ok=True)
@@ -26,6 +30,8 @@ def clip(path,nf):
         for v in range(3):struct.pack_into('<4h',buf,128+f*24+v*8,f,0,0,0)
         struct.pack_into('<12f',buf,ao+f*48,1,0,0,f,0,1,0,0,0,0,1,0)
     path.write_bytes(buf)
+for name,nf in [('single',1),('run',16),('walk',24),('throw',91)]:
+    clip(OUT/(name+'.tta'),nf)
 for key in ('legs_m_500','torso_ms_500','head_dls_500'):
     model(DATA/(key+'.ttm'))
     prefix=key[:-3]

@@ -18,6 +18,7 @@
 #include "world/toon_anim.h"
 #include "world/toon_avatar.h"
 #include "world/toon_cache.h"
+#include "world/battle_hands.h"
 #include "world/battle_movies.h"
 // [cog attacks]
 #include "world/cog_attacks.h"
@@ -97,8 +98,6 @@ struct GagSubTex {
 };
 extern const GagSubTex kGagSubTextures[7][7];
 
-#ifdef __3DS__
-
 // ----------------------------------------------------------------------
 // JNT1 Loader & Sampler
 // ----------------------------------------------------------------------
@@ -115,12 +114,16 @@ struct JntTrack {
     void unload();
     bool loaded() const { return data != nullptr; }
     int findJoint(const char* name) const;
+#ifdef __3DS__
     bool sample(int jointIdx, float t, C3D_Mtx* out) const;
+#endif
     int joint(const char* name) const {
         for (int i = 0; i < jointCount && i < 4; ++i) if (!strcmp(names[i], name)) return i;
         return -1;
     }
 };
+
+#ifdef __3DS__
 
 // ----------------------------------------------------------------------
 // Gag Atlas 2D Icon Drawing
@@ -132,9 +135,13 @@ public:
     void shutdown();
     bool loaded() const { return model_.loaded(); }
     void drawIcon(int track, int level, float x, float y, float size, float depth = 0.55f, float alpha = 1.0f);
+    // romfs:/baked/inventory_gui.ttm (bake_inventory_gui.py): 34px icons in texture 0 and the
+    // InventoryNew / TownBattle pieces in texture 1. Null with the old SD-only atlas.
+    C3D_Tex* guiTexture() { return hiRes_ && model_.loaded() ? model_.texture(1) : nullptr; }
 
 private:
     render::Model model_;
+    bool hiRes_ = false; // model_ is the RomFS inventory_gui atlas, not the 28px SD one
 };
 
 // ----------------------------------------------------------------------
@@ -167,15 +174,20 @@ public:
     // Frame update and 3D draw
     void update(float dt, uint32_t nowMs, const Battle* battle, const ToonLook* localLook);
     void draw(render::Renderer& renderer, const Battle* battle, const ToonLook* localLook);
+    // Test-only (autotest "cog showcase"): a hit splat of (track, level) at a Cog's head, drawn
+    // exactly like a battle hit at `age` seconds into it.
+    void drawSplatDemo(render::Renderer& renderer, int track, int level, float x, float y, float z, float h, float age);
     // Finds the drawn avatar of a battle toon (local or remote) so held props follow its
     // torso's JNT hand joint. Call draw() after the toons are drawn this frame.
     using ToonLookup = const ToonAvatar* (*)(void* user, uint32_t doId);
     void setToonLookup(ToonLookup fn, void* user) { toonLookup_ = fn; toonLookupUser_ = user; }
-    void drawExplosion(render::Renderer& renderer, float x, float y, float z) const;
+    // explosion.bam's SequenceNode: one card per frame at 24 fps, looping; `age` in seconds.
+    void drawExplosion(render::Renderer& renderer, float x, float y, float z, float age) const;
 
 
     // Sound cue playback
     void playCue(const char* name, float volume = 1.0f);
+    void prepareCue(const char* name);
 
 private:
     // Prop models and animations
@@ -187,14 +199,6 @@ private:
     render::Model flowerModel_;
     render::Model watergunModel_;
     render::Model bottleModel_;
-    render::Model splashModel_;
-    render::Model megaphoneModel_;
-    render::Model buttonModel_;
-    render::Model featherModel_;
-    render::Anim featherAnim_;
-    render::Model lipstickModel_;
-    render::Model phoneModel_;
-    render::Model receiverModel_;
     render::Model explosionModel_; // phase_3.5 explosion: the Cog-death burst
     ToonLookup toonLookup_ = nullptr;
     void* toonLookupUser_ = nullptr;
@@ -237,7 +241,6 @@ private:
         int level = 0;
         uint32_t startMs = 0;
         uint32_t durMs = 500;
-        bool isSplash = false;
     };
     static constexpr int kMaxSplats = 4;
     ActiveSplat splats_[kMaxSplats] = {};
@@ -256,15 +259,7 @@ private:
     static constexpr int kMaxKapows = 4;
     ActiveKapow kapows_[kMaxKapows] = {};
 
-    // JNT cache
-    struct JntSlot {
-        char path[80] = {};
-        JntTrack track;
-        uint32_t lastUsed = 0;
-    };
-    static constexpr int kMaxJntSlots = 6;
-    JntSlot jntSlots_[kMaxJntSlots] = {};
-    JntTrack* getJnt(const char* path);
+    BattleHands<JntTrack> hands_;
 
     // SFX pool (bounded cache per Rule 8)
     struct SfxSlot {

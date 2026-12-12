@@ -1,4 +1,7 @@
+#include "core/gpu_sync.h"
 #include "world/toon_cache.h"
+
+#include "core/crash.h"
 
 #include <cstdlib>
 #include <initializer_list>
@@ -111,11 +114,46 @@ bool ToonCache::init() {
         TT_LOG("toon: no clothes.ttx; models keep their own clothing");
     }
 
+    loadEyes();
+
     // Main thread runs at 0x30; 0x31 only runs while the main thread waits (vsync, GPU),
     // so loading never takes frame time. Core 0 = the Old 3DS application core.
     loader_ = threadCreate(loaderMain, this, 32 * 1024, 0x31, 0, false);
     if (!loader_) TT_LOG("toon: loader thread failed; parts load synchronously");
     return true;
+}
+
+// eyes.ttx: one table of kEyeTexCount textures (bake_toon.EYE_TEXTURES, then 'clear').
+void ToonCache::loadEyes() {
+    char path[128];
+    if (!findFile("eyes.ttx", path, sizeof(path))) {
+        TT_LOG("toon: no eyes.ttx; eyes stay open");
+        return;
+    }
+    FILE* f = fopen(path, "rb");
+    TtxHeader h;
+    u16 map[kEyeTexCount];
+    render::TexEntry entries[kEyeTexCount];
+    bool ok = f && fread(&h, sizeof(h), 1, f) == 1 && !memcmp(h.magic, "TTX1", 4) && h.version == 1 &&
+              h.counts[0] == kEyeTexCount && h.numTextures == kEyeTexCount &&
+              fseek(f, h.mapOffset, SEEK_SET) == 0 && fread(map, sizeof(u16), kEyeTexCount, f) == kEyeTexCount &&
+              fseek(f, h.texOffset, SEEK_SET) == 0 &&
+              fread(entries, sizeof(render::TexEntry), kEyeTexCount, f) == kEyeTexCount;
+    int loaded = 0;
+    for (; ok && loaded < kEyeTexCount; loaded++) {
+        ok = map[loaded] < kEyeTexCount && render::loadTexture(f, entries[map[loaded]], &eyeTex_[loaded]);
+        if (ok) eyesBytes_ += C3D_TexCalcTotalSize(eyeTex_[loaded].size, eyeTex_[loaded].maxLevel);
+    }
+    if (f) fclose(f);
+    if (!ok) {
+        mem::LinearGuard g;
+        for (int i = 0; i < kEyeTexCount; i++) if (eyeTex_[i].data) C3D_TexDelete(&eyeTex_[i]);
+        memset(eyeTex_, 0, sizeof(eyeTex_));
+        eyesBytes_ = 0;
+    }
+    eyesLoaded_ = ok;
+    TT_LOG("toon: eyes pack %s %s (%lu bytes)", path, ok ? "loaded" : "bad; eyes stay open",
+           static_cast<unsigned long>(eyesBytes_));
 }
 
 bool ToonCache::initFallback() {
@@ -136,11 +174,11 @@ void ToonCache::shutdown() {
     if (loader_) {
         quit_ = true;
         LightEvent_Signal(&wake_);
-        threadJoin(loader_, U64_MAX);
-        threadFree(loader_);
+        const bool joined = ::tt::gpu::joinBounded(loader_, "toon loader", 2000ULL * 1000 * 1000);
         loader_ = nullptr;
+        if (!joined) return; // still loading a part: leave its memory to the process exit
     }
-    C3D_FrameSync();
+    ::tt::gpu::frameSync();
     for (auto& stream : streams_) for (int p=0;p<3;p++) {
         if(stream.files[p]) { fclose(stream.files[p]);stream.files[p]=nullptr; }
         stream.active[p].unload(); stream.staging[p].unload();
@@ -162,6 +200,13 @@ void ToonCache::shutdown() {
         c = ToonClothing{};
     }
     fallback_ = ToonLook{};
+    if (eyesLoaded_) {
+        mem::LinearGuard g;
+        for (C3D_Tex& t : eyeTex_) C3D_TexDelete(&t);
+    }
+    memset(eyeTex_, 0, sizeof(eyeTex_));
+    eyesLoaded_ = false;
+    eyesBytes_ = 0;
     if (clothesFile_) fclose(clothesFile_);
     clothesFile_ = nullptr;
     free(clothesMap_);
@@ -172,7 +217,7 @@ void ToonCache::shutdown() {
 
 u32 ToonCache::linearBytes() const {
     Lock lock(lock_);
-    u32 total = streamBytes_;
+    u32 total = streamBytes_ + eyesBytes_;
     for (const auto& p : parts_) total += p.bytes;
     for (const auto& c : clothes_) total += c.bytes;
     return total;
@@ -268,6 +313,19 @@ ToonClothing* ToonCache::bookClothing(u8 table, u8 index) {
     return slot;
 }
 
+void ToonCache::pin(const ToonLook* look) {
+    Lock l(lock_);
+    for (ToonPart& p : parts_) p.pinned = false;
+    for (ToonClothing& c : clothes_) c.pinned = false;
+    if (!look) return;
+    for (ToonPart* p : {look->legs, look->torso, look->head, look->lashes}) {
+        if (p) p->pinned = true;
+    }
+    for (ToonClothing* c : look->clothes) {
+        if (c) c->pinned = true;
+    }
+}
+
 void ToonCache::release(ToonLook* look) {
     Lock l(lock_);
     for (ToonPart* p : {look->legs, look->torso, look->head, look->lashes}) {
@@ -321,6 +379,7 @@ bool ToonCache::acquire(const ToonDna& dna, ToonLod lod, ToonLook* out) {
 // ---- loader thread: all linear-memory work ----
 
 void ToonCache::loaderMain(void* arg) {
+    tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
     ToonCache& self = *static_cast<ToonCache*>(arg);
     while (!self.quit_) {
         if (!self.loaderStep()) LightEvent_Wait(&self.wake_);
@@ -328,6 +387,8 @@ void ToonCache::loaderMain(void* arg) {
 }
 
 bool ToonCache::loaderStep() {
+    // A busy street can keep the part and clothing queues nonempty for seconds.
+    if (streamStep(true)) return true;
     ToonPart* part = nullptr;
     ToonClothing* cloth = nullptr;
     {
@@ -359,10 +420,10 @@ bool ToonCache::admit(u32 bytes) {
         ToonClothing* cloth = nullptr;
         {
             Lock lock(lock_);
-            for (auto& p : parts_) if (p.state==SlotState::Ready && !p.refs && p.retiredFrame<frame_ &&
+            for (auto& p : parts_) if (p.state==SlotState::Ready && !p.refs && !p.pinned && p.retiredFrame<frame_ &&
                 (!victim || p.lastUsed<victim->lastUsed)) victim=&p;
             if (victim) { victim->state=SlotState::Free; victim->key[0]=0; }
-            else for (auto& c : clothes_) if (c.state==SlotState::Ready && !c.refs && c.retiredFrame<frame_ &&
+            else for (auto& c : clothes_) if (c.state==SlotState::Ready && !c.refs && !c.pinned && c.retiredFrame<frame_ &&
                 (!cloth || c.lastUsed<cloth->lastUsed)) cloth=&c;
             if (cloth) cloth->state=SlotState::Free;
         }
@@ -469,6 +530,7 @@ void ToonCache::pump() {
         if (s.loadedGeneration==s.generation) {
             for (int p=0;p<3;p++) { s.active[p].swap(s.staging[p]); s.activeFallback[p]=s.stagedFallback[p]; }
             s.valid=true;
+            s.holdingStride=false;
             s.shownTime=s.time; s.shownLoop=s.loop;
             s.state=StreamState::Idle;
         } else s.state=s.owner?StreamState::Queued:StreamState::Idle;
@@ -481,7 +543,7 @@ void ToonCache::pump() {
 void ToonCache::forget(const void* owner) {
     Lock lock(lock_);
     for (auto& s : streams_) if (s.owner==owner) {
-        s.owner=nullptr; ++s.generation; s.valid=false;
+        s.owner=nullptr; ++s.generation; s.valid=false; s.holdingStride=false;
         if(s.state!=StreamState::Loading) s.state=StreamState::Idle;
     }
 }
@@ -494,86 +556,108 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
     // during this GPU frame. Different blends can still share the same two keys.
     const ToonPart* requested[3]={look.legs,look.torso,look.head};
     for (auto& shared:streams_) if (shared.valid && shared.clip==clip) {
+        if (owner==localOwner_ && shared.owner!=owner) continue;
+        if (shared.owner==localOwner_ && owner!=localOwner_) continue;
+        // Keep this caller's interpolation while checking the three parts. Only
+        // publish it after a full match, so a miss cannot leave a partial pose.
+        float blend[3] = {};
         bool match=true;
-        for(int p=0;p<3;p++) {
-            match=match && !strcmp(shared.key[p],requested[p]->key);
+        for(int p=0;p<3 && match;p++) {
+            match=!strcmp(shared.key[p],requested[p]->key);
+            if (shared.activeFallback[p] && (clip==kAnimWalk || clip==kAnimRun) &&
+                frame_>=shared.retryFrame) match=false;
             if(shared.animated[p] && !shared.activeFallback[p])
-                match=match && shared.active[p].windowMatches(time,loop,nullptr);
+                match=match && shared.active[p].windowMatches(time,loop,&blend[p]);
         }
         if(!match) continue;
         shared.usedFrame=frame_;
         for(int p=0;p<3;p++) {
-            pose->parts[p]=shared.active[p].loaded()?&shared.active[p]:nullptr;
-            pose->blend[p]=0;
-            if(!shared.activeFallback[p]) shared.active[p].windowMatches(time,loop,&pose->blend[p]);
+            pose->parts[p]=shared.activeFallback[p] ? &requested[p]->neutral :
+                           shared.active[p].loaded()?&shared.active[p]:nullptr;
+            pose->blend[p]=blend[p];
         }
         return true;
     }
-    Stream* slot=nullptr;
+    Stream* slot=owner==localOwner_ ? &streams_[0] : nullptr;
     for (auto& s : streams_) if (s.owner==owner) { slot=&s; break; }
-    if (!slot) for (auto& s : streams_) if (s.state==StreamState::Idle &&
+    if (!slot) for (auto& s : streams_) if (&s!=&streams_[0] && s.state==StreamState::Idle &&
         (!s.owner || s.usedFrame+2<frame_) && (!slot || s.usedFrame<slot->usedFrame)) slot=&s;
     if (!slot) return false;
     auto& s=*slot;
     const ToonPart* parts[3]={look.legs,look.torso,look.head};
-    bool changed=s.owner!=owner || s.clip!=clip;
-    for (int p=0;p<3;p++) changed=changed || strcmp(s.key[p],parts[p]->key)!=0;
+    bool sameLook=s.owner==owner;
+    for (int p=0;p<3;p++) sameLook=sameLook && !strcmp(s.key[p],parts[p]->key);
+    const bool changed=!sameLook || s.clip!=clip;
     if (changed) {
+        // A gait switch still needs a new window, but dropping to neutral
+        // while it streams makes a moving Toon appear to slide. Draw the
+        // published stride at its old time until the new generation arrives.
+        const auto stride=[](int id) { return id==kAnimWalk || id==kAnimRun; };
+        s.holdingStride=owner==localOwner_ && sameLook && stride(clip) && stride(s.clip) &&
+                        (s.valid || s.holdingStride);
         ++s.generation; s.valid=false; s.owner=owner; s.clip=clip; s.time=time; s.loop=loop;
         for (int p=0;p<3;p++) { snprintf(s.key[p],sizeof(s.key[p]),"%s",parts[p]->key); s.vertices[p]=parts[p]->model.numVertices(); s.animated[p]=parts[p]->animated; }
     }
     s.usedFrame=frame_;
     bool matches=s.valid;
-    for (int p=0;p<3;p++) if (s.animated[p] && !s.activeFallback[p])
-        matches=matches && s.active[p].windowMatches(time,loop,nullptr);
+    for (int p=0;p<3;p++) if (s.animated[p]) {
+        if (!s.activeFallback[p]) matches=matches && s.active[p].windowMatches(time,loop,nullptr);
+        else if ((clip==kAnimWalk || clip==kAnimRun) && frame_>=s.retryFrame) matches=false;
+    }
     if (!matches || changed) {
         if (s.state==StreamState::Idle) { s.time=time; s.loop=loop; s.state=StreamState::Queued; LightEvent_Signal(&wake_); }
     }
-    if (!s.valid) return false;
+    if (!s.valid && !s.holdingStride) return false;
     for (int p=0;p<3;p++) {
-        pose->parts[p]=s.active[p].loaded()?&s.active[p]:nullptr;
+        pose->parts[p]=s.activeFallback[p] ? &parts[p]->neutral :
+                       s.active[p].loaded()?&s.active[p]:nullptr;
         pose->blend[p]=0;
         if (!s.activeFallback[p]) s.active[p].windowMatches(matches?time:s.shownTime,matches?loop:s.shownLoop,&pose->blend[p]);
     }
     return true;
 }
 
-bool ToonCache::streamStep() {
+bool ToonCache::streamStep(bool localOnly) {
     Stream* slot=nullptr;
-    char keys[3][24]; u32 vertices[3]; bool animated[3];
+    char keys[3][24]; u32 vertices[3]; bool animated[3], keepNeutral[3];
     float time=0; bool loop=false; int clip=0; u32 generation=0;
     {
         Lock lock(lock_);
+        if (localOnly && streams_[0].state!=StreamState::Queued) return false;
         for (auto& s : streams_) if (s.state==StreamState::Queued) { slot=&s; break; }
         if (!slot) return false;
         slot->state=StreamState::Loading;
         memcpy(keys,slot->key,sizeof(keys)); memcpy(vertices,slot->vertices,sizeof(vertices));
         memcpy(animated,slot->animated,sizeof(animated));
         time=slot->time; loop=slot->loop; clip=slot->clip; generation=slot->generation;
+        for (int p=0;p<3;p++) {
+            const bool retry=(clip==kAnimWalk || clip==kAnimRun) && frame_>=slot->retryFrame;
+            keepNeutral[p]=slot->valid && slot->activeFallback[p] && !retry;
+        }
+        if (!slot->valid || frame_>=slot->retryFrame) slot->retryFrame=frame_+30;
     }
     bool fallback[3]={};
     for (int p=0;p<3;p++) {
         slot->staging[p].clearWindow();
         if (!animated[p]) continue;
+        if (keepNeutral[p]) { fallback[p]=true; continue; }
         char file[72],path[160];
         snprintf(file,sizeof(file),"%.23s_%.31s.tta",keys[p],kToonAnimNames[clip]);
         if(strcmp(file,slot->fileNames[p])) {
             if(slot->files[p]) fclose(slot->files[p]);
             snprintf(slot->fileNames[p],sizeof(slot->fileNames[p]),"%s",file);
             slot->files[p]=findFile(file,path,sizeof(path))?fopen(path,"rb"):nullptr;
-            slot->fileFallback[p]=false;
         }
-        bool ok=!slot->fileFallback[p] && slot->staging[p].readWindow(slot->files[p],time,loop,vertices[p],
+        bool ok=slot->staging[p].readWindow(slot->files[p],time,loop,vertices[p],
             toonDuration(static_cast<ToonAnim>(clip),keys[p]));
         if (!ok) {
+            // ToonAvatar already has a resident neutral window. Do not cache its
+            // file handle under the requested walk/run name after an I/O error.
             fallback[p]=true;
-            if(!slot->fileFallback[p]) {
-                if(slot->files[p]) fclose(slot->files[p]);
-                snprintf(file,sizeof(file),"%.23s_neutral.tta",keys[p]);
-                slot->files[p]=findFile(file,path,sizeof(path))?fopen(path,"rb"):nullptr;
-                slot->fileFallback[p]=true;
-            }
-            slot->staging[p].readWindow(slot->files[p],0,false,vertices[p]);
+            TT_LOG("toon: clip %s %s, using neutral", file, slot->files[p] ? "read failed" : "missing");
+            if(slot->files[p]) fclose(slot->files[p]);
+            slot->files[p]=nullptr;
+            slot->fileNames[p][0]='\0';
         }
     }
     { Lock lock(lock_); memcpy(slot->stagedFallback,fallback,sizeof(fallback)); slot->loadedGeneration=generation; slot->state=StreamState::Staged; }

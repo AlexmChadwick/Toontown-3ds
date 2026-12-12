@@ -12,7 +12,6 @@ import struct
 import sys
 
 import numpy as np
-from panda3d.core import PNMImage
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pipeline'))
 import ttm  # noqa: E402
@@ -40,6 +39,13 @@ def decode(path):
 
 
 def save_png(px, path):
+    try:
+        from panda3d.core import PNMImage
+    except ModuleNotFoundError:
+        # A capture-only machine need not install the scene baker to inspect dumps.
+        from PIL import Image
+        Image.fromarray(px[:, :, :3]).save(path)
+        return
     h, w = px.shape[:2]
     out = PNMImage(w, h, 3)
     for y in range(h):

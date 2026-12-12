@@ -1,0 +1,44 @@
+#include "core/read_snapshot.h"
+#include <cassert>
+#include <cstring>
+#include <unistd.h>
+
+static void test(size_t size) {
+    char path[] = "/tmp/tt-trip.XXXXXX";
+    const int fd = mkstemp(path);
+    assert(fd >= 0);
+    unsigned char block[512];
+    for (size_t i = 0; i < sizeof(block); ++i) block[i] = (i * 19) & 255;
+    for (size_t pos = 0; pos < size; pos += sizeof(block)) {
+        size_t n = size - pos;
+        if (n > sizeof(block)) n = sizeof(block);
+        assert(write(fd, block, n) == (ssize_t)n);
+    }
+    assert(close(fd) == 0);
+    tt::data::ReadSnapshot input(path);
+    FILE* f = input.get();
+    assert(f && !unlink(path));
+    assert(!tt::data::ReadSnapshot(path).get());
+    assert(ftell(f) == 0);
+    if (size) {
+        assert(fseek(f, -1, SEEK_END) == 0);
+        assert(fgetc(f) == block[(size - 1) % sizeof(block)]);
+        assert(fgetc(f) == EOF);
+        rewind(f);
+    }
+    unsigned char actual[512];
+    for (size_t pos = 0; pos < size; pos += sizeof(block)) {
+        size_t n = size - pos;
+        if (n > sizeof(block)) n = sizeof(block);
+        assert(fread(actual, 1, n, f) == n && !memcmp(actual, block, n));
+    }
+    assert(fgetc(f) == EOF);
+}
+
+int main() {
+    test(0);
+    test(13);
+    test(85192);
+    test(256 * 1024);
+    test(256 * 1024 + 1);
+}

@@ -1,3 +1,4 @@
+#include "core/gpu_sync.h"
 #include "world/cogdo_runtime.h"
 #include "audio/audio.h"
 #include "core/log.h"
@@ -10,7 +11,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <malloc.h>
 namespace tt::world {
 namespace {
 constexpr float kDegrees = 0.01745329252f;
@@ -102,7 +102,7 @@ void CogdoRuntime::board(BossFrame &frame) {
     }
 }
 void CogdoRuntime::leave(BossFrame &frame) {
-    C3D_FrameSync();
+    ::tt::gpu::frameSync();
     frame.cache.release(&ownerLook_);
     ownerToon_.setLook(nullptr);
     ownerNpc_ = 0;
@@ -114,7 +114,7 @@ void CogdoRuntime::leave(BossFrame &frame) {
     frame.remotes.clear();
     const bool sad = frame.client.ownStats().hp <= 0;
     if (sad)
-        exterior_ = hoodOf(frame.client.ownStats().defaultZone);
+        exterior_ = safeZoneOf(frame.client.ownStats().defaultZone);
     if (!Place::available(exterior_) || !frame.place.load(exterior_)) {
         exterior_ = 2000;
         frame.place.load(exterior_);
@@ -704,6 +704,7 @@ void CogdoRuntime::draw(BossFrame &frame, const net::CogdoState &interior, const
         frame.effects.draw(frame.renderer, &frame.battle, frame.toon.look());
     }
     frame.renderer.endWorld();
+    C2D_Prepare(); // citro2d state must be re-bound after the world shaders
     prof::lap(prof::kCogdoDraw);
     frame.stats = frame.renderer.stats();
     ui::Context context{};
@@ -761,9 +762,6 @@ void CogdoRuntime::draw(BossFrame &frame, const net::CogdoState &interior, const
                            : !std::strcmp(interior.state, "Reward") ? "A: return to the street"
                            : assets_.scene() == CogdoScene::Crane   ? "Pad: crane arm  B: magnet / release"
                                                                     : "Pad: move  A: jump  B: throw balloon";
-    context.heapUsedKB = mallinfo().uordblks / 1024;
-    context.linearFreeKB = linearSpaceFree() / 1024;
-    context.vramFreeKB = vramSpaceFree() / 1024;
     if (frame.suits.loadingAssets()) context.infoLines[2]="Streaming Cog models and clips...";
     frame.ui.draw(frame.bottom, frame.uiState, context);
 }
@@ -794,12 +792,12 @@ bool CogdoRuntime::frame(BossFrame &frame) {
                 exitValid_ = true;
             }
         }
-        C3D_FrameSync();
+        ::tt::gpu::frameSync();
         frame.place.unload();
         frame.battle.reset();
         frame.remotes.clear();
         frame.suits.setZone(frame.client.zoneId());
-        frame.ui.book().close();
+        frame.ui.book().close("cogdo_runtime");
         TT_LOG("cogdo: entered interior %u exterior %u", unsigned(interior_), unsigned(exterior_));
     }
     frame.client.update(now);
@@ -823,7 +821,7 @@ bool CogdoRuntime::frame(BossFrame &frame) {
     }
     const CogdoScene scene = select(*interior, game);
     if (scene != assets_.scene()) {
-        C3D_FrameSync();
+        ::tt::gpu::frameSync();
         frame.player.setCollision(nullptr);
         assets_.select(scene);
         spawned_ = false;
@@ -832,7 +830,7 @@ bool CogdoRuntime::frame(BossFrame &frame) {
     }
     simulate(frame, *interior, game, now);
     prof::lap(prof::kCogdoUpdate);
-    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    if (!::tt::gpu::frameBegin()) return true;
     prof::lap(prof::kWait);
     frame.cache.pump();
     frame.suits.pumpAssets();
@@ -851,7 +849,7 @@ bool CogdoRuntime::frame(BossFrame &frame) {
     draw(frame, *interior, game, now);
     frame.commandUsage = C3D_GetCmdBufUsage();
     prof::lap(prof::kBottomUi);
-    C3D_FrameEnd(0);
+    ::tt::gpu::frameEnd();
     prof::lap(prof::kFrameEnd);
     audio::update();
     prof::lap(prof::kAudio);

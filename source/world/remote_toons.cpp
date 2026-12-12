@@ -5,6 +5,8 @@
 #include <cstring>
 
 #include "ui/projection.h"
+#include "world/suits.h"
+#include "world/suit_tables.h"
 #include "ui/speedchat_data.h"
 #include "net/net_platform.h"
 
@@ -19,8 +21,11 @@ constexpr float kSmoothTau = 0.1f;
 // Snap instead of gliding when a toon teleports or we missed many samples.
 constexpr float kSnapDistance = 30.0f;
 constexpr float kSpeedTau = 0.25f; // smoothing for the derived speed (avoids walk/run flicker)
-constexpr float kLowLodDistSq = 45.0f * 45.0f;
-constexpr float kHighLodDistSq = 35.0f * 35.0f;
+// The far plane is about 120. Toons inside it stay on LOD 500 (full detail in this
+// client; there is no LOD 1000 asset). LOD 250 is the pink low-detail body, and it
+// used to switch in at 45 units, which is still "nearby" on a street.
+constexpr float kLowLodDistSq = 120.0f * 120.0f;
+constexpr float kHighLodDistSq = 100.0f * 100.0f;
 constexpr float kMaxBalloonDistSq = 90.0f * 90.0f;
 
 
@@ -80,6 +85,14 @@ void RemoteToons::applyDna(Remote& r, const net::RemoteToon& t) {
     refreshLook(r);
 }
 
+// DistributedToon.setCogIndex: Toon.putOnSuit / takeOffSuit.
+void RemoteToons::applyDisguise(Remote& r, const net::RemoteToon& t) {
+    memcpy(r.cogTypes, t.cogTypes, sizeof(r.cogTypes));
+    memcpy(r.cogParts, t.cogParts, sizeof(r.cogParts));
+    memcpy(r.cogLevels, t.cogLevels, sizeof(r.cogLevels));
+    r.netSuit = disguiseCode(t.cogIndex, t.cogTypes, t.cogParts, &r.netRental);
+}
+
 void RemoteToons::refreshLook(Remote& r) {
     if (!cache_) return;
     if (!cache_->acquire(r.dna, r.lod, &r.look)) {
@@ -117,17 +130,11 @@ void RemoteToons::handleEvent(const net::Event& ev, const net::Client& client) {
                 }
             }
             if (!r) return;
+            // Despawn has released the old look and cancelled its avatar.
+            // A recycled slot must never resume someone else's tunnel or battle.
+            *r = Remote{};
             r->active = true;
             r->doId = ev.doId;
-            r->lod = ToonLod::High;
-            r->hasDna = false;
-            r->dna = defaultToonDna();
-            r->phrase = nullptr;
-            r->phraseAge = 99.0f;
-            r->speed = r->turnRate = 0.0f;
-            r->emoteSerial=0;
-            r->catchFallAge=2;
-            r->gamePlaced = false;
             count_++;
         }
         r->x = r->tx = t->x;
@@ -139,9 +146,11 @@ void RemoteToons::handleEvent(const net::Event& ev, const net::Client& client) {
         snprintf(r->name, sizeof(r->name), "%s", t->name);
         applyDna(*r, *t);
         r->stateAnim = animFromState(t->animState, &r->locomotion);
+        r->swimPitch = !strcmp(t->animState, "swim");
         r->avatar.play(r->stateAnim, 1.0f);
         r->stateRate=t->animRate;
         if(t->emoteSerial) { r->emoteSerial=t->emoteSerial;r->avatar.playEmote(t->emoteId,clipElapsed(net::plat::nowMs(),t->emoteMs)); }
+        applyDisguise(*r, *t);
         break;
     }
     case EventType::CatchHitBySuit:
@@ -156,25 +165,39 @@ void RemoteToons::handleEvent(const net::Event& ev, const net::Client& client) {
     case EventType::Despawn:
         if (r) despawn(*r);
         break;
+    case EventType::ClearSmoothing:
+        if (r && !r->gamePlaced) {
+            // Discard the old destination even when the replacement pose
+            // arrives in a later network update.
+            r->smoothing = Remote::Smoothing::AwaitPose;
+            r->tx = r->x, r->ty = r->y, r->tz = r->z, r->th = r->h;
+            r->speed = r->turnRate = 0.0f;
+            r->tunnelHasPose = false;
+        }
+        break;
     case EventType::Pose:
         if (r && t && !r->gamePlaced) { // a game placing this toon owns its pose (placeExternal)
             r->tx = t->x;
             r->ty = t->y;
             r->tz = t->z;
             r->th = t->h;
-            if (t->parentToken != r->parent) { // boarded/left the boat: the frame changed, so snap
+            if (r->inTunnelTrack) r->tunnelHasPose = true;
+            if (r->smoothing == Remote::Smoothing::AwaitPose || t->parentToken != r->parent) {
+                // Defer the snap until update so a battle or tunnel can finish
+                // its authored pose without interference from this packet.
+                r->smoothing = Remote::Smoothing::Snap;
                 r->parent = t->parentToken;
-                r->x = r->tx, r->y = r->ty, r->z = r->tz, r->h = r->th;
-                r->speed = r->turnRate = 0.0f;
             }
         }
         break;
     case EventType::Anim:
-        if (r && t) { r->stateAnim = animFromState(t->animState, &r->locomotion); r->stateRate=t->animRate; }
+        if (r && t) { r->stateAnim = animFromState(t->animState, &r->locomotion); r->stateRate=t->animRate;
+                      r->swimPitch = !strcmp(t->animState, "swim"); applyDisguise(*r, *t); }
         break;
     case EventType::TunnelOut:
         if (r && t) {
             r->inTunnelTrack = true;
+            r->tunnelHasPose = false;
             r->isTunnelOut = true;
             r->tunnelAge = 0.0f;
             r->tunnelStartX = t->tunnelStartX;
@@ -183,7 +206,7 @@ void RemoteToons::handleEvent(const net::Event& ev, const net::Client& client) {
             r->tunnelOriginY = t->tunnelY;
             r->tunnelOriginZ = t->tunnelZ;
             r->tunnelOriginH = t->tunnelH;
-            r->tunnelStraightDur = fabsf(t->tunnelStartY - (-6.0f)) / 20.0f;
+            r->tunnelStraightDur = fmaxf(0.1f, fabsf(t->tunnelStartY - (-6.0f)) / 20.0f);
             r->stateAnim = kAnimRun;
             r->stateRate = 1.0f;
             r->locomotion = false;
@@ -192,6 +215,7 @@ void RemoteToons::handleEvent(const net::Event& ev, const net::Client& client) {
     case EventType::TunnelIn:
         if (r && t) {
             r->inTunnelTrack = true;
+            r->tunnelHasPose = false;
             r->isTunnelOut = false;
             r->tunnelAge = 0.0f;
             r->tunnelEndX = t->tunnelEndX;
@@ -250,11 +274,47 @@ void RemoteToons::placeExternal(u32 doId, float x, float y, float z, float h) {
     r->gamePlaced = true;
 }
 
+void RemoteToons::setBattlePose(u32 doId, float x, float y, float z, float h, ToonAnim anim, bool once,
+                                u32 clipStartMs) {
+    Remote* r = find(doId);
+    if (!r) return;
+    r->x = r->tx = x;
+    r->y = r->ty = y;
+    r->z = r->tz = z;
+    r->h = r->th = h;
+    r->parent = net::kParentRender;
+    r->battlePosed = true;
+    r->battleAnim = anim;
+    r->battleOnce = once;
+    r->battleClipMs = clipStartMs;
+}
+
+void RemoteToons::clearBattlePoses() {
+    for (Remote& r : toons_) r.battlePosed = false;
+}
+
 void RemoteToons::update(float dt) {
+    if (!count_) return;
     const float k = 1.0f - expf(-dt / kSmoothTau);
+    const float sk = 1.0f - expf(-dt / kSpeedTau);
     for (Remote& r : toons_) {
         if (!r.active) continue;
+        if (r.battlePosed) {
+            r.speed = r.turnRate = 0.0f;
+            if (r.battleOnce) {
+                r.avatar.playAction(r.battleAnim, ClipMode::Once);
+                r.avatar.seek(float(int32_t(net::plat::nowMs() - r.battleClipMs)) / 1000.0f);
+            } else {
+                r.avatar.play(r.battleAnim, 1.0f);
+            }
+            r.avatar.setBodyPose(0.0f);
+            updateWorldPose(r);
+            r.avatar.update(dt);
+            r.phraseAge += dt;
+            continue;
+        }
         const float px=r.x,py=r.y,ph=r.h;
+        bool deriveSpeed = dt > 0.0f;
         if (r.inTunnelTrack) {
             r.tunnelAge += dt;
             float lx = 0.0f, ly = 0.0f, lz = 0.025f, lh = 180.0f;
@@ -264,8 +324,9 @@ void RemoteToons::update(float dt) {
                     lx = r.tunnelStartX;
                     ly = r.tunnelStartY + u * (-6.0f - r.tunnelStartY);
                     lh = 180.0f;
-                } else if (r.tunnelAge < r.tunnelStraightDur + 2.0f) {
-                    const float tp = r.tunnelAge - r.tunnelStraightDur;
+                } else {
+                    const float tp = fminf(2.0f, r.tunnelAge - r.tunnelStraightDur);
+                    if (tp >= 2.0f) r.inTunnelTrack = false;
                     const float up = tp / 2.0f;
                     const float ul = fminf(1.0f, tp / 1.3333f);
                     const float targetX = 9.0f + (r.tunnelStartX - 9.0f) * 0.4f;
@@ -275,17 +336,17 @@ void RemoteToons::update(float dt) {
                     lx = -14.0f + curPivotX * cosf(rad);
                     ly = -6.0f + curPivotX * sinf(rad);
                     lh = 180.0f + theta;
-                } else {
-                    r.inTunnelTrack = false;
                 }
             } else {
+                // Transition::Arriving faces along the exit, opposite departure.
+                lh = 0.0f;
                 if (r.tunnelAge < 0.8f) {
                     const float theta = -135.0f;
                     const float rad = theta * kDegToRad;
                     const float curPivotX = r.tunnelEndX + 14.0f;
                     lx = -14.0f + curPivotX * cosf(rad);
                     ly = -6.0f + curPivotX * sinf(rad);
-                    lh = 180.0f + theta;
+                    lh = theta;
                 } else if (r.tunnelAge < 2.8f) {
                     const float up = (r.tunnelAge - 0.8f) / 2.0f;
                     const float theta = -135.0f * (1.0f - up);
@@ -293,13 +354,14 @@ void RemoteToons::update(float dt) {
                     const float curPivotX = r.tunnelEndX + 14.0f;
                     lx = -14.0f + curPivotX * cosf(rad);
                     ly = -6.0f + curPivotX * sinf(rad);
-                    lh = 180.0f + theta;
+                    lh = theta;
                 } else if (r.tunnelAge < 2.8f + r.tunnelStraightDur) {
                     const float us = (r.tunnelAge - 2.8f) / r.tunnelStraightDur;
                     lx = r.tunnelEndX;
                     ly = -6.0f + us * 11.0f;
-                    lh = 180.0f;
                 } else {
+                    lx = r.tunnelEndX;
+                    ly = 5.0f;
                     r.inTunnelTrack = false;
                     r.locomotion = true;
                 }
@@ -309,25 +371,41 @@ void RemoteToons::update(float dt) {
             r.y = r.wy = r.tunnelOriginY + lx * sinf(radH) + ly * cosf(radH);
             r.z = r.wz = r.tunnelOriginZ + lz;
             r.h = r.wh = wrapDeg(r.tunnelOriginH + lh);
-            r.speed = 20.0f;
+            // The scripted track already supplies the speed. Its first
+            // frame can be far from the previous zone's last broadcast.
+            deriveSpeed = false;
+            r.speed = r.inTunnelTrack ? 20.0f : 0.0f;
+            r.turnRate = 0.0f;
+            if (!r.inTunnelTrack && !r.tunnelHasPose) {
+                // A late first sample must not pull us back to the old zone.
+                r.tx = r.x, r.ty = r.y, r.tz = r.z, r.th = r.h;
+            }
         } else {
             const float dx = r.tx - r.x, dy = r.ty - r.y, dz = r.tz - r.z;
-            if (dx * dx + dy * dy + dz * dz > kSnapDistance * kSnapDistance) {
+            if (r.smoothing == Remote::Smoothing::Snap ||
+                dx * dx + dy * dy + dz * dz > kSnapDistance * kSnapDistance) {
+                r.smoothing = Remote::Smoothing::Follow;
                 r.x = r.tx;
                 r.y = r.ty;
                 r.z = r.tz;
+                r.h = wrapDeg(r.th);
+                // A teleport is a discontinuity, not a very fast stride.
+                r.speed = r.turnRate = 0.0f;
+                deriveSpeed = false;
             } else {
                 r.x += dx * k;
                 r.y += dy * k;
                 r.z += dz * k;
+                r.h = wrapDeg(r.h + wrapDeg(r.th - r.h) * k);
             }
-            r.h = wrapDeg(r.h + wrapDeg(r.th - r.h) * k);
         }
-        if (dt > 0.0f) {
+        if (deriveSpeed) {
             // Forward speed along the heading, for Toon.setSpeed-style clip choice.
-            const float hr = r.h * kDegToRad;
-            const float fwd = ((r.x - px) * -sinf(hr) + (r.y - py) * cosf(hr)) / dt;
-            const float sk = 1.0f - expf(-dt / kSpeedTau);
+            float fwd = 0.0f;
+            if (r.x != px || r.y != py) {
+                const float hr = r.h * kDegToRad;
+                fwd = ((r.x - px) * -sinf(hr) + (r.y - py) * cosf(hr)) / dt;
+            }
             r.speed += (fwd - r.speed) * sk;
             r.turnRate += (wrapDeg(r.h - ph) / dt - r.turnRate) * sk;
         }
@@ -352,6 +430,7 @@ void RemoteToons::update(float dt) {
                 r.stateAnim==kAnimSitStart || r.stateAnim==kAnimTeleport || r.stateAnim==kAnimJump;
             r.avatar.playAction(r.stateAnim,once?ClipMode::Once:ClipMode::Loop,r.stateRate);
         }
+        r.avatar.setBodyPose(r.swimPitch ? -89.0f : 0.0f);
         updateWorldPose(r);
         r.avatar.update(dt);
         r.phraseAge += dt;
@@ -382,6 +461,10 @@ void RemoteToons::draw(render::Renderer& renderer, float cx, float cy) {
         Mtx_Identity(&m);
         Mtx_Translate(&m, r.wx, r.wy, r.wz, true);
         Mtx_RotateZ(&m, r.wh * kDegToRad, true);
+        bool rental = r.netRental;
+        const char* suit = suitMode_ == kSuitNet ? r.netSuit : disguiseCode(suitMode_, r.cogTypes, r.cogParts, &rental);
+        r.avatar.setDisguise(suit, rental);
+        r.shownSuit = suit;
         r.avatar.draw(renderer, m);
     }
 }
@@ -410,12 +493,25 @@ int RemoteToons::shadowPositions(float* xyzs, int maxOut) const {
     return n;
 }
 
-void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view) const {
+void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view,
+                              const net::Client& net) const {
     for (const Remote& r : toons_) {
         if (!r.active || r.distSq > kMaxBalloonDistSq) continue;
         float sx, sy, depth;
-        if (ui::projectToScreen(proj, view, r.wx, r.wy, r.wz + r.look.nametagHeight, &sx, &sy, &depth)) {
-            balloons.addSpeaker(sx, sy, r.name, r.phrase, r.phraseAge, depth);
+        // Toon.putOnSuit: SuitBaseNameWithLevel ("name / suit / Level n") at the suit's height + 1.3.
+        const SuitInfo* suit = nullptr;
+        for (const SuitInfo& info : kSuitTypes)
+            if (r.shownSuit && !strcmp(info.code, r.shownSuit)) suit = &info;
+        const char* name = r.name;
+        if (suit) {
+            const int dept = suit->dept == 'c' ? 0 : suit->dept == 'l' ? 1 : suit->dept == 'm' ? 2 : 3;
+            snprintf(r.suitLabel, sizeof(r.suitLabel), "%s\n%s\nLevel %d", r.name, suit->name, r.cogLevels[dept] + 1);
+            name = r.suitLabel;
+        }
+        const float tagZ = suit ? suit->height + 1.3f : r.look.nametagHeight;
+        if (ui::projectToScreen(proj, view, r.wx, r.wy, r.wz + tagZ, &sx, &sy, &depth)) {
+            balloons.addSpeaker(sx, sy, name, r.phrase, r.phraseAge, depth, ui::Balloons::kNameColorToon,
+                                false, net.badgePlatformFor(r.doId));
         }
     }
 }
