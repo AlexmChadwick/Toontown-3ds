@@ -8,7 +8,7 @@
 
 namespace tt::log { void write(const char*, ...) {} }
 
-static int orbit(const char* path, bool newer) {
+static int orbit(const char* path, bool newer, bool nextFrame) {
     using namespace tt::world;
     tt::render::setActiveQuality(newer);
     Zone zone;
@@ -28,9 +28,12 @@ static int orbit(const char* path, bool newer) {
             const float angle = std::max(step, 0) * 3.14159265f / 90;
             const Vec3 eye{feet.x - 10*cosf(angle), feet.y - 10*sinf(angle), feet.z + 5};
             zone.setCamera(eye, {feet.x, feet.y, feet.z + 3});
+            // Publish earlier requests before this plan. A same-step completion
+            // can otherwise hide a missing far mesh for exactly one frame.
+            if (nextFrame) zone.completeLoads();
             if (!zone.update(feet)) return 1;
             // Simulate pending reads during the turn on alternate steps.
-            if (step < 0 || step % 2 == 0) zone.completeLoads();
+            if (!nextFrame && (step < 0 || step % 2 == 0)) zone.completeLoads();
             peakGeom = std::max(peakGeom, zone.geometryBytes());
             peakTex = std::max(peakTex, zone.textureBytes());
             peakDraw = std::max(peakDraw, zone.drawCalls());
@@ -45,15 +48,19 @@ static int orbit(const char* path, bool newer) {
             }
         }
     }
-    std::printf("%s: %u/%u samples missing a resident chunk, peaks %u geometry %u textures %u draws %u tris\n",
-                newer ? "New" : "Old", missing, samples, peakGeom, peakTex, peakDraw, peakTris);
+    std::printf("%s %s: %u/%u samples missing a resident chunk, peaks %u geometry %u textures %u draws %u tris\n",
+                newer ? "New" : "Old", nextFrame ? "next frame" : "alternating",
+                missing, samples, peakGeom, peakTex, peakDraw, peakTris);
     return missing || !peakDraw || peakDraw > 150 || peakTris > Zone::kTriangleBudget ||
            peakGeom > Zone::kGeometryBudget || peakTex > Zone::kTextureBudget;
 }
 
 int main(int argc, char** argv) {
     if (argc != 2) return 2;
-    const int old = orbit(argv[1], false);
-    const int newer = orbit(argv[1], true);
-    return old || newer;
+    int failed = 0;
+    for (bool nextFrame : {false, true}) {
+        failed |= orbit(argv[1], false, nextFrame);
+        failed |= orbit(argv[1], true, nextFrame);
+    }
+    return failed;
 }

@@ -1677,6 +1677,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     };
     bool slots=true;
     bool queuedNear=false;
+    bool heldNear=false;
     auto consider=[&](uint16_t i, int pass) -> bool {
         if (!z.desired[i] || !z.inCone[i] || z.failed[i]) return true;
         const bool direct=directNear(i);
@@ -1699,7 +1700,10 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // An empty far mesh is marked resident inside queueLoad, so this chunk's
         // near read can start in the same update.
         if (z.h.version<2 || !z.resident[i] || z.lod[i]==z.choice[i]) return true;
-        if (z.turnTicks && z.choice[i]==0 && z.chunks[i].lowSize && distance2(feet,z.chunks[i])>must2) return true;
+        if (z.turnTicks && z.choice[i]==0 && z.chunks[i].lowSize && distance2(feet,z.chunks[i])>must2) {
+            heldNear=true;
+            return true;
+        }
         if (z.choice[i]==0 && queuedNear) return true;
         const uint32_t before=z.loadsQueued;
         if (!queueOne(i, z.choice[i], true)) return false;
@@ -1710,7 +1714,17 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         for (uint32_t j=0; slots && j<z.numOrder; ++j) slots=consider(z.order[j], pass);
     }
     if (z.turnTicks) --z.turnTicks;
-    // Culled chunks and the warm ring wait until the cone is at its chosen LOD.
+    // A pan can keep loading() true for its entire duration. If only distant
+    // upgrades are paused and the loader is idle, refill one missing far
+    // substitute before the camera reaches it. Leave warm reads waiting.
+    if (slots && heldNear && oneZone && !z.inflightGeom && !z.inflightTex && !cardPending()) {
+        for (uint32_t j=0;j<z.numOrder;++j) {
+            const uint16_t i=z.order[j];
+            if (z.resident[i] || !wantsCover(z,i,1) || !z.chunks[i].lowSize) continue;
+            if (queueLoad(i,1,false)>=0) break;
+        }
+    }
+    // Other culled chunks and the warm ring wait until the cone is at its chosen LOD.
     // Starting them earlier took loader slots the near meshes still needed.
     if (slots && !cardPending() && !loading()) {
         for (uint32_t j=0; slots && j<z.numOrder; ++j) {
