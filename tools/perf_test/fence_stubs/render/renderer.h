@@ -1,0 +1,53 @@
+// Track the last GPU submission with the allocation, including across swaps.
+#pragma once
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <utility>
+
+struct C3D_Mtx { struct Row { float x, y, z, w; } r[4]; };
+inline void Mtx_Identity(C3D_Mtx*) {}
+
+namespace tt::render {
+inline unsigned epoch = 1, allocated = 0;
+class Model {
+public:
+    unsigned bytes = 0, submitted = 0;
+    ~Model() { unload(); }
+    bool loaded() const { return bytes != 0; }
+    unsigned linearBytes() const { return bytes; }
+    void allocate(unsigned n) {
+        assert(!loaded() && n);
+        allocated += n;
+        bytes = n;
+    }
+    void unload() {
+        assert(submitted < epoch && bytes <= allocated);
+        allocated -= bytes;
+        submitted = bytes = 0;
+    }
+    void swap(Model& other) {
+        std::swap(bytes, other.bytes);
+        std::swap(submitted, other.submitted);
+    }
+    void setSignLodBias(float) {}
+    void applyAnisoLodBias() {}
+};
+
+class Renderer {
+public:
+    void setBlendPass(int) {}
+    void drawModel(Model& m, const C3D_Mtx&) {
+        assert(m.loaded());
+        m.submitted = epoch;
+    }
+};
+
+// The test supplies completed jobs directly. No worker or uploads should run.
+struct ModelStaging {
+    enum class Result { Pending, Complete, Error };
+    bool read(FILE*, uint32_t, uint32_t) { assert(false); return false; }
+    Result pump(Model&, unsigned) { assert(false); return Result::Error; }
+    void reset() {}
+};
+} // namespace tt::render

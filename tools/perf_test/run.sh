@@ -27,6 +27,9 @@ clang++ -Itools/perf_test/stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test
 "$OUT/asset_batch"
 clang++ -Itools/perf_test/loader_stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/asset_open.cpp -o "$OUT/asset_open"
 "$OUT/asset_open"
+clang++ -Itools/perf_test/fence_stubs -Itools/perf_test/loader_stubs -D__3DS__ "${FLAGS[@]}" "${SANITIZERS[@]}" \
+    tools/perf_test/zone_fence.cpp source/world/collision.cpp -o "$OUT/zone_fence"
+"$OUT/zone_fence"
 .venv/bin/python -I -B tools/factory_test/run_test.py > "$OUT/factory.log" 2>&1
 clang++ "${FLAGS[@]}" tools/perf_test/facility.cpp source/world/level_spec.cpp -o "$OUT/facility"
 "$OUT/facility"
