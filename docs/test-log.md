@@ -2626,3 +2626,17 @@ late friend replies after successful and failed leave, queued Map travel
 on leave, and manual travel superseding a pending friend response.
 `make -j6` built the 3DSX. The same crtn.o linker warning remains. No
 hardware, fps, memory or live manager checks for these paths.
+
+### 2026-12-12 | Old 3DS UI strips, host comparison on 6adc7fd
+
+Baseline Old-mode Azahar CIA log for the map reports 1.50 ms average UI,
+29.9 fps, 2456 KiB heap, 14676 KiB linear free and 4194 KiB VRAM free.
+The fixed layer cache adds 3316 bytes of static storage. No texture or
+linear allocation. On this Mac, 20000 iterations of the map row and home
+button strip calculations with a stub draw sink took 4.330 to 5.053 us
+per frame before caching and 0.789 to 0.843 us after caching. This only
+measures strip generation. No target frame rate improvement is inferred.
+`clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Itools/perf_test/stubs -Isource tools/perf_test/ui_strips.cpp -o /tmp/tt-ui-strips && /tmp/tt-ui-strips`
+matched all 2300 draw sequences byte for byte, including cache eviction,
+narrow widths and oversized fallback. The same test passed with
+`-fsanitize=address,undefined`. Updated emulator and device results pending.
