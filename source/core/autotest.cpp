@@ -272,6 +272,8 @@ const Step kScript[] = {
     {6.0f, 0, 0, 0, 0, -1, -1, 0, "ride boat", "ride"},
     {8.0f, 0, 0, 0, KEY_TOUCH, 100, kHoodTapY, 0, "teleport DG", "hood_dg"},
     {8.0f, 0, 0, 0, KEY_TOUCH, 180, kHoodTapY, 0, "teleport BR", "hood_br"},
+    {1.2f, 0, 0, 0, KEY_TOUCH, int(ui::pad::hoods::kTabHomeX + ui::pad::hoods::kHomeW / 2),
+     int(ui::pad::hoods::kHomeY + ui::pad::hoods::kHomeH / 2), 0, "offline: Home touch", "home_offline"},
     {8.0f, 0, 0, 0, 0, -1, -1, 0, "go sellbot hq", "hq_sell"},
     {8.0f, 0, 0, 0, 0, -1, -1, 0, "go cashbot hq", "hq_cash"},
     {8.0f, 0, 0, 0, 0, -1, -1, 0, "go lawbot hq", "hq_law"},
@@ -580,7 +582,7 @@ bool Runner::skipped(const char* label) const {
     if (!strncmp(label, "pose: ", 6) && atoi(label + 6) > numPoses_) return true;
     return only_[0] ? !selected(label) : !strncmp(label, "returning:", 10) || !strncmp(label, "speedway: race ", 15) ||
                                      !strncmp(label, "travel: ", 8) || !strncmp(label, "stride: ", 8) ||
-                                     !strncmp(label, "treasure: ", 10) ||
+                                     !strncmp(label, "treasure: ", 10) || !strcmp(label, "offline: Home touch") ||
                                      !strncmp(label, "go zone ", 8) || // urban race / treasure / hood checks: opt-in
                                      !strncmp(label, "fish: catch ", 12) || !strcmp(label, "club: golf solve") ||
                                      !strncmp(label, "move: cogdoor", 13) || !strcmp(label, "cogdoor: lobby");

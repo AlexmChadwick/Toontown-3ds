@@ -2733,11 +2733,12 @@ int main() {
                 }
             }
         }
-        if (uiState.homeRequest && transition.idle() && netStarted) {
-            if (!net.requestHome()) {
+        if (uiState.homeRequest && transition.idle()) {
+            if (!netStarted || !net.requestHome()) {
                 // Stock Open Toontown never generates an EstateManager (its estate AI classes
                 // are empty stubs), so there is no home to go to on that server.
-                toast = "Estates aren't available on this server.";
+                toast = netStarted ? "Estates aren't available on this server." : "Go Home needs an online game.";
+                if (autotest.active()) TT_LOG("map: Home unavailable (%s)", netStarted ? "server" : "offline");
                 toastAge = 0.0f;
             }
             uiState.homeRequest = false;
