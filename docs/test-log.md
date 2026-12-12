@@ -7,6 +7,65 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, complete single-install CIA
+
+Built the ARM client at 0fd6455 and used the one-scan packaging changes in
+7679a8f. ELF text/data/BSS were 2448272/143476/1367008 bytes. The linker
+warning about the GNU stack note in the startup object remains. The CIA is
+1267340224 bytes, SHA-256
+`49b2a85712badb62f99fdc1e21dce18e9d7f9329d69daec25acea0a31b99c7b0`.
+Program ID 000400000F7A3D00 matches the previous CIA. Verified the 268 MHz,
+Legacy, 64 MB profile, DSP and VRAM mappings and New 3DS speedup service.
+
+Verified all 8197 data files, 164 boot files and the full-game marker
+against the final inputs, including 37 zone and minimap sets, 539 interior
+sets, the TTC point file at both runtime paths, updated Toon heads and lashes,
+and rental suit textures. Verified TMD, NCCH RomFS and IVFC hashes and
+rejected simulated single-bit changes to the superblock and file data.
+This checks consistency, not signatures. The staging tests passed, as did
+round_host.sh on the packaged data and the worker open and data path tests
+under AddressSanitizer and UndefinedBehaviorSanitizer.
+
+Ran the verified NCCH extracted from this CIA in muted, hidden Azahar.
+The empty profile had test commands and local connection settings but no
+game assets or DSP firmware. It selected silent mode. The older profile
+retained its original SD assets and firmware. Every CIA run reported
+bundled game data. Memory columns are peak heap and minimum free linear
+and VRAM in KiB. FPS values are the mean and low of logged samples.
+
+| Mode and workload | Samples | FPS | Low | Hitches | Heap | Linear free | VRAM free |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Old, empty, TTC and HQ | 44 | 29.84 | 26.9 | 2 | 4443 | 11001 | 4194 |
+| New, older data, same views, stereo | 45 | 29.72 | 25.3 | 2 | 4905 | 11139 | 4194 |
+| Old, empty, online returns with captures | 44 | 28.26 | 11.0 | 15 | 5787 | 10478 | 4194 |
+| Old, empty, two battle rounds | 54 | 29.89 | 29.4 | 0 | 5575 | 8933 | 4194 |
+| Old, older data, online returns with DSP | 43 | 28.56 | 12.0 | 13 | 5905 | 10529 | 4194 |
+
+In the Old profile, the top screen at the exterior Toon HQ close-up
+matched the detailed reference byte for byte. Both New stereo images
+showed teal doors and a readable sign with the older data still on SD.
+New requested CPU speedup and L2 with slider 1.00. Both runs with DSP
+firmware logged music and SFX playback. Output was muted throughout.
+
+The loopback fixture exercised the touch return from Loopy Lane and
+the pad return from Punchline Place, with two completed teleports and
+no disconnect or crash on each run. The zone loader reported playable
+times of 1309/1342 ms with captures and 1356/1354 ms on the older card
+profile without captures. These exclude parts of the teleport sequence.
+The separate four-Cog fixture completed two rounds, acknowledged both
+movies and the reward, then returned to play.
+
+Compatibility check outside the delivery package, Azahar Old mode:
+the rebuilt developer 3DSX selected development mode and completed
+both returns on the original SD data. Over 43 samples it averaged
+28.41 fps, low 15.0, 16 hitches, peak heap 4352 KiB, minimum linear
+free 12168 KiB and minimum VRAM free 4194 KiB. Both playable times
+were 1038 ms. This used different assets than the CIA.
+
+These tests used local fixtures. Installation on a real console, physical
+frame pacing, audio quality, live crossplay and real storage latency still
+need hardware checks.
+
 ### 2026-12-12, visual update and legacy SD compatibility
 
 Built CIA and 3DSX at client 238c2b6. The optional TTC pipeline is
