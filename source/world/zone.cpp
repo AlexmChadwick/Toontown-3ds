@@ -292,8 +292,14 @@ struct Zone::Impl {
     static constexpr int kJobs = 4;
     render::Model* models = nullptr;
     render::Model* parkedModels = nullptr;
-    render::Model retired[2];
+    // Meshes the GPU may still read (submitted since the last frameFence),
+    // freed at the next frameFence instead of waiting for the GPU in update.
+    // A full list falls back to one frameSync. retiredBytes counts as free
+    // linear memory: it is released before any upload this update queues.
+    static constexpr int kRetireSlots = 8;
+    render::Model retired[kRetireSlots];
     int retiredCount = 0;
+    uint32_t retiredBytes = 0;
     bool deferRetirement = false;
     bool submitted[kMaxChunks] = {}; // either eye since the last frameFence
     Job jobs[kJobs];
@@ -779,6 +785,7 @@ void Zone::frameFence() {
     if (!impl_) return;
     memset(impl_->submitted, 0, sizeof(impl_->submitted));
     while (impl_->retiredCount) impl_->retired[--impl_->retiredCount].unload();
+    impl_->retiredBytes = 0;
     impl_->deferRetirement = true;
 }
 #endif
@@ -1264,6 +1271,22 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
 #endif
         synced=true;
     };
+#ifdef __3DS__
+    // Free a mesh of chunk i. One the GPU may still read waits for the next
+    // frameFence in the retire list; a battle camera cut used to evict the
+    // last view's chunks here with a frameSync, a 67 ms frame each time.
+    auto drop=[&](render::Model& m, uint32_t i) {
+        if (!m.loaded()) return;
+        if (synced || (z.deferRetirement && !z.submitted[i])) { m.unload(); return; }
+        if (z.deferRetirement && z.retiredCount < Impl::kRetireSlots) {
+            z.retiredBytes+=m.linearBytes();
+            z.retired[z.retiredCount++].swap(m);
+            return;
+        }
+        sync();
+        m.unload();
+    };
+#endif
     auto recompute=[&]() { recountZone(z); };
     z.inflightGeom=0;
     z.inflightTex=0;
@@ -1330,12 +1353,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 // the old allocation alive until FrameBegin instead of waiting
                 // a second 30 Hz interval here. Other frame owners still sync.
                 if (z.parked[id] && j.lod==0) {
-                    sync();
-                    z.parkedModels[id].unload();
+                    drop(z.parkedModels[id], id);
                     z.parked[id]=false;
                 }
                 if (z.models[id].loaded()) {
-                    if (z.deferRetirement && !synced && z.retiredCount < 2) {
+                    if (z.deferRetirement && !synced && z.retiredCount < Impl::kRetireSlots) {
                         const Chunk old=modelInfo(z.chunks[id], z.lod[id]);
                         z.inflightGeom+=old.geom;
                         z.inflightTex+=old.tex;
@@ -1373,10 +1395,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
 #endif
     auto restoreHigh=[&](uint32_t i) {
         if (!z.parked[i]) return;
-        sync();
 #ifdef __3DS__
         z.models[i].swap(z.parkedModels[i]);
-        z.parkedModels[i].unload();
+        drop(z.parkedModels[i], i);
+#else
+        sync();
 #endif
         z.parked[i]=false; z.resident[i]=true; z.lod[i]=0; z.keepHigh[i]=false;
     };
@@ -1463,12 +1486,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             const uint32_t i=static_cast<uint32_t>(best);
             const bool dropAll=rank==0 || rank==1 || rank==3;
 #ifdef __3DS__
-            if (!z.deferRetirement || z.submitted[i]) sync();
             if (dropAll) {
-                z.models[i].unload(); z.parkedModels[i].unload();
+                drop(z.models[i], i); drop(z.parkedModels[i], i);
                 z.resident[i]=false; z.parked[i]=false; z.keepHigh[i]=false;
             } else {
-                z.parkedModels[i].unload(); z.parked[i]=false;
+                drop(z.parkedModels[i], i); z.parked[i]=false;
             }
 #else
             if (dropAll) { z.resident[i]=false; z.parked[i]=false; z.keepHigh[i]=false; }
@@ -1506,9 +1528,10 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 if (z.lod[i]!=lod) z.choice[i]=z.lod[i];
                 return 1;
             }
-            if (canFree(i)) sync();
 #ifdef __3DS__
-            if (!z.keepHigh[i]) z.models[i].unload();
+            if (!z.keepHigh[i]) drop(z.models[i], i);
+#else
+            if (canFree(i)) sync();
 #endif
             z.resident[i]=true; z.lod[i]=lod;
             recompute();
@@ -1530,7 +1553,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         if (!essential && !fit) return -1;
 #ifdef __3DS__
         if (!essential) {
-            const u32 free=linearSpaceFree();
+            const uint64_t free=uint64_t{linearSpaceFree()}+z.retiredBytes;
             const uint32_t floor=lod==1 && z.desired[i] ? kFarHeadroom : kLinearHeadroom;
             const uint64_t need=uint64_t{floor}+z.inflightGeom+z.inflightTex+d.geom+d.tex;
             if (free<need) return -1;
@@ -1682,17 +1705,18 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         }
         if (best<0) return false;
         const uint32_t i=static_cast<uint32_t>(best);
-        if (!z.deferRetirement || z.submitted[i]) sync();
-        z.models[i].unload(); z.parkedModels[i].unload();
+        drop(z.models[i], i); drop(z.parkedModels[i], i);
         z.resident[i]=false; z.parked[i]=false; z.keepHigh[i]=false;
         z.warm[i]=false;
         recompute();
         return true;
     };
-    while (linearSpaceFree()<kLinearHeadroom) {
+    // Retired meshes are freed at the next frameFence, before these reads upload.
+    auto linearFree=[&]() { return uint64_t{linearSpaceFree()}+z.retiredBytes; };
+    while (linearFree()<kLinearHeadroom) {
         if (evictOne(false,false)) continue;
         if (evictOne(true,false)) continue;
-        if (linearSpaceFree()<kFarHeadroom && (evictOne(false,true) || evictOne(true,true))) continue;
+        if (linearFree()<kFarHeadroom && (evictOne(false,true) || evictOne(true,true))) continue;
         break;
     }
 #endif
