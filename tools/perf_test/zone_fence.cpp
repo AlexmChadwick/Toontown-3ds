@@ -117,11 +117,42 @@ static void saturation(bool covered) {
     assert(zone.loadsQueued() == 1 && !z.resident[8] && tt::render::allocated == (covered ? 28u : 0u));
 }
 
+// A large tile to the side and a slightly smaller one just outside the
+// forward view both need far cover. Check the order sent to the SD worker.
+static void coverOrder(bool newer, bool turning) {
+    tt::render::setActiveQuality(newer);
+    Zone zone;
+    auto& z = plan(zone, 3);
+    zone.setRetainBudget((newer ? 3u : 2u) << 20, (newer ? 7u : 6u) << 20);
+    resident(z, 0, false);
+    z.vis = static_cast<uint16_t*>(calloc(3, sizeof(uint16_t)));
+    z.chunks[0].numVis = 3;
+    auto tile = [&](int i, float x, float y, float radius) {
+        z.vis[i] = i;
+        auto& c = z.chunks[i];
+        c.lowSize = c.lowDraws = c.lowGeom = 1;
+        c.min[0] = x - radius; c.max[0] = x + radius;
+        c.min[1] = y - radius; c.max[1] = y + radius;
+        c.min[2] = -radius; c.max[2] = radius;
+    };
+    tile(1, 200, 0, 10);
+    tile(2, 180, 80, 9);
+    z.plannedCam = turning;
+    z.planFwd = {1, 0, 0};
+    zone.setCamera({}, {0, 1, 0});
+    assert(zone.update({}) && zone.loadsQueued() == 2);
+    assert(!z.inCone[1] && !z.inCone[2] && z.jobs[0].lod == 1 && z.jobs[1].lod == 1);
+    assert(z.jobs[0].chunk == (turning && !newer ? 2 : 1));
+}
+
 int main() {
     replacement(false);
     replacement(true);
     saturation(true);
     saturation(false);
+    coverOrder(false, false);
+    coverOrder(false, true);
+    coverOrder(true, true);
     assert(!tt::render::allocated);
     std::puts("Zone GPU lifetime: two eyes, replacement charges, eight retirements and ninth eviction PASS");
 }

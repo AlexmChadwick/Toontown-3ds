@@ -635,6 +635,9 @@ server.
   Pump uncovered chunks before upgrades. During playground
   turns, delay distant near upgrades over a real far substitute until six
   updates after the last turn replan. Keep close detail and coverage live.
+  On Old 3DS, give distant offscreen playground meshes in the forward
+  half of a turn up to twice their size rank for cover reads. Keep the
+  order of visible and close meshes and the New 3DS plan unchanged.
   While an upgrade is paused on a single-zone plan, an idle loader may
   fill one missing far mesh after the card clears. Keep the usual cover,
   linear memory and slot limits. The warm ring still waits for detail.
