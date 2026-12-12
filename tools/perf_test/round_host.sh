@@ -25,6 +25,7 @@ run() {
 run butterflies -O2 -iquote tools/perf_test/wings tools/perf_test/butterflies.cpp source/world/butterflies.cpp
 run ui_strips -O2 -Itools/perf_test/stubs tools/perf_test/ui_strips.cpp
 run config tools/perf_test/config.cpp source/core/config.cpp
+run legacy_hq tools/perf_test/legacy_hq.cpp
 run nametags tools/perf_test/nametags.cpp
 run hood tools/perf_test/hood.cpp
 run ttc_links tools/perf_test/ttc_links.cpp source/world/collision.cpp

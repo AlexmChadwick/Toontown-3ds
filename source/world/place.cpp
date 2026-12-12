@@ -1,3 +1,4 @@
+#include "world/legacy_hq.h"
 #include "world/place.h"
 
 #include "render/quality.h"
@@ -253,6 +254,7 @@ void Place::loadPoints() {
             }
         }
         fclose(f);
+        if (repairLegacyHq(points_, numPoints_)) TT_LOG("place: restored legacy HQ door origins");
     }
 }
 
