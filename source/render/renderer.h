@@ -21,6 +21,9 @@ struct FrameStats {
     u32 modelsDrawn = 0;
     u32 modelsCulled = 0;
     u32 modelsSkipped = 0; // dropped because the GPU command buffer was nearly full
+    u32 replayWords = 0;   // command words the right eye copied from the left (replayLeftEye)
+    u32 replayRefused = 0; // why it drew instead: 1 span split or not open, 2 alignment, 3 buffer
+                           // full, 4 overlap, 0x10000 | register for a refused command
 };
 
 class Renderer {
@@ -38,6 +41,14 @@ public:
     void beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C3D_FVec& lookAt, float iod,
                     int eyeSign);
     const C3D_FVec& eye() const { return eye_; } // camera position of the current world pass (billboards)
+    // Right eye only, straight after its beginWorld: append the left eye's world commands with
+    // the right projection (render/stereo_replay.h) instead of drawing the scene again. The
+    // caller skips its draws when this returns true. False (draw normally) when the left pass
+    // cannot be replayed: a command list split or a framebuffer bind inside it, or too little
+    // command buffer left. The left pass culls against both eyes' frusta, so it holds every
+    // model either eye sees, and it is closed by this eye's beginWorld in the world state that
+    // beginWorld sets, so citro3d's cached state matches the GPU after the copy.
+    bool replayLeftEye();
     // slotTex (optional, kTexSlotCount entries): per-draw textures for batches whose
     // texSlot is non-zero (toon clothing). A null entry keeps the batch's own texture.
     void drawModel(Model& model, const C3D_Mtx& world, const Tints* tints = nullptr,
@@ -132,6 +143,16 @@ private:
     void setModelView(const C3D_Mtx& world, const float* posScale, const float* posOffset);
     void drawBatches(Model& model, const Tints* tints, const C3D_Tex* const* slotTex, bool perBatchBuffer);
     bool sphereVisible(const C3D_FVec& center, float radius) const;
+    // beginWorld's pipeline state: fog, depth, blend, cull, depth map and the static program.
+    void applyWorldState();
+    // Ends the left eye's recorded span (stereo): canonical state, flushed, then the offset.
+    void closeRecording();
+    struct Recording {
+        u32* base = nullptr; // gpuCmdBuf when the span opened; a split moves it
+        u32 start = 0, end = 0;
+        bool open = false, valid = false;
+        FrameStats statsStart{}, statsEnd{};
+    };
 
     float baseTint_[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     int onlyBatch_ = -1;
@@ -159,6 +180,10 @@ private:
     C3D_Mtx view_{};
     C3D_FVec eye_{};
     C3D_FVec frustum_[6]{}; // world-space planes (xyz normal, w distance), inside >= 0
+    C3D_FVec otherFrustum_[6]{}; // stereo: the other eye's planes; a sphere in either is drawn
+    bool stereoCull_ = false;
+    bool replayable_ = false; // both programs keep the projection at kReplayProjectionReg
+    Recording recording_{};
     FrameStats stats_{};
     BatchState batchState_{};
 };

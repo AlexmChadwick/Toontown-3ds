@@ -738,13 +738,15 @@ int main() {
         touchPosition touch;
         hidTouchRead(&touch);
         if (autotest.active() && secondElapsed) {
-            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu",
+            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu replay %lu refused %lx",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
                    static_cast<unsigned long>(lastStats.modelsSkipped),
                    static_cast<unsigned long>(lastStats.drawCalls), static_cast<unsigned long>(lastStats.triangles),
                    static_cast<unsigned long>(lastStats.uniformUploads),
                    static_cast<unsigned long>(lastStats.textureBinds),
-                   static_cast<unsigned long>(lastStats.bufferBinds));
+                   static_cast<unsigned long>(lastStats.bufferBinds),
+                   static_cast<unsigned long>(lastStats.replayWords),
+                   static_cast<unsigned long>(lastStats.replayRefused));
             TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f",
                    autotest.label(), static_cast<unsigned>(mallinfo().uordblks / 1024),
                    static_cast<unsigned long>(linearSpaceFree() / 1024),
@@ -3767,6 +3769,12 @@ int main() {
             }
             renderer.beginWorld(target, player.cameraEye(), player.cameraTarget(), slider / 3.0f, eyeSign);
             eyeRows[e] = renderer.horizontalProjection();
+            // Stereo: the right eye copies the left eye's commands with its own projection
+            // (render/stereo_replay.h) rather than walking the scene a second time.
+            if (e == 1 && renderer.replayLeftEye()) {
+                tt::prof::lap(tt::prof::kDrawPlace);
+                continue;
+            }
             if (zonePhase != ZonePhase::Idle) {
                 zoneLoad.drawCard(renderer, player.cameraEye(), player.cameraTarget());
                 continue;

@@ -32,4 +32,5 @@ for test in owner street_interest; do
 done
 run projection source/ui/test/projection_test.cpp
 run zone_open tools/perf_test/zone_open.cpp source/world/{zone,collision}.cpp
-echo 'All six host checks exited 0'
+run stereo_replay tools/perf_test/stereo_replay.cpp source/render/stereo_replay.cpp
+echo 'All seven host checks exited 0'

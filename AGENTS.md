@@ -359,6 +359,15 @@ Key decisions:
      A zero slider keeps capability enabled but spends one world pass. At
      nonzero separation, nametags use the horizontal projection row of each
      eye and the speaker's clip depth. Mono-only scenes disable stereo.
+   - The main loop's right eye does not walk the scene again: `Renderer::replayLeftEye`
+     copies the left eye's world command span and rewrites only its projection uploads
+     (`render/stereo_replay.*`, host test `tools/perf_test/stereo_replay.cpp`). Both eyes
+     share the view matrix, the projection is c0..c3 of both world shaders (keep it there
+     in any new world shader), and the left pass culls against both eyes' frusta. The span
+     starts after the framebuffer flush and ends in beginWorld's state, so citro3d's cached
+     register groups match the GPU after the copy. A span holding a framebuffer, command
+     list or f24 projection write falls back to a second pass (autotest `stats:` lines print
+     `replay <words> refused <reason>`). Old Azahar stereo idle CPU 5.73 to 3.82 ms (mono 3.31).
 
 ## 5. Dual-screen and control design
 

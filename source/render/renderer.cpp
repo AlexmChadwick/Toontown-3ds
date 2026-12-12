@@ -8,7 +8,13 @@
 #include "core/log.h"
 #include "core/memory.h"
 #include "morph_shbin.h"
+#include "render/stereo_replay.h"
 #include "world_shbin.h"
+
+// citro3d's own state flush (emits every dirty register group). Not in its public headers,
+// but exported by libcitro3d: beginWorld uses it to put the stereo span boundaries after the
+// framebuffer bind.
+extern "C" void C3Di_UpdateContext(void);
 
 namespace tt::render {
 
@@ -32,6 +38,41 @@ constexpr u32 kDisplayTransferFlags =
 C3D_FVec normalizePlane(C3D_FVec p) {
     const float len = sqrtf(p.x * p.x + p.y * p.y + p.z * p.z);
     return FVec4_New(p.x / len, p.y / len, p.z / len, p.w / len);
+}
+
+// Frustum planes from clip = P * V (Gribb/Hartmann). PICA clip z range is [-w, 0].
+void buildFrustum(const C3D_Mtx& projection, const C3D_Mtx& view, C3D_FVec out[6]) {
+    C3D_Mtx clip;
+    Mtx_Multiply(&clip, &projection, &view);
+    const C3D_FVec r0 = clip.r[0], r1 = clip.r[1], r2 = clip.r[2], r3 = clip.r[3];
+    // Mtx_PerspTilt rotates x/y for the sideways framebuffer; both axes are bounded
+    // by |x| <= w and |y| <= w, so the plane set is the same either way.
+    out[0] = normalizePlane(FVec4_Add(r3, r0));
+    out[1] = normalizePlane(FVec4_Subtract(r3, r0));
+    out[2] = normalizePlane(FVec4_Add(r3, r1));
+    out[3] = normalizePlane(FVec4_Subtract(r3, r1));
+    out[4] = normalizePlane(FVec4_Negate(r2)); // z <= 0
+    out[5] = normalizePlane(FVec4_Add(r3, r2)); // z >= -w
+}
+
+bool planesHold(const C3D_FVec (&planes)[6], const C3D_FVec& c, float radius) {
+    for (const C3D_FVec& p : planes) {
+        if (p.x * c.x + p.y * c.y + p.z * c.z + p.w < -radius) return false;
+    }
+    return true;
+}
+
+FrameStats operator-(const FrameStats& a, const FrameStats& b) {
+    FrameStats d;
+    d.uniformUploads = a.uniformUploads - b.uniformUploads;
+    d.textureBinds = a.textureBinds - b.textureBinds;
+    d.bufferBinds = a.bufferBinds - b.bufferBinds;
+    d.drawCalls = a.drawCalls - b.drawCalls;
+    d.triangles = a.triangles - b.triangles;
+    d.modelsDrawn = a.modelsDrawn - b.modelsDrawn;
+    d.modelsCulled = a.modelsCulled - b.modelsCulled;
+    d.modelsSkipped = a.modelsSkipped - b.modelsSkipped;
+    return d;
 }
 
 } // namespace
@@ -58,6 +99,10 @@ bool Renderer::init() {
     }
     if (!loadProgram(world_shbin, world_shbin_size, &programs_[kModeStatic])) return false;
     if (!loadProgram(morph_shbin, morph_shbin_size, &programs_[kModeMorph])) return false;
+    replayable_ = true;
+    for (const Program& p : programs_)
+        if (p.uProjection != int(kReplayProjectionReg)) replayable_ = false;
+    if (!replayable_) TT_LOG("renderer: projection not at c%lu, stereo draws both eyes", (unsigned long)kReplayProjectionReg);
     return true;
 }
 
@@ -112,13 +157,7 @@ void Renderer::bindMode(Mode mode) {
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, p.uProjection, &projection_);
 }
 
-void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C3D_FVec& lookAt, float iod,
-                          int eyeSign) {
-    batchState_ = BatchState{};
-    eye_ = eye;
-    if (eyeSign <= 0) scratchUsed_ = 0; // the right eye reuses the left eye's frame
-    C3D_RenderTargetClear(target, C3D_CLEAR_ALL, fogOn_ ? fogClear_ : background_, 0);
-    C3D_FrameDrawOn(target);
+void Renderer::applyWorldState() {
     if (fogOn_) {
         // Reversed depth (GPU_GREATER, depth map -1..0): the LUT is indexed with z flipped,
         // as in citro3d's FogLut_Exp.
@@ -135,31 +174,99 @@ void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C
     C3D_CullFace(GPU_CULL_BACK_CCW);
     C3D_DepthMap(true, -1.0f, 0.0f);
 
+    // citro2d rebinds its own shader/attributes/texenv every frame, so rebind ours.
+    batchState_ = BatchState{};
+    mode_ = kModeNone;
+    bindMode(kModeStatic);
+}
+
+void Renderer::closeRecording() {
+    if (!recording_.open) return;
+    recording_.open = false;
+    // End the left pass in the state this eye's beginWorld sets, so after the copy the GPU
+    // and citro3d's cached register groups agree (citro3d re-emits whole groups from its cache).
+    applyWorldState();
+    C3Di_UpdateContext();
+    u32* base = nullptr;
+    GPUCMD_GetBuffer(&base, nullptr, &recording_.end);
+    recording_.valid = base == recording_.base && recording_.end >= recording_.start;
+    recording_.statsEnd = stats_;
+}
+
+void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C3D_FVec& lookAt, float iod,
+                          int eyeSign) {
+    if (eyeSign > 0) closeRecording();
+    else recording_ = Recording{};
+    eye_ = eye;
+    if (eyeSign <= 0) scratchUsed_ = 0; // the right eye reuses the left eye's frame
+    C3D_RenderTargetClear(target, C3D_CLEAR_ALL, fogOn_ ? fogClear_ : background_, 0);
+    C3D_FrameDrawOn(target);
+
     const float fovy = C3D_AngleFromDegrees(fovYDeg_);
     if (eyeSign == 0) {
         Mtx_PerspTilt(&projection_, fovy, C3D_AspectRatioTop, kNear, farPlane_, false);
     } else {
         Mtx_PerspStereoTilt(&projection_, fovy, C3D_AspectRatioTop, kNear, farPlane_, eyeSign * iod, 2.0f, false);
     }
-    // citro2d rebinds its own shader/attributes/texenv every frame, so rebind ours.
-    mode_ = kModeNone;
-    bindMode(kModeStatic);
+    applyWorldState();
 
     // Panda/Toontown world space: Z up, right-handed.
     Mtx_LookAt(&view_, eye, lookAt, FVec3_New(0.0f, 0.0f, 1.0f), false);
+    buildFrustum(projection_, view_, frustum_);
+    stereoCull_ = eyeSign != 0;
+    if (stereoCull_) {
+        // Cull against both eyes: the right eye may replay the left eye's draws.
+        C3D_Mtx other;
+        Mtx_PerspStereoTilt(&other, fovy, C3D_AspectRatioTop, kNear, farPlane_, -eyeSign * iod, 2.0f, false);
+        buildFrustum(other, view_, otherFrustum_);
+        C3Di_UpdateContext(); // framebuffer and state now, not inside the left eye's span
+        if (eyeSign < 0 && replayable_) {
+            GPUCMD_GetBuffer(&recording_.base, nullptr, &recording_.start);
+            recording_.open = true;
+            recording_.statsStart = stats_;
+        }
+    }
+}
 
-    // Frustum planes from clip = P * V (Gribb/Hartmann). PICA clip z range is [-w, 0].
-    C3D_Mtx clip;
-    Mtx_Multiply(&clip, &projection_, &view_);
-    const C3D_FVec r0 = clip.r[0], r1 = clip.r[1], r2 = clip.r[2], r3 = clip.r[3];
-    // Mtx_PerspTilt rotates x/y for the sideways framebuffer; both axes are bounded
-    // by |x| <= w and |y| <= w, so the plane set is the same either way.
-    frustum_[0] = normalizePlane(FVec4_Add(r3, r0));
-    frustum_[1] = normalizePlane(FVec4_Subtract(r3, r0));
-    frustum_[2] = normalizePlane(FVec4_Add(r3, r1));
-    frustum_[3] = normalizePlane(FVec4_Subtract(r3, r1));
-    frustum_[4] = normalizePlane(FVec4_Negate(r2)); // z <= 0
-    frustum_[5] = normalizePlane(FVec4_Add(r3, r2)); // z >= -w
+bool Renderer::replayLeftEye() {
+    const bool valid = recording_.valid;
+    recording_.valid = false;
+    stats_.replayRefused = 1;
+    if (!valid) return false;
+    u32* buf = nullptr;
+    u32 size = 0, offset = 0;
+    GPUCMD_GetBuffer(&buf, &size, &offset);
+    const u32 count = recording_.end - recording_.start;
+    stats_.replayRefused = 2;
+    if ((count | offset | recording_.start) & 1) return false; // commands are 8-byte aligned
+    stats_.replayRefused = 3;
+    if (float(offset + count) > kCmdBufLimit * float(size)) return false;
+    stats_.replayRefused = 4;
+    const u32* src = recording_.base + recording_.start;
+    u32* dst = buf + offset;
+    if (dst < src + count) return false; // the copy goes after the span
+    memcpy(dst, src, count * sizeof(u32));
+    u32 projection[16];
+    memcpy(projection, projection_.r, sizeof projection);
+    // A refused span leaves the offset alone, so the partial copy is overwritten.
+    u32 refusedReg = 0;
+    if (!patchStereoReplay(dst, count, projection, &refusedReg)) {
+        stats_.replayRefused = 0x10000 | refusedReg;
+        return false;
+    }
+    stats_.replayRefused = 0;
+    GPUCMD_SetBufferOffset(offset + count);
+    const FrameStats d = recording_.statsEnd - recording_.statsStart;
+    stats_.uniformUploads += d.uniformUploads;
+    stats_.textureBinds += d.textureBinds;
+    stats_.bufferBinds += d.bufferBinds;
+    stats_.drawCalls += d.drawCalls;
+    stats_.triangles += d.triangles;
+    stats_.modelsDrawn += d.modelsDrawn;
+    stats_.modelsCulled += d.modelsCulled;
+    stats_.modelsSkipped += d.modelsSkipped;
+    stats_.replayWords += count;
+    return true;
 }
 
 void Renderer::setFarPlane(float far) {
@@ -207,10 +314,7 @@ void Renderer::endWorld() {
 }
 
 bool Renderer::sphereVisible(const C3D_FVec& c, float radius) const {
-    for (const C3D_FVec& p : frustum_) {
-        if (p.x * c.x + p.y * c.y + p.z * c.z + p.w < -radius) return false;
-    }
-    return true;
+    return planesHold(frustum_, c, radius) || (stereoCull_ && planesHold(otherFrustum_, c, radius));
 }
 
 bool Renderer::beginDraw(const float* lo, const float* hi, const C3D_Mtx& world) {
