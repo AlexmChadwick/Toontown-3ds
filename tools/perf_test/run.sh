@@ -5,6 +5,8 @@ OUT=sdmc-out/perf
 mkdir -p "$OUT"
 FLAGS=(-std=c++17 -O2 -g -Wall -Wextra -Werror -Isource)
 SANITIZERS=(-fsanitize=address,undefined -fno-omit-frame-pointer)
+clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" -Itools/anim_test/stubs tools/perf_test/ttc_mask.cpp -o "$OUT/ttc_mask"
+python3 -I -B tools/perf_test/ttc_doors.py --runtime "$OUT/ttc_mask" romfs/baked/ttc_sz.ttm
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/profile.cpp source/core/profile.cpp tools/nettest/log_host.cpp -o "$OUT/profile"
 "$OUT/profile" | tee "$OUT/profile.log"
 rg -q "test hitch.*hitch total 125" "$OUT/profile.log"

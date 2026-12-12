@@ -1,9 +1,40 @@
 #pragma once
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include "world/hq_doors.h"
 
 namespace tt::world {
+
+// The original TTC near mesh and the bundled fallback baked both black
+// doorFrameHole panels into one opaque draw in front of the closed doors.
+// Match the two diagonal door planes and the complete 21-triangle mask.
+// The opening movie draws its own holes, separately from the static mesh.
+inline constexpr auto legacyTtcDoorMask = [](const auto& model, const auto& batch) {
+    if (batch.texture != 0xffff || batch.blend || batch.flags || batch.tint || batch.texSlot ||
+        batch.layer != 1 || batch.numIndices != 63 || (batch.numVertices != 29 && batch.numVertices != 63))
+        return false;
+    if (batch.firstVertex > model.numVertices() || batch.numVertices > model.numVertices() - batch.firstVertex)
+        return false;
+    const auto* vertices = static_cast<const uint8_t*>(model.vertices());
+    const auto* scale = model.posScale();
+    const auto* offset = model.posOffset();
+    unsigned sides = 0;
+    for (uint32_t i = 0; i < batch.numVertices; ++i) {
+        const auto* v = vertices + 16 * (batch.firstVertex + i);
+        if (v[12] || v[13] || v[14] || v[15] != 255) return false;
+        int16_t q[3];
+        memcpy(q, v, sizeof(q));
+        const float x = q[0] * scale[0] + offset[0];
+        const float y = q[1] * scale[1] + offset[1];
+        const float z = q[2] * scale[2] + offset[2];
+        if (fabsf(x - y) > 6.4f || z < 3.97f || z > 10.18f) return false;
+        if (fabsf(x + y - 49.46f) < 0.015f) sides |= 1;
+        else if (fabsf(x + y - 75.0f) < 0.015f) sides |= 2;
+        else return false;
+    }
+    return sides == 3;
+};
 
 // Early exterior bakes used the leaf midpoint and reversed both headings.
 // Current bakes use door_origin_N. A valid door's local -Y points outdoors.

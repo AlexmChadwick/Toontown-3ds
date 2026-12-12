@@ -31,6 +31,7 @@ public:
         std::swap(submitted, other.submitted);
     }
     void setSignLodBias(float) {}
+    template<class Match> void discardBatchIf(Match) {}
     void applyAnisoLodBias() {}
 };
 

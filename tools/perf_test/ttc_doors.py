@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import struct
+import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
@@ -11,13 +12,13 @@ BATCH = struct.Struct("<H6B4I")
 VERTEX = struct.Struct("<3h6x4B")
 
 
-def hits(blob, offset, x, y, z, direction):
+def hits(blob, offset, x, y, z, direction, skip=-1):
     """Intersect a ray parallel to Y with the triangles within three units of the door."""
     h = tz.TTM_HEADER.unpack_from(blob, offset)
     for batch in range(h[4]):
         texture, blend, flags, _, layer, _, _, first, _, start, count = BATCH.unpack_from(
             blob, offset + h[14] + batch * BATCH.size)
-        if blend:
+        if blend or batch == skip:
             continue
         for i in range(start, start + count, 3):
             ids = struct.unpack_from("<3H", blob, offset + h[16] + i * 2)
@@ -38,20 +39,51 @@ def hits(blob, offset, x, y, z, direction):
                 yield depth * direction, -layer, black, texture != 65535, batch
 
 
-def check(blob):
-    zone = tz.validate(blob)
+def runtime_masks(blob, offsets, helper):
+    payload = bytearray()
+    for offset in offsets:
+        h = tz.TTM_HEADER.unpack_from(blob, offset)
+        payload.extend(struct.pack("<HI6f", h[4], h[5], *h[7:13]))
+        for start, length in ((h[14], BATCH.size * h[4]), (h[15], 16 * h[5])):
+            payload.extend(blob[offset + start:offset + start + length])
+    rows = subprocess.check_output([helper], input=payload).splitlines()
+    if len(rows) != len(offsets):
+        raise ValueError("incomplete batch check")
+    return {off: int(row) for off, row in zip(offsets, rows) if int(row) >= 0}
+
+
+def check(blob, helper=None):
+    fallback = blob.startswith(b"TTM1")
+    if fallback:
+        zone = {"branch": 2000, "version": 2, "chunks": [
+            {"name": "romfs", "size": len(blob), "offset": 0}]}
+    else:
+        zone = tz.validate(blob)
     if zone["branch"] != 2000 or zone["version"] < 2:
         raise ValueError("expected a two-LOD TTC zone")
     failures = []
+    masks = {}
+    if helper:
+        offsets = [c["offset"] for c in zone["chunks"] if c["size"]]
+        masks = runtime_masks(blob, offsets, helper)
+        if zone["version"] >= 3 and masks:
+            raise ValueError("current zone would lose a batch")
+        print(f"Removed {len(masks)} legacy door masks")
     for door, direction in enumerate((1, -1)):
-        name = f"door_trigger_{door}".encode()
-        trigger, = [t for t in zone["triggers"]
-                    if t[7].split(b"\0")[0] == name and b"toon_landmark_hqTT" in t[8]]
-        x, y, floor = (round((trigger[i] + trigger[i + 3]) / 2, 1) for i in range(3))
+        if fallback:
+            x, y, floor = ((24.8, 24.7, 4), (37.5, 37.4, 4))[door]
+        else:
+            name = f"door_trigger_{door}".encode()
+            trigger, = [t for t in zone["triggers"]
+                        if t[7].split(b"\0")[0] == name and b"toon_landmark_hqTT" in t[8]]
+            x, y, floor = (round((trigger[i] + trigger[i + 3]) / 2, 1) for i in range(3))
         for label, prefix in (("near", ""), ("far", "low_")):
+            if fallback and prefix:
+                continue
             # Check every chunk, since changing grid size can split a building.
             surfaces = sorted((*hit, chunk["name"]) for chunk in zone["chunks"] if chunk[prefix + "size"]
-                              for hit in hits(blob, chunk[prefix + "offset"], x, y, floor + 3, direction))
+                              for hit in hits(blob, chunk[prefix + "offset"], x, y, floor + 3, direction,
+                                              masks.get(chunk[prefix + "offset"], -1)))
             tag = f"TTC door {door} {label} at x={x:g}, z={floor + 3:g}"
             if not surfaces:
                 failures.append(f"{tag} has no opaque surface")
@@ -62,14 +94,18 @@ def check(blob):
             if black:
                 behind = next((f"y={d * direction:.3f}" for d, _, dark, tex, _, _ in surfaces if tex and not dark), "none")
                 failures.append(f"{tag} is black, textured surface behind it at {behind}")
+            elif not textured:
+                failures.append(f"{tag} has no painted door at the front")
     if failures:
         raise ValueError("\n".join(failures))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("zone", type=Path, help="path to zones/2000.tz")
+    parser.add_argument("zone", type=Path, help="path to zones/2000.tz or ttc_sz.ttm")
+    parser.add_argument("--runtime", type=Path, help="compiled ttc_mask helper for legacy data")
     try:
-        check(parser.parse_args().zone.read_bytes())
+        args = parser.parse_args()
+        check(args.zone.read_bytes(), args.runtime)
     except ValueError as exc:
         sys.exit(str(exc))

@@ -1,4 +1,5 @@
 #include "world/zone.h"
+#include "world/legacy_hq.h"
 #include "world/sign_focus.h"
 
 #include "core/crash.h"
@@ -1403,6 +1404,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 }
                 drop(z.models[id], id, true);
                 z.models[id].swap(j.model);
+                if (z.h.branch == 2000 && z.h.version < 3 && j.lod == 0)
+                    z.models[id].discardBatchIf(legacyTtcDoorMask);
                 if (z.signFocus.contains(id)) SignFocus::apply(z.models[id], true);
                 z.resident[id]=true; z.lod[id]=j.lod; z.keepHigh[id]=false;
                 if (j.lod==0) z.parked[id]=false;

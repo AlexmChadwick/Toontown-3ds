@@ -100,6 +100,17 @@ public:
 
     u32 numBatches() const { return numBatches_; }
     const Batch& batch(u32 i) const { return batches_[i]; }
+    // At load time only, before the first draw. The vertex and index buffers
+    // stay intact, since each remaining draw has its own explicit offsets.
+    template<class Match>
+    void discardBatchIf(Match match) {
+        for (u32 i = 0; i < numBatches_; ++i) {
+            if (!match(*this, batches_[i])) continue;
+            --numBatches_;
+            for (; i < numBatches_; ++i) batches_[i] = batches_[i + 1];
+            return;
+        }
+    }
     C3D_Tex* texture(u16 i) { return i < numTextures_ ? &textures_[i] : nullptr; }
     const void* vertices() const { return vertices_; }
     const u16* indices() const { return indices_; }

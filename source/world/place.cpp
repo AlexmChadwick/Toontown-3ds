@@ -227,6 +227,7 @@ bool Place::load(u32 zoneId) {
         unload();
         return false;
     }
+    if (zoneId == kTtcPlayground) model_.discardBatchIf(legacyTtcDoorMask);
     zoneId_ = zoneId;
     loadPoints();
     TT_LOG("place: zone %lu loaded in %lu ms (%d points)", static_cast<unsigned long>(zoneId),
