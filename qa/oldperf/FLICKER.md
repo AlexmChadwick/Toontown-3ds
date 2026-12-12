@@ -118,3 +118,28 @@ substitute for the final two frames and showed the left building, trees
 and hillside. Earlier in the turn some meshes were still missing. This
 does not establish continuous coverage or identify the physical console
 wall flash. No draw, triangle, upload or memory cap was raised.
+
+## 2026-12-12: what crosses the top of the HQ wall
+
+The gray wedge in `r5-hq/shot_pose_5_top.png` is consistent with the
+fixed test camera clipping a nearby prop. `pose:` overrides the follow
+camera. Its eye is at (-6,31,8), right by geometry in batch 0 of
+`interiors/2742.ttm`. It is not a clean view of the wall.
+
+Repro: dequantize the batch vertices with the header scale and offset.
+Intersect rays through pixel centers using 400x240, vertical FOV 40.2,
+target (-27.5,52,9) and unnormalized forward component 1. The triangle
+with corners approximately (-6.402,31.038,7.868), (-5.991,32.261,8.416)
+and (-6.830,31.766,8.416) crosses the near plane at depth 1:
+
+| Pixel | Triangle depth | Captured RGB |
+| --- | ---: | --- |
+| (200,20) | 1.0062 | 133,125,133 |
+| (200,21) | 0.9952 | 252,203,128 |
+
+The edge matches to one pixel. Keep pose 5 as the clipping repro. For
+the diagram itself use pose 6: at (200,120) the first two hits are the
+diagram at 26.7502 and its backing at 26.7762. With 24-bit depth and
+near 1 this is about 610 depth increments apart even before layer bias.
+These samples do not support blaming the wedge on a texture or the
+diagram fighting the wall. They cannot explain a moving console flash.
