@@ -8,6 +8,7 @@
 #include "render/text_cache.h"
 #include "render/ui.h"
 #include "render/ui_font.h"
+#include "ui/map_key.h"
 #include "ui/pad_tables.h"
 #include "ui/panel_geometry.h"
 #include "ui/theme.h"
@@ -60,6 +61,70 @@ void drawArrow(float px, float py, float h, float big) {
                      theme::kRed, px - fx * tt - sx * tw, py - fy * tt - sy * tw, theme::kRed, 0.6f);
 }
 
+// Keep the same eight-pixel footprint on the map and the key. Use only solid
+// geometry: citro2d procedural circles can disappear after the world pass.
+void drawMark(float x, float y, u32 color) {
+    auto box = [=](float dx, float dy, float w, float h, u32 c) {
+        C2D_DrawRectSolid(x + dx, y + dy, 0.55f, w, h, c);
+    };
+    auto tip = [=](float apex, float base, float width, u32 c) {
+        C2D_DrawTriangle(x, y + apex, c, x + width, y + base, c, x - width, y + base, c, 0.55f);
+    };
+    constexpr u32 ink = theme::kInk;
+    switch (color) {
+    case kMarkFishing: // diamond
+        tip(-4, 0, 4, ink);
+        tip(4, 0, -4, ink);
+        tip(-3, 0, 3, color);
+        tip(3, 0, -3, color);
+        break;
+    case kMarkHq: // peaked roof
+        tip(-4, 0, 4, ink);
+        box(-3, 0, 6, 4, ink);
+        tip(-2.5f, 0, 2.5f, color);
+        box(-2, 0, 4, 3, color);
+        break;
+    case kMarkTunnel: // arch
+        box(-4, -2, 8, 6, ink);
+        box(-3, -4, 6, 3, ink);
+        box(-3, -2, 6, 5, color);
+        box(-1, 0, 2, 4, ink);
+        break;
+    case kMarkTrolley:
+        box(-4, -4, 8, 6, ink);
+        box(-3, -3, 6, 4, color);
+        box(-3, 2, 2, 2, ink);
+        box(1, 2, 2, 2, ink);
+        break;
+    case kMarkToon: // speech bubble
+        box(-4, -4, 8, 6, ink);
+        box(-3, -3, 6, 4, color);
+        tip(4, 1, -2, ink);
+        break;
+    default:
+        box(-4, -4, 8, 8, ink);
+        box(-3, -3, 6, 6, color);
+        break;
+    }
+}
+
+void drawKeyPaper(const MapKey& key, int rows) {
+    const float x = key.x, y = key.y, w = key.w, h = key.h;
+    constexpr u32 shadow = theme::rgb(0xCC, 0xB4, 0x86);
+    C2D_DrawRectSolid(x + 1, y + 1, 0.5f, w, h, shadow);
+    C2D_DrawRectSolid(x, y, 0.5f, w, h, theme::kPaper);
+    if (w < 84) return;
+    // Ruled notepaper with a turned-down corner.
+    for (int i = 1; i < rows; ++i) {
+        C2D_DrawRectSolid(x + 4, y + 4 + i * key.step, 0.5f, w - 8, 1, theme::rgb(0xC6, 0xDF, 0xE3));
+    }
+    C2D_DrawRectSolid(x + 20, y, 0.5f, 1, h, theme::rgb(0xF2, 0xA3, 0x8A));
+    constexpr u32 paper = theme::kPaperShade;
+    C2D_DrawTriangle(x + w - 8, y, paper, x + w + 1, y, paper, x + w + 1, y + 9, paper, 0.5f);
+    C2D_DrawTriangle(x + w - 8, y, theme::kYellow, x + w, y + 8, theme::kYellowDark,
+                     x + w - 8, y + 8, theme::kYellow, 0.5f);
+}
+
 } // namespace
 
 void drawMapFrame(const Context& c, const MapSource& map, float fx0, float fy0, float fw, float fh) {
@@ -72,17 +137,29 @@ void drawMapFrame(const Context& c, const MapSource& map, float fx0, float fy0, 
     const float minY = hasMap ? map.minY : c.zoneMinY, maxY = hasMap ? map.maxY : c.zoneMaxY;
     const float zw = fmaxf(1.0f, maxX - minX), zh = fmaxf(1.0f, maxY - minY);
     const float scale = hasMap ? fminf(areaW / map.w, areaH / map.h) * map.w / zw : fminf(areaW / zw, areaH / zh);
-    // A legend in the margin the (usually square) map leaves on the right, when it fits.
-    constexpr float kLegendW = 66.0f;
-    const bool legend = areaW - zw * scale >= kLegendW + 4.0f && !(c.mapNoArrow && c.numMarkers == 0) &&
-                        (c.mapOutside || world::placeKind(c.currentZone) != world::PlaceKind::Interior);
-    const float ox = legend ? areaX + (areaW - kLegendW - zw * scale) * 0.5f : areaX + (areaW - zw * scale) * 0.5f;
+    int rows[kLegendRows], count = 0;
+    if (areaW - zw * scale >= 70 && (c.mapOutside || world::placeKind(c.currentZone) != world::PlaceKind::Interior)) {
+        if (!c.mapNoArrow) rows[count++] = 0;
+        for (int r = 1; r < kLegendRows; ++r) {
+            for (int i = 0; i < c.numMarkers; ++i) {
+                if (c.markers[i].color != kLegend[r].color) continue;
+                rows[count++] = r;
+                break;
+            }
+        }
+    }
+    const MapKey key(areaX, areaY, areaW, areaH, zw * scale, count);
+    const float ox = key.mapX;
     const float oy = areaY + (areaH - zh * scale) * 0.5f;
     auto mx = [&](float x) { return ox + (x - minX) * scale; };
     auto my = [&](float y) { return oy + (maxY - y) * scale; };
 
     const bool indoors = !hasMap && world::placeKind(c.currentZone) == world::PlaceKind::Interior;
+    if (key.w > 0) drawKeyPaper(key, count);
     if (hasMap) {
+        // Narrow cream mat around the printed map.
+        C2D_DrawRectSolid(ox - 2, oy - 2, 0.5f, zw * scale + 4, zh * scale + 4, theme::kPaperEdge);
+        C2D_DrawRectSolid(ox - 1, oy - 1, 0.5f, zw * scale + 2, zh * scale + 2, theme::kPaper);
         C2D_DrawImageAt(*map.image, ox, oy, 0.5f, nullptr, zw * scale / map.w, zh * scale / map.h);
     } else if (indoors) {
         // No baked map indoors (upstream has none either): a plain floor plan of the room,
@@ -94,36 +171,27 @@ void drawMapFrame(const Context& c, const MapSource& map, float fx0, float fy0, 
     }
     // ---- qafix: all marker geometry stays inside the map, above Home ----
     const MapRect rect{ox, oy, zw * scale, zh * scale};
-    // Squares, not C2D_DrawCircleSolid: citro2d circles use the procedural-texture
-    // unit and did not render after the 3D pass in Azahar (unverified on hardware).
     for (int i = 0; i < c.numMarkers; i++) {
         float x = mx(c.markers[i].x), y = my(c.markers[i].y);
-        if (rect.marker(&x, &y, 4)) {
-            C2D_DrawRectSolid(x - 4, y - 4, 0.55f, 8, 8, theme::kInk);
-            C2D_DrawRectSolid(x - 3, y - 3, 0.55f, 6, 6, c.markers[i].color);
-        }
+        if (rect.marker(&x, &y, 4)) drawMark(x, y, c.markers[i].color);
     }
     // Player arrow (heading 0 = +Y = up on the map; positive heading turns left), outlined in
     // ink so it reads on grass, water and paths alike.
     const float h = c.playerHeadingDeg * 3.14159265f / 180.0f;
     float px = mx(c.playerX), py = my(c.playerY);
     if (!c.mapNoArrow && rect.marker(&px, &py, 13)) drawArrow(px, py, h, 13.0f);
-    if (legend) {
+    if (key.w > 0) {
         initText();
-        const float lx = areaX + areaW - kLegendW + 2;
-        float ly = areaY + 2;
-        for (int r = 0; r < kLegendRows; r++) {
-            bool present = r == 0 && !c.mapNoArrow;
-            for (int i = 0; i < c.numMarkers && !present; i++) present = c.markers[i].color == kLegend[r].color;
-            if (!present) continue;
-            if (r == 0) {
-                drawArrow(lx + 5, ly + 7, 0.0f, 8.0f);
-            } else {
-                C2D_DrawRectSolid(lx + 1, ly + 3, 0.55f, 8, 8, theme::kInk);
-                C2D_DrawRectSolid(lx + 2, ly + 4, 0.55f, 6, 6, kLegend[r].color);
-            }
-            C2D_DrawText(&gLegend[r], C2D_WithColor, lx + 13, ly, 0.5f, 0.42f, 0.42f, theme::kInk);
-            ly += 15.0f;
+        // Finish the solid shapes before switching to the font texture.
+        for (int i = 0; i < count; ++i) {
+            const float y = key.y + 4 + (i + 0.5f) * key.step;
+            if (!rows[i]) drawArrow(key.iconX, y + 1, 0.0f, 8.0f);
+            else drawMark(key.iconX, y, kLegend[rows[i]].color);
+        }
+        for (int i = 0; i < count; ++i) {
+            const int r = rows[i];
+            const float y = key.y + 4 + (i + 0.5f) * key.step - 15 * key.scale;
+            theme::textFit(gLegend[r], key.textX, y, key.scale, r ? theme::kInk : theme::kRedDark, key.textWidth);
         }
     }
     // ---- end qafix ----
