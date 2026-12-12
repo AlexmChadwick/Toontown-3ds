@@ -7,6 +7,25 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, Old playground turn coverage
+
+Host simulation against 08728c9 with staged TTC 2000.tz and mocked 3DS
+jobs. The five camera orbits at 2 degrees per frame with one FIFO job
+completed every 1 through 16 frames went from 105 to 46 Old frames
+missing at least one in-cone mesh out of 14400. New stayed at 49.
+Batched completions stayed at 13 Old and 33 New. Across 1522 runs
+including reverse turns, alternate speeds, headings, shifted completions
+and nearby positions, 69 improved and none had more missing frames.
+Read counts, requested bytes and close detail matched in every run.
+Slow reads can still expose missing chunks.
+
+The synthetic FIFO order test caught the original ordering. The updated
+fence, retain and two-schedule TTC orbit tests passed with ASan and
+UBSan. Old and New each passed both 900-frame orbit schedules with zero
+misses. The zone translation unit compiled for ARM with warnings as
+errors. No emulator or device run here. FPS, heap, linear memory and
+VRAM require hardware checks.
+
 ### 2026-12-12, merged GPU retirement and loading changes
 
 The host performance suite passed, including street input parity with

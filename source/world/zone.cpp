@@ -892,6 +892,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // The draw and triangle caps count only chunks this frame will submit.
         // Memory caps still cover the cell.
         const bool viewCap = z.haveCamera && z.h.version>=2;
+        const bool turning=oneZone && viewCap && z.plannedCam &&
+            fwd.x*z.planFwd.x+fwd.y*z.planFwd.y+fwd.z*z.planFwd.z<kCamTurnDot;
         uint8_t seenView[kMaxChunks] = {};
         float rankDot[kMaxChunks] = {};
         if (viewCap) {
@@ -920,7 +922,16 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // at takes a near slot before a small prop that happens to be nearer.
         float rankSize[kMaxChunks] = {};
         const Vec3 rankEye = z.haveCamera ? z.camEye : feet;
-        for (uint32_t j=0;j<count;++j) rankSize[z.order[j]]=screenRank(z.chunks[z.order[j]], rankEye);
+        // The Old playground cache can lose two distant chunks together.
+        // Give the one nearer the forward view up to twice its normal rank
+        // in the FIFO. Visible meshes and the close ring keep their order.
+        const bool favorEdge=turning && !quality.new3ds;
+        for (uint32_t j=0;j<count;++j) {
+            const uint16_t id=z.order[j];
+            rankSize[id]=screenRank(z.chunks[id], rankEye);
+            if (favorEdge && !seenView[id] && rankDot[id]>0 && distance2(feet,z.chunks[id])>must2)
+                rankSize[id]*=1.f+rankDot[id];
+        }
         for (uint32_t j=1;j<count;++j) {
             const uint16_t id=z.order[j];
             uint32_t at=j;
@@ -1268,9 +1279,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         }
         // A pan can expose a playground grid tile in six frames. Hold
         // distant upgrades briefly so first coverage gets the loader.
-        if (oneZone && viewCap && z.plannedCam &&
-            fwd.x*z.planFwd.x+fwd.y*z.planFwd.y+fwd.z*z.planFwd.z<kCamTurnDot)
-            z.turnTicks=6;
+        if (turning) z.turnTicks=6;
         z.lastPlan=feet;
         z.planDist=quality.drawDistance;
         z.plannedCam=z.haveCamera;
