@@ -1,4 +1,4 @@
-aab45470975592dbfc05b233c075285e032ccbdd
+b4294a6375e7c910727eb42f6ca4f9b4c3523a80
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -43,12 +43,17 @@ time stops with them and gdbstub dumps show normal frames, so this looks
 like an emulator pause on this box, not a client hang. A watchdog thread
 now logs and flushes the main thread's last section if no frame begins for
 3 s, so a real console stall leaves evidence ([watchdog](r8-watchdog.txt)).
+The battle panel redrew its Cog cards and gag grid every frame (1.40 ms
+of bottom UI per battle frame); both are cached VRAM bands now, so the
+bottom UI costs 0.23 ms and four-Cog frame CPU fell from 4.88 to 3.89 ms
+in Old Azahar ([battle UI](r8-battle-ui.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `aab45470975592dbfc05b233c075285e032ccbdd`
-- `toontown3ds.3dsx` SHA-256: `6c26c31c6c75a503b0f09c0ddd9322501a1fc643a8b5123e22ebccd2daa29379`
-- `toontown3ds.cia` SHA-256: `60d4190b47baff0e751ee4f04243eaa70c07473cc2a0a749217b83c088fd1372`
-- Previous product: `7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c` (3DSX `792d36f6`, CIA `10f30a30`)
+- Product: `b4294a6375e7c910727eb42f6ca4f9b4c3523a80`
+- `toontown3ds.3dsx` SHA-256: `f437bb8b4f9e6525d79907a2fe7bea4416faac2b09ece25f2d0d07c078c9f05f`
+- `toontown3ds.cia` SHA-256: `012cacaa462dfffdd243b4a1f1af300bfb9ce5ab876713725a7a6d6e2e7f7a4c`
+- Previous product: `aab45470975592dbfc05b233c075285e032ccbdd` (3DSX `6c26c31c`, CIA `60d4190b`)
+- Earlier product: `7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c` (3DSX `792d36f6`, CIA `10f30a30`)
 - Earlier product: `915b12b4cde09f3f6a1bcda87692375fd0d76078` (3DSX `c02d6c41`, CIA `9b75d3a7`)
 - Earlier product: `065dcfa5abbef31cba83b738de6767f16321128e` (3DSX `443d17ed`, CIA `7ab1841c`)
 - Earlier product: `ff1c0c8dd70e29e5436e6bdd5e507f1f52a725f9` (3DSX `6b8dc01c`, CIA `52f24822`)

@@ -366,3 +366,15 @@ deadlock, but it is not proven. A watchdog thread now logs and flushes the
 last profiler section and GPU wait state after 3 s with no frame; a forced
 4.5 s stall was reported at 3000 ms and resumed after 4501 ms, and normal
 runs log nothing. See [r8-watchdog.txt](r8-watchdog.txt).
+
+Battle panel bands (round 8, product `b4294a6`, 3DSX `f437bb8b`, CIA
+`012cacaa`): a temporary timer build put the battle bottom screen at Cog
+cards 0.67 ms, gag grid and buttons 0.56, Toon cards 0.10 and header 0.06
+per frame. The Cog cards and the gag grid now draw through two
+`LayerCache` bands (up to 256 rows now) keyed on every input, with the sky
+drawn into the band so it is opaque. Old Azahar four-Cog rounds: bottom UI
+1.40 to 0.23 ms per frame, frame CPU 4.88 to 3.89 ms (54 samples each),
+29.91 fps, no hitch lines, rewardDone. 67 of 221 bottom captures are
+identical, 134 differ in 64 or 65 edge pixels (health light glow top row),
+the rest in blink or laff pulse phase. VRAM free 3938 to 3298 KB. See
+[r8-battle-ui.txt](r8-battle-ui.txt).

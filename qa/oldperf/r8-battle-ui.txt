@@ -1,0 +1,51 @@
+b4294a6375e7c910727eb42f6ca4f9b4c3523a80
+Round 8: battle panel bands (b4294a6). Old Azahar (Xvfb, software GL, 100% CPU clock), loopback four_cogs.py fixture.
+Product b4294a6: 3DSX f437bb8b4f9e6525d79907a2fe7bea4416faac2b09ece25f2d0d07c078c9f05f
+                 CIA  012cacaa462dfffdd243b4a1f1af300bfb9ce5ab876713725a7a6d6e2e7f7a4c (cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, VRAM RO)
+
+1. Where the battle bottom screen went (temporary timer build r8-bpt on aab4547, never committed),
+   per frame over 150-frame windows:
+[4006084249209] bptime: per frame head 0.058 cogs 0.678 grid 0.561 toons 0.101 ms
+[4006084254222] bptime: per frame head 0.061 cogs 0.671 grid 0.561 toons 0.090 ms
+[4006084259236] bptime: per frame head 0.061 cogs 0.671 grid 0.560 toons 0.090 ms
+
+2. Before (r8-wd-movies, aab4547) vs after (r8-bpc-time, b4294a6), same fixture, no screenshots:
+   bottom UI per frame in battle windows:
+   before:
+     [battle: sound] avg: ui 1.40
+     [battle: sound] avg: ui 1.40
+     [battle: sound] avg: ui 1.40
+     [battle: sound] avg: ui 1.40
+     [battle: drop] avg: ui 1.40
+     [battle: drop] avg: ui 1.40
+     [battle: drop] avg: ui 1.42
+     [fight: rounds] avg: ui 1.38
+   after:
+     [battle: sound] avg: ui 0.23
+     [battle: sound] avg: ui 0.23
+     [battle: sound] avg: ui 0.23
+     [battle: drop] avg: ui 0.23
+     [battle: drop] avg: ui 0.23
+     [battle: drop] avg: ui 0.23
+     [battle: drop] avg: ui 0.28
+     [fight: rounds] avg: ui 0.38
+   Frame CPU over the whole fixture timeline (both runs reach the reward; 54 stats samples each):
+     r8-alloc-movies (7ddf92a, same panel code as aab4547): mean fps 29.92, mean frame CPU 4.88 ms
+     r8-bpc-time (b4294a6): mean fps 29.91, mean frame CPU 3.89 ms
+   (r8-wd-movies, aab4547, stopped after the second movie: 43 samples, 5.21 ms.)
+   The 0.95 ms window is the reward panel, which stays a direct draw. r8-bpc-time: rewardDone,
+   0 panics, no hitch lines. r8-wd-movies did not reach its reward (an Azahar pause, see
+   r8-watchdog.txt), so its samples stop after the second movie.
+   VRAM free 3938 KB before, 3298 KB after (the two bands: 512 x 64 and 512 x 256 RGBA8).
+
+3. Screens (r8-bpc-before on aab4547 vs r8-bpc on b4294a6, four_cogs.py --movies --shots,
+   221 bottom captures each by step name):
+   identical 67; 64 or 65 pixels 134; more: 20 shot_movie_drop_031_bottom.png 174, shot_movie_drop_032_bottom.png 138, shot_movie_drop_048_bottom.png 440, shot_movie_drop_049_bottom.png 440, shot_movie_drop_050_bottom.png 468, shot_movie_drop_054_bottom.png 440
+   The 64 / 65 pixel frames differ in one row at the top edge of each Cog card's health light
+   glow (an edge on a half pixel, rasterised into the texture instead of the rotated screen)
+   and a few outline pixels; the larger ones catch the defeated Cogs' blinking lights in the
+   other phase (red vs grey), which also shows the blink redraws the band; drop 031 / 032
+   differ in the Toon card's laff meter (its pulse is drawn directly, outside the bands). Reviewed side by
+   side: /workspace/shots/codex-3ds-oldperf/r8-bpc-input003-pair.png (input, target frame,
+   focus box, enabled buttons), r8-bpc-sound040-pair.png (movie), r8-bpc-drop050-cogs.png
+   (blink). Reward and boot captures are identical.
