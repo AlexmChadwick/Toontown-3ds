@@ -15,6 +15,8 @@ def check(cia):
     if cia[ex + 0x20c] & 3 or cia[ex + 0x20d] & 15 or cia[ex + 0x20e] & 0xf0:
         raise ValueError("expected 268 MHz, no L2, Legacy and 64 MB")
     services = cia[ex + 0x250:ex + 0x370]
+    if b"ptm:sysm" not in services:
+        raise ValueError("New 3DS speedup service missing")
     if b"dsp::DSP" not in services:
         raise ValueError("DSP service missing")
     caps = struct.unpack_from("<28I", cia, ex + 0x370)

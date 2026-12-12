@@ -98,8 +98,8 @@ The baseline is **Old 3DS**:
 - 64 MB app memory (`SystemMode 64MB`, APPMEMTYPE 0).
 - 6 MB VRAM.
 
-New 3DS may enable `osSetSpeedupEnable(true)` (804 MHz + L2), more draw distance or LOD
-bias. Nothing may *depend* on it.
+New 3DS requests `osSetSpeedupEnable(true)` (804 MHz + L2) after a positive APT check.
+Nothing may *depend* on the request succeeding. Keep the 268 MHz CIA baseline.
 
 ### Memory budget (Old 3DS, enforced in `source/core/memory.*`)
 
@@ -140,7 +140,7 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
 - **CPU per frame:** ≤ 6 ms for animation and skinning, ≤ 3 ms for networking.
 - **Draw distance:** `source/render/quality.h`. Old 3DS draws to 440 and fogs from
   110 to 400, with the far plane at 520 so the sky is fog colour rather than a clip
-  edge. New 3DS (detected with `APT_CheckNew3DS`, no `osSetSpeedupEnable`) draws to
+  edge. New 3DS (detected with `APT_CheckNew3DS`) draws to
   740 and fogs from 180 to 680, far plane 900. High LOD is used inside 160 (Old) or
   260 (New); past that the chunk is the coarse far mesh. Streets still stream by
   DNA visgroup. A chunk past the profile draw distance is not loaded. Donald's Dock

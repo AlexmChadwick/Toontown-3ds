@@ -257,8 +257,12 @@ int main() {
         isNew3ds = false;
         TT_LOG("boot: could not identify device, using Old 3DS settings");
     }
-    // No osSetSpeedupEnable: it needs ptm:sysm, a system service the game does not need. Old 3DS
-    // speed is the baseline either way.
+    // Keep the Old-compatible CIA header. Request the faster clock and L2 only
+    // after a positive hardware check. A loader can decline the request.
+    if (isNew3ds) {
+        osSetSpeedupEnable(true);
+        TT_LOG("boot: New 3DS CPU speedup and L2 requested");
+    }
     tt::render::setActiveQuality(isNew3ds);
     {
         const tt::render::Quality& q = tt::render::activeQuality();
