@@ -1,17 +1,19 @@
-28385815b71ec5436176214baa214fb16be1a39a
+458cbd06bc80111710e86cd9d45206662ea63c46
 
 # Old 3DS performance evidence, 2026-12-12
 
 **Partial. No hardware sign-off.** Old Azahar timings are not cycle
-accurate. The entrance is present at the orbit capture, but some earlier
-frames lacked coverage. Two scripted rounds completed on loopback. The return to play
-hitch dropped from 100.43 to 67.00 ms. Real stereo, sound, sustained frame rate and
+accurate. With far cover, no traced frame of the TTC motion script had a
+visible chunk without a mesh (267 frames; 29 of 57 orbit frames before).
+Street and TTC arrivals reach play 234 to 535 ms sooner. Two scripted
+rounds completed on loopback. Real stereo, sound, sustained frame rate and
 a stock-server fight remain unverified.
 
 - Branch: `perf/old-3ds`
-- Product: `28385815b71ec5436176214baa214fb16be1a39a`
-- `toontown3ds.3dsx` SHA-256: `4c1906442b0b5eea00f2d287e6262309f3164c90601496ad0f841c3651d4a3e6`
-- `toontown3ds.cia` SHA-256: `01fc03505f893535d83a620d146ad6ed2ad802de93cdffd11f2804efda65a64d`
+- Product: `458cbd06bc80111710e86cd9d45206662ea63c46`
+- `toontown3ds.3dsx` SHA-256: `8353722d03ebfae4b0a21a712280399a70a5eed0e85b8627401c94740d152996`
+- `toontown3ds.cia` SHA-256: `ab74faca1eaa418e68c5f0f0c6c9f05133cb50791ef930848500c6ec458f83fe`
+- Previous product: `28385815b71ec5436176214baa214fb16be1a39a` (3DSX `4c190644`, CIA `01fc0350`)
 - Baseline: `21cabb52bd467bcd82822ddc494fa45b569c37b4`
 - Round 7 product: `eb83deee750d61e5b4b2ec9b7a0f167279b85a7a`
 - The earlier timings use client `b468f73`. The CIA adds read-only VRAM for captures in `eb83dee`. The 3DSX hash stayed the same for that change.
@@ -39,6 +41,29 @@ a stock-server fight remain unverified.
 | Active peak heap / min linear free, KiB | 10569 / 9216 | 4990 / 9572 |
 | Sampled offline peak heap / min linear free, KiB | 9287 / 10664 | 3771 / 10598 |
 | Sampled input peak heap / min linear free, KiB | 9359 / 12295 | 4599 / 12298 |
+
+### Dec 12 additions, product `458cbd0`
+
+| Metric (Old Azahar) | `2838581` | `458cbd0` |
+| --- | ---: | ---: |
+| Street zone open (2200, 2300), ms | 752 | 233 |
+| TTC zone open, ms | 368 | 121 |
+| To playable: 2226 / 2200 / 2301 / 2000, ms | 1943 / 3083 / 1575 / 2746 | 1408 / 2548 / 1040 / 2512 |
+| Longest loading frame, ms | 1737.98 | 1377.85 |
+| TTC orbit frames with a visible chunk lacking a mesh | 29 of 57 | 0 of 59 |
+| Same, run, run and turn, B walk | not traced | 0 of 208 |
+| TTC motion min linear free, KiB | 10986 | 10263 |
+| Two scripted rounds mean fps / over 100 ms / slowest | 29.62 / 0 / 67.30 | 29.62 / 0 / 73.45 |
+| Two scripted rounds min linear free, KiB | 9572 | 8863 |
+
+`b18aaed` reads TZ metadata through an unbuffered handle with one prefix
+read per model: through the loader's 128 KiB stdio buffer every small seek
+refilled a block ([load](dec12-load.txt)). `3a759f3` keeps the far mesh of
+visible chunks behind the camera as cover outside the retain budget, down
+to 8 MiB linear free ([orbit](dec12-orbit.txt)). Both runs are offline;
+the movie row uses the loopback fixture. The two load and orbit columns
+use separate builds of the same SD bake. The loading frames are behind the
+loading card; small SD models still cost 60 to 117 ms each there.
 
 Minimum free VRAM was 4194 KiB. The startup wait shifts work out of
 initial movement. This is not login to control or a street transition.
@@ -146,6 +171,10 @@ disabled. These checks did not render a frame or time a live fight.
   chunk 1 drawn at far detail, chunk 0 pending. The physical wall flash
   is still unconfirmed. The gray wedge above the HQ diagram in pose 5
   aligns with a nearby triangle crossing the near plane. See [flicker](FLICKER.md).
+  `3a759f3`: in-cone near detail filled Old's 6 MiB texture retain and
+  the device headroom loop evicted every non-cone mesh under 12 MiB free,
+  so nothing behind the camera was resident. Far cover: 0 of 267 traced
+  motion frames with an in-cone hole, 29 of 57 orbit frames before.
   The [Old/New comparison](visual-r7.txt) exited 1. Both profiles fell
   below pinned texture and off-edge floors for TTC and Dock near.
 - J `6d7cc6a`: per-eye horizontal label displacement follows projected
@@ -164,7 +193,7 @@ disabled. These checks did not render a frame or time a live fight.
   channel playback still needs console logs and a listening check.
 
 Run `flock /workspace/.native-build.lock nice -n 15 bash tools/perf_test/round_host.sh` with `TT_DATA` set to the full SD
-bake for the [five host checks](r6-host.txt). Compile `loopy_hq.cpp`
+bake for the [five host checks](r6-host.txt) (six since `b18aaed`, adding `zone_open`). Compile `loopy_hq.cpp`
 with `-std=c++17 -Isource source/world/zone.cpp source/world/collision.cpp`
 and supply `zones/2200.tz` from the logged bake for the marker regression.
 Tests and caveats by build are in [the test log](../../docs/test-log.md).
@@ -175,7 +204,9 @@ The round 7 `-g0` build had no C++ source warnings. The shader assembler
 warned about a newline, the linker about `crtn.o`. The Dec 12 build
 had the same linker warning, no C++ warnings and text/data/BSS of
 2398764/143624/1349888 bytes. Its CIA profile check confirmed Legacy
-64 MB, 268 MHz, no L2, DSP RAM read/write and VRAM read-only.
+64 MB, 268 MHz, no L2, DSP RAM read/write and VRAM read-only. The
+`458cbd0` build: same linker warning only, text/data/BSS
+2400268/143624/1349888, same CIA profile result.
 
 ## HARDWARE-OWED
 

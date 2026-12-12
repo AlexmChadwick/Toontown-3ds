@@ -2620,3 +2620,25 @@ windows, four TTC poses 29.84 in 49. Seven hitches, largest 67.64 ms.
 Sampled heap peak 3771 KiB, minimum free linear/VRAM 10598/4194 KiB.
 Completed with zero logged emulator panics. This excludes live travel,
 online crowds, DSP and device latency. See `qa/oldperf/AFTER.md`.
+
+### 2026-12-12 Old Azahar, zone metadata reads
+
+`dec12-load`, 3DSX `7ab15cb9` (`596490c` plus the `b18aaed` zone change),
+offline travel route, no new C++ warnings. All eight arrivals, door
+endpoints and both Playground actions passed `travel.py`. Zone open
+752 to 233 ms on streets and 368 to 121 ms in TTC; playable 1040 to
+2548 ms per arrival. Worst loading frame 1377.85 ms. Reviewed all eight
+top pairs against `dec12-travel`: same scenes, Toon pose phase differs.
+`round_host.sh` six checks and the retain suite exited 0.
+
+### 2026-12-12 Old Azahar, turning cover
+
+`dec12-orbit-{base,far,cover}` and `dec12-motion-a`, 3DSX `8353722d`
+for `458cbd0`, TTC motion script. In-cone hole frames: orbit 29 of 57
+(trace only), 25 of 57 (floor only), 0 of 59 (cover); run, run and
+turn, and B walk 0 of 208. Fps mean 29.35 to 29.64, linear free minimum
+10986 to 10263 KiB, VRAM free 4194 KiB. Capture frames reviewed side by
+side. `dec12-cover-movies`: two loopback rounds, 29.62 fps mean, 0 over
+100 ms, linear free minimum 8863 KiB. `dec12-cover-travel`: eight
+arrivals and both interior titles pass, same playable times. Hardware
+turning, stock AI and DSP still owed.
