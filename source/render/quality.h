@@ -42,9 +42,9 @@ struct Quality {
 // blob. Their far textures do not count against a sign's upgrade. Inside the
 // cone every chunk that fits draws at least its far mesh. A mesh that is in
 // view is not evicted or swapped out until its replacement is published.
-// The loading card waits for the distant chunks that cover most of the screen.
-// The cell and lodMust read their near mesh directly. A choice-0 chunk that is
-// not in the card reads near once. Up to two on-screen signs, ranked by
+// The loading card waits for close coverage and the largest distant chunks.
+// The cell and close street chunks read near directly. Other playground grid
+// chunks fill with far meshes first. Up to two on-screen signs, ranked by
 // letter-texel density, may demote the generic near mesh blocking them. The
 // submitted set counts the mesh on screen (150 draws and 15k triangles), so a
 // published far stays up while its near mesh is still loading. With no camera

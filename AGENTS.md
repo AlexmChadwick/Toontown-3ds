@@ -593,8 +593,11 @@ server.
   cap); a chunk that would pass it is not loaded.
   The loading card waits for a first mesh in the cell underfoot, the in-cone
   `lodMust` band and the distant projected-area prefix (`Zone::cardPending`).
-  The close chunks selected for near read it directly. Distant chunks still read
-  far first. A profiled near chunk is about 500 KB and about 330 ms of SD read.
+  The cell and close street chunks selected for near read it directly. Other
+  playground grid chunks read far first. Cover missing chunks before detail
+  upgrades. Replan within the 4 degree camera margin or 4 units of eye travel.
+  Initial TTC queues during setup and waits up to 4 s for first coverage.
+  A profiled near chunk is about 500 KB and about 330 ms of SD read.
   A mesh that is already in view is not evicted or swapped out until its
   replacement is uploaded and published. First publication needs no wait.
   Main-place swaps can hold two old models through `Zone::frameFence` after

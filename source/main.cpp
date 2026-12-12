@@ -394,6 +394,14 @@ int main() {
     // The zone we're in (starts in the Toontown Central playground).
     static tt::world::Place place;
     place.load(kStartZone);
+    tt::world::Player player;
+    player.setCollision(&place.collision());
+    player.setCameraHeight(tt::world::toonHeight(tt::world::defaultToonDna()));
+    player.reset(kSpawnX, kSpawnY, 0.0f, 0.0f);
+    // Let the zone reader work during setup instead of starting at the
+    // first movement tick with no ground or scenery resident.
+    place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
+    place.beginStreaming(player.x(), player.y(), player.z(), onStreetCell, nullptr);
     // These synchronous reads otherwise land on the first playable frame.
     static tt::world::Sky sky;
     sky.setZone(kStartZone, false);
@@ -524,7 +532,6 @@ int main() {
     int mapOutsideCount = 0;
     u32 placeMarkersZone = 0;
 
-    tt::world::Player player;
     fishing.init(&player, &net);
     // Street cog battles (world/battle.*, docs/design/combat.md); the panel is ui/battle_panel.*.
     static tt::world::Battle battle;
@@ -573,9 +580,6 @@ int main() {
     tt::world::TutorialReward tutorialReward; // ---- tutorial ---- Movie.playTutorialReward
     bool tutorialRewardTom = false;
     fishing.setZone(kStartZone, place.pointsPath());
-    player.setCollision(&place.collision());
-    player.reset(kSpawnX, kSpawnY, 0.0f, 0.0f);
-    player.setCameraHeight(tt::world::toonHeight(tt::world::defaultToonDna()));
     // The per-zone systems follow whatever place is loaded. Transitions sync them on load; the
     // boss / cogdo / level exits load their return place directly (a sad Toon leaving the VP
     // reached Daisy Gardens with Sellbot's walk graphs: Daisy stood at 0,0,0).
@@ -656,6 +660,13 @@ int main() {
     frontEnd.setServer(settings.host, settings.port, settings.online);
     bool inFrontEnd = !autotest.active() || autotest.frontEndScript();
     bool releaseFrontEndArt = false; // FrontEnd::releaseArt at the next frame fence
+    const u64 sceneryStart = osGetTime();
+    while (!place.streamReady() && osGetTime() - sceneryStart < 4000 && tt::gpu::vblankLive()) {
+        place.update(player.x(), player.y(), player.z(), onStreetCell, nullptr);
+        svcSleepThread(1000000);
+    }
+    TT_LOG("boot: TTC foreground ready=%d wait=%lu ms", int(place.streamReady()),
+           static_cast<unsigned long>(osGetTime() - sceneryStart));
     if (!inFrontEnd && settings.online) startNet(false);
     // Front-end music: ToontownStart's tt_theme (title, connecting, Pick-A-Toon) and MakeAToon.music
     // (create_a_toon) from the SD set; the playground track if they are missing. 0 none, 1 theme, 2 MAT.

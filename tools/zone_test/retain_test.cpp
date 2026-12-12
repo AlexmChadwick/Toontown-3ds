@@ -1244,6 +1244,17 @@ int main() {
     save(keepPath, buildKeepWalk());
 
     assert(zone.load(overlapPath));
+    // The second chunk is at (71,1). Turn from 38 to 30 degrees. It
+    // enters the visible lens before the old 10 degree plan threshold.
+    zone.setCamera({0, 1, 1}, {100, 80, 1});
+    settle(zone, origin);
+    assert(zone.chunkLod(1) != 0);
+    zone.setCamera({0, 1, 1}, {100, 59, 1});
+    settle(zone, origin);
+    assert(zone.chunkLod(1) == 0 && zone.drawCalls() == 8);
+    zone.unload();
+
+    assert(zone.load(overlapPath));
     zone.setCamera({-30.0f, 1.0f, 8.0f}, {80.0f, 1.0f, 4.0f});
     assert(zone.update(origin));
     std::printf("overlap: card %d queued %u lod %d/%d\n", zone.cardPending() ? 1 : 0,

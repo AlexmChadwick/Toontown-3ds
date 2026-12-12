@@ -2339,3 +2339,15 @@ Host retain_test exited 0, including the first-mesh wait, 96 draws before
 and after walking with pending uploads, and 128 draws through a replan.
 Corrected old coverage assertions that expected missing far geometry and
 kept the test eye low enough for the current gameplay lens. No device test.
+
+### 2026-12-11, Round 5 on 187ba97, camera coverage
+
+Old Azahar `r5-stream` still had an open foreground on the run and trees
+against sky on orbit (27.9 to 28.9 fps during orbit, heap up to 7325 KiB,
+linear free down to 10541 KiB, VRAM free 4194 KiB). The new 38 to 30
+degree camera fixture failed before the replan change, then the complete
+locked host retention test exited 0. Both native packages rebuilt.
+Old Azahar `r5-cone`: first coverage ready after a 3215 ms wait, forward
+28.9 to 29.9 fps, orbit 27.9 to 28.9, heap up to 9252 KiB, linear free
+down to 10902 KiB, VRAM free 4194 KiB in those steps. Run foreground now
+covered. Orbit still shows distant isolated trees. No hardware result.

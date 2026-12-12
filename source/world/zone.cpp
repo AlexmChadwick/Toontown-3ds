@@ -549,8 +549,8 @@ uint16_t Zone::zoneAt(const Vec3& p,float reach) const {
 // Top-screen vertical FOV (Renderer::kFovYDeg) at 400x240, unless setCamera names another lens.
 constexpr float kHalfFovV = render::kTopFovYDeg * 0.5f * 3.14159265f / 180.0f;
 constexpr float kConeMargin = 4.0f * 3.14159265f / 180.0f;
-constexpr float kCamMove2 = 64.0f;          // replan after the eye moves 8 units
-constexpr float kCamTurnDot = 0.984807753f; // cos(10 deg)
+constexpr float kCamMove2 = 16.0f;
+constexpr float kCamTurnDot = 0.99756405f; // cos(4 deg): replan within the cone margin
 // The loading card waits for the in-cone prefix that covers this much of the
 // cone's projected area, not for every far mesh. A chunk at least this fraction
 // of the largest chunk is still waited on, so a second big building is not a
@@ -1517,11 +1517,13 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     };
     const float must2=tt::render::activeQuality().lodMust*tt::render::activeQuality().lodMust;
     auto directNear=[&](uint16_t i) {
-        // The cell and lodMust read near directly. Every other choice-0 chunk
-        // reads far first and keeps that far on screen until the near publishes.
+        // Streets read close details directly. Far substitutes stay up
+        // until the full detail mesh publishes.
         if (z.h.version<2 || z.choice[i]!=0) return false;
-        if (static_cast<int>(i)==z.cell || distance2(feet, z.chunks[i])<=must2) return true;
-        return false;
+        if (static_cast<int>(i)==z.cell) return true;
+        // In a playground the camera can sweep several large grid chunks
+        // into view at once. Fill them with small far meshes before detail.
+        return (!oneZone || !z.chunks[i].lowSize) && distance2(feet, z.chunks[i])<=must2;
     };
     bool slots=true;
     bool queuedNear=false;
@@ -1539,10 +1541,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             return queueOne(i, 0, true);
         }
         if (direct) return true;
-        if (!z.resident[i]) {
+        if (pass==2 && !z.resident[i]) {
             const uint8_t gate=z.h.version>=2 ? uint8_t{1} : z.choice[i];
             if (!queueOne(i, gate, gate==0)) return false;
         }
+        if (pass==2) return true;
         // An empty far mesh is marked resident inside queueLoad, so this chunk's
         // near read can start in the same update.
         if (z.h.version<2 || !z.resident[i] || z.lod[i]==z.choice[i]) return true;
@@ -1552,7 +1555,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         if (z.choice[i]==0 && z.loadsQueued!=before) queuedNear=true;
         return true;
     };
-    for (int pass=0; pass<3 && slots; ++pass) {
+    for (int pass=0; pass<4 && slots; ++pass) {
         for (uint32_t j=0; slots && j<z.numOrder; ++j) slots=consider(z.order[j], pass);
     }
     // Culled chunks and the warm ring wait until the cone is at its chosen LOD.
