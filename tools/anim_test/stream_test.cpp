@@ -90,10 +90,20 @@ int main() {
     }
     assert(cache.sample(&local,look,kAnimWalk,.25f,true,&pose));
     assert(static_cast<const int16_t*>(pose.parts[0]->frame(0))[0]==3);
-    assert(!cache.sample(&local,look,kAnimRun,.5f,true,&pose));
-    hostFrame(cache);hostFrame(cache);
+    // While the first run window is queued or staged, both eyes must see
+    // the last published walk stride, not the neutral model or a partial read.
+    for (int i=0;i<2;i++) {
+        assert(cache.sample(&local,look,kAnimRun,.5f,true,&pose));
+        assert(static_cast<const int16_t*>(pose.parts[0]->frame(0))[0]==3);
+        pose.parts[0]->attach(0,1,0,&attach);
+        assert(attach.r[0].w==3);
+        hostFrame(cache);
+    }
     assert(cache.sample(&local,look,kAnimRun,.5f,true,&pose));
     assert(static_cast<const int16_t*>(pose.parts[0]->frame(0))[0]==6);
+    assert(cache.sample(&local,look,kAnimWalk,.25f,true,&pose));
+    assert(static_cast<const int16_t*>(pose.parts[0]->frame(0))[0]==6);
+    assert(!cache.sample(&local,look,kAnimNeutral,0,true,&pose));
     assert(allocations==initial);
     // Corrupt/truncated windows never escape a read or invalidate the neutral buffers.
     tt::render::Anim bad;assert(bad.reserveWindow(3));

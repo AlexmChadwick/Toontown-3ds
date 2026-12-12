@@ -2598,3 +2598,16 @@ A discarded headroom experiment also measured 100.43 ms. The retained
 change removes a VBlank wait on a non-owning clip list, not the pose
 publication fence. Host parser checks covered no hitches, exactly 100,
 100.01 ms and a missing return window. Hardware and server AI still owed.
+
+### 2026-12-12 Old Azahar, walk to run
+
+`dec12-stride`, same `4c190644` 3DSX. Reviewed 13 pairs and enlarged
+`switch.png` against `r6-stride`. The earlier first run shot shows both
+feet planted and arms at rest. This run has one foot up, alternating
+strides and neutral after stopping. Three capture-heavy windows at
+17.9 to 20.0 fps, 3328 KiB peak sampled heap, minimum free linear/VRAM
+11808/4194 KiB. Do not use these shots for gameplay timings. The updated
+`tools/anim_test/run.py` fixture failed against `72f343d` at the first
+run request. ASan/UBSan on the new code checked vertex and attachment
+keys through queuing, staging and publication, reverse switch and stop.
+Simulated linear peak 4000128 bytes. Real SD latency still unmeasured.

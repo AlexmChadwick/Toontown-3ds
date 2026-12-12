@@ -530,6 +530,7 @@ void ToonCache::pump() {
         if (s.loadedGeneration==s.generation) {
             for (int p=0;p<3;p++) { s.active[p].swap(s.staging[p]); s.activeFallback[p]=s.stagedFallback[p]; }
             s.valid=true;
+            s.holdingStride=false;
             s.shownTime=s.time; s.shownLoop=s.loop;
             s.state=StreamState::Idle;
         } else s.state=s.owner?StreamState::Queued:StreamState::Idle;
@@ -542,7 +543,7 @@ void ToonCache::pump() {
 void ToonCache::forget(const void* owner) {
     Lock lock(lock_);
     for (auto& s : streams_) if (s.owner==owner) {
-        s.owner=nullptr; ++s.generation; s.valid=false;
+        s.owner=nullptr; ++s.generation; s.valid=false; s.holdingStride=false;
         if(s.state!=StreamState::Loading) s.state=StreamState::Idle;
     }
 }
@@ -582,9 +583,16 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
     if (!slot) return false;
     auto& s=*slot;
     const ToonPart* parts[3]={look.legs,look.torso,look.head};
-    bool changed=s.owner!=owner || s.clip!=clip;
-    for (int p=0;p<3;p++) changed=changed || strcmp(s.key[p],parts[p]->key)!=0;
+    bool sameLook=s.owner==owner;
+    for (int p=0;p<3;p++) sameLook=sameLook && !strcmp(s.key[p],parts[p]->key);
+    const bool changed=!sameLook || s.clip!=clip;
     if (changed) {
+        // A gait switch still needs a new window, but dropping to neutral
+        // while it streams makes a moving Toon appear to slide. Draw the
+        // published stride at its old time until the new generation arrives.
+        const auto stride=[](int id) { return id==kAnimWalk || id==kAnimRun; };
+        s.holdingStride=owner==localOwner_ && sameLook && stride(clip) && stride(s.clip) &&
+                        (s.valid || s.holdingStride);
         ++s.generation; s.valid=false; s.owner=owner; s.clip=clip; s.time=time; s.loop=loop;
         for (int p=0;p<3;p++) { snprintf(s.key[p],sizeof(s.key[p]),"%s",parts[p]->key); s.vertices[p]=parts[p]->model.numVertices(); s.animated[p]=parts[p]->animated; }
     }
@@ -597,7 +605,7 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
     if (!matches || changed) {
         if (s.state==StreamState::Idle) { s.time=time; s.loop=loop; s.state=StreamState::Queued; LightEvent_Signal(&wake_); }
     }
-    if (!s.valid) return false;
+    if (!s.valid && !s.holdingStride) return false;
     for (int p=0;p<3;p++) {
         pose->parts[p]=s.activeFallback[p] ? &parts[p]->neutral :
                        s.active[p].loaded()?&s.active[p]:nullptr;
