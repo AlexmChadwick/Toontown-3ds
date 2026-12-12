@@ -685,9 +685,55 @@ def _shelf_pack(rects, page_sizes):
     return pages
 
 
+# The TTC destination signs share alpha pages with scenery. 96px is the largest
+# common square that fits both halves of the Melodyland sign with its gutters.
+_TTC_SIGNS = {'sign_minnies_melodyland', 'sign_donaldSdock', 'sign_daisysGarden'}
+_TTC_DOORS = {'toontown_central_tutorial_palette_3cmla_1', 'toontown_central_tutorial_palette_3cmla_2'}
+
+
+def _ttc_detail_page(sources, cache, tiles, placed, pw, ph, gutter):
+    """Recover source detail inside one existing page. Never move a batch to another page."""
+    from PIL import Image
+    changes = {}
+    for i in placed:
+        if i == WHITE_TILE:
+            continue
+        name = sources[i].getName()
+        lo, hi, tw, th, _ = tiles[i]
+        if name in _TTC_SIGNS and max(tw, th) < 96 and np.all(lo == 0) and np.all(hi == 1):
+            src = cache.get(i)
+            if min(src.shape[:2]) >= 96:
+                image = Image.fromarray(src).resize((96, 96), Image.BICUBIC)
+                changes[i] = (lo, hi, 96, 96, np.asarray(image))
+        elif name in _TTC_DOORS and th == LOCAL_MAX_TILE:
+            # The HQ door and its frame already fit at native resolution. Align
+            # to whole source pixels to avoid filtering twice and sharpening the
+            # result. Preserve the original UV margin, including both edge texels.
+            src = cache.get(i)
+            scale = np.array(src.shape[1::-1])
+            size = np.array((tw, th))
+            start = np.maximum(0, np.ceil(hi * scale - size)).astype(int)
+            stop = start + size
+            if np.any(start > lo * scale) or np.any(stop > scale):
+                continue
+            crop = src[scale[1]-stop[1]:scale[1]-start[1], start[0]:stop[0]]
+            if np.all(crop[:, :, 3] == 255):
+                tiles[i] = (start / scale, stop / scale, tw, th, crop)
+    if not changes:
+        return placed
+    # Retry in the original insertion order, only within these page bounds.
+    rects = [(i, changes.get(i, tiles[i])[2] + 2 * gutter,
+                 changes.get(i, tiles[i])[3] + 2 * gutter) for i in placed]
+    candidate, left = _pack_page(rects, pw, ph)
+    if left:
+        return placed
+    tiles.update(changes)
+    return candidate
+
+
 def build_local(sources, chunks, *, density=0.5, view_points=(), gutter=8, mip_levels=3, standalone_size=256,
                 large_ground=True, pages=LOCAL_PAGES, view_near=12.0, view_far=160.0, name='local_atlas',
-                white=False, sharpen=None, sharpen_exclude=(), ground_sharpen=None):
+                white=False, sharpen=None, sharpen_exclude=(), ground_sharpen=None, ttc_detail=False):
     """Per-chunk textures and batches: chunk-local pages (see the note above).
 
     Returns (per-chunk texture lists, per-chunk batches indexing that chunk's list,
@@ -757,6 +803,10 @@ def build_local(sources, chunks, *, density=0.5, view_points=(), gutter=8, mip_l
             tex.aniso = aniso
             shared[(idx, k)] = tex
         return shared[(idx, k)]
+    # Optional single-zone bake: TT_ATLAS_TTC_DETAIL=1 bake_street.py --zone 2000.
+    ttc_detail = (ttc_detail and name == 'local_atlas'
+                  and mip_levels == 4 and gutter == 8
+                  and _TTC_SIGNS.issubset({src.getName() for src in sources}))
     need = ViewDensity(view_points, density, near=view_near, far=view_far)
     cache = _SourceCache(sources)
     alpha_of = {}
@@ -824,6 +874,8 @@ def build_local(sources, chunks, *, density=0.5, view_points=(), gutter=8, mip_l
                 continue
             rects = [(i, tiles[i][2] + 2 * gutter, tiles[i][3] + 2 * gutter) for i in keys]
             for pw, ph, placed in _shelf_pack(rects, pages):
+                if ttc_detail:
+                    placed = _ttc_detail_page(sources, cache, tiles, placed, pw, ph, gutter)
                 px = np.full((ph, pw, 4), 255, dtype=np.uint8)
                 slots = []
                 for i, (x0, y0) in placed.items():
