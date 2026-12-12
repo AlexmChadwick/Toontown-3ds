@@ -449,6 +449,9 @@ const Step kScript[] = {
     {0.5f, 0, 0, 0, KEY_DDOWN, -1, -1, 0, "travel: focus map"},
     {0.5f, 0, 0, 0, KEY_DDOWN, -1, -1, 0, "travel: focus Playground"},
     {9.0f, 0, 0, 0, KEY_A, -1, -1, 0, "travel: Playground pad", "travel_pad"},
+    // Platform badges: stand still while bots (smoke_test.py --platform --follow) line up in
+    // front of us; one shot a second ("only platform badges").
+    {30.0f, 0, 0, 0, 0, -1, -1, 0, "platform badges", "badges*"},
     {1.0f, 0, 0, 0, 0, -1, -1, 0, "done"},
 };
 constexpr int kWorldSteps = sizeof(kScript) / sizeof(kScript[0]);

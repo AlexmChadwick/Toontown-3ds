@@ -42,7 +42,7 @@ public:
     // kMaxSpeakers are dropped (callers should add nearest first). reversed (chat flag CFReversed)
     // puts the bubble up-and-left of its tail instead of up-and-right, as ChatBalloon mirrors it.
     void addSpeaker(float sx, float sy, const char* name, const char* phrase, float ageSec, float depth = 0.0f,
-                    u32 nameColor = kNameColorToon, bool reversed = false);
+                    u32 nameColor = kNameColorToon, bool reversed = false, u8 badge = 0);
     // Draws on the top target. Must be inside C3D_FrameBegin/End, after Renderer::endWorld()
     // and C2D_Prepare(). Stereo uses each eye's horizontal world projection.
     void draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow = nullptr);
@@ -66,12 +66,17 @@ private:
         u32 nameColor;
         int nameEntry, phraseEntry;
         bool reversed;
+        u8 badge;
     };
 
     int resolve(const char* s, bool wrap); // -1 if the cache must be flushed first
     void flush();
     void wrapInto(const char* src, char* dst, int cap) const;
 
+    void drawBadge(u8 platform, float x, float y) const;
+
+    C3D_Tex badgeTex_{}; // platform badges (ui/platform_badges_atlas.h), 128x16 RGBA4
+    bool badgeReady_ = false;
     C2D_TextBuf buf_ = nullptr;
     Entry* cache_ = nullptr; // kCacheSlots, heap (keeps the object small)
     Speaker speakers_[kMaxSpeakers];

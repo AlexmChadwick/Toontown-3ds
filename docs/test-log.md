@@ -2573,3 +2573,13 @@ and ran `/tmp/old3ds-retain`. A card chunk with an empty far mesh failed
 the new check before the fix. All assertions passed after the fix, including
 the real far substitute, draw caps and camera jump. No Azahar or hardware
 measurements of fps, memory, load time or visible coverage in this check.
+
+### 2026-12-12 Platform client from 859c54f on 6077578
+
+Host only. `PY=.venv/bin/python bash tools/platform_test/run.sh` with
+Panda3D 1.10.15 passed 149 badge checks and all DC checks including 2668
+unchanged stock IDs and the stock hello hash. Compiled
+`tools/perf_test/extensions.cpp` with the owner test sources and flags
+from `tools/perf_test/round_host.sh` plus ASan/UBSan. Verified stock
+silence, opt-in announcement once, and fallback after a missing manager.
+No live server, Azahar, fps, memory or hardware results for this port.

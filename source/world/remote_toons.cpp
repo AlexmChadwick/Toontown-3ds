@@ -464,7 +464,8 @@ int RemoteToons::shadowPositions(float* xyzs, int maxOut) const {
     return n;
 }
 
-void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view) const {
+void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view,
+                              const net::Client& net) const {
     for (const Remote& r : toons_) {
         if (!r.active || r.distSq > kMaxBalloonDistSq) continue;
         float sx, sy, depth;
@@ -481,7 +482,8 @@ void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const
         }
         const float tagZ = suit ? suit->height + 1.3f : r.look.nametagHeight;
         if (ui::projectToScreen(proj, view, r.wx, r.wy, r.wz + tagZ, &sx, &sy, &depth)) {
-            balloons.addSpeaker(sx, sy, name, r.phrase, r.phraseAge, depth);
+            balloons.addSpeaker(sx, sy, name, r.phrase, r.phraseAge, depth, ui::Balloons::kNameColorToon,
+                                false, net.badgePlatformFor(r.doId));
         }
     }
 }
