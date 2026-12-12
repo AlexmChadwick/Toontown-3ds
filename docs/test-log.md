@@ -2677,3 +2677,29 @@ The same module's `run_real` with the installed zones 2000, 2100, 2200, 2300
 and 1000 passed ASan/UBSan, 150000 grid comparisons, budgets, callbacks,
 transitions, trigger and malformed-data checks. Updated Azahar and Old 3DS
 hardware fps, heap, linear and VRAM measurements are pending.
+
+### 2026-12-12 | Movie sound effect reads, based on 4618cad
+
+The Old profile movie trace contained six hitches whose largest category was
+actors, including the first Sound gag and both Cog defeat cue windows. Those
+timestamps alone cannot isolate audio from other actor work. On each first
+load the mono TSND reader now consumes the header, channel and block context
+together. The standard path has two fread calls and zero seeks per effect,
+down from four reads and two seeks. Sample data still goes straight into the
+same linear allocation. Playback and cache lifetime are unchanged.
+
+Host check from the repository root, with AUDIO set to the installed audio
+directory on SD.
+
+```sh
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Isource -fsanitize=address,undefined tools/perf_test/sfx_prefix.cpp -o /tmp/sfx-prefix
+/tmp/sfx-prefix romfs/baked/audio/*.tsnd "$AUDIO"/*.tsnd
+```
+
+All 175 single-block mono effects, 18 in ROM and 157 on SD, used the sequential
+path. Headers, channel coefficients, ADPCM context and sample bytes matched
+the prior reads. All 160 truncated canonical prefixes and the nonstandard offset
+fixtures passed, as did the music prefill test. devkitARM compiled audio.cpp
+with warnings as errors. The object gained 100 bytes of text, data and BSS
+stayed identical, and loadSfx stack usage fell from 208 to 200 bytes.
+Updated Azahar and Old 3DS hardware fps, heap, linear and VRAM are pending.
