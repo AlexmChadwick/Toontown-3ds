@@ -23,9 +23,15 @@ inline void setVblankLive(bool) {}
 
 // C3D_FrameSync() that returns at once while VBlank is not delivered (suspended / closing).
 // Skipping the fence at exit is safe: nothing is drawn any more and the process is ending.
+// On the 3DS the time spent and the caller go to the profiler, so a hitch
+// line names the sync that cost the frame.
+#ifdef __3DS__
+void frameSync();
+#else
 inline void frameSync() {
     if (vblankLive()) C3D_FrameSync();
 }
+#endif
 
 // threadJoin that cannot hang the exit. While the app runs normally (vblankLive) it waits as
 // long as it takes, exactly like before; once APT has asked us to exit (or we are suspended)

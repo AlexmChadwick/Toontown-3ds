@@ -1,0 +1,75 @@
+c844e53705b738b18da345c7be9fa0e55ba421c8
+Round 2 (Claude), 2026-12-12. In-section GPU syncs during the four-Cog battle.
+a = 789cc337db16376e2ec658c8fe117af44b810881 (hitch lines name frameSync), 3DSX SHA-256 703996fdf6daa82644a8624825af7c60c84c625e22f5ef13b3bbc40152990f08
+b = c844e53705b738b18da345c7be9fa0e55ba421c8 (retire list, card freed after fence), 3DSX SHA-256 713a4fc22318b538ea06c222c671611a327baefd265659074eae911b81c1848f
+b CIA SHA-256 299a887da1ee1ea1b841755ea0ad48f9f7d722d3b2e6d7a87a941569b1e00c1b
+cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff, RO 1f000000..1f5fffff
+text/data/bss 2401908/143656/1349896
+Old Azahar (CPU 100 percent), loopback four_cogs.py --movies --seconds 120, no stock AI, no DSP.
+Emulator timing is not cycle accurate and charges no GPU time. Hardware stays the judge.
+
+Hitch lines in a (pc resolved with arm-none-eabi-addr2line on the a ELF):
+prof: [battle: sound] hitch total 67.12 busy 39.08 ms largest hud 34.03
+prof: [battle: sound] hitch total 56.29 busy 28.40 ms largest wait 27.89
+prof: [battle: sound] hitch total 50.18 busy 45.23 ms largest dact 39.82
+prof: [battle: sound] hitch total 66.34 busy 34.26 ms largest wait 32.07 sync 27.00 x1 at 001b4744
+prof: [battle: sound] hitch total 67.20 busy 34.98 ms largest wait 32.22 sync 28.43 x1 at 001b4360
+prof: [battle: sound] hitch total 66.48 busy 33.49 ms largest wait 32.98 sync 28.02 x1 at 001b4744
+prof: [battle: sound] hitch total 67.53 busy 34.78 ms largest wait 32.75 sync 28.26 x1 at 001b4744
+prof: [battle: drop] hitch total 66.58 busy 33.69 ms largest wait 32.89 sync 27.46 x1 at 001b4744
+prof: [battle: drop] hitch total 66.44 busy 33.81 ms largest wait 32.63 sync 27.59 x1 at 001b4744
+prof: [battle: drop] hitch total 66.09 busy 33.18 ms largest wait 32.91 sync 28.09 x1 at 001b4744
+prof: [battle: drop] hitch total 67.19 busy 34.64 ms largest wait 32.56 sync 28.25 x1 at 001b4744
+prof: [battle: drop] hitch total 66.53 busy 33.80 ms largest wait 32.74 sync 27.41 x1 at 001b4360
+prof: [fight: rounds] hitch total 67.35 busy 35.10 ms largest wait 32.25 sync 28.93 x1 at 001b4360
+  001b4744 = Zone::update lambda(bool,bool), the linear headroom evictOne
+  001b4360 = Zone::update makeRoom lambda
+Both evicted chunks the previous battle camera had submitted, so each waited
+27 to 29 ms for the GPU inside place and the frame took two 30 Hz slots.
+
+round_stats.py a:
+  789cc337db16376e2ec658c8fe117af44b810881 boot to step ms 5691
+  after exit: hitches=1 over100=0 first=67.35 max=67.35
+  two rounds: n=46 fps=27.8/29.64/29.9 mean reciprocal ms=33.75 hitches=12 over100=0 max=67.53 KiB heap/free linear/free VRAM=4968/8863/4194
+round_stats.py b:
+  c844e53705b738b18da345c7be9fa0e55ba421c8 boot to step ms 5691
+  after exit: hitches=0 over100=0 first=None max=None
+  two rounds: n=46 fps=26.8/29.81/29.9 mean reciprocal ms=33.55 hitches=3 over100=0 max=66.9 KiB heap/free linear/free VRAM=5043/8863/4194
+Hitch lines in b:
+prof: [battle: sound] hitch total 66.84 busy 42.23 ms largest net 37.74
+prof: [battle: sound] hitch total 66.90 busy 44.17 ms largest hud 33.62
+prof: [battle: sound] hitch total 56.29 busy 28.40 ms largest wait 27.88
+prof: [battle: sound] hitch total 50.18 busy 45.23 ms largest dact 39.82
+
+TTC motion (AUTOTEST_ONLY idle,run forward,run + turn right,running jump,walk (B),camera orbit (L)):
+  a and b: fps windows identical (29.8 29.9 29.9 29.9 29.9 26.9 29.9 x6), orbit trace 269 frames,
+  0 with an in-cone hole; only hitches are the two screenshot frames (shot 108.79 ms).
+  orbit_top differs in 278 of 96000 pixels, run_top in 32 (pet shop fish phase). Same scene.
+
+Offline travel on b (travel.py --titles exit 0): zones 2226 2742 2200 2742 2200 2000 2301 2000,
+four door endpoints, both Playground actions, both interior Map titles match the street.
+Card-drop frame (first hitch after each "load: zone ... playable") vs dec12-travel (pre b18aaed):
+  2226 99.65 -> 91.37, 2200 133.05/133.03 -> 124.78/122.74, 2000 66.22 -> 50.80 and 57.93, 2301 99.61 -> 91.36 ms.
+  The rest of that frame is SD opens (music, ambient, load_profile.txt), about a frame each in Azahar.
+Syncs left in b travel are on loading-card frames only: Zone::unload (8 to 25 ms) and
+TrolleyRide::setZone (22 ms, two calls) during the TTC load.
+
+c = ccb89c20d2515c04c629782ba9211b7bfbb6377f (clock at timer init, street graph in suits.setZone), 3DSX SHA-256 4072e8c3c2865d6573edaf644b80f6840e3cc916da2cd2094d05fb3d5f0c0ab8
+c CIA SHA-256 94495ac343e63b762c71bb1fcc076b079d6a0537fcb37cbae7209d132555b2c7 (linker crtn.o warning only)
+Same fixture. b had two join-time hitches before the rounds: net 37.74 (the .tsp read on the first
+Cog generate) and hud 33.62 (timer_clock.ttm on the first battle panel). In c the clock loads during
+boot (boot to first step 5691 -> 5724 ms) and that hitch is gone; the fixture's planner names street
+2100 while the battle stands in zone 2000, so its graph still loads at join (busy 42.23 -> 34.54 ms).
+On a real street the graph now loads in the cover phase: r2-c-travel logs
+"suits: street 2200 graph" between "load: cover zone 2226" and "load: zone 2226" (playable 1408 -> 1442 ms).
+round_stats.py c (SHA line is the checkout HEAD before the commit, same source):
+  187a43255672d0e87e293e6c5f459b16674161a9 boot to step ms 5724
+  after exit: hitches=0 over100=0 first=None max=None
+  two rounds: n=46 fps=27.8/29.83/29.9 mean reciprocal ms=33.52 hitches=3 over100=0 max=56.3 KiB heap/free linear/free VRAM=5120/8863/4194
+Hitch lines in c:
+prof: [battle: sound] hitch total 66.84 busy 34.54 ms largest wait 32.30
+prof: [battle: sound] hitch total 56.29 busy 28.40 ms largest wait 27.89
+prof: [battle: sound] hitch total 50.18 busy 45.23 ms largest dact 39.82
+prof: [battle: drop] hitch total 56.30 busy 28.25 ms largest wait 28.04
+r2-c-travel: travel.py --titles exit 0, same eight arrivals. Top captures vs b: 6 of 10 identical,
+others differ in Toon pose phase or the loading tip text only (reviewed zone_load and pad side by side).

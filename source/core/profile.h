@@ -83,6 +83,9 @@ int windowFrames();
 // Call once per frame after frameBegin(): once kLogPeriodSec windows have completed,
 // writes the averages and maxima as "prof: [label] ..." lines.
 void logWindow(const char* label, bool detailed = true);
+// A GPU frame sync inside a section: `ticks` waited, called from `caller`.
+// A hitch line adds the frame's sync total, count and the longest caller.
+void noteSync(uint64_t ticks, uintptr_t caller);
 
 // Ticks to milliseconds, exposed for tests.
 float ticksToMs(uint64_t ticks);
@@ -100,6 +103,7 @@ inline float totalAvgMs() { return 0.0f; }
 inline float busyAvgMs() { return 0.0f; }
 inline int windowFrames() { return 0; }
 inline void logWindow(const char*, bool = true) {}
+inline void noteSync(uint64_t, uintptr_t) {}
 #endif
 
 } // namespace tt::prof

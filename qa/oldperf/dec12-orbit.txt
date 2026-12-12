@@ -37,3 +37,8 @@ Moving steps, cover build plus the wider trace (3DSX 8353722d03ebfae4b0a21a71228
   walk (B): 0 of 60 traced frames with an in-cone hole
   camera orbit (L): 0 of 59 traced frames with an in-cone hole
 An extra in-motion cover read (one far read while the cone streams) gave the same counts; not kept.
+
+Loopy Lane at the 2226 tunnel mouth, AUTOTEST_ONLY="travel: map,travel: approach linktunnel_tt_2226,travel: Loopy Lane,streetturn:":
+  b18aaed zone.cpp (3DSX aa0060ce): 0 of 297 traced frames with an in-cone hole, min linear free 10278 KiB
+  cover zone.cpp (3DSX 38ee952a): 0 of 297 traced frames with an in-cone hole, min linear free 10809 KiB
+  The street was already covered at this spot; the holes were in the TTC playground.
