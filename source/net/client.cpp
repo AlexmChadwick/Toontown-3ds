@@ -2987,6 +2987,13 @@ District* Client::districtById(uint32_t doId) {
 
 void Client::pushEvent(EventType type, uint32_t doId) {
     if (evHead_ - evTail_ >= uint32_t(kEventQueue)) {
+        // A final receive batch can fill the queue before disconnect cleanup.
+        // Keep the global clear in order without evicting any queued event.
+        if (type == EventType::LeftZone) {
+            leftZoneBoundary_ = evHead_;
+            leftZonePending_ = true;
+            return;
+        }
         // Every dropped event is a state change some subsystem never sees; log 1, 2, 4, 8, ...
         ++droppedEvents_;
         if ((droppedEvents_ & (droppedEvents_ - 1)) == 0)
@@ -2998,6 +3005,11 @@ void Client::pushEvent(EventType type, uint32_t doId) {
 }
 
 bool Client::pollEvent(Event& out) {
+    if (leftZonePending_ && evTail_ == leftZoneBoundary_) {
+        leftZonePending_ = false;
+        out = {EventType::LeftZone, 0};
+        return true;
+    }
     if (evHead_ == evTail_) return false;
     out = events_[evTail_ % kEventQueue];
     ++evTail_;
