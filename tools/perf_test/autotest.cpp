@@ -34,7 +34,9 @@ int main() {
         assert(enabled.active() == disabled.active() && enabled.stepTime() == disabled.stepTime());
         assert(!std::strcmp(enabled.label(), disabled.label()));
         assert(!disabled.traceOrbit());
-        assert(enabled.traceOrbit() == !std::strcmp(enabled.label(), "camera orbit (L)"));
+        // Only the orbit step in this script holds L. Assert the actual
+        // applied input even on the frames when the next label is selected.
+        assert(enabled.traceOrbit() == ((ha & KEY_L) != 0));
         traces += enabled.traceOrbit();
         if (da & KEY_TOUCH) ++touches;
         if (const char* shot = enabled.pendingShot()) {

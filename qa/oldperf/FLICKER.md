@@ -173,7 +173,8 @@ The preceding Azahar numbers belong to the upstream change in 3a759f3.
 The integration reserves bytes when a read queues, reassesses cover on a
 turn and includes it in resident totals. It protects cover during ordinary
 trims. An in-view request at the hard zone limit can reclaim it as a last
-resort. The orbit trace runs only during a capture-enabled autotest.
+resort. The orbit trace runs only during a capture-enabled autotest,
+once after the last eye of each frame driven by the orbit input.
 Use `shots off` for timing.
 
 Run this check from the project root with DATA pointing to a refreshed bake.

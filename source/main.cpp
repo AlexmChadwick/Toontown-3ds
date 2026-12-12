@@ -881,11 +881,6 @@ int main() {
             char plan[200];
             place.zone().describePlan(plan, sizeof(plan));
             TT_LOG("orbit: %s", plan);
-        } else if (autotest.traceOrbit() && place.streamed()) {
-            // Every submitted frame of the turn: x marks an in-cone chunk with no mesh.
-            char plan[400];
-            place.zone().describePlan(plan, sizeof(plan));
-            TT_LOG("orbit trace: %s", plan);
         }
         // ---- tutorial ----
         // The Toontorial pass uses the same UI acknowledgements as a player.  QuestParser's
@@ -3854,6 +3849,12 @@ int main() {
                 // Donald's Dock's white / underwater fog (world/water.cpp) covers its sky too.
                 sky.draw(renderer, player.cameraEye(), water.fogActive());
                 place.draw(renderer, player.cameraEye());
+                if (autotest.traceOrbit() && e == eyes - 1 && place.streamed()) {
+                    // One trace per applied orbit input, after the last eye.
+                    char plan[240];
+                    place.zone().describePlan(plan, sizeof(plan));
+                    TT_LOG("orbit trace: %s", plan);
+                }
             }
             // ---- clerks: preview the selected body/equipped accessory components ----
             if (clerkKartPreview.active())

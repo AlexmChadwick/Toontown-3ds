@@ -510,6 +510,7 @@ const Step kTutorialScript[] = {
 
 bool Runner::begin() {
     shotsEnabled_ = true;
+    traceOrbit_ = false;
     FILE* f = fopen("sdmc:/3ds/toontown3ds/autotest_fe", "r");
     frontEnd_ = f != nullptr;
     if (!f) f = fopen("sdmc:/3ds/toontown3ds/autotest", "r");
@@ -599,6 +600,7 @@ const char* Runner::label() const { return active_ && ready_ && step_ < numSteps
 
 bool Runner::apply(float dt, circlePosition& pad, u32& held, u32& down, touchPosition& touch, int& stressToons) {
     pendingShot_ = nullptr;
+    traceOrbit_ = false;
     if (!active_ || !ready_) return true;
     if (step_ >= numSteps_) {
         active_ = false;
@@ -613,6 +615,8 @@ bool Runner::apply(float dt, circlePosition& pad, u32& held, u32& down, touchPos
         return false;
     }
     const Step& s = script_[step_];
+    // label() can advance before this input frame is drawn.
+    traceOrbit_ = shotsEnabled_ && !strcmp(s.label, "camera orbit (L)");
     stepFrames_ = stepStarted_ ? stepFrames_ + 1 : 1;
     if (!stepStarted_) {
         TT_LOG("autotest: step %d '%s'", step_, s.label);
