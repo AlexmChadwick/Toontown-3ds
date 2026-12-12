@@ -866,8 +866,10 @@ int main() {
             char plan[200];
             place.zone().describePlan(plan, sizeof(plan));
             TT_LOG("orbit: %s", plan);
-        } else if (autotest.active() && !strcmp(autotest.label(), "camera orbit (L)") && place.streamed()) {
-            // Every submitted frame of the turn: x marks an in-cone chunk with no mesh.
+        } else if (autotest.active() && place.streamed() &&
+                   (!strcmp(autotest.label(), "camera orbit (L)") || !strcmp(autotest.label(), "run + turn right") ||
+                    !strcmp(autotest.label(), "run forward") || !strcmp(autotest.label(), "walk (B)"))) {
+            // Every submitted frame of the motion steps: x marks an in-cone chunk with no mesh.
             char plan[400];
             place.zone().describePlan(plan, sizeof(plan));
             TT_LOG("orbit trace: %s", plan);
