@@ -367,7 +367,7 @@ int main(int argc, char** argv) {
             else if (!strcmp(argv[i], "--dynamic-hop")) o.dynamicHop = true;
             else if (!strcmp(argv[i], "--estate")) o.estate = true;
         }
-        if (o.estate && (strcmp(o.host, "127.0.0.1") || o.dynamicHop || o.expectReconnect)) return 2;
+        if (o.estate && (strcmp(o.host, "127.0.0.1") || o.dynamicHop || o.expectReconnect || o.expectZone)) return 2;
         int rc = runClient(o);
         printf("client test: %s\n", rc ? "FAIL" : "PASS");
         return rc;

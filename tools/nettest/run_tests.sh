@@ -26,6 +26,11 @@ step unit
 "$OUT/nettest" unit "$HERE/dc_vectors.bin" > "$OUT/unit.log" 2>&1 || fail=1
 tail -3 "$OUT/unit.log"
 "$PY" -I -B "$HERE/test_fixture.py" || fail=1
+# The short estate test exits before the walking and reconnect checks.
+for flag in --expect-zone --dynamic-hop --expect-reconnect; do
+    "$OUT/nettest" client --estate "$flag" --seconds 0
+    if [ "$?" != 2 ]; then fail=1; fi
+done
 
 start_server() {
     "$PY" -I -B "$HERE/fake_server.py" --port "$PORT" "$@" > "$OUT/server.log" 2>&1 &
