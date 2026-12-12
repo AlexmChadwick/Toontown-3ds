@@ -17,6 +17,9 @@ run() {
         "$out/$test" "$out/server.txt"
     elif [[ $test == ttc_links ]]; then
         "$out/$test" "$data"
+    elif [[ $test == zone_open ]]; then
+        # glibc rchar; before exact metadata reads 2200 read 553312, 2300 598241 bytes.
+        "$out/$test" 500000 "$data"/zones/{2000,2200,2300}.tz
     else
         "$out/$test"
     fi
@@ -35,4 +38,5 @@ for test in owner street_interest extensions; do
         source/world/{toon_dna,suit_path,level_spec}.cpp tools/nettest/log_host.cpp -lpthread
 done
 run projection source/ui/test/projection_test.cpp
+run zone_open tools/perf_test/zone_open.cpp source/world/{zone,collision}.cpp
 echo 'All host checks exited 0'
