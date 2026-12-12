@@ -2359,3 +2359,12 @@ Locked native build and Old Azahar `r5-eyes`, slider 1.00: the run label
 and head center near x=175 on the left and x=224 on the right. Forward
 28.9 to 29.9 fps, peak heap 6076 KiB, minimum free linear 12205 KiB and
 VRAM 4194 KiB. Physical slider, comfort and indicator still need hardware.
+
+### 2026-12-11, Round 5 on 6d7cc6a, DSP mapping
+
+The previous CIA had no DSP range in its ARM11 kernel descriptors.
+After the locked native rebuild `python3 -I tools/perf_test/cia_profile.py
+toontown3ds.cia` found 0xff81ff00 followed by 0xff81ff80, `dsp::DSP`,
+Legacy 64 MB, no L2 and the stock clock. Check mapping, ndspInit, music
+and SFX playback logs on a console with its own DSP firmware. No audible
+or hardware verification, fps or memory measurement from the package check.

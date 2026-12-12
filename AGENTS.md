@@ -531,6 +531,9 @@ Lessons recorded for agents:
 - ✅ M2.4 per-part vertex animation (`.tta`, `shaders/morph.v.pica`,
   `world/toon_avatar.*`).
 - ✅ M2.6 audio: DSP-ADPCM `.tsnd`, `audio/audio.*`, music streaming plus footsteps.
+  The CIA needs both `dsp::DSP` and the read/write 1ff00000..1ff7ffff
+  mapping. Verify the packaged exheader with `tools/perf_test/cia_profile.py`.
+  Audio logs mapping, ndsp initialization and first playing channels separately.
 - Open:
   - M2.5 baked minimap image (the map shows markers only).
   - Per-visgroup chunking and atlasing of zones (TTC is one 157-batch model).

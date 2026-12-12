@@ -56,6 +56,9 @@ AccessControlInfo:
   OtherUserSaveDataId2          : 0x00000
   OtherUserSaveDataId3          : 0x00000
   ExtSaveDataId                 : 0x00000
+  # ndsp reads and writes the DSP channel buffers, not just the service.
+  IORegisterMapping:
+    - 1ff00000-1ff7ffff
   SystemCallAccess:
     ControlMemory: 1
     QueryMemory: 2

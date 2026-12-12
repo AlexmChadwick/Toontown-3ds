@@ -408,6 +408,21 @@ void voiceMix(int v, float volume, float pan) {
 
 bool init() {
     if (gOk) return true;
+    // ndsp uses shared channel buffers all the way to 0x1ff7ffff.
+    // A service grant alone does not map those pages in an installed CIA.
+    for (u32 addr = 0x1ff00000; addr < 0x1ff80000;) {
+        MemInfo mem{};
+        PageInfo page{};
+        const Result query = svcQueryMemory(&mem, &page, addr);
+        const u32 end = mem.base_addr + mem.size;
+        if (R_FAILED(query) || end <= addr || (mem.perm & MEMPERM_READWRITE) != MEMPERM_READWRITE) {
+            TT_LOG("audio: DSP memory unavailable at %08lX (query %08lX perm %lu) - silent mode",
+                   (unsigned long)addr, (unsigned long)query, (unsigned long)mem.perm);
+            return false;
+        }
+        addr = end;
+    }
+    TT_LOG("audio: DSP memory mapped");
     Result rc = ndspInit();
     if (R_FAILED(rc)) {
         TT_LOG("audio: ndspInit failed 0x%08lX (missing sdmc:/3ds/dspfirm.cdc?) - silent mode",
@@ -436,7 +451,7 @@ bool init() {
     }
     for (Voice& v : gVoices) v = Voice{};
     gOk = true;
-    TT_LOG("audio: ndsp ok, music ring %u KB", unsigned(kMusicRingBytes / 1024));
+    TT_LOG("audio: ndspInit OK, music ring %u KB", unsigned(kMusicRingBytes / 1024));
     return true;
 }
 
@@ -686,6 +701,20 @@ void setMasterVolume(float v) {
 void update() {
     if (!gOk) return;
     Music& m = gMusic;
+    // Once per session, distinguish a request from DSP-confirmed playback.
+    static bool heardMusic = false, heardSfx = false;
+    if (!heardMusic && m.file && ndspChnIsPlaying(kMusicChannelL)) {
+        TT_LOG("audio: DSP music playing");
+        heardMusic = true;
+    }
+    if (!heardSfx) {
+        for (int i = 0; i < kNumSfxVoices; ++i) {
+            if (gVoices[i].sfx == kInvalidSfx || !ndspChnIsPlaying(voiceChannel(i))) continue;
+            TT_LOG("audio: DSP SFX playing, id %d", int(gVoices[i].sfx));
+            heardSfx = true;
+            break;
+        }
+    }
     if (m.ioError) {
         m.ioError = false;
         TT_LOG("audio: music read error, stream stopped");
