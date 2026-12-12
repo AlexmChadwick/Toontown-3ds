@@ -10,6 +10,7 @@
 #include "render/ui_font.h"
 #include "ui/pad_tables.h"
 #include "ui/panel_geometry.h"
+#include "ui/layer_cache.h"
 #include "ui/theme.h"
 #include "world/place.h"
 
@@ -146,10 +147,6 @@ void note(const char* fmt, const char* name) {
     gNoteUntil = osGetTime() + 2500;
 }
 
-} // namespace
-
-namespace {
-
 // What one hood row frame shows. The row is about 400 gradient strips (each pill is one strip
 // per 1.5 px row), 0.88 of the bottom screen's 1.5 ms per frame in Old 3DS Azahar, and it
 // changes only with these inputs.
@@ -195,53 +192,12 @@ void drawRow(const RowLook& r) {
     }
 }
 
-#ifdef __3DS__
-// The row drawn once into a VRAM texture and shown as one image until its look changes.
-// Rows kRowY - 2 .. kHomeY + kHomeH + 2 of the 320 px wide screen, all at z 0.5 like the
-// direct draw. Every row pixel is an opaque pill / paper or clear (alpha blending keeps the
-// destination alpha at 1 under text), so the image composites exactly over the sky or page.
-constexpr float kCacheY0 = pad::hoods::kRowY - 2;
-constexpr float kCacheY1 = pad::hoods::kHomeY + pad::hoods::kHomeH + 2;
-static_assert(kCacheY1 - kCacheY0 <= 64, "hood row cache is 64 texels tall");
-C3D_RenderTarget* gScreen = nullptr;
-C3D_Tex gRowTex;
-C3D_RenderTarget* gRowTarget = nullptr;
-Tex3DS_SubTexture gRowSub;
-C2D_Image gRowImage;
-bool gRowTried = false, gRowValid = false;
+// Rows kRowY - 2 .. kHomeY + kHomeH + 2, drawn once per look (layer_cache.h).
+LayerCache gRowCache(pad::hoods::kRowY - 2, pad::hoods::kHomeY + pad::hoods::kHomeH + 2);
 RowLook gRowLook;
-
-bool rowCacheReady() {
-    if (gRowTried) return gRowTarget != nullptr;
-    gRowTried = true;
-    if (!C3D_TexInitVRAM(&gRowTex, 512, 64, GPU_RGBA8)) return false;
-    gRowTarget = C3D_RenderTargetCreateFromTex(&gRowTex, GPU_TEXFACE_2D, 0, C3D_DEPTHTYPE(-1));
-    if (!gRowTarget) {
-        C3D_TexDelete(&gRowTex);
-        return false;
-    }
-    C3D_TexSetFilter(&gRowTex, GPU_NEAREST, GPU_NEAREST);
-    gRowSub.width = pad::kScreenW;
-    gRowSub.height = static_cast<u16>(kCacheY1 - kCacheY0);
-    gRowSub.left = 0.0f;
-    gRowSub.top = 1.0f;
-    gRowSub.right = pad::kScreenW / 512.0f;
-    gRowSub.bottom = 1.0f - (kCacheY1 - kCacheY0) / 64.0f;
-    gRowImage.tex = &gRowTex;
-    gRowImage.subtex = &gRowSub;
-    return true;
-}
-#endif
+bool gRowLookSet = false;
 
 } // namespace
-
-void setHoodRowScreen(C3D_RenderTarget* screen) {
-#ifdef __3DS__
-    gScreen = screen;
-#else
-    (void)screen;
-#endif
-}
 
 void drawHoodControls(const Context& c, float homeX) {
     initText();
@@ -273,29 +229,10 @@ void drawHoodControls(const Context& c, float homeX) {
     const char* where = quest::placeTitle(static_cast<int32_t>(c.currentZone));
     if (!where) where = indoors ? "Indoors" : "Toontown";
     snprintf(look.label, sizeof look.label, "%s", look.noting ? gNote : where);
-#ifdef __3DS__
-    if (gScreen && rowCacheReady()) {
-        if (!gRowValid || !(look == gRowLook)) {
-            C2D_SceneBegin(gRowTarget); // flushes the screen's strips first
-            C2D_TargetClear(gRowTarget, 0);
-            // Straight alpha "over": text on an opaque pill stays alpha 1 in the texture.
-            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE,
-                           GPU_ONE_MINUS_SRC_ALPHA);
-            C2D_ViewTranslate(0.0f, -kCacheY0);
-            drawRow(look);
-            C2D_Flush();
-            C2D_ViewReset();
-            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
-                           GPU_ONE_MINUS_SRC_ALPHA);
-            C2D_SceneBegin(gScreen);
-            gRowLook = look;
-            gRowValid = true;
-        }
-        C2D_DrawImageAt(gRowImage, 0.0f, kCacheY0, 0.5f);
-        return;
-    }
-#endif
-    drawRow(look);
+    const bool changed = !gRowLookSet || !(look == gRowLook);
+    gRowLook = look;
+    gRowLookSet = true;
+    gRowCache.draw(changed, [](const void* arg) { drawRow(*static_cast<const RowLook*>(arg)); }, &gRowLook);
 }
 
 void pressHoodControl(int id, State& s) {

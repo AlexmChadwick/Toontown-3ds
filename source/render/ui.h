@@ -21,6 +21,8 @@
 #include "ui/minigame_purchase_panel.h"
 #include "ui/book.h"
 #include "ui/laff_meter.h"
+#include "ui/layer_cache.h"
+#include "ui/pad_tables.h"
 #include "ui/toontown_timer.h"
 
 namespace tt::ui {
@@ -220,6 +222,18 @@ private:
     void debugLine(float x, float y, float scale, u32 color, const char* fmt, ...)
         __attribute__((format(printf, 6, 7)));
     void drawTabs(const State& s, const Context& c);
+    // What the tab bar and laff pocket show; they are redrawn into tabCache_ only when it changes.
+    struct TabLook {
+        int tabs = 0, tab = 0;
+        unsigned shown = 0;
+        bool laff = false;
+        LaffFace face;
+        bool operator==(const TabLook& o) const;
+    };
+    void drawTabBar(const TabLook& look);
+    LayerCache tabCache_{pad::kLaffPocketTop, 240.0f};
+    TabLook tabLook_;
+    bool tabLookSet_ = false;
     float chatBottom() const;
     void drawMap(const Context& c);
     void drawToon(const State& s, const Context& c);

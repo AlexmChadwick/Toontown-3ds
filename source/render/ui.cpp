@@ -11,6 +11,7 @@
 #include "ui/theme.h"
 #include "ui/tutorial_art.h"
 #include "ui/map_view.h"
+#include "ui/layer_cache.h"
 #include "quest/quest_text.h"
 #include "world/battle_fx.h"
 #include "world/place.h"
@@ -375,7 +376,7 @@ void Ui::draw(C3D_RenderTarget* target, const State& s, const Context& c) {
     // Persistent glyph cache: unchanged strings require no layout work.
     C2D_TargetClear(target, kBg);
     C2D_SceneBegin(target);
-    setHoodRowScreen(target);
+    setLayerScreen(target);
     drawnInfo_ = c.infoTitle != nullptr;
     drawnInfoButton_ = drawnInfo_ && c.infoButton != nullptr;
     const PanelOwner owner = resolveOwner(c.fishing != nullptr, contextInfo_ || drawnInfo_); // qafix
@@ -624,27 +625,54 @@ int Ui::firstShownTab(const State& s) const {
     return -1;
 }
 
+bool Ui::TabLook::operator==(const TabLook& o) const {
+    return tabs == o.tabs && tab == o.tab && shown == o.shown && laff == o.laff && face.hp == o.face.hp &&
+           face.maxHp == o.face.maxHp && face.species == o.face.species && face.rgb[0] == o.face.rgb[0] &&
+           face.rgb[1] == o.face.rgb[1] && face.rgb[2] == o.face.rgb[2];
+}
+
+// The binder, the laff pocket and the tab buttons: about 0.35 ms of citro2d strips and fans per
+// frame in Old 3DS Azahar, so they go through tabCache_ (layer_cache.h) and redraw on a change.
 void Ui::drawTabs(const State& s, const Context& c) {
-    const int tabs = numTabs(s);
+    TabLook look;
+    look.tabs = numTabs(s);
+    look.tab = s.tab;
+    for (int i = 0; i < look.tabs && i < 32; i++)
+        if (tabShown(i)) look.shown |= 1u << i;
+    look.laff = hudLaff_;
+    if (c.stats) {
+        look.face.hp = c.stats->hp;
+        look.face.maxHp = c.stats->maxHp;
+    }
+    for (int i = 0; i < 3; i++) look.face.rgb[i] = c.headRgb[i];
+    look.face.species = c.species;
+    const bool changed = !tabLookSet_ || !(look == tabLook_);
+    tabLook_ = look;
+    tabLookSet_ = true;
+    struct Arg {
+        Ui* ui;
+        const TabLook* look;
+    } arg{this, &tabLook_};
+    tabCache_.draw(changed, [](const void* p) {
+        const Arg& a = *static_cast<const Arg*>(p);
+        a.ui->drawTabBar(*a.look);
+    }, &arg);
+}
+
+void Ui::drawTabBar(const TabLook& look) {
+    const int tabs = look.tabs;
     const float tw = (kW - kPocketW) / tabs;
     C2D_DrawRectSolid(0, kTabY, 0.5f, kW, kTabH, theme::kBinderDark);
     C2D_DrawRectSolid(kPocketW, kTabY, 0.5f, kW - kPocketW, 2, theme::kPaperEdge);
     // The laff pocket: the binder rises at its left end and holds our meter.
     theme::roundRect(0, kPocketTop, kPocketW, 240 - kPocketTop + 8, 9, theme::kPaperEdge);
     theme::roundRect(0, kPocketTop + 2, kPocketW - 2, 240 - kPocketTop + 6, 8, theme::kBinderDark);
-    theme::roundRect(3, kPocketTop + 5, kPocketW - 8, 240 - kPocketTop, 6, s.tab == kTabToon ? theme::kBinder
-                                                                                           : theme::shade(theme::kBinder, 0.8f));
-    LaffFace face;
-    if (c.stats) {
-        face.hp = c.stats->hp;
-        face.maxHp = c.stats->maxHp;
-    }
-    for (int i = 0; i < 3; i++) face.rgb[i] = c.headRgb[i];
-    face.species = c.species;
-    if (hudLaff_) laff_.draw(face, kPocketW * 0.5f - 1, kPocketTop + (240 - kPocketTop) * 0.5f + 1, kPocketLaff, 0.55f);
+    theme::roundRect(3, kPocketTop + 5, kPocketW - 8, 240 - kPocketTop, 6, look.tab == kTabToon ? theme::kBinder
+                                                                                              : theme::shade(theme::kBinder, 0.8f));
+    if (look.laff) laff_.draw(look.face, kPocketW * 0.5f - 1, kPocketTop + (240 - kPocketTop) * 0.5f + 1, kPocketLaff, 0.55f);
     for (int i = 0; i < tabs; i++) {
-        if (!tabShown(i)) continue; // obscured in the Toontorial: an empty slot keeps the others in place
-        const bool on = i == s.tab;
+        if (!(look.shown & (1u << i))) continue; // obscured in the Toontorial: an empty slot keeps the others in place
+        const bool on = i == look.tab;
         const float x = kPocketW + i * tw + 2, y = on ? kTabY + 2 : kTabY + 5, h = kTabH - (on ? 4 : 7);
         const u32 face = on ? theme::kYellow : i == kTabDebug ? kPanel : theme::kBinder;
         theme::button(x, y, tw - 4, h, face, on ? theme::kYellowDark : theme::shade(face, 0.6f), false, 5.0f);
