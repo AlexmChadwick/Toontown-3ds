@@ -1,7 +1,22 @@
 #include "ui/nametag_layout.h"
+#include "ui/name_plate.h"
 #include <cassert>
 using namespace tt::ui;
 int main() {
+    constexpr auto texels = plate::pixels();
+    bool seen[texels.size()] = {};
+    for (int y = 0; y < plate::kHeight; ++y) {
+        for (int x = 0; x < plate::kWidth; ++x) {
+            const int i = plate::offset(x, y);
+            assert(!seen[i]);
+            seen[i] = true;
+            assert(texels[i] == plate::pixel(plate::kWidth - 1 - x, y));
+            if (x >= plate::kCap - 1 && x <= plate::kWidth - plate::kCap)
+                assert(texels[i] == plate::pixel(plate::kCap, y));
+        }
+    }
+    assert((texels[0] & 15) == 0 && (texels[plate::offset(16, 8)] & 15) >= 12);
+
     // Loopy Lane after the TTC tunnel. A Cog stands behind the local Toon.
     NameRect near[] = {{173, 85, 54, 16, 0}, {185, 68, 74, 16, 0}};
     NameRect cog{185, 87, 74, 16, 0};

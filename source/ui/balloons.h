@@ -81,6 +81,8 @@ private:
     void drawEye(C3D_RenderTarget* top, const Layout& layout, const C3D_FVec* eyeRow, bool right);
     void drawBadge(u8 platform, float x, float y) const;
 
+    C3D_Tex plateTex_{};
+    bool plateReady_ = false;
     C3D_Tex badgeTex_{}; // platform badges (ui/platform_badges_atlas.h), 128x16 RGBA4
     bool badgeReady_ = false;
     C2D_TextBuf buf_ = nullptr;

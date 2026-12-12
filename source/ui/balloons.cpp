@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "core/memory.h"
+#include "ui/name_plate.h"
 #include "ui/platform_badges_atlas.h"
 
 namespace tt::ui {
@@ -15,7 +16,7 @@ namespace {
 constexpr float kZ = 0.5f;
 constexpr float kNameScale = 0.45f;
 constexpr float kTextScale = 0.45f;
-constexpr float kNamePad = 3.0f, kNameRadius = 4.0f;
+constexpr float kNameInset = 5.0f, kNamePad = 3.0f, kNameRadius = 4.0f;
 constexpr float kBubblePadX = 7.0f, kBubblePadY = 5.0f, kBubbleRadius = 7.0f;
 constexpr float kTailH = 9.0f, kTailHalfW = 5.0f;
 constexpr float kScreenPad = 2.0f;
@@ -73,10 +74,26 @@ bool Balloons::init() {
         C3D_TexSetFilter(&badgeTex_, GPU_NEAREST, GPU_NEAREST); // drawn 1:1 at whole pixels
         C3D_TexSetWrap(&badgeTex_, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     }
+    {
+        mem::LinearGuard g;
+        plateReady_ = C3D_TexInit(&plateTex_, plate::kWidth, plate::kHeight, GPU_RGBA4);
+    }
+    if (plateReady_) {
+        static constexpr auto pixels = plate::pixels();
+        memcpy(plateTex_.data, pixels.data(), pixels.size() * sizeof(uint16_t));
+        C3D_TexFlush(&plateTex_);
+        C3D_TexSetFilter(&plateTex_, GPU_LINEAR, GPU_LINEAR);
+        C3D_TexSetWrap(&plateTex_, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+    }
     return buf_ && cache_;
 }
 
 void Balloons::shutdown() {
+    if (plateReady_) {
+        mem::LinearGuard g;
+        C3D_TexDelete(&plateTex_);
+        plateReady_ = false;
+    }
     if (badgeReady_) {
         mem::LinearGuard g;
         C3D_TexDelete(&badgeTex_);
@@ -116,6 +133,17 @@ void Balloons::drawBadge(u8 platform, float x, float y) const {
     sub.bottom = 0.0f;
     C2D_Image img{const_cast<C3D_Tex*>(&badgeTex_), &sub};
     C2D_DrawImageAt(img, floorf(x + 0.5f), floorf(y + 0.5f), kZ);
+}
+
+// Three quads instead of a fan at each corner. The middle slice has
+// matching neighbours on both sides, even on subpixel stereo projections.
+static void drawPlate(C3D_Tex& tex, float x, float y, float w, float h) {
+    static const Tex3DS_SubTexture slices[] = {
+        {8, 16, 0.00f, 1, 0.25f, 0}, {16, 16, 0.25f, 1, 0.75f, 0}, {8, 16, 0.75f, 1, 1.00f, 0}};
+    const float sy = h / plate::kHeight;
+    C2D_DrawImageAt({&tex, &slices[0]}, x, y, kZ, nullptr, 1, sy);
+    C2D_DrawImageAt({&tex, &slices[1]}, x + plate::kCap, y, kZ, nullptr, (w - 2 * plate::kCap) / 16, sy);
+    C2D_DrawImageAt({&tex, &slices[2]}, x + w - plate::kCap, y, kZ, nullptr, 1, sy);
 }
 
 void Balloons::flush() {
@@ -248,7 +276,7 @@ void Balloons::draw(C3D_RenderTarget* top, C3D_RenderTarget* right, const C3D_FV
         if (s.entry < 0 || s.speech) continue;
         const Entry& e = cache_[s.entry];
         const bool badge = s.badge && badgeReady_;
-        const float w = e.w + (badge ? kBadgeCell + kBadgeGap : 0.0f) + 2 * kNamePad;
+        const float w = e.w + (badge ? kBadgeCell + kBadgeGap : 0.0f) + 2 * kNameInset;
         const float h = badge && kBadgeCell + 2.0f > e.h + kNamePad ? kBadgeCell + 2.0f : e.h + kNamePad;
         const auto tagX = [&](float shift) {
             return clampf(s.sx + shift - w * 0.5f, kScreenPad, kTopW - kScreenPad - w);
@@ -309,9 +337,10 @@ void Balloons::drawEye(C3D_RenderTarget* top, const Layout& layout, const C3D_FV
             const float bw = box.w, bh = box.h;
             const float bx = right ? box.rightX : box.x;
             const float by = box.y;
-            roundRect(bx, by, bw, bh, kNameRadius, kWhiteA);
-            if (badge) drawBadge(s.badge, bx + kNamePad, by + (bh - kBadgeCell) * 0.5f);
-            C2D_DrawText(&e.text, C2D_WithColor, bx + kNamePad + badgeW, by + (bh - textH) * 0.5f + kNamePad * 0.5f,
+            if (plateReady_ && bw > 2 * plate::kCap && bh <= 20.0f) drawPlate(plateTex_, bx, by, bw, bh);
+            else roundRect(bx, by, bw, bh, kNameRadius, kWhiteA);
+            if (badge) drawBadge(s.badge, bx + kNameInset, by + (bh - kBadgeCell) * 0.5f);
+            C2D_DrawText(&e.text, C2D_WithColor, bx + kNameInset + badgeW, by + (bh - textH) * 0.5f + kNamePad * 0.5f,
                          kZ, kNameScale, kNameScale, s.nameColor);
         }
     }
