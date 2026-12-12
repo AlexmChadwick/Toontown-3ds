@@ -4470,6 +4470,7 @@ int main() {
     // ---- clerks: release preview before the loader ----
     clerkKartPreview.shutdown();
     // ---- end clerks ----
+    tt::audio::cancelPreparedSfx(); // release the optional SD open before the loader stops
     tt::world::AssetLoader::shutdown();
     suits.shutdown();
     // [interior life]

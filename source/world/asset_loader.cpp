@@ -5,6 +5,8 @@
 
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
 
 #include "core/log.h"
 
@@ -13,7 +15,7 @@ namespace tt::world {
 namespace {
 
 enum class SlotState : u8 { Free, Queued, Loading, Ready, Failed, Cancelled };
-enum class Kind : u8 { Model, Anim };
+enum class Kind : u8 { Model, Anim, Open };
 
 struct Slot {
     SlotState state = SlotState::Free;
@@ -23,6 +25,13 @@ struct Slot {
     char path[112] = {};
     render::Model model;
     render::Anim anim;
+    int fd = -1;
+
+    void discard() {
+        model.unload();
+        anim.unload();
+        if (fd >= 0) { close(fd); fd = -1; }
+    }
 };
 
 Slot gSlots[AssetLoader::kSlots];
@@ -53,19 +62,28 @@ bool step() {
     Slot* job = nullptr;
     LightLock_Lock(&gLock);
     for (Slot& s : gSlots) {
-        if (s.state == SlotState::Queued && (!job || static_cast<s32>(s.seq - job->seq) < 0)) job = &s;
+        if (s.state != SlotState::Queued) continue;
+        // Keep optional opens behind visible assets, FIFO within each class.
+        if (job && job->kind != Kind::Open && s.kind == Kind::Open) continue;
+        if (!job || (job->kind == Kind::Open && s.kind != Kind::Open) ||
+            static_cast<s32>(s.seq - job->seq) < 0) job = &s;
     }
     if (job) job->state = SlotState::Loading;
     LightLock_Unlock(&gLock);
     if (!job) return false;
 
-    const bool ok = job->kind == Kind::Model ? job->model.load(job->path) : job->anim.load(job->path);
+    bool ok;
+    if (job->kind == Kind::Open) {
+        job->fd = open(job->path, O_RDONLY);
+        ok = job->fd >= 0;
+    } else {
+        ok = job->kind == Kind::Model ? job->model.load(job->path) : job->anim.load(job->path);
+    }
 
     LightLock_Lock(&gLock);
     if (job->state == SlotState::Cancelled) { // nobody wants it any more
         LightLock_Unlock(&gLock);
-        job->model.unload(); // takes the linear guard itself
-        job->anim.unload();
+        job->discard();
         LightLock_Lock(&gLock);
         freeSlot(*job);
     } else {
@@ -124,15 +142,32 @@ void AssetLoader::shutdown() {
         if (!joined) return; // still loading into a slot: leave the slots to the process exit
     }
     for (Slot& s : gSlots) {
-        s.model.unload();
-        s.anim.unload();
-        s.state = SlotState::Free;
+        s.discard();
+        freeSlot(s); // invalidate outstanding tickets across shutdown and init
     }
     gInit = false;
 }
 
 LoadTicket AssetLoader::requestModel(const char* path) { return request(Kind::Model, path); }
 LoadTicket AssetLoader::requestAnim(const char* path) { return request(Kind::Anim, path); }
+
+LoadTicket AssetLoader::requestOpen(const char* path) {
+    if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path)) return kNoTicket;
+    return request(Kind::Open, path);
+}
+
+int AssetLoader::takeOpen(LoadTicket t) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    int fd = -1;
+    if (s && s->kind == Kind::Open && s->state == SlotState::Ready) {
+        fd = s->fd;
+        s->fd = -1;
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return fd;
+}
 
 LoadStatus AssetLoader::poll(LoadTicket t) {
     LightLock_Lock(&gLock);
@@ -181,8 +216,7 @@ void AssetLoader::cancel(LoadTicket t) {
             freeSlot(*s);
         } else if (s->state == SlotState::Ready) {
             LightLock_Unlock(&gLock);
-            s->model.unload(); // staging only: never drawn, safe to free now
-            s->anim.unload();
+            s->discard(); // never published, safe to release without the lock
             LightLock_Lock(&gLock);
             freeSlot(*s);
         }

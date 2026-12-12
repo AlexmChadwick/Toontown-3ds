@@ -2,12 +2,14 @@
 #include "audio/audio.h"
 #include "audio/prefill.h"
 #include "audio/sfx_stage.h"
+#include "world/asset_loader.h"
 
 #include "core/crash.h"
 
 #include <3ds.h>
 #include <cstdio>
 #include <cstring>
+#include <unistd.h>
 
 #include "core/log.h"
 #include "core/memory.h"
@@ -343,6 +345,7 @@ struct Voice {
 
 Sfx gSfx[kMaxSfx];
 SfxStage gStage;
+world::LoadTicket gStageOpen = world::kNoTicket;
 Voice gVoices[kNumSfxVoices];
 uint32_t gVoiceSeq = 0;
 
@@ -521,10 +524,18 @@ void setMusicVolume(float v) {
 }
 
 void prepareSfx(const char* path) {
-    if (gOk) gStage.queue(path);
+    if (!gOk || gStage.path[0]) return;
+    gStage.queue(path);
+    // The SD open alone can take 20 ms. Keep the existing incremental
+    // main-thread path when there is no worker or no spare loader slot.
+    if (gStage.path[0]) gStageOpen = world::AssetLoader::requestOpen(gStage.path);
 }
 
 void cancelPreparedSfx() {
+    if (gStageOpen) {
+        world::AssetLoader::cancel(gStageOpen);
+        gStageOpen = world::kNoTicket;
+    }
     if (auto* data = gStage.release()) {
         mem::LinearGuard guard;
         linearFree(data);
@@ -534,6 +545,15 @@ void cancelPreparedSfx() {
 
 static void advancePreparedSfx() {
     if (!gStage.path[0] || gStage.ready()) return;
+    if (gStageOpen) {
+        if (world::AssetLoader::poll(gStageOpen) == world::LoadStatus::Pending) return;
+        const int fd = world::AssetLoader::takeOpen(gStageOpen);
+        if (fd < 0) { cancelPreparedSfx(); return; }
+        gStageOpen = world::kNoTicket;
+        gStage.file = fdopen(fd, "rb");
+        if (!gStage.file) { close(fd); cancelPreparedSfx(); return; }
+        setvbuf(gStage.file, nullptr, _IONBF, 0);
+    }
     const bool ok = gStage.advance([](const TsndHeader& h) -> uint8_t* {
         constexpr size_t budget = 2 * 1024 * 1024;
         if (!validHeader(gStage.path, h) || h.channels != 1 || h.numBlocks != 1 ||
@@ -568,6 +588,10 @@ SfxId loadSfx(const char* path) {
             id = i;
             break;
         }
+    // A cue can arrive after the loader publishes its descriptor but before
+    // the next update. Reuse it immediately instead of opening the file twice.
+    if (id != kInvalidSfx && gStageOpen && !strcmp(gStage.path, path))
+        advancePreparedSfx();
     if (gStage.path[0] && !strcmp(gStage.path, path)) {
         if (id != kInvalidSfx && gStage.data && !gStage.ready()) {
             // A slow card or skipped frames used up the lead-in. Finish only

@@ -24,6 +24,8 @@ clang++ -Itools/perf_test/stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test
 "$OUT/text_cache"
 clang++ -Itools/perf_test/stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/asset_batch.cpp tools/nettest/log_host.cpp -o "$OUT/asset_batch"
 "$OUT/asset_batch"
+clang++ -Itools/perf_test/loader_stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/asset_open.cpp -o "$OUT/asset_open"
+"$OUT/asset_open"
 .venv/bin/python -I -B tools/factory_test/run_test.py > "$OUT/factory.log" 2>&1
 clang++ "${FLAGS[@]}" tools/perf_test/facility.cpp source/world/level_spec.cpp -o "$OUT/facility"
 "$OUT/facility"
