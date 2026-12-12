@@ -9,7 +9,7 @@ namespace tt::log {
 void init();
 void shutdown();
 void flush(); // force buffered lines to the SD card
-// On (the default, for boot): flush after every line. Off: at most once a second.
+// Off batches model logs between boot milestones and during play.
 void setFlushEveryLine(bool on);
 void write(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 

@@ -281,6 +281,9 @@ int main() {
     tt::render::loadUiFont(); // before any panel parses text
     tt::boot::begin();
     tt::boot::stage("Starting up", 0.05f);
+    // stage() and fatal paths flush explicitly. Batch the asset read logs
+    // between milestones instead of forcing an SD write for each model.
+    tt::log::setFlushEveryLine(false);
     if (R_FAILED(romfsRc)) {
         tt::boot::showFatal("The game files are missing.", "The built-in RomFS could not be opened.\nPlease reinstall toontown.cia with FBI.");
         return 1;
@@ -711,7 +714,6 @@ int main() {
     tt::boot::stage("Here we go!", 1.0f);
     tt::boot::end();
     renderer.linkOutputs(bottom);
-    tt::log::setFlushEveryLine(false); // SD writes can stall for milliseconds: batch them in play
     while (aptMainLoop()) {
         if (tt::crash::panicking()) { // another thread's report is on screen: stop drawing over it
             svcSleepThread(100 * 1000 * 1000);
