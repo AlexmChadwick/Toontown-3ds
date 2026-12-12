@@ -284,7 +284,7 @@ void Balloons::draw(C3D_RenderTarget* top, C3D_RenderTarget* right, const C3D_FV
         NameRect box{tagX(stereo ? stereoShift(eyeRows[0], s.depth) : 0.0f),
                      clampf(s.sy - h, kScreenPad, kTopH - kScreenPad - h), w, h,
                      stereo ? tagX(stereoShift(eyeRows[1], s.depth)) : 0.0f};
-        box.y = nameTop(box, layout.tags, layout.tagCount, stereo);
+        placeName(box, layout.tags, layout.tagCount, stereo, kTopW, kScreenPad);
         layout.tags[layout.tagCount++] = box;
     }
 
