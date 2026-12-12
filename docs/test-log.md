@@ -2456,3 +2456,12 @@ fixture sent 27/42 and only generated a walker on interest in 2225 and
 351 to 358 path and loaded suitC_low and head_f. Reviewed three pairs:
 27/42 in the pocket and a Cog up the street. Its label overlaps the
 player name. No stock planner, human account, contact or battle tested.
+
+`966e9cd` plus paired window reads, Old Azahar `r6-stride`, Null sink,
+`AUTOTEST_ONLY=idle,stride:`. 3DSX d866f9f2, five windows including
+quarter-second dumps, 17.8 to 29.9 fps, peak heap 8087 KiB, minimum free
+linear / VRAM 11808 / 4194 KiB. Reviewed all 13 pairs. Alternating feet
+in walk and run, feet apart at stop. The first run frame still looks
+neutral during the clip change. Not evidence of hardware cadence.
+`tools/anim_test/run.py` ASan/UBSan exit 0, including adjacent, wrapped
+and clamped vertices and attachments, peak simulated linear 4000128 bytes.

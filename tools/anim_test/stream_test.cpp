@@ -98,6 +98,26 @@ int main() {
     // Corrupt/truncated windows never escape a read or invalidate the neutral buffers.
     tt::render::Anim bad;assert(bad.reserveWindow(3));
     FILE* f=std::fopen("bad.tta","rb");assert(f && !bad.readWindow(f,0,false,3));std::fclose(f);bad.unload();
+    // The fixture stores the source key in vertex x and in the attachment translation.
+    tt::render::Anim pair;
+    assert(pair.reserveWindow(3));
+    f=std::fopen(walk,"rb");
+    uint16_t count=0;
+    assert(f && !std::fseek(f,12,SEEK_SET) && std::fread(&count,2,1,f)==1 && count>2);
+    auto keys=[&](float t, bool loop, int a, int b) {
+        assert(pair.readWindow(f,t,loop,3));
+        for (int i=0;i<2;i++) {
+            const int expected=i ? b : a;
+            assert(static_cast<const int16_t*>(pair.frame(i))[0]==expected);
+            pair.attach(i,i,0,&attach);
+            assert(attach.r[0].w==expected);
+        }
+    };
+    keys(.1f,true,1,2);
+    keys(-.01f,true,count-1,0);
+    keys(100,false,count-1,count-1);
+    std::fclose(f);
+    pair.unload();
     cache.forget(&owner);
     // Hold different, expensive heads referenced until the hard cap refuses admission.
     ToonLook held[32];int denied=0;

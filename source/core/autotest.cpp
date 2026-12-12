@@ -425,6 +425,10 @@ const Step kScript[] = {
     {25.0f, 0, 0, 0, 0, -1, -1, 0, "pose: 23", "pose_23"},
     {25.0f, 0, 0, 0, 0, -1, -1, 0, "pose: 24", "pose_24"},
     // ---- end poses ----
+    // Short straight strides near spawn, before any wall or jump changes the gait.
+    {1.3f, 0, 150, KEY_B, 0, -1, -1, 0, "stride: walk", "stride_walk**"},
+    {1.1f, 0, 150, 0, 0, -1, -1, 0, "stride: run", "stride_run**"},
+    {0.7f, 0, 0, 0, 0, -1, -1, 0, "stride: stop", "stride_stop"},
     // Opt in with "only travel:". Each approach starts outside the trigger.
     // Leave the controls alone through the movie and for several seconds after landing.
     {0.5f, 0, 0, 0, KEY_Y, -1, -1, 0, "travel: map"},
@@ -572,7 +576,7 @@ bool Runner::selected(const char* label) const {
 bool Runner::skipped(const char* label) const {
     if (!strncmp(label, "pose: ", 6) && atoi(label + 6) > numPoses_) return true;
     return only_[0] ? !selected(label) : !strncmp(label, "returning:", 10) || !strncmp(label, "speedway: race ", 15) ||
-                                     !strncmp(label, "travel: ", 8) ||
+                                     !strncmp(label, "travel: ", 8) || !strncmp(label, "stride: ", 8) ||
                                      !strncmp(label, "treasure: ", 10) ||
                                      !strncmp(label, "go zone ", 8) || // urban race / treasure / hood checks: opt-in
                                      !strncmp(label, "fish: catch ", 12) || !strcmp(label, "club: golf solve") ||
