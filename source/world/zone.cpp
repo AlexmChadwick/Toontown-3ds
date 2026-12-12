@@ -676,41 +676,25 @@ static void recountFrame(Zone::Impl& z) {
     Vec3 fwd{}, right{}, up{};
     cameraBasis(z.camEye, z.camTarget, fwd, right, up);
     const float dist = tt::render::activeQuality().drawDistance;
-    uint32_t nearDraws = 0, nearTris = 0, farDraws = 0, farTris = 0;
+    uint32_t nearDraws = 0, nearTris = 0;
     bool seen[Zone::kMaxChunks] = {};
-    auto viewedChunk=[&](uint32_t i) -> bool {
-        if (i >= z.h.chunks || !z.resident[i] || z.parked[i]) return false;
-        const Chunk mesh = modelInfo(z.chunks[i], z.lod[i]);
-        if (!mesh.size || distance2(z.camEye, z.chunks[i]) > dist * dist) return false;
-        const bool viewed = static_cast<int>(i) == z.cell ||
-                            inView(z.chunks[i], z.camEye, fwd, right, up, dist, z.halfFovV);
-        if (!viewed) return false;
-        if (z.h.version >= 2 && static_cast<int>(i) != z.cell && !z.inCone[i] && z.lod[i] != 1)
-            return false;
-        return true;
+    auto viewedChunk=[&](uint32_t i) {
+        if (!z.resident[i] || z.parked[i]) return false;
+        const Chunk& c = z.chunks[i];
+        if (!(z.lod[i] ? c.lowSize : c.size)) return false;
+        if (static_cast<int>(i) == z.cell) return distance2(z.camEye, c) <= dist * dist;
+        if (z.h.version >= 2 && !z.inCone[i] && z.lod[i] != 1) return false;
+        return inView(c, z.camEye, fwd, right, up, dist, z.halfFovV);
     };
-    auto admitMesh=[&](uint32_t i) {
-        if (seen[i] || !viewedChunk(i)) return;
+    // The plan names a subset of the same indices the fallback scan visits.
+    // Mark rejected near chunks too. Far ids come from a single ascending scan.
+    auto admitNear=[&](uint32_t i) {
+        if (z.lod[i] != 0 || seen[i]) return;
         seen[i] = true;
-        const Chunk mesh = modelInfo(z.chunks[i], z.lod[i]);
-        if (z.lod[i] == 0) {
-            uint32_t dr = nearDraws, tr = nearTris;
-            if (admitFrame(dr, tr, mesh.draws, mesh.tris)) { nearDraws = dr; nearTris = tr; }
-        } else {
-            uint32_t dr = nearDraws + farDraws, tr = nearTris + farTris;
-            if (admitFrame(dr, tr, mesh.draws, mesh.tris)) { farDraws += mesh.draws; farTris += mesh.tris; }
-        }
+        if (viewedChunk(i)) admitFrame(nearDraws, nearTris, z.chunks[i].draws, z.chunks[i].tris);
     };
-    for (uint32_t j = 0; j < z.numOrder; ++j) {
-        const uint16_t id = z.order[j];
-        if (!viewedChunk(id) || z.lod[id] != 0) continue;
-        admitMesh(id);
-    }
-    for (uint32_t i = 0; i < z.h.chunks; ++i) {
-        if (!viewedChunk(i) || z.lod[i] != 0) continue;
-        admitMesh(i);
-    }
-    memset(seen, 0, sizeof(seen));
+    for (uint32_t j = 0; j < z.numOrder; ++j) admitNear(z.order[j]);
+    for (uint32_t i = 0; i < z.h.chunks; ++i) admitNear(i);
     // Largest on screen first: when the caps bite, the small distant fars drop,
     // not the big one beside the camera (Silly Street showed sky through it).
     auto farPriority=[&](uint16_t a, uint16_t b) {
@@ -722,7 +706,7 @@ static void recountFrame(Zone::Impl& z) {
     uint16_t farIds[Zone::kMaxChunks];
     uint32_t nfar = 0;
     for (uint32_t i = 0; i < z.h.chunks; ++i)
-        if (viewedChunk(i) && z.lod[i] == 1) farIds[nfar++] = static_cast<uint16_t>(i);
+        if (z.lod[i] == 1 && viewedChunk(i)) farIds[nfar++] = static_cast<uint16_t>(i);
     for (uint32_t a = 1; a < nfar; ++a) {
         const uint16_t id = farIds[a];
         uint32_t at = a;
@@ -732,9 +716,12 @@ static void recountFrame(Zone::Impl& z) {
         }
         farIds[at] = id;
     }
-    for (uint32_t j = 0; j < nfar; ++j) admitMesh(farIds[j]);
-    z.draws = nearDraws + farDraws;
-    z.tris = nearTris + farTris;
+    z.draws = nearDraws;
+    z.tris = nearTris;
+    for (uint32_t j = 0; j < nfar; ++j) {
+        const Chunk& c = z.chunks[farIds[j]];
+        admitFrame(z.draws, z.tris, c.lowDraws, c.lowTris);
+    }
 }
 
 #ifdef __3DS__
@@ -1809,17 +1796,14 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
     bool seen[kMaxChunks]={};
     uint32_t usedDraws=0, usedTris=0;
     auto viewedDraw=[&](uint32_t i) -> bool {
-        if (i>=z.h.chunks || !z.resident[i] || z.parked[i]) return false;
-        const Chunk mesh=modelInfo(z.chunks[i], z.lod[i]);
-        if (!mesh.size || distance2(eye, z.chunks[i])>distance*distance) return false;
-        const bool viewed=static_cast<int>(i)==z.cell || inView(z.chunks[i], eye, fwd, right, up, distance, z.halfFovV);
-        if (!viewed) return false;
-        if (cap && z.h.version>=2 && static_cast<int>(i)!=z.cell && !z.inCone[i] && z.lod[i]!=1) return false;
-        // Only the cell's visible set draws (Street.doEnterZone shows just the vis list).
-        // A warm-ring or previous-cell far mesh that happens to be in view stays hidden:
-        // Old 3DS showed a house floating over Silly Street's fence that New had evicted.
-        if (static_cast<int>(i)!=z.cell && !z.desired[i]) return false;
-        return true;
+        if (!z.resident[i] || z.parked[i]) return false;
+        const Chunk& c=z.chunks[i];
+        if (!(z.lod[i] ? c.lowSize : c.size)) return false;
+        if (static_cast<int>(i)==z.cell) return distance2(eye,c)<=distance*distance;
+        // Never draw warm or previous-cell meshes outside the cell's visible set.
+        if (!z.desired[i]) return false;
+        if (cap && z.h.version>=2 && !z.inCone[i] && z.lod[i]!=1) return false;
+        return inView(c, eye, fwd, right, up, distance, z.halfFovV);
     };
     // Opaque and alpha-test batches of every admitted chunk first, blended ones
     // after (setBlendPass). A sign split across two chunks lost its letters: they
@@ -1827,8 +1811,12 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
     uint16_t drawn[kMaxChunks];
     uint32_t ndrawn=0;
     auto submitId=[&](uint32_t i) {
-        if (seen[i] || !viewedDraw(i)) return;
-        seen[i]=true;
+        // Far meshes were already tested when collecting the sorted list.
+        if (z.lod[i]==0) {
+            if (seen[i]) return;
+            seen[i]=true;
+            if (!viewedDraw(i)) return;
+        }
         const Chunk mesh=modelInfo(z.chunks[i], z.lod[i]);
         if (!admitFrame(usedDraws, usedTris, mesh.draws, mesh.tris)) return;
         z.drawnLast[i]=true;
@@ -1843,11 +1831,10 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
         if (z.lod[id]==0) submitId(id);
     }
     for (uint32_t i=0;i<z.h.chunks;++i) if (z.lod[i]==0) submitId(i);
-    memset(seen, 0, sizeof(seen));
     uint16_t farIds[Zone::kMaxChunks];
     uint32_t nfar=0;
     for (uint32_t i=0;i<z.h.chunks;++i)
-        if (viewedDraw(i) && z.lod[i]==1) farIds[nfar++]=static_cast<uint16_t>(i);
+        if (z.lod[i]==1 && viewedDraw(i)) farIds[nfar++]=static_cast<uint16_t>(i);
     auto farPri=[&](uint16_t a, uint16_t b) {
         const bool standA=z.choice[a]==0, standB=z.choice[b]==0;
         if (standA!=standB) return standA;
