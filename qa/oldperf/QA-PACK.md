@@ -1,4 +1,4 @@
-915b12b4cde09f3f6a1bcda87692375fd0d76078
+7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -33,12 +33,18 @@ The console GPU still draws both eyes.
 Six passes of the offline travel route end every step with the same heap,
 linear and VRAM free memory from the second pass on: no drift across 36
 zone changes in Old Azahar ([soak](r6-soak.txt)).
+Held gag props no longer read their joint track from SD while drawing:
+each Sound movie start had two frames of 56 and 50 ms (a failed open
+retried every movie plus the first read), and six battles in a row now
+log none. The main thread makes under one heap allocation per frame on
+average in TTC and four-Cog rounds ([JNT and allocations](r8-jnt-alloc.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `915b12b4cde09f3f6a1bcda87692375fd0d76078`
-- `toontown3ds.3dsx` SHA-256: `c02d6c41888c1bbffd52a2ac33aeb051430fde6405547d3e781d644a9f4a3ebc`
-- `toontown3ds.cia` SHA-256: `9b75d3a791b98216d8a014ad05bc58969362be0d416c31d379c7ea91561c5497`
-- Previous product: `065dcfa5abbef31cba83b738de6767f16321128e` (3DSX `443d17ed`, CIA `7ab1841c`)
+- Product: `7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c`
+- `toontown3ds.3dsx` SHA-256: `792d36f6514f67ba1b5e12abe0455ac45ea610adf8aa0e29cb81b82ab71e4daa`
+- `toontown3ds.cia` SHA-256: `10f30a30255451844396ff724ebd9bc90eb8e697b8f7edcc03d36349fbb10e22`
+- Previous product: `915b12b4cde09f3f6a1bcda87692375fd0d76078` (3DSX `c02d6c41`, CIA `9b75d3a7`)
+- Earlier product: `065dcfa5abbef31cba83b738de6767f16321128e` (3DSX `443d17ed`, CIA `7ab1841c`)
 - Earlier product: `ff1c0c8dd70e29e5436e6bdd5e507f1f52a725f9` (3DSX `6b8dc01c`, CIA `52f24822`)
 - Earlier product: `12beef31c0338b6affe6d3f217131ec1b4ab980b` (3DSX `2697e296`, CIA `33fa29bb`)
 - Earlier product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f` (3DSX `4072e8c3`, CIA `94495ac3`)

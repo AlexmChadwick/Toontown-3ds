@@ -340,3 +340,18 @@ same counts and the same 1377.9 ms slowest card frame each pass. Battle
 frames break down as zone about 126 draws, four Cogs 33, props 17, Toon 14,
 shadows 5. See [r6-soak.txt](r6-soak.txt). A longer console session is still
 owed: Azahar does not model fragmentation from the real system allocator.
+
+Held-prop joint tracks and heap allocations (round 8, product `7ddf92a`,
+3DSX `792d36f6`, CIA `10f30a30`): `BattleFx::getJnt` opened `.jnt` files
+on the draw path, so every Sound movie start cost a failed open of a
+missing neutral track (retried each movie) and the first read of the
+attack clip track: frames of 56.28 and 50.18 ms (largest section dact).
+Tracks now load on the shared asset loader thread, misses are remembered
+and `onAttack` prefetches the clip track. Six battles in a row (12
+movies) log no Sound-start hitch; the only hitch line is the fixture's
+login-time street graph read. Autotest stats lines now count heap
+allocations per second: TTC main thread 24.9 per second (max 108), four-Cog
+rounds 19.8 (max 90), so under one per frame on average. Other threads
+make about 90 per second online, from libctru's `poll()` copying its
+pollfd array in the net thread's zero-timeout poll loop; not changed.
+See [r8-jnt-alloc.txt](r8-jnt-alloc.txt).

@@ -2709,3 +2709,14 @@ heap (about 2.0 to 3.3 MB), linear free (10.7 to 18.7 MB) and VRAM free
 each pass (slowest 1377.9 ms card frame). Four-Cog mono rounds: zone about
 126 draws, Cogs 33, props 17, Toon 14, shadows 5 (197 total). Hardware
 session length and fps still owed.
+
+`r7-jnt` / `r8-alloc`, Old 3DS Azahar, 2026-12-12, `ffa757c` (held-prop
+joint tracks on the asset loader) and `7ddf92a` (allocation counter),
+3DSX `792d36f6`. Six four-Cog battles in a row: 12 movies, 6 rewards, one
+connection, 0 Sound-start hitches (two per battle at 56 / 50 ms before),
+0 panics. TTC motion 29.80 fps, CPU 3.47 ms, heap allocations main 24.9
+per second; four-Cog rounds 29.92 fps, CPU 4.88 ms, main 19.8 per second,
+other threads about 90 per second (net poll). Six-battle soak samples:
+heap 3700 to 5309 KiB, linear free 8320 to 12390 KiB. One unexplained heartbeat stop
+mid-battle in 4 single-battle runs on this build, not reproduced since.
+Hardware fps still owed.

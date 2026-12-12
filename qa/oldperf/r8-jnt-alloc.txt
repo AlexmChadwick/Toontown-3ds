@@ -1,0 +1,67 @@
+7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c
+Round 8 evidence: held-prop joint tracks off the draw path (ffa757c) and heap allocation counts (7ddf92a).
+Old Azahar (Xvfb, software GL, 100% CPU clock), loopback four_cogs.py fixture, not a stock server.
+Product 7ddf92a: 3DSX 792d36f6514f67ba1b5e12abe0455ac45ea610adf8aa0e29cb81b82ab71e4daa
+                 CIA  10f30a30255451844396ff724ebd9bc90eb8e697b8f7edcc03d36349fbb10e22 (cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, VRAM RO)
+
+1. JNT before (r7-hp, 4e3a425, one battle): every Sound movie start logged two frames
+   (dact is BattleFx draw, where getJnt opened the .jnt file on SD; r7-hang on the
+   r6-clean build shows the same pair in all six battles):
+[4006073543646] prof: [battle: sound] hitch total 56.28 busy 27.81 ms largest dact 23.49
+[4006073543697] prof: [battle: sound] hitch total 50.18 busy 44.85 ms largest dact 39.82
+   After (r7-jnt soak, ffa757c content, six battles, 12 movies, 6 rewards, one connection):
+   Sound-start hitch lines 0. The only hitch line is the login-time street graph read (net),
+   which the fixture triggers by placing a street 2100 suit planner in zone 2000:
+[4006074294362] prof: [battle: sound] hitch total 50.15 busy 42.25 ms largest net 39.49
+[4006074328491] battle_fx: no joint track sdmc:/3ds/toontown3ds/data/toon/torso_md_500_neutral.jnt
+   neutral.jnt does not exist for this torso; it is logged once and then remembered as missing.
+   The soak ran out of emulator time at autotest pass 6 of 7, so it has no 'finished' marker.
+   Two more single-battle runs on the same build (hang2-r7 runs 1 and 2) completed both movies
+   and rewardDone. One earlier single-battle run on this build and the first r7 soak on 4e3a425
+   stopped sending heartbeats mid-battle; not reproduced since (1 of 4 single runs).
+
+2. Allocation counts (r8-alloc build = 7ddf92a), per-second deltas from the stats heap line,
+   "allocs main+other":
+   TTC offline motion steps:
+     idle: 58+83
+     idle: 108+126
+     run forward: 21+41
+     run forward: 5+0
+     run forward: 3+14
+     run + turn right: 23+0
+     run + turn right: 0+0
+     running jump: 35+67
+     walk (B): 24+62
+     walk (B): 9+0
+     camera orbit (L): 13+29
+     camera orbit (L): 0+0
+   four-Cog movie fixture (first 20 samples):
+     battle: sound: 87+497
+     battle: sound: 90+222
+     battle: sound: 6+139
+     battle: sound: 69+146
+     battle: sound: 6+90
+     battle: sound: 0+98
+     battle: sound: 36+136
+     battle: sound: 0+90
+     battle: sound: 0+95
+     battle: sound: 0+109
+     battle: sound: 81+198
+     battle: sound: 0+90
+     battle: sound: 55+154
+     battle: sound: 0+90
+     battle: sound: 0+90
+     battle: sound: 14+128
+     battle: sound: 56+146
+     battle: sound: 0+100
+     battle: sound: 44+154
+     battle: sound: 0+100
+   Means: TTC main 24.9/s (max 108), other 35.2/s; four-Cog main 19.8/s (max 90), other 124.4/s.
+   Main thread is under 1 allocation per frame on average and at most about 3.6 per frame in a
+   second with a step change, screenshot or zone stream. The steady 90/s on other threads
+   online is the net thread: tcpWait polls with a zero timeout and libctru's poll() allocates
+   its pollfd copy each call. At a few microseconds per newlib malloc this is well under
+   0.1 ms per frame; no change made. Console cost unmeasured.
+   Frame rate with the counter: TTC 29.80 fps mean, CPU 3.47 ms (12 samples, two screenshot
+   hitch lines); four-Cog 29.92 fps, CPU 4.88 ms (54 samples) vs 29.92 / 5.01 on r7-jnt.
+   Emulator panics 0 in both runs.
