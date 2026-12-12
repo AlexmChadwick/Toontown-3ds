@@ -44,8 +44,20 @@ restore_test_sd() {
     AZ_SAVE=
 }
 
+verify_azahar_mute() {
+    # Never start with an unrecognized profile, a duplicate volume or the default volume.
+    awk '
+        { sub(/\r$/, "") }
+        /^\[/ { audio = ($0 == "[Audio]") }
+        audio && /^volume=/ { n++; muted = ($0 == "volume=0") }
+        audio && /^volume\\default=/ { d++; custom = ($0 == "volume\\default=false") }
+        END { exit !(n == 1 && d == 1 && muted && custom) }
+    ' "$CFG" || { echo "Cannot verify muted Azahar audio. Skipping launch." >&2; return 1; }
+}
+
 start_azahar() {
     local attempts=0
+    verify_azahar_mute || return 1
     AZ_TITLE="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
     open -g -j -n /Applications/Azahar.app --args "$AZ_TITLE" || return 1
     while [ "$attempts" -lt 100 ]; do

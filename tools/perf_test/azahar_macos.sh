@@ -5,6 +5,15 @@ set -euo pipefail
 LOCK=$(mktemp -d)
 trap 'rm -rf "$LOCK"' EXIT
 SD="$LOCK/shared SD"
+CFG="$LOCK/profile.ini"
+printf '%s\n' '[Audio]' 'volume=0' 'volume\default=false' > "$CFG"
+verify_azahar_mute
+printf '%s\n' 'volume=1' >> "$CFG"
+if verify_azahar_mute 2>/dev/null; then exit 1; fi
+for settings in 'volume=0.6' 'volume=0' 'volume=0\nvolume\\default=true'; do
+    printf '[Audio]\n%b\n' "$settings" > "$CFG"
+    if verify_azahar_mute 2>/dev/null; then exit 1; fi
+done
 mkdir "$SD"
 unset TT_PORT TT_TOKEN TT_HOST TT_OFFLINE
 printf 'prior' > "$SD/log.txt"
