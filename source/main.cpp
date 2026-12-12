@@ -276,7 +276,7 @@ int main() {
     if (!C3D_Init(2 * C3D_DEFAULT_CMDBUF_SIZE)) { // 512 KB; stress tests overflowed 256 KB at ~700 draws
         tt::crash::panic("Graphics could not start (C3D_Init)", "Not enough graphics memory.", nullptr);
     }
-    C3D_FrameRate(30.0f); // AGENTS.md: locked 30 fps on Old 3DS
+    C3D_FrameRate(60.0f); // The GPU wrapper spaces frame starts by at least two vblanks.
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     C2D_Prepare();
     tt::render::loadUiFont(); // before any panel parses text
@@ -798,7 +798,7 @@ int main() {
             }
             if (in.down & (KEY_A | KEY_TOUCH)) tt::audio::playSfx(sfxClick);
             tt::prof::lap(tt::prof::kFrontUpdate);
-            C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+            if (!::tt::gpu::frameBegin()) continue;
             tt::prof::lap(tt::prof::kWait);
             renderer.resetStats();
             toonCache.pump(); // previous GPU frame is complete: publish streamed poses
@@ -823,7 +823,7 @@ int main() {
             tt::prof::lap(tt::prof::kBottomUi);
             lastStats = renderer.stats();
             lastCmdBufUsage = C3D_GetCmdBufUsage();
-            C3D_FrameEnd(0);
+            ::tt::gpu::frameEnd();
             tt::prof::lap(tt::prof::kFrameEnd);
             tt::audio::update();
             tt::prof::lap(tt::prof::kAudio);
@@ -3712,7 +3712,7 @@ int main() {
         stereoActive = uiState.stereo && slider > 0.0f;
 
         tt::prof::lap(tt::prof::kActors); // stereo toggle
-        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+        if (!::tt::gpu::frameBegin()) continue;
         tt::prof::lap(tt::prof::kWait);
         place.zone().frameFence();
         if (releaseZoneCard) { // the card's last frame is complete
@@ -4456,7 +4456,7 @@ int main() {
             }
         }
 
-        C3D_FrameEnd(0);
+        ::tt::gpu::frameEnd();
         tt::prof::lap(tt::prof::kFrameEnd);
         tt::audio::update();
         tt::prof::lap(tt::prof::kAudio);
@@ -4513,7 +4513,9 @@ int main() {
     TT_LOG("exit: done");
     aptUnhook(&gAptCookie);
     tt::log::shutdown();
-    romfsExit();
+    // A worker left behind on HOME Close can still be reading the mount.
+    // In that case the process owns it until teardown.
+    if (tt::gpu::allWorkersJoined()) romfsExit();
     gfxExit();
     return 0;
 }

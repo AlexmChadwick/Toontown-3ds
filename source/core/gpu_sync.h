@@ -21,11 +21,15 @@ inline bool vblankLive() { return true; }
 inline void setVblankLive(bool) {}
 #endif
 
-// C3D_FrameSync() that returns at once while VBlank is not delivered (suspended / closing).
-// Skipping the fence at exit is safe: nothing is drawn any more and the process is ending.
-// On the 3DS the time spent and the caller go to the profiler, so a hitch
-// line names the sync that cost the frame.
 #ifdef __3DS__
+// Main thread only. Pair each successful begin with one end, including both
+// stereo eyes in the same frame. No draws or asset publication on a failed begin.
+[[nodiscard]] bool frameBegin();
+void frameEnd();
+
+// Fence the last submitted frame before unloading assets it might read.
+// Repeated calls share that fence. Assets already referenced in a frame
+// being assembled must still be retired after its submission.
 void frameSync();
 #else
 inline void frameSync() {
@@ -38,6 +42,7 @@ inline void frameSync() {
 // it gives up after timeoutNs, logs, and leaves the thread (not freed: freeing a running
 // thread's stack would crash it); the process exit reclaims it. Returns true if joined.
 #ifdef __3DS__
+bool allWorkersJoined();
 bool joinBounded(Thread t, const char* name, u64 timeoutNs = 500ULL * 1000 * 1000);
 #else
 inline bool joinBounded(Thread t, const char*, u64 = 500ULL * 1000 * 1000) {

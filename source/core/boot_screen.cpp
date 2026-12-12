@@ -83,7 +83,7 @@ void linkScreens() {
 void drawFrame() {
     if (!gTop || !gBottom) return;
     C2D_TextBufClear(gBuf);
-    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    if (!::tt::gpu::frameBegin()) return;
     linkScreens();
     if (gShot == 1) {
         tt::shot::dumpTarget(gTop, "sdmc:/3ds/toontown3ds/shot_boot_top.bin");
@@ -112,7 +112,7 @@ void drawFrame() {
     const mem::HeapReport r = mem::heapReport();
     snprintf(mem, sizeof(mem), "mem %u/%u MB", static_cast<unsigned>(r.heap >> 20), static_cast<unsigned>(r.linear >> 20));
     text(mem, 160, 216, 0.4f, kWhite, false);
-    C3D_FrameEnd(0);
+    ::tt::gpu::frameEnd();
 }
 
 } // namespace
@@ -160,7 +160,7 @@ void showFatal(const char* title, const char* detail) {
         hidScanInput();
         if (hidKeysDown() & KEY_START) break;
         C2D_TextBufClear(gBuf);
-        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+        if (!::tt::gpu::frameBegin()) continue;
         linkScreens();
         C2D_TargetClear(gTop, kSkyTop);
         C2D_SceneBegin(gTop);
@@ -179,7 +179,7 @@ void showFatal(const char* title, const char* detail) {
             text(line, 160, y, 0.5f, kWhite, true, 304);
         }
         C2D_DrawRectSolid(0, 236, 0, 320, 4, kRed);
-        C3D_FrameEnd(0);
+        ::tt::gpu::frameEnd();
     }
 }
 

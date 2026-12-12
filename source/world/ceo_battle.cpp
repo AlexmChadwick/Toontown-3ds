@@ -1110,7 +1110,7 @@ bool CeoBattle::frame(BossFrame& frame) {
     }
 
     prof::lap(prof::kBossUpdate);
-    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    if (!::tt::gpu::frameBegin()) return true;
     prof::lap(prof::kWait);
     frame.cache.pump();
     frame.suits.pumpAssets();
@@ -1133,7 +1133,7 @@ bool CeoBattle::frame(BossFrame& frame) {
 
     frame.commandUsage = C3D_GetCmdBufUsage();
     prof::lap(prof::kBottomUi);
-    C3D_FrameEnd(0);
+    ::tt::gpu::frameEnd();
     prof::lap(prof::kFrameEnd);
     audio::update();
     prof::lap(prof::kAudio);
