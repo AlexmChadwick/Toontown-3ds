@@ -25,7 +25,7 @@ step() { echo "== $*"; }
 step unit
 "$OUT/nettest" unit "$HERE/dc_vectors.bin" > "$OUT/unit.log" 2>&1 || fail=1
 tail -3 "$OUT/unit.log"
-"$PY" -I -B "$HERE/test_login_redaction.py" || fail=1
+"$PY" -I -B "$HERE/test_fixture.py" || fail=1
 
 start_server() {
     "$PY" -I -B "$HERE/fake_server.py" --port "$PORT" "$@" > "$OUT/server.log" 2>&1 &
@@ -57,6 +57,12 @@ stop_server
 grep -E "SPAWN|DESPAWN|client test" "$OUT/client2a.log" "$OUT/client2b.log"
 grep -q 'SPAWN 1000001[0-9][0-9] "Toon"' "$OUT/client2a.log" || { echo "FAIL: bob did not see carol"; fail=1; }
 grep -q 'DESPAWN 1000001' "$OUT/client2a.log" || { echo "FAIL: bob did not see carol leave"; fail=1; }
+
+step "Go Home and manager removal"
+start_server --estate
+"$OUT/nettest" client --port "$PORT" --estate --seconds 15 > "$OUT/estate.log" 2>&1 || fail=1
+stop_server
+grep -E "ENTERED ZONE|CHECK FAILED|client test" "$OUT/estate.log"
 
 step reconnect
 start_server --drop-after 4

@@ -1130,7 +1130,7 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
         handleLoginManagerField(r, fieldId);
         return;
     }
-    if (doId == estateManagerDoId_ && fieldId == dc::EstateManager::k_setEstateZone) {
+    if (estateManagerDoId_ && doId == estateManagerDoId_ && fieldId == dc::EstateManager::k_setEstateZone) {
         const uint32_t owner = r.u32();
         estateZone_ = r.u32();
         if (owner == avatarId_ && estateZone_ != 0) changeZone(estateZone_);
@@ -1300,6 +1300,12 @@ void Client::handleLeaving(uint32_t doId) {
     // [interior life]
     if (handleInteriorLeaving(doId)) return;
     // [end interior life]
+    if (estateManagerDoId_ && doId == estateManagerDoId_) {
+        // Disable Go Home immediately. The estate itself has a separate lifetime.
+        estateManagerDoId_ = 0;
+        estateZone_ = 0;
+        return;
+    }
     if (estate_.active && estate_.doId == doId) { estate_ = Estate{}; pushEvent(EventType::EstateGone, doId); return; }
     if (closet_.active && closet_.doId == doId) { closet_ = Closet{}; pushEvent(EventType::ClosetGone, doId); return; }
     if (mailboxDoId_ == doId) { mailboxDoId_ = 0; return; }

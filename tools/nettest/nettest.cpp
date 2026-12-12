@@ -6,6 +6,7 @@
 //       --host H --port P --token T --seconds S
 //       --expect-zone        fail unless we reached InZone and saw a moving toon
 //       --expect-reconnect   fail unless we got back InZone after a drop
+//       --estate             exercise Go Home and EstateManager removal on loopback
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -177,6 +178,7 @@ struct Options {
     bool expectZone = false;
     bool expectReconnect = false;
     bool dynamicHop = false; // after entering, move into dynamic zone 61000 (a facility floor)
+    bool estate = false;
 };
 
 int runClient(const Options& o) {
@@ -260,6 +262,17 @@ int runClient(const Options& o) {
                 break;
             case EventType::EnteredZone:
                 ++zoneEntries;
+                if (o.estate && zoneEntries == 1) {
+                    CHECK(client.zoneId() == 2000);
+                    CHECK(client.hasEstateManager());
+                    CHECK(client.requestHome());
+                } else if (o.estate && zoneEntries == 2) {
+                    CHECK(client.zoneId() == 61000);
+                    CHECK(!client.hasEstateManager());
+                    const auto before = client.messagesOut();
+                    CHECK(!client.requestHome());
+                    CHECK(client.messagesOut() == before);
+                }
                 TT_LOG("test: ENTERED ZONE as %u \"%s\" in \"%s\", %d toons, time synced %d",
                        unsigned(client.avatarId()), client.avatarName(), client.districtName(),
                        client.numRemoteToons(), int(client.timeSynced()));
@@ -284,6 +297,7 @@ int runClient(const Options& o) {
             }
         }
 
+        if (o.estate && zoneEntries >= 2) break;
         // Our toon walks a small circle at 5 Hz.
         if (client.inZone()) {
             if (!sentAnim) sentAnim = client.sendAnimState("run", 1.0f);
@@ -326,6 +340,7 @@ int runClient(const Options& o) {
         printf("FAIL: expected a drop and a successful re-entry\n");
         rc = 1;
     }
+    if (o.estate) CHECK(zoneEntries == 2 && leftZone == 0);
     return rc || gFailures?1:0;
 }
 
@@ -350,12 +365,14 @@ int main(int argc, char** argv) {
             else if (!strcmp(argv[i], "--expect-zone")) o.expectZone = true;
             else if (!strcmp(argv[i], "--expect-reconnect")) o.expectReconnect = true;
             else if (!strcmp(argv[i], "--dynamic-hop")) o.dynamicHop = true;
+            else if (!strcmp(argv[i], "--estate")) o.estate = true;
         }
+        if (o.estate && (strcmp(o.host, "127.0.0.1") || o.dynamicHop || o.expectReconnect)) return 2;
         int rc = runClient(o);
         printf("client test: %s\n", rc ? "FAIL" : "PASS");
         return rc;
     }
     printf("usage: nettest unit <dc_vectors.bin> | nettest client [--host H] [--port P] [--token T] "
-           "[--seconds S] [--expect-zone] [--expect-reconnect]\n");
+           "[--seconds S] [--expect-zone] [--expect-reconnect] [--estate]\n");
     return 2;
 }

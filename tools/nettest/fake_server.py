@@ -42,6 +42,8 @@ GAME_ROOT, DISTRICTS_ZONE, UBER_ZONE, TTC = 4618, 3, 2, 2000
 DISTRICT_ID = 200000000
 STATS_ID = 200000001
 TIME_MANAGER_ID = 200000002
+ESTATE_MANAGER_ID = 200000003
+ESTATE_ZONE = 61000
 WALKER_ID = 100000001
 STANDER_ID = 100000002
 JUNK_ID = 200000010
@@ -181,6 +183,7 @@ class ClientConn:
         self.hello = False
         self.token = None
         self.avatar = None
+        self.estate_manager = False
         self.interests = {}  # handle -> (parent, zone)
         self.heartbeats = 0
         self.last_heartbeat = time.monotonic()
@@ -300,6 +303,8 @@ class ClientConn:
             cls = TOON
         elif doId == TIME_MANAGER_ID and self.avatar:
             cls = CLS['TimeManager']
+        elif doId == ESTATE_MANAGER_ID and self.estate_manager and self.avatar:
+            cls = CLS['EstateManager']
         else:
             return await self.eject(113, f'update to unknown/unowned object {doId}')
         f = cls.getFieldByIndex(fnum)
@@ -315,6 +320,13 @@ class ClientConn:
         if self.token is None and doId != LOGIN_MANAGER:
             return await self.eject(113, 'sandboxed client may only talk to the login manager')
         name = f.getName()
+        if cls.getName() == 'EstateManager':
+            avatar_name = self.avatar.name.encode()
+            expected = struct.pack('<IH', self.avatar.doId, len(avatar_name)) + avatar_name
+            if name != 'getEstateZone' or data != expected or self.avatar.zone != TTC:
+                return await self.eject(113, 'Unexpected estate request')
+            self.send(set_field(doId, cls, 'setEstateZone', f'({self.avatar.doId}, {ESTATE_ZONE})'))
+            return
         if cls is TOON:
             self.on_own_field(f, data)
             return
@@ -458,6 +470,14 @@ class ClientConn:
             tm = CLS['TimeManager']
             self.send(msg(CLIENT_ENTER_OBJECT_REQUIRED, struct.pack('<IIIH', TIME_MANAGER_ID, parent, zone,
                                                                      tm.getNumber())))
+            if getattr(self.args, 'estate', False):
+                estate = CLS['EstateManager']
+                self.estate_manager = True
+                payload = struct.pack('<IIIH', ESTATE_MANAGER_ID, parent, zone, estate.getNumber())
+                self.send(msg(CLIENT_ENTER_OBJECT_REQUIRED, payload + required_blob(estate, False, {})))
+        elif self.estate_manager and (parent, zone) == (DISTRICT_ID, ESTATE_ZONE):
+            self.estate_manager = False
+            self.send(msg(CLIENT_OBJECT_LEAVING, struct.pack('<I', ESTATE_MANAGER_ID)))
         elif (parent, zone) == (DISTRICT_ID, TTC):
             self.send(enter_walker())
             self.send(msg(CLIENT_ENTER_OBJECT_REQUIRED, struct.pack('<IIIH', STANDER_ID, DISTRICT_ID, TTC,
@@ -560,10 +580,13 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--host', default='127.0.0.1', help='bind address for the local fixture')
     ap.add_argument('--port', type=int, default=7298)
+    ap.add_argument('--estate', action='store_true', help='simulate Go Home and manager removal')
     ap.add_argument('--clerks', choices=('stock', 'offers'), default='', help='opt-in service-clerk fixtures')
     ap.add_argument('--drop-after', type=float, default=0,
                     help='close the first in-zone connection after this many seconds (reconnect test)')
     args = ap.parse_args()
+    if args.estate and args.host != '127.0.0.1':
+        ap.error('The estate fixture requires loopback')
     dropped = [False]
 
     async def on_client(reader, writer):
@@ -579,7 +602,7 @@ async def main():
         await c.run()
 
     server = await asyncio.start_server(on_client, args.host, args.port)
-    log(f'listening on {args.port} (dc hash {DC_HASH})')
+    log(f'listening on {server.sockets[0].getsockname()[1]} (dc hash {DC_HASH})')
     asyncio.ensure_future(walker_loop())
     asyncio.ensure_future(heartbeat_watch())
     async with server:
