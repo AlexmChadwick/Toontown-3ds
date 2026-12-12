@@ -22,6 +22,7 @@ run() {
     fi
 }
 
+run butterflies -O2 -iquote tools/perf_test/wings tools/perf_test/butterflies.cpp source/world/butterflies.cpp
 run ui_strips -O2 -Itools/perf_test/stubs tools/perf_test/ui_strips.cpp
 run config tools/perf_test/config.cpp source/core/config.cpp
 run hood tools/perf_test/hood.cpp
@@ -32,4 +33,4 @@ for test in owner street_interest extensions; do
         source/world/{toon_dna,suit_path,level_spec}.cpp tools/nettest/log_host.cpp -lpthread
 done
 run projection source/ui/test/projection_test.cpp
-echo 'All seven host checks exited 0'
+echo 'All host checks exited 0'

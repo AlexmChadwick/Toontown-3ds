@@ -2627,6 +2627,16 @@ on leave, and manual travel superseding a pending friend response.
 `make -j6` built the 3DSX. The same crtn.o linker warning remains. No
 hardware, fps, memory or live manager checks for these paths.
 
+### 2026-12-12 | Butterfly fallback, host check on 995a170
+
+`c++ -std=c++17 -Wall -Wextra -Werror -O2 -Isource -iquote tools/perf_test/wings tools/perf_test/butterflies.cpp source/world/butterflies.cpp -o /tmp/tt-wings && /tmp/tt-wings`
+passed, including with `-fsanitize=address,undefined`. In the missing-model
+case the host fixture counts six model attempts, zero clip attempts and zero
+slot reads. The old Azahar TTC log had six failed model and twelve failed clip
+loads. Checked valid pairs, either missing clip, mismatched vertex counts,
+the final flight instant, landing, repeated zone calls and reload. Target
+timing, memory, emulator and hardware results pending.
+
 ### 2026-12-12 | Old 3DS UI strips, host comparison on 6adc7fd
 
 Baseline Old-mode Azahar CIA log for the map reports 1.50 ms average UI,

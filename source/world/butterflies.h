@@ -28,7 +28,10 @@ private:
     static constexpr int kWings = 6;
     render::Model model_[kWings];
     render::Anim flutter_[kWings], land_[kWings];
-    bool loaded_ = false;
+    // Attempt state is independent of success so an incomplete SD bake is tried only once.
+    bool attempted_ = false;
+    uint8_t flutterMask_ = 0, landMask_ = 0;
+    static_assert(kWings <= 8);
 };
 
 } // namespace tt::world
