@@ -18,6 +18,7 @@ void C3D_FrameSync() {gpuBusy=false;++syncs;}
 void C3D_TexDelete(C3D_Tex* t) {linearFree(t->data);*t={};}
 namespace tt::mem {std::mutex lock;void linearLock(){lock.lock();}void linearUnlock(){lock.unlock();}}
 namespace tt::log {void write(const char*,...) {}}
+namespace tt::crash {void installForThisThread() {}}
 namespace tt::render {
 Model::~Model(){unload();}
 void Model::unload(){linearFree(vertices_);vertices_=nullptr;numVertices_=linearBytes_=0;}
@@ -70,6 +71,30 @@ int main() {
         assert(cache.linearBytes()<=ToonCache::kBudgetBytes);
     }
     assert(allocations==initial); // no frame-time linear allocations
+    // Competing actors fill the pool. The local Toon must still get its own
+    // walk window and recover from a transient read failure without stopping.
+    int local=0, others[ToonCache::kStreamGroups]={};
+    cache.reserveLocalStream(&local);
+    for (int& other:others) cache.sample(&other,look,kAnimNeutral,.1f,true,&pose);
+    hostFrame(cache);hostFrame(cache);
+    const char* walk="sdmc:/3ds/toontown3ds/data/toon/legs_m_500_walk.tta";
+    assert(std::rename(walk,"walk.tmp")==0);
+    assert(!cache.sample(&local,look,kAnimWalk,.25f,true,&pose));
+    hostFrame(cache);hostFrame(cache);
+    assert(cache.sample(&local,look,kAnimWalk,.25f,true,&pose));
+    assert(pose.parts[0]==&look.legs->neutral);
+    assert(std::rename("walk.tmp",walk)==0);
+    for (int i=0;i<34;i++) {
+        cache.sample(&local,look,kAnimWalk,.25f,true,&pose);
+        hostFrame(cache);
+    }
+    assert(cache.sample(&local,look,kAnimWalk,.25f,true,&pose));
+    assert(static_cast<const int16_t*>(pose.parts[0]->frame(0))[0]==3);
+    assert(!cache.sample(&local,look,kAnimRun,.5f,true,&pose));
+    hostFrame(cache);hostFrame(cache);
+    assert(cache.sample(&local,look,kAnimRun,.5f,true,&pose));
+    assert(static_cast<const int16_t*>(pose.parts[0]->frame(0))[0]==6);
+    assert(allocations==initial);
     // Corrupt/truncated windows never escape a read or invalidate the neutral buffers.
     tt::render::Anim bad;assert(bad.reserveWindow(3));
     FILE* f=std::fopen("bad.tta","rb");assert(f && !bad.readWindow(f,0,false,3));std::fclose(f);bad.unload();

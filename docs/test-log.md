@@ -2316,3 +2316,11 @@ the shared 2200.tz entry PVS, no duplicate packet for an unchanged list,
 and the same nine zones on replay. A same-cell callback previously got
 discarded even while waiting for zone entry. Offline has no AI or battle
 authority. No live Cog count, battle, device fps or memory measurement.
+
+### 2026-12-11, Round 5 on 05f72ca, local animation
+
+`python3 -I tools/anim_test/run.py` under the native lock with ASan/UBSan
+exited 0 after updating the catalog count and host stubs. Under slot pressure
+the local Toon recovered a temporarily missing walk file and switched to run
+with no new frame-time linear allocations. Simulated peak 4,000,128 bytes.
+No device timing, memory reading or gameplay capture.

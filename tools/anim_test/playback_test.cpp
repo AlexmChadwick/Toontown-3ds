@@ -6,7 +6,7 @@
 using namespace tt::world;
 bool near(float a,float b) { return std::fabs(a-b)<.0001f; }
 int main() {
-    static_assert(kAnimCount==51 && kAnimWave==4,"IDs");
+    static_assert(kAnimCount==67 && kAnimWave==4,"IDs");
     ToonPlayback p;
     p.begin(ClipMode::Once,.45f,-1,1,.5f);
     assert(near(p.sample(40/24.0f),.95f) && !p.finished(40/24.0f));

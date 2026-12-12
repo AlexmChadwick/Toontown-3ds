@@ -116,6 +116,7 @@ public:
         float blend[3] = {};
     };
     // Fixed owner slots; identical body-part/model resources stay shared by looks.
+    void reserveLocalStream(const void* owner) { localOwner_ = owner; } // before first draw
     bool sample(const void* owner, const ToonLook& look, int clip, float time, bool loop, Pose* pose);
     void forget(const void* owner);
     static constexpr int kStreamGroups = 12;
@@ -133,7 +134,7 @@ private:
     void loadPart(ToonPart& p);
     void loadClothing(ToonClothing& c);
     bool admit(u32 bytes);
-    bool streamStep();
+    bool streamStep(bool localOnly = false);
     bool findFile(const char* file, char* out, size_t outSize) const;
     void loadEyes();
 
@@ -146,7 +147,7 @@ private:
         render::Anim active[3], staging[3];
         FILE* files[3] = {};
         char fileNames[3][72] = {};
-        bool fileFallback[3] = {};
+        u32 retryFrame = 0;
         float time = 0, shownTime = 0;
         bool loop = true, shownLoop = true, valid = false;
         int clip = 0;
@@ -154,6 +155,7 @@ private:
         StreamState state = StreamState::Idle;
     };
     Stream streams_[kStreamGroups];
+    const void* localOwner_ = nullptr;
     u32 frame_ = 1, streamBytes_ = 0;
     ToonPart parts_[kMaxParts];
     ToonClothing clothes_[kMaxClothes];

@@ -413,6 +413,7 @@ int main() {
     toonCache.acquire(tt::world::defaultToonDna(), tt::world::ToonLod::High, &localLook);
     bool localLookFromServer = false;
     tt::world::ToonAvatar localToon;
+    toonCache.reserveLocalStream(&localToon);
     localToon.setLook(&localLook, &toonCache.fallback());
     tt::ui::TailorPanel& tailor = ui.tailor();
     tailor.setPreview(&toonCache, &localLook);
