@@ -355,3 +355,14 @@ rounds 19.8 (max 90), so under one per frame on average. Other threads
 make about 90 per second online, from libctru's `poll()` copying its
 pollfd array in the net thread's zero-timeout poll loop; not changed.
 See [r8-jnt-alloc.txt](r8-jnt-alloc.txt).
+
+Main-thread watchdog (round 8, product `aab4547`, 3DSX `6c26c31c`, CIA
+`60d4190b`): three of nine watched Old Azahar single-battle runs stopped
+sending heartbeats for minutes. The guest log keeps its 10 s spacing over
+the gap, two gdbstub dumps show normal frames and idle loaders, and one
+pause ended right after the gdb attach, so emulated time stopped with the
+client. That reads as an emulator pause on this loaded box, not a client
+deadlock, but it is not proven. A watchdog thread now logs and flushes the
+last profiler section and GPU wait state after 3 s with no frame; a forced
+4.5 s stall was reported at 3000 ms and resumed after 4501 ms, and normal
+runs log nothing. See [r8-watchdog.txt](r8-watchdog.txt).

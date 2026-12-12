@@ -2720,3 +2720,12 @@ other threads about 90 per second (net poll). Six-battle soak samples:
 heap 3700 to 5309 KiB, linear free 8320 to 12390 KiB. One unexplained heartbeat stop
 mid-battle in 4 single-battle runs on this build, not reproduced since.
 Hardware fps still owed.
+
+`r8-wd` / `r8-wdt` / `hang3-r8`, Old 3DS Azahar, 2026-12-12, `aab4547`
+(main-thread watchdog), 3DSX `6c26c31c`. TTC motion 29.77 fps, CPU 3.51
+ms; four-Cog run 29.92 fps, CPU 5.21 ms; no watchdog lines, 0 panics.
+Forced 4.5 s main-loop stall (temporary build): watchdog line at 3000 ms,
+resumed after 4501 ms. Heartbeat stops in 3 of 9 single-battle runs on
+the loopback fixture: guest clock shows no gap, gdbstub shows normal
+frames, so read as an Azahar pause; the r8-wd four-Cog run did not reach
+its reward for that reason. Console stall check owed (HARDWARE-OWED 11).

@@ -1,0 +1,38 @@
+aab45470975592dbfc05b233c075285e032ccbdd
+Round 8: main-thread watchdog (aab4547) and the mid-battle heartbeat stops seen in Old Azahar.
+Product aab4547: 3DSX 6c26c31c6c75a503b0f09c0ddd9322501a1fc643a8b5123e22ebccd2daa29379 (rebuilt in tree, identical to the tested r8-wd build)
+                 CIA  60d4190b47baff0e751ee4f04243eaa70c07473cc2a0a749217b83c088fd1372 (cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, VRAM RO)
+
+1. Heartbeat stops (Old Azahar, loopback four_cogs.py fixture, builds ffa757c, 7ddf92a and aab4547).
+   Seen in 3 of 9 single-battle runs (r7-jnt, hang2-r7 runs 1 and 2, hang3-r8 runs 1 to 4,
+   r8-alloc-movies, r8-wd-movies; stops in r7-jnt, hang3-r8 run 4, r8-wd-movies) plus the first r7 soak. hang3-r8 run 4, server side:
+[16:18:33.853] server: ('127.0.0.1', 45150) heartbeat #1
+[16:21:14.971] server: ('127.0.0.1', 45150) heartbeat #2
+[16:21:27.552] server: fixture: PlayMovie movieDone
+[16:21:39.340] server: fixture: PlayMovie movieDone
+[16:21:41.894] server: fixture: Reward rewardDone
+   Guest side over the same stretch: the 10 s link lines keep their spacing with the last
+   heartbeat about 0.3 s old, so the guest clock saw no gap while 161 s of real time passed:
+[4006081110204] net: link out 153 in 1784 B, heartbeat 312 ms ago, backlog 33 B
+[4006081120234] net: link out 234 in 1958 B, heartbeat 336 ms ago, backlog 0 B
+[4006081130262] net: link out 238 in 1958 B, heartbeat 352 ms ago, backlog 0 B
+[4006081140290] net: link out 242 in 1958 B, heartbeat 368 ms ago, backlog 0 B
+   Two gdbstub dumps during the pause (hang3-watch-r8.out): main thread first at main+39616
+   (the autotest label check of a normal frame), then in tt::gpu::frameBegin's vblank wait;
+   asset, zone and Toon loaders idle in LightEvent_Wait; net thread sleeping in tcpWait.
+   The pause ended right after the gdb attach and the battle finished (rewardDone).
+   In r8-wd-movies the guest log, heartbeats and the new watchdog all go quiet together
+   about 9 s after the second requestAttack, and the run is killed at its time limit.
+   Reading: emulated time stopped with the client (an Azahar host-side pause on this loaded
+   Xvfb / software GL box), not a guest deadlock. Not proven; console runs stay the judge.
+
+2. Watchdog check. Temporary build (never committed) sleeping 4.5 s in the main loop at
+   the first 'walk (B)' frame, TTC offline:
+[4006083352305] watchdog: no frame for 3000 ms (frame 152), after section audio, gpu wait no
+[4006083353490] prof: [walk (B)] hitch total 4520.89 busy 4505.03 ms largest input 4501.90
+[4006083353805] watchdog: main thread resumed after 4501 ms
+   'after section audio' is the last section lapped by the previous frame, so the stall was
+   in the input section that follows it. The committed build (r8-wd) logged no watchdog line
+   in the TTC motion steps (29.77 fps, CPU 3.51 ms, 12 samples) or the four-Cog run
+   (29.92 fps, CPU 5.21 ms, 43 samples, through the second movie before the emulator pause).
+   Emulator panics 0. Hitch lines only screenshot frames and the login-time street graph read.

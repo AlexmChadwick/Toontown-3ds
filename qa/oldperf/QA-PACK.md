@@ -1,4 +1,4 @@
-7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c
+aab45470975592dbfc05b233c075285e032ccbdd
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -38,12 +38,18 @@ each Sound movie start had two frames of 56 and 50 ms (a failed open
 retried every movie plus the first read), and six battles in a row now
 log none. The main thread makes under one heap allocation per frame on
 average in TTC and four-Cog rounds ([JNT and allocations](r8-jnt-alloc.txt)).
+Some Old Azahar battle runs stop sending heartbeats for minutes. Guest
+time stops with them and gdbstub dumps show normal frames, so this looks
+like an emulator pause on this box, not a client hang. A watchdog thread
+now logs and flushes the main thread's last section if no frame begins for
+3 s, so a real console stall leaves evidence ([watchdog](r8-watchdog.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c`
-- `toontown3ds.3dsx` SHA-256: `792d36f6514f67ba1b5e12abe0455ac45ea610adf8aa0e29cb81b82ab71e4daa`
-- `toontown3ds.cia` SHA-256: `10f30a30255451844396ff724ebd9bc90eb8e697b8f7edcc03d36349fbb10e22`
-- Previous product: `915b12b4cde09f3f6a1bcda87692375fd0d76078` (3DSX `c02d6c41`, CIA `9b75d3a7`)
+- Product: `aab45470975592dbfc05b233c075285e032ccbdd`
+- `toontown3ds.3dsx` SHA-256: `6c26c31c6c75a503b0f09c0ddd9322501a1fc643a8b5123e22ebccd2daa29379`
+- `toontown3ds.cia` SHA-256: `60d4190b47baff0e751ee4f04243eaa70c07473cc2a0a749217b83c088fd1372`
+- Previous product: `7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c` (3DSX `792d36f6`, CIA `10f30a30`)
+- Earlier product: `915b12b4cde09f3f6a1bcda87692375fd0d76078` (3DSX `c02d6c41`, CIA `9b75d3a7`)
 - Earlier product: `065dcfa5abbef31cba83b738de6767f16321128e` (3DSX `443d17ed`, CIA `7ab1841c`)
 - Earlier product: `ff1c0c8dd70e29e5436e6bdd5e507f1f52a725f9` (3DSX `6b8dc01c`, CIA `52f24822`)
 - Earlier product: `12beef31c0338b6affe6d3f217131ec1b4ab980b` (3DSX `2697e296`, CIA `33fa29bb`)
@@ -299,3 +305,8 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    (frames of 50 ms) rather than 15 fps (66.7 ms). Before this build any
    frame over 33.3 ms showed at 15 fps. Also note whether movement looks
    smooth when the rate moves between 30 and 20.
+11. After every console session, search `log.txt` for `watchdog:` lines.
+   Each names how long no frame began, the last profiler section the main
+   thread finished and whether it sat in a GPU wait (`frameSync` or
+   `frameBegin`). Send those lines with the session notes; none were seen
+   in Old Azahar outside a forced test.
