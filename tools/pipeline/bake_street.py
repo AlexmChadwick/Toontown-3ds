@@ -1326,6 +1326,7 @@ def bake(zone_id, args, base):
     ground_sharpen = NEAR_GROUND_SHARPEN.get(zone_id) if sharpen and sharpen[1] else None
     chunk_textures, batches, atlas_stats=street_atlas.build_local(ex.sources, raw, view_points=view_points(floors),
         **dict(NEAR_ATLAS, density=float(os.environ.get('TT_ATLAS_DENSITY', NEAR_ATLAS['density'])),
+               detail_zone=zone_id if os.environ.get('TT_ATLAS_WORLD_DETAIL') == '1' else None,
                ttc_detail=zone_id == 2000 and os.environ.get('TT_ATLAS_TTC_DETAIL') == '1',
                sharpen=sharpen, sharpen_exclude=sharpen_exclude, ground_sharpen=ground_sharpen))
     batches=[[street_atlas.rebase_large_uvs(b,t) for b in bs] for bs,t in zip(batches,chunk_textures)]

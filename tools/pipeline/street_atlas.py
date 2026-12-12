@@ -733,7 +733,7 @@ def _ttc_detail_page(sources, cache, tiles, placed, pw, ph, gutter):
 
 def build_local(sources, chunks, *, density=0.5, view_points=(), gutter=8, mip_levels=3, standalone_size=256,
                 large_ground=True, pages=LOCAL_PAGES, view_near=12.0, view_far=160.0, name='local_atlas',
-                white=False, sharpen=None, sharpen_exclude=(), ground_sharpen=None, ttc_detail=False):
+                white=False, sharpen=None, sharpen_exclude=(), ground_sharpen=None, ttc_detail=False, detail_zone=None):
     """Per-chunk textures and batches: chunk-local pages (see the note above).
 
     Returns (per-chunk texture lists, per-chunk batches indexing that chunk's list,
@@ -876,6 +876,11 @@ def build_local(sources, chunks, *, density=0.5, view_points=(), gutter=8, mip_l
             for pw, ph, placed in _shelf_pack(rects, pages):
                 if ttc_detail:
                     placed = _ttc_detail_page(sources, cache, tiles, placed, pw, ph, gutter)
+                backup = None
+                if detail_zone and name == 'local_atlas' and mip_levels == 4 and gutter == 8:
+                    import near_detail
+                    backup = near_detail.upgrade(detail_zone, len(out_tex), sources, cache, tiles,
+                                                 placed, pw, ph, alpha)
                 px = np.full((ph, pw, 4), 255, dtype=np.uint8)
                 slots = []
                 for i, (x0, y0) in placed.items():
@@ -889,6 +894,8 @@ def build_local(sources, chunks, *, density=0.5, view_points=(), gutter=8, mip_l
                 fmt = ttm.GPU_ETC1A4 if alpha else ttm.GPU_ETC1
                 textures.append(ttm.Texture(f'{name}_{len(out_tex)}_{len(textures)}', px, fmt, 0, 0,
                                             mipmaps=False, levels=levels))
+                if backup is not None:
+                    near_detail.protect_neighbors(textures[-1], backup, alpha)
         copies = {bi: repeat_of(b) for bi, b in enumerate(batches) if b.texture in standalone}
         for key in sorted({(batches[bi].texture, int(k)) for bi, ks in copies.items() for k in ks}):
             mapping[key] = (len(textures),)
