@@ -27,7 +27,7 @@ run ui_strips -O2 -Itools/perf_test/stubs tools/perf_test/ui_strips.cpp
 run config tools/perf_test/config.cpp source/core/config.cpp
 run legacy_hq tools/perf_test/legacy_hq.cpp
 run nametags tools/perf_test/nametags.cpp
-run hood tools/perf_test/hood.cpp
+run hood tools/perf_test/hood.cpp source/quest/quest_{data,text}.cpp
 run ttc_links tools/perf_test/ttc_links.cpp source/world/collision.cpp
 for test in owner street_interest extensions; do
     run "$test" "tools/perf_test/$test.cpp" source/net/*.cpp source/game/*_logic.cpp \

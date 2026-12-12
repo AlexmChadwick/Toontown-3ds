@@ -30,7 +30,28 @@ def check(log):
     print('Four door endpoints, both Playground actions, no extra zone load')
 
 
+def check_titles(folder):
+    from PIL import Image
+
+    # Compare just the paper inside the location field, excluding its border.
+    def title(step):
+        with Image.open(folder / f'shot_travel_{step}_bottom.png') as image:
+            return image.convert('RGB').crop((150, 181, 312, 196)).tobytes()
+
+    street = title('loopy')
+    if len(set(street[::3])) < 2:
+        raise ValueError('blank Loopy Lane title')
+    for step in ('inside0', 'inside1'):
+        if title(step) != street:
+            raise ValueError(f'{step}: expected the Loopy Lane title inside HQ')
+    print('Both interior Map titles match the street')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('log', type=Path)
-    check(parser.parse_args().log.read_text())
+    parser.add_argument('--titles', action='store_true', help='compare adjacent bottom-screen PNGs')
+    args = parser.parse_args()
+    check(args.log.read_text())
+    if args.titles:
+        check_titles(args.log.parent)

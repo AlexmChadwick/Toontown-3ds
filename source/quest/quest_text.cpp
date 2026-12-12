@@ -216,7 +216,11 @@ int hoodOfZone(int32_t zone) { return zone < 0 ? 0 : zone - zone % 1000; }
 const char* placeTitle(int32_t zone) {
     if (zone <= 0 || zone > 0xFFFF) return nullptr;
     if (zone % 1000 >= 500) {
-        if (const ZoneTitle* title = findTitle(zone)) return str(title->title);
+        // Some buildings (including 2742) have a row but no localized title.
+        if (const ZoneTitle* title = findTitle(zone)) {
+            const char* name = str(title->title);
+            if (*name) return name;
+        }
     }
     const int branch = branchZone(zone);
     if (branch % 1000 != 0) {
