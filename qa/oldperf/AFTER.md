@@ -1,4 +1,4 @@
-d251bfd9917489535cc0fec55b8dced37e5b8f4c
+9eb199cc95b68f05ba75c4361b67f766caae1d36
 
 # Old 3DS after changes, 2026-12-11
 
@@ -39,6 +39,17 @@ silent. This difference does not predict the result with working DSP.
 
 HARDWARE-OWED: emulation is not cycle accurate. These timings do not
 establish 30 fps, memory safety, load time or audio on an Old console.
+
+## Loopy Lane HQ pressure repro, final change
+
+The table above predates `9eb199c`. The final product was measured
+separately at the second Loopy Lane HQ door with the same first four
+poses as `d251bfd`. At pose 4, the last 15 sampled windows averaged
+14.98 fps [before](before-hq.txt) and 29.92 fps [after](after-hq.txt).
+Both delivered 109 draws and 9445 triangles in the last window. All four
+top-screen pose images matched byte for byte. The repeated wait was for
+an empty chunk under linear pressure. [Flicker notes](FLICKER.md) give
+the repro, residual capture and wait hitches, and limits of the images.
 
 ## Earlier static counts
 

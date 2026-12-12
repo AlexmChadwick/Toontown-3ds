@@ -1,0 +1,70 @@
+9eb199cc95b68f05ba75c4361b67f766caae1d36
+Old Azahar, selected profile, zone, step, pose 4 stats and profiler lines.
+2200.tz SHA-256 b582deb14f2602d561fb6ea7dd5440ec64cb044eaecbe9469abf05e9a2ed385d
+Source: r5-hq-after/log.txt. Captures enabled. Compare the last 15 pose 4 fps windows.
+[4006016651423] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400 cogs low
+[4006016651423] boot: Old 3DS, romfs 00000000
+[4006016659622] pose: 1 in zone 2000
+[4006016684594] pose: 2 in zone 2000
+[4006016716456] load: zone 2200 stream 1529 ms, playable 3314 ms
+[4006016717755] pose: 3 in zone 2200
+[4006016736507] pose: 4 in zone 2200
+[4006016737176] stats: [pose: 4] fps 27.0 cpu 8.45 gpu 0.50 cmdbuf 9% skipped 0 draws 104 tris 9229 uniforms 40 texbinds 88 vbo 25
+[4006016737176] stats: [pose: 4] heap 3255K linfree 11471K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016738179] stats: [pose: 4] fps 29.9 cpu 4.65 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016738179] stats: [pose: 4] heap 2603K linfree 11024K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016739182] stats: [pose: 4] fps 28.9 cpu 5.52 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016739182] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016740184] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016740185] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016741187] prof: [pose: 4] frames 30 total 33.43 busy 4.47 ms avg: input 0.04 player 0.08 place 0.57 net 0.01 remote 0.00 actors 0.07
+[4006016741189] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016741189] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016741823] pose: 4 plan: cell 15 15:0/0* 17:0/0* 16:0/0* 29:0/0* 31:0/0* 13:0/0* 18:0/0* 19:0/0* 12:1/1*
+[4006016742190] stats: [pose: 4] fps 30.0 cpu 4.52 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016742190] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016743193] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016743193] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016744196] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016744196] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016745199] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016745199] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016746201] prof: [pose: 4] frames 30 total 33.43 busy 4.47 ms avg: input 0.04 player 0.08 place 0.57 net 0.01 remote 0.00 actors 0.07
+[4006016746203] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016746203] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016747204] stats: [pose: 4] fps 30.0 cpu 4.51 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016747205] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016748207] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016748207] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016749210] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016749210] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016749845] pose: 4 plan: cell 15 15:0/0* 17:0/0* 16:0/0* 29:0/0* 31:0/0* 13:0/0* 18:0/0* 19:0/0* 12:1/1*
+[4006016750213] stats: [pose: 4] fps 29.9 cpu 4.48 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016750213] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016751216] prof: [pose: 4] frames 30 total 33.43 busy 4.47 ms avg: input 0.04 player 0.08 place 0.57 net 0.01 remote 0.00 actors 0.07
+[4006016751217] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016751217] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016752218] stats: [pose: 4] fps 30.0 cpu 4.51 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016752219] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016753221] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016753221] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016754224] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016754224] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016755227] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016755227] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016756230] prof: [pose: 4] frames 30 total 33.43 busy 4.47 ms avg: input 0.04 player 0.08 place 0.57 net 0.01 remote 0.00 actors 0.07
+[4006016756231] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016756231] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016757232] stats: [pose: 4] fps 30.0 cpu 4.51 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016757233] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016757868] pose: 4 plan: cell 15 15:0/0* 17:0/0* 16:0/0* 29:0/0* 31:0/0* 13:0/0* 18:0/0* 19:0/0* 12:1/1*
+[4006016758235] stats: [pose: 4] fps 29.9 cpu 4.48 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016758236] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016759238] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016759238] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016760241] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016760241] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016761244] prof: [pose: 4] frames 30 total 33.43 busy 4.47 ms avg: input 0.04 player 0.08 place 0.57 net 0.01 remote 0.00 actors 0.07
+[4006016761245] stats: [pose: 4] fps 29.9 cpu 4.47 gpu 0.50 cmdbuf 9% skipped 0 draws 109 tris 9445 uniforms 40 texbinds 90 vbo 25
+[4006016761245] stats: [pose: 4] heap 2602K linfree 11574K vramfree 4194K toons 0 remote 0 pos -385.0,99.0,0.0 h 180
+[4006016761720] autotest: finished
