@@ -2512,3 +2512,11 @@ and both Playground actions show TTC at the gazebo. Blank Map title
 inside 2742. Longest frame during a transition 1738.02 ms. The
 `travel.py` check returned 0 on the raw log and the selected lines
 in `qa/oldperf/r7-travel.txt`. No online or console result.
+
+2026-12-11, Old Azahar 100 percent, Null audio, `9295aa0` with the
+two-round loopback fixture on the `b468f73` 3DSX. `r7-movies` returned
+0. Boot pair reviewed. The 46 active samples averaged 29.62 fps with
+peak heap / minimum free linear / VRAM 4990 / 9572 / 4194 KiB. Both
+movies and Reward acknowledged. Worst active hitch 72.72 ms, then
+100.43 ms after exit. Nine damaged log variants rejected. Replayed
+the original four timing logs unchanged. No stock server or console.

@@ -1,4 +1,4 @@
-"""Summarize matched TTC or four_cogs.py input logs with the build SHA on line 1."""
+"""Summarize TTC or four_cogs.py logs with the checkout SHA on line 1."""
 import argparse
 from pathlib import Path
 import re
@@ -18,10 +18,23 @@ def report(path):
               'motion': r'run forward|run \+ turn right|running jump|walk \(B\)|camera orbit \(L\)',
               'views': r'view: ttc_\w+'}
     if '[battle: sound]' in log:
-        if '(4 cogs, 1 toons)' not in log or 'battle: left' in log or 'net: PARSE' in log:
-            raise ValueError(f'{path}: expected an uninterrupted four-Cog round')
+        if '(4 cogs, 1 toons)' not in log or 'net: PARSE' in log or 'net: EJECT' in log:
+            raise ValueError(f'{path}: expected a four-Cog battle')
+        states = re.findall(r'battle: state (\w+) \(active 1\)', log)
         log = log.partition('battle: state WaitForInput (active 1)')[2]
-        groups = {'input': 'battle: sound'}
+        if states == ['WaitForInput'] and 'battle: left' not in log and 'battle: movie:' not in log:
+            groups = {'input': 'battle: sound'}
+        else:
+            expected = ['WaitForInput', 'PlayMovie'] * 2 + ['Reward', 'Resume']
+            if (states != expected or log.count('battle: left ') != 1 or ' (sad)' in log
+                    or log.count(': movieDone') != 2 or log.count(': rewardDone') != 1
+                    or log.count('requestAttack track 3 level 1 target -1') != 2
+                    or re.findall(r'battle: movie: \d+ effects, (\d+) steps', log) != ['5', '1']
+                    or 'has no actor' in log):
+                raise ValueError(f'{path}: expected two complete scripted rounds')
+            # Autotest labels supply the clock only. Exclude the idle tail after Resume.
+            log = log.partition('battle: left ')[0]
+            groups = {'two rounds': r'battle: sound|battle: drop|fight: rounds'}
     for name, labels in groups.items():
         rows = re.findall(r'(?:stats|prof): \[(?:' + labels + r')\] (.*)', log)
         fps = [float(row.split()[1]) for row in rows if row.startswith('fps ')]

@@ -313,7 +313,8 @@ Key decisions:
    - Battle music is `encntr_general_bg` while a battle is active. Attempt it
      once on entry with working audio. Never probe SD every silent frame.
      `tools/perf_test/four_cogs.py` holds an isolated four-Cog input round
-     for timings; it does not exercise stock AI or attack movies. `movieDone` is
+     for timings. Its optional `--movies` replays two scripted rounds with
+     four Cog replies and four defeats. Neither mode runs stock AI. `movieDone` is
      resent until PlayMovie ends. Squirt plays its spray when the water leaves.
    - The HQ desk title is the string `Toon Platoon` in MickeyFont
      (`romfs/baked/fonts/mickey.bcfnt`). That sign font has no lowercase, and

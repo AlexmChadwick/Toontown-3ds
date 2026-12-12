@@ -165,3 +165,25 @@ render-target dumps and loads, so they are excluded from the timing table.
 4. Real Old 3DS or 2DS still owes 30 fps in both scenarios, no stutter over
    100 ms, TTC under 20 s and no crashes or allocation failures. Emulator
    numbers alone cannot establish those outcomes.
+
+## Two scripted rounds on Old Azahar
+
+The [movie log](r7-movies.txt) records checkout `9295aa0`, the same
+`b468f73` 3DSX, plus the new local fixture. Use the loopback setup above
+with `--movies --seconds 104`. Recalculate with
+`python3 -I tools/perf_test/round_stats.py qa/oldperf/r7-movies.txt`.
+The client chooses group Sound twice from inventory. The fixture uses
+stock DC packing and predetermined results. The first movie contains
+Sound and four Cog replies (29678 ms). The second includes four defeats
+(9600 ms). The client acknowledged both movies and the reward and left
+after Resume. The script labels supply time only. There is no Drop gag.
+
+From first active input to battle exit, 46 samples averaged **29.62 fps**
+(27.8 to 29.9, mean reciprocal 33.78 ms). Thirteen hitches reached 50 ms,
+worst 72.72 ms. Entry took a separate 66.83 ms frame. **After exit there
+was a 100.43 ms hitch** as the tabs reopened, with 33.85 ms in place.
+Peak sampled heap was 4990 KiB, minimum free linear / VRAM 9572 / 4194 KiB.
+Peak sampled draws and triangles were 197 and 16264, over the provisional
+whole-frame targets. No skipped draws were logged. Boot captures only.
+Timing says nothing about movie appearance, physical DSP, stock AI or a
+console. HARDWARE-OWED.
