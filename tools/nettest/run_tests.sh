@@ -25,6 +25,7 @@ step() { echo "== $*"; }
 step unit
 "$OUT/nettest" unit "$HERE/dc_vectors.bin" > "$OUT/unit.log" 2>&1 || fail=1
 tail -3 "$OUT/unit.log"
+"$PY" -I -B "$HERE/test_login_redaction.py" || fail=1
 
 start_server() {
     "$PY" -I -B "$HERE/fake_server.py" --port "$PORT" "$@" > "$OUT/server.log" 2>&1 &

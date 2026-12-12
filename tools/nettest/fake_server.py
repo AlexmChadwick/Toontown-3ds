@@ -309,7 +309,9 @@ class ClientConn:
         if not (f.isClsend() or (own and f.isOwnsend())):
             return await self.eject(113, f'{cls.getName()}.{f.getName()} is not clsend/ownsend')
         if not unpack_ok(f, data):
-            return await self.eject(113, f'{cls.getName()}.{f.getName()} malformed: {data.hex()}')
+            # Ejection reasons go to both the client and the fixture log.
+            # A malformed login still contains the submitted credential.
+            return await self.eject(113, f'{cls.getName()}.{f.getName()} malformed')
         if self.token is None and doId != LOGIN_MANAGER:
             return await self.eject(113, 'sandboxed client may only talk to the login manager')
         name = f.getName()
@@ -325,7 +327,10 @@ class ClientConn:
         lm = CLS['AstronLoginManager']
         if name == 'requestLogin':
             (n,) = struct.unpack_from('<H', data)
-            self.token = data[2:2 + n].decode()
+            try:
+                self.token = data[2:2 + n].decode()
+            except UnicodeDecodeError:
+                return await self.eject(113, 'Invalid login encoding')
             log(f'{self.peer} login requested')
             resp = json.dumps({'returnCode': 0, 'respString': '', 'accountNumber': 1,
                                'access': 'FULL', 'serverTime': int(time.time())})
