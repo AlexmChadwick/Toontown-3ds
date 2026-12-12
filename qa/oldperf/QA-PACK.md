@@ -1,58 +1,73 @@
-9eb199cc95b68f05ba75c4361b67f766caae1d36
+eb83deee750d61e5b4b2ec9b7a0f167279b85a7a
 
 # Old 3DS performance evidence, 2026-12-11
 
 **Partial. No hardware sign-off.** Old Azahar timings are not cycle
-accurate. Gameplay shots still show missing scenery on a turn. The
-four-Cog test measures input only, with no working audio.
+accurate. The entrance is present at the orbit capture, but some earlier
+frames lacked coverage. Two scripted rounds completed on loopback. The return to play
+included a 100.43 ms frame. Real stereo, sound, sustained frame rate and
+a stock-server fight remain unverified.
 
 - Branch: `perf/old-3ds`
 - Baseline: `21cabb52bd467bcd82822ddc494fa45b569c37b4`
-- Product and pre-pack tip: `9eb199cc95b68f05ba75c4361b67f766caae1d36`
-- Timing evidence: `e41b2475226e9c516b4f432dbd1ca2eede04195e`
-- Pack commit: `git log -1 --format=%H -- qa/oldperf/QA-PACK.md` on this branch.
-- Local `toontown3ds.cia` SHA-256: `e8d1f1b64443f5bb94332a2b09d699d6c5ab38653b51a81dcebbf1b396fc2bdd`
-- Local `toontown3ds.3dsx` SHA-256: `86235bdedbe5507c8eee0729cadd30905df85e14e2e82bf352c842570978f576`
+- Product: `eb83deee750d61e5b4b2ec9b7a0f167279b85a7a`
+- Client code last changed in `b468f73`. The CIA adds read-only VRAM for captures in `eb83dee`. The 3DSX hash stayed the same.
+- Timing evidence: `88f349a2e42b5a3d1602c59deb5a0e46d6049a5c`
+- Pack tip: `git log -1 --format=%H -- qa/oldperf/QA-PACK.md` on this branch.
+- Local `toontown3ds.cia` SHA-256: `447b15035cab39fa9dbe48d3fdba9601e5477be85089b942b80edd1964e661bb`
+- Local `toontown3ds.3dsx` SHA-256: `111a994e7d0e5319f625bb089040cdd50ad47d7268d72466cd383d16d6a769a5`
 
 ## Matched Old Azahar measurements
 
 | Metric | Before | After |
 | --- | ---: | ---: |
-| TTC movement mean fps / approximate ms | 28.12 / 35.65 | 29.30 / 34.15 |
-| Movement hitches at least 50 ms | 18 | 6 |
-| TTC fixed views mean fps / approximate ms | 29.26 / 34.23 | 29.68 / 33.70 |
-| Fixed view hitches at least 50 ms | 33 | 11 |
-| Offline boot log to first scripted step | 5.122 s | 8.131 s |
-| Four-Cog input mean fps / approximate ms | 17.72 / 56.90 | 29.72 / 33.67 |
-| Input hitches at least 50 ms / over 100 ms | 223 / 14 | 3 / 0 |
-| Slowest logged input frame | 107.18 ms | 73.36 ms |
-| Sampled offline peak heap / min linear free, KiB | 9287 / 10664 | 9252 / 10867 |
-| Sampled input peak heap / min linear free, KiB | 9359 / 12295 | 9653 / 12298 |
+| TTC movement mean fps / approximate ms | 28.12 / 35.65 | 29.50 / 33.93 |
+| Movement hitches at least 50 ms | 18 | 4 |
+| TTC fixed views mean fps / approximate ms | 29.26 / 34.23 | 29.84 / 33.52 |
+| Fixed view hitches at least 50 ms | 33 | 3 |
+| Offline boot log to first scripted step | 5.122 s | 5.891 s |
+| Four-Cog input mean fps / approximate ms | 17.72 / 56.90 | 29.79 / 33.57 |
+| Input hitches at least 50 ms / over 100 ms | 223 / 14 | 1 / 0 |
+| Slowest logged input frame | 107.18 ms | 73.90 ms |
+| Two scripted rounds, mean fps / approximate ms | 16.99 / 59.34 | 29.62 / 33.78 |
+| Active round hitches at least 50 ms / over 100 ms | 521 / 65 | 13 / 0 |
+| Slowest logged active frame | 108.49 ms | 72.72 ms |
+| First hitch after leaving | 67.03 ms | 100.43 ms |
+| Active peak heap / min linear free, KiB | 10569 / 9216 | 4990 / 9572 |
+| Sampled offline peak heap / min linear free, KiB | 9287 / 10664 | 3771 / 10598 |
+| Sampled input peak heap / min linear free, KiB | 9359 / 12295 | 4599 / 12298 |
 
 Minimum free VRAM was 4194 KiB. The startup wait shifts work out of
 initial movement. This is not login to control or a street transition.
-Offline after is `2f902f1`. The input build `d251bfd` only changed
-online battle music. With no DSP, the old battle loop repeatedly opened
+Both [offline](r6-timing.txt) and [input](r6-battle.txt) use `b468f73`.
+With no DSP, the old battle loop repeatedly opened
 the encounter track from SD. Now a working audio system gets a single
 attempt per encounter. Do not extrapolate this gain to working DSP.
 
-Run `python3 -I tools/perf_test/round_stats.py qa/oldperf/{before-timing,after-timing,before-battle,final-battle}.txt`
+Run `python3 -I tools/perf_test/round_stats.py qa/oldperf/{before-timing,r6-timing,before-battle,r6-battle,r7-before-movies,r7-movies}.txt`
 in Bash. See [before](BASELINE.md) and [after](AFTER.md) for sampling
 windows, bake, clock and limitations. Each timing log starts with the
-tested source commit. The private loopback fixture held WaitForInput,
-not a full fight. Its separate visual capture has four targets but
-cuts off the tops of heads and crowds labels.
+checkout SHA. See the corresponding product hashes for reused builds.
+The input comparison holds WaitForInput. Its separate visual capture
+has four targets but cuts off the tops of heads and crowds labels.
 
-### Loopy Lane back door, final product
+The second comparison replays Sound, four Cog replies, another Sound
+and four defeats. Both [baseline](r7-before-movies.txt) and
+[product](r7-movies.txt) acknowledge both movies and the reward.
+The test measures from active input to exit. The post-exit camera
+change exceeded 100 ms on the product. Sampled draws reached 197
+and triangles 16264. There are no gameplay captures in these timing
+windows. Both tests use scripted loopback opponents with no stock AI.
 
-The subsequent `9eb199c` change stops eviction of zero-byte mesh markers.
+### Loopy Lane back door, round 5
+
+The `9eb199c` change stops eviction of zero-byte mesh markers.
 At the second door in cell 2216 the last 15 fixed-camera windows averaged
 **14.98 fps [before](before-hq.txt) and 29.92 fps [after](after-hq.txt)**.
 The final place update averaged 29.79 vs 0.57 ms. All four top pose PNGs
 were byte-identical across the change. See [repro and residual hitches](FLICKER.md).
-The matched TTC and battle table and the eight-view gate predate this last
-change. Only the targeted camera sequence and host tests exercised the
-marker fix. None of these figures establish performance on a console.
+Those two door timings predate the pooled read and turn changes.
+None of these figures establish performance on a console.
 
 ## What changed
 
@@ -72,7 +87,7 @@ depends on its loader.
 | Old base morph frame bytes, six bodies | 6591952 | 2810032 |
 | Old morph frame ceiling including actions, bytes | 41702448 | 6008000 |
 
-The first four rows are static counts. The ceiling is not an allocation
+These four rows are static counts. The ceiling is not an allocation
 measurement. The archived runs used a different TTC bake from the static
 sample. They cannot establish a speedup. See [baseline](BASELINE.md),
 [after and outstanding checks](AFTER.md), [product host checks](host-checks.txt),
@@ -95,18 +110,30 @@ disabled. These checks did not render a frame or time a live fight.
 - D `70a996b`: preserve both door indices, recognize the Speedway sphere
   and recover off the threshold on a failed load. Checked 105 exterior
   doors, 10 tunnel links and eight HQ walk-out endpoints in TTC. Collision
-  fixtures do not replay a server door request or the reported softlock.
+  fixtures do not replay a server door request. The [offline travel
+  run](r7-travel.txt) completed eight arrivals, including both exits from
+  2742 and touch and pad returns to 2000. Both TTC loads took 2745 ms to
+  playable. Place changes paused for up to 1738.02 ms. The Map title
+  was blank inside HQ. Book and online return still need testing.
 - E `fd87966`: discard incomplete owner snapshots, reset stale laff and
   preserve signed HP. Tested real zero separately from a truncated zero.
 - F `05f72ca`: retain street interest on same-cell entry and reconnect.
   Recorded the branch and eight visible cells at 2226. A live suit
-  planner is still needed. Offline play does not create server Cogs.
+  planner is still needed. In the loopback test `966e9cd`, interest in
+  2225 brought in one walker while the owner showed 27/42. Its label
+  overlapped another label. Offline play does not create server Cogs.
 - G `81551ce`: reserve a local stream within the existing pool, prioritize
   it and retry failed walk/run reads. `python3 -I tools/anim_test/run.py`
-  exercised slot pressure and recovery with ASan/UBSan.
+  exercised slot pressure and recovery with ASan/UBSan. `f0ae941`
+  groups adjacent key reads. The stride captures show alternating
+  feet but the first run capture still looks neutral.
 - H, A, I `187ba97`, `b36855c`: first coverage, deferred mesh retirement,
-  diagram bias, finer replans and far substitutes. See [flicker](FLICKER.md).
-  The [Old/New comparison](visual-r5.txt) exited 1. Both profiles fell
+  diagram bias, finer replans and far substitutes. `c8cf7c0` skips unrelated
+  data between pooled reads. `b468f73` prioritizes uncovered meshes and
+  avoids waiting for unused hidden meshes. [Orbit](r6-orbit.txt) shows
+  chunk 1 drawn at far detail, chunk 0 pending. The physical wall flash
+  is still unconfirmed. See [flicker](FLICKER.md).
+  The [Old/New comparison](visual-r7.txt) exited 1. Both profiles fell
   below pinned texture and off-edge floors for TTC and Dock near.
 - J `6d7cc6a`: per-eye horizontal label displacement follows projected
   depth. Stereo display follows the option, not slider transitions.
@@ -115,17 +142,22 @@ disabled. These checks did not render a frame or time a live fight.
 - K `2f902f1`: map DSP RAM in the standard CIA and check it at startup.
   `python3 -I tools/perf_test/cia_profile.py toontown3ds.cia` confirmed
   268 MHz, no L2, Legacy 64 MB and DSP RW descriptors. The emulator
-  3DSX reported permission 0 and silent mode. No audible result.
+  3DSX reported permission 0. [Installed CIA](r7-cia.txt) mapped DSP
+  RAM but ndspInit failed 0xD880A7FA with no firmware on the isolated
+  SD. Both runs were silent. `eb83dee` corrected black CIA screenshot
+  dumps by mapping VRAM read-only. It did not change gameplay textures.
 
-Run `bash tools/perf_test/round_host.sh` with `TT_DATA` set to the full SD
-bake for the [five host checks](round-host.txt). Compile `loopy_hq.cpp`
+Run `flock /workspace/.native-build.lock nice -n 15 bash tools/perf_test/round_host.sh` with `TT_DATA` set to the full SD
+bake for the [five host checks](r6-host.txt). Compile `loopy_hq.cpp`
 with `-std=c++17 -Isource source/world/zone.cpp source/world/collision.cpp`
 and supply `zones/2200.tz` from the logged bake for the marker regression.
 Tests and caveats by build are in [the test log](../../docs/test-log.md).
-Lane captures are under `/workspace/tt-agents/codex-3ds-oldperf/r5-*`.
+Lane captures are under `/workspace/tt-agents/codex-3ds-oldperf/`.
+See `r5-hq`, `r5-eyes`, `r6-loopy`, `r6-stride`, `r6-orbit`,
+`r7-travel`, `r7-cover`, `r7-old` and `r7-new`.
 The final `-g0` build had no C++ source warnings. The shader assembler
 warned about a newline, the linker about `crtn.o`. Text/data/BSS were
-2395716/143624/1349888 bytes.
+2398748/143624/1349888 bytes.
 
 ## HARDWARE-OWED
 
