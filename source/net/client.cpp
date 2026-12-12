@@ -2715,8 +2715,11 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
             case 'R': t.r = r.i16() / 10.0f; break;
             case 'T': {
                 int16_t ts = r.i16();
-                // Before the TimeManager sync the sender's clock is meaningless to us.
-                t.sampleMs = timeSynced_ ? networkToLocal(ts, now_) : now_;
+                // Panda's setComponentT is a stored snapshot. Its 16-bit timestamp
+                // can wrap into the future. Only live setSm* updates use the clock.
+                const bool stored = fieldId == dc::DistributedSmoothNode::k_setComponentT;
+                t.sampleMs = timeSynced_ && !stored ? networkToLocal(ts, now_) : now_;
+                if (stored && t.active && r.ok()) pushEvent(EventType::ClearSmoothing, t.doId);
                 timed = true;
                 break;
             }
@@ -2733,6 +2736,10 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
         return true;
     }
     switch (fieldId) {
+    case dc::DistributedSmoothNode::k_clearSmoothing:
+        r.i8(); // dummy argument
+        if (t.active && r.ok()) pushEvent(EventType::ClearSmoothing, t.doId);
+        break;
     case dc::DistributedToon::k_setName:
         r.string(t.name, sizeof(t.name));
         if (t.active && r.ok()) pushEvent(EventType::Name, t.doId);

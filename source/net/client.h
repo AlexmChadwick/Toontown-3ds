@@ -289,6 +289,7 @@ enum class EventType : uint8_t {
     DoorReply,        // a door answered our requestEnter (pollDoorReply())
     BlockerMovie,     // DistributedNPCBlocker.setMovie (pollBlockerMovie())
     // ---- end tutorial ----
+    ClearSmoothing, // discard remote pose history before the next Pose (doId = toon)
 };
 
 // ---- games2 ----: EventType::TwoDToonAction arguments (DistributedTwoDGame toon broadcasts).
