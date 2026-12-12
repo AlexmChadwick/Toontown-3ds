@@ -36,7 +36,7 @@ def hits(blob, offset, x, y, z, direction, skip=-1):
             depth = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1])
             if abs(depth - y) < 3:
                 black = all(p[3:7] == (0, 0, 0, 255) for p in vertices)
-                yield depth * direction, -layer, black, texture != 65535, batch
+                yield depth * direction, -layer, black, texture < h[3], batch
 
 
 def runtime_masks(blob, offsets, helper):
