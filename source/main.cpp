@@ -300,6 +300,12 @@ int main() {
 
     const bool bundled = tt::data::init();
     TT_LOG("boot: game data %s", bundled ? "bundled" : "development");
+    if (bundled && heapRep.heap >= tt::mem::kHeapBudget) {
+        tt::boot::stage("Packing the trolley", 0.10f);
+        const u64 start = osGetTime();
+        const size_t cached = tt::data::preloadTravel();
+        TT_LOG("boot: travel cache %lu bytes in %lu ms", (unsigned long)cached, (unsigned long)(osGetTime() - start));
+    }
     tt::boot::stage("Tuning up the sound", 0.12f);
     if (FILE* t = fopen("sdmc:/3ds/toontown3ds/panic_test", "r")) { // test runs: prove the panic screen
         fclose(t);

@@ -6,6 +6,12 @@
 #include <string>
 
 static bool marked;
+static bool warm;
+static char sample[] = {'a', 0, 'z', '!'};
+constexpr char bird[] = "romfs:/baked/audio/amb_tt_bird1.tsnd";
+constexpr char wing[] = "romfs:/data/butterfly/wing_1.ttm";
+constexpr char clipped[] = "romfs:/baked/title_logo.ttm";
+constexpr char tooBig[] = "romfs:/baked/loading_bg.ttm";
 static int reads;
 static std::string last;
 static bool lookup(const char* p) {
@@ -14,8 +20,18 @@ static bool lookup(const char* p) {
     if (last == "romfs:/full-game") return marked;
     return last == "romfs:/data/zones/2000.tz" || last.compare(0, 6, "sdmc:/") == 0;
 }
-extern "C" FILE* __real_fopen(const char* p, const char*) { return lookup(p) ? stdin : nullptr; }
-extern "C" int __real_stat(const char* p, struct stat*) { return lookup(p) ? 0 : -1; }
+extern "C" FILE* __real_fopen(const char* p, const char*) {
+    if (warm && (!strcmp(p, bird) || !strcmp(p, wing) || !strcmp(p, clipped)))
+        return fmemopen(sample, sizeof(sample), "rb");
+    return lookup(p) ? stdin : nullptr;
+}
+extern "C" int __real_stat(const char* p, struct stat* st) {
+    if (warm) {
+        st->st_size = !strcmp(p, tooBig) ? 2 * 1024 * 1024 : sizeof(sample) + (!strcmp(p, clipped) ? 1 : 0);
+        if (!strcmp(p, bird) || !strcmp(p, wing) || !strcmp(p, clipped) || !strcmp(p, tooBig)) return 0;
+    }
+    return lookup(p) ? 0 : -1;
+}
 extern "C" FILE* __wrap_fopen(const char*, const char*);
 extern "C" int __wrap_stat(const char*, struct stat*);
 
@@ -27,6 +43,7 @@ int main() {
     for (bool full : {false, true}) {
         marked = full;
         assert(tt::data::init() == full);
+        if (!full) assert(!tt::data::preloadTravel());
         assert(__wrap_fopen(zone, "rb") && last == "romfs:/data/zones/2000.tz");
         assert(!__wrap_stat(zone, &st) && last == "romfs:/data/zones/2000.tz");
         reads = 0;
@@ -43,4 +60,18 @@ int main() {
         assert((__wrap_fopen(longPath.c_str(), "rb") == nullptr) == full);
         if (full) assert(errno == ENAMETOOLONG);
     }
+    warm = true;
+    assert(tt::data::preloadTravel() == 2 * sizeof(sample));
+    warm = false;
+    assert(tt::data::preloadTravel() == 2 * sizeof(sample));
+    const char* mapped = "sdmc:/3ds/toontown3ds/data/butterfly/wing_1.ttm";
+    FILE* a = __wrap_fopen(mapped, "rb");
+    FILE* b = __wrap_fopen(mapped, "rb");
+    FILE* c = __wrap_fopen(bird, "rb");
+    assert(a && b && c);
+    assert(fseek(a, -1, SEEK_END) == 0 && fgetc(a) == '!' && fgetc(a) == EOF);
+    assert(fgetc(b) == 'a' && fgetc(b) == 0 && fgetc(b) == 'z');
+    assert(fgetc(c) == 'a');
+    assert(!__wrap_fopen(bird, "r+") && !__wrap_fopen(clipped, "rb") && !__wrap_fopen(tooBig, "rb"));
+    assert(!fclose(a) && !fclose(b) && !fclose(c));
 }

@@ -10,6 +10,9 @@ namespace tt::data {
 inline bool bundled = false;
 bool init();
 
+// Optional, once before starting workers. Returns regular heap bytes in use.
+size_t preloadTravel();
+
 template<class T, class Read>
 T readAsset(const char* path, T failure, Read read) {
     constexpr char sd[] = "sdmc:/3ds/toontown3ds/data/";
