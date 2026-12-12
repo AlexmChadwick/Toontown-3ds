@@ -2585,3 +2585,16 @@ Host `8c0869c`, `tools/pipeline/audio_validate.py`, silent decode.
 TTC and creation music, footsteps, click and both door sounds matched
 the expected block states. See `qa/oldperf/audio-assets.txt` for SNR
 against source and paths. No frame, memory or physical DSP measurement.
+
+### 2026-12-12 Old Azahar, battle exit
+
+`dec12-exit`, 3DSX `4c190644` includes the local gait change. Replayed
+`four_cogs.py --movies` against the private loopback fixture. No gameplay
+captures, Null audio. Both movie acknowledgements and reward received.
+46 active samples at 29.62 fps mean, 13 hitches, largest 67.30 ms.
+Peak sampled heap 4990 KiB, linear/VRAM free minima 9572/4194 KiB.
+The single post-exit hitch measured 67.00 ms versus 100.43 ms previously.
+A discarded headroom experiment also measured 100.43 ms. The retained
+change removes a VBlank wait on a non-owning clip list, not the pose
+publication fence. Host parser checks covered no hitches, exactly 100,
+100.01 ms and a missing return window. Hardware and server AI still owed.
