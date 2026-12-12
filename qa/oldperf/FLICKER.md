@@ -143,3 +143,52 @@ diagram at 26.7502 and its backing at 26.7762. With 24-bit depth and
 near 1 this is about 610 depth increments apart even before layer bias.
 These samples do not support blaming the wedge on a texture or the
 diagram fighting the wall. They cannot explain a moving console flash.
+
+## 2026-12-12: holes while turning in TTC
+
+An autotest-only `orbit trace:` line now logs the submitted plan on every
+frame of the `camera orbit (L)` step. On the motion script above, Old
+Azahar, the trace-only build had an in-cone chunk with no mesh in 29 of
+57 frames (35 chunk-frames: 12, 16, 17, 1, 2, 3, 7, 8). A diagnostic
+build showed why: in-cone near detail used 5959 of Old's 6144 KiB texture
+retain at rest, so the far meshes of visible-set chunks behind the camera
+were refused, and the device headroom loop evicted every non-cone mesh
+below 12 MiB free while TTC runs at 10.6 to 12.4 MiB. Nothing behind the
+camera was ever resident.
+
+Those far meshes are now cover: counted outside the retain budget under
+their own allowance (Old 1 MiB geometry, 2 MiB textures, inside the zone
+sub-budgets), never picked by retain eviction, and dropped by headroom
+eviction only under 8 MiB free. Same script: 0 of 60 traced frames with
+an in-cone hole, chunk 0 drawn at the capture, minimum linear free 10986
+to 10263 KiB, 12 fps windows mean 29.35 to 29.64. Evidence
+`qa/oldperf/dec12-orbit.txt`. A floor change alone (8 MiB, no allowance)
+went only from 35 to 25 hole chunk-frames. Cells reached while moving can
+still lack cover until the cone settles: culled reads wait for it. Real
+hardware remains the judge of whether this is the wall flash Alex saw.
+
+### Integration check on the host
+
+The preceding Azahar numbers belong to the upstream change in 3a759f3.
+The integration reserves bytes when a read queues, reassesses cover on a
+turn and includes it in resident totals. It protects cover during ordinary
+trims. An in-view request at the hard zone limit can reclaim it as a last
+resort. The orbit trace runs only during a capture-enabled autotest.
+Use `shots off` for timing.
+
+Run this check from the project root with DATA pointing to a refreshed bake.
+
+```sh
+c++ -std=c++17 -O1 -fsanitize=address,undefined -Isource \
+  tools/zone_test/ttc_orbit.cpp source/world/zone.cpp source/world/collision.cpp \
+  -o /tmp/ttc_orbit
+/tmp/ttc_orbit "$DATA/zones/2000.tz"
+```
+
+Against TTC file SHA-256 `2bfbd65b5b9937f0e0580995d2648acf020c630218139ef5f1aedb40e5f82dbb`,
+the test sampled 180 camera steps at each of five positions. It exercised
+the planner with host loader completions on alternate steps during turns.
+At 3260780, four steps on Old and three on New had an in-cone chunk with
+no resident mesh. After integration, both had zero out of 900. This
+checks plan residency only. It cannot confirm visible pixels, SD latency,
+frame pacing or behavior on a console.

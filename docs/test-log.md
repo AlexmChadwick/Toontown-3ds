@@ -7,6 +7,17 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, far cover integration from 3260780 and 3a759f3
+
+Host C++17 with ASan and UBSan passed the retain cache, autotest capture
+parity and [TTC orbit](../qa/oldperf/FLICKER.md) checks. The six zone
+unit tests passed, along with the runtime checks for refreshed 2000
+and 1000. On 900 orbit samples per profile, Old peaked at 909,576 geometry
+bytes, 7,044,096 texture bytes, 132 draws and 14,984 triangles. New peaked
+at 925,884 bytes, 7,579,328 bytes, 136 draws and 14,999 triangles.
+These are separate maxima from the host planner. No Azahar or console
+run of this integration. FPS, heap, linear memory and VRAM need hardware checks.
+
 ### 2026-12-12, kart shop door pairing on 1baa048 plus the routing change
 
 The host C++17 `tools/perf_test/ttc_links.cpp` regression failed on 1baa048

@@ -1260,8 +1260,55 @@ int main() {
         zone.completeLoads();
         if (i < 30) assert(zone.chunkLod(1) == 0);
     }
-    assert(zone.chunkLod(1) == -1 && zone.chunkLod(0) >= 0);
+    // Near detail yields; the far mesh stays as cover outside the retain budget,
+    // so turning back does not uncover an empty chunk.
+    assert(zone.chunkLod(1) == 1 && zone.chunkLod(0) >= 0);
+    // The far mesh must already be available on the first frame back.
+    zone.setCamera({0, 1, 1}, {100, 0, 1});
+    assert(zone.update(origin));
+    assert(zone.chunkLod(1) == 1 && !zone.cardPending());
     zone.unload();
+
+    // Looking away exposes two 54-byte cover candidates. Leave space for
+    // only one, including when both requests see empty loader slots.
+    assert(zone.load(signPath));
+    zone.setRetainBudget(zone.kGeometryBudget - 54, zone.kTextureBudget - 64);
+    zone.setCamera({0, 1, 1}, {-100, 1, 1});
+    assert(zone.update(origin));
+    assert(zone.completeLoads() == 1 && zone.chunkLod(0) == 0);
+    assert(zone.update(origin));
+    assert(zone.loadsQueued() == 2);
+    assert(zone.update(origin)); // still queued, still charged
+    assert(zone.loadsQueued() == 2);
+    assert(zone.completeLoads() == 1);
+    assert(zone.geometryBytes() == 108);
+    assert((zone.chunkLod(1) == 1) != (zone.chunkLod(2) == 1));
+    const int held = zone.chunkLod(1) == 1 ? 1 : 2;
+    zone.setCamera({0, 1, 1}, {100, 1, 1});
+    assert(zone.update(origin));
+    assert(zone.chunkLod(held) == 1);
+    settle(zone, origin);
+    assert(zone.chunkLod(1) >= 0 && zone.chunkLod(2) >= 0);
+    zone.unload();
+
+    // On New 3DS the second far mesh can use idle ordinary retain space.
+    // Turn before either read publishes. Both still count as first coverage.
+    tt::render::setActiveQuality(true);
+    assert(zone.load(signPath));
+    zone.setRetainBudget(zone.kGeometryBudget - 54, zone.kTextureBudget - 64);
+    zone.setCamera({0, 1, 1}, {-100, 1, 1});
+    assert(zone.update(origin));
+    assert(zone.completeLoads() == 1);
+    assert(zone.update(origin));
+    assert(zone.loadsQueued() == 3);
+    zone.setCamera({0, 1, 1}, {100, 1, 1});
+    assert(zone.update(origin));
+    assert(zone.loadsQueued() == 3);
+    assert(zone.completeLoads() == 2);
+    assert(zone.chunkLod(1) == 1 && zone.chunkLod(2) == 1);
+    assert(zone.geometryBytes() == 162 && !zone.cardPending());
+    zone.unload();
+    tt::render::setActiveQuality(false);
 
     assert(zone.load(overlapPath));
     zone.setCamera({-30.0f, 1.0f, 8.0f}, {80.0f, 1.0f, 4.0f});

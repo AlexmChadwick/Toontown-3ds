@@ -1,0 +1,30 @@
+b18aaed56829206545c1eb55f23ad79820270425 plus the cover change in the next commit
+base 3DSX SHA-256 184926bede9754a848880f0272024c2ba2ad56737cf96c3d3714aa5b9611652f
+far 3DSX SHA-256 f7443127f637c7d01e8ddd107099ab05ba32c087351dd863ca421257220b5284
+cover 3DSX SHA-256 9292e5d87d4a26563e70ea110bc9c06baf333688eed85d54ccb16a3b6fbb9f63
+Old Azahar, TT_OFFLINE, AUTOTEST_ONLY="idle,run forward,run + turn right,running jump,walk (B),camera orbit (L)".
+base = trace only, far = 8 MiB far floor only, cover = floor plus cover allowance.
+x in a trace line = in-cone chunk with no resident mesh. Emulator timing is not cycle accurate.
+
+base: traced frames 57, frames with an in-cone hole 29, hole chunk-frames 35
+  fps windows 12 mean 29.35 min 26.9, min linear free 10986 KiB
+  capture orbit: cell 11 11:0/0* 6:0/0* 10:0/0* 5:0/0* 7:1/0* 1:1/0* 3:1/0* 2:1/0* 0:x/1
+  orbit trace: cell 11 11:0/0* 6:0/0* 10:0/0* 15:0/0* 14:0/0* 16:x/0  9:0/0* 13:1/1*
+  orbit trace: cell 11 11:0/0* 6:0/0* 10:0/0* 15:0/0* 14:0/0* 16:x/0  9:0/0* 13:1/1* 17:x/1
+  orbit trace: cell 11 11:0/0* 6:0/0* 10:0/0* 12:x/0  15:0/0* 14:0/0* 16:x/0  9:0/1* 13:1/1* 17:x/1
+
+far: traced frames 57, frames with an in-cone hole 25, hole chunk-frames 25
+  fps windows 12 mean 29.35 min 26.9, min linear free 10986 KiB
+  capture orbit: cell 11 11:0/0* 6:0/0* 10:0/0* 5:0/0* 7:1/0* 1:1/0* 3:1/0* 2:1/0* 0:x/1
+  orbit trace: cell 11 11:0/0* 6:0/0* 10:0/0* 12:x/0  15:0/0* 14:0/0* 16:1/0* 9:0/1* 13:1/1* 17:1/1*
+  orbit trace: cell 11 11:0/0* 6:0/0* 10:0/0* 12:x/0  15:0/0* 14:0/0* 16:1/0* 9:0/1* 13:1/1* 17:1/1*
+  orbit trace: cell 11 11:0/0* 6:0/0* 10:0/0* 12:x/0  15:0/0* 14:0/0* 16:1/0* 9:0/1- 13:1/1- 17:1/1*
+
+cover: traced frames 60, frames with an in-cone hole 0, hole chunk-frames 0
+  fps windows 12 mean 29.64 min 26.9, min linear free 10263 KiB
+  capture orbit: cell 11 11:0/0* 6:0/0* 10:0/0* 5:0/0* 7:1/0* 1:1/0* 3:1/0* 2:1/0* 0:1/1*
+
+Four-Cog loopback movie fixture (four_cogs.py --movies), Old Azahar, round_stats.py:
+  dec12-exit (2838581): two rounds n=46 fps=27.8/29.62/29.9 hitches=13 over100=0 max=67.3, free linear min 9572 KiB
+  cover build:          two rounds n=46 fps=26.8/29.62/29.9 hitches=13 over100=0 max=73.45, free linear min 8863 KiB
+  after exit: 67.0 vs 67.35 ms, no load failures, emulator panics 0

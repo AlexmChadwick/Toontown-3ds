@@ -662,9 +662,18 @@ server.
   under 1 MB; the chunk-local near atlases need the texture side). Out-of-cone far
   meshes leave the plan's cap before any near upgrade. Zone chunks draw the opaque
   batches of every chunk first, then the blended ones (`Renderer::setBlendPass`),
-  so a sign split across chunks keeps its letters. Zone textures may be 512 px. On device, non-cone chunks
-  are also evicted while `linearSpaceFree()` is under 12 MiB, so an Old 3DS street
-  keeps that much of the 24 MiB linear heap free. The loader thread reads a chunk's
+  so a sign split across chunks keeps its letters. Zone textures may be 512 px.
+  On device the guarded `tt::mem::linearFreeBytes()` check normally trims
+  offscreen meshes below 12 MiB free. Visible-set far meshes behind the camera
+  can use spare zone space for cover while at least 8 MiB remains free.
+  Count pending reads and resident meshes together, reclassifying both on a turn.
+  The allowance is 1 MiB geometry and 2 MiB textures on Old, 1 and 1 on New,
+  within the 6 / 8 MiB zone limits. New can use idle ordinary retain space for
+  more far reads under the 12 MiB rule. Trim protected cover last for critical
+  in-view reads or below 8 MiB free. Optional trims wait for the usual GPU fence.
+  Keep orbit tracing off in timing runs with `shots off`.
+  `Zone::load` reads its metadata through a separate unbuffered handle. Small seeks
+  through the loader's 128 KiB stdio buffer refilled a whole block each. The loader thread reads a chunk's
   vertex, index and inline-texture span in one shot (`ModelStaging::read`).
   Keep that span inside the chunk: TZ3 pool pages live in the same file
   beyond unrelated chunks. Read adjacent pages straight into staging and
