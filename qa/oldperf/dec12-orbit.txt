@@ -28,3 +28,12 @@ Four-Cog loopback movie fixture (four_cogs.py --movies), Old Azahar, round_stats
   dec12-exit (2838581): two rounds n=46 fps=27.8/29.62/29.9 hitches=13 over100=0 max=67.3, free linear min 9572 KiB
   cover build:          two rounds n=46 fps=26.8/29.62/29.9 hitches=13 over100=0 max=73.45, free linear min 8863 KiB
   after exit: 67.0 vs 67.35 ms, no load failures, emulator panics 0
+
+Moving steps, cover build plus the wider trace (3DSX 8353722d03ebfae4b0a21a712280399a70a5eed0e85b8627401c94740d152996):
+  idle: 0 of 1 traced frames with an in-cone hole
+  run forward: 0 of 90 traced frames with an in-cone hole
+  run + turn right: 0 of 58 traced frames with an in-cone hole
+  running jump: 0 of 1 traced frames with an in-cone hole
+  walk (B): 0 of 60 traced frames with an in-cone hole
+  camera orbit (L): 0 of 59 traced frames with an in-cone hole
+An extra in-motion cover read (one far read while the cone streams) gave the same counts; not kept.

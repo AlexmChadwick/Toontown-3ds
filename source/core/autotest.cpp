@@ -616,7 +616,9 @@ bool Runner::apply(float dt, circlePosition& pad, u32& held, u32& down, touchPos
     }
     const Step& s = script_[step_];
     // label() can advance before this input frame is drawn.
-    traceOrbit_ = shotsEnabled_ && !strcmp(s.label, "camera orbit (L)");
+    traceOrbit_ = shotsEnabled_ && (!strcmp(s.label, "camera orbit (L)") ||
+                                  !strcmp(s.label, "run + turn right") ||
+                                  !strcmp(s.label, "run forward") || !strcmp(s.label, "walk (B)"));
     stepFrames_ = stepStarted_ ? stepFrames_ + 1 : 1;
     if (!stepStarted_) {
         TT_LOG("autotest: step %d '%s'", step_, s.label);

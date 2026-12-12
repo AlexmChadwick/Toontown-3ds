@@ -3850,7 +3850,7 @@ int main() {
                 sky.draw(renderer, player.cameraEye(), water.fogActive());
                 place.draw(renderer, player.cameraEye());
                 if (autotest.traceOrbit() && e == eyes - 1 && place.streamed()) {
-                    // One trace per applied orbit input, after the last eye.
+                    // One trace per applied motion input, after the last eye.
                     char plan[240];
                     place.zone().describePlan(plan, sizeof(plan));
                     TT_LOG("orbit trace: %s", plan);

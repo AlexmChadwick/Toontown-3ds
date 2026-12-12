@@ -1,6 +1,23 @@
-28385815b71ec5436176214baa214fb16be1a39a
+458cbd06bc80111710e86cd9d45206662ea63c46
 
 # Old 3DS after changes, 2026-12-12
+
+## Dec 12 later: zone open and turning cover
+
+Old Azahar, same settings and SD bake. Not cycle accurate; Azahar models
+SD read delay but not GPU time.
+
+* [Load](dec12-load.txt), `b18aaed`: opening 2200 / 2300 fell from 752 to
+  233 ms and TTC from 368 to 121 ms. To playable: 2226 1943 to 1408,
+  2200 3083 to 2548, 2301 1575 to 1040, 2000 2746 to 2512 ms. Longest
+  loading frame 1737.98 to 1377.85 ms, still behind the card.
+* [Orbit](dec12-orbit.txt), `3a759f3` and `458cbd0`: frames with an
+  in-cone chunk lacking a mesh, 29 of 57 during the orbit before, 0 of 59
+  after, and 0 of 208 across run, run and turn, and B walk. 12 windows
+  mean 29.64 fps, minimum linear free 10263 KiB (10986 before).
+* Four-Cog loopback rounds on the cover build: 46 windows, 29.62 fps
+  mean, 13 hitches, none over 100 ms, slowest 73.45 ms (67.30 before),
+  minimum linear free 8863 KiB (9572 before), no load failures.
 
 ## Dec 12: return to play and movement on one product
 
