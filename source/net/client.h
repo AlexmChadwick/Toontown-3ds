@@ -42,6 +42,7 @@ namespace tt::golf { struct Movie; }
 #include "net/platform_badge.h"
 #include "net/quest_net.h"
 #include "net/book_net.h"
+#include "net/groups_logic.h"
 #include "net/boss_state.h"
 #include "net/cj_state.h"
 // ---- cogdo protocol ----
@@ -1250,6 +1251,7 @@ struct ClientConfig {
     // State::ChooseAvatar and wait for chooseAvatar()/createAvatar().
     bool manualAvatar = false;
     bool badges = false;
+    bool groups = false;
 };
 
 struct District {
@@ -1902,6 +1904,16 @@ public:
     uint8_t badgePlatformFor(uint32_t avId) const;
     bool platformSupported() const { return cfg_.badges && !platform_.unsupported; }
     // ===================== end platform badges API =====================
+    // Groups (docs/design/groups.md). Adopts global DoId 4722 once logged in or in a
+    // zone. Astron does not ENTER uberdogs. Board traffic is sent only while the page
+    // is open and the client is in a zone.
+    const groups::GroupsState& groups() const { return groups_; }
+    void groupsWatch(bool on);
+    void groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t id);
+    // Join asked the main loop to travel. fromMap sends checkTeleportAccess first.
+    bool groupsTakeTravel(uint32_t& zone, bool& fromMap);
+    // A teleportQuery started by a join got its teleportResponse.
+    void groupsOnTeleportResult();
 
     // Clock: 16-bit centisecond network time (direct ClockDelta, bits=16).
     int16_t networkTime(uint32_t nowMs) const;
@@ -2272,6 +2284,16 @@ private:
 
     // ===================== friends (client_friends.cpp) =====================
     FriendsState friends_;
+    groups::GroupsState groups_;
+    void groupsReset();
+    void groupsNoteGenerate(uint32_t doId);
+    bool groupsLive() const;
+    void groupsEnsure();
+    bool groupsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId);
+    void groupsSendContext();
+    void groupsSendBoardRequest();
+    void groupsName(groups::GroupView& g) const;
+    void groupsResult(uint8_t op, uint8_t code, uint32_t groupId);
     bool friendsHandleEnter(const dc::ClassDesc& cls, DatagramReader& r, uint32_t doId, const uint16_t* req,
                             uint16_t reqCount, bool other);
     bool friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId);

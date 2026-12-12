@@ -75,6 +75,8 @@ Settings loadServer(const char* path) {
             snprintf(s.token, sizeof(s.token), "%s", value);
         } else if (!strcmp(key, "online")) {
             s.online = atoi(value) != 0;
+        } else if (!strcmp(key, "groups")) {
+            s.groups = !strcmp(value, "1");
         } else if (!strcmp(key, "badges")) {
             s.badges = !strcmp(value, "1");
         } else if (!strcmp(key, "platform")) {

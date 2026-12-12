@@ -1059,3 +1059,11 @@ Use `badges=1` in server.txt only with TTPlatformManager at 4721.
 The default client sends no badge traffic. The optional `platform=`
 override sets the reported platform for testing. Keep the stock
 CLIENT_HELLO hash 547155168. Run `PY=.venv/bin/python bash tools/platform_test/run.sh`.
+
+### Optional Groups page
+
+The tenth book page uses TTGroupsManager at 4722. Enable with
+`groups=1` only on a server with that manager. The wire requires
+otp.dc, toon.dc, platform.dc and groups.dc in that order even if badges
+are off in the client. Run `bash tools/groups_test/run.sh` for the DC,
+wire, layout and host checks. See docs/design/groups.md.

@@ -2583,3 +2583,14 @@ unchanged stock IDs and the stock hello hash. Compiled
 from `tools/perf_test/round_host.sh` plus ASan/UBSan. Verified stock
 silence, opt-in announcement once, and fallback after a missing manager.
 No live server, Azahar, fps, memory or hardware results for this port.
+
+### 2026-12-12 Optional Groups from 55c858d and badge integration
+
+Host only. `bash tools/groups_test/run.sh` passed 68 Python tests and
+the C++ fixture. The Groups DC digest matched
+`7430afc3ffd9cd9beb9ef1b8e7e135fccf16b4a283200ca19601551eabbd5039`.
+`bash tools/padnav_test/run.sh` passed 156 checks and
+`bash tools/ui_size/run.sh` measured 104904 bytes on ARM, within the
+112 KiB limit. `make -j6` exposed two boss nametag call sites missing
+the badge client. Both now compile. Live manager behavior, visual output,
+fps and runtime memory on hardware remain unmeasured.

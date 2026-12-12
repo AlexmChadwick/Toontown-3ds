@@ -29,6 +29,7 @@ struct Settings {
     int port = TT_DEFAULT_PORT;
     char token[64] = TT_DEFAULT_TOKEN;
     bool online = true;
+    bool groups = false; // groups=1 only on servers with TTGroupsManager
     bool badges = false; // badges=1 only on servers with TTPlatformManager
     char platform[16] = ""; // empty = N3DS (net/platform_badge.h names)
 };
