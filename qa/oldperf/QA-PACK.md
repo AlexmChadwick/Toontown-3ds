@@ -1,4 +1,4 @@
-ccb89c20d2515c04c629782ba9211b7bfbb6377f
+065dcfa5abbef31cba83b738de6767f16321128e
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -19,12 +19,18 @@ static bands are now cached in VRAM, cutting bottom UI CPU from 1.48 to
 0.29 ms per frame ([UI and stereo](r3-ui.txt)). Zone streaming no
 longer repeats unchanged recounts: its per-frame CPU fell from 0.78 to
 0.24 ms idle and 0.60 to 0.15 ms in movie rounds ([recount](r3-memo.txt)).
+citro3d's 30 fps setting moved its frame counter only on every second
+vblank, so any frame over 33.3 ms showed at 66.7 ms (15 fps), which fits
+the 15 to 20 fps seen on hardware. Frames now pace at two vblanks with
+citro3d at 60: with 30 or 38 ms of forced extra work Old Azahar runs at
+20 fps instead of 15, and unforced play stays at 29.9 ([pacing](r4-pace.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `ff1c0c8dd70e29e5436e6bdd5e507f1f52a725f9`
-- `toontown3ds.3dsx` SHA-256: `6b8dc01c32b356dc115727c3bd9b3e269e3fa5e32685d3176daed01104ac0c11`
-- `toontown3ds.cia` SHA-256: `52f24822207b925354572058b590225a7302bd9de0db3eea81c724d3c7d7798e` (rebuilt; makerom output is not byte-reproducible, the first build was `7fc18d56`)
-- Previous product: `12beef31c0338b6affe6d3f217131ec1b4ab980b` (3DSX `2697e296`, CIA `33fa29bb`)
+- Product: `065dcfa5abbef31cba83b738de6767f16321128e`
+- `toontown3ds.3dsx` SHA-256: `443d17ed988f59bcb27fff41efbd4401218fd4ea0479cc47d8f2d7878510547a`
+- `toontown3ds.cia` SHA-256: `7ab1841c7504104a0a23ac3fec881324682829eb63d7bd4ef57f0c7b130db663`
+- Previous product: `ff1c0c8dd70e29e5436e6bdd5e507f1f52a725f9` (3DSX `6b8dc01c`, CIA `52f24822`)
+- Earlier product: `12beef31c0338b6affe6d3f217131ec1b4ab980b` (3DSX `2697e296`, CIA `33fa29bb`)
 - Earlier product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f` (3DSX `4072e8c3`, CIA `94495ac3`)
 - Earlier product: `c844e53705b738b18da345c7be9fa0e55ba421c8` (3DSX `713a4fc2`, CIA `299a887d`)
 - Earlier product: `458cbd06bc80111710e86cd9d45206662ea63c46` (3DSX `8353722d`, CIA `ab74faca`)
@@ -269,3 +275,7 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    the world pass: if `gpu` is the larger figure the cost is triangles and
    draws, if `cpu` it is submission. Also note fps with the Map tab open
    against the Toon tab; both bottom bands are now cached images.
+10. In step 3 and 4 lines, note whether slow stretches read about 20 fps
+   (frames of 50 ms) rather than 15 fps (66.7 ms). Before this build any
+   frame over 33.3 ms showed at 15 fps. Also note whether movement looks
+   smooth when the rate moves between 30 and 20.

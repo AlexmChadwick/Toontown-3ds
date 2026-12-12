@@ -1,0 +1,68 @@
+Round 4 (2026-12-12) frame pacing, Old 3DS Azahar, offline TTC and loopback four-Cog movies
+Product 065dcfa: 3DSX 443d17ed988f59bcb27fff41efbd4401218fd4ea0479cc47d8f2d7878510547a
+                 CIA  7ab1841c7504104a0a23ac3fec881324682829eb63d7bd4ef57f0c7b130db663
+                 cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff, RO 1f000000..1f5fffff
+Emulator CPU time is an instruction-count estimate, not cycle accurate. Azahar charges no GPU time.
+
+Cause (disassembled from the pinned libcitro3d.a, renderqueue.o):
+  onVBlank0 subtracts the frame rate from a counter starting at 60 and bumps frameCounter when it
+  reaches zero. At C3D_FrameRate(30) frameCounter moves on every second vblank at a fixed phase, and
+  C3D_FrameBegin(SYNCDRAW) waits for the next move. A frame that runs past 33.3 ms therefore waits
+  until 66.7 ms: 15 fps, never 20. Real Old 3DS was reported at 15 to 20 fps with stutter.
+Change:
+  C3D_FrameRate(60) and tt::gpu::frameBegin (every C3D_FrameBegin in the game): wait one vblank
+  after the previous frame began, then C3D_FrameBegin waits for the next. Fits 33.3 ms: 30 fps.
+  Overruns: 50 ms (20 fps). tt::gpu::frameSync now waits for citro3d's gx queue
+  (C3Di_RenderQueueWaitDone) before the vblank, so it is a GPU fence with the shorter tick.
+
+Forced overrun (temporary spin builds, not committed: busy wait before FrameBegin of 20 ms in
+"run forward", 30 ms in "walk (B)", 38 ms in "camera orbit (L)"; same TTC motion steps):
+  r4-base-spin:
+    idle | fps: 29.2 29.9 | hitches:
+    run forward | fps: 29.9 29.9 29.9 | hitches:
+    run + turn right | fps: 27.9 29.9 | hitches:
+    running jump | fps: 29.9 | hitches:
+    walk (B) | fps: 15.4 15.0 | hitches: 30x66ms
+    camera orbit (L) | fps: 15.0 15.0 | hitches: 28x66ms 2x67ms
+  r4-pace-spin:
+    idle | fps: 30.7 29.9 | hitches:
+    run forward | fps: 29.9 29.9 29.9 | hitches:
+    run + turn right | fps: 27.5 29.9 | hitches:
+    running jump | fps: 29.9 | hitches:
+    walk (B) | fps: 20.3 19.9 | hitches: 40x50ms
+    camera orbit (L) | fps: 20.0 19.9 | hitches: 38x50ms
+  r4-pace:
+    idle | fps: 30.7 29.9 | hitches:
+    run forward | fps: 29.9 29.9 29.9 | hitches:
+    run + turn right | fps: 27.5 29.9 | hitches:
+    running jump | fps: 29.9 | hitches:
+    walk (B) | fps: 29.9 29.9 | hitches:
+    camera orbit (L) | fps: 29.9 29.9 | hitches:
+  r4-base-spin = 97015d8 pacing (3DSX aae33348), r4-pace-spin = 065dcfa pacing (3DSX 3a248071),
+  r4-pace = 065dcfa without spin. The first idle sample is a partial second after the loop starts.
+  Steady play windows stay 33.43 ms in both pacings; no frame runs faster than 30 fps.
+
+Four-Cog movie rounds (job-r6.sh four_cogs --movies --seconds 120):
+  r3-memo-movies: 54 samples, mean fps 29.88, mean cpu 4.85 ms, hitch lines 1
+    [battle: sound] hitch total 56.29 busy 27.81 ms largest wait 28.48
+  r4-pace-movies: 54 samples, mean fps 29.91, mean cpu 4.93 ms, hitch lines 4
+    [battle: sound] hitch total 50.14 busy 42.24 ms largest net 39.50
+    [battle: sound] hitch total 56.28 busy 27.81 ms largest wait 28.47
+    [battle: sound] hitch total 50.18 busy 44.85 ms largest dact 39.82
+    [battle: drop] hitch total 56.30 busy 27.81 ms largest wait 28.49
+  The three 50.1 ms lines are first-battle frames with 42 to 45 ms of one-time work (net, dact);
+  at the old pacing a frame that long costs 66.7 ms. r3-memo-movies did not hit that work in one
+  frame. Same 56.3 ms sound-frame line in both. 0 emulator panics.
+
+Travel (r4-pace-travel): Completed zones: 2226 2742 2200 2742 2200 2000 2301 2000; four door
+endpoints, both Playground actions, no extra zone load, both interior Map titles match.
+Host: tools/perf_test/round_host.sh, all six checks exit 0 (with TT_DATA).
+
+Shots r3-memo vs r4-pace: boot and run top/bottom identical (0 px over 24). Orbit differs: the
+variable-dt motion integrates differently after the 92 ms screenshot frame in "run + turn right"
+(frames after it now round to 16.7 ms steps), heading -153 vs -155, the jump lands elsewhere and
+the orbit ends at 17.6,36.7 vs 18.2,34.6, where the camera pulls in to the Toon's head. The old
+pacing spin build (r4-base-spin) ends at the same spot and frame as r4-pace. Reviewed side by side.
+
+Hardware: the 15 to 20 fps report is consistent with frames just over 33.3 ms showing at 15 fps.
+On a real Old 3DS, a frame that overruns should now show at 20 fps. Still owed: console fps.

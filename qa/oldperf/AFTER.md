@@ -310,3 +310,13 @@ inputs. Old Azahar idle TTC frame CPU 3.94 to 3.06 ms, place lap 0.78 to
 0.24 ms. Four-Cog movie rounds mean CPU 5.49 to 4.85 ms (54 windows,
 29.88 fps). Orbit trace still 0 of 269 frames with a hole, travel passes.
 See [r3-memo.txt](r3-memo.txt).
+
+Frame pacing (product `065dcfa`, 3DSX `443d17ed`, CIA `7ab1841c`):
+citro3d at `C3D_FrameRate(30)` moves its frame counter only on every
+second vblank, so a frame just over 33.3 ms waited to 66.7 ms. citro3d
+now runs at 60 and `tt::gpu::frameBegin` keeps frames two vblanks apart.
+Temporary spin builds on the TTC motion steps: 20 ms extra work holds
+29.9 fps in both; 30 and 38 ms give 15.0 fps on the old pacing and 20.0
+on the new. Unforced play 29.9 fps, no hitch lines. Four-Cog rounds 29.91
+fps mean; three first-battle load frames log at 50.1 ms. Travel passes,
+six host checks exit 0. See [r4-pace.txt](r4-pace.txt).

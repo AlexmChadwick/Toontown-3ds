@@ -2678,3 +2678,12 @@ Legacy 64 MB, DSP, VRAM RO). TTC idle 3.06 ms CPU (was 3.94), place lap
 0.24 ms (was 0.78), 0 of 269 orbit frames with a hole. Four-Cog rounds
 29.88 fps, 4.85 ms CPU, one hitch line (56.29 ms). Travel passes. Retain
 suite and six host checks exit 0. Hardware fps still owed.
+
+`r4-base-spin` / `r4-pace-spin` / `r4-pace` / `r4-pace-travel` /
+`r4-pace-movies`, Old 3DS Azahar, 2026-12-12, `065dcfa` (3DSX `443d17ed`,
+CIA `7ab1841c`, 268 MHz, no L2, Legacy 64 MB, DSP, VRAM RO). Frame pacing
+at two vblanks with citro3d at 60. Forced 30 / 38 ms extra work: 15.0 fps
+on the old pacing, 20.0 on the new; 20 ms: 29.9 both. Unforced TTC motion
+29.9 fps, heap about 2.4 MB, linear free about 10.2 MB, VRAM free 3938 KB.
+Four-Cog rounds 29.91 fps, 4.93 ms CPU, 0 panics. Travel passes, six host
+checks exit 0. Hardware fps still owed.
