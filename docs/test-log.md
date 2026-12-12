@@ -2864,6 +2864,16 @@ and maximum finite float rates failed and left the track unloaded.
 A final valid load succeeded. No Old or New 3DS emulator or hardware
 FPS, heap, linear or VRAM measurements.
 
+## 2026-12-12 JNT1 section ranges, host only
+
+Based on `7429a7e`. `sh tools/battle_fx_test/run_test.sh <motion-dir>/*.jnt`
+passed on 192 baked tracks, also under ASan and UBSan. Synthetic cases
+rejected header and table collisions, overflowed offsets and lengths,
+and a short file claiming 700 frames. A complete 700 frame file,
+a relocated name table and samples placed directly before the table
+all loaded. No Old or New 3DS emulator, hardware FPS, heap, linear or
+VRAM measurements.
+
 ## 2026-12-12 device pairing, host only
 
 Source based on `582c37b`. Ran `bash tools/device_pairing_test/run.sh`

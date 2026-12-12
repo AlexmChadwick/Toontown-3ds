@@ -93,6 +93,45 @@ void testHandRates() {
     std::remove(path);
 }
 
+void testHandExtents() {
+    constexpr uint32_t frames = 700;
+    unsigned char bytes[128 + 96 * frames] = {'J', 'N', 'T', '1', 1, 0, 2, 0};
+    const float rate = 12.0f;
+    const uint32_t stride = 96;
+    std::memcpy(bytes + 12, &rate, sizeof(rate));
+    std::memcpy(bytes + 20, &stride, sizeof(stride));
+    char path[] = "/tmp/tt_battle_extents_XXXXXX";
+    FILE* file = fdopen(mkstemp(path), "wb");
+    assert(file);
+    tt::world::JntTrack track;
+    auto load = [&](uint32_t names, uint32_t data, uint32_t count = 1, size_t size = 352) {
+        std::memcpy(bytes + 8, &count, sizeof(count));
+        std::memcpy(bytes + 16, &data, sizeof(data));
+        std::memcpy(bytes + 24, &names, sizeof(names));
+        std::rewind(file);
+        assert(std::fwrite(bytes, 1, size, file) == size);
+        assert(std::fflush(file) == 0);
+        const bool ok = track.load(path);
+        assert(track.loaded() == ok);
+        return ok;
+    };
+
+    const float sample = 3.5f;
+    std::memcpy(bytes + 64, "left", 5);
+    std::memcpy(bytes + 256, &sample, sizeof(sample));
+    assert(load(64, 256) && track.joint("left") == 0 && track.data[0] == sample);
+    assert(load(128, 32)); // samples end exactly at the table
+    assert(!load(31, 128) && !load(128, 31)); // header overlap
+    assert(!load(32, 95) && !load(127, 32)); // either section overlaps the other
+    assert(!load(UINT32_MAX - 31, 128) && !load(32, UINT32_MAX - 31));
+    assert(!load(32, 128, UINT32_MAX) && !load(32, 128, UINT32_MAX / stride));
+    assert(!load(32, 128, frames)); // short file claiming more than 64 KiB
+    assert(load(32, 128, frames, sizeof(bytes)) && track.frameCount == frames);
+    track.unload();
+    std::fclose(file);
+    std::remove(path);
+}
+
 // Optional baked JNT1 paths exercise the same loader used on the console.
 void testBakedHands(const char* path) {
     tt::world::JntTrack track;
@@ -283,6 +322,7 @@ int main(int argc, char** argv) {
     printf("=== Battle Fx Host Test ===\n");
     testBattleHands();
     testHandRates();
+    testHandExtents();
     for (int i = 1; i < argc; ++i) testBakedHands(argv[i]);
     if (argc > 1) printf("  Verified all frames of %d baked hand tracks.\n", argc - 1);
     testProjectileArc();

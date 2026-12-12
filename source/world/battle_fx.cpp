@@ -192,26 +192,38 @@ bool JntTrack::load(const char* path) {
         return false;
     }
 
-    // The baker writes names immediately after the header and aligns the
-    // samples to 128 bytes. Consume the padding without seeking out of the
-    // read-ahead buffer. Larger or rearranged tables retain the seek path.
     const size_t tableBytes = h.jointCount * sizeof(names[0]);
-    const bool contiguous = h.nameTableOffset == sizeof(h) && h.dataOffset >= sizeof(h) + tableBytes &&
-                            h.dataOffset <= sizeof(h) + sizeof(names);
-    if (contiguous) {
+    const uint32_t dataBytes = h.frameCount * h.frameStride;
+    const uint64_t tableEnd = uint64_t(h.nameTableOffset) + tableBytes;
+    const uint64_t dataEnd = uint64_t(h.dataOffset) + dataBytes;
+    const uint64_t extent = tableEnd > dataEnd ? tableEnd : dataEnd;
+    // The console uses signed 32-bit file positions. Both sections must
+    // fit and be disjoint, even if a nonstandard file stores samples first.
+    if (h.nameTableOffset < sizeof(h) || h.dataOffset < sizeof(h) || extent > INT32_MAX ||
+        (h.nameTableOffset < dataEnd && h.dataOffset < tableEnd)) {
+        fclose(f);
+        return false;
+    }
+
+    // Standard tracks fit the names and alignment padding in the names
+    // array. Keep them strictly sequential, with short reads checked below.
+    if (extent <= 64 * 1024 && h.nameTableOffset == sizeof(h) && h.dataOffset <= sizeof(h) + sizeof(names)) {
         const size_t bytes = h.dataOffset - sizeof(h);
         if (fread(names, 1, bytes, f) != bytes) {
             fclose(f);
             return false;
         }
-    } else if (fseek(f, h.nameTableOffset, SEEK_SET) != 0 || fread(names, 1, tableBytes, f) != tableBytes ||
-               fseek(f, h.dataOffset, SEEK_SET) != 0) {
-        fclose(f);
-        return false;
+    } else {
+        // Check large claims against the file before allocating frame data.
+        const long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+        if (size < 0 || uint64_t(size) < extent || fseek(f, h.nameTableOffset, SEEK_SET) != 0 ||
+            fread(names, 1, tableBytes, f) != tableBytes || fseek(f, h.dataOffset, SEEK_SET) != 0) {
+            fclose(f);
+            return false;
+        }
     }
     for (uint16_t i = 0; i < h.jointCount; ++i) names[i][31] = '\0';
 
-    const uint32_t dataBytes = h.frameCount * h.frameStride;
     data = static_cast<float*>(malloc(dataBytes));
     if (!data) {
         fclose(f);
