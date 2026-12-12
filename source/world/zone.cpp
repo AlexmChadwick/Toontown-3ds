@@ -250,6 +250,21 @@ struct Zone::Impl {
     // Far meshes of visible-set chunks outside the cone (coverMesh). They sit outside
     // the retain budget, which in-cone near detail fills, under their own allowance.
     uint32_t coverGeom = 0, coverTex = 0;
+    // Everything recountZone reads, as of its last full pass. Zone::update recounted
+    // three times a frame with nothing changed in between: 0.55 of its 0.85 ms per
+    // idle TTC frame in Old 3DS Azahar. Equal inputs give equal counts.
+    struct RecountKey {
+        bool resident[kMaxChunks], desired[kMaxChunks], inCone[kMaxChunks], parked[kMaxChunks];
+        uint8_t lod[kMaxChunks], choice[kMaxChunks];
+        uint16_t order[kMaxChunks];
+        uint32_t numOrder;
+        int cell;
+        bool haveCamera;
+        Vec3 camEye, camTarget;
+        float halfFovV, drawDistance;
+    };
+    RecountKey recountKey{};
+    bool recountValid = false;
     // Retain budget. Defaults to the draw budget so a zone never holds more than the
     // Old 3DS sub-budget unless Place raises it on New 3DS. Hidden chunks and parked
     // high meshes count toward it. tris/draws count what draw() will submit.
@@ -679,7 +694,39 @@ bool coverMesh(const Zone::Impl& z, uint32_t i) {
     return z.h.version >= 2 && z.desired[i] && !z.inCone[i] && z.lod[i] == 1 && !z.parked[i] &&
            z.choice[i] == 1;
 }
+bool sameRecount(const Zone::Impl& z, float drawDistance) {
+    const auto& k = z.recountKey;
+    const size_t n = z.h.chunks;
+    auto same3 = [](const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+    return z.recountValid && k.numOrder == z.numOrder && k.cell == z.cell && k.haveCamera == z.haveCamera &&
+           same3(k.camEye, z.camEye) && same3(k.camTarget, z.camTarget) && k.halfFovV == z.halfFovV &&
+           k.drawDistance == drawDistance && !memcmp(k.resident, z.resident, n) && !memcmp(k.desired, z.desired, n) &&
+           !memcmp(k.inCone, z.inCone, n) && !memcmp(k.parked, z.parked, n) && !memcmp(k.lod, z.lod, n) &&
+           !memcmp(k.choice, z.choice, n) && !memcmp(k.order, z.order, z.numOrder * sizeof(z.order[0]));
+}
+void keepRecount(Zone::Impl& z, float drawDistance) {
+    auto& k = z.recountKey;
+    const size_t n = z.h.chunks;
+    memcpy(k.resident, z.resident, n);
+    memcpy(k.desired, z.desired, n);
+    memcpy(k.inCone, z.inCone, n);
+    memcpy(k.parked, z.parked, n);
+    memcpy(k.lod, z.lod, n);
+    memcpy(k.choice, z.choice, n);
+    memcpy(k.order, z.order, z.numOrder * sizeof(z.order[0]));
+    k.numOrder = z.numOrder;
+    k.cell = z.cell;
+    k.haveCamera = z.haveCamera;
+    k.camEye = z.camEye;
+    k.camTarget = z.camTarget;
+    k.halfFovV = z.halfFovV;
+    k.drawDistance = drawDistance;
+    z.recountValid = true;
+}
 void recountZone(Zone::Impl& z) {
+    const float drawDistance = tt::render::activeQuality().drawDistance;
+    if (sameRecount(z, drawDistance)) return;
+    keepRecount(z, drawDistance);
     z.geom = z.tex = 0;
     z.coverGeom = z.coverTex = 0;
     for (uint32_t i = 0; i < z.h.chunks; ++i) {
