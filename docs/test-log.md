@@ -3020,3 +3020,56 @@ Hardware battle frame rate still owed.
 startup, street graph behind the card. Two rounds 29.83 fps mean, 3 hitches,
 slowest 56.30 ms, linear free minimum 8863 KiB. Travel passes; the 2200
 graph loads in the 2226 cover phase. CIA `94495ac3`, crtn.o warning only.
+
+### 2026-12-12 Old and New 3DS, host regression and package checks
+
+Client code `53f7fac`, including the upstream integrations through
+`20b7e41`. The added GPU lifetime fixture ran on `0f00944`. The earlier
+Azahar results above are for other builds. No GUI opened in this pass.
+Console frame rate, loading time, actual heap, linear and VRAM usage,
+audio and stereo comfort need a hardware check.
+
+* Compared `06c197e` with `74045fc` in an instrumented ASan and UBSan host
+  build across 37 local zones. Per profile, 1,010 cells with 128 updates
+  each gave 387,840 center and offset-eye passes. Admission decisions,
+  resident and planned state, far order and submitted IDs matched byte
+  for byte. The test varied lens, placement distance, extra visibility
+  and publication timing. Calls to screenRank fell from 25,378,633 to
+  3,807,042 on Old and 23,829,347 to 3,631,275 on New. The change uses
+  1 KiB of bounded stack scratch during sorting. These counts isolate
+  the sorting change. The later pan fix intentionally changes residency.
+* Ran `tools/zone_test/retain_test.cpp` and `tools/zone_test/ttc_orbit.cpp`
+  with zone.cpp, collision.cpp and address and undefined behavior
+  sanitizers. Narrowing only the lens reduced draws from eight to four.
+  The invalid lens fallback restored eight. In TTC the earlier alternating
+  completions passed. Moving publication before the next update exposed
+  one missing mesh per profile at (101, -117). With `857d20f` each schedule
+  passed all 900 samples per profile. Old peaks were 909,576 geometry
+  bytes, 7,044,096 texture bytes, 132 draws and 14,984 triangles. New
+  peaks were 925,884 bytes, 7,579,328 bytes, 136 and 14,999. All four
+  peaks per profile stayed unchanged.
+* A local mock of the device upload path checked focus at each resident
+  sign during turns. It saw 5,997 selected and 17,939 regular cases on
+  Old and 23,931 regular cases on New with no stale selection. This
+  checks assignments only. Inspect lettering and the plaza in motion.
+* In a separate TTC stress run the mock completed either all queued
+  reads or just the oldest one every 1 to 16 updates during the orbit.
+  Against the same mock before the pan fix, frames with a missing
+  in-cone mesh fell from 575 to 200 of 57,600. Completing all reads
+  every 12 updates still missed 3/900 Old and 6/900 New. Real SD read
+  time and the pixel coverage of a missing mesh remain unknown.
+* `bash tools/perf_test/run.sh` passed, including both-eye submission
+  tracking, replacement charges over two updates, all eight retirement
+  slots and a ninth optional or urgent eviction. Compiled gpu_sync.cpp
+  for ARM with TT_PROFILE=0 and 1. Both objects call C3D_FrameSync.
+  Only the enabled one references svcGetSystemTick and noteSync.
+* The zone unit checks and run_real in `tools/zone_test/run.py` passed
+  37 zones, 1,014 floor samples and 426 malformed cases. A local door
+  traversal checked 564 triggers with three adjusted paths. The host
+  round, animation, battle effects and local network suites passed,
+  including 405 projection checks, 49 gags, 391 descriptor vectors,
+  two clients, Go Home and reconnection from a dynamic zone.
+* `make -j1`, `make cia`, `tools/perf_test/cia_profile.py` and
+  `tools/perf_test/memory_calls.sh` passed. Legacy 64 MB, 268 MHz and
+  DSP mappings retained. ELF text, data and BSS total 3,948,364 bytes.
+  Only the toolchain crtn.o GNU stack warning remained.

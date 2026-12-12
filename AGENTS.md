@@ -635,6 +635,9 @@ server.
   Pump uncovered chunks before upgrades. During playground
   turns, delay distant near upgrades over a real far substitute until six
   updates after the last turn replan. Keep close detail and coverage live.
+  While an upgrade is paused on a single-zone plan, an idle loader may
+  fill one missing far mesh after the card clears. Keep the usual cover,
+  linear memory and slot limits. The warm ring still waits for detail.
   Empty LODs are completion markers. A zero-byte far marker cannot release
   the loading card while a real near mesh is planned for that card chunk.
   Neither retain eviction nor the
@@ -657,8 +660,10 @@ server.
   the near pin. The submitted set admits every
   near mesh before far meshes; when the 150-draw cap bites, generic far scenery
   drops before near draws or sign stand-ins. Up to two picked signs on Old 3DS
-  get a negative texture LOD bias on their sign-letter (palette_2tmlc) textures so the letter
-  mips match New; the rest of the chunk keeps its mips (biased, Toon Hall's plaza tiles aliased). GPU upload stays near
+  sample only their sign-letter textures (palette_2tmlc) one mip finer.
+  Refresh resident signs when the selection changes and restore the original
+  filtering for a sign that leaves the pair. Biasing the whole chunk caused
+  aliasing on Toon Hall's plaza tiles. GPU upload stays near
   8 ms and at most two mesh publishes run per `Place::update`. Near upgrades stop
   at 130 draws. Before an in-cone chunk is dropped for the frame caps, earlier near chunks (not
   the cell, farthest first) step down to far: lodMust near meshes had spent Daisy Gardens' 15k
