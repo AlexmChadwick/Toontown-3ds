@@ -574,7 +574,17 @@ void Client::resetWorld() {
     clearFishing();
     for (District& d : districts_) d.active = false;
     numAvatars_ = 0;
+    // Rejoining can replace both the avatar and the door IDs for the same block.
+    numDoors_ = 0;
     avatarId_ = 0;
+    ownName_[0] = 0;
+    memset(ownDna_, 0, sizeof(ownDna_));
+    ownX_ = ownY_ = ownZ_ = 0;
+    ownCogIndex_ = -1;
+    ownFish_ = OwnFish{};
+    fishMovie_ = FishMovieMsg{};
+    fishSellTrophy_ = false;
+    fishSellCount_ = 0;
     ownStats_ = OwnStats{};
     ownQuests_ = OwnQuests{};
     ownBook_.initDefaults();
