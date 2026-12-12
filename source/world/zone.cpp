@@ -386,6 +386,15 @@ void buildFloorGrid(Zone::Impl& z) {
 }
 } // namespace
 
+namespace {
+void releaseMetadata(Zone::Impl* z) {
+    if (!z) return;
+    free(z->chunks); free(z->vis); free(z->floors); free(z->triggers);
+    free(z->grid.start); free(z->grid.items);
+    delete z;
+}
+} // namespace
+
 Zone::~Zone() { unload(); }
 bool Zone::fail(const char* message) {
     snprintf(error_,sizeof(error_),"%s",message);
@@ -408,25 +417,20 @@ void Zone::unload() {
 #endif
     collision_.unload();
     if (impl_->file) fclose(impl_->file);
-    free(impl_->chunks); free(impl_->vis); free(impl_->floors); free(impl_->triggers);
-    free(impl_->grid.start); free(impl_->grid.items);
-    delete impl_;
+    releaseMetadata(impl_);
     impl_ = nullptr;
 }
-bool Zone::load(const char* path) {
-    const uint64_t metaT0 = tt::loadprof::nowUs();
-    unload();
-    error_[0]=0;
-    if (!path || !*path) return fail("zone: invalid path");
-    impl_ = new(std::nothrow) Impl;
-    if (!impl_) return fail("zone: out of heap");
-    Impl& z=*impl_;
-    z.file=fopen(path,"rb");
-    if (z.file) setvbuf(z.file, nullptr, _IOFBF, 128 * 1024);
+
+namespace {
+bool validateMetadata(Zone::Impl& z, FILE* meta, bool speculative) {
+    constexpr auto kMaxChunks = Zone::kMaxChunks;
+    constexpr auto kGeometryBudget = Zone::kGeometryBudget;
+    constexpr auto kTextureBudget = Zone::kTextureBudget;
+    constexpr auto kTriangleBudget = Zone::kTriangleBudget;
+    using Trigger = Zone::Trigger;
     // Metadata is many small reads scattered over the file. Through the loader's 128 KiB
     // buffer each seek refilled a whole block (about 4 MiB of SD reads to open 2200.tz),
     // so validation reads exact sizes through its own unbuffered handle.
-    FILE* meta=z.file ? fopen(path,"rb") : nullptr;
     if (meta) setvbuf(meta, nullptr, _IONBF, 0);
     bool ok=meta && readAt(meta,0,&z.h,sizeof(z.h));
     Header& h=z.h;
@@ -434,6 +438,10 @@ bool Zone::load(const char* path) {
        (h.version==3 || (!h.poolOff && !h.poolSize)) &&
        h.branch>0 && h.branch<=65535 && h.chunks>0 && h.chunks<=kMaxChunks &&
        h.vis<=kMaxChunks*kMaxChunks && h.floors<=100000 && h.triggers<=4096 && h.size<=128u*1024*1024;
+    // The current world stays live during preview. Never speculate on
+    // more than 512 KiB of tables. Larger zones follow the normal path.
+    if (speculative && ok && h.chunks*104u + h.vis*2u + h.floors*40u + h.triggers*156u > 512u*1024u)
+        return false;
     const uint32_t stride=h.version>=2 ? 104 : 80;
     if (ok) {
         ok=fseek(meta,0,SEEK_END)==0 && ftell(meta)==static_cast<long>(h.size) &&
@@ -525,10 +533,76 @@ bool Zone::load(const char* path) {
         }
         ok=geom<=kGeometryBudget && tex<=kTextureBudget && draws<=150 && (h.version==1 || tris<=kTriangleBudget);
     }
-    if (ok) {
-        ok=collision_.loadFrom(meta,h.collisionOff,h.collisionSize,"tz collision");
+    return ok;
+}
+} // namespace
+
+Zone::Metadata::~Metadata() {
+    releaseMetadata(data_);
+    std::free(collisionBytes_);
+}
+
+bool Zone::Metadata::matches(const char* path) const {
+    return data_ && path && !std::strcmp(path, path_);
+}
+
+bool Zone::Metadata::prepare(const char* path) {
+    releaseMetadata(data_);
+    data_ = nullptr;
+    std::free(collisionBytes_);
+    collisionBytes_ = nullptr;
+    if (!path || !*path || std::strlen(path) >= sizeof(path_)) return false;
+    Impl* z = new(std::nothrow) Impl;
+    if (!z) return false;
+    FILE* meta = std::fopen(path, "rb");
+    const bool ok = meta && validateMetadata(*z, meta, true);
+    // Read only immutable bytes here. Validation and all collision state
+    // remain on the main thread, using the same parser as a cold load.
+    if (ok && z->h.collisionSize <= 512u * 1024) {
+        collisionBytes_ = static_cast<uint8_t*>(std::malloc(z->h.collisionSize));
+        if (collisionBytes_ && !readAt(meta, z->h.collisionOff, collisionBytes_, z->h.collisionSize)) {
+            std::free(collisionBytes_);
+            collisionBytes_ = nullptr;
+        }
     }
-    if (meta) fclose(meta);
+    if (meta) std::fclose(meta);
+    if (!ok) {
+        releaseMetadata(z);
+        return false;
+    }
+    std::strcpy(path_, path);
+    data_ = z;
+    return true;
+}
+
+bool Zone::load(const char* path, Metadata* prepared) {
+    const uint64_t metaT0 = tt::loadprof::nowUs();
+    unload();
+    error_[0]=0;
+    if (!path || !*path) return fail("zone: invalid path");
+    const bool ready = prepared && prepared->matches(path);
+    if (ready) {
+        impl_ = prepared->data_;
+        prepared->data_ = nullptr;
+    } else {
+        impl_ = new(std::nothrow) Impl;
+    }
+    if (!impl_) return fail("zone: out of heap");
+    Impl& z=*impl_;
+    Header& h=z.h;
+    z.file=fopen(path,"rb");
+    if (z.file) setvbuf(z.file, nullptr, _IOFBF, 128 * 1024);
+    bool ok = false;
+    if (z.file && ready && prepared->collisionBytes_) {
+        ok = collision_.adopt(prepared->collisionBytes_, h.collisionSize, "tz collision");
+        prepared->collisionBytes_ = nullptr;
+    } else if (z.file) {
+        FILE* meta = fopen(path, "rb");
+        if (meta && ready) setvbuf(meta, nullptr, _IONBF, 0);
+        ok = meta && (ready || validateMetadata(z, meta, false)) &&
+             collision_.loadFrom(meta, h.collisionOff, h.collisionSize, "tz collision");
+        if (meta) fclose(meta);
+    }
 #ifdef __3DS__
     if (ok) {
         z.models=new(std::nothrow) render::Model[h.chunks];

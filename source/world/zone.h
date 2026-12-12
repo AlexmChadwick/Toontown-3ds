@@ -33,7 +33,24 @@ public:
     // Main thread, outside C3D_FrameBegin/End. Chunks and collision are read straight
     // from the open .tz (Model::loadFrom / CollisionWorld::loadFrom); every linear
     // allocation goes through tt::mem::LinearGuard, so it is safe next to the toon loader.
-    bool load(const char* path);
+    struct Impl;
+    // One optional preview of the immutable destination. No open file,
+    // collision pointers, GPU allocations or live jobs cross this boundary.
+    class Metadata {
+    public:
+        Metadata() = default;
+        ~Metadata();
+        Metadata(const Metadata&) = delete;
+        Metadata& operator=(const Metadata&) = delete;
+        bool prepare(const char* path);
+        bool matches(const char* path) const;
+    private:
+        friend class Zone;
+        Impl* data_ = nullptr;
+        uint8_t* collisionBytes_ = nullptr;
+        char path_[96] = {};
+    };
+    bool load(const char* path, Metadata* prepared = nullptr);
     void unload();
     bool loaded() const { return impl_ != nullptr; }
     const char* error() const { return error_; }
@@ -129,9 +146,6 @@ public:
                    bool tunnelsOnly = false) const;
     CollisionWorld& collision() { return collision_; }
     const CollisionWorld& collision() const { return collision_; }
-
-public:
-    struct Impl; // public so the loader thread entry point can see it
 
 private:
     bool fail(const char* message);

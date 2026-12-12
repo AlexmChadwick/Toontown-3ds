@@ -7,6 +7,12 @@ namespace tt::crash {
 
 // Installs the handler for the calling thread (call once from each long-lived thread).
 void installForThisThread();
+// Short-lived jobs can own an exception stack until they have been joined.
+// Repeated launches then never recycle a live long-running worker's stack.
+struct WorkerStack {
+    alignas(8) unsigned char bytes[0x4000];
+};
+void installForJob(WorkerStack& stack);
 // gfx is initialized: panic() may draw its report with the CPU console.
 void screensReady();
 // True once a panic started (other threads stop drawing over the report).

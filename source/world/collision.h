@@ -127,6 +127,9 @@ public:
     const CollCap* caps() const { return caps_; }
 
 private:
+    friend class Zone;
+    // Takes ownership of the malloc buffer even on validation failure.
+    bool adopt(uint8_t* blob, uint32_t usize, const char* path);
     struct CellLists { // pointers into cell data for one cell
         const uint16_t* counts; // floorT, floorC, wallT, wallC, camT, camC
         const uint16_t* idx;

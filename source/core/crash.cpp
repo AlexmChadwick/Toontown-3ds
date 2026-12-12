@@ -14,7 +14,7 @@ namespace {
 // One handler stack per thread (two threads faulting together must not share one): the
 // first install (the main thread) gets the large one, the worker threads the small ones.
 constexpr size_t kHandlerStackSize = 0x8000;
-constexpr size_t kWorkerStackSize = 0x4000;
+constexpr size_t kWorkerStackSize = sizeof(WorkerStack);
 constexpr int kWorkerStacks = 6; // asset loader, toon cache, zone loader, music stream, net, spare
 alignas(8) u8 gHandlerStack[kHandlerStackSize];
 alignas(8) u8 gWorkerStacks[kWorkerStacks][kWorkerStackSize];
@@ -109,6 +109,10 @@ namespace {
 }
 
 } // namespace
+
+void installForJob(WorkerStack& stack) {
+    threadOnException(onException, stack.bytes + sizeof(stack.bytes), WRITE_DATA_TO_HANDLER_STACK);
+}
 
 void installForThisThread() {
     const int slot = __atomic_fetch_add(&gInstalls, 1, __ATOMIC_SEQ_CST);

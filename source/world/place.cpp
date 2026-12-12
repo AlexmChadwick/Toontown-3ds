@@ -10,6 +10,10 @@
 #include <sys/stat.h>
 
 #include "core/log.h"
+#include "core/crash.h"
+#include "core/data_paths.h"
+#include "core/gpu_sync.h"
+#include <new>
 // ---- tutorial ----
 #include "world/tutorial_zones.h"
 // ---- end tutorial ----
@@ -114,7 +118,53 @@ bool tzPath(u32 zoneId, char* out, size_t outSize) {
     return exists(out);
 }
 
+// Only a full CIA has immutable zone files. Validate the next zone's
+// scattered model headers while the departure movie is playing. Keep
+// collision, interests and all live world state on the main thread.
+struct Preview {
+    char path[96] = {};
+    Zone::Metadata metadata;
+    tt::crash::WorkerStack stack;
+    Thread worker = nullptr;
+};
+Preview* pending = nullptr;
+u32 requested = 0;
+
+void previewWorker(void* arg) {
+    auto& job = *static_cast<Preview*>(arg);
+    tt::crash::installForJob(job.stack);
+    job.metadata.prepare(job.path);
+}
+
+bool previewDone() {
+    if (!pending || !pending->worker) return true;
+    if (R_FAILED(threadJoin(pending->worker, 0))) return false;
+    threadFree(pending->worker);
+    pending->worker = nullptr;
+    return true;
+}
+
 } // namespace
+
+void Place::preview(u32 zoneId) {
+    if (requested == zoneId || !previewDone()) return;
+    delete pending;
+    pending = nullptr;
+    requested = zoneId;
+    if (!zoneId || !tt::data::bundled || !tt::gpu::vblankLive()) return;
+    auto* job = new(std::nothrow) Preview;
+    if (!job) return;
+    if (tzPath(zoneId, job->path, sizeof(job->path)))
+        job->worker = threadCreate(previewWorker, job, 32 * 1024, 0x32, 0, false);
+    if (job->worker) pending = job;
+    else delete job;
+}
+
+void Place::shutdownPreview() {
+    if (pending && tt::gpu::joinBounded(pending->worker, "zone preview")) delete pending;
+    pending = nullptr; // On exit timeout the worker retains its whole allocation.
+    requested = 0;
+}
 
 bool Place::available(u32 zoneId) {
     Place probe;
@@ -205,7 +255,14 @@ bool Place::load(u32 zoneId) {
     if (tzPath(zoneId, tz, sizeof(tz))) {
         unload();
         const u64 t0 = svcGetSystemTick();
-        if (!zone_.load(tz)) {
+        Zone::Metadata* prepared = nullptr;
+        if (pending && previewDone() && pending->metadata.matches(tz)) {
+            prepared = &pending->metadata;
+            TT_LOG("place: prepared metadata for zone %lu", static_cast<unsigned long>(zoneId));
+        }
+        const bool ok = zone_.load(tz, prepared);
+        preview(0);
+        if (!ok) {
             TT_LOG("place: %s", zone_.error());
             unload();
             return false;

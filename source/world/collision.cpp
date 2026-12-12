@@ -303,12 +303,19 @@ bool CollisionWorld::loadFrom(FILE* f, uint32_t base, uint32_t sizeBytes, const 
         TT_LOG("collision: cannot read %s", path);
         return false;
     }
+    return adopt(blob, sizeBytes, path);
+}
 
+bool CollisionWorld::adopt(uint8_t* blob, uint32_t usize, const char* path) {
+    unload();
+    if (!blob || usize < kHeaderSize) {
+        free(blob);
+        return false;
+    }
     Header h;
     memcpy(&h, blob, sizeof(h));
     uint32_t magic;
     memcpy(&magic, h.magic, 4);
-    const uint32_t usize = static_cast<uint32_t>(size);
     auto sectionOk = [usize](uint32_t off, uint64_t bytes) {
         return (off & 3) == 0 && off >= kHeaderSize && off + bytes <= usize;
     };

@@ -2758,6 +2758,8 @@ int main() {
         uiState.teleportFromMap = false;
 
         transition.update(dt, player, place, netStarted ? &net : nullptr);
+        if (bundled && heapRep.heap >= tt::mem::kHeapBudget && !transition.readyToLoad())
+            tt::world::Place::preview(transition.departing() ? transition.targetZone() : 0);
         const char* doorReject = nullptr;
         if (transition.takeDoorReject(&doorReject) && doorReject) {
             toast = doorReject;
@@ -4479,6 +4481,7 @@ int main() {
     // runs in reverse init order: network (last up) first, audio before citro2d/citro3d.
     TT_LOG("exit: begin (vblank %s)", tt::gpu::vblankLive() ? "live" : "off");
     tt::log::setFlushEveryLine(true);
+    tt::world::Place::shutdownPreview();
     if (netStarted) net.stop();
     if (netConnReady) netConn.shutdown();
     TT_LOG("exit: network down");

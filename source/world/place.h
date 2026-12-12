@@ -38,6 +38,9 @@ public:
 
     // True if this zone's files are present (so a tunnel/door can lead there).
     static bool available(u32 zoneId);
+    // Main thread only. Zero abandons any outstanding destination.
+    static void preview(u32 zoneId);
+    static void shutdownPreview();
     bool load(u32 zoneId);
     void unload();
     u32 zoneId() const { return zoneId_; }
