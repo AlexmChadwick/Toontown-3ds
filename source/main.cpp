@@ -1975,7 +1975,10 @@ int main() {
             }
             uint32_t goZone = 0;
             bool goFromMap = false;
-            if (net.groupsTakeTravel(goZone, goFromMap) && !uiState.teleportRequest) {
+            // Manual travel supersedes a join, including any friend reply still in flight.
+            if (uiState.teleportRequest || uiState.playgroundRequest || uiState.homeRequest) {
+                net.groupsCancelTravel();
+            } else if (net.groupsTakeTravel(goZone, goFromMap)) {
                 if (tt::world::Place::available(goZone)) {
                     uiState.teleportRequest = goZone;
                     uiState.teleportFromMap = goFromMap;

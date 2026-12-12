@@ -190,6 +190,13 @@ void Client::groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t i
     }
 }
 
+void Client::groupsCancelTravel() {
+    groups_.goZone = 0;
+    groups_.goFromMap = false;
+    groups_.awaitFriend = 0;
+    groups_.hoodFallback = 0;
+}
+
 void Client::groupsResult(uint8_t op, uint8_t code, uint32_t groupId) {
     groups_.status[0] = 0;
     if (code != groups::kOk) {
@@ -198,12 +205,10 @@ void Client::groupsResult(uint8_t op, uint8_t code, uint32_t groupId) {
     } else if (op == groups::kOpCreate) {
         std::snprintf(groups_.status, sizeof(groups_.status), "%s", groups::kCreated);
     } else if (op == groups::kOpLeave) {
+        groupsCancelTravel();
         std::snprintf(groups_.status, sizeof(groups_.status), "%s", groups::kLeft);
     } else if (op == groups::kOpJoin) {
-        groups_.goZone = 0;
-        groups_.goFromMap = false;
-        groups_.awaitFriend = 0;
-        groups_.hoodFallback = 0;
+        groupsCancelTravel();
         const groups::GroupView* g = nullptr;
         for (int i = 0; i < groups_.count; i++)
             if (groups_.groups[i].id == groupId) g = &groups_.groups[i];

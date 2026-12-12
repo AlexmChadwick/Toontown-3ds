@@ -66,4 +66,28 @@ int main() {
     c.groupsWatch(false);
     c.groupsWatch(false);
     assert(capture.sends == 4);
+
+    c.friends_.teleport = {true, 456, 1, 321, 1000, 1105, 0};
+    auto pending = [&]() {
+        c.groups_.awaitFriend = 456;
+        c.groups_.hoodFallback = 1000;
+    };
+    uint32_t zone = 0;
+    bool fromMap = false;
+    pending();
+    c.groupsResult(tt::groups::kOpLeave, tt::groups::kErrRate, 77);
+    c.groupsOnTeleportResult();
+    assert(c.groupsTakeTravel(zone, fromMap) && zone == 1105 && !fromMap);
+    pending();
+    c.groupsResult(tt::groups::kOpLeave, tt::groups::kOk, 77);
+    c.groupsOnTeleportResult();
+    assert(!c.groupsTakeTravel(zone, fromMap) && !c.groups_.hoodFallback);
+    c.groups_.goZone = 1000;
+    c.groups_.goFromMap = true;
+    c.groupsResult(tt::groups::kOpLeave, tt::groups::kOk, 77);
+    assert(!c.groupsTakeTravel(zone, fromMap) && !c.groups_.goFromMap);
+    pending();
+    c.groupsCancelTravel();
+    c.groupsOnTeleportResult();
+    assert(!c.groupsTakeTravel(zone, fromMap));
 }

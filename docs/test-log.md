@@ -2618,3 +2618,11 @@ about crtn.o missing .note.GNU-stack. On the host, all seven
 data, including 405 projection points. `python3 -I tools/anim_test/run.py`
 passed with a 4000128-byte cache peak. The Loopy HQ host fixture retained
 its marker across 120 pressure ticks at 75 draws.
+
+### 2026-12-12 Groups travel cancellation on d426d78
+
+The ASan/UBSan host client fixture `tools/perf_test/extensions.cpp` passed
+late friend replies after successful and failed leave, queued Map travel
+on leave, and manual travel superseding a pending friend response.
+`make -j6` built the 3DSX. The same crtn.o linker warning remains. No
+hardware, fps, memory or live manager checks for these paths.

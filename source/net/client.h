@@ -1911,6 +1911,7 @@ public:
     void groupsWatch(bool on);
     void groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t id);
     // Join asked the main loop to travel. fromMap sends checkTeleportAccess first.
+    void groupsCancelTravel();
     bool groupsTakeTravel(uint32_t& zone, bool& fromMap);
     // A teleportQuery started by a join got its teleportResponse.
     void groupsOnTeleportResult();
