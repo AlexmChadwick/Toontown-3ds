@@ -2492,3 +2492,13 @@ waits and two 142 ms capture hitches. No continuous coverage claim.
 Host Loopy marker and extended retain suite exited 0. Packaged CIA
 f89712c2: 268 MHz, no L2, Legacy 64 MB, DSP service and RW mapping
 verified by `cia_profile.py`. No console DSP or stereo check.
+
+2026-12-11 `b468f73`, Old Azahar 100 percent, Null sink, shots off
+after boot. Both boot pairs reviewed. `r6-timing`: 61 windows, idle
+29.80 fps, motion 29.50, four views 29.84, peak heap / minimum free
+linear / VRAM 3771 / 10598 / 4194 KiB. Seven hitches up to 67.64 ms.
+`r6-battle`: timed 20 WaitForInput windows with four suits on loopback,
+29.79 fps, 4599 / 12298 / 4194 KiB. 73.90 ms HUD hitch, separate
+66.83 ms entry hitch. No movie or audio result. Logs and sample
+boundaries in `qa/oldperf/AFTER.md`. `round_host.sh` exited 0 including
+all five checks, 405 projection points. No hardware results.

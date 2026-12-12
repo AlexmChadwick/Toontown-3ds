@@ -1,6 +1,38 @@
-9eb199cc95b68f05ba75c4361b67f766caae1d36
+b468f739335e5056320fd9cfad8272e9882daa49
 
 # Old 3DS after changes, 2026-12-11
+
+## Round 6: one product, Old Azahar
+
+Same [baseline](BASELINE.md) bake, 100 percent Old model and aggregation,
+Null audio, stereo off. The [TTC log](r6-timing.txt) includes all four
+TTC views and no gameplay screenshots. The [orbit dump](r6-orbit.txt)
+was a separate run. These are means of one-second samples and reciprocal
+frame times, not percentiles. Emulation is not cycle accurate.
+
+| Workload | Samples | fps min / mean / max | Approx ms | Hitches >=50 ms | Worst ms |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Initial idle | 2 | 29.7 / 29.80 / 29.9 | 33.56 | 0 | none logged |
+| Run, turn, jump, walk, orbit | 10 | 26.9 / 29.50 / 29.9 | 33.93 | 4 | 67.18 |
+| Four TTC views | 49 | 28.9 / 29.84 / 29.9 | 33.52 | 3 | 67.64 |
+| Four-Cog input | 20 | 27.8 / 29.79 / 29.9 | 33.57 | 1 | 73.90 |
+
+Offline boot log to first step was 5.891 s, including 0.959 s for
+foreground coverage. This is 0.769 s longer than the original baseline
+and 2.240 s shorter than the round 5 after run. Peak sampled heap was
+3771 KiB; minimum free linear / VRAM 10598 / 4194 KiB. The 12 MiB
+linear target is still missed. All seven hitches were wait-dominated.
+No offline timing frame logged over 100 ms. See [streaming](FLICKER.md)
+for read sizes and the limits of the orbit result.
+
+[Loopback input](r6-battle.txt) uses the same four opponents and
+WaitForInput interval as the baseline. Peak heap 4599 KiB, minimum free
+linear / VRAM 12298 / 4194 KiB. HUD took 40.87 ms of the 73.90 ms
+frame. There was also a 66.83 ms network entry hitch just before the
+active interval. No working DSP, stock AI or attack movies. These figures
+cannot establish sustained 30 fps in a fight. HARDWARE-OWED.
+
+Recalculate with `python3 -I tools/perf_test/round_stats.py qa/oldperf/{before-timing,r6-timing,before-battle,r6-battle}.txt`.
 
 ## Round 5: Old Azahar, not hardware
 
@@ -40,9 +72,9 @@ silent. This difference does not predict the result with working DSP.
 HARDWARE-OWED: emulation is not cycle accurate. These timings do not
 establish 30 fps, memory safety, load time or audio on an Old console.
 
-## Loopy Lane HQ pressure repro, final change
+## Loopy Lane HQ pressure repro, round 5
 
-The table above predates `9eb199c`. The final product was measured
+The round 5 table predates `9eb199c`. That revision was measured
 separately at the second Loopy Lane HQ door with the same first four
 poses as `d251bfd`. At pose 4, the last 15 sampled windows averaged
 14.98 fps [before](before-hq.txt) and 29.92 fps [after](after-hq.txt).

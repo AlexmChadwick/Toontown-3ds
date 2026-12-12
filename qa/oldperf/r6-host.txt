@@ -1,0 +1,32 @@
+b468f739335e5056320fd9cfad8272e9882daa49
+Checking hood
+Checking ttc_links
+2000: 9 doors (2 HQ), 4 tunnels
+2100: 43 doors (2 HQ), 2 tunnels
+2200: 30 doors (2 HQ), 2 tunnels
+2300: 23 doors (2 HQ), 2 tunnels
+2000: 9 doors (2 HQ), 4 tunnels
+Checking owner
+[22:51:18.627] net: our DNA 000000000000000000000000000000
+[22:51:18.627] clerks: owner kart field 0 value 0
+[22:51:18.627] clerks: owner kart field 1 value 0
+[22:51:18.627] clerks: owner kart field 2 value 0
+[22:51:18.627] clerks: owner kart field 3 value 0
+[22:51:18.627] clerks: owner kart field 4 value 0
+[22:51:18.627] clerks: owner kart field 5 value 0
+[22:51:18.627] clerks: owner kart field 6 value 0
+[22:51:18.627] clerks: owner kart field 7 value 0
+[22:51:18.627] clerks: owner kart field 8 value 0
+[22:51:18.627] clerks: owner setKartAccessoriesOwned
+[22:51:18.627] net: playing as 123 "" laff 27/42
+[22:51:18.627] net: our DNA 000000000000000000000000000000
+[22:51:18.628] net: incomplete owner view of 123, ignoring
+[22:51:18.628] net: our DNA 000000000000000000000000000000
+[22:51:18.628] net: playing as 123 "" laff 0/42
+Owner fields: required order, signed HP, updates, truncated snapshot and reset checked
+Checking street_interest
+[22:51:25.318] net: street cell 2226 (9 zones in interest)
+[22:51:25.318] net: street cell 2226 (9 zones in interest)
+Checking projection
+OK: 405 grid points, 0 failures
+All five host checks exited 0

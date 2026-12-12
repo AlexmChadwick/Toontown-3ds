@@ -34,6 +34,11 @@ that state. It does not simulate the stock AI, attacks, rewards or network
 latency. The first fps window can include entry. Emulation is not cycle
 accurate and cannot establish real 268 MHz performance.
 
+Round 6 reuses these same two archived measurements. Replaying them
+through `tools/perf_test/round_stats.py` gives the same sample counts,
+means and hitch counts. Compare to the single [b468f73 build](AFTER.md).
+Do not substitute the capture runs, which include slow screenshot I/O.
+
 ## Earlier archived Old emulator results
 
 Source `198a68e2bf971e246e84762876558133fbbb90b8`, app SHA-256
