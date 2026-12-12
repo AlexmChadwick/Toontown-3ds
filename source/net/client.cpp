@@ -2757,7 +2757,10 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
     switch (fieldId) {
     case dc::DistributedSmoothNode::k_clearSmoothing:
         r.i8(); // dummy argument
-        if (t.active && r.ok()) pushEvent(EventType::ClearSmoothing, t.doId);
+        if (!r.ok()) return false;
+        // A following setSmStop must not replay the old pose and consume the reset.
+        t.moving = false;
+        if (t.active) pushEvent(EventType::ClearSmoothing, t.doId);
         break;
     case dc::DistributedToon::k_setName:
         r.string(t.name, sizeof(t.name));
