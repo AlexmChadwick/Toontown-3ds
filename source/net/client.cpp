@@ -572,6 +572,7 @@ void Client::resetWorld() {
     for (District& d : districts_) d.active = false;
     numAvatars_ = 0;
     avatarId_ = 0;
+    ownStats_ = OwnStats{};
     ownQuests_ = OwnQuests{};
     ownBook_.initDefaults();
     movieHead_ = movieTail_ = 0;
@@ -803,14 +804,28 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
     if (classId == dc::DistributedToon::kClassId) {
         if (doId == avatarId_) {
             if (!owner) return; // our own toon seen through an interest
-            for (uint16_t i = 0; i < reqCount && r.ok(); ++i) applyOwnField(r, req[i]);
+            // Required fields include maxHp then hp. Do not publish a partial
+            // snapshot as a playable avatar if a later field fails to decode.
+            const OwnStats previous = ownStats_;
+            for (uint16_t i = 0; i < reqCount && r.ok(); ++i) {
+                if (!applyOwnField(r, req[i])) r.fail();
+            }
             if (other) {
                 uint16_t n = r.u16();
-                for (uint16_t i = 0; i < n && r.ok(); ++i) applyOwnField(r, r.u16());
+                for (uint16_t i = 0; i < n && r.ok(); ++i) {
+                    const uint16_t field = r.u16();
+                    if (!r.ok() || !applyOwnField(r, field)) r.fail();
+                }
             }
-            if (!r.ok()) TT_LOG("net: owner view of %u did not parse", unsigned(doId));
+            if (!r.ok() || r.remaining() || ownStats_.maxHp <= 0) {
+                ownStats_ = previous;
+                TT_LOG("net: incomplete owner view of %u, ignoring", unsigned(doId));
+                if (state_ == State::PlayAvatar) fail("Incomplete Toon data. Please reconnect.", false);
+                return;
+            }
             ownerReceived_ = true;
-            TT_LOG("net: playing as %u \"%s\"", unsigned(doId), ownName_);
+            TT_LOG("net: playing as %u \"%s\" laff %d/%d", unsigned(doId), ownName_,
+                   int(ownStats_.hp), int(ownStats_.maxHp));
             if (state_ == State::PlayAvatar) {
                 setState(State::EnterZone);
                 maybePickDistrict();
@@ -1662,7 +1677,7 @@ bool Client::applyOwnField(DatagramReader& r, uint16_t fieldId) {
         Bytes b = r.blob();
         if (r.ok()) memcpy(ownDna_, b.data, b.len < kDnaSize ? b.len : kDnaSize);
         if (r.ok()) {
-            char hex[2 * kDnaSize + 1];
+            char hex[2 * kDnaSize + 1] = {};
             for (uint32_t i = 0; i < kDnaSize && i < b.len; i++) snprintf(hex + 2 * i, 3, "%02x", ownDna_[i]);
             TT_LOG("net: our DNA %s", hex);
         }

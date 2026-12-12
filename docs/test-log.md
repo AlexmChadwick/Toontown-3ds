@@ -2298,3 +2298,12 @@ Speedway sphere. All eight HQ exits had floors and no wall push or immediate
 trigger at the walk-out endpoint. Also checked RomFS TTC (9 doors, 4 tunnels).
 The fixture does not simulate a failed file read, movie or online server.
 The original trap is unconfirmed. No emulator, hardware, fps or memory result.
+
+### 2026-12-11, Round 5 on 70a996b, owner laff
+
+`tools/perf_test/owner.cpp` with the host nettest sources exercised Client.
+The old reader accepted an incomplete generate. After the guard the fixture
+needed the stock 32-byte summons default. The corrected run exited 0: 27/42,
+signed -1, independent updates, incomplete zero rejected, genuine zero
+accepted and stale stats cleared. Stock toon.dc and requiredOwner both put
+signed max before current. No live laff, frame or memory measurements.
