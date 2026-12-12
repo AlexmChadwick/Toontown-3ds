@@ -1,6 +1,5 @@
 #include "render/ui_font.h"
 #include "ui/balloons.h"
-#include "ui/nametag_layout.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -99,10 +98,10 @@ void Balloons::addSpeaker(float sx, float sy, const char* name, const char* phra
     s.sy = sy;
     s.age = ageSec;
     s.depth = depth;
-    s.name = name && name[0] ? name : nullptr;
-    s.phrase = phrase && phrase[0] && ageSec < kHoldSec + kFadeSec ? phrase : nullptr;
+    s.speech = phrase && phrase[0] && ageSec < kHoldSec + kFadeSec;
+    s.text = s.speech ? phrase : (name && name[0] ? name : nullptr);
     s.nameColor = nameColor;
-    s.nameEntry = s.phraseEntry = -1;
+    s.entry = -1;
     s.reversed = reversed;
     s.badge = badge >= 1 && badge <= kBadgeCount ? badge : 0;
 }
@@ -210,7 +209,7 @@ int Balloons::resolve(const char* s, bool wrap) {
     return freeSlot;
 }
 
-void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
+void Balloons::draw(C3D_RenderTarget* top, C3D_RenderTarget* right, const C3D_FVec* eyeRows) {
     if (!buf_ || !cache_) return;
 
     // A crowded frame can exceed the glyph budget. Flush once and retain
@@ -219,10 +218,9 @@ void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
         bool complete = true;
         for (int i = 0; i < numSpeakers_; ++i) {
             Speaker& s = speakers_[i];
-            s.nameEntry = s.phraseEntry = -1;
-            if (s.phrase) s.phraseEntry = resolve(s.phrase, true);
-            else if (s.name) s.nameEntry = resolve(s.name, false);
-            if (s.nameEntry < 0 && s.phraseEntry < 0 && (s.name || s.phrase)) {
+            if (!s.text) continue;
+            s.entry = resolve(s.text, s.speech);
+            if (s.entry < 0) {
                 complete = false;
                 if (!pass) break;
             }
@@ -231,8 +229,9 @@ void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
         flush();
     }
 
-    // Far to near, so nearer speakers draw on top.
-    int order[kMaxSpeakers];
+    // Resolve, sort and place once for both eyes. Far to near for drawing.
+    Layout layout;
+    u8* order = layout.order;
     for (int i = 0; i < numSpeakers_; i++) {
         int j = i;
         while (j > 0 && speakers_[order[j - 1]].depth < speakers_[i].depth) {
@@ -242,21 +241,31 @@ void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
         order[j] = i;
     }
 
-    NameRect tags[kMaxSpeakers];
-    int tagCount = 0;
+    const bool stereo = right && eyeRows;
+    layout.tagCount = 0;
     for (int oi = numSpeakers_ - 1; oi >= 0; --oi) {
         const Speaker& s = speakers_[order[oi]];
-        if (s.nameEntry < 0) continue;
-        const Entry& e = cache_[s.nameEntry];
+        if (s.entry < 0 || s.speech) continue;
+        const Entry& e = cache_[s.entry];
         const bool badge = s.badge && badgeReady_;
         const float w = e.w + (badge ? kBadgeCell + kBadgeGap : 0.0f) + 2 * kNamePad;
         const float h = badge && kBadgeCell + 2.0f > e.h + kNamePad ? kBadgeCell + 2.0f : e.h + kNamePad;
-        NameRect box{clampf(s.sx - w * 0.5f, kScreenPad, kTopW - kScreenPad - w),
-                     clampf(s.sy - h, kScreenPad, kTopH - kScreenPad - h), w, h};
-        box.y = nameTop(box, tags, tagCount);
-        tags[tagCount++] = box;
+        const auto tagX = [&](float shift) {
+            return clampf(s.sx + shift - w * 0.5f, kScreenPad, kTopW - kScreenPad - w);
+        };
+        NameRect box{tagX(stereo ? stereoShift(eyeRows[0], s.depth) : 0.0f),
+                     clampf(s.sy - h, kScreenPad, kTopH - kScreenPad - h), w, h,
+                     stereo ? tagX(stereoShift(eyeRows[1], s.depth)) : 0.0f};
+        box.y = nameTop(box, layout.tags, layout.tagCount, stereo);
+        layout.tags[layout.tagCount++] = box;
     }
 
+    drawEye(top, layout, stereo ? &eyeRows[0] : nullptr, false);
+    if (stereo) drawEye(right, layout, &eyeRows[1], true);
+}
+
+void Balloons::drawEye(C3D_RenderTarget* top, const Layout& layout, const C3D_FVec* eyeRow, bool right) {
+    int tagCount = layout.tagCount;
     C2D_SceneBegin(top);
     // The world left its depth buffer on this target; overlays must not be depth tested.
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
@@ -267,10 +276,11 @@ void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
     const u32 kInk = C2D_Color32(0x00, 0x00, 0x00, 0xFF);
 
     for (int oi = 0; oi < numSpeakers_; oi++) {
-        const Speaker& s = speakers_[order[oi]];
-        const float headX = s.sx + (eyeRow ? stereoShift(*eyeRow, s.depth) : 0.0f);
-        if (s.phraseEntry >= 0) {
-            const Entry& e = cache_[s.phraseEntry];
+        const Speaker& s = speakers_[layout.order[oi]];
+        if (s.entry < 0) continue;
+        const Entry& e = cache_[s.entry];
+        if (s.speech) {
+            const float headX = s.sx + (eyeRow ? stereoShift(*eyeRow, s.depth) : 0.0f);
             const float a = s.age <= kHoldSec ? 1.0f : clampf(1.0f - (s.age - kHoldSec) / kFadeSec, 0.0f, 1.0f);
             const float bw = e.w + 2 * kBubblePadX, bh = e.h + 2 * kBubblePadY;
             const float tipX = clampf(headX, kScreenPad + kBubbleRadius + kTailHalfW,
@@ -290,15 +300,14 @@ void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
                              fill, kZ);
             C2D_DrawText(&e.text, C2D_WithColor, bx + kBubblePadX, by + kBubblePadY, kZ, kTextScale, kTextScale,
                          withAlpha(kInk, a));
-        } else if (s.nameEntry >= 0) {
-            const Entry& e = cache_[s.nameEntry];
+        } else {
             // Platform badge left of the name, inside the tag (1:1, about the name's cap height).
             const bool badge = s.badge && badgeReady_;
             const float badgeW = badge ? kBadgeCell + kBadgeGap : 0.0f;
             const float textH = e.h + kNamePad;
-            const NameRect& box = tags[--tagCount];
+            const NameRect& box = layout.tags[--tagCount];
             const float bw = box.w, bh = box.h;
-            const float bx = eyeRow ? clampf(headX - bw * 0.5f, kScreenPad, kTopW - kScreenPad - bw) : box.x;
+            const float bx = right ? box.rightX : box.x;
             const float by = box.y;
             roundRect(bx, by, bw, bh, kNameRadius, kWhiteA);
             if (badge) drawBadge(s.badge, bx + kNamePad, by + (bh - kBadgeCell) * 0.5f);
