@@ -394,7 +394,7 @@ An independent repeat bake produced **43 byte-identical files** (seven zone trip
 eight TTM/TTC pairs and six moving-prop metadata files). No make, Azahar, push or
 merge was performed.
 
-## Near tiles, far colour meshes, ground split — 2026-10-30
+## Near tiles, far colour meshes, ground split - 2026-10-30
 
 `bake_street.py` now takes two atlas profiles. The near mesh uses 64px tiles, an
 8px gutter and three mips downsampled per tile (gutters do not bleed). Upward
@@ -425,7 +425,7 @@ first, and stops at the caps. Planned rows sample both the Old 160 and New 260
 near radii. The first three-zone bake filled a 150-draw plan; the table in the
 next section is the rebake under the 130-draw cap.
 
-## Far hill cards and the 130-draw cap — 2026-10-30
+## Far hill cards and the 130-draw cap - 2026-10-30
 
 TTC's backdrop hills (`BG5_1`, `BG5_2`, `BG5_3`) are a handful of ~130-unit
 alpha-tested quads. `_colorize_far` used to sample one texel per corner. The
@@ -443,7 +443,7 @@ at grid 128 was one draw per cell (197) and `choose_far` cannot merge across
 cells; the ladder stops at 192, where the far view is 116 draws. A fit that
 keeps under `FAR_BODY` (4000) far triangles does not stop the search: Bossbot
 HQ at grid 96 survived only by voxel-deleting the mesh (about 700 triangles),
-and grid 128 keeps 9k–12k. Cog HQs use this same near atlas, ground split and
+and grid 128 keeps 9k-12k. Cog HQs use this same near atlas, ground split and
 far path, with vis out to the New 3DS distance. The RomFS playground
 (`bake_zone.py` / `rewrite_ground_ttm.py`) loosens the ground-edge cap until the
 single mesh is under 15k triangles. `ttc_sz.ttm` is 14,609 triangles at edge 30.
@@ -459,7 +459,7 @@ geometry and 8 MiB textures.
 **Near chunks first (2026-10-30), then replaced.** The 130-draw cap counted every
 resident chunk, behind the camera too. Promoting chunks within `Quality::lodMust`
 against a 150-draw envelope fixed the half of Toon Hall under the toon and then
-submitted 147–149 draws in Donald's Dock. That envelope is gone. The section
+submitted 147-149 draws in Donald's Dock. That envelope is gone. The section
 below spends the 130-draw cap on the submitted view instead.
 
 | Zone | Grid | Far draws | Far tris | Planned draws | Planned tris |
@@ -502,7 +502,7 @@ below spends the 130-draw cap on the submitted view instead.
 | 17000 | 192 | 116 | 7,831 | 130 | 14,985 |
 | 20000 | vis | 6 | 3,504 | 29 | 4,641 |
 
-## View budget, upload slices, sign letters — 2026-10-30
+## View budget, upload slices, sign letters - 2026-10-30
 
 `Zone::setCamera` is called once a frame, before `update`. The upgrade order is
 the cell underfoot, then chunks inside a cone a few degrees wider than the

@@ -1,8 +1,8 @@
 // Toontown's interface font (ImpressBT) for citro2d strings, and the sign font
 // (MickeyFont) for the HQ desk title. Both are baked to the same cell height, so a
 // C2D text scale means the same size as the system font.
-// romfs:/baked/fonts/impress.bcfnt — tools/pipeline/bake_ui_font.py
-// romfs:/baked/fonts/mickey.bcfnt — tools/pipeline/bake_mickey_font.py
+// romfs:/baked/fonts/impress.bcfnt - tools/pipeline/bake_ui_font.py
+// romfs:/baked/fonts/mickey.bcfnt - tools/pipeline/bake_mickey_font.py
 #pragma once
 
 #include <citro2d.h>

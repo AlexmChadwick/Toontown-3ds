@@ -1075,7 +1075,7 @@ performance before accepting that target. Exact install, expected log lines,
 manual multiplayer/gag/Circuit checks and remaining visual gaps are in
 `docs/design/racing.md`'s Azahar checklist.
 
-## 2026-10-27 — Linux rig: front end and Toontorial against the live server (Azahar)
+## 2026-10-27 - Linux rig: front end and Toontorial against the live server (Azahar)
 
 Build: `claude/work` at the commit containing this entry, devkitARM 16.1.0 (devkitpro/devkitarm
 image layers), zero warnings in source/. Emulator: Azahar 2126.2 Linux AppImage under Xvfb,
@@ -1085,27 +1085,27 @@ Not hardware; GPU timing is not representative. Audio silent (no DSP firmware).
 
 - **Front end** (`autotest_fe`): title (original logo), connect, Pick-a-Toon, Make-a-Toon
   species/body/colour/clothes/Pick-a-Name/typed name, create, Skip, TTC.
-  TTC after entry: 29.9 fps, cpu 4.8 ms, 88–94 draws, 10.5–12.1k tris, heap 3.5 MB,
-  linear free 15.4–15.7 MB, VRAM free 4.2 MB.
+  TTC after entry: 29.9 fps, cpu 4.8 ms, 88-94 draws, 10.5-12.1k tris, heap 3.5 MB,
+  linear free 15.4-15.7 MB, VRAM free 4.2 MB.
 - **Server unreachable**: Backoff screen now reads "Can't reach the server"; title shows
   `127.0.0.1:7198`. 30 fps.
 - **Toontorial** (`autotest_fe` + `tutorial`): Tom's interior and Mickey's intro, Tom's quest,
   door to the street, Flunky battle (throw, squirt, reward), HQ Harry, HQ back door, tunnel,
   `allDone`, Toontown Central. Three stalls were found and fixed on the way (reward
   acknowledgement, Flunky id not cleared, tunnel target 0 vs the exit guard). Street:
-  27–30 fps, 25 draws, 7.3k tris. TTC after: 29.9–30 fps, 83 draws, 11.2k tris, cmdbuf 12%.
-- **Offline world script** (no server): moves, tabs, padnav: 27–30 fps, 172 draws,
+  27-30 fps, 25 draws, 7.3k tris. TTC after: 29.9-30 fps, 83 draws, 11.2k tris, cmdbuf 12%.
+- **Offline world script** (no server): moves, tabs, padnav: 27-30 fps, 172 draws,
   13.3k tris, heap 3.3 MB, linear free 18.8 MB, VRAM free 4.2 MB.
-- **Online world script** (`autotest`, `AI_MINIGAME_ID=8`), steps 0–163 in three chunks:
-  every step ran; teleports arrived in 2519, 1000 (boat + swim), 5000, 3000, 11000–13000,
+- **Online world script** (`autotest`, `AI_MINIGAME_ID=8`), steps 0-163 in three chunks:
+  every step ran; teleports arrived in 2519, 1000 (boat + swim), 5000, 3000, 11000-13000,
   10000; factory boarded (`elevator: riding to zone 61001`) after restoring the elevator
   anchors, and every factory entity step logged its action. The test toon (15 laff, no
   gags) went sad in the street battle and the factory battle. TTC 29.9 fps / 156 draws /
-  14.6k tris; 64 stress toons 29.9 fps / 955 draws / 57.8k tris; factory 21–30 fps with
+  14.6k tris; 64 stress toons 29.9 fps / 955 draws / 57.8k tris; factory 21-30 fps with
   screenshots on. Heap ≤ 4.0 MB, linear free ≥ 13.8 MB, VRAM free 4.2 MB.
 - Issues left: none blocking in these flows; see docs/PROGRESS.md "Known issues".
 
-## 2026-10-27 (later) — Linux rig: SD v3 zones/pooled interiors, factory, Cog building win
+## 2026-10-27 (later) - Linux rig: SD v3 zones/pooled interiors, factory, Cog building win
 
 Build: `claude/work` at the commits of this entry, devkitARM 16.1.0, zero warnings in source/.
 Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**, 1x, OpenGL (llvmpipe).
@@ -1147,7 +1147,7 @@ AI_MINIGAME_ID=8`. SD data: the 2026-10-27 bake, repacked to TZ v3 + pooled inte
   heartbeat timeout: emulated time had stopped for over 5 minutes.
 - A street load still takes 1.0-1.3 s on the main thread (inside the teleport fade).
 
-## 2026-10-27 (round 4) — DA office won, dynamic-zone reconnect (Azahar 2126.2, Old 3DS, Linux/Xvfb)
+## 2026-10-27 (round 4) - DA office won, dynamic-zone reconnect (Azahar 2126.2, Old 3DS, Linux/Xvfb)
 
 Build `20d4701`, live local server (`AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1 AI_MINIGAME_ID=8`,
 `ASTRON_HEARTBEAT_TIMEOUT_MS=300000`).
@@ -1170,7 +1170,7 @@ Build `20d4701`, live local server (`AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1
   office's collision); fixed in `20d4701`.
 - nettest: all pass, with a new dynamic-zone drop case.
 
-## 2026-10-27 (round 5) — country club, Cogdominium, Speedway race (Azahar 2126.2, Old 3DS, Linux/Xvfb)
+## 2026-10-27 (round 5) - country club, Cogdominium, Speedway race (Azahar 2126.2, Old 3DS, Linux/Xvfb)
 
 Live local server (`AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1 AI_MINIGAME_ID=8`,
 `ASTRON_HEARTBEAT_TIMEOUT_MS=300000`), SD data from the 2026-10-27 bake (TZ v3), `shots off`.
@@ -1203,7 +1203,7 @@ Live local server (`AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1 AI_MINIGAME_ID=8
   Boss assets loaded (388 KB linear, 28.6 KB collision heap; 0.34 s load hitch at office entry).
   No boss round was reached; VP/CFO/CJ/CEO stay unverified in an emulator.
 
-## 2026-10-28 — bottom-screen UI pass (Azahar 2126.2, Old 3DS, Linux/Xvfb)
+## 2026-10-28 - bottom-screen UI pass (Azahar 2126.2, Old 3DS, Linux/Xvfb)
 
 Shared local server on 7198 (another agent's, `AI_DEV_STRONG`), fresh accounts per run. SD data:
 the perf tree's 2026-10-27 set (no `interiors/`), plus `.tmap` minimaps baked for this pass
@@ -1230,7 +1230,7 @@ from render-target dumps.
   load); both reruns completed. The gag-shop door step could not enter because this data set
   has no `interiors/`.
 
-## 2026-10-28 (round 8) — Linux rig: SpeedChat MY TASKS, battle Cog cards / reward, front-end pills
+## 2026-10-28 (round 8) - Linux rig: SpeedChat MY TASKS, battle Cog cards / reward, front-end pills
 
 Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0, zero warnings in source/.
 Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**, software GL. Server: the
@@ -1243,7 +1243,7 @@ full bake. Not hardware.
   61-68, tris 8.7-9.4k, cmdbuf 12%. Reward panel and Cog cards seen.
 - Front end (fresh account): all screens. No PARSE/EJECT/crash lines in any run.
 
-## 2026-10-29 (UI round 13) — Linux rig: battle Fire/SOS panels, ToontownTimer, indoor Map
+## 2026-10-29 (UI round 13) - Linux rig: battle Fire/SOS panels, ToontownTimer, indoor Map
 
 Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0, zero warnings in source/.
 Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**, software GL. Server: the
@@ -1263,7 +1263,7 @@ below are with shots on.
 - Fishing (TTC practice spot): fishingGui dock / jar / bucket / Cast / Exit; pad cast (hold A) and
   a touch drag cast (`fish: touch cast`, power 0.73, angle 32, landed in the pond, fish caught).
 
-## 2026-10-29 (UI round 14) — Linux rig: SpeedChat frame, book icons, corner timers, Hop off
+## 2026-10-29 (UI round 14) - Linux rig: SpeedChat frame, book icons, corner timers, Hop off
 
 Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0 (`/tmp/rootfs/opt/devkitpro`),
 zero warnings in source/. Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**,
@@ -1280,7 +1280,7 @@ bake. Not hardware. Shots on (about 100 ms each), so fps dips on shot frames.
 - Gag Shop: clock top-right (116 s), shop panel header without the timer label.
 - Front end: all screens. Host padnav_test 154 checks.
 
-## 2026-10-29 (UI round 15) — Linux rig: Pick-A-Toon / Make-A-Toon art, purchase sign and jar
+## 2026-10-29 (UI round 15) - Linux rig: Pick-A-Toon / Make-A-Toon art, purchase sign and jar
 
 Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0 (`/tmp/rootfs/opt/devkitpro`),
 zero warnings in source/. Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**,
@@ -1297,7 +1297,7 @@ claude/Toontown-3ds full bake. Not hardware. Shots on.
   PurchScrn buttons. Toon / Gags tab and book Gags page jar icons. No PARSE / EJECT / crash.
 - Host padnav_test 154 checks (GCC 12).
 
-## 2026-10-29 (UI round 21) — Linux rig: Make-A-Toon room, loading screen, BodyShop / ColorShop frames
+## 2026-10-29 (UI round 21) - Linux rig: Make-A-Toon room, loading screen, BodyShop / ColorShop frames
 
 Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0 (`/tmp/dkp/root/opt/devkitpro`),
 zero warnings in source/. Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**,
@@ -1312,7 +1312,7 @@ claude/Toontown-3ds full bake. Not hardware. Shots on.
 - World: clerks + tailor by pad (`clerk:`, `tailor visit`, `pad: tailor`), steps 0-69 UI tour,
   `see cog` + `pad: battle` picker, `grab treasure` .. `trolley: purchase`. No PARSE / EJECT / crash.
 
-## 2026-10-30 — render quality: near tiles, far colour meshes, ground split
+## 2026-10-30 - render quality: near tiles, far colour meshes, ground split
 
 Build: `cursor/render-quality-2097`, devkitARM r68 / gcc 16.1.0, libctru 2.7.0, citro3d 1.7.1.
 `make -j6` produced `toontown3ds.3dsx` with no warnings in `source/`. Host `g++ -Werror`
@@ -1336,7 +1336,7 @@ Do not read the bake numbers below as frame times.
   queries passed. `c++` on this image is clang without libc++ headers, so the stock
   `tools/zone_test/run.py` driver did not compile; the same sources were built with g++.
 
-## 2026-10-30 — far hill cards, 130-draw cap, Cog HQ rebake
+## 2026-10-30 - far hill cards, 130-draw cap, Cog HQ rebake
 
 Build: `cursor/render-quality-2097`. Host only. No Azahar and no hardware. The
 earlier Azahar soak (29.9 fps, 12 minutes, stereo) was on the parent of this
@@ -1356,14 +1356,14 @@ tools/pipeline/test_ground_split.py`: 8 tests OK.
 - RomFS `ttc_sz.ttm` rewritten from the pre-split blob: 14,609 triangles, longest
   ground edge cap 30, 37,297 verts, 157 batches. The streamed edge cap is still 20.
 
-## 2026-10-30 — render overhaul verified in Azahar; near chunks first (`d57dfd4`, `89df721`)
+## 2026-10-30 - render overhaul verified in Azahar; near chunks first (`d57dfd4`, `89df721`)
 
 Azahar 2126.2, Linux/Xvfb, Old 3DS (and `NEW3DS=1`), 3DSX + this tree's bake of all 37 zones
 (`bake_street.py` / `bake_coghq.py`, data in `/workspace/toontown/claude-x/render-data`).
 Shots, logs and the full report: `/workspace/shots/3ds-render-1030/` (`REPORT.md`).
 
 - `AUTOTEST_ONLY=view:` (8 fixed spots, offline): 29.9 fps in every view on both models,
-  CPU 3.3–4.1 ms (before 2.7–3.5), 85–149 draws, 4.7–13k tris, linear free ≥ 14,433K
+  CPU 3.3-4.1 ms (before 2.7-3.5), 85-149 draws, 4.7-13k tris, linear free ≥ 14,433K
   (before ≥ 16,201K), VRAM free 4,194K unchanged. Profile logged:
   `render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400` /
   `New 3DS ... 900 740 260/290 must 64 180-680`.
@@ -1376,7 +1376,7 @@ Shots, logs and the full report: `/workspace/shots/3ds-render-1030/` (`REPORT.md
   Cog battle, teleport, swim, views. 0 crash / PANIC / EJECT / PARSE, linear free min 9,821K
   (≈4 MB held after the battle, as in the r4 soak). Its fps is dominated by screenshot dumps.
 - Soak, offline, mono, `shots off`, 463 s emulated (same route minus the trolley): fps ≥ 29.5 in
-  90% of seconds and ≥ 25 in 97%. The dips are zone entries (first chunks now ~1.0–1.1 s,
+  90% of seconds and ≥ 25 in 97%. The dips are zone entries (first chunks now ~1.0-1.1 s,
   bigger near chunks). Linear free min 13,289K. No crash.
 - A later online mono soak was blocked by the server: login, then districts, timed out on every
   reconnect.
@@ -1385,12 +1385,12 @@ Shots, logs and the full report: `/workspace/shots/3ds-render-1030/` (`REPORT.md
 - Not done: real hardware (frame time on PICA200, the ground-split fix for missing near ground,
   stereo fps, SD load time).
 
-## 2026-10-30 — view budget, upload slices, Donald's Dock sign letters
+## 2026-10-30 - view budget, upload slices, Donald's Dock sign letters
 
 Build: rebased onto `render/overhaul-1030` (which already had `d57dfd4`'s 150-draw
 near envelope). Host only. No Azahar and no hardware. The numbers below that name
 a frame, a hitch, or an fps are the user's Azahar soak of `ef52035` (the before).
-The 147–149 draw samples are that same soak's reading of the 150-draw envelope.
+The 147-149 draw samples are that same soak's reading of the 150-draw envelope.
 The after column is this host's `Zone::update` plan plus a cone the same width as
 `Zone::draw`, a few degrees wider than the real frustum, so an Azahar draw count
 should come out lower. `make -j6` linked `toontown3ds.3dsx` with no warnings in
@@ -1404,7 +1404,7 @@ queries passed, and both Toon Hall halves stay at the near mesh on Old and New.
 |---|---|---|
 | ttc_mid | About 69 draws submitted. Toon Hall split: one half far (no MICKEY TOON sign, no door, untextured columns). 29.9 fps. | Both hall chunks (g10, g11) near, Old and New. Cone submits 90 draws / 7,409 tris. 50 more draws stay resident behind the camera and are not submitted. |
 | dd_near | One sample at 133 draws while loading. Hitch 54 ms (was 38). | Plan submits 126 draws / 9,146 tris, Old and New. `draw` stops at 130 so the overlap sample cannot add the next chunk. |
-| dd_far | Far-right building's sign texture gone. An earlier nearest-first plan reached 147–149 draws. | Plan submits 128 draws / 12,968 tris. g6 stays far and keeps 14 letter triangles on `phase_3_palette_2tmlc_1`. |
+| dd_far | Far-right building's sign texture gone. An earlier nearest-first plan reached 147-149 draws. | Plan submits 128 draws / 12,968 tris. g6 stays far and keeps 14 letter triangles on `phase_3_palette_2tmlc_1`. |
 | street_near | Hitch 183 ms (was 137). fps 7.9 Old / 4.8 New during that frame. | Plan submits 95 draws / 6,313 tris. Arrival no longer blocks in `finishLoading`. |
 
 Uploads: the loader thread only reads. The main thread pumps about 10 ms of
@@ -1419,7 +1419,7 @@ letters until the next full bake.
 
 CPU: no separate 0.5 ms trim. The extra time on `ef52035` is the nearer meshes.
 This change stops submitting chunks outside the cone (50 draws on ttc_mid).
-## 2026-10-30 — fast streaming: retain cache, one-shot loads, loading screen
+## 2026-10-30 - fast streaming: retain cache, one-shot loads, loading screen
 
 Build: `cursor/fast-streaming-0b72` off `cursor/render-quality-2097`. Host `g++ -std=c++17
 -Wall -Wextra -Werror -fsanitize=address,undefined` compiled `source/world/zone.cpp` and
@@ -1460,7 +1460,7 @@ There are no before/after screenshots.
   transition writes `sdmc:/3ds/toontown3ds/load_profile.txt` plus a `load: zone ...
   stream N ms, playable N ms` line. Those numbers are not available from this host.
 
-## 2026-10-30 — hardware-bug fixes, devkitARM compile
+## 2026-10-30 - hardware-bug fixes, devkitARM compile
 
 Build: `cursor/fast-streaming-0b72` rebased on `ef52035` (`cursor/render-quality-2097`).
 Draw cap stays `Zone::kDrawBudget` 130. **No Azahar and no hardware.** Azahar 2127
@@ -1517,7 +1517,7 @@ Checked against the pinned Open Toontown sources (commit `2b366a23`, fetched rea
 - LOD: remote toons inside 120 units stay at LOD 500. The local DNA look is pinned
   and is not released when `inZone()` goes false.
 
-## 2026-10-30 — rebase onto the view budget, MickeyFont in RomFS
+## 2026-10-30 - rebase onto the view budget, MickeyFont in RomFS
 
 Build: `cursor/fast-streaming-0b72` rebased onto `a6f33b0` (`cursor/view-budget-2097`).
 Parent of the streaming commit is that view-budget commit. Draw cap stays 130.
@@ -1571,11 +1571,11 @@ not a separate pass. The HQ title uses this font; other UI text stays ImpressBT.
 copy of those two files. The earlier desk note in this log (ImpressBT only) is
 superseded by this entry.
 
-## 2026-10-30 — warm ring, in-cone far meshes, 12 MB headroom
+## 2026-10-30 - warm ring, in-cone far meshes, 12 MB headroom
 
 Integrated Azahar of #2 + #5 + #7 + #6 at `7e4b6dd` failed on Old and New 3DS
 (street card never finished, distant scenery dropped, card held for the warm
-ring, New street free memory 6.2–6.7 MB). This entry is the host and devkitARM
+ring, New street free memory 6.2-6.7 MB). This entry is the host and devkitARM
 check of the fix on top of that commit. **No Azahar and no hardware.** Azahar
 2127 still needs Qt 6.8 and FFmpeg 7. The 8f1ca83 / 2f40267 SHAs are not in this
 clone; the same two rules are implemented here.
@@ -1630,7 +1630,7 @@ What changed:
 - Retain is 4 MiB geometry / 4 MiB textures on Old 3DS and 5 / 5 MiB on New 3DS.
   On device, non-cone chunks are evicted while `linearSpaceFree()` is under 12 MB.
   In-cone chunks are not evicted to make that floor. Not measured on Azahar.
-## 2026-10-30 — follow-camera sphere cast (host only)
+## 2026-10-30 - follow-camera sphere cast (host only)
 
 - **Target:** host `g++` (Ubuntu 13.3.0), `tools/collision_test/run_camera_sphere.sh`.
   Not Azahar and not hardware. This VM has no `DEVKITARM`, so `source/world/player.cpp`
@@ -1653,7 +1653,7 @@ What changed:
   4. Talk to an NPC. The shot should still look at the NPC; the lens pulls in only
      when a camera solid lies between the head and the desired eye.
 
-## 2026-10-30 — card reads the far mesh, dock signs stay near
+## 2026-10-30 - card reads the far mesh, dock signs stay near
 
 Build: `cursor/cone-card-bytes-0b72` on `integ/r6` (`929719b`). Host `g++` and
 devkitARM only. **No Azahar and no hardware.** Azahar 2127 still needs Qt 6.8 and
@@ -1692,7 +1692,7 @@ CIA was packed with the makefile's `makerom` line from that elf and the committe
 What changed, and why this default:
 
 - The profiled cost is the SD read (~330 ms per ~500 KB near chunk). Upload is
-  4–6 ms/frame. Packing cone chunks together would only remove seeks. Another
+  4-6 ms/frame. Packing cone chunks together would only remove seeks. Another
   compressor needs a decoder this runtime does not have, and the textures are
   already ETC1. Splitting textures off the geometry would drop the card onto an
   untextured frame, and sign letters are a texture. The v2 file already stores a
@@ -1722,7 +1722,7 @@ What changed, and why this default:
   chunks of 80 near / 40 far: resident lods 0, 1, and not loaded, 120 draws and
   120 triangles.
 
-## 2026-10-31 — near reads overlap the far card, dock signs fit the cap
+## 2026-10-31 - near reads overlap the far card, dock signs fit the cap
 
 Build: `cursor/cone-card-bytes-0b72` on `integ/r6`, on top of `aa080b2`. Host
 `g++` / `clang++` and devkitARM only. **No Azahar and no hardware.** There are
@@ -1805,7 +1805,7 @@ What changed, and why this default:
   from a 90-draw near mesh to a chunk 100 units away and lands at lods 1/0,
   100 draws, 100 triangles. The assert in `zone_test.cpp` is unchanged.
 
-## 2026-10-31 — close chunks read near, in-view meshes stay up
+## 2026-10-31 - close chunks read near, in-view meshes stay up
 
 Build: `cursor/cone-card-bytes-0b72` on `integ/r6`, on top of `22a83f5`. Host
 `g++` / `clang++` and devkitARM only. **No Azahar and no hardware.** There are
@@ -1880,7 +1880,7 @@ What changed, and why this default:
   unchanged and was not run (no `1000.tz`). Toon Hall is still the cone line
   above (hall lod 0, 131 draws with the shop far mesh).
 
-## 2026-10-31 — shown meshes stay up, uploads slice, two signs
+## 2026-10-31 - shown meshes stay up, uploads slice, two signs
 
 Build: `cursor/cone-card-bytes-0b72` on `integ/r6`, on top of `85d5d9d`. Host
 `g++` / `clang++` and devkitARM only. **No Azahar and no hardware.** There are
@@ -1966,7 +1966,7 @@ What changed, and why this default:
   the card far publishes (the card's near). The overlap fixture is unchanged:
   the distant card chunk still reads far first (`queued 2`).
 
-## 2026-10-31 — Round 11 streaming (host / devkitARM only)
+## 2026-10-31 - Round 11 streaming (host / devkitARM only)
 
 Branch `cursor/cone-card-bytes-0b72`. **No Azahar run** in this pass.
 

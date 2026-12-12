@@ -16,7 +16,7 @@ original Toontown art, not a flat PNG card.
 | `banner.png` | 256×128 letterbox of that same 5:3 frame. `make cia` uses it only when `banner.bnr` is missing. It is not a second camera and it is not a texture dump. |
 
 The scene is three unlit textured planes (`scene_common.py`). The logo texture stays
-256×256 — that file is the wide wordmark squeezed into a square — and the card is
+256×256 - that file is the wide wordmark squeezed into a square - and the card is
 `LOGO_ASPECT = 1.83 * 4/3` (about 2.44), the loading-screen card on a 4:3 window.
 The dog sits lower right, behind the logo. Hills are further back. Exported to glTF,
 converted by `cgfx_convert.py` (pycgfx with RGBA8, no per-axis resize, no specular,
@@ -38,7 +38,7 @@ three textures would pass the cap. pycgfx is cloned under `third_party/pycgfx` o
 4. **g++** (to compile bannertool once)
 5. **Xvfb** + Mesa llvmpipe (for `render_preview.py`; `build.sh` runs `xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1`)
 
-Optional: devkitPro `bannertool` on `PATH` — otherwise the script uses `tools/banner/bin/bannertool`.
+Optional: devkitPro `bannertool` on `PATH` - otherwise the script uses `tools/banner/bin/bannertool`.
 
 `bake_toon_portrait.py` renders a stock long dog (`dll`, light blue, neutral) with the upstream `Toon` / `ToonDNA` code, in the Make-A-Toon 3/4 pose (cached as `build/banner/toon_portrait.npy`). Requires the `ref/open-toontown` submodule.
 
@@ -50,10 +50,10 @@ tools/banner/build.sh
 
 Environment:
 
-- `RESOURCES` — override asset root (default `ref/resources`)
-- `OUT_DIR` — install dir (default `tools/release/meta`; also copies to `meta/` for `make cia`)
-- `SKIP_BANNER_BUILD=1` — `tools/release/build_one_scan_cia.sh` skips regeneration
-- `BANNERTOOL`, `PYCGFX_DIR`, `PYTHON` — tool overrides
+- `RESOURCES` - override asset root (default `ref/resources`)
+- `OUT_DIR` - install dir (default `tools/release/meta`; also copies to `meta/` for `make cia`)
+- `SKIP_BANNER_BUILD=1` - `tools/release/build_one_scan_cia.sh` skips regeneration
+- `BANNERTOOL`, `PYCGFX_DIR`, `PYTHON` - tool overrides
 
 ## CIA wiring
 

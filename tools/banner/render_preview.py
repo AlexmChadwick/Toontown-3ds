@@ -51,7 +51,7 @@ def _setup_camera(base, eye_offset_x: float = 0.0) -> None:
     x, y, z = CAMERA_POS
     base.camera.setPos(x + eye_offset_x, y, z)
     # XY cards face +Z. Panda's camera looks down -Y, so pitch -90 aims it along -Z
-    # with +Y toward the top of the frame — the same view as the glTF banner camera.
+    # with +Y toward the top of the frame - the same view as the glTF banner camera.
     base.camera.setHpr(0, -90, 0)
 
 

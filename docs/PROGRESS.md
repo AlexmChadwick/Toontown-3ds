@@ -3,13 +3,13 @@
 Dated entries: what was done, how it was verified, and what is next. Test numbers live in
 `docs/test-log.md`; architecture and decisions in `AGENTS.md`.
 
-## 2026-10-30 (render overhaul) — sharper near zones, farther draw distance, ground split
+## 2026-10-30 (render overhaul) - sharper near zones, farther draw distance, ground split
 
 ### Done
 - PR#4 (near 64 px atlas tiles + per-tile mips, 256 px ground, vertex-coloured far LOD, Old/New
   quality profile with fog, ground split ≤ 20 units, far hill cards) fast-forwarded here and run
   in Azahar for the first time; all 37 zones rebaked with it.
-- Near chunks first (`Quality::lodMust`) against a 150-draw envelope reached 147–149
+- Near chunks first (`Quality::lodMust`) against a 150-draw envelope reached 147-149
   draws in Donald's Dock. The follow-up spends 130 draws on what the frame submits,
   in view and nearer first, and slices GPU uploads.
 - `azahar_test.sh NEW3DS=1 STEREO=1`, `view_stats.py`, `compare_views.py`; trolley autotest
@@ -24,7 +24,7 @@ Dated entries: what was done, how it was verified, and what is next. Test number
 - Street walls are still soft point-blank (64 px tiles); a selective wall atlas if hardware shows
   draw headroom. Stereo LOD bias is not implemented.
 
-## 2026-10-29 (UI round 21) — Make-A-Toon's room, ToontownLoadingScreen, BodyShop / ColorShop frames
+## 2026-10-29 (UI round 21) - Make-A-Toon's room, ToontownLoadingScreen, BodyShop / ColorShop frames
 
 ### Done
 - **Make-A-Toon stands in MakeAToon's room** (`bake_mat_room.py`). The top screen was the Toon on
@@ -36,7 +36,7 @@ Dated entries: what was done, how it was verified, and what is next. Test number
   (Choose Your Type / Boy or Girl / Color / Clothes / Name). L / R turn the Toon (rotate buttons),
   shown by upstream's `arrowRotateUp` either side of its feet. `Renderer::setFovY` for that pass.
 - **ToontownLoadingScreen** (`bake_loading_screen.py`): Connecting... and Heading to Toontown
-  Central... are the original loading screen — progress-background's radial card, the logo,
+  Central... are the original loading screen - progress-background's radial card, the logo,
   toon_council's scroll with a TOON TIP (verbatim upstream tips; ones naming PC keys or features
   this server stubs are left out) and the navy label. The title, Pick-A-Toon and Toontorial screens
   draw the same radial card behind the Toon instead of a flat clear colour.
@@ -83,7 +83,7 @@ Dated entries: what was done, how it was verified, and what is next. Test number
 - Make-A-Toon: the room drop / squish intervals between shops.
 - Use ToontownLoadingScreen for in-world loads (street / facility entry) as well.
 
-## 2026-10-29 (UI round 15) — Pick-A-Toon and Make-A-Toon in upstream art, purchase sign and bean jar, Toon tab posters
+## 2026-10-29 (UI round 15) - Pick-A-Toon and Make-A-Toon in upstream art, purchase sign and bean jar, Toon tab posters
 
 ### Done
 - **Pick-A-Toon is AvatarChooser** (`bake_pick_a_toon.py`). The bottom screen is
@@ -149,7 +149,7 @@ Dated entries: what was done, how it was verified, and what is next. Test number
 - Make-A-Toon's colour step: ColorShop's All / parts toggles (allUp / partsUp) and shuffle frames.
 - The title screen in upstream's login art.
 
-## 2026-10-29 (UI round 14) — SpeedChat panel, Shtiker Book icons, ToontownTimer everywhere, Hop off
+## 2026-10-29 (UI round 14) - SpeedChat panel, Shtiker Book icons, ToontownTimer everywhere, Hop off
 
 ### Done
 - **SpeedChat looks like SCMenu.** One ChatPanel-style frame per menu (frameColor F2F2FF with a
@@ -212,7 +212,7 @@ Dated entries: what was done, how it was verified, and what is next. Test number
 - The Toon tab: a DNA preview (a 3D render on the bottom screen) in the remaining space.
 - Gag Shop / purchase Done, Cancel and +/- in upstream's own button art.
 
-## 2026-10-29 (UI round 13) — battle Fire/SOS, ToontownTimer, indoor Map, fitted NPC balloons
+## 2026-10-29 (UI round 13) - battle Fire/SOS, ToontownTimer, indoor Map, fitted NPC balloons
 
 Round 12 (`2b6b93a`, no entry of its own) moved the laff meter to a pocket at the left of the
 bottom tab bar, added per-toon laff cards to the battle panel (species head in the head colour,
@@ -300,7 +300,7 @@ screen shows ours.
 - A VP rescue and a CEO win on a faster rig, to send a real NPC SOS and Fire.
 - MovieNPCSOS teleport-in with the NPC's own toon model; MovieFire's propeller exit.
 
-## 2026-10-28 (round 8) — SpeedChat ToonTask phrases on the wire, Cog health light, RewardPanel, Toontown buttons
+## 2026-10-28 (round 8) - SpeedChat ToonTask phrases on the wire, Cog health light, RewardPanel, Toontown buttons
 
 ### Done
 - **SpeedChat TOONTASKS > MY TASKS works end to end.** Round 7 built the menu rows but never sent
@@ -356,7 +356,7 @@ screen shows ours.
 - Bring the pill style (or upstream's InventoryNew buttons) to Pass/Run and the map buttons, if it
   reads well next to the paper panels.
 
-## 2026-10-28 — bottom-screen UI: upstream Map rules, markers, task cards, Name Shop, purchase grid
+## 2026-10-28 - bottom-screen UI: upstream Map rules, markers, task cards, Name Shop, purchase grid
 
 ### Done
 - **Map tab and book Map page follow upstream MapPage.** The client now reads
@@ -405,7 +405,7 @@ screen shows ours.
 - Battle SOS (NPC Toons) once a VP rescue can be tested; Fire with pink slips.
 - Re-check the Map back button inside a Cog HQ lobby and a facility on a full data set.
 
-## 2026-10-27 (rounds 4-5) — DA office and country club won, racing speed, reconnect fixes
+## 2026-10-27 (rounds 4-5) - DA office and country club won, racing speed, reconnect fixes
 
 ### Done
 - **Reconnect never rejoins a dead dynamic zone** (round 4). A drop on a facility floor (or
@@ -479,7 +479,7 @@ screen shows ours.
 - Move facility floor loads off the main thread (the shared loader already handles props).
 - First real-hardware run (frame budget, the socket stall question).
 
-## 2026-10-27 (later) — SD set halved, Cog buildings winnable, battle hitches, clerk camera
+## 2026-10-27 (later) - SD set halved, Cog buildings winnable, battle hitches, clerk camera
 
 ### Done
 - **SD data set 992 MB -> 603 MB** (586 MB apparent), with no change to any asset's quality:
@@ -564,7 +564,7 @@ screen shows ours.
 - Shared textures in residency too (one upload per zone texture instead of per chunk).
 - First real-hardware run.
 
-## 2026-10-27 — Linux test rig, front-end polish, Toontorial end to end
+## 2026-10-27 - Linux test rig, front-end polish, Toontorial end to end
 
 ### Done
 - **Everything now builds and runs on a plain Linux x86_64 box** (no sudo, no Docker daemon):
@@ -596,7 +596,7 @@ screen shows ours.
     walking toon's probe touches them, a standing one is pushed back just out of reach.
     The driver now runs into the HQ back door and the TTC tunnel like a player.
 - **x86 portability bug**: the HQ leaderboard pickle decoder compared a `uint8_t` with
-  `'\x85'`..`'\x87'` (negative on x86, so TUPLE1–3 never matched in host tests).
+  `'\x85'`..`'\x87'` (negative on x86, so TUPLE1-3 never matched in host tests).
 - Host tests no longer depend on one Mac's absolute paths (cog thief, target, suit refs).
 - **Map tab indoors** showed a meaningless grass-green square; interiors now get a plain
   floor-plan panel labelled "Indoors".
@@ -609,8 +609,8 @@ screen shows ours.
   → create → TTC: 29.9 fps, heap 3.5 MB, linear free 15.4 MB, VRAM free 4.2 MB.
 - Toontorial: Tom's interior, Mickey's intro, Tom's quest, the street, the Flunky battle
   (throw + squirt), reward, HQ Harry, out of the HQ. See test-log for the tunnel result.
-- Offline world script (moves, tabs, padnav, book steps): 27–30 fps, 172 draws, 13.3k tris.
-- Online world script, steps 0–163, in three chunks (`AI_MINIGAME_ID=8`): playground,
+- Offline world script (moves, tabs, padnav, book steps): 27-30 fps, 172 draws, 13.3k tris.
+- Online world script, steps 0-163, in three chunks (`AI_MINIGAME_ID=8`): playground,
   clips/emotes, treasure, Mickey, fishing, trolley + Catching game + gag purchase, door,
   Gag Shop/pet/kart/fisherman/party clerks, tunnel, street, street battle (all movie
   tracks), teleports, DD boat and swimming, DG, BR, all four Cog HQs, Toon HQ quests,
@@ -637,8 +637,8 @@ screen shows ours.
 - The scripted test toon is a brand-new 15-laff toon with no gags bought, so it goes sad
   in the street battle and the factory room battle; the foreman, Cog building, mint, DA
   office, club, boss and minigame passes after step 163 were not run this round.
-- Factory frames dip to 21–27 fps in Azahar while screenshots are captured (shot I/O
-  4–15 ms/frame); run with `shots off` for frame-rate numbers.
+- Factory frames dip to 21-27 fps in Azahar while screenshots are captured (shot I/O
+  4-15 ms/frame); run with `shots off` for frame-rate numbers.
 
 ### Next
 - Give the world script a stronger toon (or dev Cogs) and run steps 164+ (Cog building,

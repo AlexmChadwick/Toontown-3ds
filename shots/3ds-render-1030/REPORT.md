@@ -1,4 +1,4 @@
-# Render overhaul — 2026-10-30
+# Render overhaul - 2026-10-30
 
 > **Update (render/overhaul-1030 `a4e64a9`):** this PR's build was later run in Azahar (Old and New 3DS,
 > 8 view spots, online stereo and offline soaks); the after shots, compare sheets, soak logs and the
@@ -25,7 +25,7 @@ the near plane. `romfs/baked/ttc_sz.ttm` had a flat ground edge of 608.8 units
 (411 upward triangles longer than 20).
 
 The before capture (Azahar, Old 3DS, build `5db9143`) was already at 29.9 fps
-with about 3 ms of CPU in a 33 ms frame, 32–97 draws and 5k–11.5k triangles,
+with about 3 ms of CPU in a 33 ms frame, 32-97 draws and 5k-11.5k triangles,
 about 16 MB linear free and 4.2 MB VRAM free. Quality was limited by those
 settings.
 
@@ -41,8 +41,8 @@ settings.
   swap from the sharp mesh. The far plane sits past the fog, so the sky is
   the fog colour.
 - `source/render/quality.h` picks the profile from `APT_CheckNew3DS`. Old 3DS:
-  far 520, draw 440, high LOD to 160 (keep 185), fog 110–400. New 3DS: far
-  900, draw 740, high LOD to 260 (keep 290), fog 180–680. `osSetSpeedupEnable`
+  far 520, draw 440, high LOD to 160 (keep 185), fog 110-400. New 3DS: far
+  900, draw 740, high LOD to 260 (keep 290), fog 180-680. `osSetSpeedupEnable`
   is not called. A high-LOD upgrade still stops at 15k triangles, 150 draws,
   6 MiB geometry and 8 MiB textures. Stereo uses the same far plane and fog
   LUT for both eyes.
@@ -68,7 +68,7 @@ radii. All three stay inside 150 draws, 15k triangles, 6 MiB geometry and
 | 2100 Silly Street | 84 | 10,049 | 530 KB | 0 | 150 | 14,854 | 783 KB | 4.27 MB |
 | 1000 DD | 35 | 11,175 | 589 KB | 0 | 150 | 13,018 | 686 KB | 4.79 MB |
 
-Before, the same views drew 32–97 batches and 5,096–11,503 triangles and left
+Before, the same views drew 32-97 batches and 5,096-11,503 triangles and left
 about 16 MB linear and 4.2 MB VRAM free at 29.9 fps. The new plan uses the
 draw cap (150) and up to about 5 MB more texture than a single old near chunk
 set, with the linear headroom the before capture showed (about 16 MB free).
