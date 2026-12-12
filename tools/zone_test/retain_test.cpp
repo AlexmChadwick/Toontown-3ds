@@ -1208,9 +1208,9 @@ int main() {
     zone.setCamera({-20.0f, 0.0f, 8.0f}, {10.0f, 0.0f, 2.0f});
     const tt::world::Vec3 origin{0, 0, 1};
     assert(zone.update(origin));
-    // The only chunk is under the camera, so the card does not wait on it and
-    // the first read is the near mesh.
-    assert(!zone.cardPending() && zone.loading());
+    // A direct near read is the only source of foreground geometry. Keep the
+    // loading card until it publishes, even if the distant set is empty.
+    assert(zone.cardPending() && zone.loading());
     assert(zone.chunkLod(0) == -1 && zone.loadsQueued() == 1);
     assert(zone.completeLoads() == 1);
     assert(zone.chunkLod(0) == 0 && !zone.loading() && !zone.cardPending());
@@ -1230,7 +1230,9 @@ int main() {
     settle(zone, origin);
     std::printf("cell: no camera lod %d/%d/%d draws %u tris %u\n",
                 zone.chunkLod(0), zone.chunkLod(1), zone.chunkLod(2), zone.drawCalls(), zone.triangles());
-    assert(zone.chunkLod(0) == 0 && zone.chunkLod(1) == 1 && zone.chunkLod(2) == -1);
+    // 3 * 40 fits the whole cell. One 80-draw upgrade would evict a neighbor.
+    assert(zone.chunkLod(0) == 1 && zone.chunkLod(1) == 1 && zone.chunkLod(2) == 1);
+    assert(zone.drawCalls() == 120);
     assert(zone.triangles() <= 15000 && zone.drawCalls() <= 150);
     zone.unload();
 
@@ -1294,8 +1296,9 @@ int main() {
     settle(zone, origin);
     std::printf("cap: old lod %d/%d draws %u tris %u\n",
                 zone.chunkLod(6), zone.chunkLod(7), zone.drawCalls(), zone.triangles());
-    assert(zone.chunkLod(0) == 0 && zone.chunkLod(5) == 0);
-    assert(zone.chunkLod(6) == 1 && zone.chunkLod(7) == -1);
+    // Five near plus three far = 148. Six upgrades would cost 152.
+    for (int i = 0; i < 8; ++i) assert(zone.chunkLod(i) == (i < 5 ? 0 : 1));
+    assert(zone.drawCalls() == 148);
     assert(zone.drawCalls() <= 150 && zone.triangles() <= 15000);
     tt::render::setActiveQuality(true);
     zone.setCamera({-22.0f, 0.0f, 8.0f}, {80.0f, 0.0f, 4.0f});
@@ -1342,7 +1345,9 @@ int main() {
     save(triPath, buildTriCap());
 
     assert(zone.load(blobPath));
-    zone.setCamera({-40.0f, 0.0f, 30.0f}, {270.0f, 0.0f, 4.0f});
+    // Keep the original cell inside the 40.2 degree lens when the feet
+    // advance. From height 30 it was only drawn by the underfoot exception.
+    zone.setCamera({-40.0f, 0.0f, 8.0f}, {270.0f, 0.0f, 4.0f});
     assert(zone.update(origin));
     for (int i = 0; i < 500 && zone.cardPending(); ++i) {
         zone.completeLoads();

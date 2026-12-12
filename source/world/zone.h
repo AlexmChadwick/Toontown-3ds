@@ -50,11 +50,13 @@ public:
     // down: DistributedLevel's camera ray onto the zone floors has no length limit).
     bool update(const Vec3& feet, CellChanged callback = nullptr, void* user = nullptr, float reach = kFloorReach);
     bool loading() const; // in-cone chunks are not yet at the planned LOD
-    // True while a distant chunk covering most of the screen has no mesh yet.
-    // v2 zones satisfy this with that chunk's far mesh. The cell underfoot and
-    // chunks inside lodMust are not in the prefix: they read their near mesh
-    // directly and do not hold the card. v1 has one mesh, so this matches loading().
+    // Wait for the first mesh underfoot, in the close band and in the distant
+    // projected-area prefix. Near upgrades of visible far meshes do not block.
     bool cardPending() const;
+#ifdef __3DS__
+    // Main place only: after FrameBegin, free the previous frame's replaced meshes.
+    void frameFence();
+#endif
     // One line for logs: the cell, then each in-cone or drawn chunk as id:LOD/choice
     // with '*' when the last draw() submitted it ('-' resident only).
     int describePlan(char* out, int capacity) const;

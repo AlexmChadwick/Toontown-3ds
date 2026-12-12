@@ -278,6 +278,9 @@ struct Zone::Impl {
     static constexpr int kJobs = 4;
     render::Model* models = nullptr;
     render::Model* parkedModels = nullptr;
+    render::Model retired[2];
+    int retiredCount = 0;
+    bool deferRetirement = false;
     Job jobs[kJobs];
     uint32_t jobSeq = 0;
     LightLock lock;
@@ -728,6 +731,14 @@ void recountZone(Zone::Impl& z) {
     z.tris = nearTris + farTris;
 }
 
+#ifdef __3DS__
+void Zone::frameFence() {
+    if (!impl_) return;
+    while (impl_->retiredCount) impl_->retired[--impl_->retiredCount].unload();
+    impl_->deferRetirement = true;
+}
+#endif
+
 bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) {
     if (!impl_) return fail("zone: update before load");
     Impl& z=*impl_;
@@ -873,9 +884,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         }
         // v1 has one mesh, so the card waits for every in-cone chunk. v2 waits for
         // the distant prefix that covers most of the screen, walked by projected
-        // area. The cell and lodMust are not part of that prefix: New's larger
-        // lod radius was pulling them in as a distance ring, and they read their
-        // near mesh directly instead of holding the card on a second far read.
+        // area. Close chunks are gated separately: they read near directly and
+        // should not expose an empty foreground when the distant reads finish.
         {
             const uint16_t cellId=static_cast<uint16_t>(next);
             auto closeChunk=[&](uint16_t id) {
@@ -889,7 +899,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 float total=0, largest=0;
                 for (uint32_t j=0;j<count;++j) {
                     const uint16_t id=z.order[j];
-                    if (!z.inCone[id] || closeChunk(id)) continue;
+                    if (!z.inCone[id]) continue;
+                    if (closeChunk(id)) {
+                        z.card[id]=true;
+                        continue;
+                    }
                     ranked[nrank++]=id;
                     const float c=rankSize[id]>0 ? rankSize[id] : 1e-6f;
                     total+=c;
@@ -1257,8 +1271,22 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             }
             if (take) {
                 ++pubDone;
-                sync();
-                if (z.parked[id] && j.lod==0) { z.parkedModels[id].unload(); z.parked[id]=false; }
+                // First publication has nothing to free. On replacement keep
+                // the old allocation alive until FrameBegin instead of waiting
+                // a second 30 Hz interval here. Other frame owners still sync.
+                if (z.parked[id] && j.lod==0) {
+                    sync();
+                    z.parkedModels[id].unload();
+                    z.parked[id]=false;
+                }
+                if (z.models[id].loaded()) {
+                    if (z.deferRetirement && !synced && z.retiredCount < 2) {
+                        const Chunk old=modelInfo(z.chunks[id], z.lod[id]);
+                        z.inflightGeom+=old.geom;
+                        z.inflightTex+=old.tex;
+                        z.retired[z.retiredCount++].swap(z.models[id]);
+                    } else sync();
+                }
                 z.models[id].swap(j.model);
                 if (!tt::render::activeQuality().new3ds &&
                     (static_cast<int>(id)==z.signNearId[0] || static_cast<int>(id)==z.signNearId[1]))

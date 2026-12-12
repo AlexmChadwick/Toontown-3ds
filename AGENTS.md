@@ -591,14 +591,15 @@ server.
   cap. `Zone::draw` does not skip an in-cone chunk the plan kept. With no camera
   the whole cell stays inside 15,000 triangles and 150 draws (the file's far-set
   cap); a chunk that would pass it is not loaded.
-  The loading card drops when the distant in-cone chunks covering most of the
-  screen have a far mesh (`Zone::cardPending`). Membership is projected area,
-  not a `lodNear` / `lodMust` ring, so New's larger radius does not pull extra
-  chunks into the card. The cell underfoot and chunks inside `lodMust` are not
-  in that prefix: they read their near mesh directly. Distant chunks still read
+  The loading card waits for a first mesh in the cell underfoot, the in-cone
+  `lodMust` band and the distant projected-area prefix (`Zone::cardPending`).
+  The close chunks selected for near read it directly. Distant chunks still read
   far first. A profiled near chunk is about 500 KB and about 330 ms of SD read.
   A mesh that is already in view is not evicted or swapped out until its
-  replacement is uploaded and published. The frame cap counts that shown mesh,
+  replacement is uploaded and published. First publication needs no wait.
+  Main-place swaps can hold two old models through `Zone::frameFence` after
+  FrameBegin, so their buffers remain valid without a second VBlank wait.
+  The frame cap counts that shown mesh,
   not the near mesh that is still loading, so a published far stays in the cone
   while its near read is in flight. Vertex, index and texture upload are sliced
   at 64 KB inside the 10 ms pump budget. A clock that does not move during the

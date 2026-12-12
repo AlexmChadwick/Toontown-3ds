@@ -2324,3 +2324,18 @@ exited 0 after updating the catalog count and host stubs. Under slot pressure
 the local Toon recovered a temporarily missing walk file and switched to run
 with no new frame-time linear allocations. Simulated peak 4,000,128 bytes.
 No device timing, memory reading or gameplay capture.
+
+### 2026-12-11, Round 5 on 81551ce, scenery and stream fences
+
+Old Azahar offline baseline 21cabb52, 100 percent clock, hardware shaders,
+accurate multiplication, Null audio. `r5-before` movement captures show
+missing scenery on orbit. `r5-before-timing` (shots off) completed all four
+fixed TTC views: 50 samples, 24.9 to 30.0 fps, max heap 7469 KiB, min free
+linear 10664 KiB and VRAM 4194 KiB, 33 hitches up to 67.54 ms. Initial idle
+separately hit 277.66 ms. No DSP firmware in the isolated SD.
+
+After changes, locked CIA and 3DSX builds succeeded, no source warnings.
+Host retain_test exited 0, including the first-mesh wait, 96 draws before
+and after walking with pending uploads, and 128 draws through a replan.
+Corrected old coverage assertions that expected missing far geometry and
+kept the test eye low enough for the current gameplay lens. No device test.

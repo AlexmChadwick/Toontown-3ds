@@ -3638,6 +3638,7 @@ int main() {
         tt::prof::lap(tt::prof::kActors); // stereo toggle
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         tt::prof::lap(tt::prof::kWait);
+        place.zone().frameFence();
         // ---- clerks: publish preview resources only after the GPU fence ----
         int8_t clerkKartDna[9];
         clerkKartPreview.select(serviceClerks.kartPreview(clerkKartDna) ? clerkKartDna : nullptr);

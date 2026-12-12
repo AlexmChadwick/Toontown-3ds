@@ -278,6 +278,15 @@ bool Model::loadFrom(FILE* f, u32 base, const char* label, FILE* pool) {
     ok = batches_ && texEntries && textures_ && vertices_ && indices_;
     ok = ok && readAt(f, base + h.batchTableOffset, batches_, sizeof(Batch) * numBatches_);
     ok = ok && readAt(f, base + h.texTableOffset, texEntries, sizeof(TexEntry) * numTextures_);
+    // Existing HQ bakes put the four cutout diagrams on layer zero, only
+    // 0.025 units off their walls. Use the same depth bias as other decals.
+    for (u16 i = 0; ok && i < numBatches_; ++i) {
+        Batch& b = batches_[i];
+        if (b.layer || b.blend != kBlendAlphaTest || b.texture >= numTextures_ || b.numIndices != 6) continue;
+        const char* name = texEntries[b.texture].name;
+        if (!strncmp(name, "whaleDiagram", 32) || !strncmp(name, "elephantDiagram", 32) ||
+            !strncmp(name, "flowerDiagram", 32) || !strncmp(name, "gorillaDiagram", 32)) b.layer = 1;
+    }
     FILE* texFile = h.version == kPooledVersion ? pool : f;
     for (u16 i = 0; ok && texFile == f && i < numTextures_; i++) texEntries[i].dataOffset += base; // file-relative
     // One read of the vertex, index and inline-texture span. Textures are already
