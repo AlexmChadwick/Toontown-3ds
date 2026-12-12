@@ -16,13 +16,16 @@ With the 3D slider up (as in Alex's video) Old Azahar submits 254 to 266
 draws and 28k triangles per TTC frame and frame CPU rises from 4.9 to 7.5
 ms. The bottom screen redrew about 700 citro2d strips every frame; its
 static bands are now cached in VRAM, cutting bottom UI CPU from 1.48 to
-0.29 ms per frame ([UI and stereo](r3-ui.txt)).
+0.29 ms per frame ([UI and stereo](r3-ui.txt)). Zone streaming no
+longer repeats unchanged recounts: its per-frame CPU fell from 0.78 to
+0.24 ms idle and 0.60 to 0.15 ms in movie rounds ([recount](r3-memo.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `12beef31c0338b6affe6d3f217131ec1b4ab980b`
-- `toontown3ds.3dsx` SHA-256: `2697e296883f401297fbd228025cebbf7a4d38e1cf60ad85ed1014ee18cb2c4b`
-- `toontown3ds.cia` SHA-256: `33fa29bb6c7f28d977fd2be95ff30c1ef22c1956b41bd06ac80fa89a78bb64a9`
-- Previous product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f` (3DSX `4072e8c3`, CIA `94495ac3`)
+- Product: `ff1c0c8dd70e29e5436e6bdd5e507f1f52a725f9`
+- `toontown3ds.3dsx` SHA-256: `6b8dc01c32b356dc115727c3bd9b3e269e3fa5e32685d3176daed01104ac0c11`
+- `toontown3ds.cia` SHA-256: `7fc18d5630ce13bae605ae8157104ff9fb10e1329dfab1d1550762c5d32d8518`
+- Previous product: `12beef31c0338b6affe6d3f217131ec1b4ab980b` (3DSX `2697e296`, CIA `33fa29bb`)
+- Earlier product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f` (3DSX `4072e8c3`, CIA `94495ac3`)
 - Earlier product: `c844e53705b738b18da345c7be9fa0e55ba421c8` (3DSX `713a4fc2`, CIA `299a887d`)
 - Earlier product: `458cbd06bc80111710e86cd9d45206662ea63c46` (3DSX `8353722d`, CIA `ab74faca`)
 - Older product: `28385815b71ec5436176214baa214fb16be1a39a` (3DSX `4c190644`, CIA `01fc0350`)

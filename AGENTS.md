@@ -455,6 +455,10 @@ Lessons recorded for agents:
   512x64 VRAM texture redrawn only when the band's look key changes, then one image (straight
   alpha "over" blend, z 0.5; a few outline edge pixels differ). 128 KB of VRAM each. A band
   must be opaque or clear, and its key must hold every input it draws.
+- **Zone recounts are memoized.** `recountZone` keeps a copy of every field it reads
+  (`Impl::RecountKey`) and returns early when they are equal; three unchanged passes per
+  frame were 0.55 ms of `Zone::update` (Old Azahar). A new input to the recount must join
+  that key, and only `recountZone` may write geom / tex / cover / tris / draws.
 - **Verify without a human.** Touch `sdmc:/3ds/toontown3ds/autotest` to run the
   scripted pass. Render-target dumps and `tools/dev/decode_shot.py` give screenshots
   that don't depend on the host screen.

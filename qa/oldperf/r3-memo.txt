@@ -1,0 +1,27 @@
+Round 3 (2026-12-12) Zone::update recount memo, Old 3DS Azahar, offline TTC and loopback four-Cog movies
+Product ff1c0c8: 3DSX 6b8dc01c32b356dc115727c3bd9b3e269e3fa5e32685d3176daed01104ac0c11
+                 CIA  7fc18d5630ce13bae605ae8157104ff9fb10e1329dfab1d1550762c5d32d8518
+Emulator CPU time is an instruction-count estimate, not cycle accurate. Azahar charges no GPU time.
+
+Temporary section timers (r3-zt, uncommitted build), idle TTC, per frame:
+  zonetime: pre 0.012 plan 0.001 jobs 0.375 mid 0.209 consider 0.011 tail 0.252 recounts/frame 3.0
+  jobs, mid and tail each end in a recountZone pass with unchanged inputs.
+
+Profiler, same motion steps, r3-row (e79382e) vs r3-memo (ff1c0c8, also has the tab cache):
+  r3-row: f: [camera orbit (L)] frames 30 total 33.42 busy 4.07 ms avg: input 0.38 player 0.05 place 0.69 net 0.01 remote 0.00 actors 0.01
+  r3-row: f: [play] frames 30 total 33.43 busy 3.94 ms avg: input 0.02 player 0.09 place 0.78 net 0.01 remote 0.00 actors 0.01
+  r3-memo: f: [camera orbit (L)] frames 30 total 33.42 busy 3.35 ms avg: input 0.38 player 0.05 place 0.31 net 0.01 remote 0.00 actors 0.01
+  r3-memo: f: [play] frames 30 total 33.43 busy 3.06 ms avg: input 0.02 player 0.09 place 0.24 net 0.01 remote 0.00 actors 0.01
+  r3-memo: f: [play] frames 30 total 33.43 busy 3.07 ms avg: input 0.02 player 0.09 place 0.24 net 0.01 remote 0.00 actors 0.01
+
+Orbit hole trace (x = in-cone chunk with no mesh):
+  r3-row: 269 traced frames, 0 with a hole
+  r3-memo: 269 traced frames, 0 with a hole
+
+Four-Cog movie rounds (job-r6.sh four_cogs --movies --seconds 120), r2-c-movies (ccb89c2) vs r3-memo-movies (ff1c0c8):
+  r2-c-movies: windows 54 mean fps 29.84 mean cpu 5.49 ms, hitch lines 4 (slowest total 66.84 ms), place lap mean 0.60 ms
+  r3-memo-movies: windows 54 mean fps 29.88 mean cpu 4.85 ms, hitch lines 1 (slowest total 56.29 ms), place lap mean 0.15 ms
+
+Top shots r3-row vs r3-memo: boot and run identical, orbit 155 px (pet shop fish phase, single pixels), reviewed.
+Travel (r3-memo-travel): Completed zones: 2226 2742 2200 2742 2200 2000 2301 2000; doors, Playground actions and interior titles pass.
+Host: retain suite (retain-r5.py) exit 0; tools/perf_test/round_host.sh all six checks exit 0. 0 emulator panics.

@@ -302,3 +302,11 @@ triangles per frame against 127 to 130 and 14k mono. Frame CPU 7.5 ms
 against 4.9. Azahar charges no GPU time, so the console cost of the
 doubled world pass is unknown. See [r3-ui.txt](r3-ui.txt) and
 HARDWARE-OWED item 9.
+
+Zone streaming recount (product `ff1c0c8`, 3DSX `6b8dc01c`, CIA
+`7fc18d56`): `Zone::update` recounted the submitted set three times a
+frame with unchanged inputs. The recount now returns early on equal
+inputs. Old Azahar idle TTC frame CPU 3.94 to 3.06 ms, place lap 0.78 to
+0.24 ms. Four-Cog movie rounds mean CPU 5.49 to 4.85 ms (54 windows,
+29.88 fps). Orbit trace still 0 of 269 frames with a hole, travel passes.
+See [r3-memo.txt](r3-memo.txt).

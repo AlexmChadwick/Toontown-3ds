@@ -2671,3 +2671,10 @@ graph loads in the 2226 cover phase. CIA `94495ac3`, crtn.o warning only.
 3938 KB (was 4194). Every tab, debug on/off, pad focus and travel shot
 reviewed; travel passes. CIA `33fa29bb`: 268 MHz, no L2, Legacy 64 MB,
 DSP, VRAM RO. Hardware fps still owed.
+
+`r3-memo` / `r3-memo-travel` / `r3-memo-movies`, Old 3DS Azahar,
+2026-12-12, `ff1c0c8` (3DSX `6b8dc01c`, CIA `7fc18d56`, 268 MHz, no L2,
+Legacy 64 MB, DSP, VRAM RO). TTC idle 3.06 ms CPU (was 3.94), place lap
+0.24 ms (was 0.78), 0 of 269 orbit frames with a hole. Four-Cog rounds
+29.88 fps, 4.85 ms CPU, one hitch line (56.29 ms). Travel passes. Retain
+suite and six host checks exit 0. Hardware fps still owed.
