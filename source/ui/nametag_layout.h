@@ -15,6 +15,8 @@ inline float nameTop(NameRect box, const NameRect* nearer, int count) {
         if (box.x >= r.x + r.w + 2 || r.x >= box.x + box.w + 2 ||
             box.y >= r.y + r.h + 1 || r.y >= box.y + box.h + 1) continue;
         const float above = r.y - box.h - 1;
+        // Fractional glyph heights can round the same edge into a hit.
+        if (!(above < box.y)) continue;
         // Keep the label associated with its owner even in a dense crowd.
         if (above < 2 || anchor - above > 32) return anchor;
         box.y = above;
