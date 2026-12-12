@@ -48,6 +48,7 @@ public:
 struct ModelStaging {
     enum class Result { Pending, Complete, Error };
     bool read(FILE*, uint32_t, uint32_t) { assert(false); return false; }
+    void restoreLegacyGround(uint32_t) { assert(false); }
     Result pump(Model&, unsigned) { assert(false); return Result::Error; }
     void reset() {}
 };

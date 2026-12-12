@@ -1,4 +1,5 @@
 #include "core/nearest.h"
+#include "render/legacy_ground.h"
 #include "render/quality.h"
 #include "world/sign_focus.h"
 
@@ -6,6 +7,22 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+
+static void legacyGroundTest() {
+    using tt::render::legacyGround;
+    assert(legacyGround(1000, 64, 64, 4, "grassDD"));
+    assert(legacyGround(2000, 64, 64, 4, "grassTT"));
+    assert(legacyGround(2000, 64, 64, 4, "trollly_pave_tile"));
+    assert(legacyGround(3000, 128, 128, 5, "cobblestone_blue"));
+    assert(legacyGround(4000, 128, 128, 5, "cobblestone_pink"));
+    assert(legacyGround(9000, 128, 128, 5, "cobblestone_purple"));
+    assert(!legacyGround(3100, 128, 128, 5, "cobblestone_blue"));
+    assert(!legacyGround(1000, 64, 64, 4, "grassTT"));
+    assert(!legacyGround(2000, 64, 64, 4, "grassTT_extra"));
+    assert(!legacyGround(2000, 64, 64, 1, "grassTT"));
+    assert(!legacyGround(2000, 64, 32, 4, "grassTT"));
+    assert(!legacyGround(2000, 128, 128, 5, "grassTT"));
+}
 
 static void signFocusTest() {
     struct Model {
@@ -35,6 +52,7 @@ static void signFocusTest() {
 }
 
 int main() {
+    legacyGroundTest();
     signFocusTest();
     using namespace tt::render;
     assert(!baseQuality().new3ds);

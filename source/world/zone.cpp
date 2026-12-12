@@ -334,6 +334,7 @@ void loaderMain(void* arg) {
         const Chunk d = modelInfo(z.chunks[job->chunk], job->lod);
         // Bytes only. GPU upload is sliced on the main thread so one chunk cannot stall a frame.
         const bool ok = job->staging.read(z.file, d.offset, d.size);
+        if (ok && z.h.version < 3 && job->lod == 0) job->staging.restoreLegacyGround(z.h.branch);
         LightLock_Lock(&z.lock);
         job->state = ok ? Zone::Impl::Uploading : Zone::Impl::Failed;
         LightLock_Unlock(&z.lock);

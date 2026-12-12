@@ -9,6 +9,7 @@
 #include "core/load_profile.h"
 #include "core/log.h"
 #include "core/memory.h"
+#include "render/legacy_ground.h"
 
 namespace tt::render {
 
@@ -558,6 +559,17 @@ bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool) {
     }
     stage_ = Stage::Copy;
     return true;
+}
+
+void ModelStaging::restoreLegacyGround(u32 branch) {
+    for (u16 i = 0; i < numBatches_; ++i) {
+        Batch& b = batches_[i];
+        if (b.texture >= numTextures_ || b.blend != kBlendOpaque || b.flags || b.tint || b.layer || b.texSlot) continue;
+        const TexEntry& e = tex_[b.texture];
+        if (e.format == GPU_ETC1 && e.wrapS == GPU_REPEAT && e.wrapT == GPU_REPEAT &&
+            legacyGround(branch, e.width, e.height, e.mipLevels, e.name))
+            b.flags |= 2; // pump applies the same bias as current bakes
+    }
 }
 
 ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
