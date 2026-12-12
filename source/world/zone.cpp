@@ -11,6 +11,7 @@
 #include <new>
 #ifdef __3DS__
 #include "core/gpu_sync.h"
+#include "core/memory.h"
 #include "render/renderer.h"
 #endif
 
@@ -565,7 +566,7 @@ constexpr int kMaxPublishPerUpdate = 2;
 constexpr uint32_t kUploadBudgetUs = 8000;
 // Spread mesh publishes so place+upload stay near one frame budget.
 // Old 3DS linear heap is 24 MB. Non-cone chunks are evicted below this free floor.
-// Kept in this block: the host build does not link linearSpaceFree, and a
+// Kept in this block: the host build does not link linearFreeBytes, and a
 // file-scope constant there is an unused-const warning under clang.
 constexpr uint32_t kLinearHeadroom = 12u * 1024u * 1024u;
 #endif
@@ -1474,7 +1475,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         if (!essential && !fit) return -1;
 #ifdef __3DS__
         if (!essential) {
-            const u32 free=linearSpaceFree();
+            const u32 free=tt::mem::linearFreeBytes();
             const uint64_t need=uint64_t{kLinearHeadroom}+z.inflightGeom+z.inflightTex+d.geom+d.tex;
             if (free<need) return -1;
         }
@@ -1628,7 +1629,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         return true;
     };
     bool evicted=false;
-    while (linearSpaceFree()<kLinearHeadroom) {
+    while (tt::mem::linearFreeBytes()<kLinearHeadroom) {
         if (!evictOne(false) && !evictOne(true)) break;
         evicted=true;
     }

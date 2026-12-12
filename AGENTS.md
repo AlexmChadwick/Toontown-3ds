@@ -124,7 +124,9 @@ debug builds):
 | Reserve | 2 MB |
 
 **Measure, don't guess.** The bottom-screen debug overlay always shows heap, linear and
-VRAM usage plus frame time. Every Azahar or hardware test logs those numbers in
+VRAM usage plus frame time. Sample free lists on Debug text refresh and use the
+actual boot allocations for the displayed limits. Keep boot and autotest samples
+independent. Every Azahar or hardware test logs those numbers in
 `docs/test-log.md`.
 
 ### Frame budget
@@ -572,6 +574,8 @@ server.
   LRU in the 4 MB budget. Loading runs on a **loader thread**: libctru's `linearAlloc`
   is not thread-safe, so every runtime linear alloc/free holds `tt::mem::LinearGuard`,
   and toons draw the resident default body until their parts are ready.
+  Free list reads need the same lock. Use `tt::mem::linearFreeBytes()` for
+  snapshots, or `linearSpaceFree()` inside an existing LinearGuard.
 - ✅ **Front end** (`game/front_end.*`). Title → connect → Pick-a-Toon → 5-step
   Make-a-Toon → Toontorial → playground (an account's first Toon goes straight into the
   Toontorial; later Toons get Enter / Skip, and only Skip sends `requestSkipTutorial`). The

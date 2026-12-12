@@ -106,4 +106,9 @@ void linearUnlock() {
     if (gLinearLockReady) LightLock_Unlock(&gLinearLock);
 }
 
+unsigned linearFreeBytes() {
+    LinearGuard guard;
+    return linearSpaceFree();
+}
+
 } // namespace tt::mem

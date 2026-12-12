@@ -19,6 +19,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <malloc.h>
 
 #include "core/log.h"
 #include "ui/pad_tables.h" // padnav
@@ -943,12 +944,17 @@ void Ui::drawDebug(const Context& c) {
                   c.gpuMs);
         debugLine(8, 42, 0.5f, kWhite, "draws %u  tris %u  models %u (+%u culled)", c.drawCalls, c.triangles,
                   c.modelsDrawn, c.modelsCulled);
-        debugLine(8, 60, 0.5f, c.heapUsedKB < c.heapBudgetKB ? kWhite : bad, "heap  %u / %u KB used", c.heapUsedKB,
-                  c.heapBudgetKB);
-        debugLine(8, 78, 0.5f, kWhite, "linear %u / %u KB free", c.linearFreeKB, c.linearBudgetKB);
+        // The allocators walk their free lists. Sample only when redrawing the Debug text.
+        const mem::HeapReport heaps = mem::heapReport();
+        const unsigned heapKB = mallinfo().uordblks / 1024;
+        const unsigned heapLimitKB = heaps.heap / 1024;
+        const unsigned linearKB = tt::mem::linearFreeBytes() / 1024;
+        const unsigned linearLimitKB = heaps.linear / 1024;
+        const unsigned vramKB = vramSpaceFree() / 1024;
+        debugLine(8, 60, 0.5f, heapKB < heapLimitKB ? kWhite : bad, "heap  %u / %u KB used", heapKB, heapLimitKB);
+        debugLine(8, 78, 0.5f, kWhite, "linear %u / %u KB free", linearKB, linearLimitKB);
         // Rows stay within the 320 px screen: zone and toons share the vram row.
-        debugLine(8, 96, 0.5f, kWhite, "vram  %u KB free   zone %u  toons %d", c.vramFreeKB, c.zoneId,
-                  c.remoteToons);
+        debugLine(8, 96, 0.5f, kWhite, "vram  %u KB free   zone %u  toons %d", vramKB, c.zoneId, c.remoteToons);
         if (c.netState) {
             debugLine(8, 114, 0.45f, kWhite, "net %s   in %u  out %u B/s", c.netState, c.netInBps, c.netOutBps);
         } else {

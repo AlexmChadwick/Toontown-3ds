@@ -35,4 +35,8 @@ struct LinearGuard {
     LinearGuard& operator=(const LinearGuard&) = delete;
 };
 
+// libctru sums an unlocked free list. Take this snapshot outside a LinearGuard.
+// For a check and allocation under the same guard, call linearSpaceFree directly.
+unsigned linearFreeBytes();
+
 } // namespace tt::mem

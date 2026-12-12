@@ -707,7 +707,7 @@ int main() {
 
     TT_LOG("boot: heap %u KB used, linear %lu KB free, vram %lu KB free",
            static_cast<unsigned>(mallinfo().uordblks / 1024),
-           static_cast<unsigned long>(linearSpaceFree() / 1024),
+           static_cast<unsigned long>(tt::mem::linearFreeBytes() / 1024),
            static_cast<unsigned long>(vramSpaceFree() / 1024));
 
     tt::prof::init();
@@ -758,7 +758,7 @@ int main() {
                    static_cast<unsigned long>(lastStats.bufferBinds));
             TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f",
                    autotest.label(), static_cast<unsigned>(mallinfo().uordblks / 1024),
-                   static_cast<unsigned long>(linearSpaceFree() / 1024),
+                   static_cast<unsigned long>(tt::mem::linearFreeBytes() / 1024),
                    static_cast<unsigned long>(vramSpaceFree() / 1024), uiState.stressToons, remoteToons.count(),
                    player.x(), player.y(), player.z(), player.headingDeg());
         }
@@ -4199,7 +4199,6 @@ int main() {
             transition.drawFade(renderer, stereoActive);
             tt::prof::lap(tt::prof::kHud);
         }
-        const struct mallinfo mi = mallinfo();
         // ---- racing2 ----
         static tt::ui::RacingView racingView;
         if (racing.active())
@@ -4285,11 +4284,6 @@ int main() {
         ctx.triangles = lastStats.triangles;
         ctx.modelsDrawn = lastStats.modelsDrawn;
         ctx.modelsCulled = lastStats.modelsCulled;
-        ctx.heapUsedKB = mi.uordblks / 1024;
-        ctx.heapBudgetKB = tt::mem::kHeapBudget / 1024;
-        ctx.linearFreeKB = linearSpaceFree() / 1024;
-        ctx.linearBudgetKB = tt::mem::kLinearBudget / 1024;
-        ctx.vramFreeKB = vramSpaceFree() / 1024;
         ctx.isNew3ds = isNew3ds;
         ctx.zoneId = place.zoneId();
         ctx.currentZone = place.zoneId();

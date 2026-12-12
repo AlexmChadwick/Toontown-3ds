@@ -83,7 +83,6 @@ struct Context {
     // Debug
     float fps, cpuMs, gpuMs, drawMs;
     unsigned drawCalls, triangles, modelsDrawn, modelsCulled;
-    unsigned heapUsedKB, heapBudgetKB, linearFreeKB, linearBudgetKB, vramFreeKB;
     bool isNew3ds;
     // Network (Debug tab); netState null = offline.
     const char* netState = nullptr;

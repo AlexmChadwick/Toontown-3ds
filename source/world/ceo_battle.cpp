@@ -10,7 +10,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <malloc.h>
 
 #include "audio/audio.h"
 #include "core/log.h"
@@ -1052,9 +1051,6 @@ void CeoBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t now
         : phaseIs(state, "BattleTwo") ? "A near belt: food; A near hungry diner: serve"
         : "A: table/golf/jump  Pad: aim  B: charge/release  X: leave";
 
-    context.heapUsedKB = mallinfo().uordblks / 1024;
-    context.linearFreeKB = linearSpaceFree() / 1024;
-    context.vramFreeKB = vramSpaceFree() / 1024;
     if (frame.suits.loadingAssets()) context.infoLines[2]="Streaming Cog models and clips...";
     frame.ui.draw(frame.bottom, frame.uiState, context);
 

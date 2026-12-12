@@ -2787,3 +2787,31 @@ windows, four TTC poses 29.84 in 49. Seven hitches, largest 67.64 ms.
 Sampled heap peak 3771 KiB, minimum free linear/VRAM 10598/4194 KiB.
 Completed with zero logged emulator panics. This excludes live travel,
 online crowds, DSP and device latency. See `qa/oldperf/AFTER.md`.
+
+### 2026-12-12 allocator samples during play
+
+DevkitARM, parent 0ceab84 plus the Debug sampling change. Compiled the six
+changed ARM units with warnings as errors. After compilation, run
+`bash tools/perf_test/memory_calls.sh` with DEVKITARM set. The old main
+object failed at three heap and VRAM sample sites each. The revised main
+keeps two each for boot and automated stats. One each in Ui::drawDebug
+behind the text refresh, zero in the boss and Cogdo frame owners.
+At 30 fps with Debug hidden that removes 30 calls each per second to
+mallinfo, linearSpaceFree and vramSpaceFree from panel preparation.
+No emulator or console timings or memory peaks measured in this check.
+On a console, toggle SELECT and compare the Debug limits to the boot log.
+
+### 2026-12-12 guarded linear free list
+
+DevkitARM, parent a2b0ad5 plus the linear snapshot change.
+The linked libctru MemPool::GetFreeSpace loop follows next pointers
+through the free list. The zone, debug and stats snapshots now take
+the same lock as actor allocation and release before any eviction.
+Compiled all four updated ARM objects with warnings as errors.
+`bash tools/perf_test/memory_calls.sh` rejected the prior unguarded
+zone object and passed the revised objects. Inspected the ARM snapshot
+function for lock, read and unlock order. The audio prefetch still
+checks free space inside its own allocation guard. Old, New and fallback
+profile checks passed with ASan and UBSan. No emulator or hardware frame
+time or heap samples measured by this static check. Exercise camera turns
+and street arrivals with active background loads on a real system.
