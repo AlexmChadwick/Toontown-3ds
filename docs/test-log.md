@@ -2565,3 +2565,16 @@ shared reference linked read-only and stock Panda3D 1.10.15. Ran
 Exit 0 including profiler, renderer state, text, selection, profiles,
 hood, asset batch, factory TLV, facility, projection and capture parity.
 No host timing interpreted as 3DS performance.
+
+## 2026-12-12 Old Azahar, interior Map fallback
+
+3DSX `d585163b` on `8c0869c` plus the title fix. The host fixture failed
+on the previous 2742 lookup. `round_host.sh` completed all five checks
+after the change. `travel.py --titles` rejected the earlier r7 PNGs,
+then verified eight arrivals, four endpoints, both Playground actions
+and the two Loopy Lane labels in `dec12-travel`. Inspected ten pairs
+and enlarged label crops. The indoor camera is still close to the Toon.
+77 windows including transitions and screenshots, 0.6 to 30.7 fps,
+peak sampled heap 4033 KiB, minimum free linear/VRAM 10483/4194 KiB.
+Both returns to TTC reported 2746 ms to playable. Worst frame 1737.98 ms
+during loading. No console, Book or online door test.

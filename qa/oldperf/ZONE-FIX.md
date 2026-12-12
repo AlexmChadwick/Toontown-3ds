@@ -50,3 +50,13 @@ during a place load was 1738.02 ms returning to Loopy through the
 back door. These pauses are visible in the log even with the loading
 screen up. The blank interior title is still present. The generated
 zone title for 2742 points to an empty string.
+
+## 2026-12-12: interior location field
+
+`placeTitle` used the presence of a building record as evidence of a
+localized title. It now falls through to the existing street or hood
+lookup when that string is empty. The host hood fixture checks named
+and unnamed interiors against the generated tables. Add `--titles` to
+the travel check to require that both 2742 arrivals have the same
+nonblank Map label as the preceding Loopy Lane street capture. The
+round 7 PNGs fail this check on the first interior.

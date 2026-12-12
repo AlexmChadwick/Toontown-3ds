@@ -1,8 +1,22 @@
 #include "world/hood.h"
+#include "quest/quest_text.h"
 #include <cassert>
+#include <cstring>
 
 int main() {
     using tt::world::hoodOf;
+    using tt::quest::placeTitle;
+    assert(!strcmp(placeTitle(2742), "Loopy Lane"));
+    assert(!placeTitle(0));
+    for (unsigned i = 0; i < tt::quest::kNumZoneTitles; ++i) {
+        const auto& row = tt::quest::kZoneTitles[i];
+        if (row.zone % 1000 < 500) continue;
+        const char* title = tt::quest::str(row.title);
+        const char* expected = *title ? title : placeTitle(tt::quest::branchZone(row.zone));
+        const char* actual = placeTitle(row.zone);
+        if (expected) assert(actual && *actual && !strcmp(actual, expected));
+        else assert(!actual);
+    }
     // ToontownGlobals.HoodHierarchy, including every possible visgroup and block.
     const struct { unsigned street, playground; } streets[] = {
         {2100, 2000}, {2200, 2000}, {2300, 2000},

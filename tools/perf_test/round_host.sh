@@ -20,7 +20,7 @@ run() {
     fi
 }
 
-run hood tools/perf_test/hood.cpp
+run hood tools/perf_test/hood.cpp source/quest/quest_{data,text}.cpp
 run ttc_links tools/perf_test/ttc_links.cpp source/world/collision.cpp
 for test in owner street_interest; do
     run "$test" "tools/perf_test/$test.cpp" source/net/*.cpp source/game/*_logic.cpp \
