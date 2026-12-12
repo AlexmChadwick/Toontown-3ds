@@ -85,6 +85,10 @@ private:
     char only_[192] = {}; // "only" line: comma-separated label prefixes (empty = every step)
     Pose poses_[kMaxPoses] = {};
     int numPoses_ = 0;
+    int repeats_ = 0;   // "repeat N": passes left after this one (world script only)
+    int pass_ = 0;
+    int firstStep_ = 0;
+    void restartIfRepeating();
     bool selected(const char* label) const;
     bool skipped(const char* label) const;
 };

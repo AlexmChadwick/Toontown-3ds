@@ -45,4 +45,26 @@ int main() {
     assert(views == 4 && attacks > 1 && runs == 1 && touches == 1);
     std::printf("Capture parity: %d TTC views, %d attack shots, %d run, %d battle touch\n",
                 views, attacks, runs, touches);
+
+    // "repeat 2": the selection runs three times, then the script finishes.
+    FILE* file = std::fopen(path, "w");
+    assert(file);
+    std::fputs("shots off\nrepeat 2\nonly travel: map,travel: Loopy Lane\n", file);
+    std::fclose(file);
+    tt::autotest::Runner soak;
+    assert(soak.begin());
+    int maps = 0, loopy = 0, other = 0;
+    for (int frame = 0; frame < 200 * 30 && soak.active(); ++frame) {
+        circlePosition pad{};
+        touchPosition touch{};
+        u32 held = 0, down = 0;
+        int stress = 0;
+        soak.apply(1.0f / 30, pad, held, down, touch, stress);
+        if (!soak.stepBegan()) continue;
+        if (!std::strcmp(soak.label(), "travel: map")) ++maps;
+        else if (!std::strcmp(soak.label(), "travel: Loopy Lane")) ++loopy;
+        else ++other;
+    }
+    assert(!soak.active() && maps == 3 && loopy == 3 && other == 0);
+    std::printf("Repeat: 3 passes of 2 steps\n");
 }

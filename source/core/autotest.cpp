@@ -514,6 +514,7 @@ const Step kTutorialScript[] = {
 
 bool Runner::begin() {
     shotsEnabled_ = true;
+    repeats_ = pass_ = 0;
     FILE* f = fopen("sdmc:/3ds/toontown3ds/autotest_fe", "r");
     frontEnd_ = f != nullptr;
     if (!f) f = fopen("sdmc:/3ds/toontown3ds/autotest", "r");
@@ -535,6 +536,7 @@ bool Runner::begin() {
         else if (!strncmp(line, "until ", 6)) snprintf(until, sizeof(until), "%.63s", line + 6);
         else if (!strncmp(line, "only ", 5)) snprintf(only_, sizeof(only_), "%.191s", line + 5);
         else if (!strncmp(line, "drop at ", 8)) snprintf(dropAt_, sizeof(dropAt_), "%.63s", line + 8);
+        else if (!strncmp(line, "repeat ", 7)) repeats_ = atoi(line + 7); // soak: run the selection N more times
         else if (!strncmp(line, "battle hold ", 12)) battleHoldMs_ = static_cast<u32>(atoi(line + 12)) * 1000u;
         else if (!strncmp(line, "pose ", 5) && numPoses_ < kMaxPoses) {
             Pose& p = poses_[numPoses_];
@@ -565,6 +567,7 @@ bool Runner::begin() {
             }
         }
     }
+    firstStep_ = step_;
     TT_LOG("autotest: start %s script (%d steps)", frontEnd_ ? "front-end" : "world", numSteps_);
     return true;
 }
@@ -593,6 +596,17 @@ bool Runner::skipped(const char* label) const {
                                      !strncmp(label, "move: cogdoor", 13) || !strcmp(label, "cogdoor: lobby");
 }
 
+// "repeat N": after the last step, start the selection again (N more passes) for memory soaks.
+void Runner::restartIfRepeating() {
+    if (step_ < numSteps_ || repeats_ <= 0 || frontEnd_) return;
+    repeats_--;
+    pass_++;
+    step_ = firstStep_;
+    while (step_ < numSteps_ && skipped(script_[step_].label))
+        step_++;
+    TT_LOG("autotest: pass %d (%d more)", pass_ + 1, repeats_);
+}
+
 const Pose* Runner::pose() const {
     const char* l = label();
     if (strncmp(l, "pose: ", 6)) return nullptr;
@@ -605,6 +619,7 @@ const char* Runner::label() const { return active_ && ready_ && step_ < numSteps
 bool Runner::apply(float dt, circlePosition& pad, u32& held, u32& down, touchPosition& touch, int& stressToons) {
     pendingShot_ = nullptr;
     if (!active_ || !ready_) return true;
+    restartIfRepeating();
     if (step_ >= numSteps_) {
         active_ = false;
         TT_LOG("autotest: finished");
@@ -612,6 +627,7 @@ bool Runner::apply(float dt, circlePosition& pad, u32& held, u32& down, touchPos
     }
     while (step_ < numSteps_ && skipped(script_[step_].label))
         step_++; // "only" filter; "returning:" steps need one; "pose: N" needs N pose lines
+    restartIfRepeating();
     if (step_ >= numSteps_) {
         active_ = false;
         TT_LOG("autotest: finished");
