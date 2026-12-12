@@ -611,11 +611,15 @@ server.
   A profiled near chunk is about 500 KB and about 330 ms of SD read.
   A mesh that is already in view is not evicted or swapped out until its
   replacement is uploaded and published. First publication needs no wait.
-  Main-place swaps can hold two old models through `Zone::frameFence` after
-  FrameBegin, so their buffers remain valid without a second VBlank wait.
-  Eviction only skips the wait for a fenced place when neither eye has
-  submitted the chunk since the last fence. Track both eyes, not just
-  `drawnLast`. Pump uncovered chunks before upgrades. During playground
+  Replaced, evicted and parked meshes of the main place go to an
+  eight-slot retire list freed at `Zone::frameFence` after FrameBegin, so
+  their buffers stay valid without a VBlank wait inside `Zone::update`
+  (a battle camera cut evicting the last view's chunks cost a 67 ms frame
+  per sync). Retired bytes count as free linear memory; a full list falls
+  back to one frameSync. A mesh neither eye has submitted since the last
+  fence is freed at once. Track both eyes, not just `drawnLast`. Profiler
+  hitch lines name any frameSync in the frame (`sync <ms> x<n> at <pc>`;
+  resolve the pc with `arm-none-eabi-addr2line -f -e toontown3ds.elf`). Pump uncovered chunks before upgrades. During playground
   turns, delay distant near upgrades over a real far substitute until six
   updates after the last turn replan. Keep close detail and coverage live.
   Empty LODs are completion markers. Neither retain eviction nor the

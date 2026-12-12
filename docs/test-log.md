@@ -2642,3 +2642,17 @@ side. `dec12-cover-movies`: two loopback rounds, 29.62 fps mean, 0 over
 100 ms, linear free minimum 8863 KiB. `dec12-cover-travel`: eight
 arrivals and both interior titles pass, same playable times. Hardware
 turning, stock AI and DSP still owed.
+
+### 2026-12-12 Old Azahar, battle camera syncs
+
+`r2-a-movies` / `r2-b-movies`, 3DSX `703996fd` (`789cc33`, hitch lines
+name syncs) and `713a4fc2` (`c844e53`, retire list), loopback four-Cog
+fixture, two rounds, no stock AI, no DSP. Active hitches 12 to 3, none
+over 100 ms, mean 29.64 to 29.81 fps, exit hitch gone, linear free
+minimum 8863 KiB both, VRAM free 4194 KiB. TTC motion: same fps windows,
+0 of 269 traced hole frames, orbit and run captures reviewed (pet shop
+fish only). `r2-b-travel`: eight arrivals, doors, both Playground actions
+and interior titles pass. Retain suite and `round_host.sh` exited 0.
+CIA `299a887d` profile: 268 MHz, no L2, Legacy 64 MB, DSP, VRAM RO.
+Hardware battle frame rate still owed.
+

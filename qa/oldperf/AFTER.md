@@ -1,6 +1,31 @@
-458cbd06bc80111710e86cd9d45206662ea63c46
+c844e53705b738b18da345c7be9fa0e55ba421c8
 
 # Old 3DS after changes, 2026-12-12
+
+## Dec 12 round 2: GPU syncs on battle camera cuts
+
+Old Azahar, loopback four-Cog fixture with two scripted rounds, same SD
+bake ([evidence](r2-sync.txt)). `789cc33` makes hitch lines name any
+frameSync in the frame and its caller. Nine of the twelve active round
+hitches were one 27 to 29 ms sync inside `Zone::update`: the headroom and
+retain eviction dropped chunks the previous battle camera had submitted.
+`c844e53` retires those meshes to an eight-slot list freed at the next
+frame fence, and frees the loading card after the fence.
+
+| Metric (Old Azahar) | `789cc33` | `c844e53` |
+| --- | ---: | ---: |
+| Two rounds mean fps | 29.64 | 29.81 |
+| Active hitches at least 50 ms / over 100 ms | 12 / 0 | 3 / 0 |
+| Slowest active frame, ms | 67.53 | 66.90 |
+| First hitch after leaving, ms | 67.35 | none |
+| Min linear free, KiB | 8863 | 8863 |
+| TTC motion fps windows / hole frames | same / 0 of 269 | same / 0 of 269 |
+| Card-drop frame 2226 / 2200 / 2000 / 2301, ms (vs `dec12-travel`) | 99.65 / 133.05 / 66.22 / 99.61 | 91.37 / 124.78 / 50.80 / 91.36 |
+
+The three hitches left are not syncs (net 37.74, hud 33.62, dact 39.82 ms
+largest sections, plus one 27.88 ms wait). On hardware every avoided sync
+is a dropped frame on each battle camera cut; emulator timing is not cycle
+accurate and charges no GPU time.
 
 ## Dec 12 later: zone open and turning cover
 
