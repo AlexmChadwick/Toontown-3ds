@@ -26,6 +26,8 @@ def clip(path,nf):
         for v in range(3):struct.pack_into('<4h',buf,128+f*24+v*8,f,0,0,0)
         struct.pack_into('<12f',buf,ao+f*48,1,0,0,f,0,1,0,0,0,0,1,0)
     path.write_bytes(buf)
+for name,nf in [('single',1),('run',16),('walk',24),('throw',91)]:
+    clip(OUT/(name+'.tta'),nf)
 for key in ('legs_m_500','torso_ms_500','head_dls_500'):
     model(DATA/(key+'.ttm'))
     prefix=key[:-3]

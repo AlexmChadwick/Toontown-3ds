@@ -2948,3 +2948,23 @@ side. `dec12-cover-movies`: two loopback rounds, 29.62 fps mean, 0 over
 100 ms, linear free minimum 8863 KiB. `dec12-cover-travel`: eight
 arrivals and both interior titles pass, same playable times. Hardware
 turning, stock AI and DSP still owed.
+
+### 2026-12-12 Host and ARM11, animation sampling
+
+Compared with `74045fc`. A three-part Toon cache hit now samples each
+part once, down from twice, and keeps each caller's own interpolation.
+`python3 -B tools/anim_test/run.py` passed ASan and UBSan with 143,500
+streamed and 4,076 resident exact key and blend comparisons, 256 shared
+poses, fallback and stride tests. Peak simulated linear usage stayed at
+4,000,128 bytes. A separate host comparison used all 416 Toon TTA files
+in the Old 3DS QA SD merge. Across 9,152 samples, paired vertex data,
+attachment matrices, resident keys and blend weights matched byte for
+byte (combined SHA-256 `2ad3791ff6742c157f4bafd8eb07f3f4b49837d08e97d5dda74ceb45e8da5433`).
+
+Host clang -O2 median of five runs of 500,000 three-part cache hits,
+alternating owners within one throw window, fell from 79.46 to 47.05 ns
+for loops and 54.66 to 40.29 ns for one-shots. The ARMv6K -O2 build of
+both changed units passed with warnings as errors. Integer remainder
+calls in anim.o fell from three to zero. Combined object text grew by
+104 bytes with no extra data or BSS. No emulator or console run here.
+Old and New 3DS FPS, heap, linear and VRAM remain unmeasured for this change.

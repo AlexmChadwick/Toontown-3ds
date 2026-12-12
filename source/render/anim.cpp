@@ -184,11 +184,16 @@ void Anim::attach(u32 a, u32 b, float t, C3D_Mtx* out) const {
 void sampleClip(const Anim& anim, float t, u32* a, u32* b, float* blend) {
     const u32 n = anim.numFrames();
     float f = t * anim.fps();
-    f = fmodf(f, static_cast<float>(n));
-    if (f < 0.0f) f += n; // negative play rates (walking backwards)
+    if (!(f >= 0.0f && f < n)) {
+        f = n && std::isfinite(f) ? fmodf(f, static_cast<float>(n)) : 0.0f;
+        if (f < 0.0f) f += n; // negative play rates (walking backwards)
+    }
+    // Adding n to a tiny negative remainder can round to n. Wrap the
+    // frame index only, keeping the original integer part for the blend.
     const u32 i = static_cast<u32>(f);
-    *a = i % n;
-    *b = (i + 1) % n;
+    const u32 first = i < n ? i : 0;
+    *a = first;
+    *b = first + 1 < n ? first + 1 : 0;
     *blend = f - static_cast<float>(i);
 }
 
