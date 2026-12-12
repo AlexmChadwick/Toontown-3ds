@@ -44,8 +44,8 @@ public:
     void addSpeaker(float sx, float sy, const char* name, const char* phrase, float ageSec, float depth = 0.0f,
                     u32 nameColor = kNameColorToon, bool reversed = false);
     // Draws on the top target. Must be inside C3D_FrameBegin/End, after Renderer::endWorld()
-    // and C2D_Prepare(). parallaxPx shifts everything horizontally (stereo: +/- per eye).
-    void draw(C3D_RenderTarget* top, float parallaxPx = 0.0f);
+    // and C2D_Prepare(). Stereo uses each eye's horizontal world projection.
+    void draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow = nullptr);
 
 private:
     static constexpr int kCacheSlots = 40;

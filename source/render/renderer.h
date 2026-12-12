@@ -109,6 +109,7 @@ public:
     // Takes effect from the next beginWorld. Rebuilds the fog LUT when fog is on.
     void setFarPlane(float far);
     float farPlane() const { return farPlane_; }
+    const C3D_FVec& horizontalProjection() const { return projection_.r[1]; }
     bool fogEnabled() const { return fogOn_; }
     // Vertical field of view of the world pass in degrees (Panda base.camLens.setFov, e.g.
     // MakeAToonCameraFov). Zero restores kFovYDeg. Takes effect from the next beginWorld.

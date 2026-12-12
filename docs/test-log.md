@@ -2351,3 +2351,11 @@ Old Azahar `r5-cone`: first coverage ready after a 3215 ms wait, forward
 28.9 to 29.9 fps, orbit 27.9 to 28.9, heap up to 9252 KiB, linear free
 down to 10902 KiB, VRAM free 4194 KiB in those steps. Run foreground now
 covered. Orbit still shows distant isolated trees. No hardware result.
+
+### 2026-12-11, Round 5 on b36855c, stereo world labels
+
+Host projection test: 405 grid points, 18 stereo distances, zero failures.
+Locked native build and Old Azahar `r5-eyes`, slider 1.00: the run label
+and head center near x=175 on the left and x=224 on the right. Forward
+28.9 to 29.9 fps, peak heap 6076 KiB, minimum free linear 12205 KiB and
+VRAM 4194 KiB. Physical slider, comfort and indicator still need hardware.

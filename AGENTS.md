@@ -342,9 +342,10 @@ Key decisions:
      colour. The other Cog HQ places' own sky boxes, which the zone bake stashes, bake in world space
      to `hq<zone>.ttm` and draw first with no depth, scaled about the eye into the far plane.
      Fixed-camera autotest steps (`view:`, `pose:`) hold the clouds at their start heading.
-   - Stereo 3D is off by default (`gfxSet3D(false)`). When it is enabled in settings, the
-     top screen renders twice with an IOD from `osGet3DSliderState()`. That roughly
-     halves the triangle budget, so stereo forces LOD down.
+   - In world play `gfxSet3D` follows the stereo option, enabled by default.
+     A zero slider keeps capability enabled but spends one world pass. At
+     nonzero separation, nametags use the horizontal projection row of each
+     eye and the speaker's clip depth. Mono-only scenes disable stereo.
 
 ## 5. Dual-screen and control design
 

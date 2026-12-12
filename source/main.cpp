@@ -3639,12 +3639,13 @@ int main() {
         tt::prof::lap(tt::prof::kActors);
 
         const float slider = osGet3DSliderState();
-        const bool wantStereo = uiState.stereo && slider > 0.0f;
-        if (wantStereo != stereoActive) {
-            gfxSet3D(wantStereo);
-            stereoActive = wantStereo;
-            TT_LOG("stereo: %s (slider %.2f)", wantStereo ? "on" : "off", double(slider));
+        // The indicator reflects support. Zero separation needs only one
+        // world pass, but does not disable the display's stereo capability.
+        if (gfxIs3D() != uiState.stereo) {
+            gfxSet3D(uiState.stereo);
+            TT_LOG("stereo: %s (slider %.2f)", uiState.stereo ? "enabled" : "disabled", double(slider));
         }
+        stereoActive = uiState.stereo && slider > 0.0f;
 
         tt::prof::lap(tt::prof::kActors); // stereo toggle
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
@@ -3700,6 +3701,7 @@ int main() {
         renderer.resetStats();
         C3D_Mtx m;
         const int eyes = stereoActive ? 2 : 1;
+        C3D_FVec eyeRows[2];
         for (int e = 0; e < eyes; e++) {
             C3D_RenderTarget* target = e == 0 ? renderer.topLeft() : renderer.topRight();
             const int eyeSign = stereoActive ? (e == 0 ? -1 : 1) : 0;
@@ -3737,6 +3739,7 @@ int main() {
                 else renderer.setFog(hz[0], hz[1], hz[2], q.fogStart, q.fogEnd); // no-op when unchanged
             }
             renderer.beginWorld(target, player.cameraEye(), player.cameraTarget(), slider / 3.0f, eyeSign);
+            eyeRows[e] = renderer.horizontalProjection();
             if (zonePhase != ZonePhase::Idle) {
                 zoneLoad.drawCard(renderer, player.cameraEye(), player.cameraTarget());
                 continue;
@@ -4070,8 +4073,8 @@ int main() {
                 cogBuildings.draw2D(net, proj, view, player.cameraEye(), tt::net::plat::nowMs());
             if (netStarted) minigame.draw2D(net, renderer.topLeft());
             if (!minigame.nametagsCovered()) {
-                balloons.draw(renderer.topLeft());
-                if (stereoActive) balloons.draw(renderer.topRight());
+                balloons.draw(renderer.topLeft(), stereoActive ? &eyeRows[0] : nullptr);
+                if (stereoActive) balloons.draw(renderer.topRight(), &eyeRows[1]);
             }
             // [interior life]
             interiorLife.draw2D(proj, view);

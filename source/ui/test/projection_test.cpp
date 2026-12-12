@@ -189,6 +189,14 @@ int main() {
     projectToScreen(right, view, 1, 10, 4, &rx, &ry);
     check(near(ly, my, 0.01f) && near(ry, my, 0.01f), "stereo same row", ly - my, ry - my);
     check((lx - mx) * (rx - mx) < 0.0f, "stereo straddles", lx - mx, rx - mx);
+    for (float y = -5; y <= 80; y += 5) {
+        projectToScreen(tilt, view, 1, y, 4, &mx, &my, &depth);
+        projectToScreen(left, view, 1, y, 4, &lx, &ly);
+        projectToScreen(right, view, 1, y, 4, &rx, &ry);
+        check(near(mx + tt::ui::stereoShift(left.r[1], depth), lx, 0.01f), "left nametag");
+        check(near(mx + tt::ui::stereoShift(right.r[1], depth), rx, 0.01f), "right nametag");
+    }
+    check(tt::ui::stereoShift(left.r[1], 0.0f) == 0.0f, "screen overlays stay flat");
 
     printf("%s: %d grid points, %d failures\n", failures ? "FAILED" : "OK", n, failures);
     return failures ? 1 : 0;

@@ -176,7 +176,7 @@ int Balloons::resolve(const char* s, bool wrap) {
     return freeSlot;
 }
 
-void Balloons::draw(C3D_RenderTarget* top, float parallaxPx) {
+void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
     if (!buf_ || !cache_) return;
 
     // Resolve text. A miss that does not fit flushes the cache and restarts once; one
@@ -215,7 +215,7 @@ void Balloons::draw(C3D_RenderTarget* top, float parallaxPx) {
 
     for (int oi = 0; oi < numSpeakers_; oi++) {
         const Speaker& s = speakers_[order[oi]];
-        const float headX = s.sx + parallaxPx;
+        const float headX = s.sx + (eyeRow ? stereoShift(*eyeRow, s.depth) : 0.0f);
         if (s.phraseEntry >= 0) {
             const Entry& e = cache_[s.phraseEntry];
             const float a = s.age <= kHoldSec ? 1.0f : clampf(1.0f - (s.age - kHoldSec) / kFadeSec, 0.0f, 1.0f);
