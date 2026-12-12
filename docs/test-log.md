@@ -2531,3 +2531,11 @@ dumps black despite successful writes, 1024 unmapped reads in fwrite.
 After mapping, boot art and TTC at the Speedway entrance, no such
 reads. Both logged DSP memory mapped then ndspInit failed 0xD880A7FA.
 No firmware on this isolated SD. No hardware or playback result.
+
+2026-12-11, `r7-before-movies`, 21cabb52 rebuilt to the original
+1ed28d78 3DSX hash. Old Azahar 100 percent, Null output. Two scripted
+rounds using the same fixture as r7-movies, boot pair reviewed. From
+active input to exit 45 samples averaged 16.99 fps, peak heap / minimum
+free linear / VRAM 10569 / 9216 / 4194 KiB. 65 hitches over 100 ms,
+worst 108.49 ms. First logged hitch after exit was 67.03 ms vs 100.43
+ms on b468f73. All nine bad traces rejected. No hardware result.

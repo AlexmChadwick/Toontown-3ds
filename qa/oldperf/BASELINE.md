@@ -134,3 +134,21 @@ Keep all load and hitch lines. Walk TTC, then verify four active opponents
 in a local battle before sampling input, attacks and defeats. Record memory
 through transitions and repeated fights, not just settled frames. Both
 workloads, physical SD load, crash and low-memory behavior remain owed.
+
+## Round 7 scripted fight comparison
+
+Rebuilt `21cabb52` from an archive in this lane. The binary matched the
+baseline 3DSX SHA-256 above. The [baseline replay](r7-before-movies.txt)
+starts with the checkout SHA used to collect evidence, `eb83dee`. The
+executable is the archived baseline. Recalculate the paired numbers
+with `python3 -I tools/perf_test/round_stats.py qa/oldperf/r7-{before-movies,movies}.txt`.
+
+Same Old profile, shared TTC data, Null output and loopback
+`four_cogs.py --movies` as the [after run](AFTER.md). The two scripted
+rounds took 45 samples at 12.6 to 20.3 fps, mean 16.99 fps, mean
+reciprocal 59.34 ms. There were 521 hitches at least 50 ms and 65 over
+100 ms, worst 108.49 ms. Active peak heap / minimum free linear / VRAM
+were 10569 / 9216 / 4194 KiB. The first logged hitch after leaving was
+67.03 ms. Neither execution had working DSP. The active interval
+excludes setup and the post-battle camera change. These numbers do
+not measure stock AI, network latency or a console.
