@@ -149,8 +149,8 @@ render-target dumps and loads, so they are excluded from the timing table.
 
 1. Install and time both packages on a console. The built CIA profile
    check found Legacy, 64 MB, no L2, 268 MHz and DSP read/write mapping.
-2. Recheck the two near misses against a matched baseline and the same
-   SD content and poses. Inspect close Cog faces, joint attachments,
+2. See round 7 for the two baseline near comparisons. Recheck on new
+   SD content at the same poses. Inspect close Cog faces, joint attachments,
    disguises, defeat clips, crowd turns, shadows and labels in both eyes.
    Save each `log.txt` with the full tested commit as line 1, then run
    `python3 -I -B tools/perf_test/ttc_stats.py <log.txt>` on each copy.
@@ -187,3 +187,28 @@ Peak sampled draws and triangles were 197 and 16264, over the provisional
 whole-frame targets. No skipped draws were logged. Boot captures only.
 Timing says nothing about movie appearance, physical DSP, stock AI or a
 console. HARDWARE-OWED.
+
+## Round 7 package and fidelity checks
+
+The [current comparison](visual-r7.txt) still exits 1. Both failing
+near views on Old matched the rebuilt 21cabb52 baseline in every RGB
+pixel. The original baseline sweep stopped early, so Dock was checked
+separately. The product runs both finished all eight views. These
+results narrow the two misses to content or behavior already present
+on this SD set. They do not rule out missing scenery during play.
+
+The installed CIA could write zero-filled screenshots. The first 1024
+unmapped reads started at VRAM address 0x1f000000 in `__sfvwrite_r`.
+The standard CIA now carries the same read-only VRAM range as
+`tools/release/one_scan.rsf`. No 3DSX byte changed. The installed CIA
+[replay](r7-cia.txt) logged zero unmapped VRAM reads and produced
+visible images on both screens. This fixes the debug capture path.
+It does not establish the cause of dark geometry on hardware.
+
+Use an isolated SD with `TT_OFFLINE=1`, the same `TT_DATA`, and
+`AUTOTEST_ONLY='idle,run forward,running jump'` with
+`tools/dev/azahar_cia_test.sh "$PWD/toontown3ds.cia" 28 OUT`.
+Check `python3 -I tools/perf_test/cia_profile.py toontown3ds.cia --capture OUT`.
+The CIA confirmed DSP memory mapped. Neither package reached working
+DSP on this setup. The CIA reported ndspInit failure 0xD880A7FA.
+The complete host performance suite returned 0 on `eb83dee`.

@@ -2539,3 +2539,29 @@ active input to exit 45 samples averaged 16.99 fps, peak heap / minimum
 free linear / VRAM 10569 / 9216 / 4194 KiB. 65 hitches over 100 ms,
 worst 108.49 ms. First logged hitch after exit was 67.03 ms vs 100.43
 ms on b468f73. All nine bad traces rejected. No hardware result.
+
+2026-12-11, Old and New Azahar, Xvfb, Null output, full SD bake.
+Reviewed all pairs and stock near crops. Ranges include captures
+and loading, so use separate timing logs for frame budget checks.
+
+| Run | 3DSX | windows | fps | peak heap KiB | min linear free KiB | min VRAM free KiB |
+| --- | --- | ---: | --- | ---: | ---: | ---: |
+| r7-old | 111a994e | 121 | 3.0 to 30.2 | 3890 | 11512 | 4194 |
+| r7-new | 111a994e | 120 | 5.1 to 30.2 | 3892 | 10953 | 4194 |
+| r7-base Old, interrupted | 1ed28d78 | 35 | 22.3 to 29.9 | 9248 | 11326 | 4194 |
+| r7-dock Old, targeted | 1ed28d78 | 25 | 8.9 to 30.0 | 9440 | 13631 | 4194 |
+
+Both product runs finished eight views. The original baseline run
+ended after TTC near and mid captures. Repeated Dock near alone.
+Both near images matched the Old product pixel for pixel. The
+unchanged scorer exited 1 for TTC and Dock texture and off-edge
+detail on both profiles. Pinned stock accepted, SSIM at least
+0.999227. See `qa/oldperf/visual-r7.txt`. The Old/New near doors and
+crates have visible textures. Small details remain soft.
+
+Host only, `eb83dee`, isolated archive of tools and source with the
+shared reference linked read-only and stock Panda3D 1.10.15. Ran
+`flock /workspace/.native-build.lock nice -n 15 bash tools/perf_test/run.sh`.
+Exit 0 including profiler, renderer state, text, selection, profiles,
+hood, asset batch, factory TLV, facility, projection and capture parity.
+No host timing interpreted as 3DS performance.
