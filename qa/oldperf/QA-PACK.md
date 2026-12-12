@@ -1,4 +1,4 @@
-b4294a6375e7c910727eb42f6ca4f9b4c3523a80
+80668a28153a6947f91d6d3fe0840060a5af54de
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -47,12 +47,21 @@ The battle panel redrew its Cog cards and gag grid every frame (1.40 ms
 of bottom UI per battle frame); both are cached VRAM bands now, so the
 bottom UI costs 0.23 ms and four-Cog frame CPU fell from 4.88 to 3.89 ms
 in Old Azahar ([battle UI](r8-battle-ui.txt)).
+Zone chunks no longer go through citro3d draw by draw every frame: each
+chunk pass's GPU words are recorded once and copied on later frames,
+checked against the registers citro3d writes for a batch. In Old Azahar
+the zone draw fell from 1.88 to 0.48 ms in TTC and from 1.75 to 0.50 ms
+in four-Cog rounds (fixture frame CPU 3.96 to 2.72 ms). Every fixed
+view frame, mono and stereo, is byte-identical to the previous build
+apart from the loading card's random tip ([spans](r9-spans.txt)). The
+GPU draws the same commands, so console GPU time is unchanged.
 
 - Branch: `perf/old-3ds`
-- Product: `b4294a6375e7c910727eb42f6ca4f9b4c3523a80`
-- `toontown3ds.3dsx` SHA-256: `f437bb8b4f9e6525d79907a2fe7bea4416faac2b09ece25f2d0d07c078c9f05f`
-- `toontown3ds.cia` SHA-256: `012cacaa462dfffdd243b4a1f1af300bfb9ce5ab876713725a7a6d6e2e7f7a4c`
-- Previous product: `aab45470975592dbfc05b233c075285e032ccbdd` (3DSX `6c26c31c`, CIA `60d4190b`)
+- Product: `80668a28153a6947f91d6d3fe0840060a5af54de`
+- `toontown3ds.3dsx` SHA-256: `a8e6cecf640836dbdfda9416942db31f735a9a41d8d0648ab401fc673b6d3827`
+- `toontown3ds.cia` SHA-256: `f4a17d6bf5266775ae5ed5abe3f2f2c7d33446b1058fc693f5e30c96b7cc5597`
+- Previous product: `b4294a6375e7c910727eb42f6ca4f9b4c3523a80` (3DSX `f437bb8b`, CIA `012cacaa`)
+- Earlier product: `aab45470975592dbfc05b233c075285e032ccbdd` (3DSX `6c26c31c`, CIA `60d4190b`)
 - Earlier product: `7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c` (3DSX `792d36f6`, CIA `10f30a30`)
 - Earlier product: `915b12b4cde09f3f6a1bcda87692375fd0d76078` (3DSX `c02d6c41`, CIA `9b75d3a7`)
 - Earlier product: `065dcfa5abbef31cba83b738de6767f16321128e` (3DSX `443d17ed`, CIA `7ab1841c`)

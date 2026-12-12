@@ -2737,3 +2737,12 @@ to 3.89 ms, 29.91 fps, rewardDone, 0 panics, no hitch lines. VRAM free
 3298 KB (was 3938). 221 bottom captures compared by step name against
 `aab4547`: 67 identical, 134 with 64 or 65 edge pixels, 20 in blink or
 laff pulse phase; reviewed side by side. Console UI cost still owed.
+
+`r9-span2`, `r9-views` / `r9-sviews`, `r9-travel`, `r9-movies`, Old 3DS
+Azahar, 2026-12-12, `80668a2` (zone chunk command spans), 3DSX `a8e6cecf`.
+TTC motion: dplace 1.88 to 0.48 ms, frame CPU about 2.3 ms, 29.9 fps.
+Four-Cog movies: battle dplace 0.44 to 0.50 ms (was 1.53 to 1.93), mean
+frame CPU 2.72 ms (was 3.96), 29.92 fps, rewardDone, one 50 ms battle
+join hitch (net). Mono 18 of 20 and stereo 26 of 29 view captures
+byte-identical to `b4294a6`; the rest are the loading card tip. Travel
+passes. 0 span refusals, 0 panics. Console CPU and GPU time still owed.

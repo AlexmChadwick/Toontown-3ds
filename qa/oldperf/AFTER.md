@@ -378,3 +378,13 @@ drawn into the band so it is opaque. Old Azahar four-Cog rounds: bottom UI
 identical, 134 differ in 64 or 65 edge pixels (health light glow top row),
 the rest in blink or laff pulse phase. VRAM free 3938 to 3298 KB. See
 [r8-battle-ui.txt](r8-battle-ui.txt).
+
+Zone chunk command spans (round 9, product `80668a2`, 3DSX `a8e6cecf`,
+CIA `f4a17d6b`): `Renderer::drawModelCached` records a zone chunk pass's
+citro3d words once and copies them on later frames (`render/cmd_span.*`).
+Old Azahar: TTC dplace 1.88 to 0.48 ms, frame CPU about 3.3 to 3.8 down
+to about 2.3 ms; four-Cog movie fixture dplace 1.53 to 1.93 down to 0.44
+to 0.50 ms in battle windows, mean frame CPU 3.96 to 2.72 ms, 29.92 fps,
+rewardDone. Mono and stereo `view:` frames byte-identical to `b4294a6`
+except the loading card tip; travel passes; 0 span refusals, 0 panics.
+See [r9-spans.txt](r9-spans.txt). Console GPU work is unchanged.

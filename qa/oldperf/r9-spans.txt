@@ -1,0 +1,58 @@
+80668a28153a6947f91d6d3fe0840060a5af54de
+Round 9: zone chunk command spans (80668a2). Old Azahar (Xvfb, software GL, 100% CPU clock).
+Product 80668a2: 3DSX a8e6cecf640836dbdfda9416942db31f735a9a41d8d0648ab401fc673b6d3827 (the tested r9-span2 build, rebuilt byte-identical from the commit)
+                 CIA  f4a17d6bf5266775ae5ed5abe3f2f2c7d33446b1058fc693f5e30c96b7cc5597 (cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, VRAM RO)
+Compared with b4294a6 (3DSX f437bb8b, r8-bpc / r8-alloc / r8-bpc-time builds of the same panel code).
+
+0. First build (6ffffcac, not committed): every chunk span refused on register 0x126, which
+   C3Di_EffectBind writes (with 0x061, 0x062, 0x06A, 0x118, 0x130). The allowlist now names the
+   whole effect group, read from citro3d 1.7.1's literal pool.
+
+1. Mono TTC motion (idle, run, run + turn, jump, B walk, orbit), same script:
+   b4294a6 (r8-alloc):
+     [4006078600399] prof: [run + turn right] avg: dplace 1.69 dshadow 0.03 dtoons 0.24 dact 0.07 balln 0.08 hud 0.00
+     [4006078605422] prof: [camera orbit (L)] avg: dplace 1.80 dshadow 0.03 dtoons 0.24 dact 0.07 balln 0.08 hud 0.00
+   80668a2 (r9-span2-motion):
+     [4006086047876] prof: [run + turn right] avg: dplace 0.48 dshadow 0.03 dtoons 0.24 dact 0.07 balln 0.08 hud 0.00
+     [4006086052899] prof: [camera orbit (L)] avg: dplace 0.48 dshadow 0.03 dtoons 0.24 dact 0.07 balln 0.08 hud 0.00
+   stats lines, 80668a2 (spans <copied>+<recorded> refused <reg>, last frame of each second):
+     [4006086044726] stats: [idle] fps 29.9 cpu 2.46 gpu 0.50 cmdbuf 9% skipped 0 draws 134 tris 14489 uniforms 64 texbinds 115 vbo 29 replay 0 refused 0 spans 20+0 refused 0
+     [4006086045728] stats: [run forward] fps 29.9 cpu 2.59 gpu 0.50 cmdbuf 9% skipped 0 draws 130 tris 14214 uniforms 61 texbinds 111 vbo 27 replay 0 refused 0 spans 18+0 refused 0
+     [4006086046731] stats: [run forward] fps 29.9 cpu 2.40 gpu 0.50 cmdbuf 9% skipped 0 draws 127 tris 14065 uniforms 59 texbinds 109 vbo 26 replay 0 refused 0 spans 18+0 refused 0
+     [4006086047734] stats: [run forward] fps 29.9 cpu 2.28 gpu 0.50 cmdbuf 9% skipped 0 draws 127 tris 14065 uniforms 59 texbinds 109 vbo 26 replay 0 refused 0 spans 18+0 refused 0
+     [4006086048753] stats: [run + turn right] fps 27.5 cpu 5.97 gpu 0.50 cmdbuf 8% skipped 0 draws 103 tris 11292 uniforms 53 texbinds 88 vbo 23 replay 0 refused 0 spans 16+0 refused 0
+     [4006086049756] stats: [run + turn right] fps 29.9 cpu 2.29 gpu 0.50 cmdbuf 8% skipped 0 draws 114 tris 13029 uniforms 45 texbinds 98 vbo 23 replay 0 refused 0 spans 16+2 refused 0
+     [4006086050759] stats: [running jump] fps 29.9 cpu 2.03 gpu 0.50 cmdbuf 9% skipped 0 draws 130 tris 13810 uniforms 59 texbinds 113 vbo 26 replay 0 refused 0 spans 18+0 refused 0
+     [4006086051762] stats: [walk (B)] fps 29.9 cpu 2.22 gpu 0.50 cmdbuf 9% skipped 0 draws 135 tris 14786 uniforms 59 texbinds 116 vbo 26 replay 0 refused 0 spans 18+0 refused 0
+     [4006086052765] stats: [walk (B)] fps 29.9 cpu 2.57 gpu 0.50 cmdbuf 9% skipped 0 draws 135 tris 14786 uniforms 59 texbinds 116 vbo 26 replay 0 refused 0 spans 18+0 refused 0
+     [4006086053768] stats: [camera orbit (L)] fps 29.9 cpu 2.32 gpu 0.50 cmdbuf 8% skipped 0 draws 103 tris 11316 uniforms 54 texbinds 87 vbo 24 replay 0 refused 0 spans 14+2 refused 0
+     [4006086054770] stats: [camera orbit (L)] fps 29.9 cpu 2.51 gpu 0.50 cmdbuf 9% skipped 0 draws 125 tris 13122 uniforms 54 texbinds 106 vbo 24 replay 0 refused 0 spans 16+0 refused 0
+
+2. Four-Cog movie fixture (four_cogs.py --movies, no screenshots), whole timeline:
+   b4294a6 r8-bpc-time  samples 53  mean frame CPU 3.96 ms  mean fps 29.91  battle dplace 1.53 to 1.93 ms  rewardDone yes
+   80668a2 r9-movies    samples 54  mean frame CPU 2.72 ms  mean fps 29.92  battle dplace 0.44 to 0.50 ms  rewardDone yes
+   80668a2 hitch lines:
+     [4006087073026] prof: [battle: sound] hitch total 50.14 busy 42.24 ms largest net 40.30
+
+3. Frames. view: (10 fixed views plus boot and zone load, Old profile):
+   mono: 20 captures, differing: shot_zone_load_bottom.png shot_zone_load_top.png
+   stereo (slider max): 29 captures, differing: shot_zone_load_bottom.png shot_zone_load_right.png shot_zone_load_top.png
+   The zone_load captures are the loading card; they differ only in the random Toon Tip text
+   (/workspace/shots/codex-3ds-oldperf/r9-zoneload-top-pair.png). Stereo replay stayed on:
+   stats lines with replay refused 0: 121
+   span refusals logged: mono 0, stereo 0, motion 0, travel 0, movies 0
+
+4. Mono offline travel (r9-travel), tools/perf_test/travel.py --titles:
+   Completed zones: 2226 2742 2200 2742 2200 2000 2301 2000
+   Four door endpoints, both Playground actions, no extra zone load
+   Both interior Map titles match the street
+   Sheet reviewed: /workspace/shots/codex-3ds-oldperf/r9-travel-sheet.png
+
+5. Host: tools/perf_test/round_host.sh, all eight checks exit 0 including cmd_span (run on the
+   uncommitted tree of 80668a2, first line 84717cc):
+   Checking cmd_span
+   cmd_span: all checks passed
+   All eight host checks exited 0
+
+Emulator panics: 0 in every run. Not measured: console CPU and GPU time. Azahar charges
+instructions, not the Old 3DS's cache misses, so the console saving may differ; the GPU work is unchanged.
