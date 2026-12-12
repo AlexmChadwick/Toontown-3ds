@@ -1952,6 +1952,7 @@ private:
     void sendHello();
     void sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone);
     void sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n);
+    void sendPlaceInterest(uint32_t zone);
     void dropZoneObjects();
     uint32_t targetZone_ = 0;
     uint32_t lastStaticZone_ = 0; // the latest zone below kDynamicZonesBegin we were in

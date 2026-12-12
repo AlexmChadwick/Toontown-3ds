@@ -753,7 +753,10 @@ int main() {
                     TT_LOG("net: could not start the network");
                 }
             } else if (action == tt::game::Action::StartOffline || action == tt::game::Action::EnterWorld) {
-                if (action == tt::game::Action::StartOffline && netStarted) net.disconnect();
+                if (action == tt::game::Action::StartOffline && netStarted) {
+                    net.disconnect();
+                    netStarted = false;
+                }
                 inFrontEnd = false;
                 frontEndMusic = 0;
                 playPlaceMusic(place.zoneId()); // the place's own track replaces the front end's
@@ -2529,17 +2532,18 @@ int main() {
         // its place loads, and the tutorial street is a single cell anyway. ----
         // A Cog building / facility elevator moves us to a zone off this street while the street
         // stays loaded underneath; a cell change there would pull us back out of the building.
-        if (gStreetCell.pending && netStarted && net.tutorialZones().active()) {
+        if (gStreetCell.pending && (!netStarted || place.kind() != tt::world::PlaceKind::Street ||
+                                    net.tutorialZones().active())) {
             gStreetCell.pending = false;
         } else if (gStreetCell.pending && netStarted && net.inZone() &&
                    net.zoneId() - net.zoneId() % 100 != u32(gStreetCell.cell - gStreetCell.cell % 100)) {
             gStreetCell.pending = false;
-        } else if (gStreetCell.pending && netStarted && net.inZone() && gStreetCell.cell != net.zoneId()) {
+        } else if (gStreetCell.pending && net.inZone()) {
+            // A tunnel can already name the entry cell. Its neighbouring visgroups
+            // still need interest, even with no location change.
             if (net.changeStreetCell(gStreetCell.cell, gStreetCell.zones, gStreetCell.count)) {
                 gStreetCell.pending = false;
             }
-        } else if (gStreetCell.pending && (!netStarted || gStreetCell.cell == net.zoneId())) {
-            gStreetCell.pending = false;
         }
 
         // Tunnels and building doors (QuietZone zone change). The new zone loads first, so

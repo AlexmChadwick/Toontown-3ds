@@ -2307,3 +2307,12 @@ needed the stock 32-byte summons default. The corrected run exited 0: 27/42,
 signed -1, independent updates, incomplete zero rejected, genuine zero
 accepted and stale stats cleared. Stock toon.dc and requiredOwner both put
 signed max before current. No live laff, frame or memory measurements.
+
+### 2026-12-11, Round 5 on fd87966, Loopy Lane interest
+
+`tools/perf_test/street_interest.cpp` built against the host nettest sources.
+The recording transport saw 2200, 2226 and the seven other visible cells of
+the shared 2200.tz entry PVS, no duplicate packet for an unchanged list,
+and the same nine zones on replay. A same-cell callback previously got
+discarded even while waiting for zone entry. Offline has no AI or battle
+authority. No live Cog count, battle, device fps or memory measurement.

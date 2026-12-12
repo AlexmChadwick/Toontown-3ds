@@ -381,6 +381,7 @@ bool Client::start(Transport& transport, const ClientConfig& cfg) {
     transport_ = &transport;
     now_ = plat::nowMs();
     cfg_ = cfg;
+    numVisZones_ = 0;
     strncpy(host_, cfg.host, sizeof(host_) - 1);
     strncpy(token_, cfg.playToken, sizeof(token_) - 1);
     cfg_.host = host_;
@@ -1375,21 +1376,8 @@ void Client::handleInterestDone(uint32_t context, uint16_t handle) {
         quietDone_ = true;
         cfg_.zoneId = targetZone_;
         sendSetLocation(avatarId_, shardId_, targetZone_);
-        zoneCtx_ = nextContext_;
         zoneDone_ = false;
-        uint32_t zones[kMaxVisZones + 2];
-        int n = 0;
-        zones[n++] = targetZone_;
-        // A street cell (2101..2199, not an interior 2500+) also needs its branch zone, which
-        // holds the street's DistributedBuildings (Street.doEnterZone, Astron path).
-        const uint32_t branchZone = targetZone_ - targetZone_ % 100;
-        const bool streetCell = targetZone_ < 10000 && targetZone_ % 100 != 0 && targetZone_ % 1000 < 500;
-        if (streetCell) zones[n++] = branchZone;
-        for (int i = 0; i < numVisZones_; ++i) {
-            if (visZones_[i] != targetZone_ && !(streetCell && visZones_[i] == branchZone)) zones[n++] = visZones_[i];
-        }
-        if (n == 1) sendAddInterest(kZoneInterest, shardId_, targetZone_);
-        else sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
+        sendPlaceInterest(targetZone_);
     }
     if (state_ == State::ChangingZone && quietDone_ && zoneDone_) {
         setState(State::InZone);
@@ -2907,8 +2895,7 @@ void Client::enterZone() {
     sendSetLocation(avatarId_, shardId_, cfg_.zoneId);
     uberCtx_ = nextContext_;
     sendAddInterest(kUberInterest, shardId_, kManagementZone);
-    zoneCtx_ = nextContext_;
-    sendAddInterest(kZoneInterest, shardId_, cfg_.zoneId);
+    sendPlaceInterest(cfg_.zoneId);
 }
 
 const char* Client::districtName() const {
@@ -3062,23 +3049,40 @@ void Client::dropZoneObjects() {
     clearGolfObjects();
 }
 
-bool Client::changeStreetCell(uint32_t cellZone, const uint16_t* visZones, int numVisZones) {
-    if (state_ != State::InZone) return false;
+void Client::sendPlaceInterest(uint32_t cellZone) {
     // Street.doEnterZone (Astron): the branch zone comes first. It holds the street's
     // DistributedBuildings and suit planner, which would leave on every cell change otherwise.
-    const uint32_t branchZone = cellZone - cellZone % 100;
+    const bool street = cellZone < 10000 && cellZone % 1000 >= 100 && cellZone % 1000 < 500;
+    const uint32_t branchZone = street ? cellZone - cellZone % 100 : cellZone;
     uint32_t zones[kMaxVisZones + 2];
     int n = 0;
     zones[n++] = branchZone;
     if (cellZone != branchZone) zones[n++] = cellZone;
-    for (int i = 0; i < numVisZones && n <= kMaxVisZones + 1; ++i) {
-        if (visZones[i] != cellZone && visZones[i] != branchZone) zones[n++] = visZones[i];
+    for (int i = 0; i < numVisZones_; ++i) {
+        if (visZones_[i] != cellZone && visZones_[i] != branchZone) zones[n++] = visZones_[i];
     }
-    cfg_.zoneId = cellZone;
-    sendSetLocation(avatarId_, shardId_, cellZone);
     zoneCtx_ = nextContext_;
-    sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
-    TT_LOG("net: street cell %u (%d zones in interest)", unsigned(cellZone), n);
+    if (n == 1) sendAddInterest(kZoneInterest, shardId_, cellZone);
+    else sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
+    if (street) TT_LOG("net: street cell %u (%d zones in interest)", unsigned(cellZone), n);
+}
+
+bool Client::changeStreetCell(uint32_t cellZone, const uint16_t* visZones, int numVisZones) {
+    if (state_ != State::InZone) return false;
+    const int count = numVisZones < kMaxVisZones ? numVisZones : kMaxVisZones;
+    bool changed = count != numVisZones_;
+    for (int i = 0; i < count; ++i) {
+        changed |= visZones_[i] != visZones[i];
+        visZones_[i] = visZones[i];
+    }
+    numVisZones_ = count;
+    if (cellZone != cfg_.zoneId) {
+        cfg_.zoneId = cellZone;
+        sendSetLocation(avatarId_, shardId_, cellZone);
+    } else if (!changed) {
+        return true;
+    }
+    sendPlaceInterest(cellZone);
     return true;
 }
 
