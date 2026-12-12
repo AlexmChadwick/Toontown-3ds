@@ -1614,6 +1614,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         for (uint32_t i=0;i<z.h.chunks;++i) {
             if ((z.desired[i] && z.inCone[i]) || meshShown(i) || planPinned(i)) continue;
             if (!dropWarm && z.preload && z.warm[i]) continue;
+            // Restoring spare capacity is optional. A chunk just outside the camera
+            // can still belong to the previous frame in either eye. Try it next
+            // update after FrameBegin instead of paying a second VBlank now.
+            // makeRoom still enforces the hard cap before admitting a new read.
+            if (z.deferRetirement && !synced && z.submitted[i]) continue;
             if (!canFree(i)) continue;
             bool busy=false;
             for (auto& j:z.jobs) if (j.state!=Impl::Free && j.chunk==i) busy=true;
