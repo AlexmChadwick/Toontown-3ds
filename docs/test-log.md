@@ -2687,3 +2687,15 @@ on the old pacing, 20.0 on the new; 20 ms: 29.9 both. Unforced TTC motion
 29.9 fps, heap about 2.4 MB, linear free about 10.2 MB, VRAM free 3938 KB.
 Four-Cog rounds 29.91 fps, 4.93 ms CPU, 0 panics. Travel passes, six host
 checks exit 0. Hardware fps still owed.
+
+`r5-stereo-*` / `r5-dbg3` / `r5-views-*` / `r5-movies-*` / `r5-travel-*`,
+Old 3DS Azahar, 2026-12-12, `915b12b` (3DSX `c02d6c41`, CIA `9b75d3a7`,
+268 MHz, no L2, Legacy 64 MB, DSP, VRAM RO). Stereo right eye replays the
+left eye's commands with its own projection. Slider max: TTC idle CPU 3.82
+ms (was 5.73; mono 3.31), run forward 29.9 fps, 4.4 to 4.8 ms CPU, 254 to
+268 draws / 28k tris, replay about 10k words a frame, 0 refused. Heap
+about 2.4 MB, linear free about 11.0 MB, VRAM free 3938 KB. All 24 stereo
+view frames byte-identical to `065dcfa`. Four-Cog stereo rounds 29.93
+fps, 5.26 ms CPU (was 6.62),
+no hitch over 100 ms, 0 panics. Stereo and mono travel pass; seven host
+checks exit 0. Hardware fps and stereo image still owed.

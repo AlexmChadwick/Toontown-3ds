@@ -320,3 +320,13 @@ Temporary spin builds on the TTC motion steps: 20 ms extra work holds
 on the new. Unforced play 29.9 fps, no hitch lines. Four-Cog rounds 29.91
 fps mean; three first-battle load frames log at 50.1 ms. Travel passes,
 six host checks exit 0. See [r4-pace.txt](r4-pace.txt).
+
+Stereo replay (product `915b12b`, 3DSX `c02d6c41`, CIA `9b75d3a7`): both
+eyes share the view matrix and differ only in the projection uniform, so
+the right eye copies the left eye's command span and rewrites its
+projection uploads instead of walking the scene again. Old Azahar with the
+slider at max: TTC idle CPU 5.73 to 3.82 ms (mono 3.31), four-Cog rounds
+6.62 to 5.26 ms, fps 29.93 both. All 24 fixed-view stereo frames are
+byte-identical to `065dcfa`; stereo and mono travel pass; seven host
+checks exit 0. The console GPU still draws two eyes, and the copy's
+console CPU cost is unmeasured. See [r5-stereo.txt](r5-stereo.txt).

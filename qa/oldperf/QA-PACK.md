@@ -1,4 +1,4 @@
-065dcfa5abbef31cba83b738de6767f16321128e
+915b12b4cde09f3f6a1bcda87692375fd0d76078
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -24,12 +24,19 @@ vblank, so any frame over 33.3 ms showed at 66.7 ms (15 fps), which fits
 the 15 to 20 fps seen on hardware. Frames now pace at two vblanks with
 citro3d at 60: with 30 or 38 ms of forced extra work Old Azahar runs at
 20 fps instead of 15, and unforced play stays at 29.9 ([pacing](r4-pace.txt)).
+With the slider up the right eye no longer walks the scene again: it
+copies the left eye's GPU commands and rewrites only the projection.
+Old Azahar stereo idle CPU fell from 5.73 to 3.82 ms (mono 3.31) and
+four-Cog stereo rounds from 6.62 to 5.26 ms; all 24 fixed-view stereo
+frames are byte-identical to the previous build ([stereo](r5-stereo.txt)).
+The console GPU still draws both eyes.
 
 - Branch: `perf/old-3ds`
-- Product: `065dcfa5abbef31cba83b738de6767f16321128e`
-- `toontown3ds.3dsx` SHA-256: `443d17ed988f59bcb27fff41efbd4401218fd4ea0479cc47d8f2d7878510547a`
-- `toontown3ds.cia` SHA-256: `7ab1841c7504104a0a23ac3fec881324682829eb63d7bd4ef57f0c7b130db663`
-- Previous product: `ff1c0c8dd70e29e5436e6bdd5e507f1f52a725f9` (3DSX `6b8dc01c`, CIA `52f24822`)
+- Product: `915b12b4cde09f3f6a1bcda87692375fd0d76078`
+- `toontown3ds.3dsx` SHA-256: `c02d6c41888c1bbffd52a2ac33aeb051430fde6405547d3e781d644a9f4a3ebc`
+- `toontown3ds.cia` SHA-256: `9b75d3a791b98216d8a014ad05bc58969362be0d416c31d379c7ea91561c5497`
+- Previous product: `065dcfa5abbef31cba83b738de6767f16321128e` (3DSX `443d17ed`, CIA `7ab1841c`)
+- Earlier product: `ff1c0c8dd70e29e5436e6bdd5e507f1f52a725f9` (3DSX `6b8dc01c`, CIA `52f24822`)
 - Earlier product: `12beef31c0338b6affe6d3f217131ec1b4ab980b` (3DSX `2697e296`, CIA `33fa29bb`)
 - Earlier product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f` (3DSX `4072e8c3`, CIA `94495ac3`)
 - Earlier product: `c844e53705b738b18da345c7be9fa0e55ba421c8` (3DSX `713a4fc2`, CIA `299a887d`)
@@ -272,9 +279,13 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 9. Repeat step 3 with the 3D slider at maximum, then at zero, same route.
    Record Debug `fps`, `cpu` and `gpu` for both. On the console `gpu` is
    the real drawing time (Azahar reports a fixed 0.5 ms). Stereo doubles
-   the world pass: if `gpu` is the larger figure the cost is triangles and
-   draws, if `cpu` it is submission. Also note fps with the Map tab open
-   against the Toon tab; both bottom bands are now cached images.
+   the GPU's world pass; since `915b12b` the CPU builds it once and copies
+   it for the right eye, so stereo `cpu` should sit close to mono. If `gpu`
+   is the larger figure the cost is triangles and draws. With 3D on, check
+   that both eyes show the same scene with no missing or flashing objects
+   at the screen edges (the right eye replays the left eye's commands).
+   Also note fps with the Map tab open against the Toon tab; both bottom
+   bands are now cached images.
 10. In step 3 and 4 lines, note whether slow stretches read about 20 fps
    (frames of 50 ms) rather than 15 fps (66.7 ms). Before this build any
    frame over 33.3 ms showed at 15 fps. Also note whether movement looks

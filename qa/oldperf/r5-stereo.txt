@@ -1,0 +1,65 @@
+Round 5 (2026-12-12) stereo right-eye replay, Old 3DS Azahar, 3D slider at max (STEREO=1)
+Product 915b12b: 3DSX c02d6c41888c1bbffd52a2ac33aeb051430fde6405547d3e781d644a9f4a3ebc (identical to the tested r5-dbg3 build)
+                 CIA  9b75d3a791b98216d8a014ad05bc58969362be0d416c31d379c7ea91561c5497
+                 cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff, RO 1f000000..1f5fffff
+Baseline: product 065dcfa (3DSX 443d17ed). Emulator CPU time is an instruction-count estimate, not
+cycle accurate. Azahar charges no GPU time; the GPU still draws both eyes in full.
+
+Cause:
+  With the slider up the main loop walked the whole scene twice (r3: dplace 1.79 to 3.59 ms). Of
+  that, about 14 us per draw is inside citro3d (disassembled libcitro3d.a / libctru.a: GPUCMD_Add
+  is about 45 instructions per register write, C3D_UpdateUniforms scans 96 dirty flags per draw).
+  Both eyes share the view matrix; Mtx_PerspStereoTilt puts the eye shift in the projection,
+  uniform c0..c3 of world.v.pica and morph.v.pica. The command words of the two eyes differ only
+  in the projection uploads.
+Change (render/stereo_replay.*, Renderer::replayLeftEye):
+  The left pass starts recording after a C3Di_UpdateContext flush (framebuffer, state), culls
+  against both frusta, and is closed by the right eye's beginWorld in beginWorld's own state,
+  flushed. The right eye flushes its framebuffer and projection, copies the span and rewrites
+  every f32 upload that lands on c0..c3. A span with a framebuffer address/size/format, FINALIZE,
+  command list register, or an f24 write over c0..c3 is refused and drawn normally. The first
+  build refused every frame at 0x2C0: citro3d uploads shader constants in f24 (3 words a
+  register) after each program bind; the parser now walks them.
+  Host: tools/perf_test/stereo_replay.cpp (GPUCMD_Add layouts, merged and split uploads, 256
+  parameter splits, f24 constants, incremental writes, every refusal); round_host.sh 7 checks exit 0.
+
+TTC motion, same steps, slider max (r5-stereo-r4-pace = 065dcfa, r5-dbg2/3 = replay):
+  065dcfa                      idle (play): busy 5.74 dplace 3.76 dtoons 0.42 dact 0.39
+  first build, never replayed  idle (play): busy 6.62 dplace 5.00 dtoons 0.01 dact 0.55
+  per-word parser              idle (play): busy 4.34 dplace 2.97 dtoons 0.24 dact 0.07
+  915b12b                      idle (play): busy 3.82 dplace 2.46 dtoons 0.24 dact 0.07
+  mono, 915b12b r5-mono-r5-sr: busy 3.32 dplace 1.88 dtoons 0.21 dact 0.11 (065dcfa r4-pace: busy 3.31 dplace 1.88 dtoons 0.21 dact 0.11)
+  stats run forward (fps cpu cmdbuf draws tris replay refused):
+    r5-stereo-r4-pace 29.9 6.01 17 266 28774
+    r5-stereo-r4-pace 29.9 5.98 16 254 28130
+    r5-stereo-r4-pace 29.9 5.67 16 254 28130
+    r5-dbg3 29.9 4.84 18 268 28978 10420 0
+    r5-dbg3 29.9 4.79 17 254 28130 9854 0
+    r5-dbg3 29.9 4.42 17 254 28130 9854 0
+
+Fixed view: cameras, slider max, both builds (r5-views-*): all 24 PNGs (8 views x left, right,
+bottom) byte-identical between 065dcfa and the replay build. Replay ran on every view frame,
+3694 to 11342 words, refused 0 throughout.
+
+Four-Cog movie rounds, loopback fixture, slider max (four_cogs.py --movies --stereo):
+  r4-pace: n 15 fps mean 29.93 cpu mean 6.62 busy mean 6.82 draws max 378 panics 0
+    [battle: sound] hitch total 50.13 busy 42.23 ms largest net 37.79
+    [battle: sound] hitch total 70.70 busy 44.83 ms largest dact 38.54
+    [battle: drop] hitch total 54.01 busy 28.12 ms largest wait 25.90
+  r5-dbg3: n 15 fps mean 29.93 cpu mean 5.26 busy mean 5.44 draws max 396 panics 0
+    [battle: sound] hitch total 50.13 busy 42.23 ms largest net 38.72
+    [battle: sound] hitch total 56.27 busy 29.00 ms largest wait 27.27
+    [battle: sound] hitch total 50.42 busy 46.27 ms largest dact 39.80
+    [battle: drop] hitch total 56.28 busy 29.00 ms largest wait 27.28
+  Both builds show the same first-battle load frames (net: first Cog generate, dact: first Cog
+  assets) and the frame after them (wait); none over 100 ms.
+
+Travel (offline, all eight arrivals, doors, both Playground actions, titles): passed with the
+slider at max (r5-travel-stereo) and at zero (r5-travel-mono), 0 emulator panics.
+
+Reviewed: TTC near left/right pair (/workspace/shots/codex-3ds-oldperf/r5-replay-ttc-near-lr.png),
+run frames of both builds with a diff mask (r5-replay-run.png, r5-replay-edge.png): run frames
+differ by 25 to 118 px, the same as the non-replaying build (run-to-run camera position).
+
+Not proven here: console CPU for the copy (about 10k words, 40 KB, per frame), and that real
+hardware shows the same image in both eyes; see HARDWARE-OWED 9.
