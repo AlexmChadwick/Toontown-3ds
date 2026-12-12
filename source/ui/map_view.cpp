@@ -237,7 +237,7 @@ void drawHoodControls(const Context& c, float homeX) {
     const bool back = !gRow.inPlayground && c.currentHood;
     const bool homeOn = back || c.homeAvailable;
     const theme::Pill homePill = homeOn ? theme::Pill::Yellow : theme::Pill::Grey;
-    theme::pill(homeX, kHomeY, kHomeW, kHomeH - 3, homePill);
+    theme::destination(homeX, kHomeY, kHomeW, kHomeH - 3, homePill);
     theme::textCentered(!back ? gHome : c.currentHood >= 10000 ? gCogHq : gPlayground, homeX + kHomeW * 0.5f, kHomeY + 2, 0.5f,
                         theme::pillInk(homePill), kHomeW - 12);
     // Where we are (the hood / street / building title upstream shows on arrival), or for a
@@ -256,13 +256,17 @@ void drawHoodControls(const Context& c, float homeX) {
     // (rollover cyan), as MapPage marks just "You are in"; the others are grey, dark ink when we
     // can go there (teleport access or visited), soft ink when not visited yet / not installed.
     for (int i = 0; i < kNumTeleportHoods; i++) {
+        const bool here = kTeleportHoods[i] == c.currentHood;
+        theme::destination(i * kHoodW + 2, kRowY, kHoodW - 4, kRowH - 2,
+                           here ? theme::Pill::Cyan : theme::Pill::Grey);
+    }
+    // Keep all eight labels on the same font sheet after drawing the faces.
+    for (int i = 0; i < kNumTeleportHoods; i++) {
         const bool have = c.hoodsAvailable & (1u << i);
         const bool here = kTeleportHoods[i] == c.currentHood;
         const bool go = have && (c.hoodsTeleport & (1u << i));
         const bool seen = have && (c.hoodsVisited & (1u << i));
         const float x = i * kHoodW + 2;
-        const theme::Pill style = here ? theme::Pill::Cyan : theme::Pill::Grey;
-        theme::pill(x, kRowY, kHoodW - 4, kRowH - 2, style);
         theme::textCentered(gHoods[i], x + (kHoodW - 4) * 0.5f, kRowY + 3, 0.48f,
                             here || go || seen ? theme::kInk : theme::kInkSoft, kHoodW - 10);
     }

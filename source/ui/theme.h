@@ -85,6 +85,13 @@ void button(float x, float y, float w, float h, u32 face, u32 lip, bool down = f
 // selected / highlighted choice), plus a red one for destructive actions and grey for disabled.
 enum class Pill : u8 { Yellow, Cyan, Red, Grey };
 void pill(float x, float y, float w, float h, Pill style, bool down = false, float z = 0.5f);
+
+// Pre-render the Map pills and tab faces, with immediate-mode fallback.
+void initControls();
+void freeControls();
+void destination(float x, float y, float w, float h, Pill style);
+void binderTab(float x, float y, float w, float h, bool selected);
+
 // The purchase screens' button (PurchScrn_BTN): an orange rounded bar; label it in
 // kPurchaseInk (text_fg 0, 0.1, 0.7), or kPurchaseInkOff when disabled (text3_fg 0, 0, 0.4).
 // red: the same bar in quit_button red (Cancel, white ink).

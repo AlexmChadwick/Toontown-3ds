@@ -115,11 +115,13 @@ bool Ui::init() {
     for (int i = 0; i < pad::booktab::kCount; i++) parseStatic(&bookText_[i], staticBuf_, kBookPageNames[i]);
     parseStatic(&bookTitle_, staticBuf_, "Shticker Book");
     parseStatic(&bookHint_, staticBuf_, "Tap a page, or press START anywhere.");
+    theme::initControls();
     parseStatic(&bookOpen_, staticBuf_, "Open Shticker Book  (START)");
     return true;
 }
 
 void Ui::shutdown() {
+    theme::freeControls();
     serviceClerks_.shutdown(); // clerks
 
     unloadMap();
@@ -652,8 +654,13 @@ void Ui::drawTabs(const State& s, const Context& c) {
         if (!tabShown(i)) continue; // obscured in the Toontorial: an empty slot keeps the others in place
         const bool on = i == s.tab;
         const float x = kPocketW + i * tw + 2, y = on ? kTabY + 2 : kTabY + 5, h = kTabH - (on ? 4 : 7);
-        const u32 face = on ? theme::kYellow : i == kTabDebug ? kPanel : theme::kBinder;
-        theme::button(x, y, tw - 4, h, face, on ? theme::kYellowDark : theme::shade(face, 0.6f), false, 5.0f);
+        if (!on && i == kTabDebug) theme::button(x, y, tw - 4, h, kPanel, theme::shade(kPanel, 0.6f), false, 5);
+        else theme::binderTab(x, y, tw - 4, h, on);
+    }
+    for (int i = 0; i < tabs; i++) {
+        if (!tabShown(i)) continue;
+        const bool on = i == s.tab;
+        const float x = kPocketW + i * tw + 2, y = on ? kTabY + 2 : kTabY + 5;
         theme::textCentered(tabText_[i], x + (tw - 4) * 0.5f, y + (on ? 4.0f : 3.0f), on ? 0.56f : 0.5f,
                             on ? theme::kInk : theme::kPaper, tw - 10);
     }

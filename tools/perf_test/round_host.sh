@@ -25,6 +25,8 @@ run() {
     fi
 }
 
+run map_key -O2 source/ui/test/map_key_test.cpp
+run map_controls -O2 source/ui/test/map_controls_test.cpp
 run butterflies -O2 -iquote tools/perf_test/wings tools/perf_test/butterflies.cpp source/world/butterflies.cpp
 run ui_strips -O2 -Itools/perf_test/stubs tools/perf_test/ui_strips.cpp
 run config tools/perf_test/config.cpp source/core/config.cpp
