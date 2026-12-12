@@ -2368,3 +2368,20 @@ toontown3ds.cia` found 0xff81ff00 followed by 0xff81ff80, `dsp::DSP`,
 Legacy 64 MB, no L2 and the stock clock. Check mapping, ndspInit, music
 and SFX playback logs on a console with its own DSP firmware. No audible
 or hardware verification, fps or memory measurement from the package check.
+
+### 2026-12-11, Round 5 on 2f902f1, loopback battle
+
+Old Azahar 100 percent, no firmware, Null output. Test fixture sends the
+pinned required fields for one 15/15 Toon and four active opponents.
+`r5-battle-shot` shows four target cards and bodies, but the camera cuts
+off heads and labels crowd the top edge. Run-step samples 16.0 to 19.3 fps,
+heap up to 3696 KiB, linear free down to 12298 KiB, VRAM free 4194 KiB.
+Another timed run stopped before the script finished under heavy host load.
+Baseline 21cabb52 completed at 17.72 fps mean, heap up to 9359 KiB,
+linear free down to 12295 KiB and VRAM free 4194 KiB. A repeated SD open
+on silent frames was in the actors interval. The encounter now attempts
+music only once and skips the request with no working audio.
+Locked rebuild and `r5-final-battle`: 19 input windows, 27.4 to 29.9 fps,
+mean 29.72, three hitches at 73.36, 67.01 and 66.94 ms. Heap up to
+9653 KiB, linear free down to 12298 KiB and VRAM free 4194 KiB. Player
+logged 15/15. This is an input round only, not an attack or console test.

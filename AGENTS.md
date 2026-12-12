@@ -310,7 +310,10 @@ Key decisions:
    - Door leaves rotate about the baked hinge. An extra hinge translation made them
      slide. Leaving an interior flips the door heading when the walk-out ray hits the
      building and the opposite ray is open.
-   - Battle music is `encntr_general_bg` while a battle is active. `movieDone` is
+   - Battle music is `encntr_general_bg` while a battle is active. Attempt it
+     once on entry with working audio. Never probe SD every silent frame.
+     `tools/perf_test/four_cogs.py` holds an isolated four-Cog input round
+     for timings; it does not exercise stock AI or attack movies. `movieDone` is
      resent until PlayMovie ends. Squirt plays its spray when the water leaves.
    - The HQ desk title is the string `Toon Platoon` in MickeyFont
      (`romfs/baked/fonts/mickey.bcfnt`). That sign font has no lowercase, and

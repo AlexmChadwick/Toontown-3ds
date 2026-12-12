@@ -3554,24 +3554,16 @@ int main() {
             // BattleBase plays encntr_general_bg for the whole fight and restores the place
             // track when the battle object is gone. The file is on the SD audio set.
             {
-                static bool battleMusic = false;
-                static bool battleMusicMissing = false;
-                if (battle.active()) {
-                    if (!battleMusic && !battleMusicMissing) {
+                // A failed start is still an attempt. Probing the SD card on
+                // every frame of a silent battle cost a full frame per tick.
+                static bool inBattle = false;
+                if (inBattle != battle.active()) {
+                    inBattle = battle.active();
+                    if (tt::audio::available()) {
                         const char* path = "sdmc:/3ds/toontown3ds/data/audio/encntr_general_bg.tsnd";
-                        FILE* music = fopen(path, "rb");
-                        if (music) {
-                            fclose(music);
-                            tt::audio::stopMusic(200);
-                            battleMusic = tt::audio::playMusic(path, true, 200);
-                        } else {
-                            battleMusicMissing = true;
-                            TT_LOG("battle: encntr_general_bg.tsnd is not on the SD card");
-                        }
+                        if (!inBattle || !tt::audio::playMusic(path, true, 200))
+                            playPlaceMusic(place.zoneId());
                     }
-                } else if (battleMusic) {
-                    battleMusic = false;
-                    playPlaceMusic(place.zoneId());
                 }
             }
             // ---- tutorial ----
