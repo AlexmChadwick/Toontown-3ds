@@ -132,7 +132,7 @@ async def run(args):
         if args.movies:
             step = 'battle: sound,battle: drop,fight: rounds'
         env = dict(os.environ, TT_HOST='127.0.0.1', TT_PORT=str(port), TT_TOKEN=TOKEN,
-                   TT_OFFLINE='', NEW3DS='', STEREO='', AUTOTEST_ONLY=step,
+                   TT_OFFLINE='', NEW3DS='', STEREO='1' if args.stereo else '', AUTOTEST_ONLY=step,
                    AUTOTEST_EXTRA='battle hold 2;shots off' if args.movies else
                    'battle hold 60' + ('' if args.capture else ';shots off'))
         proc = await asyncio.create_subprocess_exec(
@@ -166,6 +166,7 @@ if __name__ == '__main__':
     parser.add_argument('app', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('--seconds', type=int, default=66)
+    parser.add_argument('--stereo', action='store_true', help='3D slider at max (azahar_test.sh STEREO=1)')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--capture', action='store_true')
     mode.add_argument('--movies', action='store_true', help='two scripted rounds, allow at least 100 seconds')
