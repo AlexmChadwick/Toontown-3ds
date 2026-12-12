@@ -2502,3 +2502,13 @@ linear / VRAM 3771 / 10598 / 4194 KiB. Seven hitches up to 67.64 ms.
 66.83 ms entry hitch. No movie or audio result. Logs and sample
 boundaries in `qa/oldperf/AFTER.md`. `round_host.sh` exited 0 including
 all five checks, 405 projection points. No hardware results.
+
+2026-12-11, Old Azahar 100 percent with Null audio, checkout `88f349a`,
+3DSX from `b468f73`. Offline `r7-travel` finished. The 77 windows
+including loads and screenshots ranged from 0.6 to 30.7 fps, peak
+heap 4033 KiB, minimum free linear / VRAM 10483 / 4194 KiB. Reviewed
+ten screen pairs and enlarged crops. Both HQ exits show storefronts
+and both Playground actions show TTC at the gazebo. Blank Map title
+inside 2742. Longest frame during a transition 1738.02 ms. The
+`travel.py` check returned 0 on the raw log and the selected lines
+in `qa/oldperf/r7-travel.txt`. No online or console result.

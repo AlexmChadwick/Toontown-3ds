@@ -38,3 +38,15 @@ Touching Playground from 2200 returned to 2000. The second tunnel led to
 2301. Down, Down, A activated id 100 there and also returned to 2000.
 Both return shots show the gazebo. The interior place label was blank.
 This covers the offline Map tab, not the book, online doors or a console.
+
+## Round 7 repeat
+
+The [Old travel log](r7-travel.txt) starts with the test checkout
+`88f349a`. The package is unchanged from `b468f73` (3DSX SHA-256
+`111a994e7d0e5319f625bb089040cdd50ad47d7268d72466cd383d16d6a769a5`).
+The same script completed all eight arrivals with the same endpoints.
+Both TTC loads logged 2745 ms to playable. The longest single frame
+during a place load was 1738.02 ms returning to Loopy through the
+back door. These pauses are visible in the log even with the loading
+screen up. The blank interior title is still present. The generated
+zone title for 2742 points to an empty string.
