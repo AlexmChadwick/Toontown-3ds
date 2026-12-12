@@ -14,8 +14,11 @@ APP=${1:-$PWD/toontown3ds.3dsx}
 SECS=${2:-62}
 OUT=${3:-$(mktemp -d)}
 if [ "$(uname)" = Darwin ]; then
-    AZ=/Applications/Azahar.app/Contents/MacOS/azahar
-    AZ_PAT="Azahar.app/Contents/MacOS/azahar"
+    . tools/dev/azahar_macos.sh
+    if pgrep -x azahar >/dev/null; then
+        echo "An existing Azahar session is using this profile." >&2
+        exit 1
+    fi
     CFG="$HOME/Library/Application Support/Azahar/config/qt-config.ini"
     AZ_DATA="$HOME/Library/Application Support/Azahar"
 else
@@ -42,6 +45,10 @@ fi
 SD="$AZ_DATA/sdmc/3ds/toontown3ds"
 mkdir -p "$OUT"
 if [ "${APP##*.}" = cia ]; then # install the CIA into this run's own NAND/SD, then boot the installed title
+    if [ -z "${PER_RUN:-}" ]; then
+        echo "Pass the extracted .app on macOS. CIA installation requires isolated Linux SD storage." >&2
+        exit 2
+    fi
     setsid timeout -s KILL 120 xvfb-run -a "$AZ" -i "$APP" </dev/null >"$OUT/install.log" 2>&1 || true
     APP=$(find "$AZ_DATA" -path '*title/00040000/0f7a3d00/content/*.app' | head -1)
     echo "installed CIA -> $APP"; [ -n "$APP" ] || { echo "CIA install failed"; exit 2; }
@@ -62,7 +69,6 @@ if [ -z "${PER_RUN:-}" ]; then
         rm -rf "$LOCK" && mkdir "$LOCK" # a stale lock from a run that was killed
     fi
     echo $$ > "$LOCK/pid"
-    pkill -9 -f "$AZ_PAT" 2>/dev/null || true
 fi
 cp "$CFG" "$OUT/qt-config.ini.backup"
 # App Nap throttles Azahar while its window is hidden: emulated time then falls behind real time
@@ -79,7 +85,7 @@ restore() {
         rm -rf "$RUN_ROOT"
         return
     fi
-    pkill -9 -f "$AZ_PAT" 2>/dev/null || true
+    stop_azahar
     cp "$OUT/qt-config.ini.backup" "$CFG"
     if [ "$(uname)" = Darwin ]; then
         if [ "$NAP_BEFORE" = unset ]; then defaults delete "$BUNDLE" NSAppSleepDisabled 2>/dev/null || true
@@ -134,7 +140,7 @@ if [ -n "${AUTOTEST_EXTRA:-}" ]; then printf '%s\n' "$AUTOTEST_EXTRA" | tr ';' '
 if [ -n "${AUTOTEST_FE:-}" ]; then cp "$SD/autotest" "$SD/autotest_fe"; else rm -f "$SD/autotest_fe"; fi
 fi
 if [ "$(uname)" = Darwin ]; then
-    ( caffeinate -i "$AZ" "$APP" </dev/null >/dev/null 2>&1 & ) # no idle sleep mid-run
+    start_azahar "$APP"
 else
     setsid xvfb-run -a -s "-screen 0 1280x800x24" "$AZ" "$APP" </dev/null >/dev/null 2>&1 &
     EMU_PGID=$!
