@@ -473,12 +473,11 @@ void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const
         const SuitInfo* suit = nullptr;
         for (const SuitInfo& info : kSuitTypes)
             if (r.shownSuit && !strcmp(info.code, r.shownSuit)) suit = &info;
-        char label[96];
         const char* name = r.name;
         if (suit) {
             const int dept = suit->dept == 'c' ? 0 : suit->dept == 'l' ? 1 : suit->dept == 'm' ? 2 : 3;
-            snprintf(label, sizeof(label), "%s\n%s\nLevel %d", r.name, suit->name, r.cogLevels[dept] + 1);
-            name = label;
+            snprintf(r.suitLabel, sizeof(r.suitLabel), "%s\n%s\nLevel %d", r.name, suit->name, r.cogLevels[dept] + 1);
+            name = r.suitLabel;
         }
         const float tagZ = suit ? suit->height + 1.3f : r.look.nametagHeight;
         if (ui::projectToScreen(proj, view, r.wx, r.wy, r.wz + tagZ, &sx, &sy, &depth)) {

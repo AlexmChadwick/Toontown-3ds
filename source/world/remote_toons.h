@@ -61,6 +61,8 @@ private:
         u32 parent = 0;                       // setParent token last applied to the pose
         float tx = 0, ty = 0, tz = 0, th = 0; // latest network sample
         char name[32] = {};
+        // Balloons keeps a pointer through both eyes. Do not pass a stack label.
+        mutable char suitLabel[96] = {};
         u8 cogTypes[4] = {};   // setCogTypes / setCogParts: the suit a boss scene puts on
         u32 cogParts[4] = {};
         u8 cogLevels[4] = {};

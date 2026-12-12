@@ -2601,3 +2601,20 @@ The new host-only `config` check in `tools/perf_test/round_host.sh`
 caught the fixture sentinel in a log line before the fix. It passed after
 the fix, including both extension defaults and explicit opt-ins. No
 server or device was involved. Frame and memory metrics do not apply.
+
+### 2026-12-12 Remote suit label lifetime on 2eada7b
+
+Repro for a local session with two disguised remote players in view:
+use different names and levels, turn stereo on and compare both tags
+after the second player's tag is queued. Both eyes should retain the
+correct names and levels. Previously the renderer retained pointers to
+the same expired stack buffer. The per-remote replacement uses 4608
+bytes for 48 entries. This scenario still needs an emulator and hardware
+check. No fps or runtime memory results.
+
+`make -j6` built the 3DSX with no source warnings. The linker warned
+about crtn.o missing .note.GNU-stack. On the host, all seven
+`tools/perf_test/round_host.sh` checks passed against the installed SD
+data, including 405 projection points. `python3 -I tools/anim_test/run.py`
+passed with a 4000128-byte cache peak. The Loopy HQ host fixture retained
+its marker across 120 pressure ticks at 75 draws.
