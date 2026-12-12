@@ -7,6 +7,37 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, online Playground return and legacy TTC exterior
+
+Built CIA and 3DSX from ce8cc6c. The previous build's fault address and
+return address matched a null animation name passed to strcmp during
+teleport cover. Reproduced the invalid read on the host under ASan.
+The sender test now checks that the covered frame sends nothing and
+TeleportOut and TeleportIn still reach the wire. Host network, local
+browser crossplay, transition, animation, battle and memory checks passed.
+
+In Azahar Old mode with the older SD data, the extracted CIA connected
+to a local fixture. Playground returned from Loopy Lane (2226, touch)
+and Punchline Place (2301, pad) to TTC (2000). Both reached teleport
+completion with a new online interest. The initial test expected the
+Loopy branch ID 2200. The actual tunnel exits into cell 2226. The
+corrected checker passed the capture and rejected seven altered logs.
+The 43 frame rate samples averaged 28.35 fps with a low of 15.8 across
+travel and loading. Hitches remain. DSP music and effects started with
+the emulator muted. A second run using the 3DSX and
+`tools/perf_test/loopy.py --playground OUT` passed both returns
+with zero emulator panics. The 3DSX logged unavailable DSP memory
+and ran in silent mode.
+
+Separate Old mode captures showed teal doors at both outside TTC HQ
+entrances with the v2 zone. Close textures still look soft. The 49
+samples averaged 29.84 fps with a low of 26.8. On the host the runtime
+filter removed one opaque batch each from v2 near and the bundled
+fallback, and none from v3. Center rays reached textured surfaces
+on both doors at each available level of detail. No hardware test.
+Check the exact SD version, both entrances, warp, sound and frame
+pacing on Old and New hardware.
+
 ### 2026-12-12, mixed client and storage checks
 
 Built the CIA and 3DSX from client code 63d3283. The CIA profile check
