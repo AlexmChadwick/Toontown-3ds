@@ -23,7 +23,7 @@ longer repeats unchanged recounts: its per-frame CPU fell from 0.78 to
 - Branch: `perf/old-3ds`
 - Product: `ff1c0c8dd70e29e5436e6bdd5e507f1f52a725f9`
 - `toontown3ds.3dsx` SHA-256: `6b8dc01c32b356dc115727c3bd9b3e269e3fa5e32685d3176daed01104ac0c11`
-- `toontown3ds.cia` SHA-256: `7fc18d5630ce13bae605ae8157104ff9fb10e1329dfab1d1550762c5d32d8518`
+- `toontown3ds.cia` SHA-256: `52f24822207b925354572058b590225a7302bd9de0db3eea81c724d3c7d7798e` (rebuilt; makerom output is not byte-reproducible, the first build was `7fc18d56`)
 - Previous product: `12beef31c0338b6affe6d3f217131ec1b4ab980b` (3DSX `2697e296`, CIA `33fa29bb`)
 - Earlier product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f` (3DSX `4072e8c3`, CIA `94495ac3`)
 - Earlier product: `c844e53705b738b18da345c7be9fa0e55ba421c8` (3DSX `713a4fc2`, CIA `299a887d`)
