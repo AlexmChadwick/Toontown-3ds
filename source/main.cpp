@@ -1143,7 +1143,9 @@ int main() {
                 TT_LOG("travel: cannot approach %s in %u (busy %d)", name, unsigned(place.zoneId()), transition.active());
             }
         }
-        if (autotest.active() && (!strncmp(autotest.label(), "exit: ", 6) || !strncmp(autotest.label(), "move: ", 6))) {
+        // A Map tap ("move: teleport") must not also push the player through the gag shop door.
+        if (autotest.active() && (!strncmp(autotest.label(), "exit: ", 6) || !strcmp(autotest.label(), "move: door") ||
+                                  !strcmp(autotest.label(), "move: tunnel") || !strncmp(autotest.label(), "move: cogdoor", 13))) {
             // Test-only: stand inside the named trigger (tunnel owner / door owner prefix).
             const bool interiorDoor = !strcmp(autotest.label(), "exit: interior door");
             const bool streetDoor = !strcmp(autotest.label(), "exit: street door");
