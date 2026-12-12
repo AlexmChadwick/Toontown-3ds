@@ -324,7 +324,7 @@ class ClientConn:
         if name == 'requestLogin':
             (n,) = struct.unpack_from('<H', data)
             self.token = data[2:2 + n].decode()
-            log(f'{self.peer} login token "{self.token}"')
+            log(f'{self.peer} login requested')
             resp = json.dumps({'returnCode': 0, 'respString': '', 'accountNumber': 1,
                                'access': 'FULL', 'serverTime': int(time.time())})
             self.send(set_field(LOGIN_MANAGER, lm, 'loginResponse', '(' + dna_hex(resp.encode()) + ')'))
@@ -551,6 +551,7 @@ async def heartbeat_watch():
 
 async def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--host', default='127.0.0.1', help='bind address for the local fixture')
     ap.add_argument('--port', type=int, default=7298)
     ap.add_argument('--clerks', choices=('stock', 'offers'), default='', help='opt-in service-clerk fixtures')
     ap.add_argument('--drop-after', type=float, default=0,
@@ -570,7 +571,7 @@ async def main():
             asyncio.ensure_future(dropper())
         await c.run()
 
-    server = await asyncio.start_server(on_client, '0.0.0.0', args.port)
+    server = await asyncio.start_server(on_client, args.host, args.port)
     log(f'listening on {args.port} (dc hash {DC_HASH})')
     asyncio.ensure_future(walker_loop())
     asyncio.ensure_future(heartbeat_watch())
