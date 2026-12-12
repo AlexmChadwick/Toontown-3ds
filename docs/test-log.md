@@ -2594,3 +2594,10 @@ the C++ fixture. The Groups DC digest matched
 112 KiB limit. `make -j6` exposed two boss nametag call sites missing
 the badge client. Both now compile. Live manager behavior, visual output,
 fps and runtime memory on hardware remain unmeasured.
+
+### 2026-12-12 Configuration log privacy on 6381f1e
+
+The new host-only `config` check in `tools/perf_test/round_host.sh`
+caught the fixture sentinel in a log line before the fix. It passed after
+the fix, including both extension defaults and explicit opt-ins. No
+server or device was involved. Frame and memory metrics do not apply.

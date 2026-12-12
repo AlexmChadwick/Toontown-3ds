@@ -84,7 +84,7 @@ Settings loadServer(const char* path) {
         }
     }
     fclose(f);
-    TT_LOG("config: server %s:%d token '%s'%s", s.host, s.port, s.token, s.online ? "" : " (offline)");
+    TT_LOG("config: server %s:%d%s", s.host, s.port, s.online ? "" : " (offline)");
     return s;
 }
 
