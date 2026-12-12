@@ -9,6 +9,10 @@ OUT.mkdir(parents=True,exist_ok=True)
 COMMON=['c++','-std=c++17','-fno-rtti','-fno-exceptions','-O1','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(ROOT/'source')]
 subprocess.run(COMMON+[str(ROOT/'tools/anim_test/playback_test.cpp'),str(ROOT/'source/ui/speedchat_data.cpp'),'-o',str(OUT/'playback')],check=True)
 subprocess.run([str(OUT/'playback')],check=True)
+subprocess.run(COMMON+['-I',str(ROOT/'tools/anim_test/stubs'),'-I',str(ROOT/'tools/perf_test/stubs'),
+    '-include',str(ROOT/'tools/anim_test/remote_stubs.h'),str(ROOT/'tools/anim_test/remote_test.cpp'),
+    str(ROOT/'source/world/remote_toons.cpp'),str(ROOT/'source/world/toon_dna.cpp'),'-o',str(OUT/'remote')],check=True)
+subprocess.run([str(OUT/'remote')],check=True)
 subprocess.run(COMMON+['-I',str(ROOT/'tools/anim_test/stubs'),str(ROOT/'tools/anim_test/stream_test.cpp'),str(ROOT/'source/render/anim.cpp'),str(ROOT/'source/world/toon_cache.cpp'),str(ROOT/'source/world/toon_dna.cpp'),'-o',str(OUT/'stream')],check=True)
 DATA=OUT/'sdmc:/3ds/toontown3ds/data/toon'
 DATA.mkdir(parents=True,exist_ok=True)

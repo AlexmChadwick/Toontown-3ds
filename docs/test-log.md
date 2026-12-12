@@ -3073,3 +3073,23 @@ audio and stereo comfort need a hardware check.
   `tools/perf_test/memory_calls.sh` passed. Legacy 64 MB, 268 MHz and
   DSP mappings retained. ELF text, data and BSS total 3,948,364 bytes.
   Only the toolchain crtn.o GNU stack warning remained.
+
+### 2026-12-12 Remote movement, host and ARM11
+
+Based on `08728c9` with the `dfc02a1` client header and decoder overlaid
+for testing. The original remote handler played a movement clip after
+a stationary teleport to Y=150. The new handler snaps heading and
+position together and clears derived velocity. Tunnel arrivals face
+the local client's direction and finish at local Y=5. Reused slots
+lose the previous occupant's tunnel and battle state.
+
+`tools/anim_test/run.py` passed with ASan and UBSan. The new harness
+exercises the real RemoteToons handler, with simulated network state,
+animation and GPU calls. It checked a delayed reset, heading wrap, 150
+frames of irregular updates and idle, large jumps, both tunnel directions,
+despawn, reconnect, reparenting, battle and minigame placement. A separate
+offline check joined the `dfc02a1` wire fixture to the handler. The reset
+and XYH packet produced (1, -2), 30 degrees and neutral on the next frame.
+The truncated reset emitted no event. ARMv6K -O2 compilation of the
+remote unit passed with warnings as errors. No console, emulator, live
+crossplay, FPS, heap, linear or VRAM measurement in this pass.
