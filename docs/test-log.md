@@ -2434,3 +2434,16 @@ The first four top-screen PNG hashes match between builds. The new
 `tools/perf_test/loopy_hq.cpp` pressure assertion failed against d251bfd
 and retained the empty marker for 120 updates at 90 zone draws after
 the fix. The full host `retain_test.cpp` also exited 0.
+
+### 2026-12-11 EST: Old travel replay
+
+`d4f89e5` plus opt-in `travel:` steps, 3DSX SHA-256
+`814aef7bda348723df3f0634b798386169ba8cc216aaa40a9dc90233684c89c7`.
+CIA profile checked. Old Azahar offline, Null sink, `r6-travel`: 77 windows
+including loads and dumps, 0.6 to 30.7 fps, peak heap 9457 KiB and minimum
+linear / VRAM free 10278 / 4194 KiB. `travel.py` checked eight loads,
+four door endpoints and two Playground actions. Wrong hood, swapped
+endpoint, wrong zone and incomplete log mutations all rejected. Reviewed
+all ten pairs of PNGs decoded with Pillow. Storefronts after both exits,
+gazebo on both returns, no bounce, blank interior label. TTC playable
+4818 / 4785 ms, including 3020 ms of streaming each. No console result.

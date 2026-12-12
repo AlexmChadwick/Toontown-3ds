@@ -1110,6 +1110,18 @@ int main() {
                    !autotest.tutorialPath()) { // Harry's lesson: the book stays open until his script closes it
             ui.book().close("autotest step");
         }
+        if (autotest.stepBegan() && !strncmp(autotest.label(), "travel: approach ", 17)) {
+            const char* name = autotest.label() + 17;
+            const auto* p = place.point(name);
+            if (p && transition.idle()) {
+                // Tunnel origins face out. The door anchors on this route face in.
+                const float h = p->h + (!strncmp(name, "linktunnel_", 11) ? 180.0f : 0.0f);
+                player.reset(p->x + 4 * sinf(h * kDegToRad), p->y - 4 * cosf(h * kDegToRad), p->z, h);
+                TT_LOG("travel: running toward %s in %u", name, unsigned(place.zoneId()));
+            } else {
+                TT_LOG("travel: cannot approach %s in %u (busy %d)", name, unsigned(place.zoneId()), transition.active());
+            }
+        }
         if (autotest.active() && (!strncmp(autotest.label(), "exit: ", 6) || !strncmp(autotest.label(), "move: ", 6))) {
             // Test-only: stand inside the named trigger (tunnel owner / door owner prefix).
             const bool interiorDoor = !strcmp(autotest.label(), "exit: interior door");

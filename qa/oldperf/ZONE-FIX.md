@@ -21,3 +21,20 @@ Host check returned 0. To distinguish a row tap from a Playground action,
 repeat via touch and D-pad from 2200 and 2300 in both maps. Compare the
 new log, `transition: teleport out start` and `place: zone` for 2000.
 Hardware trace and confirmation of the original cause are outstanding.
+
+## Round 6: actual transition and Map tab replay
+
+With the full SD bake and the lane build lock, run
+`TT_HOST=127.0.0.1 TT_OFFLINE=1 AUTOTEST_ONLY=travel: bash tools/dev/azahar_test.sh "$PWD/toontown3ds.3dsx" 112 OUT`
+then `python3 -I tools/perf_test/travel.py OUT/log.txt`.
+The script stands four units from each named anchor, runs forward, then
+releases the pad through the whole movie. It does not set a destination.
+
+Old Azahar `r6-travel` loaded 2226 through the TTC tunnel, then block 42
+through its front door. Back exit 1 landed on Loopy Lane at (-383.5, 94).
+Entering at the back and leaving at the front gave (-386.5, 64).
+Both outside shots show storefronts across the street. No extra load.
+Touching Playground from 2200 returned to 2000. The second tunnel led to
+2301. Down, Down, A activated id 100 there and also returned to 2000.
+Both return shots show the gazebo. The interior place label was blank.
+This covers the offline Map tab, not the book, online doors or a console.

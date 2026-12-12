@@ -425,6 +425,26 @@ const Step kScript[] = {
     {25.0f, 0, 0, 0, 0, -1, -1, 0, "pose: 23", "pose_23"},
     {25.0f, 0, 0, 0, 0, -1, -1, 0, "pose: 24", "pose_24"},
     // ---- end poses ----
+    // Opt in with "only travel:". Each approach starts outside the trigger.
+    // Leave the controls alone through the movie and for several seconds after landing.
+    {0.5f, 0, 0, 0, KEY_Y, -1, -1, 0, "travel: map"},
+    {1.5f, 0, 150, 0, 0, -1, -1, 0, "travel: approach linktunnel_tt_2226_DNARoot_origin"},
+    {10.0f, 0, 0, 0, 0, -1, -1, 0, "travel: Loopy Lane", "travel_loopy"},
+    {0.6f, 0, 150, 0, 0, -1, -1, 0, "travel: approach tb42:toon_landmark_hqTT_DNARoot/door_0"},
+    {7.0f, 0, 0, 0, 0, -1, -1, 0, "travel: inside front", "travel_inside0"},
+    {0.6f, 0, 150, 0, 0, -1, -1, 0, "travel: approach door_origin_1"},
+    {7.0f, 0, 0, 0, 0, -1, -1, 0, "travel: outside back", "travel_outside1"},
+    {0.6f, 0, 150, 0, 0, -1, -1, 0, "travel: approach tb42:toon_landmark_hqTT_DNARoot/door_1"},
+    {7.0f, 0, 0, 0, 0, -1, -1, 0, "travel: inside back", "travel_inside1"},
+    {0.6f, 0, 150, 0, 0, -1, -1, 0, "travel: approach door_origin_0"},
+    {7.0f, 0, 0, 0, 0, -1, -1, 0, "travel: outside front", "travel_outside0"},
+    {9.0f, 0, 0, 0, KEY_TOUCH, int(ui::pad::hoods::kTabHomeX + ui::pad::hoods::kHomeW / 2),
+     int(ui::pad::hoods::kHomeY + ui::pad::hoods::kHomeH / 2), 0, "travel: Playground touch", "travel_touch"},
+    {1.5f, 0, 150, 0, 0, -1, -1, 0, "travel: approach linktunnel_tt_2301_DNARoot_origin"},
+    {10.0f, 0, 0, 0, 0, -1, -1, 0, "travel: Punchline Place", "travel_punchline"},
+    {0.5f, 0, 0, 0, KEY_DDOWN, -1, -1, 0, "travel: focus map"},
+    {0.5f, 0, 0, 0, KEY_DDOWN, -1, -1, 0, "travel: focus Playground"},
+    {9.0f, 0, 0, 0, KEY_A, -1, -1, 0, "travel: Playground pad", "travel_pad"},
     {1.0f, 0, 0, 0, 0, -1, -1, 0, "done"},
 };
 constexpr int kWorldSteps = sizeof(kScript) / sizeof(kScript[0]);
@@ -552,6 +572,7 @@ bool Runner::selected(const char* label) const {
 bool Runner::skipped(const char* label) const {
     if (!strncmp(label, "pose: ", 6) && atoi(label + 6) > numPoses_) return true;
     return only_[0] ? !selected(label) : !strncmp(label, "returning:", 10) || !strncmp(label, "speedway: race ", 15) ||
+                                     !strncmp(label, "travel: ", 8) ||
                                      !strncmp(label, "treasure: ", 10) ||
                                      !strncmp(label, "go zone ", 8) || // urban race / treasure / hood checks: opt-in
                                      !strncmp(label, "fish: catch ", 12) || !strcmp(label, "club: golf solve") ||
