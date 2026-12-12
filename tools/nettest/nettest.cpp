@@ -238,6 +238,9 @@ int runClient(const Options& o) {
                 }
                 break;
             case EventType::Despawn: ++despawns; TT_LOG("test: DESPAWN %u", unsigned(ev.doId)); break;
+            case EventType::ClearSmoothing:
+                TT_LOG("test: reset pose %u", unsigned(ev.doId));
+                break;
             case EventType::Pose:
                 if (++poses % 25 == 1 && t) {
                     TT_LOG("test: pose #%d %u (%.1f, %.1f, %.1f) h %.1f sample age %d ms", poses,
@@ -259,6 +262,12 @@ int runClient(const Options& o) {
             case EventType::Chat:
                 ++chats;
                 if (t) TT_LOG("test: chat %u \"%s\": %s", unsigned(t->doId), t->name, t->chat);
+                // A SpeedChat sent after a stop identifies the peer's latest
+                // position even when the fixture Walker produces other poses.
+                if (t && t->scIndex >= 0) {
+                    TT_LOG("test: peer %u sc %d pose %.1f %.1f %.1f h %.1f moving %d", unsigned(t->doId),
+                           int(t->scIndex), t->x, t->y, t->z, t->h, int(t->moving));
+                }
                 break;
             case EventType::EnteredZone:
                 ++zoneEntries;
