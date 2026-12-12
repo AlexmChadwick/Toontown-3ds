@@ -80,7 +80,17 @@ bool validModel(FILE* f, const Chunk& c, uint32_t poolOff, uint32_t poolSize, bo
         uint32_t texOff, batchOff, vertexOff, indexOff, reserved;
     } h;
     static_assert(sizeof(h) == 64, "TTM header");
-    if (c.size < 64 || !readAt(f, c.offset, &h, sizeof(h)) || memcmp(h.magic,"TTM1",4) ||
+    // Header and record tables sit at the front of every baked TTM (at most 1480 bytes in
+    // the current SD set), so one exact read of this prefix replaces a read per table.
+    uint8_t prefix[1536];
+    const uint32_t have=std::min<uint32_t>(c.size,sizeof(prefix));
+    if (c.size >= 64 && readAt(f, c.offset, prefix, have)) std::memcpy(&h, prefix, sizeof(h));
+    else return false;
+    auto records=[&](uint32_t off, void* dst, uint32_t bytes) {
+        if (off<=have && bytes<=have-off) { std::memcpy(dst, prefix+off, bytes); return true; }
+        return readAt(f, c.offset+off, dst, bytes);
+    };
+    if (memcmp(h.magic,"TTM1",4) ||
         h.version != 1 || (h.flags & ~uint16_t{1}) || h.batches != c.draws || h.indices % 3 || h.indices / 3 != c.tris ||
         static_cast<uint64_t>(h.vertices)*16 + static_cast<uint64_t>(h.indices)*2 != c.geom) return false;
     for (int i=0;i<3;++i)
@@ -94,7 +104,7 @@ bool validModel(FILE* f, const Chunk& c, uint32_t poolOff, uint32_t poolSize, bo
     bool fontTex[256]={};
     Tex texBlock[16];
     for (uint32_t i=0;i<h.textures;++i) {
-        if (i%16==0 && !readAt(f,c.offset+h.texOff+i*48,texBlock,std::min<uint32_t>(16,h.textures-i)*48)) return false;
+        if (i%16==0 && !records(h.texOff+i*48,texBlock,std::min<uint32_t>(16,h.textures-i)*48)) return false;
         const Tex& t=texBlock[i%16];
         if (i<256) {
             char name[33];
@@ -130,7 +140,7 @@ bool validModel(FILE* f, const Chunk& c, uint32_t poolOff, uint32_t poolSize, bo
     static_assert(sizeof(Batch) == 24, "TTM batch record");
     Batch batchBlock[16];
     for (uint32_t i=0;i<h.batches;++i) {
-        if (i%16==0 && !readAt(f,c.offset+h.batchOff+i*24,batchBlock,std::min<uint32_t>(16,h.batches-i)*24)) return false;
+        if (i%16==0 && !records(h.batchOff+i*24,batchBlock,std::min<uint32_t>(16,h.batches-i)*24)) return false;
         const Batch& b=batchBlock[i%16];
         if ((b.texture!=65535 && b.texture>=h.textures) || b.blend>2 || b.flags>3 || b.tint ||
             b.layer>4 || b.slot || b.pad || b.fv>h.vertices || b.nv>h.vertices-b.fv ||
@@ -396,7 +406,12 @@ bool Zone::load(const char* path) {
     Impl& z=*impl_;
     z.file=fopen(path,"rb");
     if (z.file) setvbuf(z.file, nullptr, _IOFBF, 128 * 1024);
-    bool ok=z.file && readAt(z.file,0,&z.h,sizeof(z.h));
+    // Metadata is many small reads scattered over the file. Through the loader's 128 KiB
+    // buffer each seek refilled a whole block (about 4 MiB of SD reads to open 2200.tz),
+    // so validation reads exact sizes through its own unbuffered handle.
+    FILE* meta=z.file ? fopen(path,"rb") : nullptr;
+    if (meta) setvbuf(meta, nullptr, _IONBF, 0);
+    bool ok=meta && readAt(meta,0,&z.h,sizeof(z.h));
     Header& h=z.h;
     ok=ok && !memcmp(h.magic,"TZ01",4) && h.version>=1 && h.version<=3 && !h.flags &&
        (h.version==3 || (!h.poolOff && !h.poolSize)) &&
@@ -404,7 +419,7 @@ bool Zone::load(const char* path) {
        h.vis<=kMaxChunks*kMaxChunks && h.floors<=100000 && h.triggers<=4096 && h.size<=128u*1024*1024;
     const uint32_t stride=h.version>=2 ? 104 : 80;
     if (ok) {
-        ok=fseek(z.file,0,SEEK_END)==0 && ftell(z.file)==static_cast<long>(h.size) &&
+        ok=fseek(meta,0,SEEK_END)==0 && ftell(meta)==static_cast<long>(h.size) &&
            section(h.chunkOff,h.chunks,stride,h.size) && section(h.visOff,h.vis,2,h.size) &&
            section(h.floorOff,h.floors,40,h.size) && section(h.triggerOff,h.triggers,156,h.size) &&
            h.collisionSize>=96 && h.collisionSize<=8u*1024*1024 && section(h.collisionOff,h.collisionSize,1,h.size) &&
@@ -416,12 +431,12 @@ bool Zone::load(const char* path) {
         z.floors=static_cast<Floor*>(calloc(h.floors ? h.floors : 1,40));
         z.triggers=static_cast<Trigger*>(calloc(h.triggers ? h.triggers : 1,156));
         ok=z.chunks && z.vis && z.floors && z.triggers &&
-           readAt(z.file,h.visOff,z.vis,h.vis*2) &&
-           readAt(z.file,h.floorOff,z.floors,h.floors*40) && readAt(z.file,h.triggerOff,z.triggers,h.triggers*156);
+           readAt(meta,h.visOff,z.vis,h.vis*2) &&
+           readAt(meta,h.floorOff,z.floors,h.floors*40) && readAt(meta,h.triggerOff,z.triggers,h.triggers*156);
     }
-    if (ok && stride==sizeof(Chunk)) ok=readAt(z.file,h.chunkOff,z.chunks,h.chunks*stride); // v2+: one read
+    if (ok && stride==sizeof(Chunk)) ok=readAt(meta,h.chunkOff,z.chunks,h.chunks*stride); // v2+: one read
     else for (uint32_t i=0;ok && i<h.chunks;++i) {
-        ok=readAt(z.file,h.chunkOff+i*stride,&z.chunks[i],stride);
+        ok=readAt(meta,h.chunkOff+i*stride,&z.chunks[i],stride);
     }
     for (uint32_t i=0;ok && i<h.chunks;++i) {
         const Chunk& c=z.chunks[i];
@@ -443,7 +458,7 @@ bool Zone::load(const char* path) {
         uint16_t letterBatches=0;
         auto acceptModel=[&](const Chunk& mesh) {
             uint16_t batches=0;
-            if (!validModel(z.file, mesh, h.poolOff, h.poolSize, &letters, &batches)) return false;
+            if (!validModel(meta, mesh, h.poolOff, h.poolSize, &letters, &batches)) return false;
             if (batches>letterBatches) letterBatches=batches;
             return true;
         };
@@ -493,8 +508,9 @@ bool Zone::load(const char* path) {
         ok=geom<=kGeometryBudget && tex<=kTextureBudget && draws<=150 && (h.version==1 || tris<=kTriangleBudget);
     }
     if (ok) {
-        ok=collision_.loadFrom(z.file,h.collisionOff,h.collisionSize,"tz collision");
+        ok=collision_.loadFrom(meta,h.collisionOff,h.collisionSize,"tz collision");
     }
+    if (meta) fclose(meta);
 #ifdef __3DS__
     if (ok) {
         z.models=new(std::nothrow) render::Model[h.chunks];
