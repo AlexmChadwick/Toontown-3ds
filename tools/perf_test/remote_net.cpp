@@ -1,6 +1,5 @@
 // Decode real remote toon messages in memory, without a socket.
 #include <cassert>
-#include <cstring>
 #define private public
 #include "net/client.h"
 #undef private
@@ -44,7 +43,6 @@ int main() {
 
     // A reset and live pose may arrive together. Preserve both field order
     // and the live timestamp even when the sender is behind the local clock.
-    assert(!strcmp(smooth::sig_clearSmoothing, "i8"));
     c.now_ += 100;
     DatagramWriter update(bytes, sizeof(bytes));
     update.u16(msg::CLIENT_OBJECT_SET_FIELDS);
@@ -69,4 +67,16 @@ int main() {
     DatagramReader incomplete(bytes, truncated);
     c.handleMessage(incomplete);
     assert(!incomplete.ok() && !c.pollEvent(ev));
+
+    DatagramWriter stored(bytes, sizeof(bytes));
+    stored.u16(msg::CLIENT_OBJECT_SET_FIELD);
+    stored.u32(remoteId);
+    stored.u16(smooth::k_setComponentT);
+    stored.i16(old);
+    DatagramReader snapshot(bytes, stored.size());
+    c.handleMessage(snapshot);
+    assert(snapshot.ok() && !snapshot.remaining() && toon->sampleMs == c.now_);
+    assert(c.pollEvent(ev) && ev.type == EventType::ClearSmoothing && ev.doId == remoteId);
+    assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
+    assert(!c.pollEvent(ev));
 }

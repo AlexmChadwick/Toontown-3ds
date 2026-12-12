@@ -40,6 +40,7 @@ constexpr uint32_t kTimeSyncWaitMs = 3000;
 // extracted from the .dc files; a .dc change that moves a type fails the build.
 #define TT_SIG(cls, field, expect) \
     static_assert(dc::sigEq(dc::cls::sig_##field, expect), #cls "." #field " layout changed")
+TT_SIG(DistributedSmoothNode, clearSmoothing, "i8");
 TT_SIG(AstronLoginManager, requestLogin, "string");
 TT_SIG(AstronLoginManager, loginResponse, "blob");
 TT_SIG(AstronLoginManager, requestAvatarList, "");
