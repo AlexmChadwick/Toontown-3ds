@@ -1,4 +1,5 @@
 #include "world/zone.h"
+#include "world/sign_focus.h"
 
 #include "core/crash.h"
 #include "core/load_profile.h"
@@ -259,7 +260,7 @@ struct Zone::Impl {
     uint32_t retainGeom = kGeometryBudget, retainTex = kTextureBudget;
     uint32_t seenAt[kMaxChunks] = {};
     uint32_t plannedTick[kMaxChunks] = {}; // choice==0 assigned; eviction pin ~2 s
-    int signNearId[2] = {-1, -1};          // signPick for Old sign mip bias
+    SignFocus signFocus;
     uint32_t tick = 1;
     uint8_t turnTicks = 0;
     bool parked[kMaxChunks] = {};   // high mesh kept while lod 1 is what's displayed
@@ -1260,8 +1261,10 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 moveCost(viewDraws, low.draws, high.draws);
                 markNear(id);
             }
-            z.signNearId[0]=signPick[0];
-            z.signNearId[1]=signPick[1];
+#ifdef __3DS__
+            if (!quality.new3ds)
+                z.signFocus.update({{signPick[0], signPick[1]}}, z.resident, z.models);
+#endif
         }
         // A pan can expose a playground grid tile in six frames. Hold
         // distant upgrades briefly so first coverage gets the loader.
@@ -1391,9 +1394,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 }
                 drop(z.models[id], id, true);
                 z.models[id].swap(j.model);
-                if (!tt::render::activeQuality().new3ds &&
-                    (static_cast<int>(id)==z.signNearId[0] || static_cast<int>(id)==z.signNearId[1]))
-                    z.models[id].setSignLodBias(-1.0f);
+                if (z.signFocus.contains(id)) SignFocus::apply(z.models[id], true);
                 z.resident[id]=true; z.lod[id]=j.lod; z.keepHigh[id]=false;
                 if (j.lod==0) z.parked[id]=false;
             } else if (st==Impl::Done && j.lod==1 && nearHeld) {
@@ -1426,6 +1427,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
 #ifdef __3DS__
         drop(z.models[i], i, true);
         z.models[i].swap(z.parkedModels[i]);
+        if (z.letters[i] && !tt::render::activeQuality().new3ds)
+            SignFocus::apply(z.models[i], z.signFocus.contains(i));
 #else
         sync();
 #endif

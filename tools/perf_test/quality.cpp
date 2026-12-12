@@ -1,12 +1,41 @@
 #include "core/nearest.h"
 #include "render/quality.h"
+#include "world/sign_focus.h"
 
 #include <cassert>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
 
+static void signFocusTest() {
+    struct Model {
+        float bias = 0;
+        int changes = 0, restores = 0;
+        void setSignLodBias(float value) { bias = value; ++changes; }
+        void applyAnisoLodBias() { ++restores; }
+    } models[4];
+    bool resident[] = {true, true, true, false};
+    tt::world::SignFocus focus;
+    focus.update({{0, 1}}, resident, models);
+    assert(models[0].bias == -1 && models[1].bias == -1);
+    focus.update({{1, 0}}, resident, models);
+    assert(models[0].changes == 1 && models[1].changes == 1);
+    focus.update({{2, 3}}, resident, models);
+    assert(models[0].bias == 0 && models[1].bias == 0);
+    assert(models[0].restores == 1 && models[1].restores == 1);
+    assert(models[2].bias == -1 && models[3].changes == 0);
+    // A later publication still gets the current selection.
+    assert(focus.contains(3));
+    focus.apply(models[3], true);
+    resident[3] = true;
+    focus.update({{3, -1}}, resident, models);
+    assert(models[2].bias == 0 && models[3].bias == -1 && models[3].changes == 1);
+    focus.update({}, resident, models);
+    assert(!focus.contains(-1) && models[3].bias == 0 && models[3].restores == 1);
+}
+
 int main() {
+    signFocusTest();
     using namespace tt::render;
     assert(!baseQuality().new3ds);
     for (bool isNew : {false, true, false}) {
