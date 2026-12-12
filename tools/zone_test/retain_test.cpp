@@ -1251,6 +1251,14 @@ int main() {
     zone.setCamera({0, 1, 1}, {100, 59, 1});
     settle(zone, origin);
     assert(zone.chunkLod(1) == 0 && zone.drawCalls() == 8);
+    // Changing only the lens must also update horizontal culling. Keep the
+    // same eye and target, then switch back via the invalid-lens fallback.
+    zone.setCamera({0, 1, 1}, {100, 59, 1}, 12.f);
+    settle(zone, origin);
+    assert(zone.drawCalls() == 4);
+    zone.setCamera({0, 1, 1}, {100, 59, 1}, 180.f);
+    settle(zone, origin);
+    assert(zone.drawCalls() == 8);
     // Keep replanning while looking away. The near pin protects a quick
     // return, but hidden detail must eventually yield to memory pressure.
     zone.setRetainBudget(1, 1);

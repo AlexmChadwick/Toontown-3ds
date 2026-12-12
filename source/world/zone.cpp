@@ -242,8 +242,10 @@ struct Zone::Impl {
     Vec3 lastPlan{};
     bool haveCamera = false;
     bool plannedCam = false;
+    bool oneZone = true;
     Vec3 camEye{}, camTarget{}, planEye{}, planFwd{};
     float halfFovV = render::kTopFovYDeg * 0.5f * 3.14159265f / 180.0f; // setCamera's lens, vertical half angle (radians)
+    float halfFovH = atanf(tanf(halfFovV) * (400.0f / 240.0f));
     float planHalfFovV = halfFovV;
     float planDist = 0.0f; // draw distance of the last plan (render::setPlaceFar may change it)
     int cell = -1;
@@ -445,6 +447,7 @@ bool Zone::load(const char* path) {
     }
     for (uint32_t i=0;ok && i<h.chunks;++i) {
         const Chunk& c=z.chunks[i];
+        if (c.zone != z.chunks[0].zone) z.oneZone = false;
         ok=c.zone>0 && c.zone<=65535 && c.firstVis<=h.vis && c.numVis<=h.vis-c.firstVis &&
            c.firstFloor<=h.floors && c.numFloors<=h.floors-c.firstFloor && bounds(c.min,c.max) && memchr(c.name,0,12);
         if (!ok) break;
@@ -613,7 +616,7 @@ void cameraBasis(const Vec3& eye, const Vec3& target, Vec3& fwd, Vec3& right, Ve
 // True when the chunk's bounding sphere can meet the view cone. The cone is a few
 // degrees wider than the frustum, so a chunk this accepts is the one draw() may submit.
 bool inView(const Chunk& c, const Vec3& eye, const Vec3& fwd, const Vec3& right, const Vec3& up, float drawDist,
-            float halfFovV) {
+            float halfFovV, float halfH) {
     if (distance2(eye, c) > drawDist * drawDist) return false;
     const float cx = (c.min[0] + c.max[0]) * 0.5f;
     const float cy = (c.min[1] + c.max[1]) * 0.5f;
@@ -625,7 +628,6 @@ bool inView(const Chunk& c, const Vec3& eye, const Vec3& fwd, const Vec3& right,
     if (dist <= rad + 0.5f) return true;
     const float along = vx * fwd.x + vy * fwd.y + vz * fwd.z;
     if (along < -rad) return false;
-    const float halfH = atanf(tanf(halfFovV) * (400.0f / 240.0f));
     const float extra = asinf(rad / dist > 1.0f ? 1.0f : rad / dist);
     const float denom = along > 1e-3f ? along : 1e-3f;
     const float angH = atan2f(fabsf(vx * right.x + vy * right.y + vz * right.z), denom);
@@ -649,6 +651,31 @@ static float screenRank(const Chunk& c, const Vec3& eye) {
     if (dist<1.0f) dist=1.0f;
     const float q=rad/dist;
     return q*q;
+}
+
+// Each pass can have a different eye and candidate set. Rank only its visible
+// far meshes once, preserving stand-ins first and the chunk ID tie-break.
+static void sortFar(const Zone::Impl& z, const Vec3& eye, uint16_t* ids, uint32_t count) {
+    if (count < 2) return;
+    float rank[Zone::kMaxChunks];
+    for (uint32_t j = 0; j < count; ++j) {
+        const uint16_t id = ids[j];
+        rank[id] = screenRank(z.chunks[id], eye);
+    }
+    auto before = [&](uint16_t a, uint16_t b) {
+        const bool standA = z.choice[a] == 0, standB = z.choice[b] == 0;
+        if (standA != standB) return standA;
+        return rank[a] != rank[b] ? rank[a] > rank[b] : a < b;
+    };
+    for (uint32_t j = 1; j < count; ++j) {
+        const uint16_t id = ids[j];
+        uint32_t at = j;
+        while (at > 0 && before(id, ids[at - 1])) {
+            ids[at] = ids[at - 1];
+            --at;
+        }
+        ids[at] = id;
+    }
 }
 
 // Both caps apply to every chunk the frame submits. A chunk that does not fit is
@@ -744,7 +771,7 @@ static void recountFrame(Zone::Impl& z) {
         if (!(z.lod[i] ? c.lowSize : c.size)) return false;
         if (static_cast<int>(i) == z.cell) return distance2(z.camEye, c) <= dist * dist;
         if (z.h.version >= 2 && !z.inCone[i] && z.lod[i] != 1) return false;
-        return inView(c, z.camEye, fwd, right, up, dist, z.halfFovV);
+        return inView(c, z.camEye, fwd, right, up, dist, z.halfFovV, z.halfFovH);
     };
     // The plan names a subset of the same indices the fallback scan visits.
     // Mark rejected near chunks too. Far ids come from a single ascending scan.
@@ -757,25 +784,11 @@ static void recountFrame(Zone::Impl& z) {
     for (uint32_t i = 0; i < z.h.chunks; ++i) admitNear(i);
     // Largest on screen first: when the caps bite, the small distant fars drop,
     // not the big one beside the camera (Silly Street showed sky through it).
-    auto farPriority=[&](uint16_t a, uint16_t b) {
-        const bool standA=z.choice[a]==0, standB=z.choice[b]==0;
-        if (standA!=standB) return standA;
-        const float ra=screenRank(z.chunks[a], z.camEye), rb=screenRank(z.chunks[b], z.camEye);
-        return ra != rb ? ra > rb : a < b;
-    };
     uint16_t farIds[Zone::kMaxChunks];
     uint32_t nfar = 0;
     for (uint32_t i = 0; i < z.h.chunks; ++i)
         if (z.lod[i] == 1 && viewedChunk(i)) farIds[nfar++] = static_cast<uint16_t>(i);
-    for (uint32_t a = 1; a < nfar; ++a) {
-        const uint16_t id = farIds[a];
-        uint32_t at = a;
-        while (at > 0 && farPriority(id, farIds[at - 1])) {
-            farIds[at] = farIds[at - 1];
-            --at;
-        }
-        farIds[at] = id;
-    }
+    sortFar(z, z.camEye, farIds, nfar);
     z.draws = nearDraws;
     z.tris = nearTris;
     for (uint32_t j = 0; j < nfar; ++j) {
@@ -803,8 +816,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     // the same server zone. A street keeps its cell (the cell names the interest
     // zone), but still replans below as the toon and camera move: returning -1 here
     // froze the plan, and a toon on an untagged spot of TTC saw sky through the ground.
-    bool oneZone=true;
-    for (uint32_t i=1;i<z.h.chunks && oneZone;++i) oneZone=z.chunks[i].zone==z.chunks[0].zone;
+    const bool oneZone = z.oneZone;
     if (next<0 && (z.cell<0 || oneZone)) {
         float bestD=INFINITY;
         for (uint32_t i=0;i<z.h.chunks;++i) {
@@ -861,7 +873,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // out to the place far join too; the frame caps below keep the nearest first.
         if (z.haveCamera && z.h.version>=2 && quality.drawDistance > tt::render::baseQuality().drawDistance)
             for (uint32_t i=0;i<z.h.chunks;++i)
-                if (z.chunks[i].numVis && inView(z.chunks[i], z.camEye, fwd, right, up, quality.drawDistance, z.halfFovV))
+                if (z.chunks[i].numVis && inView(z.chunks[i], z.camEye, fwd, right, up, quality.drawDistance, z.halfFovV, z.halfFovH))
                     want(static_cast<uint16_t>(i));
         z.extraDirty=false;
         z.numOrder=count;
@@ -882,7 +894,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 const float vx=cx-z.camEye.x, vy=cy-z.camEye.y, vz=cz-z.camEye.z;
                 const float dist=sqrtf(vx*vx+vy*vy+vz*vz)+1e-3f;
                 rankDot[id]=(vx*fwd.x+vy*fwd.y+vz*fwd.z)/dist;
-                seenView[id]= id==static_cast<uint16_t>(next) || inView(chunk, z.camEye, fwd, right, up, quality.drawDistance, z.halfFovV);
+                seenView[id]= id==static_cast<uint16_t>(next) || inView(chunk, z.camEye, fwd, right, up, quality.drawDistance, z.halfFovV, z.halfFovH);
             }
         }
         const float must2 = quality.lodMust * quality.lodMust;
@@ -1402,7 +1414,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         if (static_cast<int>(i)==z.cell) return true;
         if (z.inCone[i]) return true; // the plan is still drawing this mesh
         if (!z.haveCamera) return z.desired[i];
-        return inView(z.chunks[i], z.camEye, fwd, right, up, shownDist, z.halfFovV);
+        return inView(z.chunks[i], z.camEye, fwd, right, up, shownDist, z.halfFovV, z.halfFovH);
     };
     auto readInFlight=[&](uint16_t i, int* otherLod) {
         *otherLod=-1;
@@ -1775,8 +1787,13 @@ void Zone::setCamera(const Vec3& eye, const Vec3& target, float fovYDeg) {
         !std::isfinite(target.x) || !std::isfinite(target.y) || !std::isfinite(target.z)) return;
     impl_->camEye=eye;
     impl_->camTarget=target;
-    impl_->halfFovV=std::isfinite(fovYDeg) && fovYDeg>1.0f && fovYDeg<170.0f
+    const float halfV=std::isfinite(fovYDeg) && fovYDeg>1.0f && fovYDeg<170.0f
         ? fovYDeg*0.5f*3.14159265f/180.0f : kHalfFovV;
+    // The horizontal lens is invariant across the view tests for both eyes.
+    if (halfV != impl_->halfFovV) {
+        impl_->halfFovV = halfV;
+        impl_->halfFovH = atanf(tanf(halfV) * (400.0f / 240.0f));
+    }
     impl_->haveCamera=true;
 }
 void Zone::finishLoading(const Vec3& feet,CellChanged callback,void* user) {
@@ -1912,7 +1929,7 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
         // Never draw warm or previous-cell meshes outside the cell's visible set.
         if (!z.desired[i]) return false;
         if (cap && z.h.version>=2 && !z.inCone[i] && z.lod[i]!=1) return false;
-        return inView(c, eye, fwd, right, up, distance, z.halfFovV);
+        return inView(c, eye, fwd, right, up, distance, z.halfFovV, z.halfFovH);
     };
     // Opaque and alpha-test batches of every admitted chunk first, blended ones
     // after (setBlendPass). A sign split across two chunks lost its letters: they
@@ -1944,18 +1961,7 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
     uint32_t nfar=0;
     for (uint32_t i=0;i<z.h.chunks;++i)
         if (z.lod[i]==1 && viewedDraw(i)) farIds[nfar++]=static_cast<uint16_t>(i);
-    auto farPri=[&](uint16_t a, uint16_t b) {
-        const bool standA=z.choice[a]==0, standB=z.choice[b]==0;
-        if (standA!=standB) return standA;
-        const float ra=screenRank(z.chunks[a], eye), rb=screenRank(z.chunks[b], eye);
-        return ra != rb ? ra > rb : a < b;
-    };
-    for (uint32_t a=1;a<nfar;++a) {
-        const uint16_t id=farIds[a];
-        uint32_t at=a;
-        while (at>0 && farPri(id, farIds[at-1])) { farIds[at]=farIds[at-1]; --at; }
-        farIds[at]=id;
-    }
+    sortFar(z, eye, farIds, nfar);
     for (uint32_t j=0;j<nfar;++j) submitId(farIds[j]);
 #ifdef __3DS__
     if (drawHook_)
