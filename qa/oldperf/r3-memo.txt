@@ -25,3 +25,9 @@ Four-Cog movie rounds (job-r6.sh four_cogs --movies --seconds 120), r2-c-movies 
 Top shots r3-row vs r3-memo: boot and run identical, orbit 155 px (pet shop fish phase, single pixels), reviewed.
 Travel (r3-memo-travel): Completed zones: 2226 2742 2200 2742 2200 2000 2301 2000; doors, Playground actions and interior titles pass.
 Host: retain suite (retain-r5.py) exit 0; tools/perf_test/round_host.sh all six checks exit 0. 0 emulator panics.
+
+Remaining world draw cost (temporary timers, r3-dt and r3-rt, uncommitted, idle TTC mono):
+  Zone::draw chunk selection 0.09 ms, submission 1.56 ms for about 8 chunks / 120 batches.
+  Inside the renderer per frame: model setup 0.09, texture bind 0.21, blend/depth/cull state 0.19,
+  C3D_DrawElements 1.90 ms over 133 draws (about 14 us each, citro3d's context flush).
+  Fewer world draws (bake-side merging) is what would cut it further; stereo pays it twice.
