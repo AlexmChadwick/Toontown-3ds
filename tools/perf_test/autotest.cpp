@@ -16,11 +16,14 @@ int main() {
         std::fclose(file);
     };
     tt::autotest::Runner enabled, disabled;
+    assert(!enabled.captureEnabled());
     config(false);
     assert(disabled.begin());
     assert(enabled.begin());
+    assert(!enabled.captureEnabled() && !disabled.captureEnabled());
     config(true); // A second begin without "shots off" must restore capture.
     assert(enabled.begin());
+    assert(enabled.captureEnabled());
     int views = 0, attacks = 0, runs = 0, touches = 0, traces = 0;
     unsigned motion = 0;
     for (int frame = 0; frame < 110 * 30 && enabled.active(); ++frame) {
@@ -33,6 +36,7 @@ int main() {
         assert(a.dx == b.dx && a.dy == b.dy && ha == hb && da == db && ta.px == tb.px && ta.py == tb.py &&
                sa == sb);
         assert(enabled.active() == disabled.active() && enabled.stepTime() == disabled.stepTime());
+        assert(enabled.captureEnabled() == enabled.active() && !disabled.captureEnabled());
         assert(!std::strcmp(enabled.label(), disabled.label()));
         assert(!disabled.traceOrbit());
         // Check applied input, including the frame that advances the label.

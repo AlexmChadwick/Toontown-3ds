@@ -4442,7 +4442,7 @@ int main() {
             const float prog = zonePhase == ZonePhase::Cover ? 0.12f : place.streamProgress();
             C2D_Prepare();
             zoneLoad.drawUi(renderer, bottom, stereoActive, zoneDest, prog);
-            if (autotest.active() && !zoneShotArmed) {
+            if (autotest.captureEnabled() && !zoneShotArmed) {
                 zoneShotArmed = true;
                 if (!shotName) shotName = "zone_load";
             }

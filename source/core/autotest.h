@@ -56,6 +56,8 @@ public:
     bool stepBegan() const { return active_ && ready_ && stepFrames_ == 1; }
     // Non-null for one frame when the script wants a screenshot.
     const char* pendingShot() const { return shotsEnabled_ ? pendingShot_ : nullptr; }
+    // Loading UI can request a capture outside the scripted shot list.
+    bool captureEnabled() const { return active_ && shotsEnabled_; }
     bool traceOrbit() const { return traceOrbit_; }
     // "drop at <label>": true on the first frame of that step, which then drops the connection
     // (the reconnect path, like a dead socket after sleep).
