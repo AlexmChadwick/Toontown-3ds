@@ -9,6 +9,7 @@
 # Temporarily switches Azahar to Old 3DS / 1x / both screens / no update check,
 # then always restores the user's config. Leaves log.txt and decoded shot PNGs in out-dir.
 set -euo pipefail
+PER_RUN=
 cd "$(dirname "$0")/../.."
 APP=${1:-$PWD/toontown3ds.3dsx}
 SECS=${2:-62}
@@ -62,11 +63,8 @@ if [ -z "${CLEAN_SD:-}" ] || [ -z "${NO_AUTOTEST:-}" ]; then mkdir -p "$SD"; els
 LOCK="${TMPDIR:-/tmp}/toontown3ds_azahar_test.lock"
 if [ -z "${PER_RUN:-}" ]; then
     if ! mkdir "$LOCK" 2>/dev/null; then
-        if kill -0 "$(cat "$LOCK/pid" 2>/dev/null)" 2>/dev/null; then
-            echo "another azahar_test.sh run (pid $(cat "$LOCK/pid")) is in progress" >&2
-            exit 1
-        fi
-        rm -rf "$LOCK" && mkdir "$LOCK" # a stale lock from a run that was killed
+        echo "Profile locked. Check for a running test and saved files in $LOCK." >&2
+        exit 1
     fi
     echo $$ > "$LOCK/pid"
 fi
@@ -91,10 +89,12 @@ restore() {
         if [ "$NAP_BEFORE" = unset ]; then defaults delete "$BUNDLE" NSAppSleepDisabled 2>/dev/null || true
         else defaults write "$BUNDLE" NSAppSleepDisabled -bool "$NAP_BEFORE"; fi
     fi
-    rm -f "$SD/autotest" "$SD/autotest_fe"
+    restore_test_sd || { echo "Recover saved files in $LOCK" >&2; return 1; }
     rm -rf "$LOCK"
 }
-trap restore EXIT INT TERM HUP
+trap restore EXIT
+trap 'exit 130' INT TERM HUP
+if [ -z "${PER_RUN:-}" ]; then prepare_test_sd; fi
 
 SEDI=(sed -i); [ "$(uname)" = Darwin ] && SEDI=(sed -i '')
 # STEREO=1: 3D slider at max, side-by-side output (shots then include *_right eye dumps).
@@ -146,10 +146,16 @@ else
     EMU_PGID=$!
 fi
 sleep "$SECS" & wait $! # interruptible: a TERM runs restore() at once
+if [ -z "${PER_RUN:-}" ]; then stop_azahar; fi
 
 cp "$SD/log.txt" "$OUT/log.txt" 2>/dev/null || echo "no log.txt written"
 cp "$SD"/*.raw "$OUT/" 2>/dev/null || true
-for f in "$SD"/*.txt; do [ -f "$f" ] && [ "$(basename "$f")" != log.txt ] && cp "$f" "$OUT/"; done # boot/ubsan side logs
+if [ -n "${PER_RUN:-}" ]; then
+    for f in "$SD"/*.txt; do
+        case "$f" in */server.txt|*/log.txt) continue ;; esac
+        if [ -f "$f" ]; then cp "$f" "$OUT/"; fi
+    done
+fi
 if ls "$SD"/shot_*.bin >/dev/null 2>&1; then
     # Raw dumps first: decoding a long script's ~200 shots takes minutes, and a run killed
     # mid-decode (a caller's timeout) would otherwise lose every shot with the run dir.

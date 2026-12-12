@@ -9,6 +9,7 @@
 # Temporarily switches Azahar to Old 3DS / 1x / both screens / no update check,
 # then always restores the user's config. Leaves log.txt and decoded shot PNGs in out-dir.
 set -euo pipefail
+PER_RUN=
 cd "$(dirname "$0")/../.."
 APP=${1:-$PWD/toontown3ds.3dsx}
 SECS=${2:-62}
@@ -51,11 +52,8 @@ mkdir -p "$OUT" "$SD"
 LOCK="${TMPDIR:-/tmp}/toontown3ds_azahar_test.lock"
 if [ -z "${PER_RUN:-}" ]; then
     if ! mkdir "$LOCK" 2>/dev/null; then
-        if kill -0 "$(cat "$LOCK/pid" 2>/dev/null)" 2>/dev/null; then
-            echo "another azahar_test.sh run (pid $(cat "$LOCK/pid")) is in progress" >&2
-            exit 1
-        fi
-        rm -rf "$LOCK" && mkdir "$LOCK" # a stale lock from a run that was killed
+        echo "Profile locked. Check for a running test and saved files in $LOCK." >&2
+        exit 1
     fi
     echo $$ > "$LOCK/pid"
 fi
@@ -80,10 +78,12 @@ restore() {
         if [ "$NAP_BEFORE" = unset ]; then defaults delete "$BUNDLE" NSAppSleepDisabled 2>/dev/null || true
         else defaults write "$BUNDLE" NSAppSleepDisabled -bool "$NAP_BEFORE"; fi
     fi
-    rm -f "$SD/autotest" "$SD/autotest_fe"
+    restore_test_sd || { echo "Recover saved files in $LOCK" >&2; return 1; }
     rm -rf "$LOCK"
 }
-trap restore EXIT INT TERM HUP
+trap restore EXIT
+trap 'exit 130' INT TERM HUP
+if [ -z "${PER_RUN:-}" ]; then prepare_test_sd; fi
 
 SEDI=(sed -i); [ "$(uname)" = Darwin ] && SEDI=(sed -i '')
 "${SEDI[@]}" -e 's/^is_new_3ds=true/is_new_3ds=false/' -e 's/^is_new_3ds\\default=true/is_new_3ds\\default=false/' \
@@ -128,6 +128,7 @@ else
     EMU_PGID=$!
 fi
 sleep "$SECS" & wait $! # interruptible: a TERM runs restore() at once
+if [ -z "${PER_RUN:-}" ]; then stop_azahar; fi
 
 cp "$SD/log.txt" "$OUT/log.txt" 2>/dev/null || echo "no log.txt written"
 if ls "$SD"/shot_*.bin >/dev/null 2>&1; then
