@@ -2282,3 +2282,9 @@ series, SOS touch and back, and four TTC views. The two runners agreed on
 inputs, script labels, step time and completion. Disabling capture hid all
 pending shots. No gameplay, screenshot, Azahar, hardware, fps, heap, linear
 or VRAM result. The shared disk remained below the 4 GB build threshold.
+
+### 2026-12-11, Round 5 on 17071b7, Playground
+
+Locked host C++17 `tools/perf_test/hood.cpp` exited 0 for all 17 streets,
+their cell and interior ranges and canonicalization boundaries. No device,
+fps, memory or input replay data. See `qa/oldperf/ZONE-FIX.md`.

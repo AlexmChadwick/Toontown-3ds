@@ -204,7 +204,7 @@ void pressHoodControl(int id, State& s) {
     using namespace pad::hoods;
     if (id == kIdHome) {
         if (!gRow.inPlayground && gRow.currentHood) {
-            s.teleportRequest = gRow.currentHood; // MapPage.backToSafeZone: no access check
+            s.playgroundRequest = true; // MapPage.backToSafeZone: no access check
         } else {
             s.homeRequest = true; // main explains when the server has no estates
         }

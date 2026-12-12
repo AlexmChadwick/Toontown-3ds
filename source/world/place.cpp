@@ -78,15 +78,6 @@ float cameraFar(u32 zoneId) {
     }
 }
 
-u32 hoodOf(u32 zoneId) {
-    // ---- tutorial ----
-    // TutorialHood is Toontown Central's town: TutorialTownLoader extends TTTownLoader (TC_SZ town
-    // music, TC_SZ_activity indoors, the TT sky), so its places play and show as TTC's.
-    if (TutorialZones::isTutorialPlace(zoneId)) return kToontownCentral;
-    // ---- end tutorial ----
-    return zoneId - zoneId % 1000;
-}
-
 u32 safeZoneOf(u32 zoneId) {
     const u32 hood = hoodOf(zoneId);
     switch (hood) {

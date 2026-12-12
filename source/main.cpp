@@ -2607,6 +2607,13 @@ int main() {
                        netStarted ? "online" : "offline");
             }
         }
+        if (uiState.playgroundRequest) {
+            uiState.playgroundRequest = false;
+            uiState.teleportFromMap = false;
+            uiState.teleportRequest = place.kind() == tt::world::PlaceKind::Playground
+                                          ? 0 : tt::world::hoodOf(place.zoneId());
+            TT_LOG("map: playground from %u -> %u", unsigned(place.zoneId()), uiState.teleportRequest);
+        }
         if (uiState.teleportRequest && (minigame.active() || trolley.seated() || battle.active())) {
             // The Shticker Book (and its map teleport) is disabled on the trolley, in a minigame
             // or its gag purchase, and in battle upstream; leaving here would strand the session.

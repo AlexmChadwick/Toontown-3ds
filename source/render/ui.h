@@ -41,6 +41,7 @@ struct State {
     // Map tab teleport: hood zone id the player tapped (main clears it), 0 = none.
     unsigned teleportRequest = 0;
     bool teleportFromMap = false; // the request came from the Map: send checkTeleportAccess first
+    bool playgroundRequest = false; // resolve against the live place, not the last map draw
     bool homeRequest = false;
     // Chat tab: SpeedChat goes to this toon as a whisper (0 = say it out loud).
     unsigned whisperTo = 0;

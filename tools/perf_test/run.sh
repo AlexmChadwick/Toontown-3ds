@@ -8,7 +8,7 @@ SANITIZERS=(-fsanitize=address,undefined -fno-omit-frame-pointer)
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/profile.cpp source/core/profile.cpp tools/nettest/log_host.cpp -o "$OUT/profile"
 "$OUT/profile" | tee "$OUT/profile.log"
 rg -q "test hitch.*hitch total 125" "$OUT/profile.log"
-for NAME in hot_paths text nearest quality; do
+for NAME in hot_paths text nearest quality hood; do
     clang++ "${FLAGS[@]}" tools/perf_test/$NAME.cpp -o "$OUT/$NAME"
     "$OUT/$NAME"
 done
