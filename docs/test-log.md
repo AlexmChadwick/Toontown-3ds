@@ -2407,3 +2407,30 @@ Reviewed both screens including boot, loading and three near crops per
 mode. The shop doors have painted panels, but street edges are soft.
 The pinned stock comparison exited 1 for low near and off-edge detail
 in TTC and Donald's Dock on both profiles. See `qa/oldperf/visual-r5.txt`.
+
+### 2026-12-11, round 5 focused host replay and Loopy Lane HQ
+
+At e6003b3 `bash tools/perf_test/round_host.sh` under the native lock
+exited 0 for the hood, TTC links, owner, interest and projection tests.
+These host tests have no device frame or memory measurements.
+
+`d251bfd` Old Azahar `r5-hq`, offline Null audio, six `oldperf_hq.txt`
+poses, all completed. Across all poses including loads and screenshots:
+4.5 to 30.2 fps, peak heap 8383 KiB, min free linear 11024 KiB and
+VRAM 4194 KiB. Reviewed both screens. The three exterior door shots
+have cyan panels. Both interior views have the diagram. Pose 5 has a gray
+wedge near the ceiling. The tire tunnel has a dark textured recess.
+The back door view stayed at 14.9 to 15.0 fps after its first window,
+109 draws, 9445 triangles and 29.79 ms in place. See `qa/oldperf/FLICKER.md`.
+
+On e6003b3 plus the empty-marker guard, rebuilt CIA and 3DSX with
+`-g0`, checked CIA profile, repeated the first four poses (`r5-hq-after`).
+No C++ source warnings. Shader assembler newline and crtn.o linker warnings.
+Old Azahar finished. Pose 4: 25 samples at 27.0 to 30.0 fps, last 15 mean
+29.92 vs 14.98 before. Both runs peaked at 3255 KiB heap for that pose,
+min free linear 11024 KiB and VRAM 4194 KiB. Same chunk plan and final
+109 draws, 9445 triangles. Last window 0.57 ms in place. Not a device test.
+The first four top-screen PNG hashes match between builds. The new
+`tools/perf_test/loopy_hq.cpp` pressure assertion failed against d251bfd
+and retained the empty marker for 120 updates at 90 zone draws after
+the fix. The full host `retain_test.cpp` also exited 0.

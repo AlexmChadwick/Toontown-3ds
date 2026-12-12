@@ -1362,6 +1362,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         if (readInFlight(static_cast<uint16_t>(i), &inflightLod)) return true;
         return z.tick - z.plannedTick[i] < kPlanPinTicks;
     };
+    // A completed empty LOD is a marker, not a GPU allocation. Evicting
+    // it freed nothing and requeued a frameSync every tick at Loopy HQ.
+    auto canFree=[&](uint32_t i) {
+        return z.parked[i] || (z.resident[i] && modelInfo(z.chunks[i],z.lod[i]).size);
+    };
     // Drop the oldest hidden chunk, then a parked high mesh, until `add` fits.
     // `protect` is never evicted. A mesh that is in view is never evicted: its
     // replacement has to be uploaded and published first (swap in the job loop).
@@ -1379,6 +1384,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             uint32_t seen=~uint32_t{0};
             for (uint32_t i=0;i<z.h.chunks;++i) {
                 if (static_cast<int>(i)==protect) continue;
+                if (!canFree(i)) continue;
                 if (meshShown(i)) continue;
                 if (planPinned(i)) continue;
                 int inflight=-1;
@@ -1444,7 +1450,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 if (z.lod[i]!=lod) z.choice[i]=z.lod[i];
                 return 1;
             }
-            sync();
+            if (canFree(i)) sync();
 #ifdef __3DS__
             if (!z.keepHigh[i]) z.models[i].unload();
 #endif
@@ -1603,7 +1609,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         for (uint32_t i=0;i<z.h.chunks;++i) {
             if ((z.desired[i] && z.inCone[i]) || meshShown(i) || planPinned(i)) continue;
             if (!dropWarm && z.preload && z.warm[i]) continue;
-            if (!(z.resident[i] || z.parked[i])) continue;
+            if (!canFree(i)) continue;
             bool busy=false;
             for (auto& j:z.jobs) if (j.state!=Impl::Free && j.chunk==i) busy=true;
             if (busy) continue;

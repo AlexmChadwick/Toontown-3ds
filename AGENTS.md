@@ -609,6 +609,9 @@ server.
   replacement is uploaded and published. First publication needs no wait.
   Main-place swaps can hold two old models through `Zone::frameFence` after
   FrameBegin, so their buffers remain valid without a second VBlank wait.
+  Empty LODs are completion markers. Neither retain eviction nor the
+  linear headroom loop can recover any memory by dropping one. Keep the
+  marker and skip the GPU wait unless replacing a real allocation.
   The frame cap counts that shown mesh,
   not the near mesh that is still loading, so a published far stays in the cone
   while its near read is in flight. Vertex, index and texture upload are sliced

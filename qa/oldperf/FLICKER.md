@@ -22,10 +22,57 @@ black doorway is the same defect.
   just 0.025 units from their walls. The loader now applies one existing
   decal layer to those four names. This is a depth precision precaution,
   not a reproduction of intermittent hardware flicker.
+* The initial TTC load did not use the arrival streaming path. After the
+  first changes, `r5-stream/shot_run_top.png` still had a foreground gap.
+  The camera could also turn 10 degrees on a plan with only 4 degrees
+  of spare coverage. The host turn from 38 to 30 degrees reproduced a
+  missed chunk. `b36855c` queues the startup view early, waits at most
+  four seconds for coverage, replans at 4 degrees or 4 units, and uses
+  far stand-ins for playground neighbors before loading detail.
+
+In `r5-cone` the ground is visible in `shot_run_top.png` after a 3215 ms
+coverage wait. `shot_orbit_top.png` still shows two trees against sky
+without the scenery below them. In the later settled `ttc_tree` view
+the fence, hills and Loopy Lane entrance are visible. The cameras differ.
+The replay does not establish that this is eviction, depth flicker or
+the same loss Alex saw. The frame caps did not increase.
 
 `assemble.py` already hides `doorFrameHole*` and the moving leaves on
 closed HQ doors. Transition holes belong to the opening movie. Do not
 remove the tunnel's dark backing or make those holes visible permanently.
+
+## Targeted door and diagram repro
+
+Use `TT_OFFLINE=1`, `AUTOTEST_ONLY=pose:` and
+`AUTOTEST_EXTRA="$(paste -sd';' tools/fidelity/poses/oldperf_hq.txt)"`
+with `tools/dev/azahar_test.sh`. Run the six poses in order, not just
+the back door. The first two set up TTC, the next two look at opposite
+sides of Loopy Lane HQ, and the last two look toward the same 2742 wall.
+These are fixed cameras, not a walk through a door.
+
+On `d251bfd`, `r5-hq/shot_pose_1_top.png` shows a dark tire with side
+highlights, tools, floor and backing. Poses 2 through 4 have cyan painted
+double doors on red brick. Poses 5 and 6 both show the framed banana
+peeler diagram. Pose 5 has a gray wedge at the upper edge. These stills
+do not rule out a flash during motion or a different installed bake.
+
+Pose 4 also reproduced a sustained **15 fps** on Old. Zone 2216 has
+2231 (chunk 30) in its visible list, but that chunk has no bytes at
+either LOD. Below the 12 MiB headroom target the device evicted this
+hidden completion marker. The following update waited for a GPU fence
+to publish it again, then dropped it again. No memory could be reclaimed.
+The fix keeps zero-byte markers out of both eviction loops and only
+waits on an empty publication when a real allocation may be replaced.
+Visible geometry, PVS, streaming limits and GPU ownership are unchanged.
+
+`r5-hq-after` repeated poses 1 through 4 (`AUTOTEST_UNTIL="pose: 5"`).
+The last 15 one-second windows at pose 4 went from 14.98 to 29.92 fps.
+The final profiler window went from 66.85 to 33.43 ms per frame and
+29.79 to 0.57 ms in place updates. Both runs submitted 109 draws and
+9445 triangles. Pose entry still logged a 142.40 ms capture hitch
+(108.79 ms in shot) and a 66.84 ms wait hitch in the new run. This
+reproduces a specific performance fault, not the hardware flicker.
+
 HARDWARE-OWED: compare the installed bake to the test data, walk to both
 HQ doors, rotate past the wall diagrams and the tunnel at different
 distances, check for blank walls and record the zone and pose of any flash.
