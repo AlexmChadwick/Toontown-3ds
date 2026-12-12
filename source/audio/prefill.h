@@ -14,4 +14,11 @@ constexpr size_t prefillBytes(uint32_t end, uint32_t samples, uint32_t blocks, s
     return slots * stride;
 }
 
+// Keep at least 1.25 seconds queued before releasing the main thread.
+// The existing 20 ms stream poll fills the remaining free slots in order.
+// A short loop or unusual format keeps its original complete prefill.
+constexpr int startupSlots(int slots, uint32_t samples, uint32_t rate, size_t fullBytes) {
+    return fullBytes && slots > 3 && rate && uint64_t(samples) * 12 >= uint64_t(rate) * 5 ? 3 : slots;
+}
+
 } // namespace tt::audio

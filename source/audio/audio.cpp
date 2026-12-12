@@ -245,11 +245,12 @@ void streamThread(void*) {
                 continue;
             }
             if (cmd == Cmd::Start) {
-                // Prefill every slot while paused, then start L and R together.
-                // Main waits for this acknowledgement. One sequential SD read
-                // avoids seven filesystem calls for typical battle music.
-                const size_t bytes = prefillBytes(m.loop ? m.hdr.loopEnd : m.hdr.numSamples,
+                // Main waits for this acknowledgement. Queue a safe lead for
+                // both channels, then fill the rest on the stream thread.
+                const size_t fullBytes = prefillBytes(m.loop ? m.hdr.loopEnd : m.hdr.numSamples,
                     m.hdr.blockSamples, m.hdr.numBlocks, m.hdr.blockStride, m.numSlots, kMusicRingBytes);
+                const int initial = startupSlots(m.numSlots, m.hdr.blockSamples, m.hdr.sampleRate, fullBytes);
+                const size_t bytes = fullBytes ? size_t(initial) * m.hdr.blockStride : 0;
                 bool ok = true;
                 if (bytes) {
                     ok = fseek(m.file, long(m.hdr.dataOffset), SEEK_SET) == 0 &&
@@ -259,7 +260,7 @@ void streamThread(void*) {
                         DSP_FlushDataCache(m.ring, bytes);
                     }
                 }
-                for (int s = 0; s < m.numSlots && ok && !m.eof; ++s) {
+                for (int s = 0; s < initial && ok && !m.eof; ++s) {
                     ok = fillSlot(s, bytes != 0);
                     m.nextSlot = (s + 1) % m.numSlots;
                 }
