@@ -508,6 +508,28 @@ const Step kTutorialScript[] = {
 
 } // namespace
 
+static bool readScriptLine(FILE* file, char (&line)[256]) {
+    if (!fgets(line, sizeof(line), file)) return false;
+    line[strcspn(line, "\r\n")] = 0;
+    return true;
+}
+
+bool bootCaptureEnabled() {
+    FILE* file = fopen("sdmc:/3ds/toontown3ds/autotest", "r");
+    if (!file) return false;
+    char line[256];
+    bool enabled = true;
+    while (readScriptLine(file, line)) {
+        if (!strcmp(line, "shots off")) {
+            enabled = false;
+            break;
+        }
+    }
+    const bool ok = enabled && !ferror(file);
+    fclose(file);
+    return ok;
+}
+
 bool Runner::begin() {
     shotsEnabled_ = true;
     traceOrbit_ = false;
@@ -519,8 +541,7 @@ bool Runner::begin() {
     // prefix>" (finish before that step) for quicker iteration.
     char from[64] = {}, until[64] = {};
     char line[256];
-    while (fgets(line, sizeof(line), f)) {
-        if (char* nl = strchr(line, '\n')) *nl = 0;
+    while (readScriptLine(f, line)) {
         if (!strcmp(line, "shots off"))
             shotsEnabled_ = false;
         else if (!strcmp(line, "tutorial"))

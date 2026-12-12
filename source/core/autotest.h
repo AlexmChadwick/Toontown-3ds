@@ -9,6 +9,9 @@
 
 namespace tt::autotest {
 
+// The loading screen runs before the input runner starts.
+bool bootCaptureEnabled();
+
 struct Step {
     float seconds;      // duration of this step
     s16 padX, padY;     // circle pad

@@ -11,17 +11,19 @@ int main() {
     auto config = [&](bool capture) {
         FILE* file = std::fopen(path, "w");
         assert(file);
-        if (!capture) std::fputs("shots off\n", file);
         std::fputs("only run forward,run + turn right,walk (B),camera orbit (L),battle: cog attacks,pad: battle sos,view: ttc_\n", file);
+        if (!capture) std::fputs("shots off\r\n", file);
         std::fclose(file);
     };
     tt::autotest::Runner enabled, disabled;
     assert(!enabled.captureEnabled());
     config(false);
+    assert(!tt::autotest::bootCaptureEnabled());
     assert(disabled.begin());
     assert(enabled.begin());
     assert(!enabled.captureEnabled() && !disabled.captureEnabled());
     config(true); // A second begin without "shots off" must restore capture.
+    assert(tt::autotest::bootCaptureEnabled());
     assert(enabled.begin());
     assert(enabled.captureEnabled());
     int views = 0, attacks = 0, runs = 0, touches = 0, traces = 0;
@@ -55,6 +57,8 @@ int main() {
     assert(!enabled.active() && !disabled.active());
     assert(motion == 15 && traces > 1 && !enabled.traceOrbit());
     assert(views == 4 && attacks > 1 && runs == 1 && touches == 1);
+    assert(std::remove(path) == 0);
+    assert(!tt::autotest::bootCaptureEnabled());
     std::printf("Capture parity: %d TTC views, %d attack shots, %d run, %d battle touch\n",
                 views, attacks, runs, touches);
 }

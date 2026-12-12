@@ -1,5 +1,6 @@
 #include "core/gpu_sync.h"
 #include "core/boot_screen.h"
+#include "core/autotest.h"
 
 #include <3ds.h>
 #include <citro2d.h>
@@ -21,7 +22,7 @@ C2D_TextBuf gBuf = nullptr;
 bool gActive = false;
 char gStage[96] = "";
 float gProgress = 0.0f;
-// Autotest runs keep one loading-screen frame (shot_boot_*) as evidence the first frame shows.
+// Capture-enabled autotests keep one loading-screen frame (shot_boot_*).
 int gShot = 0; // 1 = dump the previous frame at the next FrameBegin, 2 = done
 
 // Toontown's loading palette: sky blue, sunny yellow title, deep blue trim.
@@ -133,9 +134,7 @@ void stage(const char* what, float progress) {
     gProgress = progress;
     if (gActive) drawFrame();
     if (gShot == 0 && progress >= 0.4f) {
-        FILE* f = fopen("sdmc:/3ds/toontown3ds/autotest", "r");
-        gShot = f ? 1 : 2;
-        if (f) fclose(f);
+        gShot = tt::autotest::bootCaptureEnabled() ? 1 : 2;
     }
 }
 
