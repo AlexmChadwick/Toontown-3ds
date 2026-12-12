@@ -8,8 +8,10 @@ SD="$LOCK/shared SD"
 CFG="$LOCK/profile.ini"
 printf '%s\n' '[Audio]' 'volume=0' 'volume\default=false' > "$CFG"
 verify_azahar_mute
-printf '%s\n' 'volume=1' >> "$CFG"
-if verify_azahar_mute 2>/dev/null; then exit 1; fi
+for duplicate in 'volume=1' ' volume=1' 'volume = 1' 'volume\default = true'; do
+    printf '%s\n' '[Audio]' 'volume=0' 'volume\default=false' '  [Audio] ' "$duplicate" > "$CFG"
+    if verify_azahar_mute 2>/dev/null; then exit 1; fi
+done
 for settings in 'volume=0.6' 'volume=0' 'volume=0\nvolume\\default=true'; do
     printf '[Audio]\n%b\n' "$settings" > "$CFG"
     if verify_azahar_mute 2>/dev/null; then exit 1; fi

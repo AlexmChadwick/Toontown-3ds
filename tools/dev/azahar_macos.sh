@@ -48,9 +48,9 @@ verify_azahar_mute() {
     # Never start with an unrecognized profile, a duplicate volume or the default volume.
     awk '
         { sub(/\r$/, "") }
-        /^\[/ { audio = ($0 == "[Audio]") }
-        audio && /^volume=/ { n++; muted = ($0 == "volume=0") }
-        audio && /^volume\\default=/ { d++; custom = ($0 == "volume\\default=false") }
+        /^[[:space:]]*\[/ { audio = ($0 ~ /^[[:space:]]*\[[[:space:]]*Audio[[:space:]]*\][[:space:]]*$/) }
+        audio && /^[[:space:]]*volume[[:space:]]*=/ { n++; muted = ($0 == "volume=0") }
+        audio && /^[[:space:]]*volume\\default[[:space:]]*=/ { d++; custom = ($0 == "volume\\default=false") }
         END { exit !(n == 1 && d == 1 && muted && custom) }
     ' "$CFG" || { echo "Cannot verify muted Azahar audio. Skipping launch." >&2; return 1; }
 }
