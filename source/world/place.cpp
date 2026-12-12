@@ -310,64 +310,16 @@ const Place::Point* Place::buildingDoorPoint(u32 block, int door) const {
 }
 
 Exit Place::exitAt(float x, float y, float z) const {
-    Exit e;
     int hits[8];
     // GravityWalker's event sphere (centre r - 0.1, radius r * 1.04) is slightly bigger than
     // the wall sphere, so a toon pressed against a door still touches its flush trigger.
     const CollisionWorld& cw = collision();
     const int n = cw.triggersAt(Vec3{x, y, z + kToonRadius - 0.1f}, kToonRadius * 1.04f, hits, 8);
     for (int i = 0; i < n && i < 8; i++) {
-        const CollTrigger& t = cw.trigger(hits[i]);
-        // Tunnels: owner "linktunnel_<hood>_<zone>_DNARoot" names the target zone
-        // (HoodMgr.addLinkTunnelHooks).
-        if (strstr(t.name, "tunnel_trigger") && !strncmp(t.owner, "linktunnel_", 11)) {
-            const char* z = strchr(t.owner + 11, '_');
-            if (z) {
-                e.kind = Exit::Tunnel;
-                e.targetZone = static_cast<u32>(strtoul(z + 1, nullptr, 10));
-                snprintf(e.name, sizeof(e.name), "%s", t.owner);
-                return e;
-            }
-        }
-        // Building doors: owner "sz<block>:..." (playground) or "tb<block>:..." (street).
-        // Interior zone = zone - zone % 100 + 500 + block, from the exterior cell
-        // (DistributedBuildingAI.getExteriorAndInteriorZoneId): TTC block 19 -> 2519,
-        // Silly Street (cell 2132) block 3 -> 2603.
-        if (strstr(t.name, "door") && strstr(t.name, "trigger") &&
-            (!strncmp(t.owner, "sz", 2) || !strncmp(t.owner, "tb", 2))) {
-            const u32 block = static_cast<u32>(strtoul(t.owner + 2, nullptr, 10));
-            if (block > 0) {
-                e.kind = Exit::Door;
-                e.targetZone = zoneId_ - zoneId_ % 100 + 500 + block;
-                snprintf(e.name, sizeof(e.name), "%s", t.owner);
-                return e;
-            }
-        }
-        // Cog HQ doors: owner "cogdoor_<destZone>_<doorIndex>_DNARoot" (lobbies, factory, ...).
-        if (strstr(t.name, "door") && strstr(t.name, "trigger") && !strncmp(t.owner, "cogdoor_", 8)) {
-            const u32 dest = static_cast<u32>(strtoul(t.owner + 8, nullptr, 10));
-            if (dest > 0) {
-                e.kind = Exit::Door;
-                e.targetZone = dest;
-                snprintf(e.name, sizeof(e.name), "%s", t.owner);
-                return e;
-            }
-        }
-        // Inside an interior, the exit door leads back to the exterior branch:
-        // 2519 -> 2000, 2603 -> 2100 (the street then finds the exact cell underfoot).
-        if (kind() == PlaceKind::Interior && strstr(t.name, "door") && strstr(t.name, "trigger")) {
-            e.kind = Exit::Door;
-            e.targetZone = zoneId_ - zoneId_ % 100 - 500;
-            // ---- tutorial ----
-            // The Toontorial's interiors open onto the tutorial street (DistributedDoor
-            // setOtherZoneIdAndDoId on the street door), never the branch 20000 they are numbered from.
-            if (TutorialZones::isTutorialPlace(zoneId_)) e.targetZone = kTutorialStreet;
-            // ---- end tutorial ----
-            snprintf(e.name, sizeof(e.name), "%s", t.name);
-            return e;
-        }
+        const Exit e = resolveExit(zoneId_, kind() == PlaceKind::Interior, cw.trigger(hits[i]));
+        if (e.kind != Exit::None) return e;
     }
-    return e;
+    return {};
 }
 
 void Place::arrival(u32 fromZone, float* x, float* y, float* z, float* h) const {
@@ -377,8 +329,8 @@ void Place::arrival(u32 fromZone, float* x, float* y, float* z, float* h) const 
     const CollTrigger* back = nullptr;
     for (int i = 0; i < cw.numTriggers() && fromZone && !back; i++) {
         const CollTrigger& t = cw.trigger(i);
-        if (!strstr(t.name, "trigger")) continue;
-        if (!strncmp(t.owner, "linktunnel_", 11)) {
+        if (!strstr(t.name, "trigger") && !tunnelTrigger(t)) continue;
+        if (tunnelTrigger(t)) {
             const char* zs = strchr(t.owner + 11, '_');
             // Street tunnels into a Cog HQ name the street's cell (linktunnel_dg_5316): match its branch.
             const u32 target = zs ? static_cast<u32>(strtoul(zs + 1, nullptr, 10)) : 0;

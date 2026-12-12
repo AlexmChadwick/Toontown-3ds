@@ -16,6 +16,7 @@
 #include "render/renderer.h"
 #include "world/collision.h"
 #include "world/hood.h"
+#include "world/place_exit.h"
 #include "world/zone.h"
 
 namespace tt::world {
@@ -26,12 +27,6 @@ PlaceKind placeKind(u32 zoneId);
 u32 safeZoneOf(u32 zoneId);
 // Upstream camera far of a Cog HQ hood (ToontownGlobals *HQCameraFar), 0 elsewhere.
 float cameraFar(u32 zoneId);
-
-struct Exit {
-    enum Kind : u8 { None, Tunnel, Door } kind = None;
-    u32 targetZone = 0;
-    char name[64] = {}; // the trigger owner (DNA root names reach 40+ characters)
-};
 
 class Place {
 public:

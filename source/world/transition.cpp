@@ -182,7 +182,6 @@ void Transition::computeTunnelOrigin(const Exit& exit, const Place& place, const
     snprintf(originName, sizeof(originName), "%s_origin", exit.name);
     const Place::Point* pt = place.point(originName);
     if (!pt) pt = place.point(exit.name);
-    if (!pt) pt = place.pointWithPrefix("linktunnel_");
     if (pt) {
         tunnelOriginX_ = pt->x;
         tunnelOriginY_ = pt->y;
@@ -256,6 +255,9 @@ void Transition::pickDoorTint(const Place& place) {
 
 void Transition::computeDoorOrigin(const Exit& exit, const Place& place, const Player& player) {
     const Place::Point* pt = place.point(exit.name);
+    if (exit.doorIndex >= 0 && (!strncmp(exit.name, "tb", 2) || !strncmp(exit.name, "sz", 2))) {
+        pt = place.buildingDoorPoint(exit.targetZone % 100, exit.doorIndex);
+    }
     if (!pt) {
         char originName[80];
         snprintf(originName, sizeof(originName), "%s_door_origin", exit.name);
@@ -390,14 +392,7 @@ void Transition::startDoorOut(u32 targetZone, const Exit& exit, const Player& pl
     type_ = TransitionType::Door;
     phase_ = TransitionPhase::Departing;
     fromZone_ = place.zoneId();
-    // An HQ interior's doors are "door_trigger_<block>_<n>" (DistributedHQInterior.setupDoors):
-    // remember n, so the toon comes out of the matching outside door.
-    fromDoor_ = -1;
-    if (const char* tail = strrchr(exit.name, '_')) {
-        if (!strncmp(exit.name, "door_trigger_", 13) && tail > exit.name + 13 && tail[1] >= '0' && tail[1] <= '9') {
-            fromDoor_ = tail[1] - '0';
-        }
-    }
+    fromDoor_ = exit.doorIndex;
     targetZone_ = targetZone;
     doorDoId_ = doorDoId;
     age_ = 0.0f;
@@ -585,6 +580,11 @@ void Transition::notifyLoaded(u32 loadedZone, Place& place, Player& player, net:
         const bool leavingInterior = fromZone_ % 1000 >= 500 && loadedZone % 1000 < 500;
         if (leavingInterior && fromDoor_ >= 0) pt = place.buildingDoorPoint(fromZone_ % 100, fromDoor_);
         if (leavingInterior && !pt) pt = place.buildingPoint(fromZone_ % 100);
+        if (!leavingInterior && fromDoor_ >= 0 && place.kind() == PlaceKind::Interior) {
+            char origin[24];
+            snprintf(origin, sizeof(origin), "door_origin_%d", fromDoor_);
+            pt = place.point(origin);
+        }
         if (!pt) {
             // Cog HQ: door_origin_<i> of the door back to fromZone (bake_coghq names it
             // cogdoor_<fromZone>_<i>; the Sellbot courtyard's four lobby doors pair with door 0).

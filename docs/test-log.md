@@ -2288,3 +2288,13 @@ or VRAM result. The shared disk remained below the 4 GB build threshold.
 Locked host C++17 `tools/perf_test/hood.cpp` exited 0 for all 17 streets,
 their cell and interior ranges and canonicalization boundaries. No device,
 fps, memory or input replay data. See `qa/oldperf/ZONE-FIX.md`.
+
+### 2026-12-11, Round 5 on c49840b, TTC links
+
+Locked host `tools/perf_test/ttc_links.cpp` linked with `source/world/collision.cpp`
+against the 3ds-visual SD data directory. All 105 door triggers had interior
+returns, all 10 tunnels had reverse links, including the previously ignored
+Speedway sphere. All eight HQ exits had floors and no wall push or immediate
+trigger at the walk-out endpoint. Also checked RomFS TTC (9 doors, 4 tunnels).
+The fixture does not simulate a failed file read, movie or online server.
+The original trap is unconfirmed. No emulator, hardware, fps or memory result.

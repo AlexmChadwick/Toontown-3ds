@@ -2638,12 +2638,7 @@ int main() {
                         } else if (place.kind() == tt::world::PlaceKind::Interior) {
                             block = place.zoneId() % 100;
                         }
-                        // Two-door interiors (Toon HQ) name each trigger door_trigger_<block>_<index>.
-                        u8 doorIndex = 0;
-                        if (place.kind() == tt::world::PlaceKind::Interior && !strncmp(exitHere.name, "door_trigger_", 13)) {
-                            const char* index = strchr(exitHere.name + 13, '_');
-                            if (index) doorIndex = static_cast<u8>(strtoul(index + 1, nullptr, 10));
-                        }
+                        const u8 doorIndex = exitHere.doorIndex < 0 ? 0 : static_cast<u8>(exitHere.doorIndex);
                         if (block > 0) {
                             doorDoId = net.findDoor(block, doorIndex);
                         } else if (!strncmp(exitHere.name, "cogdoor_", 8)) {
@@ -2720,6 +2715,7 @@ int main() {
                 TT_LOG("load: cover zone %lu", static_cast<unsigned long>(zoneDest));
             } else if (zonePhase == ZonePhase::Cover) {
                 remoteToons.clear();
+                const u32 previous = place.zoneId();
                 if (place.load(zoneDest)) {
                     if (level.active()) {
                         TT_LOG("level: left for zone %u", unsigned(zoneDest));
@@ -2739,7 +2735,21 @@ int main() {
                     }
                     zonePhase = ZonePhase::Streaming;
                 } else {
-                    place.load(zoneFrom);
+                    // The departure movie moved the player through the door. Never resume
+                    // there, or keep a pointer into a collision world just unloaded.
+                    player.setCollision(nullptr);
+                    if (place.load(previous)) {
+                        syncZoneSystems();
+                        place.arrival(zoneDest, &zoneAx, &zoneAy, &zoneAz, &zoneAh);
+                        player.setCollision(&place.collision());
+                        player.reset(zoneAx, zoneAy, zoneAz, zoneAh);
+                        place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
+                        place.beginStreaming(zoneAx, zoneAy, zoneAz, onStreetCell, nullptr);
+                    }
+                    blockExitUntilClear = true;
+                    toast = "Could not load the destination.";
+                    toastAge = 0.0f;
+                    TT_LOG("load: failed zone %u, restored %u", unsigned(zoneDest), unsigned(place.zoneId()));
                     transition.reset();
                     ::tt::gpu::frameSync();
                     zoneLoad.release();
