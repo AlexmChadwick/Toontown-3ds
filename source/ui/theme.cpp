@@ -110,12 +110,49 @@ u32 gradientAt(u32 top, u32 mid, u32 bottom, float knee, float t) {
     return t < knee ? lerpColor(top, mid, t / knee) : lerpColor(mid, bottom, (t - knee) / (1.0f - knee));
 }
 
-// Rounded-rectangle strips with corner radius r (r = half the short side gives a pill).
+// The eight map chips reuse the same two faces, plus the home button. Save
+// their three layers in fixed storage. Keep y in the key: the rounding of
+// each screen-space strip boundary also affects its gradient colours.
+struct Strip {
+    float inset, y, height;
+    u32 upper, lower;
+};
+constexpr int kRows = 17; // 24 pixel high chip, inclusive final strip
+struct StripLayer {
+    float y, h, radius, knee;
+    u32 top, mid, bottom;
+    Strip rows[kRows];
+};
+StripLayer layers[9];
+unsigned nextLayer;
+
 void stripRound(float x, float y, float w, float h, float r, u32 top, u32 mid, u32 bottom, float knee, float z) {
     if (w <= 0 || h <= 0) return;
     const float rmax = (w < h ? w : h) * 0.5f;
     if (r > rmax) r = rmax;
     const int n = int(h / 1.5f) + 1;
+    StripLayer* slot = nullptr;
+    if (n <= kRows) {
+        for (const auto& layer : layers) {
+            if (layer.y != y || layer.h != h || layer.radius != r || layer.knee != knee ||
+                layer.top != top || layer.mid != mid || layer.bottom != bottom) continue;
+            for (int i = 0; i < n; ++i) {
+                const Strip& row = layer.rows[i];
+                C2D_DrawRectangle(x + row.inset, row.y, z, w - 2 * row.inset, row.height,
+                                  row.upper, row.upper, row.lower, row.lower);
+            }
+            return;
+        }
+        slot = &layers[nextLayer];
+        nextLayer = (nextLayer + 1) % (sizeof(layers) / sizeof(layers[0]));
+        slot->y = y;
+        slot->h = h;
+        slot->radius = r;
+        slot->knee = knee;
+        slot->top = top;
+        slot->mid = mid;
+        slot->bottom = bottom;
+    }
     for (int i = 0; i < n; i++) {
         const float y0 = y + h * i / n, y1 = y + h * (i + 1) / n;
         const float dy = (y0 + y1) * 0.5f - (y + h * 0.5f);
@@ -125,6 +162,7 @@ void stripRound(float x, float y, float w, float h, float r, u32 top, u32 mid, u
         if (over > 0.0f) inset = r - sqrtf(r * r - (over < r ? over * over : r * r));
         const u32 c0 = gradientAt(top, mid, bottom, knee, (y0 - y) / h);
         const u32 c1 = gradientAt(top, mid, bottom, knee, (y1 - y) / h);
+        if (slot) slot->rows[i] = {inset, y0, y1 - y0, c0, c1};
         C2D_DrawRectangle(x + inset, y0, z, w - 2 * inset, y1 - y0, c0, c0, c1, c1);
     }
 }
