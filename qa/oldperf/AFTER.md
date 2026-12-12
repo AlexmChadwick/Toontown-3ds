@@ -330,3 +330,13 @@ slider at max: TTC idle CPU 5.73 to 3.82 ms (mono 3.31), four-Cog rounds
 byte-identical to `065dcfa`; stereo and mono travel pass; seven host
 checks exit 0. The console GPU still draws two eyes, and the copy's
 console CPU cost is unmeasured. See [r5-stereo.txt](r5-stereo.txt).
+
+Memory soak (round 6, source `915b12b` plus the opt-in autotest `repeat N`
+trigger): six passes of the offline travel route (36 tunnel and door
+approaches, 0 failures, 0 panics). From the second pass on every step ends
+with the same heap (within 1 KiB), linear free and VRAM free memory, so
+repeated zone changes do not leak in Old Azahar; load hitches repeat the
+same counts and the same 1377.9 ms slowest card frame each pass. Battle
+frames break down as zone about 126 draws, four Cogs 33, props 17, Toon 14,
+shadows 5. See [r6-soak.txt](r6-soak.txt). A longer console session is still
+owed: Azahar does not model fragmentation from the real system allocator.

@@ -2699,3 +2699,13 @@ view frames byte-identical to `065dcfa`. Four-Cog stereo rounds 29.93
 fps, 5.26 ms CPU (was 6.62),
 no hitch over 100 ms, 0 panics. Stereo and mono travel pass; seven host
 checks exit 0. Hardware fps and stereo image still owed.
+
+`r6-soak` / `r6-sec`, Old 3DS Azahar, 2026-12-12, `915b12b` plus the
+opt-in autotest `repeat N` trigger (and a logging-only draw counter for
+these runs). Offline travel route six times (`repeat 5;shots off`): 36
+approaches, 0 failures, 0 panics; from pass 2 every step ends with the same
+heap (about 2.0 to 3.3 MB), linear free (10.7 to 18.7 MB) and VRAM free
+(3938 KB), `tools/perf_test/soak.py` 0 drift lines. Load hitches the same
+each pass (slowest 1377.9 ms card frame). Four-Cog mono rounds: zone about
+126 draws, Cogs 33, props 17, Toon 14, shadows 5 (197 total). Hardware
+session length and fps still owed.

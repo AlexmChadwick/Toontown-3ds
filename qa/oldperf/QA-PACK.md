@@ -30,6 +30,9 @@ Old Azahar stereo idle CPU fell from 5.73 to 3.82 ms (mono 3.31) and
 four-Cog stereo rounds from 6.62 to 5.26 ms; all 24 fixed-view stereo
 frames are byte-identical to the previous build ([stereo](r5-stereo.txt)).
 The console GPU still draws both eyes.
+Six passes of the offline travel route end every step with the same heap,
+linear and VRAM free memory from the second pass on: no drift across 36
+zone changes in Old Azahar ([soak](r6-soak.txt)).
 
 - Branch: `perf/old-3ds`
 - Product: `915b12b4cde09f3f6a1bcda87692375fd0d76078`

@@ -1,0 +1,49 @@
+Round 6 (2026-12-12) memory soak and battle draw breakdown, Old 3DS Azahar, mono
+Source: 915b12b plus the opt-in autotest "repeat N" trigger (source/core/autotest.*) and, for these
+two runs only, an uncommitted per-section draw counter in main.cpp (logging only).
+Emulator timing is not cycle accurate; Azahar charges no GPU time.
+
+Memory soak (r6-soak, 3DSX 8f715a61): TT_OFFLINE=1, AUTOTEST_ONLY="travel:",
+AUTOTEST_EXTRA="repeat 5;shots off", 720 s. Six passes of the travel route
+(TTC -> 2226 tunnel -> Loopy Lane -> HQ front door in/out -> back door in/out -> Playground
+touch -> 2301 tunnel -> Punchline Place -> Playground pad), 36 approaches, 0 "cannot approach",
+0 panics. Pass 6 was cut by the time limit after "outside front".
+Last stats line of each step, heap / linear free / VRAM free KiB
+(tools/perf_test/soak.py ../r6-soak/log.txt, exit 0, 0 drift lines):
+step	pass1 heap/lin/vram	pass2 heap/lin/vram	pass3 heap/lin/vram	pass4 heap/lin/vram	pass5 heap/lin/vram	pass6 heap/lin/vram
+travel: approach linktunnel_tt_2226_DNARoot_	2426/13289/3938	2434/12323/3938	2435/12323/3938	2435/12323/3938	2435/12323/3938	2435/12323/3938
+travel: Loopy Lane	2532/10721/3938	2532/10698/3938	2533/10698/3938	2533/10698/3938	2533/10698/3938	2533/10698/3938
+travel: approach tb42:toon_landmark_hqTT_DNA	3436/14743/3938	3203/15225/3938	3203/15225/3938	3203/15225/3938	3203/15225/3938	3203/15225/3938
+travel: inside front	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938
+travel: approach door_origin_1	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938
+travel: outside back	2611/12874/3938	2612/12874/3938	2612/12874/3938	2612/12874/3938	2612/12874/3938	2612/12874/3938
+travel: approach tb42:toon_landmark_hqTT_DNA	3311/12462/3938	3311/12462/3938	3311/12462/3938	3311/12462/3938	-	3311/12462/3938
+travel: inside back	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938
+travel: approach door_origin_0	2063/18685/3938	-	2063/18685/3938	2063/18685/3938	2063/18685/3938	2063/18685/3938
+travel: outside front	2612/12165/3938	2612/12165/3938	2612/12165/3938	2612/12165/3938	2612/12165/3938	2612/12165/3938
+travel: Playground touch	2436/11863/3938	2436/11863/3938	2436/11863/3938	2436/11863/3938	2436/11863/3938	2436/11863/3938
+travel: approach linktunnel_tt_2301_DNARoot_	2433/13373/3938	2433/13373/3938	2433/13373/3938	2433/13373/3938	2433/13373/3938	2433/13373/3938
+travel: Punchline Place	2551/12596/3938	2551/12596/3938	2551/12596/3938	2551/12596/3938	2551/12596/3938	-
+travel: focus map	2551/12596/3938	2551/12596/3938	2551/12596/3938	2551/12596/3938	2551/12596/3938	-
+travel: Playground pad	2435/11863/3938	2435/11863/3938	2435/11863/3938	2435/11863/3938	2435/11863/3938	-
+Pass 1 differs only where first-time shared loads stay cached (2226 approach 13289 -> 12323 KiB
+linear free, HQ approach heap 3436 -> 3203 KiB). From pass 2 on every step ends with the same
+heap within 1 KiB and the same linear and VRAM free memory: no drift over five more round trips.
+Load hitches per pass: 34, 32, 33, 34, 32 (24 in the cut pass 6), slowest 1377.9 ms every pass
+(the TTC place frame, mostly SD opens in Azahar), 18 to 19 at or over 100 ms per pass, all on
+loading-card frames. Play-step fps mean 27.4 to 27.5 per pass (loading steps included).
+
+Battle draw breakdown (r6-sec, mono four_cogs.py --movies, 120 s), per stats window, draws/tris:
+  place (sky + zone)  107 to 126 / 11.8k to 14.0k   (zone at its 130 near / 150 submit caps)
+  four Cogs            32 to 37 / 1.3k to 1.4k       (about 8 each: body batches plus head)
+  props               up to 17 / 1.0k                (trolley, animated props, battle props)
+  local Toon           14 / 720
+  drop shadows          up to 5 / 10                 (one draw per actor)
+  battle fx            up to 4 / 156
+  Total up to 197 draws / 16.0k tris. Cutting the zone cap while actors are on screen would drop
+  far scenery in battle (the "geometry vanishes" report); left alone until console GPU time is
+  measured (HARDWARE-OWED 3, 9).
+
+Host: tools/perf_test/autotest.cpp now also checks "repeat 2" (three passes, then finished).
+Clean tree build (no counters) 3DSX 6f0c7116, no C++ warnings (crtn.o linker warning only);
+a two-step "repeat 1" Azahar run logged "autotest: pass 2" and finished.
