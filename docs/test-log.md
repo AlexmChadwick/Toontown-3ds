@@ -2395,3 +2395,15 @@ free down to 10867 KiB and VRAM free 4194 KiB. Boot to scripted idle
 changed only the online battle music branch after that TTC run; its
 `final-battle.txt` confirms all four participants. See BASELINE.md
 and AFTER.md for time windows, sample counts and test limitations.
+
+### 2026-12-11, d251bfd, Old and New Azahar fixed views
+
+Direct render targets, offline `view:` sequence, Null sink, 100 percent.
+Both completed eight views. Old low Cog profile: 121 windows at 2.0 to
+30.7 fps, max heap 9454 KiB, min linear free 11238 KiB, VRAM free 4194 KiB.
+New full profile: 120 windows at 5.1 to 30.2 fps, heap 9441 KiB, linear
+free 10888 KiB, VRAM free 4194 KiB. Includes loads and capture I/O.
+Reviewed both screens including boot, loading and three near crops per
+mode. The shop doors have painted panels, but street edges are soft.
+The pinned stock comparison exited 1 for low near and off-edge detail
+in TTC and Donald's Dock on both profiles. See `qa/oldperf/visual-r5.txt`.

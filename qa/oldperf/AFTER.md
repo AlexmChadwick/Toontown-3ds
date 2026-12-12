@@ -93,11 +93,20 @@ and the Cog attack series. This checks the script, not the frame cost of
 playing a battle. The host fixture now uses the same touch type and key
 bits as the pad tables and includes the front end's tutorial skip setter.
 
+## Fixed-camera visual comparison
+
+Both profiles completed all eight views at d251bfd. The unmodified
+[scorer returned 1](visual-r5.txt). Old vs New SSIM was at least 0.9992,
+but both missed the near texture and off-edge targets against pinned
+stock at TTC and Donald's Dock. Silly Street near frames were identical
+with Old chunks 6 and 54 at far detail. These captures include slow
+render-target dumps and loads, so they are excluded from the timing table.
+
 ## Still to measure
 
 1. Install and time both packages on a console. The built CIA profile
    check found Legacy, 64 MB, no L2, 268 MHz and DSP read/write mapping.
-2. Rerun host regressions and the Old/New visual gate. Compare the same
+2. Recheck the two near misses against a matched baseline and the same
    SD content and poses. Inspect close Cog faces, joint attachments,
    disguises, defeat clips, crowd turns, shadows and labels in both eyes.
    Save each `log.txt` with the full tested commit as line 1, then run
