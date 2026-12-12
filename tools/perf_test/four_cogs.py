@@ -166,7 +166,8 @@ async def run(args):
             step = 'battle: sound,battle: drop,fight: rounds'
         env = dict(os.environ, TT_HOST='127.0.0.1', TT_PORT=str(port), TT_TOKEN=TOKEN,
                    TT_OFFLINE='', NEW3DS='', STEREO='1' if args.stereo else '', AUTOTEST_ONLY=step,
-                   AUTOTEST_EXTRA=f'battle hold 2;shots off;repeat {args.battles}' if args.movies else
+                   AUTOTEST_EXTRA='battle hold 2;shots off' + (f';repeat {args.battles}' if args.battles > 1 else '')
+                   if args.movies else
                    'battle hold 60' + ('' if args.capture else ';shots off'))
         proc = await asyncio.create_subprocess_exec(
             'bash', 'tools/dev/azahar_test.sh', str(args.app.resolve()), str(args.seconds),

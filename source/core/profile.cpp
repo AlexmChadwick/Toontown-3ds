@@ -113,7 +113,10 @@ void frameBegin() {
             s.hitchSync = ticksToMs(s.syncTicks);
             s.hitchSyncs = s.syncCount;
             s.hitchSyncPc = s.syncPc;
+            // Name the busiest section: the vblank wait is the gap, not the cause.
             for (int index = 0; index < kCount; ++index) {
+                if (index == kWait)
+                    continue;
                 const float value = ticksToMs(s.frameAcc[index]);
                 if (value > s.hitchLargest) {
                     s.hitchLargest = value;

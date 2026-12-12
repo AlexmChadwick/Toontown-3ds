@@ -47,5 +47,14 @@ int main() {
     ticks += 268112;
     frameBegin();
     logWindow("after sync");
+    // A long vblank wait does not hide the busy section that caused the overrun.
+    ticks += 4021678;
+    lap(kDrawActors);
+    ticks += 10724475;
+    lap(kWait);
+    ticks += 1340559;
+    lap(kDrawPlace);
+    frameBegin();
+    logWindow("wait hitch");
     std::puts("Exclusive profiler, early-owner tail, names and busy/wait accounting PASS");
 }
