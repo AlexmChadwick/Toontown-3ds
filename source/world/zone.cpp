@@ -1667,6 +1667,10 @@ bool Zone::cardPending() const {
         const uint16_t i=impl_->order[j];
         if (!impl_->card[i] || !impl_->desired[i] || !impl_->inCone[i] || impl_->failed[i]) continue;
         if (!impl_->resident[i]) return true;
+        // A zero-byte far marker completes the far read but covers no pixels.
+        // Only wait if this plan actually requests a nonempty near mesh.
+        const Chunk& chunk=impl_->chunks[i];
+        if (impl_->lod[i]==1 && !chunk.lowSize && impl_->choice[i]==0 && chunk.size) return true;
     }
     return false;
 }

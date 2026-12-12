@@ -551,10 +551,9 @@ void writeSolidTex(std::vector<uint8_t>& b, int side) {
     std::memcpy(b.data() + base + indexOff, idx, 6);
 }
 
-// Big chunk with an empty far mesh in front of a small chunk that still needs
-// its far mesh. The big chunk's near read starts in the same update, and the
-// card does not wait for the small chunk.
-std::vector<uint8_t> buildOverlap() {
+// The cell reads near directly. The distant card chunk normally has a far
+// substitute, but some bakes have an empty far marker instead.
+std::vector<uint8_t> buildOverlap(bool emptyFar = false) {
     std::vector<uint8_t> near, far;
     writeTtmN(near, 4);
     writeTtmN(far, 1);
@@ -591,7 +590,7 @@ std::vector<uint8_t> buildOverlap() {
     patch32(b, chunkOff + 24, ni.tex);
     patch32(b, chunkOff + 28, ni.draws);
     patch32(b, chunkOff + 32, ni.tris);
-    patchNearFar(b, chunkOff + 104, ni, smallNear, fi, smallFar);
+    patchNearFar(b, chunkOff + 104, ni, smallNear, emptyFar ? MeshInfo{} : fi, emptyFar ? 0 : smallFar);
     finishHeader(b, 2100, 2, 3, 2, chunkOff, visOff, floorOff, collisionOff);
     return b;
 }
@@ -1279,6 +1278,20 @@ int main() {
     const uint32_t overlapNear = zone.loadsQueued();
     assert(zone.update(origin));
     assert(zone.loadsQueued() == overlapNear + 1); // the distant chunk's near read
+    zone.unload();
+
+    // The distant card chunk has no substitute. A zero-byte far marker
+    // must not uncover the scene between the two near publications.
+    save(overlapPath, buildOverlap(true));
+    assert(zone.load(overlapPath));
+    zone.setCamera({-30.0f, 1.0f, 8.0f}, {80.0f, 1.0f, 4.0f});
+    assert(zone.update(origin));
+    assert(zone.completeLoads() == 1);
+    assert(zone.chunkLod(0) == 0 && zone.chunkLod(1) == 1);
+    assert(zone.cardPending() && zone.loading());
+    assert(zone.update(origin));
+    assert(zone.completeLoads() == 1);
+    assert(zone.chunkLod(1) == 0 && !zone.cardPending() && !zone.loading());
     zone.unload();
 
     assert(zone.load(signRoomPath));

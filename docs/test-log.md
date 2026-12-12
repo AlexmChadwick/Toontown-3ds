@@ -2565,3 +2565,11 @@ shared reference linked read-only and stock Panda3D 1.10.15. Ran
 Exit 0 including profiler, renderer state, text, selection, profiles,
 hood, asset batch, factory TLV, facility, projection and capture parity.
 No host timing interpreted as 3DS performance.
+
+### 2026-12-12 Old 3DS loading card (970fc59 plus fix)
+
+Host only. Compiled with `c++ -std=c++17 -Isource -fsanitize=address,undefined tools/zone_test/retain_test.cpp source/world/{zone,collision}.cpp -o /tmp/old3ds-retain`
+and ran `/tmp/old3ds-retain`. A card chunk with an empty far mesh failed
+the new check before the fix. All assertions passed after the fix, including
+the real far substitute, draw caps and camera jump. No Azahar or hardware
+measurements of fps, memory, load time or visible coverage in this check.

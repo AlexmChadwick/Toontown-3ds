@@ -618,7 +618,9 @@ server.
   `drawnLast`. Pump uncovered chunks before upgrades. During playground
   turns, delay distant near upgrades over a real far substitute until six
   updates after the last turn replan. Keep close detail and coverage live.
-  Empty LODs are completion markers. Neither retain eviction nor the
+  Empty LODs are completion markers. A zero-byte far marker cannot release
+  the loading card while a real near mesh is planned for that card chunk.
+  Neither retain eviction nor the
   linear headroom loop can recover any memory by dropping one. Keep the
   marker and skip the GPU wait unless replacing a real allocation.
   The frame cap counts that shown mesh,
