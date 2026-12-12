@@ -654,7 +654,7 @@ int main() {
     bool stereoActive = false;
 
     tt::autotest::Runner autotest;
-    autotest.begin();
+    const bool profileRun = autotest.begin();
     const char* shotName = nullptr;
     enum class ZonePhase : u8 { Idle, Cover, Streaming };
     ZonePhase zonePhase = ZonePhase::Idle;
@@ -720,7 +720,7 @@ int main() {
             continue;
         }
         tt::prof::frameBegin();
-        tt::prof::logWindow(autotest.active() ? autotest.label() : "play");
+        tt::prof::logWindow(autotest.active() ? autotest.label() : "play", profileRun);
         const u64 now = svcGetSystemTick();
         float dt = static_cast<float>(now - lastTick) / SYSCLOCK_ARM11;
         lastTick = now;

@@ -166,7 +166,7 @@ int windowFrames() {
     return gS.framesShown;
 }
 
-void logWindow(const char* label) {
+void logWindow(const char* label, bool detailed) {
     State& s = gS;
     if (s.hitchPending) {
         log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f", label, double(s.hitchTotal),
@@ -176,6 +176,17 @@ void logWindow(const char* label) {
     if (s.windows == 0 || s.windows - s.loggedWindows < static_cast<uint32_t>(kLogPeriodSec))
         return;
     s.loggedWindows = s.windows;
+    if (!detailed) {
+        // During ordinary play avoid formatting 74 floats and emitting 14
+        // lines on one frame. Keep immediate hitch diagnostics above.
+        int peak = kInput;
+        for (int i = 1; i < kCount; ++i) {
+            if (i != kWait && s.max[i] > s.max[peak]) peak = i;
+        }
+        log::write("prof: [%s] frames %d total %.2f busy %.2f ms peak %s %.2f", label,
+                   s.framesShown, double(s.totalAvg), double(s.busyAvg), kNames[peak], double(s.max[peak]));
+        return;
+    }
     char line[200];
     int n = snprintf(line, sizeof(line), "prof: [%s] frames %d total %.2f busy %.2f ms avg:", label,
                      s.framesShown, static_cast<double>(s.totalAvg), static_cast<double>(s.busyAvg));

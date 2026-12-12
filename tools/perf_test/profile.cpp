@@ -32,5 +32,13 @@ int main() {
     lap(kLoads);
     frameBegin();
     logWindow("test hitch");
+    for (int i = 0; i < 360; ++i) {
+        ticks += 804336;
+        lap(kBottomUi);
+        ticks += 8043356;
+        lap(kWait);
+        frameBegin();
+        logWindow(i < 180 ? "compact" : "verbose", i >= 180);
+    }
     std::puts("Exclusive profiler, early-owner tail, names and busy/wait accounting PASS");
 }
