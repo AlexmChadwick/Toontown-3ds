@@ -7,6 +7,28 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, mixed client and storage checks
+
+Built the CIA and 3DSX from client code 63d3283. The CIA profile check
+reported Legacy, 268 MHz, no L2 at startup, 64 MB and DSP access. The ELF
+has 2438880 bytes of text, 143476 data and 1366968 BSS. The toolchain
+startup object still warns about a missing GNU stack note.
+
+The host network suite passed 391 descriptor vectors. The sibling web
+test `node tests/crossplay-local.mjs` used headless Chromium, a loopback
+district and the host C++ client. It checked dog DNA, moving positions,
+reset, stop, heading, SpeedChat, animation messages, travel from TTC to
+Donald's Dock and back, then reconnect using the same Toon. A separate
+local run coalesced peer fields into message 121 over 25 ms and passed
+the same checks. Older clients paired with the opposite current client
+also passed the shorter spawn, movement and disconnect test.
+
+The 37-zone host sweep checked 1014 floor samples and 426 damaged files.
+On the same 64 delayed-read TTC schedules as the prior build, 141 of
+57600 samples lacked an in-cone mesh, down from 200. See the Old and
+New breakdown below. No new emulator, hardware or live server test.
+Check real frame pacing, audio and gameplay on both models.
+
 ### 2026-12-12, Old playground turn coverage
 
 Host simulation against 08728c9 with staged TTC 2000.tz and mocked 3DS
