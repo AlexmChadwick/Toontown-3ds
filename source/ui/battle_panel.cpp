@@ -80,27 +80,29 @@ int healthCondition(float f) {
 
 // Suit.healthColors / healthGlowColors. Conditions 4 and 5 blink between red and grey
 // (__blinkRed / __blinkGray: red 0.75 s then grey 0.1 s; 0.25 s / 0.1 s once defeated).
-void healthColors(int condition, u32* light, u32* glow) {
+// The colour the light shows now: conditions 4 and 5 blink.
+int lightIndex(int condition) {
+    if (condition < 4) return condition;
+    const u64 period = condition == 4 ? 850 : 350, red = condition == 4 ? 750 : 250;
+    return osGetTime() % period < red ? 3 : 4;
+}
+
+void healthColors(int index, u32* light, u32* glow) {
     static constexpr u32 kLight[5] = {theme::rgb(0x00, 0xFF, 0x00), theme::rgb(0xFF, 0xFF, 0x00),
                                       theme::rgb(0xFF, 0x80, 0x00), theme::rgb(0xFF, 0x00, 0x00),
                                       theme::rgb(0x4C, 0x4C, 0x4C)};
     static constexpr u32 kGlow[5] = {theme::rgb(0x40, 0xFF, 0x40, 0x80), theme::rgb(0xFF, 0xFF, 0x40, 0x80),
                                      theme::rgb(0xFF, 0x80, 0x40, 0x80), theme::rgb(0xFF, 0x40, 0x40, 0x80),
                                      theme::rgb(0x4C, 0x4C, 0x4C, 0x00)};
-    int i = condition;
-    if (condition >= 4) {
-        const u64 period = condition == 4 ? 850 : 350, red = condition == 4 ? 750 : 250;
-        i = osGetTime() % period < red ? 3 : 4;
-    }
-    *light = kLight[i];
-    *glow = kGlow[i];
+    *light = kLight[index];
+    *glow = kGlow[index];
 }
 
 // The suit's chest light (Suit.generateHealthBar: a round button with a glow) beside a meter
 // in the same colour, so the health reads at a glance on the small screen.
-void drawHealthMeter(float x, float y, float w, float f) {
+void drawHealthMeter(float x, float y, float w, float f, int index) {
     u32 light, glow;
-    healthColors(healthCondition(f), &light, &glow);
+    healthColors(index, &light, &glow);
     constexpr float kD = 11.0f; // light diameter
     theme::roundRect(x - 1.5f, y - 1.5f, kD + 3, kD + 3, (kD + 3) * 0.5f, glow, 0.55f);
     theme::roundRect(x, y, kD, kD, kD * 0.5f, theme::rgb(0x30, 0x30, 0x30), 0.56f);
@@ -409,49 +411,38 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
     }
     // The round timer is TownBattle's ToontownTimer in the top screen's top-right corner (ui/hud).
 
-    // Cogs: name, head, level and the chest light's health. The target wears a red frame.
     SuitHeadAtlas::instance().init(); // once; the Cog Gallery shares it
     for (int i = 0; i < v.numCogs && i < 4; i++) {
         const world::BattleCogView& c = v.cogs[i];
-        const float x = 2 + i * (kCogW + 1);
-        const bool target = i == target_ && v.phase == world::BattlePhase::Input;
-        theme::paper(x, kCogY, kCogW, kCogH, 5.0f, c.active ? theme::kPaper : theme::kGrey,
-                     target ? theme::kRed : theme::kGreyDark);
-        if (target) theme::roundRect(x + 1, kCogY + 1, kCogW - 2, 3, 1, theme::kRed);
-        // The head on the left, then the name, the level (or Lured / Fire) and the health light.
-        const int head = c.skelecog ? -1 : headIndex(c.code);
-        float rx = x + 4;
-        if (head >= 0) {
-            theme::roundRect(x + 3, kCogY + 4, 26, 26, 5, theme::kPaperShade, 0.56f);
-            SuitHeadAtlas::instance().drawHead(head / 8, head % 8, x + 3.5f, kCogY + 4.5f, 25.0f, 0.58f);
-            rx = x + 32;
-        }
-        C2D_Text name;
-        textCache_.parse(&name, buf_, c.name, 1024);
-        theme::textFit(name, rx, kCogY + 1, 0.36f, c.active ? kInk : kInkSoft, x + kCogW - 3 - rx, 0.6f);
-        if (mode_ == Mode::Fire && v.phase == world::BattlePhase::Input && fireable(v, i)) {
-            // FireCogPanel's avatar buttons: each Cog card is a pink-slip target.
-            theme::roundRect(rx - 1, kCogY + 11, 26, 10, 4, theme::kRed, 0.57f);
-            text(rx + 3, kCogY + 10, 0.32f, theme::kWhite, "Fire");
-        } else if (c.lured) {
-            theme::roundRect(rx - 1, kCogY + 11, 30, 10, 4, theme::kGreen, 0.57f);
-            text(rx + 3, kCogY + 10, 0.32f, theme::kWhite, "Lured");
-        } else if (c.level > 0) {
-            text(rx, kCogY + 10, 0.32f, kInkSoft, "Level %d", c.level);
-        }
         if (loggedCog_[i] != c.doId || loggedHp_[i] != c.hp || loggedMax_[i] != c.maxHp) {
             loggedCog_[i] = c.doId;
             loggedHp_[i] = c.hp;
             loggedMax_[i] = c.maxHp;
             TT_LOG("battle: cog %u %s hp %d/%d", unsigned(c.doId), c.code, c.hp, c.maxHp);
         }
-        // A Cog joins at full health; until its max is known draw it full.
-        const float f = c.maxHp > 0 ? hpFraction(c.hp, c.maxHp) : 1.0f;
-        drawHealthMeter(rx, kCogY + 20, x + kCogW - 4 - rx, f);
-
+    }
+    const bool reward = v.phase == world::BattlePhase::Reward && !v.floorReward;
+    CogKey cogKey;
+    makeCogKey(v, &cogKey);
+    if (reward) {
+        drawCogCards(v, cogKey); // the reward panel covers them: keep the direct draw order
+    } else {
+        const bool changed = !cogKeyValid_ || memcmp(&cogKey, &cogKey_, sizeof cogKey) != 0;
+        cogKey_ = cogKey;
+        cogKeyValid_ = true;
+        struct Args {
+            BattlePanel* self;
+            const world::BattleView* v;
+            const CogKey* k;
+        } args{this, &v, &cogKey_};
+        cogCache_.draw(changed, [](const void* p) {
+            const Args& a = *static_cast<const Args*>(p);
+            if (LayerCache::capturing()) theme::sky();
+            a.self->drawCogCards(*a.v, *a.k);
+        }, &args);
     }
 
-    if (v.phase == world::BattlePhase::Reward && !v.floorReward) {
+    if (reward) {
         // RewardPanel: the defeated Cogs have left, so the panel takes the space under the status.
         const float top = kCogY + 2;
         theme::paper(2, top, kW - 4, kBtnY - top - 4, 6.0f);
@@ -514,11 +505,106 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         drawSos(v);
     } else if (choosing && mode_ == Mode::Fire) {
         drawFire(v);
+    } else if (choosing && v.tutorialArrows) {
+        drawGagGrid(v, g); // the arrows blink: no cache
     } else {
-        drawGagGrid(v, g); // ends with drawButtons
+        GridKey gridKey;
+        makeGridKey(v, g, &gridKey);
+        const bool changed = !gridKeyValid_ || memcmp(&gridKey, &gridKey_, sizeof gridKey) != 0;
+        gridKey_ = gridKey;
+        gridKeyValid_ = true;
+        struct Args {
+            BattlePanel* self;
+            const world::BattleView* v;
+            const BattleGags* g;
+        } args{this, &v, &g};
+        gridCache_.draw(changed, [](const void* p) {
+            const Args& a = *static_cast<const Args*>(p);
+            if (LayerCache::capturing()) theme::sky();
+            a.self->drawGagGrid(*a.v, *a.g); // ends with drawButtons
+        }, &args);
     }
     drawToons(v, pad::battle::kToonsX, pad::battle::kToonsW);
     if (choosing) focus_.drawHighlight();
+}
+
+void BattlePanel::makeCogKey(const world::BattleView& v, CogKey* k) const {
+    memset(k, 0, sizeof *k);
+    k->n = v.numCogs < 4 ? v.numCogs : 4;
+    for (int i = 0; i < k->n; i++) {
+        const world::BattleCogView& c = v.cogs[i];
+        CogCardKey& e = k->c[i];
+        e.doId = c.doId;
+        e.active = c.active;
+        e.target = i == target_ && v.phase == world::BattlePhase::Input;
+        e.head = int16_t(c.skelecog ? -1 : headIndex(c.code));
+        if (mode_ == Mode::Fire && v.phase == world::BattlePhase::Input && fireable(v, i)) {
+            e.label = 1;
+        } else if (c.lured) {
+            e.label = 2;
+        } else if (c.level > 0) {
+            e.label = 3;
+            e.level = int16_t(c.level);
+        }
+        // A Cog joins at full health; until its max is known draw it full.
+        const float f = c.maxHp > 0 ? hpFraction(c.hp, c.maxHp) : 1.0f;
+        e.fill = f;
+        e.light = uint8_t(lightIndex(healthCondition(f)));
+        snprintf(e.name, sizeof e.name, "%s", c.name);
+    }
+}
+
+// Cogs: name, head, level and the chest light's health. The target wears a red frame.
+void BattlePanel::drawCogCards(const world::BattleView& v, const CogKey& k) {
+    for (int i = 0; i < k.n; i++) {
+        const world::BattleCogView& c = v.cogs[i];
+        const CogCardKey& e = k.c[i];
+        const float x = 2 + i * (kCogW + 1);
+        theme::paper(x, kCogY, kCogW, kCogH, 5.0f, e.active ? theme::kPaper : theme::kGrey,
+                     e.target ? theme::kRed : theme::kGreyDark);
+        if (e.target) theme::roundRect(x + 1, kCogY + 1, kCogW - 2, 3, 1, theme::kRed);
+        // The head on the left, then the name, the level (or Lured / Fire) and the health light.
+        float rx = x + 4;
+        if (e.head >= 0) {
+            theme::roundRect(x + 3, kCogY + 4, 26, 26, 5, theme::kPaperShade, 0.56f);
+            SuitHeadAtlas::instance().drawHead(e.head / 8, e.head % 8, x + 3.5f, kCogY + 4.5f, 25.0f, 0.58f);
+            rx = x + 32;
+        }
+        C2D_Text name;
+        textCache_.parse(&name, buf_, c.name, 1024);
+        theme::textFit(name, rx, kCogY + 1, 0.36f, e.active ? kInk : kInkSoft, x + kCogW - 3 - rx, 0.6f);
+        if (e.label == 1) {
+            // FireCogPanel's avatar buttons: each Cog card is a pink-slip target.
+            theme::roundRect(rx - 1, kCogY + 11, 26, 10, 4, theme::kRed, 0.57f);
+            text(rx + 3, kCogY + 10, 0.32f, theme::kWhite, "Fire");
+        } else if (e.label == 2) {
+            theme::roundRect(rx - 1, kCogY + 11, 30, 10, 4, theme::kGreen, 0.57f);
+            text(rx + 3, kCogY + 10, 0.32f, theme::kWhite, "Lured");
+        } else if (e.label == 3) {
+            text(rx, kCogY + 10, 0.32f, kInkSoft, "Level %d", e.level);
+        }
+        drawHealthMeter(rx, kCogY + 20, x + kCogW - 4 - rx, e.fill, e.light);
+    }
+}
+
+void BattlePanel::makeGridKey(const world::BattleView& v, const BattleGags& g, GridKey* k) const {
+    memset(k, 0, sizeof *k);
+    const bool choosing = v.phase == world::BattlePhase::Input;
+    k->choosing = choosing;
+    k->art = invArtReady();
+    k->canFire = v.canFire;
+    k->canRun = v.canRun;
+    k->canSos = v.canSos;
+    k->focused = int16_t(choosing ? focus_.focusedId() : -1);
+    for (int t = 0; t < gags::kTracks; t++) {
+        k->owned[t] = g.access && g.access[t];
+        if (!k->owned[t] || !g.count) continue;
+        k->levels[t] = uint8_t(gags::levelsUnlocked(t, g.exp[t]));
+        for (int l = 0; l < gags::kLevels; l++) {
+            k->count[t][l] = g.count[t][l];
+            if (l < k->levels[t]) k->ok[t][l] = choosing && usable(v, g, t, l);
+        }
+    }
 }
 
 void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {

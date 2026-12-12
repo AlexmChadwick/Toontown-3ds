@@ -468,8 +468,11 @@ Lessons recorded for agents:
   Map tab's teleport / Playground row was 0.88 and the tab bar with the laff pocket 0.35 of the
   bottom screen's 1.5 ms per frame (Old Azahar). Both now go through `ui/layer_cache.*`: a
   512x64 VRAM texture redrawn only when the band's look key changes, then one image (straight
-  alpha "over" blend, z 0.5; a few outline edge pixels differ). 128 KB of VRAM each. A band
-  must be opaque or clear, and its key must hold every input it draws.
+  alpha "over" blend, z 0.5; a few outline edge pixels differ). 128 KB of VRAM per 64 rows,
+  bands up to 256 rows. A band must be opaque or clear (draw the sky into it while
+  `LayerCache::capturing()`), and its key must hold every input it draws. The battle panel's
+  Cog cards and gag grid were 0.67 and 0.56 ms of every battle frame; they are two bands now
+  (`BattlePanel::CogKey` / `GridKey`, the health light's blink index included).
 - **Zone recounts are memoized.** `recountZone` keeps a copy of every field it reads
   (`Impl::RecountKey`) and returns early when they are equal; three unchanged passes per
   frame were 0.55 ms of `Zone::update` (Old Azahar). A new input to the recount must join

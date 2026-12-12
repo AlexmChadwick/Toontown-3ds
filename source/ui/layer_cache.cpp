@@ -4,16 +4,21 @@ namespace tt::ui {
 
 namespace {
 C3D_RenderTarget* gScreen = nullptr;
-constexpr int kTexW = 512, kTexH = 64, kScreenW = 320;
+bool gCapturing = false;
+constexpr int kTexW = 512, kMaxTexH = 256, kScreenW = 320;
 } // namespace
 
 void setLayerScreen(C3D_RenderTarget* screen) { gScreen = screen; }
 
+bool LayerCache::capturing() { return gCapturing; }
+
 bool LayerCache::ready() {
     if (tried_) return target_ != nullptr;
     tried_ = true;
-    if (y1_ - y0_ > kTexH || y1_ <= y0_) return false;
-    if (!C3D_TexInitVRAM(&tex_, kTexW, kTexH, GPU_RGBA8)) return false;
+    if (y1_ - y0_ > kMaxTexH || y1_ <= y0_) return false;
+    int texH = 64; // the smallest power of two that holds the band: 128 KB of VRAM per 64 rows
+    while (texH < y1_ - y0_) texH *= 2;
+    if (!C3D_TexInitVRAM(&tex_, kTexW, texH, GPU_RGBA8)) return false;
     target_ = C3D_RenderTargetCreateFromTex(&tex_, GPU_TEXFACE_2D, 0, C3D_DEPTHTYPE(-1));
     if (!target_) {
         C3D_TexDelete(&tex_);
@@ -25,7 +30,7 @@ bool LayerCache::ready() {
     sub_.left = 0.0f;
     sub_.top = 1.0f;
     sub_.right = float(kScreenW) / kTexW;
-    sub_.bottom = 1.0f - (y1_ - y0_) / kTexH;
+    sub_.bottom = 1.0f - (y1_ - y0_) / texH;
     image_.tex = &tex_;
     image_.subtex = &sub_;
     return true;
@@ -43,7 +48,9 @@ void LayerCache::draw(bool changed, void (*fn)(const void*), const void* arg, fl
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE,
                        GPU_ONE_MINUS_SRC_ALPHA);
         C2D_ViewTranslate(0.0f, -y0_);
+        gCapturing = true;
         fn(arg);
+        gCapturing = false;
         C2D_Flush();
         C2D_ViewReset();
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,

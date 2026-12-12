@@ -9,6 +9,8 @@
 #include <citro2d.h>
 
 #include "ui/laff_meter.h"
+#include "ui/layer_cache.h"
+#include "ui/pad_tables.h"
 #include "world/battle.h"
 
 namespace tt::ui {
@@ -45,6 +47,29 @@ private:
     void drawGagGrid(const world::BattleView& v, const BattleGags& g);
     // InventoryNew's battle buttons (Fire / Pass / Run / SOS) in its own blue.
     void drawButtons(const world::BattleView& v, const BattleGags& g);
+    // The Cog cards and the gag grid with its buttons each go through a LayerCache: drawn
+    // directly they were 0.67 and 0.56 ms of every battle frame (Old 3DS Azahar). The keys hold
+    // every input those draws read; a change of any field redraws the band.
+    struct CogCardKey {
+        uint32_t doId;
+        uint8_t active, target, label, light; // label: 0 none, 1 Fire, 2 Lured, 3 level
+        int16_t head, level;
+        float fill; // health fraction
+        char name[24];
+    };
+    struct CogKey {
+        int32_t n;
+        CogCardKey c[4];
+    };
+    struct GridKey {
+        uint8_t choosing, art, canFire, canRun, canSos, pad0;
+        int16_t focused;
+        uint8_t owned[7], levels[7];
+        uint8_t ok[7][7], count[7][7];
+    };
+    void makeCogKey(const world::BattleView& v, CogKey* k) const;
+    void drawCogCards(const world::BattleView& v, const CogKey& k);
+    void makeGridKey(const world::BattleView& v, const BattleGags& g, GridKey* k) const;
     void drawSos(const world::BattleView& v);
     void drawFire(const world::BattleView& v);
     void smallButton(float x, float y, float w, bool enabled, const char* label);
@@ -69,6 +94,11 @@ private:
     uint32_t pulseId_[world::kBattleToonCards] = {};
     LaffPulse pulse_[world::kBattleToonCards];
     FocusGroup focus_{"battle"};
+    LayerCache cogCache_{pad::battle::kCogY - 1, pad::battle::kFrameY};
+    LayerCache gridCache_{pad::battle::kFrameY, 240.0f};
+    CogKey cogKey_{};
+    GridKey gridKey_{};
+    bool cogKeyValid_ = false, gridKeyValid_ = false;
 };
 
 } // namespace tt::ui

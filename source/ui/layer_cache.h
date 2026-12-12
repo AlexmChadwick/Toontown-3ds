@@ -15,13 +15,17 @@ void setLayerScreen(C3D_RenderTarget* screen);
 
 class LayerCache {
 public:
-    // Screen rows y0 .. y1 (at most 64) across the full 320 px width.
+    // Screen rows y0 .. y1 (at most 256) across the full 320 px width, in a 512 x 64, 128 or
+    // 256 RGBA8 VRAM texture (128, 256 or 512 KB).
     LayerCache(float y0, float y1) : y0_(y0), y1_(y1) {}
     // Calls draw(arg) into the texture when `changed` or nothing is cached yet, then shows the
     // texture at z. Everything the band draws must be opaque or clear and sit at z (alpha
     // blending keeps alpha 1 under text, so the image composites as the direct draw did).
     // Without VRAM for the texture, or before setLayerScreen, draw(arg) runs every frame.
     void draw(bool changed, void (*draw)(const void* arg), const void* arg, float z = 0.5f);
+    // True while draw(arg) runs into a cache texture (not on the direct fallback): a band over
+    // a background can draw that background then, so the texture comes out opaque.
+    static bool capturing();
 
 private:
     bool ready();
