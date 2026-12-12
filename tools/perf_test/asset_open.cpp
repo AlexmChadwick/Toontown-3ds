@@ -11,10 +11,16 @@
 using namespace tt::world;
 using Loader = AssetLoader;
 static int observed = -1;
+static bool redirected = false;
 static LoadTicket cancelDuringOpen = kNoTicket;
 
 static int observedOpen(const char* name, int flags) {
     assert(flags == O_RDONLY);
+    if (!strcmp(name, "romfs:/data/audio/missing.tsnd")) {
+        redirected = true;
+        return -1;
+    }
+    assert(strcmp(name, "sdmc:/3ds/toontown3ds/data/audio/missing.tsnd"));
     observed = open(name, flags);
     if (cancelDuringOpen) Loader::cancel(cancelDuringOpen);
     return observed;
@@ -37,6 +43,11 @@ int main() {
     assert(file >= 0 && write(file, "x", 1) == 1 && close(file) == 0);
     assert(!Loader::requestOpen(path)); // no worker
     Loader::init();
+    tt::data::bundled = true;
+    auto missingAudio = Loader::requestOpen("sdmc:/3ds/toontown3ds/data/audio/missing.tsnd");
+    assert(missingAudio && step() && redirected && Loader::poll(missingAudio) == LoadStatus::Failed);
+    Loader::cancel(missingAudio);
+    tt::data::bundled = false;
     char longName[113];
     memset(longName, 'x', sizeof(longName) - 1);
     longName[112] = 0;

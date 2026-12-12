@@ -14,6 +14,7 @@
 #include "core/boot_screen.h"
 #include "core/crash.h"
 #include "core/config.h"
+#include "core/data_paths.h"
 #include "core/load_profile.h"
 #include "core/log.h"
 #include "core/memory.h"
@@ -297,6 +298,8 @@ int main() {
         return 1;
     }
 
+    const bool bundled = tt::data::init();
+    TT_LOG("boot: game data %s", bundled ? "bundled" : "development");
     tt::boot::stage("Tuning up the sound", 0.12f);
     if (FILE* t = fopen("sdmc:/3ds/toontown3ds/panic_test", "r")) { // test runs: prove the panic screen
         fclose(t);

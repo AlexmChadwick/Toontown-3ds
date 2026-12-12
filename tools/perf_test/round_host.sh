@@ -25,6 +25,7 @@ run() {
     fi
 }
 
+run data_paths -O2 tools/perf_test/data_paths.cpp source/core/data_paths.cpp
 run map_key -O2 source/ui/test/map_key_test.cpp
 run map_controls -O2 source/ui/test/map_controls_test.cpp
 run butterflies -O2 -iquote tools/perf_test/wings tools/perf_test/butterflies.cpp source/world/butterflies.cpp

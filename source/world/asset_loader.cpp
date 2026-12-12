@@ -2,6 +2,7 @@
 #include "world/asset_loader.h"
 
 #include "core/crash.h"
+#include "core/data_paths.h"
 
 #include <cstdio>
 #include <cstring>
@@ -74,7 +75,7 @@ bool step() {
 
     bool ok;
     if (job->kind == Kind::Open) {
-        job->fd = open(job->path, O_RDONLY);
+        job->fd = tt::data::readAsset(job->path, -1, [](const char* path) { return open(path, O_RDONLY); });
         ok = job->fd >= 0;
     } else {
         ok = job->kind == Kind::Model ? job->model.load(job->path) : job->anim.load(job->path);
