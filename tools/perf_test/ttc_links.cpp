@@ -87,6 +87,34 @@ static void check(const CollisionWorld& cw, unsigned zone) {
     printf("%u: %d doors (%d HQ), %d tunnels\n", zone, doors, hq, tunnels);
 }
 
+static void checkKartShop() {
+    CollisionWorld outside, inside;
+    exterior(outside, 8000);
+    char path[512];
+    snprintf(path, sizeof(path), "%s/interiors/8501.ttc", data);
+    assert(inside.load(path));
+    for (auto* cw : {&outside, &inside}) {
+        const bool leaving = cw == &inside;
+        int matches[3] = {};
+        for (int i = 0; i < cw->numTriggers(); ++i) {
+            const auto& t = cw->trigger(i);
+            const Exit e = resolveExit(leaving ? 8501 : 8000, leaving, t);
+            if (e.kind != Exit::Door) continue;
+            assert(e.targetZone == (leaving ? 8000u : 8501u));
+            assert(e.doorIndex == 1 || e.doorIndex == 2);
+            assert(!strcmp(t.name, e.doorIndex == 1 ? "door_trigger_1" : "door_trigger_2"));
+            if (leaving) {
+                assert(!strcmp(e.name, e.doorIndex == 1 ? "door_origin_1" : "door_origin_2"));
+                // Standard interiors put the block number in the same suffix.
+                assert(resolveExit(2600 + e.doorIndex, true, t).doorIndex == -1);
+            }
+            ++matches[e.doorIndex];
+        }
+        assert(matches[1] == 1 && matches[2] == 1);
+    }
+    puts("8000 and 8501: both kart shop door pairs matched");
+}
+
 int main(int argc, char** argv) {
     assert(argc == 2);
     data = argv[1];
@@ -98,4 +126,5 @@ int main(int argc, char** argv) {
     CollisionWorld fallback;
     assert(fallback.load("romfs/baked/ttc_sz.ttc"));
     check(fallback, 2000);
+    checkKartShop();
 }

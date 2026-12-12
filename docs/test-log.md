@@ -7,6 +7,16 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, kart shop door pairing on 1baa048 plus the routing change
+
+The host C++17 `tools/perf_test/ttc_links.cpp` regression failed on 1baa048
+when leaving zone 8501. With the fix it passed under ASan and UBSan on
+the local SD test copy. Both 8000 and 8501 used indices 1 and 2. Ordinary
+single-digit block triggers stayed unindexed. A separate host probe checked
+all four walk-out endpoints for floor, wall push and trigger overlap using
+the October Speedway and shop collision files. No live AI, Azahar or console
+run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware checks.
+
 ## How to run the automated pass
 
 1. Create an empty file `sdmc:/3ds/toontown3ds/autotest`. In Azahar that is

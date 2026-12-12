@@ -50,8 +50,14 @@ inline Exit resolveExit(uint32_t zone, bool interior, const CollTrigger& t) {
     // HQ: door_trigger_N outside, door_trigger_BLOCK_N inside.
     if (e.kind == Exit::Door && !strncmp(t.name, "door_trigger_", 13)) {
         const char* digit = strrchr(t.name, '_') + 1;
-        if ((!interior || digit > t.name + 13) && *digit >= '0' && *digit <= '9' && !digit[1])
+        // KartShopBuildingAI pairs doors 1 and 2. The shop model omits the block
+        // and its triggers face opposite DistributedDoor's door_origin_N anchors.
+        if (interior && zone == 8501 && digit == t.name + 13 && (*digit == '1' || *digit == '2') && !digit[1]) {
             e.doorIndex = *digit - '0';
+            name = e.doorIndex == 1 ? "door_origin_1" : "door_origin_2";
+        } else if ((!interior || digit > t.name + 13) && *digit >= '0' && *digit <= '9' && !digit[1]) {
+            e.doorIndex = *digit - '0';
+        }
     }
     snprintf(e.name, sizeof(e.name), "%s", name);
     return e;
