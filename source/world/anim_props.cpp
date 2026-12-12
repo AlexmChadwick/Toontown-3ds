@@ -59,7 +59,12 @@ float trackFrame(const Segment* segs, int n, float t) {
 } // namespace
 
 void AnimProps::shutdown() {
+    loading_ = false;
     for (Kind& k : kinds_) {
+        if (k.mesh) AssetLoader::cancel(k.mesh);
+        if (k.clip) AssetLoader::cancel(k.clip);
+        k.mesh = k.clip = kNoTicket;
+        k.valid = false;
         k.model.unload();
         k.anim.unload();
         k.stem[0] = 0;
@@ -79,8 +84,11 @@ void AnimProps::holdTime(float seconds) {
 
 void AnimProps::releaseTime() { hold_ = false; }
 
-void AnimProps::setZone(uint32_t zoneId) {
-    if (zoneId == zone_) return;
+void AnimProps::setZone(uint32_t zoneId, bool stream) {
+    if (zoneId == zone_) {
+        if (!stream) finishLoading(true);
+        return;
+    }
     shutdown();
     zone_ = zoneId;
     char path[96];
@@ -108,17 +116,6 @@ void AnimProps::setZone(uint32_t zoneId) {
         if (kind < 0) {
             if (numKinds_ == kMaxKinds) continue;
             Kind& k = kinds_[numKinds_];
-            char file[128];
-            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.ttm", stem);
-            bool loaded = k.model.load(file);
-            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.tta", stem);
-            loaded = k.anim.load(file) && loaded;
-            if (!loaded || k.anim.numVertices() != k.model.numVertices()) {
-                TT_LOG("animprops: cannot load %s", stem);
-                k.model.unload();
-                k.anim.unload();
-                continue;
-            }
             std::snprintf(k.stem, sizeof(k.stem), "%s", stem);
             kind = numKinds_++;
         }
@@ -132,25 +129,90 @@ void AnimProps::setZone(uint32_t zoneId) {
         }
         in.x = m[3];
         in.y = m[7];
-        const render::Anim& a = kinds_[kind].anim;
-        float c[3], r2 = 0.0f, s2 = 1.0f;
-        for (int i = 0; i < 3; ++i) {
-            c[i] = a.posOffset()[i];
-            r2 += 32767.0f * a.posScale()[i] * 32767.0f * a.posScale()[i];
-            const float col2 = m[i] * m[i] + m[4 + i] * m[4 + i] + m[8 + i] * m[8 + i];
-            if (col2 > s2) s2 = col2;
-        }
-        in.centre = Mtx_MultiplyFVec4(&in.world, FVec4_New(c[0], c[1], c[2], 1.0f));
-        in.radius = std::sqrt(r2 * s2);
         in.kind = uint8_t(kind);
         in.track = uint8_t(track);
     }
     std::fclose(f);
-    TT_LOG("animprops: zone %lu, %d props of %d kinds", static_cast<unsigned long>(zoneId), count_, numKinds_);
+    loading_ = true;
+    // Queue only after unloading the old zone, so the two sets never
+    // overlap in linear memory. Keep at least 18 slots for other clients.
+    if (stream && AssetLoader::available()) {
+        for (int i = 0; i < numKinds_ && i < 3; ++i) {
+            Kind& k = kinds_[i];
+            char file[128];
+            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.ttm", k.stem);
+            k.mesh = AssetLoader::requestModel(file);
+            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.tta", k.stem);
+            k.clip = AssetLoader::requestAnim(file);
+        }
+    } else {
+        finishLoading(true);
+    }
+}
+
+bool AnimProps::finishLoading(bool force) {
+    if (!loading_) return true;
+    if (!force) {
+        for (int i = 0; i < numKinds_; ++i) {
+            const Kind& k = kinds_[i];
+            if ((k.mesh && AssetLoader::poll(k.mesh) == LoadStatus::Pending) ||
+                (k.clip && AssetLoader::poll(k.clip) == LoadStatus::Pending)) return false;
+        }
+    }
+    int staged = 0;
+    for (int i = 0; i < numKinds_; ++i) {
+        Kind& k = kinds_[i];
+        char file[128];
+        bool loaded = k.mesh && AssetLoader::takeModel(k.mesh, k.model);
+        if (!loaded) {
+            if (k.mesh) AssetLoader::cancel(k.mesh);
+            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.ttm", k.stem);
+            loaded = k.model.load(file);
+        } else ++staged;
+        if (!k.clip || !AssetLoader::takeAnim(k.clip, k.anim)) {
+            if (k.clip) AssetLoader::cancel(k.clip);
+            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.tta", k.stem);
+            loaded = k.anim.load(file) && loaded;
+        } else ++staged;
+        k.mesh = k.clip = kNoTicket;
+        k.valid = loaded && k.anim.numVertices() == k.model.numVertices();
+        if (!k.valid) {
+            TT_LOG("animprops: cannot load %s", k.stem);
+            k.model.unload();
+            k.anim.unload();
+        }
+    }
+    int kept = 0;
+    for (int n = 0; n < count_; ++n) {
+        if (!kinds_[instances_[n].kind].valid) continue;
+        if (kept != n) instances_[kept] = instances_[n];
+        Instance& in = instances_[kept++];
+        const render::Anim& a = kinds_[in.kind].anim;
+        float column[3] = {};
+        for (int row = 0; row < 3; ++row) {
+            const auto& r = in.world.r[row];
+            column[0] += r.x * r.x;
+            column[1] += r.y * r.y;
+            column[2] += r.z * r.z;
+        }
+        float c[3], r2 = 0.0f, s2 = 1.0f;
+        for (int i = 0; i < 3; ++i) {
+            c[i] = a.posOffset()[i];
+            r2 += 32767.0f * a.posScale()[i] * 32767.0f * a.posScale()[i];
+            if (column[i] > s2) s2 = column[i];
+        }
+        in.centre = Mtx_MultiplyFVec4(&in.world, FVec4_New(c[0], c[1], c[2], 1.0f));
+        in.radius = std::sqrt(r2 * s2);
+    }
+    count_ = kept;
+    loading_ = false;
+    TT_LOG("animprops: zone %lu, %d props of %d kinds, %d files staged",
+           static_cast<unsigned long>(zone_), count_, numKinds_, staged);
+    return true;
 }
 
 void AnimProps::draw(render::Renderer& renderer, float eyeX, float eyeY, uint32_t nowMs) {
-    if (!count_) return;
+    if (loading_ || !count_) return;
     const float maxDist = render::activeQuality().drawDistance;
     // Nearest first, kMaxDrawn at most: a long Dreamland street holds 22 trash cans.
     int order[kMaxDrawn];

@@ -9,6 +9,8 @@
 
 #ifdef __3DS__
 #include <3ds.h>
+#else
+#include <mutex>
 #endif
 
 namespace tt::loadprof {
@@ -26,6 +28,25 @@ struct Counters {
     char zone[160] = {};
 };
 
+// The zone and model workers can finish reads simultaneously. Keep the
+// critical section limited to counters, including the 64-bit byte total.
+#ifdef __3DS__
+struct CounterLock {
+    LightLock lock;
+    CounterLock() { LightLock_Init(&lock); }
+};
+inline CounterLock counterLock;
+struct Guard {
+    Guard() { LightLock_Lock(&counterLock.lock); }
+    ~Guard() { LightLock_Unlock(&counterLock.lock); }
+};
+#else
+inline std::mutex counterLock;
+struct Guard {
+    std::lock_guard<std::mutex> lock{counterLock};
+};
+#endif
+
 inline Counters& counters() {
     static Counters c;
     return c;
@@ -42,32 +63,42 @@ inline uint64_t nowUs() {
 }
 
 inline void addRead(uint32_t bytes, uint32_t us) {
+    Guard guard;
     Counters& c = counters();
     c.readBytes += bytes;
     c.readUs += us;
     c.readCalls += 1;
 }
 
-inline void addParse(uint32_t us) { counters().parseUs += us; }
+inline void addParse(uint32_t us) { Guard guard; counters().parseUs += us; }
 
 inline void addTexUpload(uint32_t us) {
+    Guard guard;
     counters().texUs += us;
     counters().texCount += 1;
 }
 
-inline void addMeta(uint32_t us) { counters().metaUs += us; }
+inline void addMeta(uint32_t us) { Guard guard; counters().metaUs += us; }
 
 inline void noteZone(const char* path) {
     if (!path) return;
-    std::snprintf(counters().zone, sizeof(counters().zone), "%s", path);
+    Guard guard;
+    auto& zone = counters().zone;
+    std::strncpy(zone, path, sizeof(zone) - 1);
+    zone[sizeof(zone) - 1] = 0;
 }
 
-inline void notePlayable(uint32_t ms) { counters().playableMs = ms; }
-inline void noteStream(uint32_t ms) { counters().streamMs = ms; }
+inline void notePlayable(uint32_t ms) { Guard guard; counters().playableMs = ms; }
+inline void noteStream(uint32_t ms) { Guard guard; counters().streamMs = ms; }
+
+inline Counters snapshot() {
+    Guard guard;
+    return counters();
+}
 
 // Fills `out` (NUL-terminated) and returns it.
 inline const char* report(char* out, uint32_t cap) {
-    const Counters& c = counters();
+    const Counters c = snapshot();
     std::snprintf(out, cap,
                   "load profile\n"
                   "zone: %s\n"

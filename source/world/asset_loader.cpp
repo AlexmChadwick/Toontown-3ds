@@ -133,6 +133,8 @@ void AssetLoader::init() {
     if (!gThread) TT_LOG("assets: loader thread failed");
 }
 
+bool AssetLoader::available() { return gThread != nullptr; }
+
 void AssetLoader::shutdown() {
     if (!gInit) return;
     if (gThread) {

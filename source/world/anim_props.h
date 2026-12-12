@@ -14,6 +14,7 @@
 
 #include "render/anim.h"
 #include "render/model.h"
+#include "world/asset_loader.h"
 
 namespace tt::render {
 class Renderer;
@@ -24,7 +25,10 @@ namespace tt::world {
 class AnimProps {
 public:
     // On every zone load: reads <zone>.tap when the zone has one.
-    void setZone(uint32_t zoneId);
+    void setZone(uint32_t zoneId, bool stream = false);
+    // Poll under the loading card. An interrupted transition can force the
+    // synchronous path, so partially initialized props never enter a draw.
+    bool finishLoading(bool force = false);
     // Draws the nearest in-view props inside the profile draw distance, at most kMaxDrawn and
     // kTriangleBudget triangles (a Dreamland trash can is 1,368; the chunks no longer hold them).
     // The phase comes from nowMs, except while holdTime is set (fixed-camera autotest steps).
@@ -44,6 +48,8 @@ private:
         char stem[64] = {};
         render::Model model;
         render::Anim anim;
+        LoadTicket mesh = kNoTicket, clip = kNoTicket;
+        bool valid = false;
     };
     struct Instance {
         C3D_Mtx world;
@@ -57,6 +63,7 @@ private:
     Instance instances_[kMaxInstances];
     int count_ = 0;
     uint32_t zone_ = 0;
+    bool loading_ = false;
     bool hold_ = false;
     float holdSeconds_ = 0.0f;
 };

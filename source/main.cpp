@@ -608,7 +608,7 @@ int main() {
     // boss / cogdo / level exits load their return place directly (a sad Toon leaving the VP
     // reached Daisy Gardens with Sellbot's walk graphs: Daisy stood at 0,0,0).
     u32 systemsZone = place.zoneId();
-    auto syncZoneSystems = [&]() {
+    auto syncZoneSystems = [&](bool streamProps = false) {
         const u32 zone = place.zoneId();
         const u32 assets = tt::world::assetZone(zone, place.kind() == tt::world::PlaceKind::Street);
         systemsZone = zone;
@@ -617,7 +617,7 @@ int main() {
         fishing.setZone(zone, place.pointsPath());
         trolley.setZone(zone);
         waterfall.setZone(zone);
-        animProps.setZone(assets);
+        animProps.setZone(assets, streamProps && place.kind() == tt::world::PlaceKind::Street);
         gsBlimp.setZone(zone);
         gsBoards.setZone(zone);
         cashbotTrains.setZone(zone);
@@ -2769,6 +2769,11 @@ int main() {
         // covering most of the screen have a mesh; near upgrades of those chunks start
         // while the rest of the cone is still reading. This path does not call finishLoading.
         if (transition.readyToLoad()) {
+            auto readyToReveal = [&]() {
+                // A delayed optional prop must never hold the card indefinitely.
+                // Use the same synchronous fallback as an unavailable worker.
+                return place.streamReady() && animProps.finishLoading(osGetTime() - zoneStreamT0 >= 2000);
+            };
             auto finishZoneStream = [&]() {
                 const tt::world::Exit arrivalExit = place.exitAt(zoneAx, zoneAy, zoneAz);
                 lastExitZone = arrivalExit.kind != tt::world::Exit::None ? arrivalExit.targetZone : zoneFrom;
@@ -2812,7 +2817,7 @@ int main() {
                         TT_LOG("level: left for zone %u", unsigned(zoneDest));
                         level.shutdown();
                     }
-                    syncZoneSystems();
+                    syncZoneSystems(bundled);
                     place.arrival(zoneFrom, &zoneAx, &zoneAy, &zoneAz, &zoneAh);
                     player.setCollision(&place.collision());
                     player.reset(zoneAx, zoneAy, zoneAz, zoneAh);
@@ -2820,7 +2825,7 @@ int main() {
                     zoneStreamT0 = osGetTime();
                     place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
                     place.beginStreaming(zoneAx, zoneAy, zoneAz, onStreetCell, nullptr);
-                    if (place.streamReady()) {
+                    if (readyToReveal()) {
                         finishZoneStream();
                         continue;
                     }
@@ -2849,13 +2854,14 @@ int main() {
             } else if (place.streamReady() || zonePhase == ZonePhase::Streaming) {
                 place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
                 place.update(zoneAx, zoneAy, zoneAz, onStreetCell, nullptr);
-                if (place.streamReady()) {
+                if (readyToReveal()) {
                     finishZoneStream();
                     continue;
                 }
             }
         } else if (zonePhase != ZonePhase::Idle) {
             // The transition was abandoned (disconnect, relocation). Don't leave the load screen up.
+            animProps.finishLoading(true);
             ::tt::gpu::frameSync();
             zoneLoad.release();
             zonePhase = ZonePhase::Idle;
@@ -4491,6 +4497,7 @@ int main() {
     clerkKartPreview.shutdown();
     // ---- end clerks ----
     tt::audio::cancelPreparedSfx(); // release the optional SD open before the loader stops
+    animProps.shutdown();
     tt::world::AssetLoader::shutdown();
     suits.shutdown();
     // [interior life]
@@ -4499,7 +4506,6 @@ int main() {
     gsBoards.shutdown();
     cashbotTrains.shutdown();
     brSnow.shutdown();
-    animProps.shutdown();
     // [end interior life]
     battleFx.shutdown();
     TT_LOG("exit: world released");

@@ -29,8 +29,9 @@ class AssetLoader {
 public:
     static constexpr int kSlots = 24; // fixed queue: one cchar spawn needs 5
 
-    // Starts the thread (idempotent). Without a thread the work runs from pump().
+    // Starts the thread (idempotent). Optional callers can check availability first.
     static void init();
+    static bool available();
     // Cancels everything and joins the thread. Call before the linear heap is torn down.
     static void shutdown();
 
