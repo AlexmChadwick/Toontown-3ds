@@ -151,7 +151,9 @@ class Avatar:
         self.ram = {}  # field number -> bytes (broadcast ram fields set by the owner)
 
     def required(self, owner_view):
-        return required_blob(TOON, owner_view, {'setName': f'("{self.name}")',
+        # This fixture implements a district and TTC, but no TutorialManagerAI.
+        return required_blob(TOON, owner_view, {'setTutorialAck': '(1)',
+                                                'setName': f'("{self.name}")',
                                                 'setDNAString': f'({dna_hex(self.dna)})'})
 
 

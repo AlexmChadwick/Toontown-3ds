@@ -191,6 +191,9 @@ int runClient(const Options& o) {
     cfg.port = uint16_t(o.port);
     cfg.playToken = o.token;
     client.start(conn, cfg);
+    // The loopback playground has no TutorialManager. Choose the stock skip path
+    // for new avatars, matching the fixture's acknowledged returning avatars.
+    client.setTutorialChoice(Client::TutorialChoice::Skip);
 
     uint32_t start = plat::nowMs();
     uint32_t lastSend = 0;
