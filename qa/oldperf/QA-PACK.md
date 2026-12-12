@@ -1,4 +1,4 @@
-c844e53705b738b18da345c7be9fa0e55ba421c8
+ccb89c20d2515c04c629782ba9211b7bfbb6377f
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -7,15 +7,18 @@ accurate. With far cover, no traced frame of the TTC motion script had a
 visible chunk without a mesh (267 frames; 29 of 57 orbit frames before).
 Street and TTC arrivals reach play 234 to 535 ms sooner. Battle camera
 cuts no longer wait for the GPU inside zone streaming: active round
-hitches fell from 12 to 3 ([syncs](r2-sync.txt)). Two scripted
+hitches fell from 12 to 3, slowest 56.30 ms ([syncs](r2-sync.txt)).
+Battle movie frames still reach 197 draws and 16.3k triangles, over the
+150 / 15k envelope; console GPU time there is unmeasured. Two scripted
 rounds completed on loopback. Real stereo, sound, sustained frame rate and
 a stock-server fight remain unverified.
 
 - Branch: `perf/old-3ds`
-- Product: `c844e53705b738b18da345c7be9fa0e55ba421c8`
-- `toontown3ds.3dsx` SHA-256: `713a4fc22318b538ea06c222c671611a327baefd265659074eae911b81c1848f`
-- `toontown3ds.cia` SHA-256: `299a887da1ee1ea1b841755ea0ad48f9f7d722d3b2e6d7a87a941569b1e00c1b`
-- Previous product: `458cbd06bc80111710e86cd9d45206662ea63c46` (3DSX `8353722d`, CIA `ab74faca`)
+- Product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f`
+- `toontown3ds.3dsx` SHA-256: `4072e8c3c2865d6573edaf644b80f6840e3cc916da2cd2094d05fb3d5f0c0ab8`
+- `toontown3ds.cia` SHA-256: `94495ac343e63b762c71bb1fcc076b079d6a0537fcb37cbae7209d132555b2c7`
+- Previous product: `c844e53705b738b18da345c7be9fa0e55ba421c8` (3DSX `713a4fc2`, CIA `299a887d`)
+- Earlier product: `458cbd06bc80111710e86cd9d45206662ea63c46` (3DSX `8353722d`, CIA `ab74faca`)
 - Older product: `28385815b71ec5436176214baa214fb16be1a39a` (3DSX `4c190644`, CIA `01fc0350`)
 - Baseline: `21cabb52bd467bcd82822ddc494fa45b569c37b4`
 - Round 7 product: `eb83deee750d61e5b4b2ec9b7a0f167279b85a7a`

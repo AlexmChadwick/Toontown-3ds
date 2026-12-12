@@ -53,3 +53,23 @@ Card-drop frame (first hitch after each "load: zone ... playable") vs dec12-trav
   The rest of that frame is SD opens (music, ambient, load_profile.txt), about a frame each in Azahar.
 Syncs left in b travel are on loading-card frames only: Zone::unload (8 to 25 ms) and
 TrolleyRide::setZone (22 ms, two calls) during the TTC load.
+
+c = ccb89c20d2515c04c629782ba9211b7bfbb6377f (clock at timer init, street graph in suits.setZone), 3DSX SHA-256 4072e8c3c2865d6573edaf644b80f6840e3cc916da2cd2094d05fb3d5f0c0ab8
+c CIA SHA-256 94495ac343e63b762c71bb1fcc076b079d6a0537fcb37cbae7209d132555b2c7 (linker crtn.o warning only)
+Same fixture. b had two join-time hitches before the rounds: net 37.74 (the .tsp read on the first
+Cog generate) and hud 33.62 (timer_clock.ttm on the first battle panel). In c the clock loads during
+boot (boot to first step 5691 -> 5724 ms) and that hitch is gone; the fixture's planner names street
+2100 while the battle stands in zone 2000, so its graph still loads at join (busy 42.23 -> 34.54 ms).
+On a real street the graph now loads in the cover phase: r2-c-travel logs
+"suits: street 2200 graph" between "load: cover zone 2226" and "load: zone 2226" (playable 1408 -> 1442 ms).
+round_stats.py c (SHA line is the checkout HEAD before the commit, same source):
+  187a43255672d0e87e293e6c5f459b16674161a9 boot to step ms 5724
+  after exit: hitches=0 over100=0 first=None max=None
+  two rounds: n=46 fps=27.8/29.83/29.9 mean reciprocal ms=33.52 hitches=3 over100=0 max=56.3 KiB heap/free linear/free VRAM=5120/8863/4194
+Hitch lines in c:
+prof: [battle: sound] hitch total 66.84 busy 34.54 ms largest wait 32.30
+prof: [battle: sound] hitch total 56.29 busy 28.40 ms largest wait 27.89
+prof: [battle: sound] hitch total 50.18 busy 45.23 ms largest dact 39.82
+prof: [battle: drop] hitch total 56.30 busy 28.25 ms largest wait 28.04
+r2-c-travel: travel.py --titles exit 0, same eight arrivals. Top captures vs b: 6 of 10 identical,
+others differ in Toon pose phase or the loading tip text only (reviewed zone_load and pad side by side).

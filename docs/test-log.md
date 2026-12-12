@@ -2656,3 +2656,8 @@ and interior titles pass. Retain suite and `round_host.sh` exited 0.
 CIA `299a887d` profile: 268 MHz, no L2, Legacy 64 MB, DSP, VRAM RO.
 Hardware battle frame rate still owed.
 
+`r2-c-movies` / `r2-c-travel`, 3DSX `4072e8c3` (`ccb89c2`): timer clock at
+startup, street graph behind the card. Two rounds 29.83 fps mean, 3 hitches,
+slowest 56.30 ms, linear free minimum 8863 KiB. Travel passes; the 2200
+graph loads in the 2226 cover phase. CIA `94495ac3`, crtn.o warning only.
+

@@ -1,4 +1,4 @@
-c844e53705b738b18da345c7be9fa0e55ba421c8
+ccb89c20d2515c04c629782ba9211b7bfbb6377f
 
 # Old 3DS after changes, 2026-12-12
 
@@ -22,7 +22,11 @@ frame fence, and frees the loading card after the fence.
 | TTC motion fps windows / hole frames | same / 0 of 269 | same / 0 of 269 |
 | Card-drop frame 2226 / 2200 / 2000 / 2301, ms (vs `dec12-travel`) | 99.65 / 133.05 / 66.22 / 99.61 | 91.37 / 124.78 / 50.80 / 91.36 |
 
-The three hitches left are not syncs (net 37.74, hud 33.62, dact 39.82 ms
+`ccb89c2` loads the battle timer clock at startup and the street path
+graph behind the loading card: two rounds 29.83 fps mean, 3 hitches,
+slowest 56.30 ms; the 33.62 ms join frame from the clock is gone.
+
+In `c844e53` the three hitches left are not syncs (net 37.74, hud 33.62, dact 39.82 ms
 largest sections, plus one 27.88 ms wait). On hardware every avoided sync
 is a dropped frame on each battle camera cut; emulator timing is not cycle
 accurate and charges no GPU time.
