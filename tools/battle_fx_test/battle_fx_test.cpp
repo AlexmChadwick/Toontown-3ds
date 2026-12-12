@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
+#include <limits>
 
 #include "world/battle_fx.h"
 #include "world/battle_hands.h"
@@ -67,6 +68,29 @@ void testBattleHands() {
     hands.clear();
     assert(!first->loaded());
     printf("  Battle hand track cache tests passed.\n");
+}
+
+void testHandRates() {
+    // One JNT1 frame, two hands. Only the rate changes between loads.
+    unsigned char bytes[128 + 96] = {'J', 'N', 'T', '1', 1, 0, 2, 0, 1, 0, 0, 0,
+                                    0, 0, 0, 0, 128, 0, 0, 0, 96, 0, 0, 0, 32};
+    char path[] = "/tmp/tt_battle_fps_XXXXXX";
+    FILE* file = fdopen(mkstemp(path), "wb");
+    assert(file);
+    tt::world::JntTrack track;
+    using Limits = std::numeric_limits<float>;
+    for (float fps : {12.0f, 0.0f, -1.0f, Limits::infinity(), -Limits::infinity(),
+                      Limits::quiet_NaN(), Limits::max(), 12.0f}) {
+        std::memcpy(bytes + 12, &fps, sizeof(fps));
+        std::rewind(file);
+        assert(std::fwrite(bytes, 1, sizeof(bytes), file) == sizeof(bytes));
+        assert(std::fflush(file) == 0);
+        assert(track.load(path) == (fps == 12.0f));
+        assert(track.loaded() == (fps == 12.0f));
+    }
+    track.unload();
+    std::fclose(file);
+    std::remove(path);
 }
 
 // Optional baked JNT1 paths exercise the same loader used on the console.
@@ -258,6 +282,7 @@ void testGagAtlasSubtextures() {
 int main(int argc, char** argv) {
     printf("=== Battle Fx Host Test ===\n");
     testBattleHands();
+    testHandRates();
     for (int i = 1; i < argc; ++i) testBakedHands(argv[i]);
     if (argc > 1) printf("  Verified all frames of %d baked hand tracks.\n", argc - 1);
     testProjectileArc();

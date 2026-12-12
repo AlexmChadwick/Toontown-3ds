@@ -2856,6 +2856,14 @@ The loader requests a temporary 10 KiB stdio buffer until close.
 First opens can still block. No Old or New 3DS emulator or hardware
 results yet for FPS, heap, linear or VRAM.
 
+## 2026-12-12 JNT1 frame rate validation, host only
+
+Based on `8c62422`. `sh tools/battle_fx_test/run_test.sh` passed.
+One frame loaded at 12 FPS, then zero, negative, both infinities, NaN
+and maximum finite float rates failed and left the track unloaded.
+A final valid load succeeded. No Old or New 3DS emulator or hardware
+FPS, heap, linear or VRAM measurements.
+
 ## 2026-12-12 device pairing, host only
 
 Source based on `582c37b`. Ran `bash tools/device_pairing_test/run.sh`

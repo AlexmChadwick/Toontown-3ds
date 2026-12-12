@@ -184,8 +184,9 @@ bool JntTrack::load(const char* path) {
         uint32_t pad;
     } h;
 
+    // JNT1 baking and validation both fix the sample rate at 12 FPS.
     if (fread(&h, 1, sizeof(h), f) != sizeof(h) || memcmp(h.magic, "JNT1", 4) != 0 || h.version != 1 ||
-        !h.jointCount || h.jointCount > 4 || !h.frameCount || h.frameStride != h.jointCount * 48u ||
+        h.fps != 12.0f || !h.jointCount || h.jointCount > 4 || !h.frameCount || h.frameStride != h.jointCount * 48u ||
         h.frameCount > UINT32_MAX / h.frameStride) {
         fclose(f);
         return false;
