@@ -69,7 +69,29 @@ and
 ```bash
 make cia
 ```
-produces `toontown3ds.cia`.
+produces the small development `toontown3ds.cia` for use with external data.
+
+### Build a single installer
+
+After `make`, point `DATA` at the complete baked game data directory. It
+must contain the current TTC zone, all 37 zone and minimap sets, the 539
+interiors, character packs, sound, and the other game assets. A partial
+developer bake or a directory of changed files alone is insufficient.
+
+```bash
+python3 -B tools/release/test_stage_game.py
+DATA=/path/to/complete/data tools/release/build_one_scan_cia.sh
+```
+
+The script needs Python 3, makerom and bannertool on PATH. It stages a
+fresh RomFS and verifies the memory profile, hashes and every staged file
+before replacing `toontown3ds-one-scan.cia`. Allow space for the staging
+copy and the installer. Pass an output path as the first argument to
+choose another name. Set `STAGE` to an unused path to retain the staged
+tree for inspection. No server configuration or DSP firmware belongs
+in the game data.
+
+### Assemble a developer SD card
 
 To assemble the SD-card tree (the 3DSX, the SD data set and a placeholder `server.txt`)
 in `dist/sd/`, run `make` and then:
@@ -82,23 +104,29 @@ It mirrors `sdmc-out/3ds/toontown3ds/data/` with rsync, prints the size and leav
 
 ## Install on a 3DS
 
-Copy the contents of `dist/sd/` to the root of the SD card. Merge the `3ds` folder,
+**Single installer.** Install the full CIA directly. No game data copy or
+patch is needed. Old data files can stay in place. This build streams
+assets from its own RomFS, including the updated Toon HQ doors. It still
+reads your local server settings and uses the console's DSP firmware for
+sound. See steps 4 and 5 below.
+
+**Development builds.** Copy the contents of `dist/sd/` to the root of the SD card. Merge the `3ds` folder,
 do not replace it. The result looks like this:
 
 ```
 sdmc:/3ds/toontown3ds/toontown3ds.3dsx   Homebrew Launcher app
-sdmc:/3ds/toontown3ds/data/             baked SD data set, about 600 MB
+sdmc:/3ds/toontown3ds/data/             external game data for development
 sdmc:/3ds/toontown3ds/server.txt        server settings (see below)
 ```
 
 1. **3DSX (Homebrew Launcher).** Launch "Toontown 3DS" from the Homebrew Launcher. It
    finds `/3ds/toontown3ds/toontown3ds.3dsx` by the folder-per-app convention.
-2. **CIA (FBI).** Build `toontown3ds.cia` with `make cia` and copy it to the SD card,
+2. **Development CIA (FBI).** Build `toontown3ds.cia` with `make cia` and copy it to the SD card,
    in any folder on the card. In FBI, choose *SD*, select the file, then *Install*.
-   The CIA reads the same `sdmc:/3ds/toontown3ds/` data folder, so the data set still
+   This small CIA reads the same `sdmc:/3ds/toontown3ds/` data folder, so the data set still
    has to be on the card.
 3. **SD data set.** It holds every toon species and clothing pack, the streets, all
-   536 building interiors, the playgrounds with their music and the character and
+   539 building interiors, the playgrounds with their music and the character and
    boat assets. Without it you only get the default toon and the TTC playground from
    RomFS. See "Bake the SD data set" for how to produce it.
 4. **Sound.** Dump the DSP firmware once with the "DSP1" homebrew
@@ -114,10 +142,9 @@ sdmc:/3ds/toontown3ds/server.txt        server settings (see below)
    online=1            # 0 = offline, no network at all
    ```
 
-   The defaults are `host=127.0.0.1`, `port=7198`, `token=3ds-player`, `online=1`.
-   On the 3DS, `127.0.0.1` means the console itself, so set `host` to your PC's LAN
-   address. The PC and the 3DS must be on the same network, and the firewall must allow
-   TCP 7198 in.
+   Without a local override the client uses the built-in settings in
+   `source/core/config.h`. For LAN development, use the PC's LAN address
+   and allow TCP 7198 through its firewall.
 
 ## Bake the SD data set
 

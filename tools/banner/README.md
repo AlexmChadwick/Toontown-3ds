@@ -52,12 +52,12 @@ Environment:
 
 - `RESOURCES` - override asset root (default `ref/resources`)
 - `OUT_DIR` - install dir (default `tools/release/meta`; also copies to `meta/` for `make cia`)
-- `SKIP_BANNER_BUILD=1` - `tools/release/build_one_scan_cia.sh` skips regeneration
+- `SKIP_BANNER_BUILD=0` - `tools/release/build_one_scan_cia.sh` requests regeneration
 - `BANNERTOOL`, `PYCGFX_DIR`, `PYTHON` - tool overrides
 
 ## CIA wiring
 
-- `tools/release/build_one_scan_cia.sh` runs `tools/banner/build.sh` then copies `banner.bnr`.
+- `tools/release/build_one_scan_cia.sh` uses the checked-in `banner.bnr` by default.
 - `make cia` depends on `make banner` and uses `meta/banner.bnr`.
 - `meta/icon.png` is the opaque 48×48 SMDH icon. `meta/icon-24.png` is the same art at 24×24 (Lanczos). bannertool stores both sizes as RGB565 and builds the small icon from the 48×48 with a 2×2 box filter.
 - `makesmdh` sets `visible,allow3d,recordusage`. Never set `extendedbanner` (SMDH flag 0x20): it tells HOME Menu to load the banner from the title's ExtData exbanner, which this app never creates, so HOME shows no banner and no icon.

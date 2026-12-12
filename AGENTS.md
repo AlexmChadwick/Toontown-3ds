@@ -346,9 +346,12 @@ Key decisions:
      buffers. No allocation happens off the main thread.
    - The APT hook pauses the sim and net heartbeat logic correctly on HOME and sleep.
      Heartbeats keep flowing while suspended where possible; otherwise we reconnect.
-7. **Storage.** A small boot set goes in RomFS (UI, fonts, the default toon). Zones and
-   audio live on SD at `sdmc:/3ds/toontown3ds/data/` and are streamed, so the CIA and
-   3DSX stay small.
+7. **Storage.** Keep the small boot set in RomFS. Development builds can
+   stream from `sdmc:/3ds/toontown3ds/data/`. A standalone CIA with
+   `romfs:/full-game` streams game data only from `romfs:/data/`, including
+   worker opens and existence checks. Keep settings, saves and firmware
+   external. Verify standalone builds with an empty game data directory
+   and with older data still present.
 8. **Render rules.**
    - Every target is cleared every frame (`C3D_RenderTargetClear` / `C2D_TargetClear`).
    - Keep the standard CIA read-only VRAM mapping for CPU render-target dumps.

@@ -137,6 +137,7 @@ AccessControlInfo:
     - hid:USER
     - ir:rst
     - ptm:u
+    - ptm:sysm
     - soc:U
 
 SystemControlInfo:
