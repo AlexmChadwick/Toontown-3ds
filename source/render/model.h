@@ -165,7 +165,8 @@ public:
 
     void reset();
     // Heap only: no linearAlloc and no C3D. `pool` is the textures.ttp a v2 model reads.
-    bool read(FILE* f, u32 base, FILE* pool = nullptr);
+    // In a zone, only bytes inside this chunk belong to its contiguous read.
+    bool read(FILE* f, u32 base, u32 chunkBytes, FILE* pool = nullptr);
     bool pending() const { return stage_ != Stage::Empty && stage_ != Stage::Done; }
     // Uploads into `dst` until `budgetUs` microseconds have been spent or the model is
     // finished. One step may run past the budget; the next call stops first if it is used up.

@@ -305,7 +305,7 @@ void loaderMain(void* arg) {
         if (!job) { LightEvent_Wait(&z.wake); continue; }
         const Chunk d = modelInfo(z.chunks[job->chunk], job->lod);
         // Bytes only. GPU upload is sliced on the main thread so one chunk cannot stall a frame.
-        const bool ok = job->staging.read(z.file, d.offset);
+        const bool ok = job->staging.read(z.file, d.offset, d.size);
         LightLock_Lock(&z.lock);
         job->state = ok ? Zone::Impl::Uploading : Zone::Impl::Failed;
         LightLock_Unlock(&z.lock);

@@ -76,3 +76,20 @@ reproduces a specific performance fault, not the hardware flicker.
 HARDWARE-OWED: compare the installed bake to the test data, walk to both
 HQ doors, rotate past the wall diagrams and the tunnel at different
 distances, check for blank walls and record the zone and pose of any flash.
+
+## Round 6: pooled reads
+
+TZ3 stores texture pages after all geometry. The staged reader interpreted
+the distance to the last pooled page as contiguous inline data when it
+was within 6 MiB. TTC far chunk 9 requested 5767936 bytes for 333970
+payload bytes. Keep the contiguous read inside the chunk and read pooled
+pages in adjacent runs. `python3 -I -B tools/perf_test/zone_reads.py
+"$TT_DATA"/zones/{2000,2200,2300,2100,1000}.tz` checks the bytes against
+the baker. For one sweep of both TTC LODs the calculated requests fall
+from 75284714 to 13193258 bytes, excluding headers and tables. This
+is not the order or count of loads during play.
+
+`r6-pool` on Old Azahar repeated the motion script above. Initial
+foreground wait was 959 ms versus 3215 in `r5-cone`. The run shows
+ground, but the left trees in the orbit capture still lack scenery.
+Excess I/O delayed loading. It does not explain the whole defect.

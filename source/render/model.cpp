@@ -454,7 +454,7 @@ void ModelStaging::reset() {
 
 ModelStaging::~ModelStaging() { reset(); }
 
-bool ModelStaging::read(FILE* f, u32 base, FILE* pool) {
+bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool) {
     reset();
     Header h;
     if (!readAt(f, base, &h, sizeof(h)) || memcmp(h.magic, "TTM1", 4) ||
@@ -496,7 +496,8 @@ bool ModelStaging::read(FILE* f, u32 base, FILE* pool) {
         return false;
     }
     // One read of the vertex, index and inline-texture span. GPU upload stays in pump().
-    // A pooled model keeps its textures in another file, so those stay separate reads.
+    // TZ3 also pools textures, but in this same file after all the meshes.
+    // Spanning the gap to a pool page read up to 6 MiB for one small far mesh.
     u32 spanLo = base + h.vertexOffset;
     u32 spanHi = spanLo + vertBytes_;
     const u32 indexAt = base + h.indexOffset;
@@ -505,6 +506,7 @@ bool ModelStaging::read(FILE* f, u32 base, FILE* pool) {
     if (texFile == f) {
         for (u16 i = 0; i < numTextures_; i++) {
             const u32 at = tex_[i].dataOffset;
+            if (at < base || at - base >= chunkBytes) continue;
             if (at < spanLo) spanLo = at;
             if (at + tex_[i].dataSize > spanHi) spanHi = at + tex_[i].dataSize;
         }
@@ -530,11 +532,21 @@ bool ModelStaging::read(FILE* f, u32 base, FILE* pool) {
         if (const uint8_t* src = fromBlob(base + h.indexOffset, indexBytes_)) memcpy(indices_, src, indexBytes_);
         else ok = readAt(f, base + h.indexOffset, indices_, indexBytes_);
     }
-    for (u16 i = 0; ok && i < numTextures_; i++) {
-        if (const uint8_t* src = texFile == f ? fromBlob(tex_[i].dataOffset, tex_[i].dataSize) : nullptr)
-            memcpy(texBytes_ + texOff_[i], src, tex_[i].dataSize);
-        else
-            ok = readAt(texFile, tex_[i].dataOffset, texBytes_ + texOff_[i], tex_[i].dataSize);
+    for (u16 i = 0; ok && i < numTextures_;) {
+        const u32 at = tex_[i].dataOffset;
+        u32 size = tex_[i].dataSize;
+        auto* dst = texBytes_ + texOff_[i++];
+        if (const uint8_t* src = texFile == f ? fromBlob(at, size) : nullptr) {
+            memcpy(dst, src, size);
+            continue;
+        }
+        // Consecutive pages are already in staging order. A shared page
+        // elsewhere in the pool starts a fresh read, without extra scratch.
+        while (i < numTextures_ && tex_[i].dataOffset == at + size)
+            size += tex_[i++].dataSize;
+        const u64 t0 = loadprof::nowUs();
+        ok = readAt(texFile, at, dst, size);
+        loadprof::addRead(size, static_cast<u32>(loadprof::nowUs() - t0));
     }
     free(blob);
     if (!ok) {

@@ -2465,3 +2465,12 @@ in walk and run, feet apart at stop. The first run frame still looks
 neutral during the clip change. Not evidence of hardware cadence.
 `tools/anim_test/run.py` ASan/UBSan exit 0, including adjacent, wrapped
 and clamped vertices and attachments, peak simulated linear 4000128 bytes.
+
+2026-12-11, `f0ae941` plus bounded TZ3 reads, 3DSX 89a8fdde, Old
+Azahar Null sink `r6-pool`. The motion script in qa/oldperf/FLICKER.md
+finished, all three pairs reviewed. Foreground wait 959 ms. 12 windows
+including dumps: 25.9 to 29.9 fps, peak heap 3771 KiB, minimum free
+linear / VRAM 10294 / 4194 KiB. Run ground present. Orbit still shows
+a gap below trees on the left. `zone_reads.py` checked pooled texture
+order against reconstructed standalone data in 300 models across
+2000, 2200, 2300, 2100 and 1000. No real SD or hardware measurement.

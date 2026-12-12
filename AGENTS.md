@@ -644,8 +644,10 @@ server.
   so a sign split across chunks keeps its letters. Zone textures may be 512 px. On device, non-cone chunks
   are also evicted while `linearSpaceFree()` is under 12 MiB, so an Old 3DS street
   keeps that much of the 24 MiB linear heap free. The loader thread reads a chunk's
-  vertex, index and inline-texture span in one shot (`ModelStaging::read`); the
-  main thread uploads about 10 ms of that per `Zone::update` (`ModelStaging::pump`).
+  vertex, index and inline-texture span in one shot (`ModelStaging::read`).
+  Keep that span inside the chunk: TZ3 pool pages live in the same file
+  beyond unrelated chunks. Read adjacent pages straight into staging and
+  seek over gaps. The main thread uploads within the 8 ms pump budget.
   Street and playground arrival does not call `finishLoading`. `finishLoading`
   (boss / cogdo) waits for the full cone plan, not the card and not the warm ring.
   Textures are already tiled at bake time, and new bakes store absolute indices
