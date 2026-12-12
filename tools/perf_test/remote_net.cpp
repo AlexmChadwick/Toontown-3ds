@@ -94,7 +94,47 @@ int main() {
 
     DatagramReader incomplete(bytes, truncated);
     c.handleMessage(incomplete);
-    assert(!incomplete.ok() && !c.pollEvent(ev));
+    assert(!incomplete.ok() && toon->moving && !c.pollEvent(ev));
+
+    // A timestamp-only stop after clear has no new coordinates to snap to.
+    auto stop = [&](bool clear) {
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELDS);
+        w.u32(remoteId);
+        w.u16(clear ? 2 : 1);
+        if (clear) {
+            w.u16(smooth::k_clearSmoothing);
+            w.i8(0);
+        }
+        w.u16(smooth::k_setSmStop);
+        w.i16(c.networkTime(c.now_));
+        DatagramReader r(bytes, w.size());
+        c.handleMessage(r);
+        assert(r.ok() && !r.remaining() && !toon->moving);
+    };
+    stop(true);
+    assert(c.pollEvent(ev) && ev.type == EventType::ClearSmoothing && ev.doId == remoteId);
+    assert(!c.pollEvent(ev));
+
+    // The next partial pose retains the last coordinates and resumes movement.
+    c.now_ += 100;
+    DatagramWriter heading(bytes, sizeof(bytes));
+    heading.u16(msg::CLIENT_OBJECT_SET_FIELD);
+    heading.u32(remoteId);
+    heading.u16(smooth::k_setSmH);
+    heading.i16(400);
+    heading.i16(c.networkTime(c.now_));
+    DatagramReader turn(bytes, heading.size());
+    c.handleMessage(turn);
+    assert(turn.ok() && !turn.remaining() && toon->moving);
+    assert(toon->x == 1 && toon->y == -2 && toon->h == 40 && toon->sampleMs == c.now_);
+    assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
+    assert(!c.pollEvent(ev));
+
+    stop(false);
+    assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
+    stop(false);
+    assert(!c.pollEvent(ev));
 
     DatagramWriter stored(bytes, sizeof(bytes));
     stored.u16(msg::CLIENT_OBJECT_SET_FIELD);
