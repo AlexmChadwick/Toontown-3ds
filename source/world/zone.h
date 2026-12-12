@@ -54,7 +54,7 @@ public:
     // projected-area prefix. Near upgrades of visible far meshes do not block.
     bool cardPending() const;
 #ifdef __3DS__
-    // Main place only: after FrameBegin, free the previous frame's replaced meshes.
+    // After FrameBegin, free the main place's retired meshes from swaps and evictions.
     void frameFence();
 #endif
     // One line for logs: the cell, then each in-cone or drawn chunk as id:LOD/choice

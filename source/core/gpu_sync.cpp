@@ -13,9 +13,13 @@ void setVblankLive(bool live) { gVblankLive = live; }
 
 __attribute__((noinline)) void frameSync() {
     if (!vblankLive()) return;
+#if TT_PROFILE
     const uint64_t t0 = svcGetSystemTick();
+#endif
     C3D_FrameSync();
+#if TT_PROFILE
     prof::noteSync(svcGetSystemTick() - t0, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
+#endif
 }
 
 bool joinBounded(Thread t, const char* name, u64 timeoutNs) {
