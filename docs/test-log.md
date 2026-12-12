@@ -7,6 +7,20 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, exterior door landings on 3260780 plus the walk-out change
+
+The host C++17 `ttc_links` test passed under ASan and UBSan on refreshed
+and October SD data. An independent host sweep of 564 refreshed exterior
+door triggers and 563 October triggers found floor and no wall push over
+0.1 units or trigger overlap at the endpoint with the player's 2.8-unit
+capsule. Previously the camera ray reversed 52 refreshed exits onto missing
+floor and sent Dock HQ door 0 to a floor 14 units below. The refreshed
+headings now stay intact. Only Dock HQ door 0 and 1200 blocks 17 and 18
+needed a lateral adjustment. October Dock HQ data has duplicate decal
+anchors, so both doors share a safe fallback until the points are refreshed.
+No live AI, Azahar or console run. Old and New 3DS frame time, heap, linear
+memory and VRAM need hardware checks.
+
 ### 2026-12-12, kart shop door pairing on 1baa048 plus the routing change
 
 The host C++17 `tools/perf_test/ttc_links.cpp` regression failed on 1baa048

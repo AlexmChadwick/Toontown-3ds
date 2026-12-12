@@ -39,28 +39,6 @@ inline float easeIn(float t) {
     return t * t;
 }
 
-// Arriving walks out along local -Y. If that ray hits the building at once and +Y is open,
-// the baked heading faces into the mesh (the Toon HQ exit dropped the toon into the walls).
-void faceDoorOutside(const CollisionWorld& cw, float* h, float x, float y, float z) {
-    if (!cw.loaded() || !h) return;
-    const float rad = *h * kDegToRad;
-    const float fx = -sinf(rad), fy = cosf(rad); // local +Y in world XY
-    const Vec3 origin{x, y, z + 2.0f};
-    auto along = [&](float dx, float dy) {
-        float t = 1.0f;
-        constexpr float kReach = 6.0f;
-        const bool struck = cw.cameraRaycast(origin, Vec3{x + dx * kReach, y + dy * kReach, origin.z}, &t);
-        return struck ? t : 2.0f;
-    };
-    const float outWay = along(-fx, -fy); // the walk-out direction
-    const float inWay = along(fx, fy);
-    if (outWay < 0.45f && inWay > outWay + 0.25f) {
-        *h += 180.0f;
-        if (*h > 180.0f) *h -= 360.0f;
-        TT_LOG("transition: door heading flipped so the walk-out is outside the building");
-    }
-}
-
 inline float wrapDeg(float d) {
     while (d >= 360.0f) d -= 360.0f;
     while (d < 0.0f) d += 360.0f;
@@ -574,6 +552,7 @@ void Transition::notifyLoaded(u32 loadedZone, Place& place, Player& player, net:
             net->sendAnimState("run", 1.0f);
         }
     } else if (type_ == TransitionType::Door) {
+        doorWalkEndX_ = kDoorWalkX;
         // Coming out of a building: the exterior door of that block (interior zone = cell -
         // cell % 100 + 500 + block). Going in: the interior's own door_origin.
         const Place::Point* pt = nullptr;
@@ -600,7 +579,9 @@ void Transition::notifyLoaded(u32 loadedZone, Place& place, Player& player, net:
             doorOriginZ_ = pt->z;
             doorOriginH_ = pt->h;
             if (leavingInterior) {
-                faceDoorOutside(place.collision(), &doorOriginH_, doorOriginX_, doorOriginY_, doorOriginZ_);
+                const DoorWalk walk = exteriorDoorWalk(place.collision(), pt->x, pt->y, pt->z, pt->h, fromDoor_);
+                doorOriginH_ = walk.heading;
+                doorWalkEndX_ = walk.endX;
             }
         } else {
             doorOriginX_ = player.x();
@@ -854,10 +835,10 @@ void Transition::update(float dt, Player& player, Place& place, net::Client* net
             // Door swings closed from 100 to 0 degrees over 1.0s
             if (age_ < 1.0f) {
                 doorSwing_ = (1.0f - easeInOut(age_ / 1.0f)) * 100.0f;
-                // Toon walks forward out of door from (-1.5, 0) to (-1.5, -6)
+                // Keep the upstream start and ease to the checked landing.
                 const float u = easeInOut(age_ / 1.0f);
-                float lx = -1.5f;
-                float ly = -u * 6.0f;
+                float lx = kDoorWalkX + u * (doorWalkEndX_ - kDoorWalkX);
+                float ly = u * kDoorWalkY;
                 float lz = 0.025f;
                 float lh = 179.0f;
 
@@ -872,8 +853,8 @@ void Transition::update(float dt, Player& player, Place& place, net::Client* net
                              -1.5f, 5.0f, 4.0f, 180.0f, &cx, &cy, &cz, &ch);
                 player.overrideCamera(FVec3_New(cx, cy, cz), FVec3_New(wx, wy, wz + 2.0f));
             } else {
-                float lx = -1.5f;
-                float ly = -6.0f;
+                float lx = doorWalkEndX_;
+                float ly = kDoorWalkY;
                 float lz = 0.025f;
                 float lh = 179.0f;
                 float wx, wy, wz, wh;

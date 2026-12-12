@@ -16,6 +16,7 @@
 #include "render/renderer.h"
 #include "world/place.h"
 #include "world/player.h"
+#include "world/door_walk.h"
 #include "world/hq_doors.h"
 #include "world/toon_avatar.h"
 
@@ -122,6 +123,7 @@ private:
 
     // Door kinematics (upstream DistributedDoor.py)
     float doorOriginX_ = 0.0f, doorOriginY_ = 0.0f, doorOriginZ_ = 0.0f, doorOriginH_ = 0.0f;
+    float doorWalkEndX_ = kDoorWalkX;
     float doorStartX_ = 0.0f, doorStartY_ = 0.0f;
     float doorSwing_ = 0.0f; // degrees (0 .. 100)
     float doorTint_[4] = {1.0f, 1.0f, 1.0f, 1.0f};
