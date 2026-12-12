@@ -7,6 +7,98 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, visual update and legacy SD compatibility
+
+Built CIA and 3DSX at client 238c2b6. The optional TTC pipeline is
+c67922a. The CIA retained its legacy 268 MHz, 64 MB profile with DSP
+mapping. No source warnings. The startup object still lacks a GNU stack
+note. ELF text/data/BSS in bytes were 2447592/143476/1367000.
+
+Azahar Old mode, extracted CIA, identical six poses in TTC. The first
+four were ttc_near, ttc_mid, ttc_far and ttc_tree. The final two were
+the outside of Toon HQ and a close view of the doors. Each run recorded
+99 frame rate samples, averaging 29.76 fps with a low of 26.6 and six
+hitch entries. Memory columns show peak heap and minimum free linear
+and VRAM in KiB. UI time is the mean of the profiler's UI averages.
+
+| Client and SD | UI ms | Heap | Linear free | VRAM free |
+| --- | ---: | ---: | ---: | ---: |
+| ce8cc6c with old v2 | 1.10 | 3183 | 14198 | 4194 |
+| ce8cc6c with previous v3 TTC | 1.09 | 3833 | 11965 | 4194 |
+| 238c2b6 with visual update | 0.46 | 3874 | 11445 | 4194 |
+
+The first run used the regular profile with DSP. The two v3 runs used
+a temporary SD copy without DSP firmware, so both ran silent. An initial
+custom path attempt was stopped before the comparison because custom
+storage was off. All settings restored. Use the two v3 rows for timing.
+The Map destination faces now submit 11 quads in place of 328 strips.
+The buttons and single-line tags reserve 32 and 1 KiB of linear memory.
+The map key and sprite tests passed, as did the existing strip fallback.
+
+The exterior HQ lettering, shutters, brick edges and shop doors were
+distinct in the updated captures. On the six equally framed views,
+masked grayscale Laplacian variance (near_views.detail) was 1.91,
+1.34, 1.58, 1.77, 4.67 and 2.77 times the old v2 capture respectively.
+These are local contrast measurements. They do not measure visual quality.
+The HQ crop has less high-frequency contrast than the previous v3 bake
+but lower reconstruction error relative to its source.
+
+The four tunnel tiles grew from 10752 to 36864 total texels on existing
+pages. Source alignment retained the HQ margins. File size stayed
+10256128 bytes. Compared with the previous v3 zone, all far meshes,
+positions, indices, colors, collision, triggers and draw counts matched.
+Of adjacent tiles checked on the six pages, 39 texels differed in RGB
+at the last mip due to shared ETC blocks. Alpha and the first three
+mips of adjacent tiles matched. Four pipeline tests passed. Door probes,
+13 floor samples and 12 malformed cases passed. ASan/UBSan camera sweeps
+had zero missing resident chunks over 900 positions per profile and
+schedule, both alternating and next-frame reads. Draw/triangle peaks
+were 132/14984 Old and 136/14999 New, unchanged from the v3 control.
+
+Compared 86 pairs of old and current Toon parts. Legacy eye, pupil and
+open lash slots were recovered without changing the current parts.
+Older lashes hide on blink because the closed shape is absent. Legacy
+ground flags matched 26 near batches across five playgrounds. Host
+animation, transition, memory, battle effects and network suites passed.
+All 391 descriptor vectors passed. The local browser and host 3DS client
+exchanged movement, stops, dog DNA, SpeedChat, emotes and animation,
+then traveled, returned and reconnected. No live shard was involved.
+
+Additional Azahar runs with the new executables. Memory in KiB as above.
+
+| Mode and scenario | Mean fps | Low | Heap | Linear free | VRAM free |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Old CIA, online travel with captures | 27.78 | 6.6 | 5169 | 10512 | 4194 |
+| New 3DSX, stereo tree and tunnel | 29.67 | 25.3 | 3621 | 11849 | 4194 |
+| Old CIA, older SD, run and near view | 29.78 | 26.9 | 2456 | 14168 | 4194 |
+
+On the isolated SD image, Loopy Lane by touch and Punchline Place by
+pad both returned online to TTC. The 43 travel samples include four
+loads, 20 hitch records and screenshot I/O. The lowest window includes
+a 1258 ms covered place change. Arrival was playable after 2345 and
+2312 ms respectively. New mode requested speedup and L2, reported
+740 draw distance and full Cogs, and captured distinct frames for both
+eyes with the slider at 1.00. The 3DSX ran silent. The older SD run
+used the extracted CIA and logged DSP music and effects with Azahar
+muted. Each of those last two runs logged two hitches.
+
+Repeated the Old mode online route with screenshots off and identical
+updated SD data on each extracted CIA. Each produced 43 samples and
+completed both returns. One earlier attempt stopped at startup when the
+helper could not confirm an inactive emulator. The retry ran hidden.
+
+| Client | Mean fps | Low | Hitches | Heap | Linear free | VRAM free | Return by touch / pad, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ce8cc6c | 27.92 | 6.6 | 17 | 5060 | 10482 | 4194 | 2344 / 2311 |
+| 238c2b6 | 28.00 | 6.6 | 14 | 5027 | 10512 | 4194 | 2345 / 2312 |
+
+The transition cost is present with either executable on the updated
+data. The earlier v2 run took 1023 / 1064 ms on a different SD profile.
+
+Needs hardware check on Old and New for load times, SD throughput,
+moving ground and signs, eyelids, stereo comfort, sound, busy maps and
+frame pacing. No console or live service verification.
+
 ### 2026-12-12, online Playground return and legacy TTC exterior
 
 Built CIA and 3DSX from ce8cc6c. The previous build's fault address and

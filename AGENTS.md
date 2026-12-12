@@ -269,6 +269,14 @@ Key decisions:
      boardwalk) sets batch flags bit1, and the runtime samples it one mip finer
      (`kAnisoLodBias` -1, `Model::applyAnisoLodBias`). An extra 2x level 0 does not do this:
      mip choice is measured against level 0, so it only renumbers the same texels.
+   - The optional TTC bake uses `TT_ATLAS_TTC_DETAIL=1` with
+     `tools/pipeline/bake_street.py --zone 2000 --separate-boat --out DATA/zones`.
+     The 96px tunnel signs stay within their existing near pages and fall back
+     if a page fails to pack. The HQ door crops align with source pixels.
+     Keep the four mips, 8px gutters, far geometry and page budgets unchanged.
+     For pre-v3 near playground chunks only, the staging reader restores the
+     ground sampler flag on six known grass and paving textures. Exclude
+     street reuse, other materials and far LODs.
    - Format by use:
      - **ETC1** for opaque textures.
      - **ETC1A4** when there is alpha.
@@ -291,6 +299,9 @@ Key decisions:
    - **"Draw in front"** (eyes over face, pupils over eyes) uses a per-batch `layer`
      that adds a depth bias (`kLayerDepthBias` in `render/renderer.cpp`).
 5. **Toons.**
+   - Some early standalone SD head and eyelash files lack eye slot tags.
+     Restore only complete recognized sets at load time. Preserve vertex
+     order and authored slots. Legacy open-only lashes hide during a blink.
    - Runtime animation catalog: 67 stable clip IDs (52-66 are the battle gag clips of the Movie*.py tracks), shared model/clothing cache,
      bounded two-frame active/staging windows (12 three-part groups, 576 KiB).
      The complete Toon cache has a hard 4 MiB admission limit. Call `ToonCache::pump`
@@ -363,6 +374,13 @@ Key decisions:
      eye and the speaker's clip depth. Mono-only scenes disable stereo.
 
 ## 5. Dual-screen and control design
+
+The shared Map and Book key uses the same silhouettes as the map. Keep
+the marker footprint at eight pixels and preserve the touch and pad tables.
+Tab and destination faces share a 32 KiB linear atlas painted once during
+UI setup. Standard single-line name labels use a 1 KiB three-slice sprite
+inside the shared stereo layout. Both have geometry fallbacks if the
+texture allocation fails. Keep speech and multiline labels independent.
 
 **Top screen (400×240).** Shows only the 3D world, nametags over toons, and a minimal
 HUD (laff meter, a toast for incoming chat).
