@@ -12,6 +12,7 @@
 #include "audio/audio.h"
 #include "core/alloc_count.h"
 #include "core/autotest.h"
+#include "core/watchdog.h"
 #include "core/boot_screen.h"
 #include "core/crash.h"
 #include "core/config.h"
@@ -701,6 +702,7 @@ int main() {
 
     tt::prof::init();
     tt::alloc::init();
+    tt::watchdog::start();
     tt::alloc::Counts allocMark = tt::alloc::counts();
     tt::boot::stage("Here we go!", 1.0f);
     tt::boot::end();
@@ -712,6 +714,7 @@ int main() {
             continue;
         }
         tt::prof::frameBegin();
+        tt::watchdog::beat();
         tt::prof::logWindow(autotest.active() ? autotest.label() : "play");
         const u64 now = svcGetSystemTick();
         float dt = static_cast<float>(now - lastTick) / SYSCLOCK_ARM11;
@@ -4440,6 +4443,7 @@ int main() {
     // runs in reverse init order: network (last up) first, audio before citro2d/citro3d.
     TT_LOG("exit: begin (vblank %s)", tt::gpu::vblankLive() ? "live" : "off");
     tt::log::setFlushEveryLine(true);
+    tt::watchdog::stop();
     if (netStarted) net.stop();
     if (netConnReady) netConn.shutdown();
     TT_LOG("exit: network down");

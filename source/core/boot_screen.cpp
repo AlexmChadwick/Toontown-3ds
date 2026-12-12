@@ -9,6 +9,7 @@
 #include "core/log.h"
 #include "core/memory.h"
 #include "core/screenshot.h"
+#include "core/watchdog.h"
 #include "render/ui_font.h"
 
 namespace tt::boot {
@@ -160,6 +161,7 @@ void showFatal(const char* title, const char* detail) {
     while (aptMainLoop()) {
         hidScanInput();
         if (hidKeysDown() & KEY_START) break;
+        ::tt::watchdog::beat(); // a fatal screen is not a stall
         C2D_TextBufClear(gBuf);
         ::tt::gpu::frameBegin(C3D_FRAME_SYNCDRAW);
         linkScreens();

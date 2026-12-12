@@ -39,6 +39,9 @@ void frameSync();
 // C3D_FrameRate(30) the counter moved only on every second vblank, so any overrun cost four
 // (66.7 ms, 15 fps). Every C3D_FrameBegin in the game goes through here.
 bool frameBegin(u8 flags);
+
+// "frameSync", "frameBegin" or "no": which GPU wait the main thread is in (for the watchdog).
+const char* waitName();
 #else
 inline void frameSync() {
     if (vblankLive()) C3D_FrameSync();

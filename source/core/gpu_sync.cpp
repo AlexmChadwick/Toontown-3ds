@@ -13,6 +13,12 @@ namespace {
 volatile bool gVblankLive = true;
 bool gHaveBegin = false;
 u32 gLastBegin = 0; // C3D_FrameCounter(0) when the previous frame began
+volatile int gWait = 0; // 0 none, 1 frameSync, 2 frameBegin
+}
+
+const char* waitName() {
+    const int w = gWait;
+    return w == 1 ? "frameSync" : w == 2 ? "frameBegin" : "no";
 }
 
 bool vblankLive() { return gVblankLive; }
@@ -21,16 +27,20 @@ void setVblankLive(bool live) { gVblankLive = live; }
 __attribute__((noinline)) void frameSync() {
     if (!vblankLive()) return;
     const uint64_t t0 = svcGetSystemTick();
+    gWait = 1;
     C3Di_RenderQueueWaitDone();
     C3D_FrameSync();
+    gWait = 0;
     prof::noteSync(svcGetSystemTick() - t0, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
 }
 
 bool frameBegin(u8 flags) {
+    gWait = 2;
     if (gHaveBegin && vblankLive()) {
         while (C3D_FrameCounter(0) == gLastBegin && vblankLive()) gspWaitForAnyEvent();
     }
     const bool ok = C3D_FrameBegin(flags);
+    gWait = 0;
     gLastBegin = C3D_FrameCounter(0);
     gHaveBegin = true;
     return ok;

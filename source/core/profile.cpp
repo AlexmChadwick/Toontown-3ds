@@ -168,12 +168,19 @@ void noteSync(uint64_t ticks, uintptr_t caller) {
     }
 }
 
+namespace {
+volatile int gLastLapped = kInput;
+}
+
 void lap(Section sec) {
     State& s = gS;
     const uint64_t now = gClock();
     s.frameAcc[sec] += now - s.lastLap;
     s.lastLap = now;
+    gLastLapped = sec;
 }
+
+Section lastLapped() { return Section(gLastLapped); }
 
 float avgMs(Section s) {
     return s >= 0 && s < kCount ? gS.avg[s] : 0.0f;

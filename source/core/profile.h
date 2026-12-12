@@ -72,6 +72,8 @@ void init();
 void frameBegin();
 // Charges the time since the previous lap to `s`.
 void lap(Section s);
+// The section the main thread last finished (read by the watchdog thread).
+Section lastLapped();
 // Last completed one-second window (0 before the first one): mean over frames, and the
 // largest single frame, in milliseconds. totalAvgMs() is the mean wall time of a frame,
 // busyAvgMs() the mean excluding kWait (the CPU the main thread actually used).
@@ -97,6 +99,7 @@ inline const char* name(Section) { return ""; }
 inline void init() {}
 inline void frameBegin() {}
 inline void lap(Section) {}
+inline Section lastLapped() { return kInput; }
 inline float avgMs(Section) { return 0.0f; }
 inline float maxMs(Section) { return 0.0f; }
 inline float totalAvgMs() { return 0.0f; }
