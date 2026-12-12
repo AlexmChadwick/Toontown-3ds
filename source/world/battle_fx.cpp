@@ -365,7 +365,7 @@ void BattleFx::shutdown() {
     bottleModel_.unload();
     explosionModel_.unload();
 
-    for (int i = 0; i < kMaxJntSlots; ++i) jntSlots_[i].track.unload();
+    hands_.clear();
     for (int i = 0; i < kMaxSfxSlots; ++i) {
         if (sfxSlots_[i].id != audio::kInvalidSfx) {
             audio::freeSfx(sfxSlots_[i].id);
@@ -403,28 +403,6 @@ render::Model* BattleFx::getPropModel(int track, int level) {
         return &watergunModel_;
     }
     return &tartModel_;
-}
-
-JntTrack* BattleFx::getJnt(const char* path) {
-    int best = -1;
-    for (int i = 0; i < kMaxJntSlots; ++i) {
-        if (jntSlots_[i].track.loaded() && !strcmp(jntSlots_[i].path, path)) {
-            jntSlots_[i].lastUsed = nowMs_;
-            return &jntSlots_[i].track;
-        }
-        if (best == -1 || (!jntSlots_[i].track.loaded() && jntSlots_[best].track.loaded()) ||
-            jntSlots_[i].lastUsed < jntSlots_[best].lastUsed) {
-            best = i;
-        }
-    }
-    if (best < 0) return nullptr;
-    jntSlots_[best].track.unload();
-    strncpy(jntSlots_[best].path, path, sizeof(jntSlots_[best].path) - 1);
-    if (!jntSlots_[best].track.load(path)) {
-        return nullptr;
-    }
-    jntSlots_[best].lastUsed = nowMs_;
-    return &jntSlots_[best].track;
 }
 
 void BattleFx::prepareCue(const char* name) {
@@ -830,10 +808,7 @@ void BattleFx::draw(render::Renderer& renderer, const Battle* battle, const Toon
             const ToonAvatar* av = isToon && toonLookup_ ? toonLookup_(toonLookupUser_, pr.actorId) : nullptr;
             ToonAvatar::TorsoFrame torso;
             if (av && av->torsoFrame(&torso) && torso.torsoKey) {
-                char path[96];
-                snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/toon/%s_%s.jnt", torso.torsoKey,
-                         kToonAnimNames[torso.anim]);
-                const JntTrack* jnt = getJnt(path);
+                const JntTrack* jnt = hands_.get(torso.torsoKey, torso.anim, pr.startMs, nowMs_);
                 C3D_Mtx hand;
                 const int right = jnt ? jnt->joint("def_joint_right_hold") : -1;
                 if (jnt && right >= 0 && jnt->sample(right, torso.time, &hand)) {

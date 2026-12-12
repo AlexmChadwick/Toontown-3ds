@@ -18,6 +18,7 @@
 #include "world/toon_anim.h"
 #include "world/toon_avatar.h"
 #include "world/toon_cache.h"
+#include "world/battle_hands.h"
 #include "world/battle_movies.h"
 // [cog attacks]
 #include "world/cog_attacks.h"
@@ -256,15 +257,7 @@ private:
     static constexpr int kMaxKapows = 4;
     ActiveKapow kapows_[kMaxKapows] = {};
 
-    // JNT cache
-    struct JntSlot {
-        char path[80] = {};
-        JntTrack track;
-        uint32_t lastUsed = 0;
-    };
-    static constexpr int kMaxJntSlots = 6;
-    JntSlot jntSlots_[kMaxJntSlots] = {};
-    JntTrack* getJnt(const char* path);
+    BattleHands<JntTrack> hands_;
 
     // SFX pool (bounded cache per Rule 8)
     struct SfxSlot {

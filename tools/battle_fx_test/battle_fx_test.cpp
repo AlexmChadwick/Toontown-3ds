@@ -3,8 +3,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 
 #include "world/battle_fx.h"
+#include "world/battle_hands.h"
 
 namespace {
 
@@ -12,6 +14,59 @@ constexpr float kEps = 0.001f;
 
 bool approx(float a, float b, float eps = kEps) {
     return std::fabs(a - b) <= eps;
+}
+
+struct HandFixture {
+    static inline int reads = 0;
+    static inline bool missing = false;
+    bool ready = false;
+    bool loaded() const { return ready; }
+    void unload() { ready = false; }
+    bool load(const char* path) {
+        assert(!ready);
+        ++reads;
+        assert(std::strstr(path, "sdmc:/3ds/toontown3ds/data/toon/torso_") == path);
+        assert(std::strstr(path, "_500_sound.jnt"));
+        ready = !missing;
+        return ready;
+    }
+};
+
+void testBattleHands() {
+    using namespace tt::world;
+    BattleHands<HandFixture> hands;
+    const char* torso = "torso_ms_500";
+    for (auto anim : {kAnimNeutral, kAnimWalk, kAnimRun, kAnimCount})
+        assert(!hands.get(torso, anim, 100, 100));
+    assert(HandFixture::reads == 0);
+
+    // The next frame has the correct pose. Another attack and both eyes reuse it.
+    const auto* first = hands.get(torso, kAnimSound, 100, 133);
+    assert(first && hands.get(torso, kAnimSound, 100, 133) == first);
+    assert(hands.get(torso, kAnimSound, 4000, 4033) == first);
+    assert(HandFixture::reads == 1);
+
+    HandFixture::missing = true;
+    for (int frame = 0; frame < 75; ++frame)
+        for (int eye = 0; eye < 2; ++eye)
+            assert(!hands.get("torso_md_500", kAnimSound, 4000, 4033 + frame * 33));
+    assert(HandFixture::reads == 2);
+    HandFixture::missing = false;
+    assert(hands.get("torso_md_500", kAnimSound, 8000, 8033));
+    assert(HandFixture::reads == 3);
+
+    // Fill the four remaining slots, refresh the first, then replace the oldest.
+    const char* others[] = {"torso_ss_500", "torso_sd_500", "torso_ls_500", "torso_ld_500"};
+    for (auto key : others) assert(hands.get(key, kAnimSound, 9000, 9033));
+    assert(hands.get(torso, kAnimSound, 10000, 10033) == first);
+    assert(hands.get("torso_m_500", kAnimSound, 11000, 11033));
+    assert(hands.get(torso, kAnimSound, 12000, 12033) == first);
+    assert(HandFixture::reads == 8);
+    assert(hands.get("torso_md_500", kAnimSound, 13000, 13033));
+    assert(HandFixture::reads == 9);
+    hands.clear();
+    assert(!first->loaded());
+    printf("  Battle hand track cache tests passed.\n");
 }
 
 void testProjectileArc() {
@@ -182,6 +237,7 @@ void testGagAtlasSubtextures() {
 
 int main() {
     printf("=== Battle Fx Host Test ===\n");
+    testBattleHands();
     testProjectileArc();
     testMovieTimings();
     testSplatConfigs();

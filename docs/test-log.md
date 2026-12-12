@@ -2831,6 +2831,18 @@ and 37.470 for door 1. These rays test geometry order at the two
 entrances. Texture contents, animated doors, frame rates, memory and
 actual device output still need a separate check.
 
+## 2026-12-12 battle held prop cache, host only
+
+Based on `999f3fb`. `sh tools/battle_fx_test/run_test.sh` passed.
+A counting loader saw zero file attempts on neutral, walk and run,
+one on a matching Sound pose across both eyes and a second attack,
+and one for a missing file across 75 stereo frames. The next attack
+retried the missing file. Filling and replacing all six slots retained
+the most recently used track. Per slot, 24 bytes for the torso key,
+a clip ID and an attack timestamp replace the 80 byte file path.
+First reads of real clips are still synchronous. Old and New 3DS
+emulator and hardware FPS, heap, linear and VRAM remain unmeasured.
+
 ## 2026-12-12 device pairing, host only
 
 Source based on `582c37b`. Ran `bash tools/device_pairing_test/run.sh`
