@@ -1,6 +1,26 @@
-b468f739335e5056320fd9cfad8272e9882daa49
+28385815b71ec5436176214baa214fb16be1a39a
 
-# Old 3DS after changes, 2026-12-11
+# Old 3DS after changes, 2026-12-12
+
+## Dec 12: return to play and movement on one product
+
+Old Azahar at 100 percent with Null audio, stereo off and no gameplay
+screenshots. This is not cycle accurate. See the [pack](QA-PACK.md)
+for package hashes and the hardware checklist.
+
+* [TTC](dec12-ttc.txt): 5.925 s from boot log to first scripted step,
+  including 958 ms foreground wait. The motion and four-view results
+  reproduced the round 6 rows below, including four and three hitches
+  respectively. Sampled heap peaked at 3771 KiB. Linear and VRAM free
+  minima were 10598 and 4194 KiB. Loading a new place still pauses much
+  longer: [travel](dec12-travel.txt) recorded a 1737.98 ms frame.
+* [Four Cogs](dec12-exit.txt): scripted loopback, two rounds at 29.62
+  fps mean across 46 windows, 33.78 ms mean reciprocal, 13 hitches up
+  to 67.30 ms. Peak sampled heap 4990 KiB, minimum free linear and VRAM
+  9572 and 4194 KiB. The single hitch after leaving fell from 100.43 to
+  67.00 ms. The clip list only stores IDs and a reference. Clearing it
+  no longer waits an additional VBlank. The actual pose cache still
+  publishes and releases buffers after the regular GPU fence.
 
 ## Round 6: one product, Old Azahar
 

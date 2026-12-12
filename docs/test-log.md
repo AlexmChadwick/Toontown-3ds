@@ -2752,3 +2752,38 @@ Host `8c0869c`, `tools/pipeline/audio_validate.py`, silent decode.
 TTC and creation music, footsteps, click and both door sounds matched
 the expected block states. See `qa/oldperf/audio-assets.txt` for SNR
 against source and paths. No frame, memory or physical DSP measurement.
+
+### 2026-12-12 Old Azahar, battle exit
+
+`dec12-exit`, 3DSX `4c190644` includes the local gait change. Replayed
+`four_cogs.py --movies` against the private loopback fixture. No gameplay
+captures, Null audio. Both movie acknowledgements and reward received.
+46 active samples at 29.62 fps mean, 13 hitches, largest 67.30 ms.
+Peak sampled heap 4990 KiB, linear/VRAM free minima 9572/4194 KiB.
+The single post-exit hitch measured 67.00 ms versus 100.43 ms previously.
+A discarded headroom experiment also measured 100.43 ms. The retained
+change removes a VBlank wait on a non-owning clip list, not the pose
+publication fence. Host parser checks covered no hitches, exactly 100,
+100.01 ms and a missing return window. Hardware and server AI still owed.
+
+### 2026-12-12 Old Azahar, walk to run
+
+`dec12-stride`, same `4c190644` 3DSX. Reviewed 13 pairs and enlarged
+`switch.png` against `r6-stride`. The earlier first run shot shows both
+feet planted and arms at rest. This run has one foot up, alternating
+strides and neutral after stopping. Three capture-heavy windows at
+17.9 to 20.0 fps, 3328 KiB peak sampled heap, minimum free linear/VRAM
+11808/4194 KiB. Do not use these shots for gameplay timings. The updated
+`tools/anim_test/run.py` fixture failed against `72f343d` at the first
+run request. ASan/UBSan on the new code checked vertex and attachment
+keys through queuing, staging and publication, reverse switch and stop.
+Simulated linear peak 4000128 bytes. Real SD latency still unmeasured.
+
+### 2026-12-12 Old Azahar, 2838581 TTC repeat
+
+`dec12-ttc`, 100 percent, Null sink, 3DSX `4c190644`, no gameplay
+captures. Boot to first step 5925 ms. Motion 29.50 fps mean in ten
+windows, four TTC poses 29.84 in 49. Seven hitches, largest 67.64 ms.
+Sampled heap peak 3771 KiB, minimum free linear/VRAM 10598/4194 KiB.
+Completed with zero logged emulator panics. This excludes live travel,
+online crowds, DSP and device latency. See `qa/oldperf/AFTER.md`.

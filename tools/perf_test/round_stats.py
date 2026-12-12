@@ -32,8 +32,15 @@ def report(path):
                     or re.findall(r'battle: movie: \d+ effects, (\d+) steps', log) != ['5', '1']
                     or 'has no actor' in log):
                 raise ValueError(f'{path}: expected two complete scripted rounds')
-            # Autotest labels supply the clock only. Exclude the idle tail after Resume.
-            log = log.partition('battle: left ')[0]
+            # Keep the return camera cut separate from active combat. The first
+            # post-exit fps window can straddle Resume, so count only hitch events.
+            log, _, tail = log.partition('battle: left ')
+            tail = tail.partition('autotest: finished')[0]
+            if 'stats: [fight: rounds] fps ' not in tail:
+                raise ValueError(f'{path}: missing return-to-play samples')
+            resume = [float(ms) for ms in re.findall(r'prof: \[fight: rounds\] hitch total ([\d.]+)', tail)]
+            print(f'after exit: hitches={len(resume)} over100={sum(ms > 100 for ms in resume)} '
+                  f'first={resume[0] if resume else None} max={max(resume, default=None)}')
             groups = {'two rounds': r'battle: sound|battle: drop|fight: rounds'}
     for name, labels in groups.items():
         rows = re.findall(r'(?:stats|prof): \[(?:' + labels + r')\] (.*)', log)

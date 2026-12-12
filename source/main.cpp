@@ -2566,7 +2566,8 @@ int main() {
             }
         } else if (battleClips.count) {
             localToon.play(tt::world::kAnimNeutral, 1.0f);
-            ::tt::gpu::frameSync(); // the last frame may still be drawing with them
+            // ToonClipSet drops only a count and a non-owning look pointer.
+            // ToonCache recycles the actual poses after FrameBegin.
             battleClips.unload();
         }
         if(!battle.inBattle() && !clipTest) {

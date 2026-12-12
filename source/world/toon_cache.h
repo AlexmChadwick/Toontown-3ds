@@ -150,6 +150,7 @@ private:
         u32 retryFrame = 0;
         float time = 0, shownTime = 0;
         bool loop = true, shownLoop = true, valid = false;
+        bool holdingStride = false; // previous local gait, never shared as the new clip
         int clip = 0;
         u32 generation = 0, loadedGeneration = 0, usedFrame = 0;
         StreamState state = StreamState::Idle;
