@@ -1,0 +1,58 @@
+Round 3 (2026-12-12) bottom screen UI cost and stereo cost, Old 3DS Azahar, offline TTC
+Lane runs: r3-mono, r3-stereo (3DSX 4072e8c3, product ccb89c2 source), r3-ui (temporary split timer, not committed),
+r3-row (3DSX a332077d, e79382e), r3-row-travel, tabs-r3 (4072e8c3) vs tabs-r3-tabs (3DSX 2697e296, 12beef3).
+Emulator CPU time is an instruction-count estimate, not cycle accurate. Azahar charges no GPU time.
+
+Stereo (STEREO=1, slider 100) vs mono, same TTC motion steps:
+  mono: stats: [run forward] fps 29.9 cpu 5.47 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 14214
+  mono: f: [camera orbit (L)] frames 30 total 33.42 busy 4.93 ms avg: input 0.38 player 0.05 place 0.69 net 0.01 remote 0.00 actors 0.01
+  mono: f: [camera orbit (L)] avg: dplace 1.79 dshadow 0.03 dtoons 0.02 dact 0.08 balln 0.02 hud 0.00
+  mono: f: [camera orbit (L)] max: dplace 1.8 dshadow 0.0 dtoons 0.2 dact 0.1 balln 0.1 hud 0.0
+  stereo: stats: [run forward] fps 29.9 cpu 7.77 gpu 0.66 cmdbuf 18% skipped 0 draws 266 tris 28774
+  stereo: f: [camera orbit (L)] frames 30 total 33.43 busy 7.49 ms avg: input 0.35 player 0.19 place 0.71 net 0.01 remote 0.00 actors 0.01
+  stereo: f: [camera orbit (L)] avg: dplace 3.59 dshadow 0.06 dtoons 0.48 dact 0.14 balln 0.12 hud 0.00
+  stereo: f: [camera orbit (L)] max: dplace 3.6 dshadow 0.1 dtoons 0.5 dact 0.1 balln 0.1 hud 0.0
+
+Split timer inside Ui::draw (r3-ui, per frame): 
+  uitime: mapframe 0.235 ms/frame
+  uitime: pre 0.007 sky 0.002 map 1.119 mid 0.001 tabs 0.346 arrows 0.001 ms/frame
+  (map = map frame + hood row; hood row = map - mapframe = 0.88 ms)
+
+Profiler 'ui' lap, camera orbit (L):
+  tabs-r3: f: [camera orbit (L)] frames 30 total 37.05 busy 8.73 ms avg: input 0.38 player 0.02 place 0.74 net 0.01 remote 0.00 actors 0.01
+  tabs-r3: f: [camera orbit (L)] avg: ui 1.48 audio 0.00 wait 28.33 fend 0.31 feupd 0.00 fedraw 0.00
+  r3-row: f: [camera orbit (L)] frames 30 total 33.42 busy 4.07 ms avg: input 0.38 player 0.05 place 0.69 net 0.01 remote 0.00 actors 0.01
+  r3-row: f: [camera orbit (L)] avg: ui 0.63 audio 0.00 wait 29.35 fend 0.31 feupd 0.00 fedraw 0.00
+  tabs-r3-tabs: f: [camera orbit (L)] frames 30 total 36.50 busy 6.92 ms avg: input 0.38 player 0.02 place 0.67 net 0.01 remote 0.00 actors 0.01
+  tabs-r3-tabs: f: [camera orbit (L)] avg: ui 0.29 audio 0.00 wait 29.58 fend 0.31 feupd 0.00 fedraw 0.00
+
+Mean over all stats windows (r3-mono vs r3-row, same steps):
+  r3-mono windows 12 mean fps 29.64 mean cpu 4.93 ms
+  r3-row windows 12 mean fps 29.64 mean cpu 4.14 ms
+
+Bottom screen pixel check vs previous build (channels differing by more than 8):
+  r3-row/shot_boot_bottom.png: 0
+  r3-row/shot_orbit_bottom.png: 70
+  r3-row/shot_run_bottom.png: 70
+  r3-row-travel/shot_boot_bottom.png: 0
+  r3-row-travel/shot_travel_inside0_bottom.png: 69
+  r3-row-travel/shot_travel_inside1_bottom.png: 69
+  r3-row-travel/shot_travel_loopy_bottom.png: 69
+  r3-row-travel/shot_travel_outside0_bottom.png: 69
+  r3-row-travel/shot_travel_outside1_bottom.png: 69
+  r3-row-travel/shot_travel_pad_bottom.png: 70
+  r3-row-travel/shot_travel_punchline_bottom.png: 66
+  r3-row-travel/shot_travel_touch_bottom.png: 70
+  r3-row-travel/shot_zone_load_bottom.png: 1868
+  tabs-r3-tabs/shot_booktab_bottom.png: 42
+  tabs-r3-tabs/shot_boot_bottom.png: 0
+  tabs-r3-tabs/shot_debug_bottom.png: 4061
+  tabs-r3-tabs/shot_gags_bottom.png: 42
+  tabs-r3-tabs/shot_map_bottom.png: 118
+  tabs-r3-tabs/shot_orbit_bottom.png: 118
+  tabs-r3-tabs/shot_pad_map_bottom.png: 116
+  tabs-r3-tabs/shot_run_bottom.png: 118
+  tabs-r3-tabs/shot_toon_bottom.png: 42
+  zone_load differs only in its random TOON TIP text (reviewed); the others are outline edge pixels of the pills and tab buttons only (reviewed zoomed); debug tab differs in its live numbers.
+  Travel: travel.py --titles passed (eight arrivals, doors, both Playground actions, interior titles).
+VRAM free 4194 to 3938 KB (two 128 KB cache textures). 0 emulator panics in every run.

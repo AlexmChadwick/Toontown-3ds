@@ -12,12 +12,18 @@ Battle movie frames still reach 197 draws and 16.3k triangles, over the
 150 / 15k envelope; console GPU time there is unmeasured. Two scripted
 rounds completed on loopback. Real stereo, sound, sustained frame rate and
 a stock-server fight remain unverified.
+With the 3D slider up (as in Alex's video) Old Azahar submits 254 to 266
+draws and 28k triangles per TTC frame and frame CPU rises from 4.9 to 7.5
+ms. The bottom screen redrew about 700 citro2d strips every frame; its
+static bands are now cached in VRAM, cutting bottom UI CPU from 1.48 to
+0.29 ms per frame ([UI and stereo](r3-ui.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f`
-- `toontown3ds.3dsx` SHA-256: `4072e8c3c2865d6573edaf644b80f6840e3cc916da2cd2094d05fb3d5f0c0ab8`
-- `toontown3ds.cia` SHA-256: `94495ac343e63b762c71bb1fcc076b079d6a0537fcb37cbae7209d132555b2c7`
-- Previous product: `c844e53705b738b18da345c7be9fa0e55ba421c8` (3DSX `713a4fc2`, CIA `299a887d`)
+- Product: `12beef31c0338b6affe6d3f217131ec1b4ab980b`
+- `toontown3ds.3dsx` SHA-256: `2697e296883f401297fbd228025cebbf7a4d38e1cf60ad85ed1014ee18cb2c4b`
+- `toontown3ds.cia` SHA-256: `33fa29bb6c7f28d977fd2be95ff30c1ef22c1956b41bd06ac80fa89a78bb64a9`
+- Previous product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f` (3DSX `4072e8c3`, CIA `94495ac3`)
+- Earlier product: `c844e53705b738b18da345c7be9fa0e55ba421c8` (3DSX `713a4fc2`, CIA `299a887d`)
 - Earlier product: `458cbd06bc80111710e86cd9d45206662ea63c46` (3DSX `8353722d`, CIA `ab74faca`)
 - Older product: `28385815b71ec5436176214baa214fb16be1a39a` (3DSX `4c190644`, CIA `01fc0350`)
 - Baseline: `21cabb52bd467bcd82822ddc494fa45b569c37b4`
@@ -254,3 +260,9 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    For audio use the console's own DSP firmware. Keep `audio: DSP memory
    mapped`, `audio: ndspInit OK`, `audio: DSP music playing` and
    `audio: DSP SFX playing` logs. Check actual sound and sleep resume.
+9. Repeat step 3 with the 3D slider at maximum, then at zero, same route.
+   Record Debug `fps`, `cpu` and `gpu` for both. On the console `gpu` is
+   the real drawing time (Azahar reports a fixed 0.5 ms). Stereo doubles
+   the world pass: if `gpu` is the larger figure the cost is triangles and
+   draws, if `cpu` it is submission. Also note fps with the Map tab open
+   against the Toon tab; both bottom bands are now cached images.

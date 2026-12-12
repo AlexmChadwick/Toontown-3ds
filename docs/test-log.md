@@ -2661,3 +2661,13 @@ startup, street graph behind the card. Two rounds 29.83 fps mean, 3 hitches,
 slowest 56.30 ms, linear free minimum 8863 KiB. Travel passes; the 2200
 graph loads in the 2226 cover phase. CIA `94495ac3`, crtn.o warning only.
 
+
+`r3-mono` / `r3-stereo` / `r3-row` / `tabs-r3-tabs`, Old 3DS Azahar,
+2026-12-12. TTC motion, 3DSX `4072e8c3` (`ccb89c2`): mono 29.64 fps,
+4.93 ms CPU, 127 draws / 14.1k tris; stereo slider 100: 29.47 fps,
+7.05 ms CPU, 266 draws / 28.8k tris. Bottom band cache: `e79382e` (row)
+3DSX `a332077d` 4.14 ms CPU, `12beef3` 3DSX `2697e296` bottom UI 0.29 ms
+(was 1.48). Heap about 2.4 MB, linear free about 10.2 MB, VRAM free
+3938 KB (was 4194). Every tab, debug on/off, pad focus and travel shot
+reviewed; travel passes. CIA `33fa29bb`: 268 MHz, no L2, Legacy 64 MB,
+DSP, VRAM RO. Hardware fps still owed.

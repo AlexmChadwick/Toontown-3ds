@@ -285,3 +285,20 @@ Check `python3 -I tools/perf_test/cia_profile.py toontown3ds.cia --capture OUT`.
 The CIA confirmed DSP memory mapped. Neither package reached working
 DSP on this setup. The CIA reported ndspInit failure 0xD880A7FA.
 The complete host performance suite returned 0 on `eb83dee`.
+
+## Round 3: bottom screen and stereo cost (2026-12-12)
+
+Product `12beef3` (3DSX `2697e296`, CIA `33fa29bb`). The Map tab's
+teleport row and the tab bar with the laff pocket were redrawn every
+frame as about 700 citro2d strips and fans. They now render into two
+VRAM textures when their inputs change. Old Azahar TTC orbit: bottom UI
+1.48 to 0.29 ms per frame. Same motion steps after the row alone: mean
+frame CPU 4.93 to 4.14 ms. Fps windows stay 29.64 because Azahar is
+vblank bound. Bottom shots differ only in a few outline edge pixels.
+Travel passes all eight arrivals. VRAM free 4194 to 3938 KB.
+
+Stereo at slider 100 (Alex's video had 3D on): 254 to 266 draws and 28k
+triangles per frame against 127 to 130 and 14k mono. Frame CPU 7.5 ms
+against 4.9. Azahar charges no GPU time, so the console cost of the
+doubled world pass is unknown. See [r3-ui.txt](r3-ui.txt) and
+HARDWARE-OWED item 9.
