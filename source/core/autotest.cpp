@@ -449,6 +449,15 @@ const Step kScript[] = {
     {0.5f, 0, 0, 0, KEY_DDOWN, -1, -1, 0, "travel: focus map"},
     {0.5f, 0, 0, 0, KEY_DDOWN, -1, -1, 0, "travel: focus Playground"},
     {9.0f, 0, 0, 0, KEY_A, -1, -1, 0, "travel: Playground pad", "travel_pad"},
+    // Opt in with "only travel: map,travel: approach linktunnel_tt_2226,travel: Loopy Lane,streetturn:".
+    // Street motion after the tunnel; main.cpp traces in-cone chunks with no mesh each frame.
+    // A 3 s run from the tunnel reaches a door, so the Toon stays near the tunnel mouth.
+    {1.0f, 0, 150, 0, 0, -1, -1, 0, "streetturn: run forward"},
+    {2.0f, 0, 0, KEY_L, 0, -1, -1, 0, "streetturn: orbit (L)", "streetturn_orbit"},
+    {2.0f, 0, 0, KEY_L, 0, -1, -1, 0, "streetturn: orbit more"},
+    {2.0f, 0, 0, KEY_R, 0, -1, -1, 0, "streetturn: orbit back (R)"},
+    {2.0f, 0, 0, KEY_R, 0, -1, -1, 0, "streetturn: orbit back more", "streetturn_back"},
+    {1.0f, 0, -150, 0, 0, -1, -1, 0, "streetturn: reverse"},
     {1.0f, 0, 0, 0, 0, -1, -1, 0, "done"},
 };
 constexpr int kWorldSteps = sizeof(kScript) / sizeof(kScript[0]);
@@ -577,6 +586,7 @@ bool Runner::skipped(const char* label) const {
     if (!strncmp(label, "pose: ", 6) && atoi(label + 6) > numPoses_) return true;
     return only_[0] ? !selected(label) : !strncmp(label, "returning:", 10) || !strncmp(label, "speedway: race ", 15) ||
                                      !strncmp(label, "travel: ", 8) || !strncmp(label, "stride: ", 8) ||
+                                     !strncmp(label, "streetturn: ", 12) ||
                                      !strncmp(label, "treasure: ", 10) ||
                                      !strncmp(label, "go zone ", 8) || // urban race / treasure / hood checks: opt-in
                                      !strncmp(label, "fish: catch ", 12) || !strcmp(label, "club: golf solve") ||
