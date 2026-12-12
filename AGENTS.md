@@ -124,7 +124,9 @@ debug builds):
 | Reserve | 2 MB |
 
 **Measure, don't guess.** The bottom-screen debug overlay always shows heap, linear and
-VRAM usage plus frame time. Every Azahar or hardware test logs those numbers in
+VRAM usage plus frame time. Sample free lists on Debug text refresh and use the
+actual boot allocations for the displayed limits. Keep boot and autotest samples
+independent. Every Azahar or hardware test logs those numbers in
 `docs/test-log.md`.
 
 ### Frame budget

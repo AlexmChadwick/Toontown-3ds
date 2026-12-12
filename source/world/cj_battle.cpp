@@ -10,7 +10,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <malloc.h>
 
 #include "audio/audio.h"
 #include "core/log.h"
@@ -788,9 +787,6 @@ void CjBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t nowM
     context.infoLines[2] = assets_.failed() ? "Copy data/boss/cj_*; B: return" : (phaseIs(state, "Epilogue") || phaseIs(state, "Frolic")) ?
         "A: return; server owns rewards / defeat" : phaseIs(state, "BattleTwo") ?
         "A: cannon  Pad: aim  B: fire  X: leave" : "A: jump  B: evidence  D-pad: aim  Witness: refill";
-    context.heapUsedKB = mallinfo().uordblks / 1024;
-    context.linearFreeKB = linearSpaceFree() / 1024;
-    context.vramFreeKB = vramSpaceFree() / 1024;
     if (frame.suits.loadingAssets()) context.infoLines[2]="Streaming Cog models and clips...";
     frame.ui.draw(frame.bottom, frame.uiState, context);
     C2D_DrawRectSolid(12, 196, .8f, std::clamp(damage / 2700, 0.0f, 1.0f) * 296, 5, C2D_Color32(220, 80, 40, 255));

@@ -9,7 +9,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <malloc.h>
 
 #include "audio/audio.h"
 #include "core/log.h"
@@ -1085,9 +1084,6 @@ void BossBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t no
             context.infoLines[2] = rewardConfirmed_ ? "Reward requested. A: return to Cashbot HQ" : "A: confirm and apply Resistance reward";
         }
     }
-    context.heapUsedKB = mallinfo().uordblks / 1024;
-    context.linearFreeKB = linearSpaceFree() / 1024;
-    context.vramFreeKB = vramSpaceFree() / 1024;
     if (frame.suits.loadingAssets()) context.infoLines[2]="Streaming Cog models and clips...";
     frame.ui.draw(frame.bottom, frame.uiState, context);
     C2D_DrawRectSolid(12, 196, .8f, std::clamp(damage / (cashbot_ ? 500 : 100), 0.0f, 1.0f) * 296, 5,

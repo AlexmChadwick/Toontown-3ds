@@ -4199,7 +4199,6 @@ int main() {
             transition.drawFade(renderer, stereoActive);
             tt::prof::lap(tt::prof::kHud);
         }
-        const struct mallinfo mi = mallinfo();
         // ---- racing2 ----
         static tt::ui::RacingView racingView;
         if (racing.active())
@@ -4285,11 +4284,6 @@ int main() {
         ctx.triangles = lastStats.triangles;
         ctx.modelsDrawn = lastStats.modelsDrawn;
         ctx.modelsCulled = lastStats.modelsCulled;
-        ctx.heapUsedKB = mi.uordblks / 1024;
-        ctx.heapBudgetKB = tt::mem::kHeapBudget / 1024;
-        ctx.linearFreeKB = linearSpaceFree() / 1024;
-        ctx.linearBudgetKB = tt::mem::kLinearBudget / 1024;
-        ctx.vramFreeKB = vramSpaceFree() / 1024;
         ctx.isNew3ds = isNew3ds;
         ctx.zoneId = place.zoneId();
         ctx.currentZone = place.zoneId();

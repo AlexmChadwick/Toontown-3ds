@@ -11,7 +11,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <malloc.h>
 namespace tt::world {
 namespace {
 constexpr float kDegrees = 0.01745329252f;
@@ -763,9 +762,6 @@ void CogdoRuntime::draw(BossFrame &frame, const net::CogdoState &interior, const
                            : !std::strcmp(interior.state, "Reward") ? "A: return to the street"
                            : assets_.scene() == CogdoScene::Crane   ? "Pad: crane arm  B: magnet / release"
                                                                     : "Pad: move  A: jump  B: throw balloon";
-    context.heapUsedKB = mallinfo().uordblks / 1024;
-    context.linearFreeKB = linearSpaceFree() / 1024;
-    context.vramFreeKB = vramSpaceFree() / 1024;
     if (frame.suits.loadingAssets()) context.infoLines[2]="Streaming Cog models and clips...";
     frame.ui.draw(frame.bottom, frame.uiState, context);
 }
