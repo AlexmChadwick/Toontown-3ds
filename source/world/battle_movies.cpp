@@ -302,6 +302,14 @@ void BattleMovies::spawnDrop(uint32_t suitId, int level, uint32_t startMs, uint3
     TT_LOG("battle_movies: spawn drop lvl %d on suit %u", level, unsigned(suitId));
 }
 
+const char* BattleMovies::soundCue(int level) {
+    static const char* const kSoundSfx[] = {
+        "sound_bikehorn", "sound_whistle", "sound_bugle",
+        "sound_aoogah", "sound_elephant", "sound_foghorn", "sound_opera"
+    };
+    return kSoundSfx[level < 0 ? 0 : level > 6 ? 6 : level];
+}
+
 void BattleMovies::onAttack(uint32_t attackerId, uint32_t targetId, int track, int level,
                             uint32_t startMs, uint32_t durMs, uint32_t hitMs,
                             BattleFx& fx, const Battle& battle) {
@@ -342,12 +350,7 @@ void BattleMovies::onAttack(uint32_t attackerId, uint32_t targetId, int track, i
         break;
     }
     case 3: { // Sound
-        static const char* const kSoundSfx[] = {
-            "sound_bikehorn", "sound_whistle", "sound_bugle",
-            "sound_aoogah", "sound_elephant", "sound_foghorn", "sound_opera"
-        };
-        const int idx = clamp(level, 0, 6);
-        fx.playCue(kSoundSfx[idx], 1.0f);
+        fx.playCue(soundCue(level), 1.0f);
         break;
     }
     case 6: { // Drop

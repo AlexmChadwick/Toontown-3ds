@@ -316,6 +316,11 @@ Key decisions:
      for timings. Its optional `--movies` replays two scripted rounds with
      four Cog replies and four defeats. Neither mode runs stock AI. `movieDone` is
      resent until PlayMovie ends. Squirt plays its spray when the water leaves.
+     An opening Sound gag, delayed Cog attacks and defeat cues can request
+     one effect ahead. After frame submission audio::update does one open,
+     metadata read or 16 KiB payload read on the main thread. No new voice
+     or cache slot is reserved. Keep actual playback on its original event,
+     with synchronous fallback and cancellation on battle reset.
    - The HQ desk title is the string `Toon Platoon` in MickeyFont
      (`romfs/baked/fonts/mickey.bcfnt`). That sign font has no lowercase, and
      TextNode draws a-z with the A-Z glyphs, so the title reads as capitals.

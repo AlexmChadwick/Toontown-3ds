@@ -2703,3 +2703,32 @@ fixtures passed, as did the music prefill test. devkitARM compiled audio.cpp
 with warnings as errors. The object gained 100 bytes of text, data and BSS
 stayed identical, and loadSfx stack usage fell from 208 to 200 bytes.
 Updated Azahar and Old 3DS hardware fps, heap, linear and VRAM are pending.
+
+### 2026-12-12 | Staged battle movie cues, based on dea0ff6
+
+In the prior Old profile emulator replay, the PoundKey and RubberStamp hitches
+occurred at their 1300 ms cue offsets. The 100.27 ms frame followed the Cog
+defeat spin cue, and the 66.84 ms frame followed the second defeat cue. Timing
+alignment suggested testing the first-use SFX reads separately from rendering.
+
+Host replay of the reader with ASan and UBSan, from the checkout root with
+AUDIO set to the absolute installed audio directory.
+
+```sh
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Isource -fsanitize=address,undefined tools/perf_test/sfx_stage.cpp -o /tmp/sfx-stage
+/tmp/sfx-stage romfs/baked/audio/*.tsnd
+(cd "$AUDIO" && /tmp/sfx-stage *.tsnd)
+```
+
+Both staged and early playback reads matched complete prefixes and payloads
+on 18 ROM effects and 157 SD effects. Cancellation at each stage, allocation
+failure, missing files, duplicate requests and truncated payloads passed.
+The whistle took five ticks, hangup twelve, rubber stamp eleven, Cog death
+thirteen and falling apart seven. The corresponding available lead times at
+30 fps are 9, 39, 39, 24 and 126 ticks.
+
+All five changed translation units compiled for ARM with warnings as errors.
+Audio BSS increased 268 bytes. The sole pending effect uses its final linear
+allocation up to 256 KiB, within the 2 MiB audio admission budget for staged
+reads. No worker thread, timing, network or movie duration changes. Updated
+Old 3DS emulator and hardware fps, heap, linear and VRAM are pending.

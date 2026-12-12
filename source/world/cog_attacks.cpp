@@ -171,6 +171,7 @@ void CogAttacks::onAttack(uint32_t attackerId, uint32_t targetId, int attackIdx,
     if (info && info->soundName && info->soundName[0] != '\0') {
         snprintf(atk.soundName, sizeof(atk.soundName), "%s", info->soundName);
         atk.soundAtMs = startMs + info->soundDelayMs;
+        if (info->soundDelayMs >= 800 && info->soundDelayMs < durMs) soundCue(atk.soundName, true);
     }
 
     // Attacker hand location (x0, y0, z0)
@@ -217,7 +218,7 @@ void CogAttacks::update(float dt, uint32_t nowMs, const Battle* battle) {
         }
 
         if (atk.soundName[0] != '\0' && !atk.soundPlayed && nowMs >= atk.soundAtMs) {
-            playSound(atk.soundName);
+            soundCue(atk.soundName, false);
             atk.soundPlayed = true;
         }
     }
@@ -325,7 +326,7 @@ void CogAttacks::draw(render::Renderer& renderer, const Battle* battle) {
     }
 }
 
-void CogAttacks::playSound(const char* soundFile) {
+void CogAttacks::soundCue(const char* soundFile, bool prepare) {
     if (!soundFile || soundFile[0] == '\0') return;
 
     char baseName[32];
@@ -334,7 +335,7 @@ void CogAttacks::playSound(const char* soundFile) {
     // Check if loaded in sfx cache
     for (int i = 0; i < kMaxSfx; ++i) {
         if (sfx_[i].id != audio::kInvalidSfx && !strcmp(sfx_[i].name, baseName)) {
-            audio::playSfx(sfx_[i].id);
+            if (!prepare) audio::playSfx(sfx_[i].id);
             return;
         }
     }
@@ -347,6 +348,12 @@ void CogAttacks::playSound(const char* soundFile) {
             break;
         }
     }
+    char tsndPath[96];
+    snprintf(tsndPath, sizeof(tsndPath), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", baseName);
+    if (prepare) {
+        if (freeIdx >= 0) audio::prepareSfx(tsndPath);
+        return;
+    }
     if (freeIdx < 0) freeIdx = 0; // replace oldest
 
     if (sfx_[freeIdx].id != audio::kInvalidSfx) {
@@ -354,8 +361,6 @@ void CogAttacks::playSound(const char* soundFile) {
         sfx_[freeIdx].id = audio::kInvalidSfx;
     }
 
-    char tsndPath[96];
-    snprintf(tsndPath, sizeof(tsndPath), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", baseName);
     const audio::SfxId id = audio::loadSfx(tsndPath);
     if (id != audio::kInvalidSfx) {
         snprintf(sfx_[freeIdx].name, sizeof(sfx_[freeIdx].name), "%s", baseName);

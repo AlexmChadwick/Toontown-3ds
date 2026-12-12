@@ -95,7 +95,7 @@ private:
     };
     static constexpr int kMaxSfx = 8;
     SfxSlot sfx_[kMaxSfx] = {};
-    void playSound(const char* soundFile);
+    void soundCue(const char* soundFile, bool prepare);
 };
 
 #else

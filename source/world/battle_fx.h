@@ -184,6 +184,7 @@ public:
 
     // Sound cue playback
     void playCue(const char* name, float volume = 1.0f);
+    void prepareCue(const char* name);
 
 private:
     // Prop models and animations
