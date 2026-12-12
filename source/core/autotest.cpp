@@ -454,6 +454,15 @@ const Step kScript[] = {
     // Platform badges: stand still while bots (smoke_test.py --platform --follow) line up in
     // front of us; one shot a second ("only platform badges").
     {30.0f, 0, 0, 0, 0, -1, -1, 0, "platform badges", "badges*"},
+    // Opt in with "only travel: map,travel: approach linktunnel_tt_2226,travel: Loopy Lane,streetturn:".
+    // Street motion after the tunnel; main.cpp traces in-cone chunks with no mesh each frame.
+    // A 3 s run from the tunnel reaches a door, so the Toon stays near the tunnel mouth.
+    {1.0f, 0, 150, 0, 0, -1, -1, 0, "streetturn: run forward"},
+    {2.0f, 0, 0, KEY_L, 0, -1, -1, 0, "streetturn: orbit (L)", "streetturn_orbit"},
+    {2.0f, 0, 0, KEY_L, 0, -1, -1, 0, "streetturn: orbit more"},
+    {2.0f, 0, 0, KEY_R, 0, -1, -1, 0, "streetturn: orbit back (R)"},
+    {2.0f, 0, 0, KEY_R, 0, -1, -1, 0, "streetturn: orbit back more", "streetturn_back"},
+    {1.0f, 0, -150, 0, 0, -1, -1, 0, "streetturn: reverse"},
     {1.0f, 0, 0, 0, 0, -1, -1, 0, "done"},
 };
 constexpr int kWorldSteps = sizeof(kScript) / sizeof(kScript[0]);
@@ -604,6 +613,7 @@ bool Runner::skipped(const char* label) const {
     if (!strncmp(label, "pose: ", 6) && atoi(label + 6) > numPoses_) return true;
     return only_[0] ? !selected(label) : !strncmp(label, "returning:", 10) || !strncmp(label, "speedway: race ", 15) ||
                                      !strncmp(label, "travel: ", 8) || !strncmp(label, "stride: ", 8) ||
+                                     !strncmp(label, "streetturn: ", 12) ||
                                      !strncmp(label, "treasure: ", 10) || !strcmp(label, "offline: Home touch") ||
                                      !strncmp(label, "go zone ", 8) || // urban race / treasure / hood checks: opt-in
                                      !strncmp(label, "fish: catch ", 12) || !strcmp(label, "club: golf solve") ||
@@ -639,7 +649,8 @@ bool Runner::apply(float dt, circlePosition& pad, u32& held, u32& down, touchPos
     // label() can advance before this input frame is drawn.
     traceOrbit_ = shotsEnabled_ && (!strcmp(s.label, "camera orbit (L)") ||
                                   !strcmp(s.label, "run + turn right") ||
-                                  !strcmp(s.label, "run forward") || !strcmp(s.label, "walk (B)"));
+                                  !strcmp(s.label, "run forward") || !strcmp(s.label, "walk (B)") ||
+                                  !strncmp(s.label, "streetturn: ", 12));
     stepFrames_ = stepStarted_ ? stepFrames_ + 1 : 1;
     if (!stepStarted_) {
         TT_LOG("autotest: step %d '%s'", step_, s.label);

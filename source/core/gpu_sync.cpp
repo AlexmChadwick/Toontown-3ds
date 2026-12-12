@@ -1,6 +1,7 @@
 #include "core/gpu_sync.h"
 
 #include "core/log.h"
+#include "core/profile.h"
 
 namespace tt::gpu {
 namespace {
@@ -9,6 +10,13 @@ volatile bool gVblankLive = true;
 
 bool vblankLive() { return gVblankLive; }
 void setVblankLive(bool live) { gVblankLive = live; }
+
+__attribute__((noinline)) void frameSync() {
+    if (!vblankLive()) return;
+    const uint64_t t0 = svcGetSystemTick();
+    C3D_FrameSync();
+    prof::noteSync(svcGetSystemTick() - t0, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
+}
 
 bool joinBounded(Thread t, const char* name, u64 timeoutNs) {
     if (!t) return true;

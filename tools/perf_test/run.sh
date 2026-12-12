@@ -8,6 +8,7 @@ SANITIZERS=(-fsanitize=address,undefined -fno-omit-frame-pointer)
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/profile.cpp source/core/profile.cpp tools/nettest/log_host.cpp -o "$OUT/profile"
 "$OUT/profile" | tee "$OUT/profile.log"
 rg -q "test hitch.*hitch total 125" "$OUT/profile.log"
+rg -q "sync hitch.*hitch total 78.00 busy 48.00 ms largest place 38.00 wait 30.00 sync 28.00 x1 at 00123456" "$OUT/profile.log"
 rg -q "second wait.*hitch total 65.00 busy 30.00 ms largest loads 30.00 wait 35.00" "$OUT/profile.log"
 rg -q 'compact.*peak ui 3.00' "$OUT/profile.log"
 test "$(grep -c 'prof: .compact.' "$OUT/profile.log")" = 1

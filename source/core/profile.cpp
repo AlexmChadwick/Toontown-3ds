@@ -53,6 +53,12 @@ struct State {
     bool hitchPending = false;
     float hitchTotal = 0, hitchBusy = 0, hitchLargest = 0, hitchWait = 0;
     Section hitchSection = kOther;
+    float hitchSync = 0;
+    uint32_t hitchSyncs = 0;
+    uintptr_t hitchSyncPc = 0;
+    uint64_t syncTicks = 0, syncLongest = 0;
+    uint32_t syncCount = 0;
+    uintptr_t syncPc = 0;
     uint64_t frameStart = 0;
     uint64_t lastLap = 0;
     bool open = false;
@@ -106,6 +112,9 @@ void frameBegin() {
             s.hitchWait = ticksToMs(s.frameAcc[kWait]);
             s.hitchLargest = 0;
             s.hitchSection = kOther;
+            s.hitchSync = ticksToMs(s.syncTicks);
+            s.hitchSyncs = s.syncCount;
+            s.hitchSyncPc = s.syncPc;
             for (int index = 0; index < kCount; ++index) {
                 // A normal FrameBegin can hide a second sync earlier in this frame.
                 if (index == kWait) continue;
@@ -144,7 +153,20 @@ void frameBegin() {
         s.windows++;
     }
     s.frameStart = s.lastLap = now;
+    s.syncTicks = s.syncLongest = 0;
+    s.syncCount = 0;
+    s.syncPc = 0;
     s.open = true;
+}
+
+void noteSync(uint64_t ticks, uintptr_t caller) {
+    State& s = gS;
+    s.syncTicks += ticks;
+    s.syncCount++;
+    if (ticks >= s.syncLongest) {
+        s.syncLongest = ticks;
+        s.syncPc = caller;
+    }
 }
 
 void lap(Section sec) {
@@ -173,8 +195,14 @@ int windowFrames() {
 void logWindow(const char* label, bool detailed) {
     State& s = gS;
     if (s.hitchPending) {
-        log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f wait %.2f", label, double(s.hitchTotal),
-                   double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest), double(s.hitchWait));
+        if (s.hitchSyncs)
+            log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f wait %.2f sync %.2f x%u at %08lx",
+                       label, double(s.hitchTotal), double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest),
+                       double(s.hitchWait), double(s.hitchSync), unsigned(s.hitchSyncs),
+                       static_cast<unsigned long>(s.hitchSyncPc));
+        else
+            log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f wait %.2f", label, double(s.hitchTotal),
+                       double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest), double(s.hitchWait));
         s.hitchPending = false;
     }
     if (s.windows == 0 || s.windows - s.loggedWindows < static_cast<uint32_t>(kLogPeriodSec))

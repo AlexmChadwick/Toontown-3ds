@@ -11,7 +11,7 @@ int main() {
     auto config = [&](bool capture) {
         FILE* file = std::fopen(path, "w");
         assert(file);
-        std::fputs("only run forward,run + turn right,walk (B),camera orbit (L),battle: cog attacks,pad: battle sos,view: ttc_\n", file);
+        std::fputs("only run forward,run + turn right,walk (B),camera orbit (L),battle: cog attacks,pad: battle sos,view: ttc_,streetturn:\n", file);
         if (!capture) std::fputs("shots off\r\n", file);
         std::fclose(file);
     };
@@ -26,7 +26,7 @@ int main() {
     assert(tt::autotest::bootCaptureEnabled());
     assert(enabled.begin());
     assert(enabled.captureEnabled());
-    int views = 0, attacks = 0, runs = 0, touches = 0, traces = 0;
+    int views = 0, attacks = 0, runs = 0, touches = 0, traces = 0, streetShots = 0;
     unsigned motion = 0;
     for (int frame = 0; frame < 110 * 30 && enabled.active(); ++frame) {
         circlePosition a{}, b{};
@@ -42,20 +42,22 @@ int main() {
         assert(!std::strcmp(enabled.label(), disabled.label()));
         assert(!disabled.traceOrbit());
         // Check applied input, including the frame that advances the label.
-        // These four steps are the only ones here that push up or hold L.
-        assert(enabled.traceOrbit() == (a.dy == 150 || (ha & KEY_L) != 0));
-        if (enabled.traceOrbit()) motion |= (ha & KEY_L) ? 1u : (ha & KEY_B) ? 2u : a.dx ? 4u : 8u;
+        // Only the TTC and street motion steps move vertically or orbit here.
+        assert(enabled.traceOrbit() == (a.dy != 0 || (ha & (KEY_L | KEY_R)) != 0));
+        if (enabled.traceOrbit())
+            motion |= (ha & KEY_R) ? 16u : a.dy < 0 ? 32u : (ha & KEY_L) ? 1u : (ha & KEY_B) ? 2u : a.dx ? 4u : 8u;
         traces += enabled.traceOrbit();
         if (da & KEY_TOUCH) ++touches;
         if (const char* shot = enabled.pendingShot()) {
             views += !std::strncmp(shot, "view_ttc_", 9);
             attacks += !std::strncmp(shot, "cog_attacks_", 12);
             runs += !std::strcmp(shot, "run");
+            streetShots += !std::strncmp(shot, "streetturn_", 11);
         }
         assert(!disabled.pendingShot());
     }
     assert(!enabled.active() && !disabled.active());
-    assert(motion == 15 && traces > 1 && !enabled.traceOrbit());
+    assert(motion == 63 && streetShots == 2 && traces > 1 && !enabled.traceOrbit());
     assert(views == 4 && attacks > 1 && runs == 1 && touches == 1);
     assert(std::remove(path) == 0);
     assert(!tt::autotest::bootCaptureEnabled());

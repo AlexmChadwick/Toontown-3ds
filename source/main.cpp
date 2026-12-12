@@ -664,6 +664,7 @@ int main() {
     float zoneAx = 0, zoneAy = 0, zoneAz = 0, zoneAh = 0;
     bool zoneShotArmed = false;
     static tt::ui::ZoneLoadScreen zoneLoad;
+    bool releaseZoneCard = false; // zoneLoad.release() after the next play frame's fence
     bool autotestGrabbed = false;
     bool autotestClerk = false, autotestBoarded = false, autotestBoardedTrolley = false, autotestBought = false;
     unsigned netInBps = 0, netOutBps = 0;
@@ -2778,10 +2779,10 @@ int main() {
                        tt::loadprof::report(profile, sizeof(profile)));
                 if (!tt::loadprof::dump("sdmc:/3ds/toontown3ds/load_profile.txt"))
                     TT_LOG("load: could not write load_profile.txt");
-                // The card was on the previous frame. FrameBegin is what waits for that GPU
-                // work, and we return before it, so sync before freeing the card's textures.
-                ::tt::gpu::frameSync();
-                zoneLoad.release();
+                // The card was on the previous frame. Free its textures after the next
+                // FrameBegin fence instead of a frameSync here: the sync, the music and
+                // ambient loads and the load profile write made one 100 ms card-drop frame.
+                releaseZoneCard = true;
                 zonePhase = ZonePhase::Idle;
                 // The continue below skips the lap at the bottom of the frame, and the
                 // unlapped tail was logged as a hitch ("other") on the card drop.
@@ -3710,6 +3711,10 @@ int main() {
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         tt::prof::lap(tt::prof::kWait);
         place.zone().frameFence();
+        if (releaseZoneCard) { // the card's last frame is complete
+            if (zonePhase == ZonePhase::Idle) zoneLoad.release();
+            releaseZoneCard = false;
+        }
         // ---- clerks: publish preview resources only after the GPU fence ----
         int8_t clerkKartDna[9];
         clerkKartPreview.select(serviceClerks.kartPreview(clerkKartDna) ? clerkKartDna : nullptr);

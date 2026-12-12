@@ -7,6 +7,19 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, merged GPU retirement and loading changes
+
+The host performance suite passed, including street input parity with
+capture on and off, and wait plus sync reporting. ASan and UBSan retain
+and TTC orbit checks passed on the staged 2000.tz. Old and New each
+had 0/900 samples missing a resident chunk, peaking at 132 and 136 draws
+and 14984 and 14999 triangles respectively. Seven changed translation
+units compiled for ARM. A separate mock with immediate staged reads,
+two eyes and delayed frees found no premature frees. That schedule
+showed one missing frame in 900 for each profile at (101, -117), also
+seen on 74045fc. No emulator or hardware run here. Frame times, heap,
+linear memory and VRAM still require hardware measurement.
+
 ### 2026-12-12, exterior door landings on 3260780 plus the walk-out change
 
 The host C++17 `ttc_links` test passed under ASan and UBSan on refreshed
@@ -2989,3 +3002,21 @@ both changed units passed with warnings as errors. Integer remainder
 calls in anim.o fell from three to zero. Combined object text grew by
 104 bytes with no extra data or BSS. No emulator or console run here.
 Old and New 3DS FPS, heap, linear and VRAM remain unmeasured for this change.
+
+### 2026-12-12 Old Azahar, battle camera syncs
+
+`r2-a-movies` / `r2-b-movies`, 3DSX `703996fd` (`789cc33`, hitch lines
+name syncs) and `713a4fc2` (`c844e53`, retire list), loopback four-Cog
+fixture, two rounds, no stock AI, no DSP. Active hitches 12 to 3, none
+over 100 ms, mean 29.64 to 29.81 fps, exit hitch gone, linear free
+minimum 8863 KiB both, VRAM free 4194 KiB. TTC motion: same fps windows,
+0 of 269 traced hole frames, orbit and run captures reviewed (pet shop
+fish only). `r2-b-travel`: eight arrivals, doors, both Playground actions
+and interior titles pass. Retain suite and `round_host.sh` exited 0.
+CIA `299a887d` profile: 268 MHz, no L2, Legacy 64 MB, DSP, VRAM RO.
+Hardware battle frame rate still owed.
+
+`r2-c-movies` / `r2-c-travel`, 3DSX `4072e8c3` (`ccb89c2`): timer clock at
+startup, street graph behind the card. Two rounds 29.83 fps mean, 3 hitches,
+slowest 56.30 ms, linear free minimum 8863 KiB. Travel passes; the 2200
+graph loads in the 2226 cover phase. CIA `94495ac3`, crtn.o warning only.

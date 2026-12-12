@@ -1,6 +1,35 @@
-458cbd06bc80111710e86cd9d45206662ea63c46
+ccb89c20d2515c04c629782ba9211b7bfbb6377f
 
 # Old 3DS after changes, 2026-12-12
+
+## Dec 12 round 2: GPU syncs on battle camera cuts
+
+Old Azahar, loopback four-Cog fixture with two scripted rounds, same SD
+bake ([evidence](r2-sync.txt)). `789cc33` makes hitch lines name any
+frameSync in the frame and its caller. Nine of the twelve active round
+hitches were one 27 to 29 ms sync inside `Zone::update`: the headroom and
+retain eviction dropped chunks the previous battle camera had submitted.
+`c844e53` retires those meshes to an eight-slot list freed at the next
+frame fence, and frees the loading card after the fence.
+
+| Metric (Old Azahar) | `789cc33` | `c844e53` |
+| --- | ---: | ---: |
+| Two rounds mean fps | 29.64 | 29.81 |
+| Active hitches at least 50 ms / over 100 ms | 12 / 0 | 3 / 0 |
+| Slowest active frame, ms | 67.53 | 66.90 |
+| First hitch after leaving, ms | 67.35 | none |
+| Min linear free, KiB | 8863 | 8863 |
+| TTC motion fps windows / hole frames | same / 0 of 269 | same / 0 of 269 |
+| Card-drop frame 2226 / 2200 / 2000 / 2301, ms (vs `dec12-travel`) | 99.65 / 133.05 / 66.22 / 99.61 | 91.37 / 124.78 / 50.80 / 91.36 |
+
+`ccb89c2` loads the battle timer clock at startup and the street path
+graph behind the loading card: two rounds 29.83 fps mean, 3 hitches,
+slowest 56.30 ms; the 33.62 ms join frame from the clock is gone.
+
+In `c844e53` the three hitches left are not syncs (net 37.74, hud 33.62, dact 39.82 ms
+largest sections, plus one 27.88 ms wait). On hardware every avoided sync
+is a dropped frame on each battle camera cut; emulator timing is not cycle
+accurate and charges no GPU time.
 
 ## Dec 12 later: zone open and turning cover
 
@@ -18,6 +47,13 @@ SD read delay but not GPU time.
 * Four-Cog loopback rounds on the cover build: 46 windows, 29.62 fps
   mean, 13 hitches, none over 100 ms, slowest 73.45 ms (67.30 before),
   minimum linear free 8863 KiB (9572 before), no load failures.
+* Emulator caveat for loading frames: a temporary timing build (not
+  committed, `dec12-tq`) logged 136 SD opens at 14.9 to 25.2 ms each
+  and 65 RomFS opens at most 6.7 ms. Small model and animation loads
+  ended on 16.7 ms boundaries (33 or 50 ms) whatever their size. The
+  TTC place frame (about 1.6 s) is mostly about one frame per SD file
+  across 21 files. Azahar seems to finish FS requests on frame boundaries.
+  Treat these loading pauses as emulator figures; console load timing is owed.
 
 ## Dec 12: return to play and movement on one product
 
