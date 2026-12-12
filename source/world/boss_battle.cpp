@@ -233,7 +233,7 @@ void drawBossNametags(BossFrame& frame, C3D_FVec eye, C3D_FVec target) {
     Mtx_LookAt(&view, eye, target, FVec3_New(0.0f, 0.0f, 1.0f), false);
     frame.balloons.begin();
     frame.suits.addBalloons(frame.balloons, proj, view);
-    frame.remotes.addBalloons(frame.balloons, proj, view);
+    frame.remotes.addBalloons(frame.balloons, proj, view, frame.client);
     frame.balloons.draw(frame.renderer.topLeft());
 }
 
@@ -1049,7 +1049,7 @@ void BossBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t no
             frame.balloons.addSpeaker(sx, sy, "Mata Hairy", intro.resistanceChat, intro.resistanceChatAge, depth,
                                       ui::Balloons::kNameColorNpc);
         frame.suits.addBalloons(frame.balloons, proj, view);
-        frame.remotes.addBalloons(frame.balloons, proj, view);
+        frame.remotes.addBalloons(frame.balloons, proj, view, frame.client);
         frame.balloons.draw(frame.renderer.topLeft());
     }
     prof::lap(prof::kBossDraw);
