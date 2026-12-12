@@ -1252,6 +1252,16 @@ int main() {
     zone.setCamera({0, 1, 1}, {100, 59, 1});
     settle(zone, origin);
     assert(zone.chunkLod(1) == 0 && zone.drawCalls() == 8);
+    // Keep replanning while looking away. The near pin protects a quick
+    // return, but hidden detail must eventually yield to memory pressure.
+    zone.setRetainBudget(1, 1);
+    for (int i = 0; i < 70; ++i) {
+        zone.setCamera({0, 1, 1}, {-100, i % 2 ? 20.f : -20.f, 1});
+        assert(zone.update(origin));
+        zone.completeLoads();
+        if (i < 30) assert(zone.chunkLod(1) == 0);
+    }
+    assert(zone.chunkLod(1) == -1 && zone.chunkLod(0) >= 0);
     zone.unload();
 
     assert(zone.load(overlapPath));

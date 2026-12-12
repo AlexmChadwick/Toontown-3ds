@@ -245,6 +245,7 @@ struct Zone::Impl {
     uint32_t plannedTick[kMaxChunks] = {}; // choice==0 assigned; eviction pin ~2 s
     int signNearId[2] = {-1, -1};          // signPick for Old sign mip bias
     uint32_t tick = 1;
+    uint8_t turnTicks = 0;
     bool parked[kMaxChunks] = {};   // high mesh kept while lod 1 is what's displayed
     bool keepHigh[kMaxChunks] = {}; // a far read is in flight; don't drop the high mesh
     bool warm[kMaxChunks] = {};
@@ -281,6 +282,7 @@ struct Zone::Impl {
     render::Model retired[2];
     int retiredCount = 0;
     bool deferRetirement = false;
+    bool submitted[kMaxChunks] = {}; // either eye since the last frameFence
     Job jobs[kJobs];
     uint32_t jobSeq = 0;
     LightLock lock;
@@ -734,6 +736,7 @@ void recountZone(Zone::Impl& z) {
 #ifdef __3DS__
 void Zone::frameFence() {
     if (!impl_) return;
+    memset(impl_->submitted, 0, sizeof(impl_->submitted));
     while (impl_->retiredCount) impl_->retired[--impl_->retiredCount].unload();
     impl_->deferRetirement = true;
 }
@@ -1059,7 +1062,9 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 if (inThis) { subLow(restDraws, low.draws); subLow(restTris, low.tris); }
                 if (!inThis) {
                     if (nearResident) {
-                        markNear(id);
+                        // Keep the near mesh, but age the pin from the last
+                        // visible plan. A camera turn is not a new request.
+                        z.choice[id]=0;
                         subLow(geom, low.geom); geom+=high.geom;
                         subLow(tex, low.tex); tex+=high.tex;
                     }
@@ -1186,6 +1191,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             z.signNearId[0]=signPick[0];
             z.signNearId[1]=signPick[1];
         }
+        // A pan can expose a playground grid tile in six frames. Hold
+        // distant upgrades briefly so first coverage gets the loader.
+        if (oneZone && viewCap && z.plannedCam &&
+            fwd.x*z.planFwd.x+fwd.y*z.planFwd.y+fwd.z*z.planFwd.z<kCamTurnDot)
+            z.turnTicks=6;
         z.lastPlan=feet;
         z.planDist=quality.drawDistance;
         z.plannedCam=z.haveCamera;
@@ -1203,7 +1213,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     if (!z.planned) return true;
     if (z.retryCountdown>0 && --z.retryCountdown==0) memset(z.failed,0,sizeof(z.failed));
     ++z.tick;
-    for (uint32_t j=0;j<z.numOrder;++j) z.seenAt[z.order[j]]=z.tick;
+    for (uint32_t j=0;j<z.numOrder;++j)
+        if (z.inCone[z.order[j]]) z.seenAt[z.order[j]]=z.tick;
     for (uint32_t j=0;j<z.numWarm;++j) if (z.warm[z.warmOrder[j]]) z.seenAt[z.warmOrder[j]]=z.tick;
     bool synced=false;
     auto sync=[&]() {
@@ -1216,12 +1227,15 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     z.inflightGeom=0;
     z.inflightTex=0;
 #ifdef __3DS__
-    // One slice of GPU upload. The loader thread already read the file in one span.
+    // An orbit can bring a missing mesh into view behind a long detail
+    // upload. Spend the same budget on first coverage before replacements.
     {
         uint32_t budget=kUploadBudgetUs;
         bool nearDone=false;
-        for (auto& j:z.jobs) {
+        for (int pass=0; pass<2 && budget; ++pass) for (auto& j:z.jobs) {
             if (j.state!=Impl::Uploading || !budget) continue;
+            const bool missing=z.inCone[j.chunk] && !z.resident[j.chunk];
+            if (missing!=(pass==0)) continue;
             // One near mesh finishes its upload per frame. Far meshes are the
             // card's payload and are not held back, but a slice still stops
             // when the clock does not move: Azahar's tick stays put across a
@@ -1405,9 +1419,9 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             }
             if (best<0) return false;
             const uint32_t i=static_cast<uint32_t>(best);
-            sync();
             const bool dropAll=rank==0 || rank==1 || rank==3;
 #ifdef __3DS__
+            if (!z.deferRetirement || z.submitted[i]) sync();
             if (dropAll) {
                 z.models[i].unload(); z.parkedModels[i].unload();
                 z.resident[i]=false; z.parked[i]=false; z.keepHigh[i]=false;
@@ -1555,6 +1569,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // An empty far mesh is marked resident inside queueLoad, so this chunk's
         // near read can start in the same update.
         if (z.h.version<2 || !z.resident[i] || z.lod[i]==z.choice[i]) return true;
+        if (z.turnTicks && z.choice[i]==0 && z.chunks[i].lowSize && distance2(feet,z.chunks[i])>must2) return true;
         if (z.choice[i]==0 && queuedNear) return true;
         const uint32_t before=z.loadsQueued;
         if (!queueOne(i, z.choice[i], true)) return false;
@@ -1564,6 +1579,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     for (int pass=0; pass<4 && slots; ++pass) {
         for (uint32_t j=0; slots && j<z.numOrder; ++j) slots=consider(z.order[j], pass);
     }
+    if (z.turnTicks) --z.turnTicks;
     // Culled chunks and the warm ring wait until the cone is at its chosen LOD.
     // Starting them earlier took loader slots the near meshes still needed.
     if (slots && !cardPending() && !loading()) {
@@ -1617,7 +1633,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         }
         if (best<0) return false;
         const uint32_t i=static_cast<uint32_t>(best);
-        sync();
+        if (!z.deferRetirement || z.submitted[i]) sync();
         z.models[i].unload(); z.parkedModels[i].unload();
         z.resident[i]=false; z.parked[i]=false; z.keepHigh[i]=false;
         z.warm[i]=false;
@@ -1810,6 +1826,9 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
         const Chunk mesh=modelInfo(z.chunks[i], z.lod[i]);
         if (!admitFrame(usedDraws, usedTris, mesh.draws, mesh.tris)) return;
         z.drawnLast[i]=true;
+#ifdef __3DS__
+        z.submitted[i]=true;
+#endif
         drawn[ndrawn++]=static_cast<uint16_t>(i);
     };
     memset(z.drawnLast, 0, sizeof(z.drawnLast));

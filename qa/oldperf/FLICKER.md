@@ -93,3 +93,28 @@ is not the order or count of loads during play.
 foreground wait was 959 ms versus 3215 in `r5-cone`. The run shows
 ground, but the left trees in the orbit capture still lack scenery.
 Excess I/O delayed loading. It does not explain the whole defect.
+
+## Round 6: TTC pond orbit
+
+The `r6-trace` instrumented build at `c8cf7c0` recorded the actual
+submission each frame. In the last six frames the Loopy Lane entrance
+was cut in half: chunk 2 was drawn but chunk 1 was `1:x/0` (wanted
+near, neither mesh present). The renderer was still uploading a
+replacement for already visible chunk 12. This is missing geometry,
+not black texels on a submitted mesh.
+
+Give first coverage the upload budget before replacements. On a turning
+playground camera, leave a real far mesh in place for distant upgrades
+until six updates after the last turn replan. Refresh the retention pin
+on visible plans only. On main-place eviction, skip the extra VBlank
+only if neither eye submitted that chunk since the completed-frame fence.
+`retain_test.cpp` turns repeatedly under memory pressure: hidden near
+detail initially stays, then becomes evictable despite continuing replans.
+
+Repeat the motion script at the top of this file. The `orbit:` log
+describes the frame being dumped. `1:1/0*` means chunk 1's far substitute
+was submitted while near was requested. The `r6-turn` trace had that
+substitute for the final two frames and showed the left building, trees
+and hillside. Earlier in the turn some meshes were still missing. This
+does not establish continuous coverage or identify the physical console
+wall flash. No draw, triangle, upload or memory cap was raised.

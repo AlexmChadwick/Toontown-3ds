@@ -609,6 +609,11 @@ server.
   replacement is uploaded and published. First publication needs no wait.
   Main-place swaps can hold two old models through `Zone::frameFence` after
   FrameBegin, so their buffers remain valid without a second VBlank wait.
+  Eviction only skips the wait for a fenced place when neither eye has
+  submitted the chunk since the last fence. Track both eyes, not just
+  `drawnLast`. Pump uncovered chunks before upgrades. During playground
+  turns, delay distant near upgrades over a real far substitute until six
+  updates after the last turn replan. Keep close detail and coverage live.
   Empty LODs are completion markers. Neither retain eviction nor the
   linear headroom loop can recover any memory by dropping one. Keep the
   marker and skip the GPU wait unless replacing a real allocation.
@@ -625,7 +630,8 @@ server.
   `lodNear` test. Choice-0 chunks outside the cell and `lodMust` read far first
   and keep that far on screen until the near mesh publishes, including chunks
   first planned after the card drops. Near-plan chunks and in-flight reads are
-  pinned against retain eviction for about 2 s. The submitted set admits every
+  pinned against retain eviction for about 2 s. Only visible plans refresh
+  the near pin. The submitted set admits every
   near mesh before far meshes; when the 150-draw cap bites, generic far scenery
   drops before near draws or sign stand-ins. Up to two picked signs on Old 3DS
   get a negative texture LOD bias on their sign-letter (palette_2tmlc) textures so the letter

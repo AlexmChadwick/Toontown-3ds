@@ -2474,3 +2474,21 @@ linear / VRAM 10294 / 4194 KiB. Run ground present. Orbit still shows
 a gap below trees on the left. `zone_reads.py` checked pooled texture
 order against reconstructed standalone data in 300 models across
 2000, 2200, 2300, 2100 and 1000. No real SD or hardware measurement.
+
+2026-12-11, Old Azahar offline Null sink, `c8cf7c0` plus orbit work.
+12 windows each including captures. Peak heap 3771 KiB, minimum free
+VRAM 4194 KiB. All three screen pairs per build reviewed:
+
+| Run | fps range | min free linear KiB | Entrance at capture |
+| --- | --- | ---: | --- |
+| r6-trace (diagnostic only) | 25.9 to 29.9 | 10294 | left missing |
+| r6-prio (pin age, coverage priority) | 25.9 to 29.9 | 9752 | left missing |
+| r6-lead (speculation, upgrade delay) | 26.0 to 29.9 | 10986 | present |
+| r6-turn (no speculation, fenced eviction) | 26.9 to 29.9 | 10986 | present |
+| r6-orbit (single dump trace, 111a994e) | 26.9 to 29.9 | 10986 | present |
+
+`r6-orbit` logged `1:1/0*`, but `0:x/1` still pending. Three 67 ms
+waits and two 142 ms capture hitches. No continuous coverage claim.
+Host Loopy marker and extended retain suite exited 0. Packaged CIA
+f89712c2: 268 MHz, no L2, Legacy 64 MB, DSP service and RW mapping
+verified by `cia_profile.py`. No console DSP or stereo check.

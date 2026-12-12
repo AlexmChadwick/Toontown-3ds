@@ -860,6 +860,13 @@ int main() {
             }
         }
         if (autotest.pendingShot()) shotName = autotest.pendingShot();
+        // The dump reads the previous frame. Log its submissions before
+        // camera movement and the next streaming update change the plan.
+        if (shotName && !strcmp(shotName, "orbit") && place.streamed()) {
+            char plan[200];
+            place.zone().describePlan(plan, sizeof(plan));
+            TT_LOG("orbit: %s", plan);
+        }
         // ---- tutorial ----
         // The Toontorial pass uses the same UI acknowledgements as a player.  QuestParser's
         // WAIT_EVENT gates are posted only when that exact generated script asks for them.
