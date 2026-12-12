@@ -284,6 +284,7 @@ struct Zone::Impl {
     int retiredCount = 0;
     bool deferRetirement = false;
     bool submitted[kMaxChunks] = {}; // either eye since the last frameFence
+    uint32_t deferredReadTick = 0;
     Job jobs[kJobs];
     uint32_t jobSeq = 0;
     LightLock lock;
@@ -1377,6 +1378,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     // replacement has to be uploaded and published first (swap in the job loop).
     // `planEvict` false: a culled or warm read never evicts another desired chunk (rank 1/4),
     // or two culled plan chunks would evict each other on every upload.
+    enum class Room { Fits, Full, WaitForFence };
     auto makeRoom=[&](uint64_t addG,uint64_t addT,uint64_t dropG,uint64_t dropT,int protect,bool forDesired,bool planEvict=true) {
         auto over=[&]() {
             uint64_t g=z.geom+z.inflightGeom+addG, t=z.tex+z.inflightTex+addT;
@@ -1408,10 +1410,21 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 if (r<0) continue;
                 if (r<rank || (r==rank && z.seenAt[i]<seen)) { best=static_cast<int>(i); rank=r; seen=z.seenAt[i]; }
             }
-            if (best<0) return false;
+            if (best<0) return Room::Full;
             const uint32_t i=static_cast<uint32_t>(best);
             const bool dropAll=rank==0 || rank==1 || rank==3;
 #ifdef __3DS__
+            // An orbit can make last frame's mesh the oldest hidden victim.
+            // A trim needs no new bytes. A replacement with real coverage
+            // can also wait one tick, but a hole must be filled immediately.
+            if (z.deferRetirement && !synced && z.submitted[i]) {
+                if (protect<0) return Room::WaitForFence;
+                if (z.tick-z.deferredReadTick!=1 && z.resident[protect] &&
+                    modelInfo(z.chunks[protect],z.lod[protect]).size && meshShown(protect)) {
+                    z.deferredReadTick=z.tick;
+                    return Room::WaitForFence;
+                }
+            }
             if (!z.deferRetirement || z.submitted[i]) sync();
             if (dropAll) {
                 z.models[i].unload(); z.parkedModels[i].unload();
@@ -1426,10 +1439,10 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             if (rank==1) z.choice[i]=1; // the near mesh no longer fits; the far mesh may load
             recountMemory(z);
         }
-        return true;
+        return Room::Fits;
     };
-    // 1 = resident or queued, 0 = loader busy, 2 = another lod of this chunk is
-    // already in flight (do not start a second read), -1 = retain refused it.
+    // 1 = resident or queued, 0 = loader busy, 2 = retry this chunk later
+    // (different LOD in flight or waiting for fence), -1 = retain refused it.
     auto queueLoad=[&](uint16_t i,uint8_t lod,bool detail) -> int {
         if (z.failed[i]) return -1;
         int inflightLod=-1;
@@ -1440,7 +1453,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // unloaded until that read is published. Culled chunks are not demoted.
         const bool demote=lod==1 && z.desired[i] && z.inCone[i] && z.choice[i]==1;
         if (((z.resident[i] && z.lod[i]==0) || z.parked[i]) && !demote) return 1;
-        if (meshShown(i) && (z.resident[i] || z.parked[i]) && z.lod[i]!=lod) z.keepHigh[i]=true;
+        // Pin only once a slot is reserved. A refused read has no job to unpin it.
+        const bool pin=z.keepHigh[i] || (z.lod[i]!=lod && meshShown(i));
 #ifdef __3DS__
         for (auto& job:z.jobs) if (job.state!=Impl::Free && job.chunk==i && job.lod==lod) return 1;
 #else
@@ -1463,7 +1477,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             recountMemory(z);
             return 1;
         }
-        const bool keep=z.keepHigh[i] && z.resident[i];
+        const bool keep=pin && z.resident[i];
         const Chunk cur=z.resident[i] ? modelInfo(z.chunks[i],z.lod[i]) : Chunk{};
         const uint64_t dropG=z.resident[i] && !keep ? cur.geom : 0;
         const uint64_t dropT=z.resident[i] && !keep ? cur.tex : 0;
@@ -1471,8 +1485,9 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // cap. Warm and other non-cone reads only fill what is left, and on device
         // they also stop when linear free would fall under 12 MB.
         const bool essential=z.desired[i] && z.inCone[i];
-        const bool fit=makeRoom(d.geom,d.tex,dropG,dropT,static_cast<int>(i),true,essential);
-        if (!essential && !fit) return -1;
+        const Room room=makeRoom(d.geom,d.tex,dropG,dropT,static_cast<int>(i),true,essential);
+        if (room==Room::WaitForFence) return 2;
+        if (!essential && room==Room::Full) return -1;
 #ifdef __3DS__
         if (!essential) {
             const u32 free=tt::mem::linearFreeBytes();
@@ -1487,6 +1502,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         }
         if (queued) return 1;
         if (!slot) return 0;
+        z.keepHigh[i]=pin;
         if (detail && lod==0 && !z.keepHigh[i]) ++z.detailReloads;
         ++z.loadsQueued;
         z.inflightGeom+=d.geom; z.inflightTex+=d.tex;
@@ -1503,6 +1519,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         }
         if (queued) return 1;
         if (!slot) return 0;
+        z.keepHigh[i]=pin;
         if (detail && lod==0 && !z.keepHigh[i]) ++z.detailReloads;
         ++z.loadsQueued;
         z.inflightGeom+=d.geom; z.inflightTex+=d.tex;
@@ -1520,7 +1537,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     auto queueOne=[&](uint16_t i, uint8_t lod, bool detail) -> bool {
         const int q=queueLoad(i, lod, detail);
         // -1 is a non-cone read that did not fit. The cone keeps streaming.
-        // 2 is a different lod already in flight: leave the slots for other chunks.
+        // 2 leaves slots available for first coverage of other chunks.
         if (q<0) return false;
         if (q==2) return true;
         return q!=0;
