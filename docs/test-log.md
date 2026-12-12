@@ -2385,3 +2385,13 @@ Locked rebuild and `r5-final-battle`: 19 input windows, 27.4 to 29.9 fps,
 mean 29.72, three hitches at 73.36, 67.01 and 66.94 ms. Heap up to
 9653 KiB, linear free down to 12298 KiB and VRAM free 4194 KiB. Player
 logged 15/15. This is an input round only, not an attack or console test.
+
+### 2026-12-11, Round 5 product timing, Old Azahar
+
+`qa/oldperf/after-timing.txt` on 2f902f1: 10 movement samples at 27.9
+to 29.9 fps, 49 fixed at 27.9 to 29.9 fps, heap up to 9252 KiB, linear
+free down to 10867 KiB and VRAM free 4194 KiB. Boot to scripted idle
+8.131 s. The 3DSX reported DSP memory unavailable, perm 0. Final d251bfd
+changed only the online battle music branch after that TTC run; its
+`final-battle.txt` confirms all four participants. See BASELINE.md
+and AFTER.md for time windows, sample counts and test limitations.

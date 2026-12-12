@@ -1,11 +1,46 @@
-c723ca162e2495a0bbea5207bfd9dff9f3ac5a91
+d251bfd9917489535cc0fec55b8dced37e5b8f4c
 
 # Old 3DS after changes, 2026-12-11
 
-Partial. These are static asset counts and focused host checks. There is no
-post-change frame rate, memory peak or load time yet. The shared workspace
-was below its 4 GB build/render threshold. No new CIA, 3DSX, visual gate or
-live server run. See [baseline](BASELINE.md) and [check log](host-checks.txt).
+## Round 5: Old Azahar, not hardware
+
+Same TTC bake, emulator profile and sample aggregation as [baseline](BASELINE.md).
+The [TTC run](after-timing.txt) used 2f902f1, before the final change
+to **online battle music only**. The [input run](final-battle.txt) used
+d251bfd. No gameplay captures during timing. All times below are emulated.
+
+| Workload | Samples | fps min / mean / max | Approx ms | Hitches >=50 ms | Worst ms |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Initial idle | 2 | 29.8 / 29.85 / 29.9 | 33.50 | 0 | none logged |
+| Run, turn, jump, walk, orbit | 10 | 27.9 / 29.30 / 29.9 | 34.15 | 6 | 66.85 |
+| Four TTC views | 49 | 27.9 / 29.68 / 29.9 | 33.70 | 11 | 67.64 |
+| Four-Cog input | 19 | 27.4 / 29.72 / 29.9 | 33.67 | 3 | 73.36 |
+
+Peak sampled heap / minimum free linear / minimum free VRAM in KiB:
+9252 / 10867 / 4194 offline, 9653 / 12298 / 4194 in battle. Offline
+boot log to first input went from 5.122 to 8.131 s, including 3.215 s
+waiting for initial coverage. This is not a measured street transition.
+The first idle hitch moved out of gameplay. Some 67 ms frames remain.
+The offline linear minimum is below the 12 MiB eviction target.
+
+The existing `battle: sound` label supplies the 20 s clock, with a 60 s
+input hold. `tools/perf_test/four_cogs.py` uses only a private loopback
+test connection, the pinned DC packer and the unmodified client binary.
+Set `TT_ETC` to stock `etc`, `TT_DATA` to the installed bake and `TMPDIR`
+to a lane directory. Under the native lock with nice 15, run
+`.venv/bin/python -I -B tools/perf_test/four_cogs.py APP OUTPUT --seconds 75`.
+Use `--capture` separately for a short visual check. The test requires
+an active input state, four suit IDs and completion. It does not time
+Sound or other movies. The baseline repeatedly opened the battle track
+on SD even without audio. A separate intermediate run at 2f902f1 also
+showed about 37 ms under actors but did not finish and is excluded.
+After the fix, the active round settled near 29.9 fps. Both runs were
+silent. This difference does not predict the result with working DSP.
+
+HARDWARE-OWED: emulation is not cycle accurate. These timings do not
+establish 30 fps, memory safety, load time or audio on an Old console.
+
+## Earlier static counts
 
 | Cost | Before 21cabb52 | After c723ca1 |
 | --- | ---: | ---: |
@@ -60,8 +95,8 @@ bits as the pad tables and includes the front end's tutorial skip setter.
 
 ## Still to measure
 
-1. Rebuild and inspect both packages. Check the actual CIA exheader and
-   record boot heap limits, profile and `cogs low` / `cogs full` logs.
+1. Install and time both packages on a console. The built CIA profile
+   check found Legacy, 64 MB, no L2, 268 MHz and DSP read/write mapping.
 2. Rerun host regressions and the Old/New visual gate. Compare the same
    SD content and poses. Inspect close Cog faces, joint attachments,
    disguises, defeat clips, crowd turns, shadows and labels in both eyes.

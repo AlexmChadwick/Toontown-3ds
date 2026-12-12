@@ -1,0 +1,45 @@
+"""Summarize matched TTC or four_cogs.py input logs with the build SHA on line 1."""
+import argparse
+from pathlib import Path
+import re
+from statistics import mean
+
+
+def report(path):
+    sha, _, log = path.read_text().partition('\n')
+    if not re.fullmatch('[0-9a-f]{40}', sha) or log.count('boot: Old 3DS') != 1:
+        raise ValueError(f'{path}: expected one SHA-prefixed Old boot')
+    step = re.search(r'\[(\d+)\] autotest: step', log)
+    if not step or log.count('autotest: finished') != 1 or 'shot: ' in log[step.start():]:
+        raise ValueError(f'{path}: incomplete script or capture enabled')
+    boot = int(re.search(r'\[(\d+)\] boot: heaps', log)[1])
+    print(sha, 'boot to step ms', int(step[1]) - boot)
+    groups = {'idle': 'idle',
+              'motion': r'run forward|run \+ turn right|running jump|walk \(B\)|camera orbit \(L\)',
+              'views': r'view: ttc_\w+'}
+    if '[battle: sound]' in log:
+        if '(4 cogs, 1 toons)' not in log or 'battle: left' in log or 'net: PARSE' in log:
+            raise ValueError(f'{path}: expected an uninterrupted four-Cog round')
+        log = log.partition('battle: state WaitForInput (active 1)')[2]
+        groups = {'input': 'battle: sound'}
+    for name, labels in groups.items():
+        rows = re.findall(r'(?:stats|prof): \[(?:' + labels + r')\] (.*)', log)
+        fps = [float(row.split()[1]) for row in rows if row.startswith('fps ')]
+        hitches = [float(row.split()[2]) for row in rows if row.startswith('hitch total ')]
+        memory = [tuple(map(int, m.groups())) for row in rows
+                  if (m := re.match(r'heap (\d+)K linfree (\d+)K vramfree (\d+)K', row))]
+        if not fps or len(fps) != len(memory):
+            raise ValueError(f'{path}: missing or unpaired {name} samples')
+        heap, linear, vram = zip(*memory)
+        print(f'{name}: n={len(fps)} fps={min(fps):.1f}/{mean(fps):.2f}/{max(fps):.1f} '
+              f'mean reciprocal ms={mean(1000 / rate for rate in fps):.2f} '
+              f'hitches={len(hitches)} over100={sum(ms > 100 for ms in hitches)} '
+              f'max={max(hitches, default=None)} KiB heap/free linear/free VRAM='
+              f'{max(heap)}/{min(linear)}/{min(vram)}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('logs', type=Path, nargs='+')
+    for log in parser.parse_args().logs:
+        report(log)

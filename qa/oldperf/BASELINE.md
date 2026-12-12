@@ -4,11 +4,37 @@
 
 Targets: steady 30 fps (33.33 ms, about 8.94 million ARM11 ticks) in TTC
 and a four-Cog fight, no frame over 100 ms, playable TTC in under 20 s,
-no allocation failures. No hardware measurements yet. Disk was 2.4G free,
-below the shared 4 GB build/render floor. This is a new static measurement
-and an analysis of archived emulator logs, not a new emulator run.
+no allocation failures. HARDWARE-OWED: the reported physical device ran at
+roughly 15 to 20 fps with 3 to 4 s loads. No instrumented console run here.
 
-## What the Old emulator recorded
+## Round 5, matched Old Azahar baseline
+
+Built 21cabb52 with devkitARM. 3DSX SHA-256
+`1ed28d7820dccee662a905aed3136961f4a26a8b85658c6320943deeaa4ab0d2`.
+Linux Xvfb, Null audio, 100 percent CPU, Old model, 1x, hardware shaders
+and accurate multiplication. TTC 2000.tz SHA-256
+`3dec91182254bd6ac7b883c605fee03f22e1d41f5c56a73ac6a888210c431b7e`.
+The [offline log](before-timing.txt) and [battle log](before-battle.txt)
+have boot dumps only. No gameplay shots in timing windows.
+
+| Workload | Samples | fps min / mean / max | Approx ms | Hitches >=50 ms | Worst ms |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Initial idle | 2 | 21.4 / 23.70 / 26.0 | 42.60 | 6 | 277.66 |
+| Run, turn, jump, walk, orbit | 10 | 25.9 / 28.12 / 30.0 | 35.65 | 18 | 67.19 |
+| Four TTC views | 50 | 24.9 / 29.26 / 30.0 | 34.23 | 33 | 67.54 |
+| Four-Cog input | 20 | 13.6 / 17.72 / 19.9 | 56.90 | 223 | 107.18 |
+
+Unweighted means of per-window fps and 1000/fps, not frame percentiles.
+Offline boot log to idle step: 5.122 s, including setup but not a login.
+Peak sampled heap / minimum linear free / minimum VRAM free (KiB):
+9287 / 10664 / 4194 offline, 9359 / 12295 / 4194 in battle.
+Battle starts at the active WaitForInput log, not the script label.
+The loopback fixture supplies one Toon and four suits in TTC and holds
+that state. It does not simulate the stock AI, attacks, rewards or network
+latency. The first fps window can include entry. Emulation is not cycle
+accurate and cannot establish real 268 MHz performance.
+
+## Earlier archived Old emulator results
 
 Source `198a68e2bf971e246e84762876558133fbbb90b8`, app SHA-256
 `12fad941186dc1f7c606195db4278d74b4b0159983d30aaf464332611abae44d`.
@@ -41,7 +67,7 @@ also load on that frame. There is no per-file timer proving the whole
 section is sky I/O. These offline fixed poses include capture and streaming;
 they are not an interactive walk or an end-to-end load time.
 
-No verified four-Cog timing. `docs/test-log.md` (October, SpeedChat and
+No verified four-Cog timing in that archive. `docs/test-log.md` (October, SpeedChat and
 Silly Street) records 61 to 68 draws, 8.7k to 9.4k tris and 18 to 22 fps
 in a different build with ~109 ms screenshots every 0.25 s. Neither the
 actor count nor steady fps can be inferred. Emulator ticks, GPU time and
