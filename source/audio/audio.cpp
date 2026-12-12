@@ -1,5 +1,6 @@
 #include "core/gpu_sync.h"
 #include "audio/audio.h"
+#include "audio/prefill.h"
 
 #include "core/crash.h"
 
@@ -192,7 +193,7 @@ bool allSlotsFree() {
 }
 
 // Stream thread: read the next segment into slot s and queue it. Returns false on IO error.
-bool fillSlot(int s) {
+bool fillSlot(int s, bool prefetched = false) {
     Music& m = gMusic;
     const TsndHeader& h = m.hdr;
     const uint32_t end = m.loop ? h.loopEnd : h.numSamples;
@@ -202,14 +203,16 @@ bool fillSlot(int s) {
     if (segEnd > end) segEnd = end;
 
     uint8_t* slot = m.ring + size_t(s) * h.blockStride;
-    long off = long(h.dataOffset) + long(block) * long(h.blockStride);
-    if (off != m.filePos && fseek(m.file, off, SEEK_SET) != 0) return false;
-    if (fread(slot, h.blockStride, 1, m.file) != 1) {
-        m.filePos = -1;
-        return false;
+    if (!prefetched) {
+        long off = long(h.dataOffset) + long(block) * long(h.blockStride);
+        if (off != m.filePos && fseek(m.file, off, SEEK_SET) != 0) return false;
+        if (fread(slot, h.blockStride, 1, m.file) != 1) {
+            m.filePos = -1;
+            return false;
+        }
+        m.filePos = off + long(h.blockStride);
+        DSP_FlushDataCache(slot, h.blockStride);
     }
-    m.filePos = off + long(h.blockStride);
-    DSP_FlushDataCache(slot, h.blockStride);
 
     const AdpcmCtx* blockCtx = reinterpret_cast<const AdpcmCtx*>(slot);
     for (int c = 0; c < h.channels; ++c) {
@@ -284,9 +287,21 @@ void streamThread(void*) {
             }
             if (cmd == Cmd::Start) {
                 // Prefill every slot while paused, then start L and R together.
+                // Main waits for this acknowledgement. One sequential SD read
+                // avoids seven filesystem calls for typical battle music.
+                const size_t bytes = prefillBytes(m.loop ? m.hdr.loopEnd : m.hdr.numSamples,
+                    m.hdr.blockSamples, m.hdr.numBlocks, m.hdr.blockStride, m.numSlots, kMusicRingBytes);
                 bool ok = true;
+                if (bytes) {
+                    ok = fseek(m.file, long(m.hdr.dataOffset), SEEK_SET) == 0 &&
+                         fread(m.ring, 1, bytes, m.file) == bytes;
+                    if (ok) {
+                        m.filePos = long(m.hdr.dataOffset) + long(bytes);
+                        DSP_FlushDataCache(m.ring, bytes);
+                    }
+                }
                 for (int s = 0; s < m.numSlots && ok && !m.eof; ++s) {
-                    ok = fillSlot(s);
+                    ok = fillSlot(s, bytes != 0);
                     m.nextSlot = (s + 1) % m.numSlots;
                 }
                 if (ok) {
