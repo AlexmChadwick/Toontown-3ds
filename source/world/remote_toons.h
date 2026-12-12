@@ -93,6 +93,9 @@ private:
         u32 battleClipMs = 0;
         bool inTunnelTrack = false;
         bool isTunnelOut = false;
+        bool tunnelHasPose = false; // a newer broadcast may take over after the track
+        enum class Smoothing : u8 { Follow, AwaitPose, Snap };
+        Smoothing smoothing = Smoothing::Follow;
         float tunnelAge = 0.0f;
         float tunnelDuration = 0.0f;
         float tunnelStraightDur = 0.0f;
