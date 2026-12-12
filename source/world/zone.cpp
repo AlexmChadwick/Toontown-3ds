@@ -1981,7 +1981,7 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
         for (uint32_t j=0;j<ndrawn;++j) drawHook_(drawHookUser_, z.models[drawn[j]], z.lod[drawn[j]]==1);
     for (int pass=1;pass<=2;++pass) {
         renderer.setBlendPass(pass);
-        for (uint32_t j=0;j<ndrawn;++j) renderer.drawModel(z.models[drawn[j]], identity);
+        for (uint32_t j=0;j<ndrawn;++j) renderer.drawModelCached(z.models[drawn[j]], identity);
     }
     renderer.setBlendPass(0);
 #else

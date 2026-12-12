@@ -126,6 +126,11 @@ public:
     using HideTest = bool (*)(void* user, const float* a, const float* b, const float* c);
     void setHidden(u32 revision, HideTest hide, void* user);
     u32 hiddenRevision() const { return hideRevision_; }
+    // Changes whenever anything a draw's GPU commands depend on changes (load, unload, upload
+    // steps, swap, texture LOD bias). Unique across models, so Renderer's recorded command
+    // spans (render/cmd_span.h) key on (model address, revision). Hiding triangles keeps it:
+    // that rewrites index data, not commands.
+    u32 revision() const { return revision_; }
 
 private:
     u16 numTextures_ = 0;
@@ -147,6 +152,8 @@ private:
     u32* hideSaved_ = nullptr; // per collapsed triangle: first index position, then i1 | i2 << 16
     u32 hideCount_ = 0;
     u32 hideCapacity_ = 0;
+    u32 revision_ = 0;
+    void touch();
 
     friend class ModelStaging;
 };

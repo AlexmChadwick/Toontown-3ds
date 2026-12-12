@@ -3,11 +3,13 @@
 #include "render/quality.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 #include "core/log.h"
 #include "core/memory.h"
 #include "morph_shbin.h"
+#include "render/cmd_span.h"
 #include "render/stereo_replay.h"
 #include "world_shbin.h"
 
@@ -97,6 +99,8 @@ bool Renderer::init() {
         mem::LinearGuard g;
         scratch_ = static_cast<u8*>(linearAlloc(kScratchBytes));
     }
+    spanArena_ = static_cast<u32*>(malloc(kSpanArenaWords * sizeof(u32)));
+    if (!spanArena_) TT_LOG("renderer: no span arena, zone chunks draw batch by batch");
     if (!loadProgram(world_shbin, world_shbin_size, &programs_[kModeStatic])) return false;
     if (!loadProgram(morph_shbin, morph_shbin_size, &programs_[kModeMorph])) return false;
     replayable_ = true;
@@ -120,6 +124,9 @@ bool Renderer::loadProgram(const u8* shbin, u32 size, Program* out) {
 }
 
 void Renderer::shutdown() {
+    free(spanArena_);
+    spanArena_ = nullptr;
+    resetSpans();
     for (Program& p : programs_) {
         if (!p.dvlb) continue;
         shaderProgramFree(&p.program);
@@ -201,6 +208,7 @@ void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C
     if (eyeSign <= 0) scratchUsed_ = 0; // the right eye reuses the left eye's frame
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, fogOn_ ? fogClear_ : background_, 0);
     C3D_FrameDrawOn(target);
+    drawnInTarget_ = false;
 
     const float fovy = C3D_AngleFromDegrees(fovYDeg_);
     if (eyeSign == 0) {
@@ -374,6 +382,166 @@ void Renderer::drawModel(Model& model, const C3D_Mtx& world, const Tints* tints,
     drawBatches(model, tints, slotTex, !model.absoluteIndices());
 }
 
+u32 Renderer::spanHash(const Model& model) const {
+    u32 h = static_cast<u32>(reinterpret_cast<uintptr_t>(&model)) >> 3;
+    h = h * 2654435761u + u32(blendPass_) * 40503u + (fogOn_ ? 1u : 0u);
+    return (h >> 16 ^ h) & (kSpanSlots - 1);
+}
+
+// The slot of (model, pass, fog): its entry, or the empty slot where it would go.
+Renderer::Span* Renderer::findSpan(const Model& model) {
+    const u8 pass = static_cast<u8>(blendPass_);
+    for (u32 i = spanHash(model), n = 0; n < kSpanSlots; ++n, i = (i + 1) & (kSpanSlots - 1)) {
+        Span& e = spans_[i];
+        if (!e.model || (e.model == &model && e.pass == pass && e.fog == fogOn_)) return &e;
+    }
+    return nullptr;
+}
+
+void Renderer::resetSpans() {
+    for (Span& e : spans_) e = Span{};
+    spanCount_ = spanUsed_ = 0;
+}
+
+bool Renderer::copySpan(const Span& span) {
+    // The copy goes where citro3d would have put these words: flush the model view (and anything
+    // else pending) first, so the span lands in the state it was recorded after.
+    C3Di_UpdateContext();
+    if (span.words) {
+        u32* buf = nullptr;
+        u32 size = 0, offset = 0;
+        GPUCMD_GetBuffer(&buf, &size, &offset);
+        if (offset & 1) return false;
+        if (float(offset + span.words) > kCmdBufLimit * float(size)) return false;
+        memcpy(buf + offset, spanArena_ + span.offset, span.words * sizeof(u32));
+        GPUCMD_SetBufferOffset(offset + span.words);
+        // The GPU now has the span's last batch state, citro3d's cache the state before it.
+        // Forget ours, so the next batch drawn the usual way sets every group again from
+        // citro3d's cache (a later copy needs nothing: each span sets its own state). The span
+        // writes no uniform but the tint, so the UV shift stays.
+        BatchState next;
+        next.uvShiftValid = batchState_.uvShiftValid;
+        next.uvShift[0] = batchState_.uvShift[0];
+        next.uvShift[1] = batchState_.uvShift[1];
+        batchState_ = next;
+    }
+    stats_.bufferBinds += span.bufferBinds;
+    stats_.drawCalls += span.draws;
+    stats_.triangles += span.triangles;
+    stats_.textureBinds += span.textureBinds;
+    stats_.uniformUploads += span.uniformUploads;
+    stats_.spanCopies++;
+    return true;
+}
+
+void Renderer::recordSpan(Model& model) {
+    // Everything pending (the model view) goes out before the span, and every batch state is
+    // forced inside it, so the words do not depend on what was bound before.
+    C3Di_UpdateContext();
+    u32* base = nullptr;
+    u32 start = 0;
+    GPUCMD_GetBuffer(&base, nullptr, &start);
+    const FrameStats before = stats_;
+    BatchState forced;
+    forced.uvShiftValid = batchState_.uvShiftValid;
+    forced.uvShift[0] = batchState_.uvShift[0];
+    forced.uvShift[1] = batchState_.uvShift[1];
+    batchState_ = forced;
+    drawBatchesBound(model);
+    u32* baseAfter = nullptr;
+    u32 end = 0;
+    GPUCMD_GetBuffer(&baseAfter, nullptr, &end);
+    if (!spanArena_ || baseAfter != base || end < start || ((start | end) & 1)) return;
+    const u32 words = end - start;
+    Span span;
+    span.model = &model;
+    span.revision = model.revision();
+    span.pass = static_cast<u8>(blendPass_);
+    span.fog = fogOn_;
+    span.draws = stats_.drawCalls - before.drawCalls;
+    span.triangles = stats_.triangles - before.triangles;
+    span.textureBinds = stats_.textureBinds - before.textureBinds;
+    span.uniformUploads = stats_.uniformUploads - before.uniformUploads;
+    span.bufferBinds = stats_.bufferBinds - before.bufferBinds;
+    span.words = words;
+    if (words) {
+        bool needTexture = false;
+        for (u32 i = 0; i < model.numBatches(); ++i) {
+            const Batch& b = model.batch(i);
+            if (blendPass_ && (b.blend == kBlendAlpha) != (blendPass_ == 2)) continue;
+            needTexture = b.texture != 0xFFFF && model.texture(b.texture);
+            break;
+        }
+        SpanCheck check;
+        if (!checkModelSpan(base + start, words, u32(programs_[kModeStatic].uTint), needTexture, &check) ||
+            check.draws != span.draws) {
+            span.refused = true;
+            span.words = 0;
+            stats_.spanRefused = check.refusedReg ? check.refusedReg : 0x30000;
+            static u32 logged = 0;
+            if (logged != stats_.spanRefused) {
+                logged = stats_.spanRefused;
+                TT_LOG("renderer: chunk span refused %lx (%lu draws, %lu words)", (unsigned long)logged,
+                       (unsigned long)span.draws, (unsigned long)words);
+            }
+        }
+    }
+    if (span.refused) span.draws = span.triangles = 0;
+    // Replace a stale entry for this model and pass, else take a free slot; a full table or
+    // arena starts over (the next frames record their working set again).
+    const u32 need = span.refused ? 0 : words;
+    if (need > kSpanArenaWords) return;
+    Span* slot = findSpan(model);
+    if (spanUsed_ + need > kSpanArenaWords || !slot || (!slot->model && spanCount_ == kSpanMaxUsed)) {
+        resetSpans();
+        slot = findSpan(model);
+    }
+    if (!slot->model) ++spanCount_;
+    span.offset = spanUsed_;
+    if (!span.refused) {
+        memcpy(spanArena_ + spanUsed_, base + start, words * sizeof(u32));
+        spanUsed_ += words;
+        stats_.spanRecords++;
+    }
+    *slot = span;
+}
+
+void Renderer::drawModelCached(Model& model, const C3D_Mtx& world) {
+    if (!model.loaded()) return;
+    if (!model.absoluteIndices() || skyPass_ || onlyBatch_ >= 0 || baseTint_[0] != 1.0f || baseTint_[1] != 1.0f ||
+        baseTint_[2] != 1.0f || baseTint_[3] != 1.0f) {
+        drawModel(model, world);
+        return;
+    }
+    if (!beginDraw(model.boundsMin(), model.boundsMax(), world)) return;
+    bindMode(kModeStatic);
+    setModelView(world, model.posScale(), model.posOffset());
+    if (programs_[kModeStatic].uUvShift >= 0 && batchState_.uploadUvShift(uvShift_)) {
+        ++stats_.uniformUploads;
+        C3D_FVUnifSet(GPU_VERTEX_SHADER, programs_[kModeStatic].uUvShift, uvShift_[0], uvShift_[1], 0, 0);
+    }
+    const Span* span = findSpan(model);
+    if (span && (!span->model || span->revision != model.revision())) span = nullptr; // (re)record
+    if (!span) {
+        recordSpan(model);
+        return;
+    }
+    // A copy before any real draw on this target would leave citro3d's DrawUsed flag clear, and
+    // the next split would skip the framebuffer flush.
+    if (!span->refused && drawnInTarget_ && copySpan(*span)) return;
+    drawBatchesBound(model);
+}
+
+void Renderer::drawBatchesBound(Model& model) {
+    if (batchState_.bindGeometry(model.vertices())) {
+        C3D_BufInfo* buf = C3D_GetBufInfo();
+        ++stats_.bufferBinds;
+        BufInfo_Init(buf);
+        BufInfo_Add(buf, model.vertices(), kVertexStride, 3, 0x210);
+    }
+    drawBatches(model, nullptr, nullptr, false);
+}
+
 void Renderer::drawSky(Model& model, const C3D_Mtx& world, bool fogged) {
     if (!model.loaded()) return;
     const bool fogOff = fogOn_ && !fogged;
@@ -479,6 +647,7 @@ bool Renderer::drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u
     BufInfo_Add(buf, vdst, kVertexStride, 3, 0x210);
     batchState_.geometryValid = false;
     C3D_DrawElements(GPU_TRIANGLES, numIndices, C3D_UNSIGNED_SHORT, idst);
+    drawnInTarget_ = true;
     stats_.drawCalls++;
     stats_.triangles += numIndices / 3;
     C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
@@ -549,6 +718,7 @@ void Renderer::drawBatches(Model& model, const Tints* tints, const C3D_Tex* cons
             BufInfo_Add(buf, vbase + b.firstVertex * kVertexStride, kVertexStride, 3, 0x210);
         }
         C3D_DrawElements(GPU_TRIANGLES, b.numIndices, C3D_UNSIGNED_SHORT, model.indices() + b.firstIndex);
+        drawnInTarget_ = true;
 
         stats_.drawCalls++;
         stats_.triangles += b.numIndices / 3;

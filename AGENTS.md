@@ -368,6 +368,17 @@ Key decisions:
      register groups match the GPU after the copy. A span holding a framebuffer, command
      list or f24 projection write falls back to a second pass (autotest `stats:` lines print
      `replay <words> refused <reason>`). Old Azahar stereo idle CPU 5.73 to 3.82 ms (mono 3.31).
+   - Zone chunks draw through `Renderer::drawModelCached`: a chunk pass's citro3d words are
+     recorded once (pending state flushed first, every batch state forced) and copied on later
+     frames (`render/cmd_span.*`, host test `tools/perf_test/cmd_span.cpp`). The key is model
+     address, `Model::revision()`, blend pass and fog. Anything that changes a model's GPU
+     commands (textures, LOD bias, batches, buffers) must call `Model::touch` through the
+     existing load / upload / swap / bias paths; index rewrites (`setHidden`) need not.
+     `checkModelSpan` allows only the registers citro3d 1.7.1 writes for a batch (texture
+     unit 0, texenv 0, the C3Di_EffectBind group, buffers, draw) and uniform data only into
+     the tint; a refused span draws batch by batch (`stats:` prints `spans <copied>+<recorded>
+     refused <reg>`). After a copy the renderer forgets its batch state, so the next ordinary
+     draw sets every group again. Old Azahar TTC dplace 1.88 to 0.48 ms.
 
 ## 5. Dual-screen and control design
 

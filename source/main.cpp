@@ -744,7 +744,7 @@ int main() {
         touchPosition touch;
         hidTouchRead(&touch);
         if (autotest.active() && secondElapsed) {
-            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu replay %lu refused %lx",
+            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu replay %lu refused %lx spans %lu+%lu refused %lx",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
                    static_cast<unsigned long>(lastStats.modelsSkipped),
                    static_cast<unsigned long>(lastStats.drawCalls), static_cast<unsigned long>(lastStats.triangles),
@@ -752,7 +752,10 @@ int main() {
                    static_cast<unsigned long>(lastStats.textureBinds),
                    static_cast<unsigned long>(lastStats.bufferBinds),
                    static_cast<unsigned long>(lastStats.replayWords),
-                   static_cast<unsigned long>(lastStats.replayRefused));
+                   static_cast<unsigned long>(lastStats.replayRefused),
+                   static_cast<unsigned long>(lastStats.spanCopies),
+                   static_cast<unsigned long>(lastStats.spanRecords),
+                   static_cast<unsigned long>(lastStats.spanRefused));
             const tt::alloc::Counts allocNow = tt::alloc::counts();
             TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f allocs %lu+%lu",
                    autotest.label(), static_cast<unsigned>(mallinfo().uordblks / 1024),

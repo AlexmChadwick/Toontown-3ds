@@ -99,7 +99,13 @@ void Tints::setAll(float r, float g, float b) {
 
 Model::~Model() { unload(); }
 
+void Model::touch() {
+    static u32 next = 0; // loader threads load models too
+    revision_ = __atomic_add_fetch(&next, 1, __ATOMIC_RELAXED);
+}
+
 void Model::unload() {
+    touch();
     mem::LinearGuard g;
     if (textures_) {
         for (u16 i = 0; i < numTextures_; i++) {
@@ -178,6 +184,7 @@ void Model::swap(Model& o) {
     std::swap(hideSaved_, o.hideSaved_);
     std::swap(hideCount_, o.hideCount_);
     std::swap(hideCapacity_, o.hideCapacity_);
+    std::swap(revision_, o.revision_);
 }
 
 void Model::setHidden(u32 revision, HideTest hide, void* user) {
@@ -225,6 +232,7 @@ void Model::setHidden(u32 revision, HideTest hide, void* user) {
 }
 
 void Model::setSignLodBias(float bias) {
+    touch();
 #ifdef __3DS__
     for (u16 i = 0; i < numTextures_ && i < 32; ++i)
         if (textures_[i].data && (signFonts_ >> i & 1u)) C3D_TexSetLodBias(&textures_[i], bias);
@@ -234,6 +242,7 @@ void Model::setSignLodBias(float bias) {
 }
 
 void Model::applyAnisoLodBias() {
+    touch();
 #ifdef __3DS__
     for (u16 b = 0; b < numBatches_; ++b) {
         const Batch& bt = batches_[b];
@@ -558,6 +567,7 @@ bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool) {
 }
 
 ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
+    dst.touch();
     if (stage_ == Stage::Done) return Result::Complete;
     if (stage_ == Stage::Empty) return Result::Error;
     const u64 t0 = svcGetSystemTick();

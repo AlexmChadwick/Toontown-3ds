@@ -24,6 +24,9 @@ struct FrameStats {
     u32 replayWords = 0;   // command words the right eye copied from the left (replayLeftEye)
     u32 replayRefused = 0; // why it drew instead: 1 span split or not open, 2 alignment, 3 buffer
                            // full, 4 overlap, 0x10000 | register for a refused command
+    u32 spanCopies = 0;    // zone chunk passes copied from a recorded span (drawModelCached)
+    u32 spanRecords = 0;   // zone chunk passes recorded
+    u32 spanRefused = 0;   // last refused recording (SpanCheck::refusedReg), sticky in a frame
 };
 
 class Renderer {
@@ -53,6 +56,10 @@ public:
     // texSlot is non-zero (toon clothing). A null entry keeps the batch's own texture.
     void drawModel(Model& model, const C3D_Mtx& world, const Tints* tints = nullptr,
                    const C3D_Tex* const* slotTex = nullptr);
+    // Static zone chunks: drawModel without tints, slot textures or a base tint, whose batch
+    // commands are recorded the first time and copied on later frames (render/cmd_span.h) while
+    // the model's revision, the blend pass and the fog mode stay the same.
+    void drawModelCached(Model& model, const C3D_Mtx& world);
     // Vertex-animated part: blends anim frames a and b (weight `blend` on b).
     // The current frame's view frustum test (world-space sphere).
     bool inView(const C3D_FVec& center, float radius) const { return sphereVisible(center, radius); }
@@ -147,6 +154,33 @@ private:
     void applyWorldState();
     // Ends the left eye's recorded span (stereo): canonical state, flushed, then the offset.
     void closeRecording();
+    // drawModelCached's recorded spans: words in one heap arena, entries keyed by model address,
+    // revision, blend pass and fog. Both are reset together when either fills.
+    struct Span {
+        const Model* model = nullptr;
+        u32 revision = 0;
+        u32 offset = 0, words = 0;
+        u32 draws = 0, triangles = 0, textureBinds = 0, uniformUploads = 0;
+        u32 bufferBinds = 0;
+        u8 pass = 0;
+        bool fog = false;
+        bool refused = false; // checkModelSpan said no: this model and pass draw batch by batch
+    };
+    // Open addressing on (model, pass, fog); at most kSpanMaxUsed slots are taken.
+    static constexpr u32 kSpanSlots = 512;
+    static constexpr u32 kSpanMaxUsed = 384;
+    static constexpr u32 kSpanArenaWords = 48 * 1024; // 192 KiB
+    u32 spanHash(const Model& model) const;
+    Span* findSpan(const Model& model);
+    void resetSpans();
+    bool copySpan(const Span& span);
+    void recordSpan(Model& model);
+    void drawBatchesBound(Model& model); // drawModel's tail: geometry, then every batch
+    Span spans_[kSpanSlots];
+    u32 spanCount_ = 0;
+    u32* spanArena_ = nullptr;
+    u32 spanUsed_ = 0;
+    bool drawnInTarget_ = false; // a C3D_DrawElements since the target was bound (citro3d's DrawUsed)
     struct Recording {
         u32* base = nullptr; // gpuCmdBuf when the span opened; a split moves it
         u32 start = 0, end = 0;
