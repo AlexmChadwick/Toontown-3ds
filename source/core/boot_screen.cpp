@@ -82,7 +82,7 @@ void linkScreens() {
 void drawFrame() {
     if (!gTop || !gBottom) return;
     C2D_TextBufClear(gBuf);
-    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    ::tt::gpu::frameBegin(C3D_FRAME_SYNCDRAW);
     linkScreens();
     if (gShot == 1) {
         tt::shot::dumpTarget(gTop, "sdmc:/3ds/toontown3ds/shot_boot_top.bin");
@@ -161,7 +161,7 @@ void showFatal(const char* title, const char* detail) {
         hidScanInput();
         if (hidKeysDown() & KEY_START) break;
         C2D_TextBufClear(gBuf);
-        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+        ::tt::gpu::frameBegin(C3D_FRAME_SYNCDRAW);
         linkScreens();
         C2D_TargetClear(gTop, kSkyTop);
         C2D_SceneBegin(gTop);

@@ -271,7 +271,9 @@ int main() {
     if (!C3D_Init(2 * C3D_DEFAULT_CMDBUF_SIZE)) { // 512 KB; stress tests overflowed 256 KB at ~700 draws
         tt::crash::panic("Graphics could not start (C3D_Init)", "Not enough graphics memory.", nullptr);
     }
-    C3D_FrameRate(30.0f); // AGENTS.md: locked 30 fps on Old 3DS
+    // AGENTS.md: locked 30 fps on Old 3DS. The counter moves every vblank; tt::gpu::frameBegin
+    // keeps frames two vblanks apart, so an overrun frame costs 50 ms, not 66.7 ms.
+    C3D_FrameRate(60.0f);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     C2D_Prepare();
     tt::render::loadUiFont(); // before any panel parses text
@@ -780,7 +782,7 @@ int main() {
             }
             if (in.down & (KEY_A | KEY_TOUCH)) tt::audio::playSfx(sfxClick);
             tt::prof::lap(tt::prof::kFrontUpdate);
-            C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+            ::tt::gpu::frameBegin(C3D_FRAME_SYNCDRAW);
             tt::prof::lap(tt::prof::kWait);
             renderer.resetStats();
             toonCache.pump(); // previous GPU frame is complete: publish streamed poses
@@ -3669,7 +3671,7 @@ int main() {
         stereoActive = uiState.stereo && slider > 0.0f;
 
         tt::prof::lap(tt::prof::kActors); // stereo toggle
-        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+        ::tt::gpu::frameBegin(C3D_FRAME_SYNCDRAW);
         tt::prof::lap(tt::prof::kWait);
         place.zone().frameFence();
         if (releaseZoneCard) { // the card's last frame is complete

@@ -337,6 +337,12 @@ Key decisions:
      Verify both screens with `tools/perf_test/cia_profile.py --capture`.
    - Call `C2D_Prepare()` before 2D drawing after any custom shader use.
    - Use one `C3D_FrameBegin`/`C3D_FrameEnd` pair per frame.
+   - Begin every frame with `tt::gpu::frameBegin` (`core/gpu_sync.*`), never a bare
+     `C3D_FrameBegin`. citro3d runs at `C3D_FrameRate(60)` and the wrapper keeps frames two
+     vblanks apart: at `C3D_FrameRate(30)` the frame counter moved only on even vblanks, so
+     a frame just over 33.3 ms waited to 66.7 ms (15 fps) instead of 50 ms (20 fps).
+     `tt::gpu::frameSync` waits for citro3d's gx queue and then one vblank, so it stays a
+     GPU fence with the shorter tick.
    - Load the initial TTC sky and minimap with the place and the shared laff atlas
      during UI setup. `Sky::setZone` replaces GPU data: call it only at boot or
      after `C3D_FrameBegin(C3D_FRAME_SYNCDRAW)` before drawing either eye.

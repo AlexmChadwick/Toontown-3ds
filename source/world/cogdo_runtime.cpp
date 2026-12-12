@@ -834,7 +834,7 @@ bool CogdoRuntime::frame(BossFrame &frame) {
     }
     simulate(frame, *interior, game, now);
     prof::lap(prof::kCogdoUpdate);
-    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    ::tt::gpu::frameBegin(C3D_FRAME_SYNCDRAW);
     prof::lap(prof::kWait);
     frame.cache.pump();
     frame.suits.pumpAssets();
