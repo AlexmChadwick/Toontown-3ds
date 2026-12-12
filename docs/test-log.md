@@ -2611,3 +2611,12 @@ strides and neutral after stopping. Three capture-heavy windows at
 run request. ASan/UBSan on the new code checked vertex and attachment
 keys through queuing, staging and publication, reverse switch and stop.
 Simulated linear peak 4000128 bytes. Real SD latency still unmeasured.
+
+### 2026-12-12 Old Azahar, 2838581 TTC repeat
+
+`dec12-ttc`, 100 percent, Null sink, 3DSX `4c190644`, no gameplay
+captures. Boot to first step 5925 ms. Motion 29.50 fps mean in ten
+windows, four TTC poses 29.84 in 49. Seven hitches, largest 67.64 ms.
+Sampled heap peak 3771 KiB, minimum free linear/VRAM 10598/4194 KiB.
+Completed with zero logged emulator panics. This excludes live travel,
+online crowds, DSP and device latency. See `qa/oldperf/AFTER.md`.

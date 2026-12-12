@@ -1,0 +1,174 @@
+28385815b71ec5436176214baa214fb16be1a39a
+3DSX SHA-256 4c1906442b0b5eea00f2d287e6262309f3164c90601496ad0f841c3651d4a3e6
+[4006026485489] boot: heaps 24576 KB + linear 24576 KB (commit free at start 94484 KB, 0 retries)
+[4006026485489] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400 cogs low
+[4006026485489] boot: Old 3DS, romfs 00000000
+[4006026485573] audio: DSP memory unavailable at 1FF00000 (query 00000000 perm 0) - silent mode
+[4006026486358] shot: sdmc:/3ds/toontown3ds/shot_boot_top.bin ok
+[4006026486408] shot: sdmc:/3ds/toontown3ds/shot_boot_bottom.bin ok
+[4006026491378] boot: TTC foreground ready=1 wait=958 ms
+[4006026491414] autotest: step 193 'battle: sound'
+[4006026491619] net: playing as 100000100 "Test Toon" laff 15/15
+[4006026491653] net: battle 200000030 zone 2000 at 0.0,0.0,4.0 state WaitForInput: 4 cogs, 1 toons
+[4006026491718] prof: [battle: sound] hitch total 66.84 busy 42.23 ms largest net 37.73
+[4006026491719] battle: joined 200000030 at 0.0,0.0 heading -0 (4 cogs, 1 toons)
+[4006026491720] battle: state WaitForInput (active 1)
+[4006026491753] player: anim 3 at 0.0,0.0,4.00 (ground 3.26)
+[4006026491813] battle: cog 200000021 f hp 12/12
+[4006026491813] battle: cog 200000022 cc hp 12/12
+[4006026491813] battle: cog 200000023 sc hp 12/12
+[4006026491814] battle: cog 200000024 bf hp 12/12
+[4006026491815] prof: [battle: sound] hitch total 62.83 busy 34.70 ms largest hud 29.72
+[4006026492387] stats: [battle: sound] fps 27.8 cpu 0.00 gpu 0.51 cmdbuf 11% skipped 0 draws 135 tris 12771 uniforms 71 texbinds 113 vbo 23
+[4006026492388] stats: [battle: sound] heap 4630K linfree 12729K vramfree 4194K toons 0 remote 0 pos 0.0,-4.8,4.0 h -180
+[4006026493390] stats: [battle: sound] fps 29.9 cpu 7.67 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006026493391] stats: [battle: sound] heap 3694K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026493725] net: battle 200000030: requestAttack track 3 level 1 target -1
+[4006026493759] net: battle 200000030 state PlayMovie
+[4006026493759] battle: state PlayMovie (active 1)
+[4006026493759] battle: movie: 17 effects, 5 steps, 29678 ms
+[4006026494115] prof: [battle: sound] hitch total 56.32 busy 28.00 ms largest wait 28.32
+[4006026494165] prof: [battle: sound] hitch total 50.18 busy 44.87 ms largest dact 40.23
+[4006026494394] stats: [battle: sound] fps 28.9 cpu 5.40 gpu 0.51 cmdbuf 13% skipped 0 draws 173 tris 15170 uniforms 89 texbinds 147 vbo 34
+[4006026494394] stats: [battle: sound] heap 4056K linfree 12322K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026495397] stats: [battle: sound] fps 29.9 cpu 7.43 gpu 0.51 cmdbuf 15% skipped 0 draws 197 tris 16012 uniforms 95 texbinds 168 vbo 40
+[4006026495397] stats: [battle: sound] heap 3702K linfree 10862K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026496400] stats: [battle: sound] fps 29.9 cpu 6.37 gpu 0.51 cmdbuf 15% skipped 0 draws 197 tris 16012 uniforms 95 texbinds 168 vbo 40
+[4006026496400] stats: [battle: sound] heap 3702K linfree 10862K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026496632] battle: cog 200000021 f hp 6/12
+[4006026496632] battle: cog 200000022 cc hp 6/12
+[4006026496632] battle: cog 200000023 sc hp 6/12
+[4006026496633] battle: cog 200000024 bf hp 6/12
+[4006026497403] stats: [battle: sound] fps 29.9 cpu 6.01 gpu 0.51 cmdbuf 15% skipped 0 draws 195 tris 15946 uniforms 94 texbinds 166 vbo 39
+[4006026497403] stats: [battle: sound] heap 3703K linfree 10788K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026497669] prof: [battle: sound] hitch total 65.96 busy 32.99 ms largest wait 32.97
+[4006026498405] stats: [battle: sound] fps 28.9 cpu 6.15 gpu 0.51 cmdbuf 13% skipped 0 draws 168 tris 15908 uniforms 87 texbinds 142 vbo 35
+[4006026498405] stats: [battle: sound] heap 4160K linfree 11529K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026499408] stats: [battle: sound] fps 29.9 cpu 6.66 gpu 0.51 cmdbuf 13% skipped 0 draws 170 tris 16078 uniforms 87 texbinds 144 vbo 35
+[4006026499408] stats: [battle: sound] heap 3706K linfree 11155K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026500410] stats: [battle: sound] fps 29.9 cpu 5.61 gpu 0.50 cmdbuf 13% skipped 0 draws 170 tris 16078 uniforms 87 texbinds 144 vbo 35
+[4006026500411] stats: [battle: sound] heap 3706K linfree 11155K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026501178] prof: [battle: sound] hitch total 65.86 busy 32.82 ms largest wait 33.04
+[4006026501412] stats: [battle: sound] fps 28.9 cpu 5.52 gpu 0.50 cmdbuf 10% skipped 0 draws 125 tris 13753 uniforms 42 texbinds 110 vbo 24
+[4006026501413] stats: [battle: sound] heap 4959K linfree 11257K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026502415] stats: [battle: sound] fps 29.9 cpu 6.27 gpu 0.50 cmdbuf 10% skipped 0 draws 132 tris 14771 uniforms 42 texbinds 114 vbo 24
+[4006026502416] stats: [battle: sound] heap 3706K linfree 10344K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026503418] stats: [battle: sound] fps 29.9 cpu 4.98 gpu 0.50 cmdbuf 10% skipped 0 draws 132 tris 14771 uniforms 42 texbinds 114 vbo 24
+[4006026503418] stats: [battle: sound] heap 3706K linfree 10344K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026503552] prof: [battle: sound] hitch total 66.82 busy 33.88 ms largest wait 32.94
+[4006026504421] stats: [battle: sound] fps 28.9 cpu 4.73 gpu 0.50 cmdbuf 12% skipped 0 draws 154 tris 15353 uniforms 67 texbinds 127 vbo 30
+[4006026504422] stats: [battle: sound] heap 3707K linfree 11103K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026505424] stats: [battle: sound] fps 29.9 cpu 6.31 gpu 0.50 cmdbuf 12% skipped 0 draws 154 tris 15353 uniforms 67 texbinds 127 vbo 30
+[4006026505425] stats: [battle: sound] heap 3707K linfree 11103K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026506427] stats: [battle: sound] fps 29.9 cpu 5.22 gpu 0.50 cmdbuf 12% skipped 0 draws 154 tris 15353 uniforms 67 texbinds 127 vbo 30
+[4006026506427] stats: [battle: sound] heap 3707K linfree 11103K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026507061] prof: [battle: sound] hitch total 66.25 busy 33.24 ms largest wait 33.01
+[4006026507430] stats: [battle: sound] fps 28.9 cpu 5.20 gpu 0.50 cmdbuf 10% skipped 0 draws 131 tris 13354 uniforms 48 texbinds 109 vbo 25
+[4006026507430] stats: [battle: sound] heap 4492K linfree 11361K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026508432] stats: [battle: sound] fps 29.9 cpu 6.10 gpu 0.50 cmdbuf 11% skipped 0 draws 140 tris 13423 uniforms 48 texbinds 118 vbo 25
+[4006026508433] stats: [battle: sound] heap 3707K linfree 10787K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026509435] stats: [battle: sound] fps 29.9 cpu 5.04 gpu 0.50 cmdbuf 11% skipped 0 draws 140 tris 13423 uniforms 48 texbinds 118 vbo 25
+[4006026509435] stats: [battle: sound] heap 3707K linfree 10787K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026510004] prof: [battle: sound] hitch total 67.30 busy 34.22 ms largest wait 33.08
+[4006026510439] stats: [battle: sound] fps 28.9 cpu 4.86 gpu 0.50 cmdbuf 13% skipped 0 draws 171 tris 16260 uniforms 91 texbinds 142 vbo 36
+[4006026510439] stats: [battle: sound] heap 3995K linfree 11135K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026511442] stats: [battle: sound] fps 29.9 cpu 6.29 gpu 0.51 cmdbuf 14% skipped 0 draws 170 tris 16236 uniforms 90 texbinds 142 vbo 35
+[4006026511442] stats: [battle: sound] heap 3710K linfree 10944K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026511508] autotest: step 194 'battle: drop'
+[4006026512444] stats: [battle: drop] fps 29.9 cpu 5.65 gpu 0.51 cmdbuf 14% skipped 0 draws 172 tris 16264 uniforms 91 texbinds 144 vbo 36
+[4006026512445] stats: [battle: drop] heap 3710K linfree 10944K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026513447] stats: [battle: drop] fps 29.9 cpu 5.69 gpu 0.51 cmdbuf 13% skipped 0 draws 172 tris 16264 uniforms 91 texbinds 144 vbo 36
+[4006026513447] stats: [battle: drop] heap 3710K linfree 10944K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026513513] prof: [battle: drop] hitch total 66.34 busy 33.31 ms largest wait 33.03
+[4006026514450] stats: [battle: drop] fps 28.9 cpu 6.51 gpu 0.51 cmdbuf 13% skipped 0 draws 167 tris 15953 uniforms 87 texbinds 140 vbo 33
+[4006026514450] stats: [battle: drop] heap 3888K linfree 10539K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026515453] stats: [battle: drop] fps 29.9 cpu 5.73 gpu 0.51 cmdbuf 13% skipped 0 draws 167 tris 15995 uniforms 87 texbinds 141 vbo 33
+[4006026515453] stats: [battle: drop] heap 3710K linfree 10252K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026515653] prof: [battle: drop] hitch total 66.13 busy 33.15 ms largest wait 32.98
+[4006026516455] stats: [battle: drop] fps 28.9 cpu 5.55 gpu 0.51 cmdbuf 12% skipped 0 draws 152 tris 15202 uniforms 72 texbinds 128 vbo 32
+[4006026516456] stats: [battle: drop] heap 3713K linfree 10559K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026517458] stats: [battle: drop] fps 29.9 cpu 6.37 gpu 0.51 cmdbuf 12% skipped 0 draws 152 tris 15202 uniforms 72 texbinds 128 vbo 32
+[4006026517458] stats: [battle: drop] heap 3713K linfree 10559K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026518461] stats: [battle: drop] fps 29.9 cpu 5.38 gpu 0.51 cmdbuf 12% skipped 0 draws 152 tris 15202 uniforms 72 texbinds 128 vbo 32
+[4006026518461] stats: [battle: drop] heap 3713K linfree 10559K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026519128] prof: [battle: drop] hitch total 65.95 busy 33.06 ms largest wait 32.89
+[4006026519463] stats: [battle: drop] fps 28.9 cpu 5.31 gpu 0.51 cmdbuf 9% skipped 0 draws 120 tris 13453 uniforms 39 texbinds 103 vbo 22
+[4006026519463] stats: [battle: drop] heap 4990K linfree 11447K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026520466] stats: [battle: drop] fps 29.9 cpu 6.00 gpu 0.51 cmdbuf 11% skipped 0 draws 136 tris 14543 uniforms 41 texbinds 116 vbo 24
+[4006026520466] stats: [battle: drop] heap 3713K linfree 9899K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026521469] stats: [battle: drop] fps 29.9 cpu 5.14 gpu 0.51 cmdbuf 10% skipped 0 draws 136 tris 14543 uniforms 41 texbinds 116 vbo 24
+[4006026521469] stats: [battle: drop] heap 3713K linfree 9899K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026522472] stats: [battle: drop] fps 29.9 cpu 4.80 gpu 0.51 cmdbuf 10% skipped 0 draws 136 tris 14543 uniforms 41 texbinds 116 vbo 24
+[4006026522472] stats: [battle: drop] heap 3713K linfree 9899K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026523442] net: battle 200000030: movieDone
+[4006026523475] stats: [battle: drop] fps 29.9 cpu 4.85 gpu 0.51 cmdbuf 10% skipped 0 draws 136 tris 14543 uniforms 41 texbinds 116 vbo 24
+[4006026523475] stats: [battle: drop] heap 3713K linfree 9899K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026523476] net: battle 200000030 state WaitForInput
+[4006026523476] battle: state WaitForInput (active 1)
+[4006026523575] prof: [battle: drop] hitch total 67.18 busy 34.17 ms largest wait 33.01
+[4006026524478] stats: [battle: drop] fps 28.9 cpu 5.79 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006026524478] stats: [battle: drop] heap 3711K linfree 12079K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026525481] stats: [battle: drop] fps 29.9 cpu 4.95 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006026525481] stats: [battle: drop] heap 3711K linfree 12079K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026525481] net: battle 200000030: requestAttack track 3 level 1 target -1
+[4006026525514] net: battle 200000030 state PlayMovie
+[4006026525515] battle: state PlayMovie (active 1)
+[4006026525515] battle: movie: 9 effects, 1 steps, 9600 ms
+[4006026526484] stats: [battle: drop] fps 29.9 cpu 4.94 gpu 0.51 cmdbuf 14% skipped 0 draws 183 tris 15781 uniforms 95 texbinds 154 vbo 40
+[4006026526484] stats: [battle: drop] heap 4091K linfree 11333K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026527487] stats: [battle: drop] fps 29.9 cpu 5.90 gpu 0.51 cmdbuf 15% skipped 0 draws 197 tris 16012 uniforms 95 texbinds 168 vbo 40
+[4006026527487] stats: [battle: drop] heap 3713K linfree 10191K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026528388] battle: cog 200000021 f hp 0/12
+[4006026528388] battle: cog 200000022 cc hp 0/12
+[4006026528388] battle: cog 200000023 sc hp 0/12
+[4006026528389] battle: cog 200000024 bf hp 0/12
+[4006026528490] stats: [battle: drop] fps 29.9 cpu 6.34 gpu 0.51 cmdbuf 15% skipped 0 draws 195 tris 15946 uniforms 95 texbinds 166 vbo 39
+[4006026528490] stats: [battle: drop] heap 3713K linfree 10191K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026529024] prof: [battle: drop] hitch total 66.53 busy 33.56 ms largest wait 32.96
+[4006026529492] stats: [battle: drop] fps 28.9 cpu 6.06 gpu 0.50 cmdbuf 14% skipped 0 draws 180 tris 14855 uniforms 86 texbinds 153 vbo 32
+[4006026529493] stats: [battle: drop] heap 4966K linfree 10461K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026530495] stats: [battle: drop] fps 29.9 cpu 6.87 gpu 0.51 cmdbuf 13% skipped 0 draws 180 tris 14855 uniforms 86 texbinds 153 vbo 32
+[4006026530495] stats: [battle: drop] heap 3713K linfree 9638K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026531498] stats: [battle: drop] fps 29.9 cpu 5.72 gpu 0.51 cmdbuf 13% skipped 0 draws 180 tris 14855 uniforms 86 texbinds 153 vbo 32
+[4006026531498] stats: [battle: drop] heap 3713K linfree 9638K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026531531] autotest: step 197 'fight: rounds'
+[4006026532501] stats: [fight: rounds] fps 29.9 cpu 5.48 gpu 0.51 cmdbuf 13% skipped 0 draws 180 tris 14855 uniforms 86 texbinds 153 vbo 32
+[4006026532501] stats: [fight: rounds] heap 3713K linfree 9638K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026533504] stats: [fight: rounds] fps 29.9 cpu 5.53 gpu 0.51 cmdbuf 13% skipped 0 draws 180 tris 14855 uniforms 86 texbinds 153 vbo 32
+[4006026533504] stats: [fight: rounds] heap 3713K linfree 9638K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026534506] stats: [fight: rounds] fps 29.9 cpu 5.48 gpu 0.51 cmdbuf 13% skipped 0 draws 179 tris 14759 uniforms 72 texbinds 149 vbo 29
+[4006026534507] stats: [fight: rounds] heap 3713K linfree 9638K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026535141] net: battle 200000030: movieDone
+[4006026535175] net: battle 200000030 state Reward
+[4006026535175] battle: state Reward (active 1)
+[4006026535508] stats: [fight: rounds] fps 29.9 cpu 5.47 gpu 0.51 cmdbuf 10% skipped 0 draws 136 tris 13380 uniforms 40 texbinds 118 vbo 23
+[4006026535508] stats: [fight: rounds] heap 3804K linfree 9636K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026536511] stats: [fight: rounds] fps 29.9 cpu 4.80 gpu 0.51 cmdbuf 10% skipped 0 draws 136 tris 13380 uniforms 40 texbinds 119 vbo 23
+[4006026536511] stats: [fight: rounds] heap 3713K linfree 9572K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026537514] stats: [fight: rounds] fps 29.9 cpu 4.32 gpu 0.51 cmdbuf 10% skipped 0 draws 136 tris 13380 uniforms 40 texbinds 119 vbo 23
+[4006026537514] stats: [fight: rounds] heap 3713K linfree 9572K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006026537681] net: battle 200000030: rewardDone
+[4006026537715] net: battle 200000030 state Resume
+[4006026537715] battle: state Resume (active 1)
+[4006026537715] battle: left 200000030
+[4006026537815] prof: [fight: rounds] hitch total 67.00 busy 34.06 ms largest wait 32.95
+[4006026537848] player: anim 0 at 0.0,-6.0,3.26 (ground 3.26)
+[4006026538517] stats: [fight: rounds] fps 28.9 cpu 4.36 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 14248 uniforms 49 texbinds 108 vbo 28
+[4006026538517] stats: [fight: rounds] heap 4344K linfree 11141K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006026539520] stats: [fight: rounds] fps 29.9 cpu 5.79 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006026539520] stats: [fight: rounds] heap 3713K linfree 10332K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006026540523] stats: [fight: rounds] fps 29.9 cpu 5.02 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006026540523] stats: [fight: rounds] heap 3713K linfree 10332K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006026541525] stats: [fight: rounds] fps 29.9 cpu 4.85 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006026541526] stats: [fight: rounds] heap 3713K linfree 10332K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006026542528] stats: [fight: rounds] fps 29.9 cpu 4.85 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006026542529] stats: [fight: rounds] heap 3713K linfree 10332K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006026543531] stats: [fight: rounds] fps 29.9 cpu 4.90 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006026543531] stats: [fight: rounds] heap 3713K linfree 10332K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006026544534] stats: [fight: rounds] fps 29.9 cpu 4.85 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006026544534] stats: [fight: rounds] heap 3713K linfree 10332K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006026545537] stats: [fight: rounds] fps 29.9 cpu 4.85 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006026545537] stats: [fight: rounds] heap 3713K linfree 10332K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006026546540] stats: [] fps 29.9 cpu 4.85 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006026546540] stats: [] heap 3713K linfree 10332K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006026546540] autotest: finished
