@@ -99,7 +99,7 @@ bool Place::resolve(u32 zoneId, const char* ext, char* out, size_t outSize) cons
     const char* dir = kind == PlaceKind::Interior ? "interiors" : "zones";
     // A street is one file for the whole branch (2100 = Silly Street); its cells
     // (2101..2199) are server zones inside it.
-    const u32 fileZone = kind == PlaceKind::Street ? zoneId - zoneId % 100 : zoneId;
+    const u32 fileZone = assetZone(zoneId, kind == PlaceKind::Street);
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/%s/%lu.%s", dir, static_cast<unsigned long>(fileZone), ext);
     return exists(out);
 }
@@ -107,8 +107,9 @@ bool Place::resolve(u32 zoneId, const char* ext, char* out, size_t outSize) cons
 namespace {
 
 bool tzPath(u32 zoneId, char* out, size_t outSize) {
-    if (placeKind(zoneId) == PlaceKind::Interior) return false;
-    const u32 fileZone = placeKind(zoneId) == PlaceKind::Street ? zoneId - zoneId % 100 : zoneId;
+    const PlaceKind kind = placeKind(zoneId);
+    if (kind == PlaceKind::Interior) return false;
+    const u32 fileZone = assetZone(zoneId, kind == PlaceKind::Street);
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/zones/%lu.tz", static_cast<unsigned long>(fileZone));
     return exists(out);
 }

@@ -601,20 +601,21 @@ int main() {
     u32 systemsZone = place.zoneId();
     auto syncZoneSystems = [&]() {
         const u32 zone = place.zoneId();
+        const u32 assets = tt::world::assetZone(zone, place.kind() == tt::world::PlaceKind::Street);
         systemsZone = zone;
         zoneActors.loadPoints(place.pointsPath());
         cchars.setZone(zone);
         fishing.setZone(zone, place.pointsPath());
         trolley.setZone(zone);
         waterfall.setZone(zone);
-        animProps.setZone(zone);
+        animProps.setZone(assets);
         gsBlimp.setZone(zone);
         gsBoards.setZone(zone);
         cashbotTrains.setZone(zone);
         brSnow.setZone(zone);
         butterflies.setZone(zone);
         dgFlower.setZone(zone);
-        cogBuildings.setZone(zone);
+        cogBuildings.setZone(assets);
         cogBuildings.syncAnchors(place);
         suits.setZone(zone);
     };

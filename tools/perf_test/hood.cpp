@@ -5,6 +5,10 @@
 
 int main() {
     using tt::world::hoodOf;
+    using tt::world::assetZone;
+    static_assert(assetZone(2226, true) == 2200 && assetZone(2301, true) == 2300);
+    static_assert(assetZone(2742, false) == 2742 && assetZone(11100, false) == 11100);
+    static_assert(assetZone(20001, true) == 20000);
     using tt::quest::placeTitle;
     assert(!strcmp(placeTitle(2742), "Loopy Lane"));
     assert(!placeTitle(0));
@@ -28,6 +32,8 @@ int main() {
     };
     for (auto [street, playground] : streets) {
         for (unsigned n = 0; n < 100; ++n) {
+            assert(assetZone(street + n, true) == street);
+            assert(assetZone(street + 500 + n, false) == street + 500 + n);
             assert(hoodOf(street + n) == playground);
             assert(hoodOf(street + 500 + n) == playground);
         }
