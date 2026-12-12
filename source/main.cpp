@@ -3170,8 +3170,9 @@ int main() {
                 // (others derive walk/run/neutral from our smoothed speed), "jumpAirborne" in the air.
                 const char* netState = trolley.seated()?trolley.toonNetworkState(nowMs):fishing.active()?"off":minigame.inScene()?minigame.toonNetworkState():
                     transition.active() ? transition.toonNetworkState() : water.swimming() ? "swim" : player.airborne() ? "jumpAirborne" : "run";
-                if (netState != sentState) {
-                    net.sendAnimState(netState, 1.0f);
+                // The teleport cover can begin before we leave the old interest.
+                // No animation is due until arrival. Keep the last successful state.
+                if (netState && netState != sentState && net.sendAnimState(netState, 1.0f)) {
                     sentState = netState;
                 }
                 if (pendingSpeech >= 0) {

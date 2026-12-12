@@ -3360,7 +3360,7 @@ bool allowedAnimState(const char* name) {
 } // namespace
 
 bool Client::sendAnimState(const char* name, float rate) {
-    if (state_ != State::InZone) return false;
+    if (state_ != State::InZone || !name) return false;
     if (!allowedAnimState(name)) {
         TT_LOG("net: refusing to send invalid animState '%s'", name);
         return false;

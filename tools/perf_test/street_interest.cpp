@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cstdio>
+#include <cstring>
 #define private public
 #include "net/client.h"
 #undef private
@@ -17,9 +18,22 @@ struct Capture : Transport {
     int recvMessage(uint8_t*, uint32_t) override { return 0; }
     void setHeartbeat(bool) override {}
     int sends = 0;
+    int animations = 0;
     bool sendMessage(const uint8_t* bytes, uint32_t len) override {
         DatagramReader r(bytes, len);
-        assert(r.u16() == msg::CLIENT_ADD_INTEREST_MULTIPLE);
+        const auto type = r.u16();
+        if (type == msg::CLIENT_OBJECT_SET_FIELD) {
+            assert(r.u32() == 456 && r.u16() == tt::dc::DistributedToon::k_setAnimState);
+            char name[32];
+            r.string(name, sizeof(name));
+            assert(!strcmp(name, animations % 2 ? "TeleportIn" : "TeleportOut"));
+            assert(r.i16() == 1000);
+            r.i16(); // network time
+            assert(r.ok() && !r.remaining());
+            ++animations;
+            return true;
+        }
+        assert(type == msg::CLIENT_ADD_INTEREST_MULTIPLE);
         r.u32();
         r.u16();
         assert(r.u32() == 123);
@@ -39,6 +53,15 @@ int main() {
     c.cfg_.zoneId = 2226;
     c.shardId_ = 123;
     c.state_ = State::InZone;
+    // On the first covered frame the street is still subscribed. Teleport has
+    // no animation name between departure and arrival, even while in zone.
+    c.avatarId_ = 456;
+    assert(c.sendAnimState("TeleportOut", 1.0f));
+    assert(!c.sendAnimState(nullptr, 1.0f));
+    assert(capture.animations == 1);
+    assert(c.sendAnimState("TeleportIn", 1.0f));
+    assert(capture.animations == 2);
+    c.avatarId_ = 0;
     // 2200.tz: the cell named by TTC's tunnel plus visible neighbours.
     const uint16_t pvs[] = {2200, 2222, 2223, 2224, 2225, 2226, 2233, 2234, 2235};
     assert(c.changeStreetCell(2226, pvs, 9));

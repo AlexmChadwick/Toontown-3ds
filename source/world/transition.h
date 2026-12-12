@@ -69,6 +69,7 @@ public:
     bool applyAnimation(ToonAvatar& toon, float dt);
     bool isToonVisible() const;
     float toonScale() const { return toonScale_; }
+    // Null means no update, including the covered frames of an active teleport.
     const char* toonNetworkState() const;
 
     // Rendering
