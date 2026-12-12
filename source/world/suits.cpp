@@ -415,6 +415,9 @@ void SuitActors::setZone(u32 zoneId) {
     // visgroup), interiors >= 500 (no suits indoors).
     const u32 inHood = zoneId % 1000;
     branch_ = inHood >= 100 && inHood < 500 ? zoneId - zoneId % 100 : 0;
+    // Read the street's path graph behind the loading card, not on the
+    // first Cog generate after arrival (an SD read inside a play frame).
+    if (branch_) ensureGraph(branch_);
 }
 
 bool SuitActors::ensureGraph(u32 branch) {

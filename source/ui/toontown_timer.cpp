@@ -18,7 +18,18 @@ bool gTried = false;
 
 } // namespace
 
+namespace {
+// One shared 64 KB clock. Loaded with the first timer's init at startup:
+// loading it when the first battle panel opened cost a 33 ms frame.
+void loadClock() {
+    if (gTried) return;
+    gTried = true;
+    if (!gClock.load("romfs:/baked/timer_clock.ttm")) TT_LOG("ui: no timer_clock.ttm");
+}
+} // namespace
+
 bool ToontownTimer::init() {
+    loadClock();
     buf_ = C2D_TextBufNew(8);
     return buf_ != nullptr;
 }
@@ -29,10 +40,7 @@ void ToontownTimer::shutdown() {
 }
 
 bool ToontownTimer::draw(int seconds, float cx, float cy, float size, float z) {
-    if (!gTried) {
-        gTried = true;
-        if (!gClock.load("romfs:/baked/timer_clock.ttm")) TT_LOG("ui: no timer_clock.ttm");
-    }
+    loadClock();
     C3D_Tex* tex = gClock.loaded() ? gClock.texture(0) : nullptr;
     if (!tex || !buf_) return false;
     Tex3DS_SubTexture sub{uint16_t(kTimerClockSize), uint16_t(kTimerClockSize), 0.0f, 1.0f, 1.0f, 0.0f};
