@@ -1,4 +1,5 @@
 #include "render/model.h"
+#include "render/toon_eye_slots.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -278,6 +279,8 @@ bool Model::loadFrom(FILE* f, u32 base, const char* label, FILE* pool) {
     ok = batches_ && texEntries && textures_ && vertices_ && indices_;
     ok = ok && readAt(f, base + h.batchTableOffset, batches_, sizeof(Batch) * numBatches_);
     ok = ok && readAt(f, base + h.texTableOffset, texEntries, sizeof(TexEntry) * numTextures_);
+    if (ok && !base && h.version == kVersion)
+        restoreToonEyeSlots(path, batches_, numBatches_, texEntries, numTextures_);
     // Existing HQ bakes put the four cutout diagrams on layer zero, only
     // 0.025 units off their walls. Use the same depth bias as other decals.
     for (u16 i = 0; ok && i < numBatches_; ++i) {

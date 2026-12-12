@@ -1,5 +1,6 @@
 // Compile the real Anim window reader and ToonCache against an instrumented host GPU/allocator.
 #include "world/toon_cache.h"
+#include "render/toon_eye_slots.h"
 #include "world/toon_anim.h"
 #include "core/memory.h"
 #include <cassert>
@@ -77,7 +78,49 @@ static void checkResidentClip() {
     std::printf("PASS %d exact resident key and blend comparisons\n",checks);
 }
 
+static void checkLegacyEyeSlots() {
+    using namespace tt::render;
+    const char* dog = "sdmc:/3ds/toontown3ds/data/toon/head_dls_500.ttm";
+    const char* horse = "sdmc:/3ds/toontown3ds/data/toon/head_hss_250.ttm";
+    const char* lashes = "sdmc:/3ds/toontown3ds/data/toon/lashes_dl.ttm";
+    TexEntry tex[3]{};
+    for (auto& t : tex) t.width = t.height = 64;
+    std::strcpy(tex[0].name, "pupils");
+    std::strcpy(tex[1].name, "eyes");
+    std::strcpy(tex[2].name, "avatar_palette_2tmla_1");
+    Batch b[4]{};
+    b[0].texture = 0xffff;
+    for (u16 i = 1; i < 4; ++i) {
+        b[i].blend = kBlendAlphaTest;
+        b[i].texture = b[i].layer = i - 1;
+    }
+    // Dog pupils are on layer zero. Never change another model or an
+    // incomplete set, even when its first few batches are a match.
+    restoreToonEyeSlots("sdmc:/data/head_dls_500.ttm", b, 3, tex, 3);
+    restoreToonEyeSlots(dog, b, 2, tex, 3);
+    restoreToonEyeSlots(horse, b, 4, tex, 2);
+    tex[1].height = 32;
+    restoreToonEyeSlots(dog, b, 3, tex, 3);
+    tex[1].height = 64;
+    assert(!b[0].texSlot && !b[1].texSlot && !b[2].texSlot && !b[3].texSlot);
+    b[2].texSlot = 5;
+    restoreToonEyeSlots(dog, b, 3, tex, 3);
+    assert(!b[1].texSlot && b[2].texSlot == 5);
+    b[2].texSlot = 0;
+    restoreToonEyeSlots(dog, b, 3, tex, 3);
+    assert(!b[0].texSlot && b[1].texSlot == 6 && b[2].texSlot == 5);
+    b[1].texSlot = b[2].texSlot = 0;
+    b[1].layer = 2;
+    restoreToonEyeSlots(horse, b, 4, tex, 3);
+    assert(!b[0].texSlot && b[1].texSlot == 6 && b[2].texSlot == 5 && b[3].texSlot == 6);
+    std::strcpy(tex[0].name, "avatar_palette_2tlla_1");
+    b[1].layer = b[1].texSlot = 0;
+    restoreToonEyeSlots(lashes, b + 1, 1, tex, 1);
+    assert(b[1].texSlot == 7);
+}
+
 int main() {
+    checkLegacyEyeSlots();
     checkResidentClip();
     using namespace tt::world;
     ToonCache cache;assert(cache.init());assert(cache.linearBytes()==589824);
