@@ -13,7 +13,7 @@ namespace tt::world {
 namespace {
 
 enum class SlotState : u8 { Free, Queued, Loading, Ready, Failed, Cancelled };
-enum class Kind : u8 { Model, Anim };
+enum class Kind : u8 { Model, Anim, Jnt };
 
 struct Slot {
     SlotState state = SlotState::Free;
@@ -23,6 +23,7 @@ struct Slot {
     char path[112] = {};
     render::Model model;
     render::Anim anim;
+    JntTrack jnt; // heap only (JntTrack::load mallocs); no linear guard needed
 };
 
 Slot gSlots[AssetLoader::kSlots];
@@ -59,13 +60,16 @@ bool step() {
     LightLock_Unlock(&gLock);
     if (!job) return false;
 
-    const bool ok = job->kind == Kind::Model ? job->model.load(job->path) : job->anim.load(job->path);
+    const bool ok = job->kind == Kind::Model ? job->model.load(job->path)
+                  : job->kind == Kind::Anim  ? job->anim.load(job->path)
+                                             : job->jnt.load(job->path);
 
     LightLock_Lock(&gLock);
     if (job->state == SlotState::Cancelled) { // nobody wants it any more
         LightLock_Unlock(&gLock);
         job->model.unload(); // takes the linear guard itself
         job->anim.unload();
+        job->jnt.unload();
         LightLock_Lock(&gLock);
         freeSlot(*job);
     } else {
@@ -126,6 +130,7 @@ void AssetLoader::shutdown() {
     for (Slot& s : gSlots) {
         s.model.unload();
         s.anim.unload();
+        s.jnt.unload();
         s.state = SlotState::Free;
     }
     gInit = false;
@@ -133,6 +138,7 @@ void AssetLoader::shutdown() {
 
 LoadTicket AssetLoader::requestModel(const char* path) { return request(Kind::Model, path); }
 LoadTicket AssetLoader::requestAnim(const char* path) { return request(Kind::Anim, path); }
+LoadTicket AssetLoader::requestJnt(const char* path) { return request(Kind::Jnt, path); }
 
 LoadStatus AssetLoader::poll(LoadTicket t) {
     LightLock_Lock(&gLock);
@@ -171,6 +177,18 @@ bool AssetLoader::takeAnim(LoadTicket t, render::Anim& dst) {
     return ok;
 }
 
+bool AssetLoader::takeJnt(LoadTicket t, JntTrack& dst) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    const bool ok = s && s->kind == Kind::Jnt && s->state == SlotState::Ready;
+    if (ok) {
+        dst.swap(s->jnt);
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return ok;
+}
+
 void AssetLoader::cancel(LoadTicket t) {
     LightLock_Lock(&gLock);
     Slot* s = slotFor(t);
@@ -183,6 +201,7 @@ void AssetLoader::cancel(LoadTicket t) {
             LightLock_Unlock(&gLock);
             s->model.unload(); // staging only: never drawn, safe to free now
             s->anim.unload();
+            s->jnt.unload();
             LightLock_Lock(&gLock);
             freeSlot(*s);
         }

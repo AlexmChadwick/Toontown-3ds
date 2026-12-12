@@ -1,4 +1,4 @@
-// Small shared background loader for single baked files (.ttm models, .tta clips).
+// Small shared background loader for single baked files (.ttm models, .tta clips, .jnt tracks).
 //
 // A fixed pool of slots; the loader thread (prio 0x31, core 0, like ToonCache's) reads a
 // queued file into the slot's STAGING Model/Anim; the main thread polls the ticket and
@@ -17,6 +17,7 @@
 
 #include "render/anim.h"
 #include "render/model.h"
+#include "world/jnt_track.h"
 
 namespace tt::world {
 
@@ -37,6 +38,7 @@ public:
     // Queue a file; kNoTicket when every slot is busy (try again next frame).
     static LoadTicket requestModel(const char* path);
     static LoadTicket requestAnim(const char* path);
+    static LoadTicket requestJnt(const char* path);
 
     static LoadStatus poll(LoadTicket t);
     // Ready -> moves the staged data into `dst` and frees the ticket. `dst` must be empty:
@@ -44,6 +46,7 @@ public:
     // next load). Failed tickets are freed by cancel().
     static bool takeModel(LoadTicket t, render::Model& dst);
     static bool takeAnim(LoadTicket t, render::Anim& dst);
+    static bool takeJnt(LoadTicket t, JntTrack& dst);
     // Frees the ticket; a load in flight is discarded by the loader thread.
     static void cancel(LoadTicket t);
 

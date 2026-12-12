@@ -365,7 +365,12 @@ void BattleFx::shutdown() {
     bottleModel_.unload();
     explosionModel_.unload();
 
-    for (int i = 0; i < kMaxJntSlots; ++i) jntSlots_[i].track.unload();
+    for (int i = 0; i < kMaxJntSlots; ++i) {
+        JntSlot& slot = jntSlots_[i];
+        if (slot.ticket != kNoTicket) AssetLoader::cancel(slot.ticket);
+        slot.track.unload();
+        slot = JntSlot{};
+    }
     for (int i = 0; i < kMaxSfxSlots; ++i) {
         if (sfxSlots_[i].id != audio::kInvalidSfx) {
             audio::freeSfx(sfxSlots_[i].id);
@@ -405,25 +410,58 @@ render::Model* BattleFx::getPropModel(int track, int level) {
 }
 
 JntTrack* BattleFx::getJnt(const char* path) {
+    for (int i = 0; i < kMaxJntSlots; ++i) {
+        JntSlot& s = jntSlots_[i];
+        if (!s.path[0] || strcmp(s.path, path) != 0) continue;
+        s.lastUsed = nowMs_;
+        if (s.ticket != kNoTicket) {
+            const LoadStatus st = AssetLoader::poll(s.ticket);
+            if (st == LoadStatus::Ready) {
+                s.track.unload();
+                AssetLoader::takeJnt(s.ticket, s.track);
+                s.ticket = kNoTicket;
+            } else if (st != LoadStatus::Pending) {
+                AssetLoader::cancel(s.ticket);
+                s.ticket = kNoTicket;
+                s.missing = true;
+                TT_LOG("battle_fx: no joint track %s", path);
+            }
+        }
+        return s.track.loaded() ? &s.track : nullptr;
+    }
+    // Not cached: queue it in the least recently used slot that has no read in flight.
     int best = -1;
     for (int i = 0; i < kMaxJntSlots; ++i) {
-        if (jntSlots_[i].track.loaded() && !strcmp(jntSlots_[i].path, path)) {
-            jntSlots_[i].lastUsed = nowMs_;
-            return &jntSlots_[i].track;
-        }
-        if (best == -1 || (!jntSlots_[i].track.loaded() && jntSlots_[best].track.loaded()) ||
-            jntSlots_[i].lastUsed < jntSlots_[best].lastUsed) {
+        const JntSlot& s = jntSlots_[i];
+        if (s.ticket != kNoTicket) continue;
+        if (best < 0 || (!s.path[0] && jntSlots_[best].path[0]) ||
+            (s.path[0] && jntSlots_[best].path[0] && s.lastUsed < jntSlots_[best].lastUsed)) {
             best = i;
         }
     }
     if (best < 0) return nullptr;
-    jntSlots_[best].track.unload();
-    strncpy(jntSlots_[best].path, path, sizeof(jntSlots_[best].path) - 1);
-    if (!jntSlots_[best].track.load(path)) {
-        return nullptr;
-    }
-    jntSlots_[best].lastUsed = nowMs_;
-    return &jntSlots_[best].track;
+    const LoadTicket t = AssetLoader::requestJnt(path);
+    if (t == kNoTicket) return nullptr; // loader full: ask again next frame
+    JntSlot& s = jntSlots_[best];
+    s.track.unload();
+    snprintf(s.path, sizeof(s.path), "%s", path);
+    s.ticket = t;
+    s.missing = false;
+    s.lastUsed = nowMs_;
+    return nullptr;
+}
+
+// Movie.__doToonAttacks plays the attack clip as the prop appears: queue its track then, so
+// it is usually in by the first frame the prop is drawn.
+void BattleFx::prefetchHeldJnt(uint32_t actorId, int track, int level) {
+    if (track < 0 || track > 6 || !toonLookup_) return;
+    const ToonAvatar* av = toonLookup_(toonLookupUser_, actorId);
+    ToonAvatar::TorsoFrame torso;
+    if (!av || !av->torsoFrame(&torso) || !torso.torsoKey) return;
+    char path[96];
+    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/toon/%s_%s.jnt", torso.torsoKey,
+             kBattleClipNames[toonAttackClip(track, level)]);
+    getJnt(path);
 }
 
 void BattleFx::playCue(const char* name, float volume) {
@@ -472,6 +510,8 @@ void BattleFx::onAttack(uint32_t attackerId, uint32_t targetId, int track, int l
         movies_.onAttack(attackerId, targetId, track, level, startMs, durMs, hitMs, *this, *battle);
     }
     const MovieTiming timing = getMovieTiming(track, level);
+
+    prefetchHeldJnt(attackerId, track, level);
 
     // Spawn held prop for the attacker
     for (int i = 0; i < kMaxProps; ++i) {

@@ -18,6 +18,8 @@
 #include "world/toon_anim.h"
 #include "world/toon_avatar.h"
 #include "world/toon_cache.h"
+#include "world/asset_loader.h"
+#include "world/jnt_track.h"
 #include "world/battle_movies.h"
 // [cog attacks]
 #include "world/cog_attacks.h"
@@ -98,29 +100,6 @@ struct GagSubTex {
 extern const GagSubTex kGagSubTextures[7][7];
 
 #ifdef __3DS__
-
-// ----------------------------------------------------------------------
-// JNT1 Loader & Sampler
-// ----------------------------------------------------------------------
-struct JntTrack {
-    uint16_t jointCount = 0;
-    uint32_t frameCount = 0;
-    float fps = 12.0f;
-    uint32_t dataOffset = 0;
-    uint32_t frameStride = 0;
-    char names[4][32] = {};
-    float* data = nullptr;
-
-    bool load(const char* path);
-    void unload();
-    bool loaded() const { return data != nullptr; }
-    int findJoint(const char* name) const;
-    bool sample(int jointIdx, float t, C3D_Mtx* out) const;
-    int joint(const char* name) const {
-        for (int i = 0; i < jointCount && i < 4; ++i) if (!strcmp(names[i], name)) return i;
-        return -1;
-    }
-};
 
 // ----------------------------------------------------------------------
 // Gag Atlas 2D Icon Drawing
@@ -255,15 +234,20 @@ private:
     static constexpr int kMaxKapows = 4;
     ActiveKapow kapows_[kMaxKapows] = {};
 
-    // JNT cache
+    // JNT cache. Reads go through the shared AssetLoader thread: getJnt never touches the
+    // SD card on the draw path (an SD open was a 23 to 39 ms frame in Old Azahar), so a
+    // held prop shows once its track is in. Missing files stay remembered as missing.
     struct JntSlot {
         char path[80] = {};
         JntTrack track;
         uint32_t lastUsed = 0;
+        LoadTicket ticket = kNoTicket; // read in flight
+        bool missing = false;          // the loader could not read it
     };
-    static constexpr int kMaxJntSlots = 6;
+    static constexpr int kMaxJntSlots = 8;
     JntSlot jntSlots_[kMaxJntSlots] = {};
     JntTrack* getJnt(const char* path);
+    void prefetchHeldJnt(uint32_t actorId, int track, int level);
 
     // SFX pool (bounded cache per Rule 8)
     struct SfxSlot {
