@@ -7,6 +7,7 @@
 #include <cstdio>
 
 #include "core/log.h"
+#include "core/read_snapshot.h"
 #include "net/net_platform.h"
 #include "render/ui_font.h"
 #include "ui/balloons.h"
@@ -372,7 +373,8 @@ void CogBuildings::loadExterior(uint32_t zone) {
         if (!exteriorOk_) TT_LOG("cog buildings: %s missing or bad", path);
     }
     snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu.tsb", static_cast<unsigned long>(zone));
-    FILE* f = fopen(path, "rb");
+    tt::data::ReadSnapshot input(path);
+    FILE* f = input.get();
     if (!f) {
         TT_LOG("cog buildings: no %s (Cog buildings keep the Toon look)", path);
         return;
@@ -393,6 +395,7 @@ void CogBuildings::loadExterior(uint32_t zone) {
         boxes += head[3] + head[4];
         ok = fseek(f, 72 + head[2] * 52 + (head[3] + head[4]) * 72, SEEK_CUR) == 0;
     }
+    if (flats > 65535 || boxes > 65535) ok = false;
     if (ok) {
         blocks_ = static_cast<Block*>(calloc(count ? count : 1, sizeof(Block)));
         flats_ = static_cast<Flat*>(calloc(flats ? flats : 1, sizeof(Flat)));
@@ -409,7 +412,7 @@ void CogBuildings::loadExterior(uint32_t zone) {
         b.firstFlat = static_cast<uint16_t>(nf);
         b.firstBox = static_cast<uint16_t>(nb);
         for (int k = 0; ok && k < b.numFlats; ++k, ++nf) {
-            uint8_t tail[4];
+            uint8_t tail[4] = {};
             ok = readAll(f, flats_[nf].rows, 48) && readAll(f, tail, 4) && tail[0] < kWalls;
             flats_[nf].wall = tail[0];
             flats_[nf].door = tail[1];
@@ -417,7 +420,6 @@ void CogBuildings::loadExterior(uint32_t zone) {
         for (int k = 0; ok && k < b.numHide + b.numKeep; ++k, ++nb)
             ok = readAll(f, boxes_[nb].rows, 48) && readAll(f, boxes_[nb].lo, 12) && readAll(f, boxes_[nb].hi, 12);
     }
-    fclose(f);
     if (!ok) {
         TT_LOG("cog buildings: %s is corrupt, ignored", path);
         unloadExterior();
