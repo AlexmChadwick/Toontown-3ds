@@ -10,4 +10,4 @@ clang++ -std=c++17 -O2 -Wall -Wextra -Werror \
     "$ROOT/tools/battle_fx_test/battle_fx_test.cpp" \
     -o "$OUT/battle_fx_test"
 
-"$OUT/battle_fx_test"
+"$OUT/battle_fx_test" "$@"

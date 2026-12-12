@@ -2843,6 +2843,19 @@ a clip ID and an attack timestamp replace the 80 byte file path.
 First reads of real clips are still synchronous. Old and New 3DS
 emulator and hardware FPS, heap, linear and VRAM remain unmeasured.
 
+## 2026-12-12 sequential JNT1 reads, host only
+
+Based on `afb792e`. `sh tools/battle_fx_test/run_test.sh <toon-dir>/*.jnt`
+checked both hand names and every frame against raw baked bytes on 528
+input paths, including 192 copies from the temporary test overlay.
+The 336 distinct paths passed under ASan and UBSan. A second host fixture
+moved the name table to byte 64 and the samples to byte 256. The seek
+fallback matched the standard Sound track. Truncated names and a partial
+last frame failed cleanly. The largest observed file was 9632 bytes.
+The loader requests a temporary 10 KiB stdio buffer until close.
+First opens can still block. No Old or New 3DS emulator or hardware
+results yet for FPS, heap, linear or VRAM.
+
 ## 2026-12-12 device pairing, host only
 
 Source based on `582c37b`. Ran `bash tools/device_pairing_test/run.sh`

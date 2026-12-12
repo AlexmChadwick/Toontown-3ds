@@ -161,8 +161,6 @@ const GagSubTex kGagSubTextures[7][7] = {
     },
 };
 
-#ifdef __3DS__
-
 // ----------------------------------------------------------------------
 // JNT1 Loader Implementation
 // ----------------------------------------------------------------------
@@ -171,6 +169,9 @@ bool JntTrack::load(const char* path) {
     FILE* f = fopen(path, "rb");
     if (!f) return false;
 
+    // Cover a standard two-hand track in a single stdio refill. This buffer
+    // belongs to the file and is released by fclose, including on errors.
+    setvbuf(f, nullptr, _IOFBF, 10 * 1024);
     struct Header {
         char magic[4];
         uint16_t version;
@@ -183,38 +184,49 @@ bool JntTrack::load(const char* path) {
         uint32_t pad;
     } h;
 
-    if (fread(&h, 1, sizeof(h), f) != sizeof(h) || memcmp(h.magic, "JNT1", 4) != 0 || h.version != 1) {
+    if (fread(&h, 1, sizeof(h), f) != sizeof(h) || memcmp(h.magic, "JNT1", 4) != 0 || h.version != 1 ||
+        !h.jointCount || h.jointCount > 4 || !h.frameCount || h.frameStride != h.jointCount * 48u ||
+        h.frameCount > UINT32_MAX / h.frameStride) {
         fclose(f);
         return false;
     }
 
-    jointCount = h.jointCount;
-    frameCount = h.frameCount;
-    fps = h.fps;
-    dataOffset = h.dataOffset;
-    frameStride = h.frameStride;
-
-    if (jointCount > 4) jointCount = 4;
-    fseek(f, h.nameTableOffset, SEEK_SET);
-    for (uint16_t i = 0; i < jointCount; ++i) {
-        fread(names[i], 1, 32, f);
-        names[i][31] = '\0';
+    // The baker writes names immediately after the header and aligns the
+    // samples to 128 bytes. Consume the padding without seeking out of the
+    // read-ahead buffer. Larger or rearranged tables retain the seek path.
+    const size_t tableBytes = h.jointCount * sizeof(names[0]);
+    const bool contiguous = h.nameTableOffset == sizeof(h) && h.dataOffset >= sizeof(h) + tableBytes &&
+                            h.dataOffset <= sizeof(h) + sizeof(names);
+    if (contiguous) {
+        const size_t bytes = h.dataOffset - sizeof(h);
+        if (fread(names, 1, bytes, f) != bytes) {
+            fclose(f);
+            return false;
+        }
+    } else if (fseek(f, h.nameTableOffset, SEEK_SET) != 0 || fread(names, 1, tableBytes, f) != tableBytes ||
+               fseek(f, h.dataOffset, SEEK_SET) != 0) {
+        fclose(f);
+        return false;
     }
+    for (uint16_t i = 0; i < h.jointCount; ++i) names[i][31] = '\0';
 
-    const uint32_t dataBytes = frameCount * frameStride;
+    const uint32_t dataBytes = h.frameCount * h.frameStride;
     data = static_cast<float*>(malloc(dataBytes));
     if (!data) {
         fclose(f);
         return false;
     }
-
-    fseek(f, dataOffset, SEEK_SET);
     const size_t read = fread(data, 1, dataBytes, f);
     fclose(f);
     if (read != dataBytes) {
         unload();
         return false;
     }
+    jointCount = h.jointCount;
+    frameCount = h.frameCount;
+    fps = h.fps;
+    dataOffset = h.dataOffset;
+    frameStride = h.frameStride;
     return true;
 }
 
@@ -231,6 +243,8 @@ int JntTrack::findJoint(const char* name) const {
     }
     return -1;
 }
+
+#ifdef __3DS__
 
 bool JntTrack::sample(int jointIdx, float t, C3D_Mtx* out) const {
     if (!data || jointIdx < 0 || jointIdx >= jointCount || frameCount == 0 || !out) return false;

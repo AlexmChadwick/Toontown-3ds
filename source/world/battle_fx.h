@@ -98,8 +98,6 @@ struct GagSubTex {
 };
 extern const GagSubTex kGagSubTextures[7][7];
 
-#ifdef __3DS__
-
 // ----------------------------------------------------------------------
 // JNT1 Loader & Sampler
 // ----------------------------------------------------------------------
@@ -116,12 +114,16 @@ struct JntTrack {
     void unload();
     bool loaded() const { return data != nullptr; }
     int findJoint(const char* name) const;
+#ifdef __3DS__
     bool sample(int jointIdx, float t, C3D_Mtx* out) const;
+#endif
     int joint(const char* name) const {
         for (int i = 0; i < jointCount && i < 4; ++i) if (!strcmp(names[i], name)) return i;
         return -1;
     }
 };
+
+#ifdef __3DS__
 
 // ----------------------------------------------------------------------
 // Gag Atlas 2D Icon Drawing

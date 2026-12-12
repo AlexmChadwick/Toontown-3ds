@@ -69,6 +69,26 @@ void testBattleHands() {
     printf("  Battle hand track cache tests passed.\n");
 }
 
+// Optional baked JNT1 paths exercise the same loader used on the console.
+void testBakedHands(const char* path) {
+    tt::world::JntTrack track;
+    assert(track.load(path));
+    assert(track.jointCount == 2 && track.frameStride == 96 && track.dataOffset == 128);
+    assert(track.joint("def_joint_left_hold") == 0);
+    assert(track.joint("def_joint_right_hold") == 1);
+    FILE* f = std::fopen(path, "rb");
+    assert(f && std::fseek(f, 128, SEEK_SET) == 0);
+    for (uint32_t i = 0; i < track.frameCount; ++i) {
+        float frame[24];
+        assert(std::fread(frame, sizeof(frame), 1, f) == 1);
+        assert(!std::memcmp(track.data + i * 24, frame, sizeof(frame)));
+    }
+    assert(std::fgetc(f) == EOF);
+    std::fclose(f);
+    track.unload();
+    assert(!track.loaded());
+}
+
 void testProjectileArc() {
     printf("Testing projectile arc math...\n");
 
@@ -235,9 +255,11 @@ void testGagAtlasSubtextures() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     printf("=== Battle Fx Host Test ===\n");
     testBattleHands();
+    for (int i = 1; i < argc; ++i) testBakedHands(argv[i]);
+    if (argc > 1) printf("  Verified all frames of %d baked hand tracks.\n", argc - 1);
     testProjectileArc();
     testMovieTimings();
     testSplatConfigs();
