@@ -67,9 +67,10 @@ public:
     // A mesh that is in view stays until its replacement is published. A resident
     // near mesh inside lodMust may stay up to the 150-draw cap; lodKeep does not
     // bypass 130. No camera keeps the whole-cell counters inside 15k / 150.
-    // Place sets retain to 4/4 MiB on Old 3DS and 5/5 MiB on New 3DS, and
-    // non-cone chunks are dropped so linear free stays at or above 12 MiB on
-    // Old 3DS. Up to two on-screen signs, ranked by letter-texel density, may
+    // Place sets geometry/texture retain to 2/6 MiB on Old and 3/7 MiB on New.
+    // Far cover behind the camera may use another 1/2 MiB on Old or 1/1 on New.
+    // Optional loads reserve 12 MiB of free linear memory, 8 MiB for cover.
+    // Up to two on-screen signs, ranked by letter-texel density, may
     // demote the generic near mesh blocking them. Out-of-cone far textures do
     // not count against that fit. The cap counts the mesh on screen, so a
     // published far stays until its near replacement is published.

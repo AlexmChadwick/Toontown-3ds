@@ -10,16 +10,30 @@ need hardware.
 ### 2026-12-12, exterior door landings on 3260780 plus the walk-out change
 
 The host C++17 `ttc_links` test passed under ASan and UBSan on refreshed
-and October SD data. An independent host sweep of 564 refreshed exterior
+and October SD data. An independent host sweep of 564 staged exterior
 door triggers and 563 October triggers found floor and no wall push over
 0.1 units or trigger overlap at the endpoint with the player's 2.8-unit
-capsule. Previously the camera ray reversed 52 refreshed exits onto missing
-floor and sent Dock HQ door 0 to a floor 14 units below. The refreshed
+capsule. With some streets still on the October data, the previous camera
+ray sent 52 exits onto missing floor and Dock HQ door 0 to a floor 14 units below. The refreshed
 headings now stay intact. Only Dock HQ door 0 and 1200 blocks 17 and 18
 needed a lateral adjustment. October Dock HQ data has duplicate decal
 anchors, so both doors share a safe fallback until the points are refreshed.
 No live AI, Azahar or console run. Old and New 3DS frame time, heap, linear
 memory and VRAM need hardware checks.
+
+### 2026-12-12, far cover integration from 3260780 and 3a759f3
+
+Host C++17 with ASan and UBSan passed the retain cache, autotest capture
+parity and [TTC orbit](../qa/oldperf/FLICKER.md) checks. The six zone
+unit tests passed, along with the runtime checks for refreshed 2000
+and 1000. On 900 orbit samples per profile, Old peaked at 909,576 geometry
+bytes, 7,044,096 texture bytes, 132 draws and 14,984 triangles. New peaked
+at 925,884 bytes, 7,579,328 bytes, 136 draws and 14,999 triangles.
+These are separate maxima from the host planner. The retain and capture
+tests and the orbit counts also passed after aligning tracing to the last
+eye, checking loader capacity before eviction, and deferring over-budget
+reads while an upload or retired mesh still occupies space. No Azahar or console
+run of this integration. FPS, heap, linear memory and VRAM need hardware checks.
 
 ### 2026-12-12, kart shop door pairing on 1baa048 plus the routing change
 

@@ -56,6 +56,7 @@ public:
     bool stepBegan() const { return active_ && ready_ && stepFrames_ == 1; }
     // Non-null for one frame when the script wants a screenshot.
     const char* pendingShot() const { return shotsEnabled_ ? pendingShot_ : nullptr; }
+    bool traceOrbit() const { return traceOrbit_; }
     // "drop at <label>": true on the first frame of that step, which then drops the connection
     // (the reconnect path, like a dead socket after sleep).
     bool dropNow() const { return dropAt_[0] && stepBegan() && !strcmp(label(), dropAt_); }
@@ -66,6 +67,7 @@ private:
     TrolleyProgress trolleyProgress_;
     bool trolleyWaiting_ = false;
     bool shotsEnabled_ = true;
+    bool traceOrbit_ = false;
     bool active_ = false;
     bool frontEnd_ = false;
     bool tutorial_ = false;

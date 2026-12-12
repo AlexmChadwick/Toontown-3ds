@@ -12,7 +12,7 @@ int main() {
         FILE* file = std::fopen(path, "w");
         assert(file);
         if (!capture) std::fputs("shots off\n", file);
-        std::fputs("only run forward,battle: cog attacks,pad: battle sos,view: ttc_\n", file);
+        std::fputs("only run forward,camera orbit (L),battle: cog attacks,pad: battle sos,view: ttc_\n", file);
         std::fclose(file);
     };
     tt::autotest::Runner enabled, disabled;
@@ -21,7 +21,7 @@ int main() {
     assert(enabled.begin());
     config(true); // A second begin without "shots off" must restore capture.
     assert(enabled.begin());
-    int views = 0, attacks = 0, runs = 0, touches = 0;
+    int views = 0, attacks = 0, runs = 0, touches = 0, traces = 0;
     for (int frame = 0; frame < 100 * 30 && enabled.active(); ++frame) {
         circlePosition a{}, b{};
         touchPosition ta{}, tb{};
@@ -33,6 +33,11 @@ int main() {
                sa == sb);
         assert(enabled.active() == disabled.active() && enabled.stepTime() == disabled.stepTime());
         assert(!std::strcmp(enabled.label(), disabled.label()));
+        assert(!disabled.traceOrbit());
+        // Only the orbit step in this script holds L. Assert the actual
+        // applied input even on the frames when the next label is selected.
+        assert(enabled.traceOrbit() == ((ha & KEY_L) != 0));
+        traces += enabled.traceOrbit();
         if (da & KEY_TOUCH) ++touches;
         if (const char* shot = enabled.pendingShot()) {
             views += !std::strncmp(shot, "view_ttc_", 9);
@@ -42,6 +47,7 @@ int main() {
         assert(!disabled.pendingShot());
     }
     assert(!enabled.active() && !disabled.active());
+    assert(traces > 1 && !enabled.traceOrbit());
     assert(views == 4 && attacks > 1 && runs == 1 && touches == 1);
     std::printf("Capture parity: %d TTC views, %d attack shots, %d run, %d battle touch\n",
                 views, attacks, runs, touches);
