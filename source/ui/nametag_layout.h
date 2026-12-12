@@ -18,6 +18,8 @@ inline float nameTop(NameRect box, const NameRect* nearer, int count) {
         // Keep the label associated with its owner even in a dense crowd.
         if (above < 2 || anchor - above > 32) return anchor;
         box.y = above;
+        // Depth order is independent of screen Y. Check the new row too.
+        i = -1;
     }
     return box.y;
 }

@@ -8,6 +8,8 @@ int main() {
     assert(nameTop(cog, near, 0) == 87);
     assert(nameTop(cog, near, 1) == 68);
     assert(nameTop(cog, near, 2) == 87); // avoid a detached label in a crowd
+    NameRect reverse[] = {near[1], near[0]};
+    assert(nameTop(cog, reverse, 2) == 87);
     assert(nameTop({240, 87, 74, 16}, near, 1) == 87);
     assert(nameTop({180, 109, 74, 16}, near, 1) == 109);
     assert(nameTop({180, 5, 74, 16}, near, 1) == 5);
