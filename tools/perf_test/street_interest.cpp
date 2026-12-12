@@ -46,4 +46,39 @@ int main() {
     assert(capture.sends == 1 && c.numVisZones_ == 9);
     c.sendPlaceInterest(c.zoneId());
     assert(capture.sends == 2);
+
+    // The branch is always requested even when the visibility list omits it.
+    assert(c.changeStreetCell(2226, pvs + 1, 8));
+    assert(capture.sends == 3 && c.numVisZones_ == 8);
+    auto addToon = [&] {
+        auto& t = c.toons_[0];
+        t.active = true;
+        t.doId = 456;
+        t.zoneId = c.zoneId();
+        t.parentId = c.shardId_;
+        c.numToons_ = 1;
+    };
+    auto move = [&](uint32_t parent, uint32_t zone) {
+        uint8_t bytes[14];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_LOCATION);
+        w.u32(456);
+        w.u32(parent);
+        w.u32(zone);
+        DatagramReader r(bytes, w.size());
+        c.handleMessage(r);
+        assert(r.ok() && !r.remaining());
+        const auto* t = c.toonById(456);
+        return t && t->zoneId == zone && t->parentId == parent;
+    };
+    addToon();
+    assert(move(123, 2200));
+    assert(move(123, 2223));
+    assert(!move(123, 2300) && !c.numToons_);
+    addToon();
+    assert(!move(124, 2200) && !c.numToons_);
+    c.cfg_.zoneId = 2742;
+    c.numVisZones_ = 0;
+    addToon();
+    assert(!move(123, 2700) && !c.numToons_);
 }
