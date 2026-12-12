@@ -15,7 +15,10 @@ unit tests passed, along with the runtime checks for refreshed 2000
 and 1000. On 900 orbit samples per profile, Old peaked at 909,576 geometry
 bytes, 7,044,096 texture bytes, 132 draws and 14,984 triangles. New peaked
 at 925,884 bytes, 7,579,328 bytes, 136 draws and 14,999 triangles.
-These are separate maxima from the host planner. No Azahar or console
+These are separate maxima from the host planner. The retain and capture
+tests and the orbit counts also passed after aligning tracing to the last
+eye, checking loader capacity before eviction, and deferring over-budget
+reads while an upload or retired mesh still occupies space. No Azahar or console
 run of this integration. FPS, heap, linear memory and VRAM need hardware checks.
 
 ### 2026-12-12, kart shop door pairing on 1baa048 plus the routing change

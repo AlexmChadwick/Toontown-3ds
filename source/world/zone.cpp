@@ -250,7 +250,6 @@ struct Zone::Impl {
     uint32_t geom = 0, tex = 0, tris = 0, draws = 0;
     // Far cover has its own bounded allowance inside total resident and inflight bytes.
     bool cover[kMaxChunks] = {};
-    bool pendingCover = false;
     uint32_t coverGeom = 0, coverTex = 0;
     // Retain budget. Defaults to the draw budget so a zone never holds more than the
     // Old 3DS sub-budget unless Place raises it on New 3DS. Hidden chunks and parked
@@ -675,7 +674,6 @@ static bool coverFits(const Zone::Impl& z, const Chunk& d) {
 static void recountMemory(Zone::Impl& z) {
     z.geom = z.tex = 0;
     z.coverGeom = z.coverTex = 0;
-    z.pendingCover = false;
     // A camera turn can reclassify several existing far meshes at once.
     // Protect only those that fit. The rest stay in the ordinary LRU.
     for (uint32_t i = 0; i < z.h.chunks; ++i) {
@@ -709,7 +707,6 @@ static void recountMemory(Zone::Impl& z) {
         if (coverFits(z,d)) {
             z.coverGeom+=d.geom;
             z.coverTex+=d.tex;
-            z.pendingCover=true;
         }
     }
 }
@@ -1524,11 +1521,6 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         if (((z.resident[i] && z.lod[i]==0) || z.parked[i]) && !demote) return 1;
         // Pin only once a slot is reserved. A refused read has no job to unpin it.
         const bool pin=z.keepHigh[i] || (z.lod[i]!=lod && meshShown(i));
-#ifdef __3DS__
-        for (auto& job:z.jobs) if (job.state!=Impl::Free && job.chunk==i && job.lod==lod) return 1;
-#else
-        for (auto& job:z.hostJobs) if (job.used && job.chunk==i && job.lod==lod) return 1;
-#endif
         const Chunk d=modelInfo(z.chunks[i],lod);
         if (!d.size) {
             // An empty lod is not a mesh we can swap in. Blanking the chunk
@@ -1549,6 +1541,16 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             recountMemory(z);
             return 1;
         }
+        // Only the main thread assigns free slots. If all are occupied,
+        // don't evict a hidden mesh or wait for a fence for a read we can't start.
+#ifdef __3DS__
+        Impl::Job* slot=nullptr;
+        for (auto& job:z.jobs) if (job.state==Impl::Free) { slot=&job; break; }
+#else
+        Impl::HostJob* slot=nullptr;
+        for (auto& job:z.hostJobs) if (!job.used) { slot=&job; break; }
+#endif
+        if (!slot) return 0;
         const bool keep=pin && z.resident[i];
         const Chunk cur=z.resident[i] ? modelInfo(z.chunks[i],z.lod[i]) : Chunk{};
         const uint64_t dropG=z.resident[i] && !keep ? cur.geom : 0;
@@ -1570,8 +1572,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             const Room room=makeRoom(d.geom,d.tex,dropG,dropT,static_cast<int>(i),true,essential);
             if (room==Room::WaitForFence) return 2;
             if (!essential && room==Room::Full) return -1;
-            // A queued cover job cannot be reclaimed until it completes.
-            if (room==Room::Full && z.pendingCover && overBudget(d.geom,d.tex)) return 2;
+            // A turn can put queued cover back in the cone. Wait for any
+            // pending upload or retired mesh to clear before exceeding the
+            // zone budget. When only shown meshes remain, allow a swap so
+            // the new mesh can publish before the old one goes away.
+            if (room==Room::Full && (z.inflightGeom || z.inflightTex) && overBudget(d.geom,d.tex)) return 2;
         }
 #ifdef __3DS__
         if (!essential) {
@@ -1580,43 +1585,23 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             const uint64_t need=uint64_t{floor}+z.inflightGeom+z.inflightTex+d.geom+d.tex;
             if (free<need) return -1;
         }
-        bool queued=false;
-        Impl::Job* slot=nullptr;
-        for (auto& job:z.jobs) {
-            if (job.state!=Impl::Free && job.chunk==i && job.lod==lod) queued=true;
-            if (job.state==Impl::Free && !slot) slot=&job;
-        }
-        if (queued) return 1;
-        if (!slot) return 0;
+#endif
         z.keepHigh[i]=pin;
         if (detail && lod==0 && !z.keepHigh[i]) ++z.detailReloads;
         ++z.loadsQueued;
         z.inflightGeom+=d.geom; z.inflightTex+=d.tex;
+#ifdef __3DS__
         LightLock_Lock(&z.lock);
         slot->chunk=i; slot->lod=lod; slot->seq=z.jobSeq++; slot->state=Impl::Queued;
         LightLock_Unlock(&z.lock);
         LightEvent_Signal(&z.wake);
 #else
-        bool queued=false;
-        Impl::HostJob* slot=nullptr;
-        for (auto& job:z.hostJobs) {
-            if (job.used && job.chunk==i && job.lod==lod) queued=true;
-            if (!job.used && !slot) slot=&job;
-        }
-        if (queued) return 1;
-        if (!slot) return 0;
-        z.keepHigh[i]=pin;
-        if (detail && lod==0 && !z.keepHigh[i]) ++z.detailReloads;
-        ++z.loadsQueued;
-        z.inflightGeom+=d.geom; z.inflightTex+=d.tex;
         slot->used=true; slot->chunk=i; slot->lod=lod;
-        (void)keep;
 #endif
         // Reserve only on success, before the next slot checks the allowance.
         if (cover) {
             z.coverGeom+=d.geom;
             z.coverTex+=d.tex;
-            z.pendingCover=true;
         }
         return 1;
     };
