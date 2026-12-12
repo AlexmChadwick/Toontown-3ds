@@ -4116,6 +4116,7 @@ int main() {
             }
             // DistributedToon.showHpText: toonUp / takeDamage (HQ Harry's +1 Laff, treasures, the playground heal)
             // rises from half the Toon's height to height + 1.5 in 1 s (easeOut), stays 0.85 s, then goes
+            char hpText[8]; // addSpeaker borrows the string until balloons.draw below
             if (netStarted && !battle.active() && !tutorial.toonHidden()) {
                 const tt::net::OwnStats& st = net.ownStats();
                 const uint32_t age = tt::net::plat::nowMs() - st.hpTextMs;
@@ -4125,7 +4126,6 @@ int main() {
                     const float z = h * 0.5f + (h * 0.5f + 1.5f) * (3.0f * u - u * u * u) * 0.5f;
                     float hx, hy, hd;
                     if (tt::ui::projectToScreen(proj, view, player.x(), player.y(), player.z() + z, &hx, &hy, &hd)) {
-                        char hpText[8];
                         snprintf(hpText, sizeof(hpText), st.hpTextValue > 0 ? "+%d" : "%d", int(st.hpTextValue));
                         // green (0, 0.9, 0) / red (0.9, 0, 0), ABGR as ui::Balloons takes it
                         balloons.addSpeaker(hx, hy, hpText, nullptr, 99.0f, 0.0f, st.hpTextValue > 0 ? 0xFF00E600 : 0xFF0000E6);
@@ -4138,8 +4138,7 @@ int main() {
                 cogBuildings.draw2D(net, proj, view, player.cameraEye(), tt::net::plat::nowMs());
             if (netStarted) minigame.draw2D(net, renderer.topLeft());
             if (!minigame.nametagsCovered()) {
-                balloons.draw(renderer.topLeft(), stereoActive ? &eyeRows[0] : nullptr);
-                if (stereoActive) balloons.draw(renderer.topRight(), &eyeRows[1]);
+                balloons.draw(renderer.topLeft(), stereoActive ? renderer.topRight() : nullptr, eyeRows);
             }
             // [interior life]
             interiorLife.draw2D(proj, view);

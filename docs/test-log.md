@@ -2948,3 +2948,24 @@ side. `dec12-cover-movies`: two loopback rounds, 29.62 fps mean, 0 over
 100 ms, linear free minimum 8863 KiB. `dec12-cover-travel`: eight
 arrivals and both interior titles pass, same playable times. Hardware
 turning, stock AI and DSP still owed.
+
+### 2026-12-12 stereo nametag placement, host and ARM objects
+
+Based on `74045fc`. The existing `combo-online` Loopy Lane pair already
+separates the Toon and Cog. Moving the Cog sideways in a synthetic case
+left a three-pixel gap in the center view but a one-pixel overlap on the
+left. The Cog now uses the raised row in both eyes. The Laff popup string
+also stays in scope until the text cache reads it.
+
+Host ASan and UBSan passed `tools/perf_test/nametags.cpp` and
+`source/ui/test/projection_test.cpp` (405 grid points). A temporary host
+Citro2D stub compared 1,004 synthetic frames against the base, including
+32 speakers overflowing the glyph cache. All 8,077 mono text draws matched.
+All 16,276 stereo text draws kept their original order, strings, colors
+and X positions. Only nametag Y changed, with both eyes on the same row.
+The stub counted 125 parses versus 150 with separate eye preparation.
+
+Both changed translation units compiled for ARMv6K at -O2 with -Werror.
+GCC -fstack-usage reported 119,376 to 119,120 bytes for main and 768 to
+736 + 136 for draw and its eye helper, 152 bytes less combined.
+No ROM, new emulator run, hardware, FPS, heap, linear or VRAM measurements.

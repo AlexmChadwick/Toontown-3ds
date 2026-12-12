@@ -3,17 +3,18 @@
 namespace tt::ui {
 
 struct NameRect {
-    float x, y, w, h;
+    float x, y, w, h, rightX;
 };
 
-// Work in center-eye pixels. Both eyes must choose the same row even when
-// horizontal disparity would put just one eye over an overlap threshold.
-inline float nameTop(NameRect box, const NameRect* nearer, int count) {
+// Choose one row for both eyes. Test each eye separately after clamping:
+// disparity can close a gap in one eye, or move both tags together.
+inline float nameTop(NameRect box, const NameRect* nearer, int count, bool stereo = false) {
     const float anchor = box.y;
     for (int i = 0; i < count; ++i) {
         const NameRect& r = nearer[i];
-        if (box.x >= r.x + r.w + 2 || r.x >= box.x + box.w + 2 ||
-            box.y >= r.y + r.h + 1 || r.y >= box.y + box.h + 1) continue;
+        if (box.y >= r.y + r.h + 1 || r.y >= box.y + box.h + 1) continue;
+        if ((box.x >= r.x + r.w + 2 || r.x >= box.x + box.w + 2) &&
+            (!stereo || box.rightX >= r.rightX + r.w + 2 || r.rightX >= box.rightX + box.w + 2)) continue;
         const float above = r.y - box.h - 1;
         // Fractional glyph heights can round the same edge into a hit.
         if (!(above < box.y)) continue;

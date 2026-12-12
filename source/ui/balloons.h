@@ -4,16 +4,16 @@
 //   balloons.begin();
 //   for each visible toon: projectToScreen(...) -> balloons.addSpeaker(sx, sy, name, phrase, age, depth);
 //   renderer.endWorld(); C2D_Prepare();
-//   balloons.draw(renderer.topLeft());           // (and topRight() in stereo)
+//   balloons.draw(renderer.topLeft()); // pass topRight() and both eye rows in stereo
 //
-// Strings are copied into an internal cache and parsed only when they change, so the
-// caller may pass temporary buffers. Speech replaces the nametag while it is shown, as
-// in Toontown (Nametag3d hides the name while a chat balloon is up).
+// Keep strings alive until draw(), which caches them and parses only changes.
+// Speech replaces the nametag while it is shown, as in Toontown.
 #pragma once
 
 #include <3ds.h>
 #include <citro2d.h>
 
+#include "ui/nametag_layout.h"
 #include "ui/projection.h"
 
 namespace tt::ui {
@@ -45,7 +45,7 @@ public:
                     u32 nameColor = kNameColorToon, bool reversed = false, u8 badge = 0);
     // Draws on the top target. Must be inside C3D_FrameBegin/End, after Renderer::endWorld()
     // and C2D_Prepare(). Stereo uses each eye's horizontal world projection.
-    void draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow = nullptr);
+    void draw(C3D_RenderTarget* top, C3D_RenderTarget* right = nullptr, const C3D_FVec* eyeRows = nullptr);
 
 private:
     static constexpr int kCacheSlots = 40;
@@ -61,18 +61,24 @@ private:
     };
     struct Speaker {
         float sx, sy, age, depth;
-        const char* name;
-        const char* phrase;
+        const char* text;
         u32 nameColor;
-        int nameEntry, phraseEntry;
+        int entry;
+        bool speech;
         bool reversed;
         u8 badge;
+    };
+    struct Layout {
+        u8 order[kMaxSpeakers];
+        NameRect tags[kMaxSpeakers];
+        int tagCount;
     };
 
     int resolve(const char* s, bool wrap); // -1 if the cache must be flushed first
     void flush();
     void wrapInto(const char* src, char* dst, int cap) const;
 
+    void drawEye(C3D_RenderTarget* top, const Layout& layout, const C3D_FVec* eyeRow, bool right);
     void drawBadge(u8 platform, float x, float y) const;
 
     C3D_Tex badgeTex_{}; // platform badges (ui/platform_badges_atlas.h), 128x16 RGBA4
