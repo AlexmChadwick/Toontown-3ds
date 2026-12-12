@@ -449,6 +449,11 @@ Lessons recorded for agents:
   map. Call `Renderer::endWorld()` before any citro2d drawing.
 - **Text is expensive.** Parsing citro2d text costs milliseconds of CPU; cache
   `C2D_Text` for anything not changing every frame.
+- **Gradient pills are expensive too.** `theme::pill` draws one strip per 1.5 px row, so the
+  Map tab's teleport / Playground row was 0.88 of the bottom screen's 1.5 ms per frame (Old
+  Azahar). `ui/map_view.cpp` renders that row into a 512x64 VRAM texture when its look changes
+  and draws one image otherwise (straight-alpha "over" blend, z 0.5; only a few outline edge
+  pixels differ). Cache any other large static pill set the same way.
 - **Verify without a human.** Touch `sdmc:/3ds/toontown3ds/autotest` to run the
   scripted pass. Render-target dumps and `tools/dev/decode_shot.py` give screenshots
   that don't depend on the host screen.

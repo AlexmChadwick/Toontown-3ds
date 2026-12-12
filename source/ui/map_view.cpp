@@ -148,8 +148,102 @@ void note(const char* fmt, const char* name) {
 
 } // namespace
 
-void drawHoodControls(const Context& c, float homeX) {
+namespace {
+
+// What one hood row frame shows. The row is about 400 gradient strips (each pill is one strip
+// per 1.5 px row), 0.88 of the bottom screen's 1.5 ms per frame in Old 3DS Azahar, and it
+// changes only with these inputs.
+struct RowLook {
+    float homeX = 0;
+    unsigned avail = 0, teleport = 0, visited = 0, currentHood = 0;
+    bool back = false, homeOn = false, noting = false;
+    char label[96] = "";
+    bool operator==(const RowLook& o) const {
+        return homeX == o.homeX && avail == o.avail && teleport == o.teleport && visited == o.visited &&
+               currentHood == o.currentHood && back == o.back && homeOn == o.homeOn && noting == o.noting &&
+               !strcmp(label, o.label);
+    }
+};
+
+void drawRow(const RowLook& r) {
     using namespace pad::hoods;
+    const theme::Pill homePill = r.homeOn ? theme::Pill::Yellow : theme::Pill::Grey;
+    theme::pill(r.homeX, kHomeY, kHomeW, kHomeH - 3, homePill);
+    theme::textCentered(!r.back ? gHome : r.currentHood >= 10000 ? gCogHq : gPlayground, r.homeX + kHomeW * 0.5f,
+                        kHomeY + 2, 0.5f, theme::pillInk(homePill), kHomeW - 12);
+    // Where we are (the hood / street / building title upstream shows on arrival), or for a
+    // moment why a press did nothing.
+    const float labelX = r.homeX + kHomeW + 6, labelW = pad::kScreenW - 4 - labelX;
+    theme::paper(labelX, kHomeY, labelW, kHomeH - 3, 5.0f, r.noting ? theme::kPaperShade : theme::kPaper);
+    C2D_Text label;
+    gCache.parse(&label, gDynamic, r.label, 256);
+    theme::textCentered(label, labelX + labelW * 0.5f, r.noting ? kHomeY + 4 : kHomeY + 2, r.noting ? 0.42f : 0.5f,
+                        r.noting ? theme::kRedDark : theme::kInk, labelW - 12);
+    // Teleport row (MapPage), Toontown's quit_button pills: only the hood we are in is highlighted
+    // (rollover cyan), as MapPage marks just "You are in"; the others are grey, dark ink when we
+    // can go there (teleport access or visited), soft ink when not visited yet / not installed.
+    for (int i = 0; i < kNumTeleportHoods; i++) {
+        const bool have = r.avail & (1u << i);
+        const bool here = kTeleportHoods[i] == r.currentHood;
+        const bool go = have && (r.teleport & (1u << i));
+        const bool seen = have && (r.visited & (1u << i));
+        const float x = i * kHoodW + 2;
+        const theme::Pill style = here ? theme::Pill::Cyan : theme::Pill::Grey;
+        theme::pill(x, kRowY, kHoodW - 4, kRowH - 2, style);
+        theme::textCentered(gHoods[i], x + (kHoodW - 4) * 0.5f, kRowY + 3, 0.48f,
+                            here || go || seen ? theme::kInk : theme::kInkSoft, kHoodW - 10);
+    }
+}
+
+#ifdef __3DS__
+// The row drawn once into a VRAM texture and shown as one image until its look changes.
+// Rows kRowY - 2 .. kHomeY + kHomeH + 2 of the 320 px wide screen, all at z 0.5 like the
+// direct draw. Every row pixel is an opaque pill / paper or clear (alpha blending keeps the
+// destination alpha at 1 under text), so the image composites exactly over the sky or page.
+constexpr float kCacheY0 = pad::hoods::kRowY - 2;
+constexpr float kCacheY1 = pad::hoods::kHomeY + pad::hoods::kHomeH + 2;
+static_assert(kCacheY1 - kCacheY0 <= 64, "hood row cache is 64 texels tall");
+C3D_RenderTarget* gScreen = nullptr;
+C3D_Tex gRowTex;
+C3D_RenderTarget* gRowTarget = nullptr;
+Tex3DS_SubTexture gRowSub;
+C2D_Image gRowImage;
+bool gRowTried = false, gRowValid = false;
+RowLook gRowLook;
+
+bool rowCacheReady() {
+    if (gRowTried) return gRowTarget != nullptr;
+    gRowTried = true;
+    if (!C3D_TexInitVRAM(&gRowTex, 512, 64, GPU_RGBA8)) return false;
+    gRowTarget = C3D_RenderTargetCreateFromTex(&gRowTex, GPU_TEXFACE_2D, 0, C3D_DEPTHTYPE(-1));
+    if (!gRowTarget) {
+        C3D_TexDelete(&gRowTex);
+        return false;
+    }
+    C3D_TexSetFilter(&gRowTex, GPU_NEAREST, GPU_NEAREST);
+    gRowSub.width = pad::kScreenW;
+    gRowSub.height = static_cast<u16>(kCacheY1 - kCacheY0);
+    gRowSub.left = 0.0f;
+    gRowSub.top = 1.0f;
+    gRowSub.right = pad::kScreenW / 512.0f;
+    gRowSub.bottom = 1.0f - (kCacheY1 - kCacheY0) / 64.0f;
+    gRowImage.tex = &gRowTex;
+    gRowImage.subtex = &gRowSub;
+    return true;
+}
+#endif
+
+} // namespace
+
+void setHoodRowScreen(C3D_RenderTarget* screen) {
+#ifdef __3DS__
+    gScreen = screen;
+#else
+    (void)screen;
+#endif
+}
+
+void drawHoodControls(const Context& c, float homeX) {
     initText();
     if (!gPlayground.buf) {
         render::textParse(&gPlayground, gStatic, "Playground");
@@ -166,38 +260,42 @@ void drawHoodControls(const Context& c, float homeX) {
     gRow.homeAvail = c.homeAvailable;
     // Left button: back to the playground from a street or building (MapPage's safeZoneButton),
     // else Go Home, greyed when the server runs no estates.
-    const bool back = !gRow.inPlayground && c.currentHood;
-    const bool homeOn = back || c.homeAvailable;
-    const theme::Pill homePill = homeOn ? theme::Pill::Yellow : theme::Pill::Grey;
-    theme::pill(homeX, kHomeY, kHomeW, kHomeH - 3, homePill);
-    theme::textCentered(!back ? gHome : c.currentHood >= 10000 ? gCogHq : gPlayground, homeX + kHomeW * 0.5f, kHomeY + 2, 0.5f,
-                        theme::pillInk(homePill), kHomeW - 12);
-    // Where we are (the hood / street / building title upstream shows on arrival), or for a
-    // moment why a press did nothing.
-    const float labelX = homeX + kHomeW + 6, labelW = pad::kScreenW - 4 - labelX;
-    const bool noting = gNote[0] && osGetTime() < gNoteUntil;
-    theme::paper(labelX, kHomeY, labelW, kHomeH - 3, 5.0f, noting ? theme::kPaperShade : theme::kPaper);
+    RowLook look;
+    look.homeX = homeX;
+    look.avail = c.hoodsAvailable;
+    look.teleport = c.hoodsTeleport;
+    look.visited = c.hoodsVisited;
+    look.currentHood = c.currentHood;
+    look.back = !gRow.inPlayground && c.currentHood;
+    look.homeOn = look.back || c.homeAvailable;
+    look.noting = gNote[0] && osGetTime() < gNoteUntil;
     const bool indoors = kind == world::PlaceKind::Interior;
     const char* where = quest::placeTitle(static_cast<int32_t>(c.currentZone));
     if (!where) where = indoors ? "Indoors" : "Toontown";
-    C2D_Text label;
-    gCache.parse(&label, gDynamic, noting ? gNote : where, 256);
-    theme::textCentered(label, labelX + labelW * 0.5f, noting ? kHomeY + 4 : kHomeY + 2,
-                        noting ? 0.42f : 0.5f, noting ? theme::kRedDark : theme::kInk, labelW - 12);
-    // Teleport row (MapPage), Toontown's quit_button pills: only the hood we are in is highlighted
-    // (rollover cyan), as MapPage marks just "You are in"; the others are grey, dark ink when we
-    // can go there (teleport access or visited), soft ink when not visited yet / not installed.
-    for (int i = 0; i < kNumTeleportHoods; i++) {
-        const bool have = c.hoodsAvailable & (1u << i);
-        const bool here = kTeleportHoods[i] == c.currentHood;
-        const bool go = have && (c.hoodsTeleport & (1u << i));
-        const bool seen = have && (c.hoodsVisited & (1u << i));
-        const float x = i * kHoodW + 2;
-        const theme::Pill style = here ? theme::Pill::Cyan : theme::Pill::Grey;
-        theme::pill(x, kRowY, kHoodW - 4, kRowH - 2, style);
-        theme::textCentered(gHoods[i], x + (kHoodW - 4) * 0.5f, kRowY + 3, 0.48f,
-                            here || go || seen ? theme::kInk : theme::kInkSoft, kHoodW - 10);
+    snprintf(look.label, sizeof look.label, "%s", look.noting ? gNote : where);
+#ifdef __3DS__
+    if (gScreen && rowCacheReady()) {
+        if (!gRowValid || !(look == gRowLook)) {
+            C2D_SceneBegin(gRowTarget); // flushes the screen's strips first
+            C2D_TargetClear(gRowTarget, 0);
+            // Straight alpha "over": text on an opaque pill stays alpha 1 in the texture.
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE,
+                           GPU_ONE_MINUS_SRC_ALPHA);
+            C2D_ViewTranslate(0.0f, -kCacheY0);
+            drawRow(look);
+            C2D_Flush();
+            C2D_ViewReset();
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
+                           GPU_ONE_MINUS_SRC_ALPHA);
+            C2D_SceneBegin(gScreen);
+            gRowLook = look;
+            gRowValid = true;
+        }
+        C2D_DrawImageAt(gRowImage, 0.0f, kCacheY0, 0.5f);
+        return;
     }
+#endif
+    drawRow(look);
 }
 
 void pressHoodControl(int id, State& s) {

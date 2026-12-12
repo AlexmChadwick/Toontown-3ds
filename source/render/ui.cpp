@@ -375,6 +375,7 @@ void Ui::draw(C3D_RenderTarget* target, const State& s, const Context& c) {
     // Persistent glyph cache: unchanged strings require no layout work.
     C2D_TargetClear(target, kBg);
     C2D_SceneBegin(target);
+    setHoodRowScreen(target);
     drawnInfo_ = c.infoTitle != nullptr;
     drawnInfoButton_ = drawnInfo_ && c.infoButton != nullptr;
     const PanelOwner owner = resolveOwner(c.fishing != nullptr, contextInfo_ || drawnInfo_); // qafix
