@@ -18,6 +18,13 @@ SD read delay but not GPU time.
 * Four-Cog loopback rounds on the cover build: 46 windows, 29.62 fps
   mean, 13 hitches, none over 100 ms, slowest 73.45 ms (67.30 before),
   minimum linear free 8863 KiB (9572 before), no load failures.
+* Emulator caveat for loading frames: a temporary timing build (not
+  committed, `dec12-tq`) logged 136 SD opens at 14.9 to 25.2 ms each
+  and 65 RomFS opens at most 6.7 ms. Small model and animation loads
+  ended on 16.7 ms boundaries (33 or 50 ms) whatever their size. The
+  TTC place frame (about 1.6 s) is mostly about one frame per SD file
+  across 21 files. Azahar seems to finish FS requests on frame boundaries.
+  Treat these loading pauses as emulator figures; console load timing is owed.
 
 ## Dec 12: return to play and movement on one product
 
