@@ -2578,3 +2578,10 @@ and enlarged label crops. The indoor camera is still close to the Toon.
 peak sampled heap 4033 KiB, minimum free linear/VRAM 10483/4194 KiB.
 Both returns to TTC reported 2746 ms to playable. Worst frame 1737.98 ms
 during loading. No console, Book or online door test.
+
+### 2026-12-12 audio source and block checks
+
+Host `8c0869c`, `tools/pipeline/audio_validate.py`, silent decode.
+TTC and creation music, footsteps, click and both door sounds matched
+the expected block states. See `qa/oldperf/audio-assets.txt` for SNR
+against source and paths. No frame, memory or physical DSP measurement.

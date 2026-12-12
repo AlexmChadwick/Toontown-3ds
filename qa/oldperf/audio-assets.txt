@@ -1,0 +1,12 @@
+8c0869c4b44e9c77ff472b98c87977d7eea27655
+2026-12-12: silent host decode, no DSP or speaker test.
+TT_RES=/workspace/tt-agents/claude-3ds-gates/Toontown-3ds/ref/resources
+SD=/workspace/tt-agents/3ds-visual/Toontown-3ds/sdmc-out/3ds/toontown3ds/data/audio
+TT_RES="$TT_RES" OPENBLAS_NUM_THREADS=1 nice -n 15 python3 -I -B tools/pipeline/audio_validate.py --sd-dir "$SD" ttc_nbrhood footstep_walk footstep_run gui_click door_open door_close fe_create
+ttc_nbrhood      ADPCM 2ch 32000 Hz 1878261 samples, loop=True: SNR 34.13 / 34.12 dB segSNR 37.60 / 37.60  [blocks ok]
+footstep_walk    PCM16 1ch 22050 Hz 22912 samples, loop=True: SNR 94.19 dB  [blocks ok]
+footstep_run     PCM16 1ch 22050 Hz 10880 samples, loop=True: SNR 94.05 dB  [blocks ok]
+gui_click        PCM16 1ch 22050 Hz 5376 samples, loop=False: SNR exact dB  [blocks ok]
+door_open        PCM16 1ch 22050 Hz 19328 samples, loop=False: SNR 105.24 dB  [blocks ok]
+door_close       PCM16 1ch 22050 Hz 18176 samples, loop=False: SNR exact dB  [blocks ok]
+fe_create        ADPCM 2ch 32000 Hz 5600897 samples, loop=True: SNR 39.00 / 41.46 dB  [blocks ok]
