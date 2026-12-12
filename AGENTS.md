@@ -352,13 +352,22 @@ Key decisions:
    worker opens and existence checks. Keep settings, saves and firmware
    external. Verify standalone builds with an empty game data directory
    and with older data still present.
+   On the full heap profile, preload up to 1600 KiB of immutable travel
+   assets in ordinary memory before starting workers. Only the full CIA
+   may prepare destination metadata and raw collision during departure.
+   Accept a matching completed job only. Keep validation of collision data,
+   live state and network interests on the main thread. Skip RomFS teardown
+   when a timed-out worker could still hold a stream.
 8. **Render rules.**
    - Every target is cleared every frame (`C3D_RenderTargetClear` / `C2D_TargetClear`).
    - Keep the standard CIA read-only VRAM mapping for CPU render-target dumps.
      A successful write can contain only zeros if this mapping is absent.
      Verify both screens with `tools/perf_test/cia_profile.py --capture`.
    - Call `C2D_Prepare()` before 2D drawing after any custom shader use.
-   - Use one `C3D_FrameBegin`/`C3D_FrameEnd` pair per frame.
+   - Use one `tt::gpu::frameBegin`/`tt::gpu::frameEnd` pair per frame.
+     Count vblanks at 60 Hz and space frame starts at least two ticks apart.
+     Only fence submitted work. Recheck the internal queue wait against
+     citro3d 1.7.1 before changing library versions.
    - Load the initial TTC sky and minimap with the place and the shared laff atlas
      during UI setup. `Sky::setZone` replaces GPU data: call it only at boot or
      after `C3D_FrameBegin(C3D_FRAME_SYNCDRAW)` before drawing either eye.

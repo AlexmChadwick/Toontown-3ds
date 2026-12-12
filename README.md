@@ -55,6 +55,11 @@ plan, and [docs/test-log.md](docs/test-log.md) for measured results.
 
 ## Build
 
+The frame scheduler uses the internal citro3d 1.7.1 queue wait
+`C3Di_RenderQueueWaitDone` after submission. Recheck that symbol and its
+queue-clearing semantics before updating citro3d. Run the pacing checks in
+`tools/perf_test/round_host.sh` and test HOME Close on both device profiles.
+
 Pre-baked Phase 1 assets are committed in `romfs/baked/`. To re-bake them from
 `ref/resources` (needs the submodules and the Python venv), run:
 ```bash
@@ -77,6 +82,13 @@ After `make`, point `DATA` at the complete baked game data directory. It
 must contain the current TTC zone, all 37 zone and minimap sets, the 539
 interiors, character packs, sound, and the other game assets. A partial
 developer bake or a directory of changed files alone is insufficient.
+
+When baking the release assets, enable `TT_ATLAS_WORLD_DETAIL=1` for
+the 23 verified zones in `tools/pipeline/near_detail.py` and
+`TT_ATLAS_TTC_DETAIL=1` for zone 2000. The first option uses tile IDs
+from the current source art and layout. Revalidate them after art changes.
+Check the result in the pipeline virtual environment with
+`TT_DETAIL_ZONES=/path/to/complete/data/zones python -I -B tools/pipeline/test_near_detail.py`.
 
 ```bash
 python3 -B tools/release/test_stage_game.py

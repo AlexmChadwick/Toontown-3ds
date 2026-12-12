@@ -7,6 +7,112 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, near textures, HUD and travel pacing
+
+Runtime through d6cad72, atlas recipe dc74a27 and suite 186b2d6. Built with
+devkitARM and citro3d 1.7.1. ELF text/data/BSS 2457344/143488/1369452 bytes.
+The startup object still emits the GNU stack note warning. The new CIA is
+1267348416 bytes with program ID 000400000F7A3D00 and SHA-256
+`552c4782c32f32b24c447b4d0bee57e66966e569b178c393eac83541c4c1761e`.
+The developer 3DSX has SHA-256
+`e238c891ff62591e15f4f7496abed7ac86fc6af54a2796d7779bb9d5a223d0b7`.
+Verified the Old 268 MHz / Legacy / 64 MB profile, DSP and VRAM mappings,
+New speedup service, TMD and RomFS hashes, and every one of 8362 files
+on creation and again when extracting the NCCH for Azahar.
+
+**Host.** All 23 round_host checks and perf_test/run.sh passed with the
+new data, including VBlank overruns, worker timeout, prop cancellation,
+concurrent timing, file fallbacks, Laff gaps, stereo names, travel and
+capture selection. With ASan and UBSan the threaded destination comparison
+matched normal loading in 37 zones, including trigger records, collision
+counts and 441 cell probes per zone. A separate host test cleared the first byte of
+the embedded TTC1 collision magic in a temporary copy of 2000.tz. Normal
+and prepared loads both rejected the bad data in eight cycles, each followed
+by a successful prepared load of 2200.tz. A fresh sanitizer build paired with
+the web client via tests/crossplay-local.mjs on loopback. Dog DNA, movement
+both ways, stops, SpeedChat, emotes, animation, travel, return and reconnect
+passed. No change to DC files or network code.
+
+**Bakes.** Replayed 23 accepted zones byte for byte, ran all three
+test_near_detail.py tests with the complete data and compared against
+the previous CIA. 1681 native crops and 149 signs changed in 673 chunks.
+The signs went from 922112 to 1958144 texels in existing pages.
+80048920 neighboring pixels across four mip levels decoded identically.
+The 23 zones kept their combined 447812736 bytes, geometry and draw
+budgets. All 37 kept their visibility, trigger, collision and floor
+sections. The TTC playground retained its previous HQ door fix.
+
+**Zone tests.** Six format tests passed. All 37 final zones passed the
+sanitized loader and floor tests, with 1014 floor samples and 426
+malformed files. Retain tests passed. For both device profiles, the
+host TTC camera test found zero missing resident chunks in 900 samples
+on each of two completion schedules. Peaks were 132 draws and 14984
+triangles on Old, 136 and 14999 on New. Plans matched the previous
+data for eight views in TTC, Silly Street and Donald's Dock. This does
+not rule out missing meshes with slower storage.
+
+**Azahar.** Muted background app, one process per run. FPS columns are
+mean and minimum logged windows. Memory is sampled peak regular heap
+and minimum free linear and VRAM in KiB. Hitches include screenshot reads
+where enabled. Empty cards have no external game data or DSP firmware.
+Older cards retain both. Local fixtures only.
+
+| Profile and workload | Samples | FPS | Low | Hitches | Heap | Linear free | VRAM free |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Old, older data, cache trial | 42 | 29.43 | 20.4 | 7 | 7441 | 10529 | 4194 |
+| Old, older data, prop trial | 42 | 29.56 | 24.9 | 8 | 7441 | 10529 | 4194 |
+| Old, older data, table trial | 42 | 29.72 | 26.6 | 7 | 7441 | 10529 | 4194 |
+| Old, older data, travel with DSP | 42 | 29.76 | 27.9 | 8 | 7505 | 10529 | 4194 |
+| Old, empty, travel with captures | 42 | 29.60 | 26.0 | 12 | 7474 | 10745 | 4194 |
+| Old, empty, TTC and HQ | 44 | 29.87 | 26.9 | 2 | 6043 | 11001 | 4194 |
+| New, older data, same views in stereo | 45 | 29.75 | 25.8 | 2 | 6505 | 11139 | 4194 |
+| Old, empty, four Cogs and rewards | 54 | 29.91 | 29.9 | 0 | 7175 | 8933 | 4194 |
+| Old, developer 3DSX on older data | 43 | 28.63 | 15.4 | 16 | 4634 | 12168 | 4194 |
+| Old, empty, HQ entry and exit, travel | 73 | 29.36 | 25.7 | 22 | 6220 | 11069 | 4194 |
+| New, older data, travel with DSP in stereo | 42 | 29.78 | 28.0 | 8 | 7973 | 9893 | 4194 |
+| Old, empty, Silly Street and Dock views | 70 | 29.71 | 25.0 | 8 | 6247 | 11147 | 4194 |
+
+The first three Old trials used the earlier CIA's game data with new
+executables. The first added pacing, HUD layout and a 1536 KiB cache.
+The second added prop streaming and building snapshots. The third
+prepared destination tables on departure. Their worst travel stalls
+were 463.95, 196.55 and 146.43 ms. The finished CIA also prepared raw
+collision and cached the building shell. The older-card Old run loaded
+1624368 bytes in 542 ms at boot using 1600 KiB of extra regular heap.
+The minimum free linear memory and VRAM matched the previous CIA.
+
+Old mode, local travel with DSP and screenshots off, previous CIA
+49b2a857 vs this CIA. Times in milliseconds. Playable is measured from
+loading cover until the stream is ready. It excludes the teleport movies.
+
+| Route | Previous playable | Current playable | Previous worst cover frame | Current worst cover frame |
+| --- | ---: | ---: | ---: | ---: |
+| Loopy Lane | 985 | 558 | 498.24 | 96.31 |
+| Playground by touch | 1356 | 753 | 555.99 | 62.89 |
+| Punchline Place | 621 | 370 | 287.97 | 79.53 |
+| Playground by pad | 1354 | 752 | 555.37 | 62.88 |
+
+The previous 43 samples averaged 28.56 fps with a low of 12.0. This
+run had no recorded hitches during play or departure. All eight were
+on cover or arrival. The empty-card capture run reached playable after
+741 ms on both returns. Captures themselves can cause extra hitches.
+The development 3DSX used external data and completed both returns
+in 971 and 1005 ms. Its results use different scenery.
+
+TTC near and the HQ exterior were byte-identical to the previous top
+screen captures on Old and in both eyes on New. The close-up showed a
+teal double door with vents. The bottom screen changed at the Laff digits.
+New mode requested CPU speedup and L2 and used its longer view distance.
+Both online returns completed in full stereo. The Old offline route
+also reached all eight expected arrivals with four correct HQ door
+endpoints and matching interior map titles. The Old battle fixture ran
+both movies, acknowledged the reward and exited to play without a
+logged hitch.
+
+These are local emulator and host results. Physical installation, hardware
+frame pacing, actual audio, HOME Close during a read, sustained play on
+slower storage and live crossplay still need hardware checks.
+
 ### 2026-12-12, complete single-install CIA
 
 Built the ARM client at 0fd6455 and used the one-scan packaging changes in
