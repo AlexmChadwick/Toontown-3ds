@@ -558,21 +558,23 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
     for (auto& shared:streams_) if (shared.valid && shared.clip==clip) {
         if (owner==localOwner_ && shared.owner!=owner) continue;
         if (shared.owner==localOwner_ && owner!=localOwner_) continue;
+        // Keep this caller's interpolation while checking the three parts. Only
+        // publish it after a full match, so a miss cannot leave a partial pose.
+        float blend[3] = {};
         bool match=true;
-        for(int p=0;p<3;p++) {
-            match=match && !strcmp(shared.key[p],requested[p]->key);
+        for(int p=0;p<3 && match;p++) {
+            match=!strcmp(shared.key[p],requested[p]->key);
             if (shared.activeFallback[p] && (clip==kAnimWalk || clip==kAnimRun) &&
                 frame_>=shared.retryFrame) match=false;
             if(shared.animated[p] && !shared.activeFallback[p])
-                match=match && shared.active[p].windowMatches(time,loop,nullptr);
+                match=match && shared.active[p].windowMatches(time,loop,&blend[p]);
         }
         if(!match) continue;
         shared.usedFrame=frame_;
         for(int p=0;p<3;p++) {
             pose->parts[p]=shared.activeFallback[p] ? &requested[p]->neutral :
                            shared.active[p].loaded()?&shared.active[p]:nullptr;
-            pose->blend[p]=0;
-            if(!shared.activeFallback[p]) shared.active[p].windowMatches(time,loop,&pose->blend[p]);
+            pose->blend[p]=blend[p];
         }
         return true;
     }

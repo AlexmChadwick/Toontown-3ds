@@ -3,6 +3,7 @@
 #include "world/toon_anim.h"
 #include "core/memory.h"
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <cstdarg>
@@ -40,7 +41,44 @@ static void hostFrame(tt::world::ToonCache& cache) {
     cache.pump();
 }
 
+static void checkResidentClip() {
+    tt::render::Anim unloaded;
+    u32 first=1,second=1;
+    float weight=1;
+    tt::render::sampleClip(unloaded,0,&first,&second,&weight);
+    assert(!first && !second && weight==0);
+    int checks=0;
+    for (const char* path : {"single.tta","run.tta","walk.tta","throw.tta"}) {
+        tt::render::Anim clip;
+        assert(clip.load(path));
+        tt::render::sampleClip(clip,INFINITY,&first,&second,&weight);
+        assert(!first && second==(clip.numFrames()>1 ? 1u : 0u) && weight==0);
+        const u32 n=clip.numFrames();
+        auto check=[&](float time) {
+            float f=std::fmod(time*clip.fps(),static_cast<float>(n));
+            if (f<0) f+=n;
+            const u32 i=static_cast<u32>(f);
+            const float blend=f-i;
+            u32 a,b;
+            float actual;
+            tt::render::sampleClip(clip,time,&a,&b,&actual);
+            assert(a==i%n && b==(i+1)%n);
+            assert(!std::memcmp(&blend,&actual,sizeof(float)));
+            ++checks;
+        };
+        for (int i=-500;i<=500;++i) check(i/30.f);
+        for (float t : {-1e30f,-clip.duration(),-1e-9f,-0.f,clip.duration(),1e30f}) {
+            check(t);
+            check(std::nextafter(t,-INFINITY));
+            check(std::nextafter(t,INFINITY));
+        }
+    }
+    assert(!live);
+    std::printf("PASS %d exact resident key and blend comparisons\n",checks);
+}
+
 int main() {
+    checkResidentClip();
     using namespace tt::world;
     ToonCache cache;assert(cache.init());assert(cache.linearBytes()==589824);
     assert(cache.initFallback());const auto& look=cache.fallback();assert(look.ready());
@@ -52,7 +90,22 @@ int main() {
     for(int p=0;p<3;p++) {assert(pose.parts[p] && pose.parts[p]->numFrames()==2);const auto* frame=static_cast<const int16_t*>(pose.parts[p]->frame(0));assert(frame[0]==3);}
     int clone=0;ToonCache::Pose shared;
     assert(cache.sample(&clone,look,kAnimThrow,.26f,false,&shared));
-    for(int p=0;p<3;p++) assert(shared.parts[p]==pose.parts[p]);
+    for(int p=0;p<3;p++) {
+        assert(shared.parts[p]==pose.parts[p]);
+        assert(pose.blend[p]==0 && shared.blend[p]==.26f*12-3);
+    }
+    // Two draws sharing a window still interpolate at each caller's own time.
+    for (int i=0;i<256;++i) {
+        const float t=.25f+i/4096.f;
+        assert(cache.sample(i%2 ? &owner : &clone,look,kAnimThrow,t,false,&shared));
+        for (int p=0;p<3;++p) {
+            assert(shared.parts[p]==pose.parts[p]);
+            assert(shared.blend[p]==t*12-3);
+            C3D_Mtx m;
+            shared.parts[p]->attach(0,1,shared.blend[p],&m);
+            assert(m.r[0].w==t*12);
+        }
+    }
     assert(allocations==initial);
     C3D_Mtx attach;pose.parts[0]->attach(0,1,0,&attach);assert(attach.r[0].w==3);
     // Queue one clip, then replace it before publication: its generation must never draw.
@@ -64,6 +117,8 @@ int main() {
     assert(!cache.sample(&owner,look,kAnimCurtsy,.5f,false,&pose));hostFrame(cache);hostFrame(cache);
     assert(cache.sample(&owner,look,kAnimCurtsy,.5f,false,&pose));
     assert(pose.parts[1] && pose.parts[1]->hasAttach());pose.parts[1]->attach(0,1,0,&attach);assert(attach.r[0].w==0);
+    assert(cache.sample(&clone,look,kAnimCurtsy,.53125f,false,&shared));
+    assert(shared.blend[0]==.375f && shared.blend[1]==0 && shared.blend[2]==0);
     for(int i=0;i<200;i++) {
         const float t=(i%31)/60.0f;
         cache.sample(&owner,look,kAnimRun,t,true,&pose);gpuBusy=true;
@@ -133,6 +188,34 @@ int main() {
     ToonLook held[32];int denied=0;
     for(int i=4;i<32;i++) {auto dna=defaultToonDna();dna.head=static_cast<uint8_t>(i);cache.acquire(dna,ToonLod::High,&held[i]);hostFrame(cache);if(!held[i].ready())++denied;assert(cache.linearBytes()<=ToonCache::kBudgetBytes);}
     assert(denied>0 && peak<=ToonCache::kBudgetBytes);
+    // Fill both sides of the stream with animated heads before switching to
+    // a static head. Neither stale keys nor the previous blend may survive.
+    const auto& fixed=held[4];
+    assert(fixed.ready() && !fixed.head->animated && look.head->animated);
+    const size_t beforeSwitch=allocations;
+    for (float t : {.125f,.28125f}) {
+        cache.sample(&owner,look,kAnimThrow,t,false,&pose);
+        hostFrame(cache);
+        hostFrame(cache);
+        assert(cache.sample(&owner,look,kAnimThrow,t,false,&pose));
+        assert(pose.parts[2] && pose.blend[2]==(t==.125f ? .5f : .375f));
+    }
+    shared=pose;
+    // Legs and torso match, but a head mismatch must leave the output untouched.
+    assert(!cache.sample(&owner,fixed,kAnimThrow,.296875f,false,&pose));
+    for (int p=0;p<3;++p) {
+        assert(pose.parts[p]==shared.parts[p] && pose.blend[p]==shared.blend[p]);
+    }
+    hostFrame(cache);
+    hostFrame(cache);
+    assert(cache.sample(&owner,fixed,kAnimThrow,.296875f,false,&pose));
+    assert(cache.sample(&clone,fixed,kAnimThrow,.28125f,false,&shared));
+    for (int p=0;p<2;++p) {
+        assert(pose.parts[p] && pose.parts[p]==shared.parts[p]);
+        assert(pose.blend[p]==.5625f && shared.blend[p]==.375f);
+    }
+    assert(!pose.parts[2] && !shared.parts[2] && pose.blend[2]==0 && shared.blend[2]==0);
+    assert(allocations==beforeSwitch);
     for(auto& heldLook:held)cache.release(&heldLook);
     hostFrame(cache);cache.shutdown();assert(live==0 && blocks.empty() && syncs>200);
     std::printf("PASS real stream/cache: atomic generations, coherent vertex/attach pairs, sparse fallback, no frame allocations, cap admission; peak=%zu bytes\n",peak);

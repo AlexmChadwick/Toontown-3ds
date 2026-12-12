@@ -3,9 +3,57 @@
 #include "ui/speedchat_data.h"
 #include <cassert>
 #include <cstdio>
+#include <cstring>
+#include <initializer_list>
 using namespace tt::world;
 bool near(float a,float b) { return std::fabs(a-b)<.0001f; }
+
+// Original unconditional remainders for valid looping clips. Check exact
+// interpolation, including the shorter final interval of odd source lengths.
+static ClipSample referenceLoop(float time, float fps, uint32_t frames, float period) {
+    double f;
+    if (period>0) {
+        float t=std::fmod(time,period);
+        if (t<0) t+=period;
+        f=t*fps;
+        const float last=(frames-1)/fps;
+        if (t>=last && period>last) f=frames-1+(t-last)/(period-last);
+    } else {
+        f=std::fmod(static_cast<double>(time)*fps,static_cast<double>(frames));
+        if (f<0) f+=frames;
+    }
+    f=std::fmod(f,static_cast<double>(frames));
+    const auto a=static_cast<uint32_t>(f);
+    return {a,(a+1)%frames,static_cast<float>(f-a)};
+}
+
+static void checkLoopSamples() {
+    int checks=0;
+    for (uint32_t n : {2u,8u,12u,25u,46u,99u,4096u}) {
+        for (float fps : {12.f,24.f,29.97f,240.f}) {
+            const float end=n/fps;
+            for (float period : {0.f,end,(n-.5f)/fps,end*1.23f,end*.75f}) {
+                auto check=[&](float time) {
+                    auto ref=referenceLoop(time,fps,n,period);
+                    auto got=clipSample(time,fps,n,true,period);
+                    assert(got.a==ref.a && got.b==ref.b);
+                    assert(!std::memcmp(&ref.blend,&got.blend,sizeof(float)));
+                    ++checks;
+                };
+                for (int i=-500;i<=500;++i) check(i/30.f);
+                for (float t : {-1e38f,-period,-end,-0.f,(n-1)/fps,end,period,1e38f}) {
+                    check(t);
+                    check(std::nextafter(t,-INFINITY));
+                    check(std::nextafter(t,INFINITY));
+                }
+            }
+        }
+    }
+    std::printf("PASS %d exact looping key and blend comparisons\n",checks);
+}
+
 int main() {
+    checkLoopSamples();
     static_assert(kAnimCount==67 && kAnimWave==4,"IDs");
     ToonPlayback p;
     p.begin(ClipMode::Once,.45f,-1,1,.5f);
