@@ -2447,3 +2447,12 @@ endpoint, wrong zone and incomplete log mutations all rejected. Reviewed
 all ten pairs of PNGs decoded with Pillow. Storefronts after both exits,
 gazebo on both returns, no bounce, blank interior label. TTC playable
 4818 / 4785 ms, including 3020 ms of streaming each. No console result.
+
+`5c43138`, Old Azahar loopback `tools/perf_test/loopy.py`, Null sink,
+`r6-loopy`: 16 windows including load and dumps, 4.4 to 30.0 fps, peak
+heap 9415 KiB, minimum free linear / VRAM 9955 / 4194 KiB. The server
+fixture sent 27/42 and only generated a walker on interest in 2225 and
+2200. The actual client sent two zones then nine at 2226, built the
+351 to 358 path and loaded suitC_low and head_f. Reviewed three pairs:
+27/42 in the pocket and a Cog up the street. Its label overlaps the
+player name. No stock planner, human account, contact or battle tested.
