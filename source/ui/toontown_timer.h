@@ -1,6 +1,6 @@
 // ToontownTimer (otp/otpbase/OTPTimer.py): the orange alarm clock with the seconds left on its
 // face, black, red for the last five seconds. One copy of romfs:/baked/timer_clock.ttm
-// (bake_timer_clock.py), loaded on first use on the main thread.
+// (bake_timer_clock.py), loaded during HUD initialization before the first battle.
 #pragma once
 
 #include <3ds.h>

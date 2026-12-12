@@ -19,6 +19,10 @@ bool gTried = false;
 } // namespace
 
 bool ToontownTimer::init() {
+    if (!gTried) {
+        gTried = true;
+        if (!gClock.load("romfs:/baked/timer_clock.ttm")) TT_LOG("ui: no timer_clock.ttm");
+    }
     buf_ = C2D_TextBufNew(8);
     return buf_ != nullptr;
 }
@@ -29,10 +33,6 @@ void ToontownTimer::shutdown() {
 }
 
 bool ToontownTimer::draw(int seconds, float cx, float cy, float size, float z) {
-    if (!gTried) {
-        gTried = true;
-        if (!gClock.load("romfs:/baked/timer_clock.ttm")) TT_LOG("ui: no timer_clock.ttm");
-    }
     C3D_Tex* tex = gClock.loaded() ? gClock.texture(0) : nullptr;
     if (!tex || !buf_) return false;
     Tex3DS_SubTexture sub{uint16_t(kTimerClockSize), uint16_t(kTimerClockSize), 0.0f, 1.0f, 1.0f, 0.0f};
