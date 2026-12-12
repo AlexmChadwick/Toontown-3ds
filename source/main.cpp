@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "audio/audio.h"
+#include "core/alloc_count.h"
 #include "core/autotest.h"
 #include "core/boot_screen.h"
 #include "core/crash.h"
@@ -699,6 +700,8 @@ int main() {
            static_cast<unsigned long>(vramSpaceFree() / 1024));
 
     tt::prof::init();
+    tt::alloc::init();
+    tt::alloc::Counts allocMark = tt::alloc::counts();
     tt::boot::stage("Here we go!", 1.0f);
     tt::boot::end();
     renderer.linkOutputs(bottom);
@@ -747,11 +750,15 @@ int main() {
                    static_cast<unsigned long>(lastStats.bufferBinds),
                    static_cast<unsigned long>(lastStats.replayWords),
                    static_cast<unsigned long>(lastStats.replayRefused));
-            TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f",
+            const tt::alloc::Counts allocNow = tt::alloc::counts();
+            TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f allocs %lu+%lu",
                    autotest.label(), static_cast<unsigned>(mallinfo().uordblks / 1024),
                    static_cast<unsigned long>(linearSpaceFree() / 1024),
                    static_cast<unsigned long>(vramSpaceFree() / 1024), uiState.stressToons, remoteToons.count(),
-                   player.x(), player.y(), player.z(), player.headingDeg());
+                   player.x(), player.y(), player.z(), player.headingDeg(),
+                   static_cast<unsigned long>(allocNow.main - allocMark.main),
+                   static_cast<unsigned long>(allocNow.other - allocMark.other));
+            allocMark = allocNow;
         }
         tt::prof::lap(tt::prof::kInput);
         if (inFrontEnd) {
