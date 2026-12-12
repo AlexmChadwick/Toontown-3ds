@@ -2313,6 +2313,8 @@ private:
 
     Event events_[kEventQueue];
     uint32_t evHead_ = 0, evTail_ = 0;
+    uint32_t leftZoneBoundary_ = 0;
+    bool leftZonePending_ = false;
     uint32_t droppedEvents_ = 0;
     // Parse checks (checkParsed): one log per class / field id.
     void checkParsed(const DatagramReader& r, uint32_t bodyStart, bool isField, uint16_t id);

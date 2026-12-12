@@ -3,11 +3,39 @@
 #define private public
 #include "net/client.h"
 #undef private
+#include "net/connection.h"
 #include "net/msg_types.h"
 
 using namespace tt::net;
 namespace smooth = tt::dc::DistributedSmoothNode;
 constexpr uint32_t remoteId = 456;
+
+// Transport closed with a final batch of poses waiting in the receive ring.
+struct Closed : Transport {
+    bool read = false;
+    void connect(const char*, uint16_t) override {}
+    void disconnect() override {}
+    Status status() const override { return Status::Disconnected; }
+    uint32_t session() const override { return 1; }
+    const char* lastError() const override { return ""; }
+    bool sendMessage(const uint8_t*, uint32_t) override { return false; }
+    void setHeartbeat(bool) override {}
+    int recvMessage(uint8_t* bytes, uint32_t cap) override {
+        if (read) return 0;
+        read = true;
+        DatagramWriter w(bytes, cap);
+        w.u16(msg::CLIENT_OBJECT_SET_FIELDS);
+        w.u32(remoteId);
+        w.u16(kEventQueue - 1);
+        for (int i = 1; i < kEventQueue; ++i) {
+            w.u16(smooth::k_setSmH);
+            w.i16(i);
+            w.i16(i);
+        }
+        assert(w.ok());
+        return w.size();
+    }
+};
 
 int main() {
     static Client c;
@@ -79,4 +107,40 @@ int main() {
     assert(c.pollEvent(ev) && ev.type == EventType::ClearSmoothing && ev.doId == remoteId);
     assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
     assert(!c.pollEvent(ev));
+
+    Closed closed;
+    static uint8_t rx[65536];
+    c.rx_ = rx;
+    c.transport_ = &closed;
+    c.state_ = State::InZone;
+    c.session_ = closed.session();
+    c.evTail_ = c.evHead_ = uint32_t(0) - kEventQueue; // cross counter wrap
+    c.pushEventArg(EventType::TwoDToonAction, remoteId, 7);
+    c.update(c.now_ + 100);
+    assert(c.state() == State::Backoff && !c.numRemoteToons());
+    assert(c.pollEvent(ev) && ev.type == EventType::TwoDToonAction && ev.arg == 7);
+    c.pushEvent(EventType::Spawn, 789); // re-use the just-freed slot
+    for (int i = 1; i < kEventQueue; ++i)
+        assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
+    assert(c.pollEvent(ev) && ev.type == EventType::LeftZone && !ev.doId);
+    assert(c.pollEvent(ev) && ev.type == EventType::Spawn && ev.doId == 789);
+    assert(!c.pollEvent(ev) && c.droppedEvents() == 1); // only the per-toon Despawn
+
+    // An unsaturated reset keeps the normal per-object cleanup order.
+    c.state_ = State::InZone;
+    c.toons_[0].active = true;
+    c.numToons_ = 1;
+    c.resetWorld();
+    assert(c.pollEvent(ev) && ev.type == EventType::Despawn && ev.doId == remoteId);
+    assert(c.pollEvent(ev) && ev.type == EventType::LeftZone);
+    assert(!c.pollEvent(ev));
+
+    // A quiet reconnect can leave the ring empty exactly at the boundary.
+    c.state_ = State::InZone;
+    for (int i = 0; i < kEventQueue; ++i) c.pushEvent(EventType::Pose, remoteId);
+    c.resetWorld();
+    for (int i = 0; i < kEventQueue; ++i)
+        assert(c.pollEvent(ev) && ev.type == EventType::Pose);
+    assert(c.pollEvent(ev) && ev.type == EventType::LeftZone);
+    assert(!c.pollEvent(ev) && c.droppedEvents() == 1);
 }
