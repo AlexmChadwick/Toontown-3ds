@@ -2626,3 +2626,31 @@ late friend replies after successful and failed leave, queued Map travel
 on leave, and manual travel superseding a pending friend response.
 `make -j6` built the 3DSX. The same crtn.o linker warning remains. No
 hardware, fps, memory or live manager checks for these paths.
+
+### 2026-12-12 | Zone CPU comparisons, 6adc7fd to 0511120
+
+Host only, using the existing Azahar SD zone files. Build both revisions with
+the same harness from 0511120. From each checkout run
+`c++ -std=c++17 -O2 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -I source tools/zone_test/frame_cost.cpp source/world/zone.cpp source/world/collision.cpp -o /tmp/frame_cost`
+and `/tmp/frame_cost "$ZONES" 10 > trace.txt`, with ZONES set to the zones directory.
+The 2400 lines at both revisions had identical SHA256
+`0bcaf97e808c43c53b0ce08c963e0302092e2ec9f2e75922251c7ca7d0acb7f3`.
+This checks Old and New profiles during arrivals and camera sweeps, preserving
+plan entries, submitted flags, draw and triangle counts, geometry and texture
+bytes, queued reads and card state. No new persistent fields or scratch arrays.
+
+One local comparison of 3000 timed host frames per case, in ns per update,
+host draw selection and simulated publication combined. No GPU or SD timings.
+
+| Old profile | Still before | Still after | Orbit before | Orbit after |
+| --- | ---: | ---: | ---: | ---: |
+| TTC x -82 | 2388 | 622 | 3366 | 996 |
+| TTC x 76 | 4044 | 924 | 3795 | 1062 |
+| Silly Street | 7951 | 1163 | 8411 | 1328 |
+| Donald's Dock | 1653 | 449 | 1815 | 548 |
+
+`python tools/zone_test/run.py --unit` passed all five format tests.
+The same module's `run_real` with the installed zones 2000, 2100, 2200, 2300
+and 1000 passed ASan/UBSan, 150000 grid comparisons, budgets, callbacks,
+transitions, trigger and malformed-data checks. Updated Azahar and Old 3DS
+hardware fps, heap, linear and VRAM measurements are pending.
