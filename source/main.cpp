@@ -866,6 +866,11 @@ int main() {
             char plan[200];
             place.zone().describePlan(plan, sizeof(plan));
             TT_LOG("orbit: %s", plan);
+        } else if (autotest.active() && !strcmp(autotest.label(), "camera orbit (L)") && place.streamed()) {
+            // Every submitted frame of the turn: x marks an in-cone chunk with no mesh.
+            char plan[400];
+            place.zone().describePlan(plan, sizeof(plan));
+            TT_LOG("orbit trace: %s", plan);
         }
         // ---- tutorial ----
         // The Toontorial pass uses the same UI acknowledgements as a player.  QuestParser's

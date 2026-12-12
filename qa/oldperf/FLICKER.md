@@ -143,3 +143,26 @@ diagram at 26.7502 and its backing at 26.7762. With 24-bit depth and
 near 1 this is about 610 depth increments apart even before layer bias.
 These samples do not support blaming the wedge on a texture or the
 diagram fighting the wall. They cannot explain a moving console flash.
+
+## 2026-12-12: holes while turning in TTC
+
+An autotest-only `orbit trace:` line now logs the submitted plan on every
+frame of the `camera orbit (L)` step. On the motion script above, Old
+Azahar, the trace-only build had an in-cone chunk with no mesh in 29 of
+57 frames (35 chunk-frames: 12, 16, 17, 1, 2, 3, 7, 8). A diagnostic
+build showed why: in-cone near detail used 5959 of Old's 6144 KiB texture
+retain at rest, so the far meshes of visible-set chunks behind the camera
+were refused, and the device headroom loop evicted every non-cone mesh
+below 12 MiB free while TTC runs at 10.6 to 12.4 MiB. Nothing behind the
+camera was ever resident.
+
+Those far meshes are now cover: counted outside the retain budget under
+their own allowance (Old 1 MiB geometry, 2 MiB textures, inside the zone
+sub-budgets), never picked by retain eviction, and dropped by headroom
+eviction only under 8 MiB free. Same script: 0 of 60 traced frames with
+an in-cone hole, chunk 0 drawn at the capture, minimum linear free 10986
+to 10263 KiB, 12 fps windows mean 29.35 to 29.64. Evidence
+`qa/oldperf/dec12-orbit.txt`. A floor change alone (8 MiB, no allowance)
+went only from 35 to 25 hole chunk-frames. Cells reached while moving can
+still lack cover until the cone settles: culled reads wait for it. Real
+hardware remains the judge of whether this is the wall flash Alex saw.

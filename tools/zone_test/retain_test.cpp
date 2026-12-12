@@ -1261,7 +1261,9 @@ int main() {
         zone.completeLoads();
         if (i < 30) assert(zone.chunkLod(1) == 0);
     }
-    assert(zone.chunkLod(1) == -1 && zone.chunkLod(0) >= 0);
+    // Near detail yields; the far mesh stays as cover outside the retain budget,
+    // so turning back does not uncover an empty chunk.
+    assert(zone.chunkLod(1) == 1 && zone.chunkLod(0) >= 0);
     zone.unload();
 
     assert(zone.load(overlapPath));

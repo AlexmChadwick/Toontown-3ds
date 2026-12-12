@@ -653,7 +653,15 @@ server.
   batches of every chunk first, then the blended ones (`Renderer::setBlendPass`),
   so a sign split across chunks keeps its letters. Zone textures may be 512 px. On device, non-cone chunks
   are also evicted while `linearSpaceFree()` is under 12 MiB, so an Old 3DS street
-  keeps that much of the 24 MiB linear heap free. The loader thread reads a chunk's
+  keeps that much of the 24 MiB linear heap free. The exception is cover: the far
+  mesh of a visible-set chunk outside the cone (choice 1) is counted outside the retain
+  budget, under its own allowance (at most 1 MiB geometry / 2 MiB textures, and retain
+  plus cover stays inside the 6 / 8 MiB zone sub-budgets). Retain eviction never picks it;
+  device headroom eviction drops it only under 8 MiB free, and its read queues down to
+  that floor. Without it the in-cone near meshes filled Old's 6 MiB texture retain, nothing
+  behind the camera stayed resident, and every turn uncovered empty chunks (FLICKER.md).
+  `Zone::load` reads its metadata through a separate unbuffered handle: small seeks
+  through the loader's 128 KiB stdio buffer refilled a whole block each. The loader thread reads a chunk's
   vertex, index and inline-texture span in one shot (`ModelStaging::read`).
   Keep that span inside the chunk: TZ3 pool pages live in the same file
   beyond unrelated chunks. Read adjacent pages straight into staging and

@@ -247,6 +247,9 @@ struct Zone::Impl {
     float planDist = 0.0f; // draw distance of the last plan (render::setPlaceFar may change it)
     int cell = -1;
     uint32_t geom = 0, tex = 0, tris = 0, draws = 0;
+    // Far meshes of visible-set chunks outside the cone (coverMesh). They sit outside
+    // the retain budget, which in-cone near detail fills, under their own allowance.
+    uint32_t coverGeom = 0, coverTex = 0;
     // Retain budget. Defaults to the draw budget so a zone never holds more than the
     // Old 3DS sub-budget unless Place raises it on New 3DS. Hidden chunks and parked
     // high meshes count toward it. tris/draws count what draw() will submit.
@@ -584,6 +587,10 @@ constexpr uint32_t kUploadBudgetUs = 8000;
 // Kept in this block: the host build does not link linearSpaceFree, and a
 // file-scope constant there is an unused-const warning under clang.
 constexpr uint32_t kLinearHeadroom = 12u * 1024u * 1024u;
+// The far mesh of a visible-set chunk behind the camera may load and stay down to this
+// lower floor. TTC sits near 12 MiB free, so under the floor above nothing outside the
+// cone was ever resident and every turn uncovered empty chunks (FLICKER.md).
+constexpr uint32_t kFarHeadroom = 8u * 1024u * 1024u;
 #endif
 
 void cameraBasis(const Vec3& eye, const Vec3& target, Vec3& fwd, Vec3& right, Vec3& up) {
@@ -653,10 +660,28 @@ bool admitFrame(uint32_t& draws, uint32_t& tris, uint32_t addD, uint32_t addT) {
 }
 
 // When the submitted set is over the cap, near meshes stay and far meshes are skipped first.
+// Turning toward a visible-set chunk with no mesh left a hole until its read
+// finished: the near meshes in view fill the Old retain budget, so nothing behind
+// the camera stayed resident. Its far mesh is cheap; keep it under this allowance,
+// and retain plus cover inside the zone's 6 / 8 MiB sub-budgets (Old 1 / 2 MiB).
+constexpr uint64_t kCoverGeom = 1u * 1024u * 1024u;
+constexpr uint64_t kCoverTex = 2u * 1024u * 1024u;
+uint64_t coverCap(uint64_t retain, uint64_t budget, uint64_t most) {
+    return retain >= budget ? 0 : std::min(most, budget - retain);
+}
+bool coverMesh(const Zone::Impl& z, uint32_t i) {
+    return z.h.version >= 2 && z.desired[i] && !z.inCone[i] && z.lod[i] == 1 && !z.parked[i] &&
+           z.choice[i] == 1;
+}
 void recountZone(Zone::Impl& z) {
     z.geom = z.tex = 0;
+    z.coverGeom = z.coverTex = 0;
     for (uint32_t i = 0; i < z.h.chunks; ++i) {
-        if (z.resident[i]) {
+        if (z.resident[i] && coverMesh(z, i)) {
+            const Chunk d = modelInfo(z.chunks[i], 1);
+            z.coverGeom += d.geom;
+            z.coverTex += d.tex;
+        } else if (z.resident[i]) {
             const Chunk d = modelInfo(z.chunks[i], z.lod[i]);
             z.geom += d.geom;
             z.tex += d.tex;
@@ -1416,6 +1441,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 if (static_cast<int>(i)==protect) continue;
                 if (!canFree(i)) continue;
                 if (meshShown(i)) continue;
+                if (z.resident[i] && coverMesh(z, i)) continue;
                 if (planPinned(i)) continue;
                 int inflight=-1;
                 if (readInFlight(static_cast<uint16_t>(i), &inflight)) continue;
@@ -1496,12 +1522,17 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // cap. Warm and other non-cone reads only fill what is left, and on device
         // they also stop when linear free would fall under 12 MB.
         const bool essential=z.desired[i] && z.inCone[i];
-        const bool fit=makeRoom(d.geom,d.tex,dropG,dropT,static_cast<int>(i),true,essential);
+        const bool cover=z.h.version>=2 && lod==1 && z.desired[i] && !z.inCone[i] && z.choice[i]==1 &&
+                         !z.resident[i] && !z.parked[i];
+        const bool fit=cover ? z.coverGeom+d.geom<=coverCap(z.retainGeom,kGeometryBudget,kCoverGeom) &&
+                               z.coverTex+d.tex<=coverCap(z.retainTex,kTextureBudget,kCoverTex)
+                             : makeRoom(d.geom,d.tex,dropG,dropT,static_cast<int>(i),true,essential);
         if (!essential && !fit) return -1;
 #ifdef __3DS__
         if (!essential) {
             const u32 free=linearSpaceFree();
-            const uint64_t need=uint64_t{kLinearHeadroom}+z.inflightGeom+z.inflightTex+d.geom+d.tex;
+            const uint32_t floor=lod==1 && z.desired[i] ? kFarHeadroom : kLinearHeadroom;
+            const uint64_t need=uint64_t{floor}+z.inflightGeom+z.inflightTex+d.geom+d.tex;
             if (free<need) return -1;
         }
         bool queued=false;
@@ -1635,11 +1666,13 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     // Hidden and warm chunks leave until the Old 3DS linear heap has 12 MB free.
     // In-cone chunks stay: that is the scenery the frame has to draw. Clearing
     // warm[] stops the ring from queuing the same chunk again next frame.
-    auto evictOne=[&](bool dropWarm) {
+    // Visible-set far substitutes go last, and only under kFarHeadroom.
+    auto evictOne=[&](bool dropWarm, bool dropFar) {
         int best=-1;
         uint32_t seen=~uint32_t{0};
         for (uint32_t i=0;i<z.h.chunks;++i) {
             if ((z.desired[i] && z.inCone[i]) || meshShown(i) || planPinned(i)) continue;
+            if (!dropFar && z.resident[i] && coverMesh(z, i)) continue;
             if (!dropWarm && z.preload && z.warm[i]) continue;
             if (!canFree(i)) continue;
             bool busy=false;
@@ -1657,8 +1690,9 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         return true;
     };
     while (linearSpaceFree()<kLinearHeadroom) {
-        if (evictOne(false)) continue;
-        if (evictOne(true)) continue;
+        if (evictOne(false,false)) continue;
+        if (evictOne(true,false)) continue;
+        if (linearSpaceFree()<kFarHeadroom && (evictOne(false,true) || evictOne(true,true))) continue;
         break;
     }
 #endif
