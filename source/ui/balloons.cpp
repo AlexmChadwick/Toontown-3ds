@@ -1,5 +1,6 @@
 #include "render/ui_font.h"
 #include "ui/balloons.h"
+#include "ui/nametag_layout.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -212,21 +213,25 @@ int Balloons::resolve(const char* s, bool wrap) {
 void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
     if (!buf_ || !cache_) return;
 
-    // Resolve text. A miss that does not fit flushes the cache and restarts once; one
-    // frame's strings (<= 2 * kMaxSpeakers) always fit an empty cache.
-    for (int pass = 0; pass < 2; pass++) {
-        bool ok = true;
-        for (int i = 0; i < numSpeakers_ && ok; i++) {
+    // A crowded frame can exceed the glyph budget. Flush once and retain
+    // the subset that fits. Never draw entries from a cleared text buffer.
+    for (int pass = 0; pass < 2; ++pass) {
+        bool complete = true;
+        for (int i = 0; i < numSpeakers_; ++i) {
             Speaker& s = speakers_[i];
             s.nameEntry = s.phraseEntry = -1;
-            if (s.phrase) ok = (s.phraseEntry = resolve(s.phrase, true)) >= 0;
-            else if (s.name) ok = (s.nameEntry = resolve(s.name, false)) >= 0;
+            if (s.phrase) s.phraseEntry = resolve(s.phrase, true);
+            else if (s.name) s.nameEntry = resolve(s.name, false);
+            if (s.nameEntry < 0 && s.phraseEntry < 0 && (s.name || s.phrase)) {
+                complete = false;
+                if (!pass) break;
+            }
         }
-        if (ok) break;
+        if (complete || pass) break;
         flush();
     }
 
-    // Far to near, so nearer speakers overlap farther ones (insertion sort, n <= 12).
+    // Far to near, so nearer speakers draw on top.
     int order[kMaxSpeakers];
     for (int i = 0; i < numSpeakers_; i++) {
         int j = i;
@@ -235,6 +240,21 @@ void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
             j--;
         }
         order[j] = i;
+    }
+
+    NameRect tags[kMaxSpeakers];
+    int tagCount = 0;
+    for (int oi = numSpeakers_ - 1; oi >= 0; --oi) {
+        const Speaker& s = speakers_[order[oi]];
+        if (s.nameEntry < 0) continue;
+        const Entry& e = cache_[s.nameEntry];
+        const bool badge = s.badge && badgeReady_;
+        const float w = e.w + (badge ? kBadgeCell + kBadgeGap : 0.0f) + 2 * kNamePad;
+        const float h = badge && kBadgeCell + 2.0f > e.h + kNamePad ? kBadgeCell + 2.0f : e.h + kNamePad;
+        NameRect box{clampf(s.sx - w * 0.5f, kScreenPad, kTopW - kScreenPad - w),
+                     clampf(s.sy - h, kScreenPad, kTopH - kScreenPad - h), w, h};
+        box.y = nameTop(box, tags, tagCount);
+        tags[tagCount++] = box;
     }
 
     C2D_SceneBegin(top);
@@ -276,10 +296,10 @@ void Balloons::draw(C3D_RenderTarget* top, const C3D_FVec* eyeRow) {
             const bool badge = s.badge && badgeReady_;
             const float badgeW = badge ? kBadgeCell + kBadgeGap : 0.0f;
             const float textH = e.h + kNamePad;
-            const float bw = e.w + badgeW + 2 * kNamePad;
-            const float bh = badge && kBadgeCell + 2.0f > textH ? kBadgeCell + 2.0f : textH;
-            const float bx = clampf(headX - bw * 0.5f, kScreenPad, kTopW - kScreenPad - bw);
-            const float by = clampf(s.sy - bh, kScreenPad, kTopH - kScreenPad - bh);
+            const NameRect& box = tags[--tagCount];
+            const float bw = box.w, bh = box.h;
+            const float bx = eyeRow ? clampf(headX - bw * 0.5f, kScreenPad, kTopW - kScreenPad - bw) : box.x;
+            const float by = box.y;
             roundRect(bx, by, bw, bh, kNameRadius, kWhiteA);
             if (badge) drawBadge(s.badge, bx + kNamePad, by + (bh - kBadgeCell) * 0.5f);
             C2D_DrawText(&e.text, C2D_WithColor, bx + kNamePad + badgeW, by + (bh - textH) * 0.5f + kNamePad * 0.5f,

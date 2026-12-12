@@ -1,0 +1,16 @@
+#include "ui/nametag_layout.h"
+#include <cassert>
+using namespace tt::ui;
+int main() {
+    // Loopy Lane after the TTC tunnel. A Cog stands behind the local Toon.
+    NameRect near[] = {{173, 85, 54, 16}, {185, 68, 74, 16}};
+    NameRect cog{185, 87, 74, 16};
+    assert(nameTop(cog, near, 0) == 87);
+    assert(nameTop(cog, near, 1) == 68);
+    assert(nameTop(cog, near, 2) == 87); // avoid a detached label in a crowd
+    assert(nameTop({240, 87, 74, 16}, near, 1) == 87);
+    assert(nameTop({180, 109, 74, 16}, near, 1) == 109);
+    assert(nameTop({180, 5, 74, 16}, near, 1) == 5);
+    NameRect edge{180, 10, 54, 16};
+    assert(nameTop({180, 12, 74, 16}, &edge, 1) == 12);
+}
