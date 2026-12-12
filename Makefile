@@ -107,7 +107,9 @@ cia-check:
 banner:
 	@bash $(BANNER_BUILD)
 
-cia: cia-check all banner
+# The packaged banner is tracked. Refresh it explicitly with make banner.
+# A normal client build must not clone tool sources or replace artwork.
+cia: cia-check all
 	@if [ -f $(CIA_BANNER_BNR) ]; then cp $(CIA_BANNER_BNR) $(BUILD)/banner.bnr; else \
 		PATH="$(CIA_TOOL_PATH)" bannertool makebanner -i $(CIA_BANNER_IMG) -a $(CIA_BANNER_SND) -o $(BUILD)/banner.bnr; fi
 	@PATH="$(CIA_TOOL_PATH)" bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" \
