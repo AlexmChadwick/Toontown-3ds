@@ -24,6 +24,11 @@
 
 namespace tt::config {
 
+// Separate from network settings. Missing or incomplete writes select 30.
+inline constexpr char kFrameRateFile[] = "sdmc:/3ds/toontown3ds/fps.txt";
+bool highFrameRate(const char* path = kFrameRateFile);
+bool saveFrameRate(bool high, const char* path = kFrameRateFile);
+
 struct Settings {
     char host[64] = TT_DEFAULT_HOST;
     int port = TT_DEFAULT_PORT;

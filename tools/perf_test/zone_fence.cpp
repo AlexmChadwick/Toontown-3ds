@@ -10,6 +10,7 @@ constexpr unsigned SYSCLOCK_ARM11 = 268000000;
 static uint64_t svcGetSystemTick() { return 0; }
 static void svcSleepThread(long long) { assert(false); }
 namespace tt::gpu { void frameSync() { ++render::epoch; ++syncs; } }
+namespace tt::gpu { bool highFrameRate() { return false; } }
 namespace tt::mem { unsigned linearFreeBytes() { return (24u << 20) - render::allocated; } }
 #include "world/zone.cpp"
 void tt::crash::installForThisThread() {}

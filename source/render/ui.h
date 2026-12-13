@@ -33,6 +33,7 @@ constexpr int kNumPlayerTabs = kTabDebug;
 struct State {
     int tab = kTabMap;
     bool stereo = true; // follows the 3D slider (one eye at 0); Options page can turn it off
+    bool highFrameRate = false; // target 30 fps by default, 60 fps when selected in Options
     int stressToons = 0; // extra toon instances for the M1.6 stress test
     int colorTarget = 0; // 0 body, 1 shirt, 2 shorts
     int bodyColor = 17;  // index into kToonColors (ToonDNA.allColorsList)
@@ -82,6 +83,7 @@ struct Context {
     unsigned currentZone = 0;
     // Debug
     float fps, cpuMs, gpuMs, drawMs;
+    int targetFps = 30;
     unsigned drawCalls, triangles, modelsDrawn, modelsCulled;
     bool isNew3ds;
     // Network (Debug tab); netState null = offline.

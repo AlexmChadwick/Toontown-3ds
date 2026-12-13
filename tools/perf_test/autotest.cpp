@@ -59,6 +59,38 @@ int main() {
     assert(!enabled.active() && !disabled.active());
     assert(motion == 63 && streetShots == 2 && traces > 1 && !enabled.traceOrbit());
     assert(views == 4 && attacks > 1 && runs == 1 && touches == 1);
+    // An ordinary Book capture must never accidentally change a persistent setting.
+    auto rateScript = [&](const char* only, int fps, int expectedPresses) {
+        FILE* file = std::fopen(path, "w");
+        assert(file);
+        std::fprintf(file, "only %s\n", only);
+        std::fclose(file);
+        tt::autotest::Runner runner;
+        assert(runner.begin());
+        const u32 check[] = {KEY_DDOWN, KEY_DRIGHT, KEY_A, KEY_TOUCH, KEY_B};
+        int presses = 0, stylusFrames = 0;
+        for (int frame = 0; frame < 10 * fps && runner.active(); ++frame) {
+            circlePosition pad{};
+            touchPosition touch{};
+            u32 held = 0, down = 0;
+            int stress = 0;
+            runner.apply(1.0f / fps, pad, held, down, touch, stress);
+            if (held & KEY_TOUCH) {
+                assert(touch.px == 237 && touch.py == 40);
+                ++stylusFrames;
+            }
+            if (down) {
+                assert(presses < expectedPresses);
+                assert(down == check[5 - expectedPresses + presses]);
+                ++presses;
+            }
+        }
+        assert(!runner.active() && presses == expectedPresses);
+        assert(stylusFrames == (expectedPresses ? 6 : 0));
+    };
+    rateScript("book: options", 30, 0);
+    rateScript("ratecheck", 30, 5);
+    rateScript("ratetoggle", 60, 2);
     assert(std::remove(path) == 0);
     assert(!tt::autotest::bootCaptureEnabled());
     std::printf("Capture parity: %d TTC views, %d attack shots, %d run, %d battle touch\n",

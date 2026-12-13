@@ -947,7 +947,7 @@ void Ui::drawDebug(const Context& c) {
         C2D_TextBufClear(debugBuf_);
         numDebugLines_ = 0;
         debugLine(8, 4, 0.5f, kWhite, "Debug  (%s)   SELECT hides", c.isNew3ds ? "New 3DS" : "Old 3DS");
-        debugLine(8, 24, 0.5f, c.fps >= 29.5f ? good : bad, "%.1f fps   cpu %.1f ms  gpu %.1f ms", c.fps, c.cpuMs,
+        debugLine(8, 24, 0.5f, c.fps >= c.targetFps - 0.5f ? good : bad, "%.1f/%d fps  cpu %.1f ms  gpu %.1f ms", c.fps, c.targetFps, c.cpuMs,
                   c.gpuMs);
         debugLine(8, 42, 0.5f, kWhite, "draws %u  tris %u  models %u (+%u culled)", c.drawCalls, c.triangles,
                   c.modelsDrawn, c.modelsCulled);
@@ -969,7 +969,7 @@ void Ui::drawDebug(const Context& c) {
         }
         // Main-thread CPU breakdown (core/profile.h): mean ms per frame over the last second.
         // "wait" is the vblank/GPU sync, not CPU work; busy = total - wait.
-        debugLine(8, 130, 0.4f, prof::busyAvgMs() > 25.0f ? bad : good, "busy %.1f ms  (frame %.1f, wait %.1f)",
+        debugLine(8, 130, 0.4f, prof::busyAvgMs() > (c.targetFps == 60 ? 12.5f : 25.0f) ? bad : good, "busy %.1f ms  (frame %.1f, wait %.1f)",
                   static_cast<double>(prof::busyAvgMs()), static_cast<double>(prof::totalAvgMs()),
                   static_cast<double>(prof::avgMs(prof::kWait)));
         // ---- qafix: reserve a separate footer row before the tabs ----

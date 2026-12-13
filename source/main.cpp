@@ -277,7 +277,7 @@ int main() {
     if (!C3D_Init(2 * C3D_DEFAULT_CMDBUF_SIZE)) { // 512 KB; stress tests overflowed 256 KB at ~700 draws
         tt::crash::panic("Graphics could not start (C3D_Init)", "Not enough graphics memory.", nullptr);
     }
-    C3D_FrameRate(60.0f); // The GPU wrapper spaces frame starts by at least two vblanks.
+    C3D_FrameRate(60.0f); // The GPU wrapper selects one or two vblanks per frame.
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     C2D_Prepare();
     tt::render::loadUiFont(); // before any panel parses text
@@ -652,6 +652,10 @@ int main() {
     };
     // ---- end tutorial ----
     tt::ui::State uiState;
+    uiState.highFrameRate = tt::config::highFrameRate();
+    tt::gpu::setHighFrameRate(uiState.highFrameRate);
+    tt::gpu::takeFramePacing();
+    TT_LOG("display: %d fps target", uiState.highFrameRate ? 60 : 30);
     tt::ui::Balloons balloons;
     balloons.init();
     const char* myPhrase = nullptr;
@@ -761,6 +765,10 @@ int main() {
         touchPosition touch;
         hidTouchRead(&touch);
         if (autotest.active() && secondElapsed) {
+            const auto pacing = tt::gpu::takeFramePacing();
+            TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks",
+                   autotest.label(), uiState.highFrameRate ? 60u : 30u, (unsigned long)pacing.intervals,
+                   (unsigned long)pacing.missed, (unsigned long)pacing.longest);
             TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
                    static_cast<unsigned long>(lastStats.modelsSkipped),
@@ -1981,7 +1989,13 @@ int main() {
             }
         }
         // ---- end visual ----
+        const bool wasHighFrameRate = uiState.highFrameRate;
         in.down &= ~ui.handleInput(in.down, in.held, touch, uiState);
+        if (uiState.highFrameRate != wasHighFrameRate) {
+            tt::gpu::setHighFrameRate(uiState.highFrameRate);
+            const bool saved = tt::config::saveFrameRate(uiState.highFrameRate);
+            TT_LOG("display: %d fps target (%s)", uiState.highFrameRate ? 60 : 30, saved ? "saved" : "session only");
+        }
         if (netStarted) {
             static bool groupsPageOn = false;
             const bool on = ui.book().isOpen() && ui.book().currentPage() == tt::ui::Book::kPageGroups;
@@ -3162,7 +3176,9 @@ int main() {
                     minigame.toonPose(&nx, &ny, &nz, &nh);
                     const float dx = nx - lastGamePose[0], dy = ny - lastGamePose[1], dz = nz - lastGamePose[2];
                     const float dh = nh - lastGamePose[3];
-                    movingNowGame = dx * dx + dy * dy + dz * dz > 1e-4f || dh * dh > 1e-2f;
+                    const float scale = std::min(1.0f, dt * 30.0f);
+                    movingNowGame = dx * dx + dy * dy + dz * dz > 1e-4f * scale * scale ||
+                                    dh * dh > 1e-2f * scale * scale;
                     lastGamePose[0] = nx, lastGamePose[1] = ny, lastGamePose[2] = nz, lastGamePose[3] = nh;
                 }
                 // ---- end minigame broadcast ----
@@ -4335,6 +4351,7 @@ int main() {
         ctx.markers = mapMarkers;
         ctx.numMarkers = numMapMarkers;
         ctx.fps = fps;
+        ctx.targetFps = uiState.highFrameRate ? 60 : 30;
         ctx.cpuMs = frameCpuMs();
         ctx.gpuMs = C3D_GetDrawingTime();
         ctx.drawCalls = lastStats.drawCalls;

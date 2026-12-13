@@ -467,6 +467,22 @@ const Step kScript[] = {
 };
 constexpr int kWorldSteps = sizeof(kScript) / sizeof(kScript[0]);
 
+// A rate change can persist across boots. Keep it out of the normal script
+// and out of broad filters like "only book". Both tests start in the world.
+constexpr Step kRateToggle[] = {
+    {1.0f, 0, 0, 0, 0, -1, -1, 0, "book: options", "rate_before"},
+    {1.5f, 0, 0, 0, KEY_TOUCH, 237, 40, 0, "book touch: frame rate", "rate_touch"},
+    {1.0f, 0, 0, 0, KEY_B, -1, -1, 0, "pad: book rate close", "rate_closed"},
+};
+constexpr Step kRateCheck[] = {
+    kRateToggle[0],
+    {0.5f, 0, 0, 0, KEY_DDOWN, -1, -1, 0, "pad: book rate focus"},
+    {0.5f, 0, 0, 0, KEY_DRIGHT, -1, -1, 0, "pad: book rate right", "rate_focus"},
+    {1.5f, 0, 0, 0, KEY_A, -1, -1, 0, "pad: book rate press", "rate_pad"},
+    kRateToggle[1], // Tap to restore the original rate.
+    kRateToggle[2],
+};
+
 // Front end (source/game/front_end.cpp layout): title -> Play online -> slot 1 ->
 // Make a Toon (cat girl, colour, shirt) -> Create -> playground. Taps fire on release,
 // so each tap step holds the touch for its first frame only.
@@ -575,6 +591,12 @@ bool Runner::begin() {
     active_ = true;
     script_ = frontEnd_ ? kFrontEndScript : kScript;
     numSteps_ = frontEnd_ ? kFrontEndSteps : kWorldSteps;
+    if (!frontEnd_ && (!strcmp(only_, "ratecheck") || !strcmp(only_, "ratetoggle"))) {
+        const bool check = !strcmp(only_, "ratecheck");
+        script_ = check ? kRateCheck : kRateToggle;
+        numSteps_ = check ? sizeof(kRateCheck) / sizeof(Step) : sizeof(kRateToggle) / sizeof(Step);
+        only_[0] = 0;
+    }
     if (from[0]) {
         for (int i = 0; i < numSteps_; i++) {
             if (!strncmp(script_[i].label, from, strlen(from))) {

@@ -11,6 +11,8 @@ namespace tt::gpu {
 namespace {
 volatile bool gVblankLive = true;
 bool gHaveBegin = false;
+bool gHighFrameRate = false;
+FramePacing gPacing;
 u32 gLastBegin = 0;
 bool gSubmitted = false;
 // Main-thread joins only. A timed-out reader still owns its file handle.
@@ -19,17 +21,36 @@ bool gLeftWorker = false;
 
 bool vblankLive() { return gVblankLive; }
 void setVblankLive(bool live) { gVblankLive = live; }
+bool highFrameRate() { return gHighFrameRate; }
+FramePacing takeFramePacing() {
+    const auto result = gPacing;
+    gPacing = {};
+    return result;
+}
+void setHighFrameRate(bool enabled) {
+    if (gHighFrameRate == enabled) return;
+    gHighFrameRate = enabled;
+    gPacing = {};
+}
 
 bool frameBegin() {
     // At C3D_FrameRate(60) the counter advances every vblank. Wait out the
     // first tick only if it hasn't happened yet. SYNCDRAW waits for the next
     // tick and the previous GPU submission. A slight overrun thus costs three
     // ticks instead of rounding up to the next even tick at four.
-    while (vblankLive() && gHaveBegin && C3D_FrameCounter(0) == gLastBegin)
+    // At 60 fps SYNCDRAW alone paces the submission. Never skip the GPU fence.
+    while (!gHighFrameRate && vblankLive() && gHaveBegin && C3D_FrameCounter(0) == gLastBegin)
         gspWaitForAnyEvent();
     if (!vblankLive() || !C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) return false;
     gSubmitted = false;
-    gLastBegin = C3D_FrameCounter(0);
+    const u32 current = C3D_FrameCounter(0);
+    if (gHaveBegin) {
+        const u32 span = current - gLastBegin;
+        ++gPacing.intervals;
+        if (span > (gHighFrameRate ? 1u : 2u)) ++gPacing.missed;
+        if (span > gPacing.longest) gPacing.longest = span;
+    }
+    gLastBegin = current;
     gHaveBegin = true;
     return true;
 }

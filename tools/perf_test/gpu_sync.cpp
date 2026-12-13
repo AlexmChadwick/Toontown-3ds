@@ -80,6 +80,38 @@ int main() {
     assert(!gpu::frameBegin() && pending);
     gpu::frameSync(); // A rejected begin cannot consume the last fence.
     assert(!pending && fences == 2 && vblanks == 2);
+    rejectBegin = false;
+    gpu::setHighFrameRate(true);
+    assert(gpu::highFrameRate());
+    gpu::takeFramePacing();
+    assert(gpu::frameBegin());
+    gpu::takeFramePacing();
+    for (unsigned i = 0; i < 3600; ++i) {
+        const u32 prior = tick;
+        gpu::frameEnd();
+        if (i == 30) ++tick; // force exactly one missed refresh
+        assert(gpu::frameBegin());
+        assert(tick - prior == (i == 30 ? 2u : 1u));
+    }
+    const auto pacing = gpu::takeFramePacing();
+    assert(pacing.intervals == 3600 && pacing.missed == 1 && pacing.longest == 2);
+    assert(gpu::takeFramePacing().intervals == 0);
+    gpu::frameEnd();
+    gpu::setVblankLive(false);
+    assert(!gpu::frameBegin() && pending);
+    gpu::setVblankLive(true);
+    rejectBegin = true;
+    assert(!gpu::frameBegin() && pending);
+    rejectBegin = false;
+    gpu::frameSync();
+    gpu::frameSync();
+    assert(fences == 3 && vblanks == 3 && !pending);
+    assert(gpu::frameBegin());
+    gpu::frameEnd();
+    const u32 back = tick;
+    gpu::setHighFrameRate(false);
+    assert(gpu::frameBegin() && tick - back == 2);
+    gpu::frameEnd();
     assert(gpu::joinBounded(&tick, "finished") && gpu::allWorkersJoined());
     gpu::setVblankLive(false);
     mockJoinResult = -1;

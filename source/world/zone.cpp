@@ -1551,12 +1551,15 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
 #endif
         return false;
     };
-    constexpr uint32_t kPlanPinTicks = 60; // ~2 s at 30 Hz
+    uint32_t pinTicks = 60; // retain planned detail for about two seconds
+#ifdef __3DS__
+    if (tt::gpu::highFrameRate()) pinTicks = 120;
+#endif
     auto planPinned=[&](uint32_t i) {
         if (z.h.version<2 || !z.desired[i] || z.choice[i]!=0) return false;
         int inflightLod=-1;
         if (readInFlight(static_cast<uint16_t>(i), &inflightLod)) return true;
-        return z.tick - z.plannedTick[i] < kPlanPinTicks;
+        return z.tick - z.plannedTick[i] < pinTicks;
     };
     // A completed empty LOD is a marker, not a GPU allocation. Evicting
     // it freed nothing and requeued a frameSync every tick at Loopy HQ.

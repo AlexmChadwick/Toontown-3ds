@@ -3,6 +3,7 @@
 // the focus without log spam, and where the D-Pad goes on each real panel layout.
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 #include "core/log.h"
 #include "ui/focus.h"
@@ -349,7 +350,31 @@ void testBookTables() {
     namespace k = pad::book;
     FocusGroup options("book_options");
     pad::buildBookOptions(options);
-    CHECK(options.count() == 10);
+    CHECK(options.count() == 11);
+    for (bool debug : {false, true}) {
+        for (int id : {k::kIdDebugHud, k::kIdStressMinus, k::kIdStressPlus})
+            options.setItemEnabled(options.indexOf(id), debug);
+        options.blur();
+        CHECK(press(options, KEY_DDOWN) == -1 && options.focusedId() == k::kIdStereo);
+        CHECK(press(options, KEY_DRIGHT) == -1 && options.focusedId() == k::kIdFrameRate);
+        CHECK(press(options, KEY_A) == k::kIdFrameRate);
+        CHECK(lastLogIs("padnav: book_options activate 11"));
+        CHECK(press(options, KEY_DLEFT) == -1 && options.focusedId() == k::kIdStereo);
+        CHECK(tap(options, 237, 40) == k::kIdFrameRate);
+        CHECK(tap(options, 170, 30) == k::kIdFrameRate);
+        CHECK(tap(options, 304, 49) == k::kIdFrameRate);
+        CHECK(tap(options, 169, 40) == -1);
+        CHECK(tap(options, 305, 40) == -1);
+        CHECK(tap(options, 237, 29) == -1);
+        CHECK(tap(options, 237, 50) == -1);
+        CHECK(tap(options, 236, 120) == -1); // the Districts list stays read-only
+        CHECK(tap(options, 80, 40) == k::kIdStereo);
+        CHECK(tap(options, 80, 64) == k::kIdLodBias);
+        CHECK(tap(options, 136, 88) == k::kIdMusicPlus);
+        CHECK(tap(options, 90, 112) == k::kIdSfxMinus);
+        CHECK(press(options, KEY_DDOWN) == -1);
+        CHECK(options.focusedId() == (debug ? k::kIdDebugHud : k::kIdQuit));
+    }
     options.setFocusById(k::kIdStereo);
     options.move(0, 1);
     CHECK(options.focusedId() == k::kIdLodBias);

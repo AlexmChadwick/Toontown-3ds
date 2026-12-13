@@ -156,7 +156,7 @@ void buildBookTab(FocusGroup& group) {
 void buildBookOptions(FocusGroup& group) {
     using namespace book;
     // The rectangles PageOptions has always hit-tested for touch.
-    constexpr float kToggleX = 15, kToggleW = 135, kRowH = 20;
+    constexpr float kToggleX = 15, kToggleW = kToggleWidth, kRowH = kOptionHeight;
     constexpr float kMinusX = 80, kPlusX = 126, kStepW = 24;
     group.clear();
     group.addItem(kIdStereo, kToggleX, 30, kToggleW, kRowH);
@@ -170,6 +170,8 @@ void buildBookOptions(FocusGroup& group) {
     group.setRadius(group.addItem(kIdStressMinus, kMinusX, 150, kStepW, kRowH), kRowH * 0.5f);
     group.setRadius(group.addItem(kIdStressPlus, kPlusX, 150, kStepW, kRowH), kRowH * 0.5f);
     group.setRadius(group.addItem(kIdQuit, kToggleX, 176, kToggleW, kRowH), kRowH * 0.5f);
+    // Append to keep existing focus indices. Right from Stereo reaches Frame rate.
+    group.addItem(kIdFrameRate, kFrameRateX, kFrameRateY, kToggleW, kRowH);
 }
 
 void buildBookDepartments(FocusGroup& group) {

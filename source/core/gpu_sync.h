@@ -24,6 +24,14 @@ inline void setVblankLive(bool) {}
 #ifdef __3DS__
 // Main thread only. Pair each successful begin with one end, including both
 // stereo eyes in the same frame. No draws or asset publication on a failed begin.
+void setHighFrameRate(bool enabled);
+struct FramePacing {
+    u32 intervals = 0;
+    u32 missed = 0;
+    u32 longest = 0;
+};
+FramePacing takeFramePacing();
+bool highFrameRate();
 [[nodiscard]] bool frameBegin();
 void frameEnd();
 

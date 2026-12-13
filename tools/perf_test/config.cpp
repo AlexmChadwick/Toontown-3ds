@@ -5,6 +5,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 namespace tt::log {
 void write(const char* fmt, ...) {
@@ -28,4 +29,17 @@ int main(int argc, char** argv) {
     settings = tt::config::load(argv[1]);
     assert(settings.badges && settings.groups);
     assert(!strcmp(settings.token, "fixture-sentinel"));
+    char path[1024];
+    assert(snprintf(path, sizeof(path), "%s.fps", argv[1]) < int(sizeof(path)));
+    assert(!tt::config::highFrameRate(path));
+    for (bool high : {true, false, true}) {
+        assert(tt::config::saveFrameRate(high, path));
+        assert(tt::config::highFrameRate(path) == high);
+        assert(tt::config::load(argv[1]).groups);
+    }
+    for (const char* invalid : {"", "6", "60x", "600", "60\n4", "120"}) {
+        f = fopen(path, "wb");
+        assert(f && fputs(invalid, f) >= 0 && fclose(f) == 0);
+        assert(!tt::config::highFrameRate(path));
+    }
 }

@@ -50,6 +50,26 @@ Settings load(const char* path) {
     return s;
 }
 
+bool highFrameRate(const char* path) {
+    FILE* file = fopen(path, "rb");
+    if (!file) return false;
+    char value[5]{};
+    const auto n = fread(value, 1, sizeof(value), file);
+    const bool enabled = !ferror(file) &&
+        ((n == 2 && !memcmp(value, "60", 2)) ||
+         (n == 3 && !memcmp(value, "60\n", 3)) ||
+         (n == 4 && !memcmp(value, "60\r\n", 4)));
+    fclose(file);
+    return enabled;
+}
+
+bool saveFrameRate(bool high, const char* path) {
+    FILE* file = fopen(path, "wb");
+    if (!file) return false;
+    const bool ok = fwrite(high ? "60\n" : "30\n", 1, 3, file) == 3;
+    return fclose(file) == 0 && ok;
+}
+
 namespace {
 
 Settings loadServer(const char* path) {

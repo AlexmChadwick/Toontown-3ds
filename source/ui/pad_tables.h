@@ -149,7 +149,7 @@ void buildBookTab(FocusGroup& group);
 
 // ---- Shtiker Book pages (ui/book_pages/*). The page area starts at (2, 24). ----
 namespace book {
-// Options page: ids 1..10, matching PageOptions::handleInput.
+// Options page: ids 1..11, matching PageOptions::handleInput.
 constexpr int kIdStereo = 1;
 constexpr int kIdDebugHud = 2;
 constexpr int kIdLodBias = 3;
@@ -160,6 +160,8 @@ constexpr int kIdSfxPlus = 7;
 constexpr int kIdStressMinus = 8;
 constexpr int kIdStressPlus = 9;
 constexpr int kIdQuit = 10;
+constexpr int kIdFrameRate = 11;
+constexpr float kFrameRateX = 170, kFrameRateY = 30, kToggleWidth = 135, kOptionHeight = 20;
 // Cogs / Disguise department tabs as drawn (ids 0..3 = Bossbot, Lawbot, Cashbot, Sellbot).
 constexpr int kDepts = 4;
 constexpr float kDeptX = 8, kDeptY = 27, kDeptStep = 77, kDeptW = 73, kDeptH = 19;
