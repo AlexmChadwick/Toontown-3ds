@@ -520,6 +520,10 @@ void Client::fail(const char* why, bool retry) {
     }
     error_ = errorBuf_;
     TT_LOG("net: error in %s: %s", stateName(state_), why);
+    // changeZone already committed the destination scene and its visibility
+    // list. If the quiet-zone reply was lost, reconnect to that same place.
+    // A temporary destination still goes through the relocation logic below.
+    if (state_ == State::ChangingZone && targetZone_) cfg_.zoneId = targetZone_;
     // ---- cogdo reconnect: return to the stored street, never a dead interior ----
     if (const CogdoState* interior = cogdoInterior()) {
         cfg_.zoneId = interior->exterior;
