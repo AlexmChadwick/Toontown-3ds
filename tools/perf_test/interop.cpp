@@ -182,10 +182,54 @@ static void badges(Client& c, Wire& wire) {
     assert(wire.count == 4);
 }
 
+static void board(Client& c, Wire& wire) {
+    namespace g = tt::groups;
+    enter(c, wire, 2000);
+    c.cfg_.groups = true;
+    auto context = [&](int i, uint32_t hood) {
+        auto r = wire.field(i, g::kManagerDoId, g::kSetContext);
+        assert(r.u32() == hood && r.u32() == c.shardId_ && r.u8() == g::activityFor(c.zoneId()));
+        assert(r.u16() == 0 && !r.remaining() && r.ok());
+    };
+    auto done = [&] {
+        c.handleInterestDone(c.quietCtx_, 3);
+        wire.count = 0;
+        c.handleInterestDone(c.zoneCtx_, 3);
+        assert(c.inZone());
+    };
+    c.groupsWatch(true);
+    context(0, 2000);
+    assert(!wire.field(1, g::kManagerDoId, g::kRequestBoard).remaining());
+    assert(c.changeZone(2226));
+    c.groupsWatch(false); // page closes before our new interest is ready
+    done();
+    assert(wire.count == 1 && !wire.field(0, g::kManagerDoId, g::kStopBoard).remaining());
+    c.groupsWatch(false);
+    assert(wire.count == 1);
+    wire.reject = true;
+    c.groupsWatch(true);
+    assert(!c.groups_.subscribed);
+    wire.reject = false;
+    c.update(++c.now_);
+    context(1, 2000);
+    assert(!wire.field(2, g::kManagerDoId, g::kRequestBoard).remaining());
+    assert(c.changeZone(1000));
+    done();
+    context(0, 1000); // the open page has a new place but the same subscription
+    assert(wire.count == 1 && c.groups_.subscribed);
+    wire.reject = true;
+    c.groupsWatch(false);
+    wire.reject = false;
+    c.update(++c.now_);
+    c.update(++c.now_);
+    assert(wire.count == 2 && !wire.field(1, g::kManagerDoId, g::kStopBoard).remaining());
+}
+
 int main() {
     static Client c;
     Wire wire;
     travel(c, wire);
     badges(c, wire);
+    board(c, wire);
     puts("Gameplay interop checks passed");
 }

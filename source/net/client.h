@@ -2295,9 +2295,9 @@ private:
     void groupsReset();
     void groupsNoteGenerate(uint32_t doId);
     bool groupsLive() const;
-    void groupsEnsure();
+    void groupsEnsure(bool entered = false);
     bool groupsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId);
-    void groupsSendContext();
+    bool groupsSendContext();
     void groupsSendBoardRequest();
     void groupsName(groups::GroupView& g) const;
     void groupsResult(uint8_t op, uint8_t code, uint32_t groupId);

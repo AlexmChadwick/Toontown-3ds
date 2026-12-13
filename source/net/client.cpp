@@ -477,7 +477,7 @@ void Client::setState(State s) {
     state_ = s;
     stateSince_ = now_;
     if (s == State::InZone) syncSafeZone();
-    groupsEnsure();
+    groupsEnsure(s == State::InZone);
 }
 
 // SafeZoneManagerAI owns the 30-second Toon-Up task. Repeating enter
@@ -708,6 +708,8 @@ void Client::update(uint32_t nowMs) {
     friendsUpdate(); // friends hook (client_friends.cpp)
     maybeFinishEnterZone();
     if (safeZoneRetry_) syncSafeZone();
+    if (cfg_.groups && state_ == State::InZone &&
+        (groups_.watchWanted != groups_.subscribed || groups_.refreshPending)) groupsEnsure();
     platformUpdate(); // platform badges (client_platform.cpp)
     if (state_ == State::InZone && cfg_.zoneId < kDynamicZonesBegin) lastStaticZone_ = cfg_.zoneId;
     // ChooseAvatar waits for the player; the heartbeat keeps the session alive.

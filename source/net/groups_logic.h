@@ -493,6 +493,7 @@ struct GroupsState {
     bool watchWanted = false;
     bool subscribed = false;
     bool hasBoard = false;
+    bool refreshPending = false;
     uint32_t version = 0;
     uint32_t selfId = 0;
     uint32_t revision = 0;
