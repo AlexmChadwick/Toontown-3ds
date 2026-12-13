@@ -1,6 +1,7 @@
 #include "world/cog_buildings.h"
 
 #include <cstdlib>
+#include <cstddef>
 #include <cstring>
 
 #include <cmath>
@@ -404,6 +405,10 @@ void CogBuildings::loadExterior(uint32_t zone) {
         boxes_ = static_cast<Box*>(calloc(boxes ? boxes : 1, sizeof(Box)));
         ok = blocks_ && flats_ && boxes_ && fseek(f, start, SEEK_SET) == 0;
     }
+    // TSB2 uses the same little-endian row layout on ARM. Read two
+    // contiguous arrays per block instead of thousands of stdio calls.
+    static_assert(sizeof(Flat) == 52 && offsetof(Flat, wall) == 48 && offsetof(Flat, door) == 49);
+    static_assert(sizeof(Box) == 72 && offsetof(Box, lo) == 48 && offsetof(Box, hi) == 60);
     int nf = 0, nb = 0;
     for (int i = 0; ok && i < count; ++i) {
         Block& b = blocks_[i];
@@ -411,17 +416,18 @@ void CogBuildings::loadExterior(uint32_t zone) {
         ok = readAll(f, &b.block, 2) && readAll(f, &b.signBatch, 2) && readAll(f, &b.numFlats, 2) &&
              readAll(f, &b.numHide, 2) && readAll(f, &b.numKeep, 2) && readAll(f, &pad, 2) &&
              readAll(f, b.landmark, 48) && readAll(f, b.lo, 12) && readAll(f, b.hi, 12);
+        if (!ok) break;
+        const int nBoxes = b.numHide + b.numKeep;
         b.firstFlat = static_cast<uint16_t>(nf);
         b.firstBox = static_cast<uint16_t>(nb);
-        for (int k = 0; ok && k < b.numFlats; ++k, ++nf) {
-            uint8_t tail[4] = {};
-            ok = readAll(f, flats_[nf].rows, 48) && readAll(f, tail, 4) && tail[0] < kWalls;
-            flats_[nf].wall = tail[0];
-            flats_[nf].door = tail[1];
-        }
-        for (int k = 0; ok && k < b.numHide + b.numKeep; ++k, ++nb)
-            ok = readAll(f, boxes_[nb].rows, 48) && readAll(f, boxes_[nb].lo, 12) && readAll(f, boxes_[nb].hi, 12);
+        ok = b.numFlats <= flats - nf && nBoxes <= boxes - nb &&
+             (!b.numFlats || readAll(f, flats_ + nf, b.numFlats * sizeof(Flat))) &&
+             (!nBoxes || readAll(f, boxes_ + nb, nBoxes * sizeof(Box)));
+        for (int k = 0; ok && k < b.numFlats; ++k) ok = flats_[nf + k].wall < kWalls;
+        nf += b.numFlats;
+        nb += nBoxes;
     }
+    ok = ok && nf == flats && nb == boxes;
     if (!ok) {
         TT_LOG("cog buildings: %s is corrupt, ignored", path);
         unloadExterior();
