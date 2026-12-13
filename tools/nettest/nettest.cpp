@@ -7,6 +7,7 @@
 //       --expect-zone        fail unless we reached InZone and saw a moving toon
 //       --expect-reconnect   fail unless we got back InZone after a drop
 //       --estate             exercise Go Home and EstateManager removal on loopback
+//       --social-peer ID     local Groups server only, join the named peer's test group
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -179,6 +180,51 @@ struct Options {
     bool expectReconnect = false;
     bool dynamicHop = false; // after entering, move into dynamic zone 61000 (a facility floor)
     bool estate = false;
+    uint32_t socialPeer = 0;
+};
+
+// Drive the real badge and Groups clients. The peer flips WEB -> VR -> WEB,
+// creates a two-seat building group, then leaves the handheld as leader.
+struct SocialCheck {
+    int stage = 0;
+    uint32_t joined = 0;
+    bool full = false;
+    bool handedOff = false;
+
+    bool tick(Client& client, uint32_t peer) {
+        if (!client.inZone()) return false;
+        if (!client.groups().watchWanted) client.groupsWatch(true);
+        const uint8_t sequence[] = {kPlatformWeb, kPlatformVr, kPlatformWeb};
+        if (stage < 3 && client.badgePlatformFor(peer) == sequence[stage]) {
+            TT_LOG("social: peer badge step %d", ++stage);
+        }
+        if (stage != 3) return false;
+        const auto& board = client.groups();
+        if (!joined) {
+            for (int i = 0; i < board.count; ++i) {
+                const auto& g = board.groups[i];
+                if (g.leader != peer || g.kind != tt::groups::kBuilding || g.hood != 2000 ||
+                    g.maxSize != 2 || g.memberCount != 1) continue;
+                joined = g.id;
+                client.groupsCommand(tt::groups::kCmdJoin, 0, 0, joined);
+                break;
+            }
+            return false;
+        }
+        const int index = board.indexOf(joined);
+        if (index < 0) return handedOff;
+        const auto& g = board.groups[index];
+        if (!full && g.full() && g.has(peer) && g.has(client.avatarId())) {
+            TT_LOG("social: both peers in group");
+            full = true;
+        }
+        if (full && !handedOff && g.leader == client.avatarId() && g.memberCount == 1) {
+            TT_LOG("social: handheld became leader");
+            handedOff = true;
+            client.groupsCommand(tt::groups::kCmdLeave, 0, 0, 0);
+        }
+        return false;
+    }
 };
 
 int runClient(const Options& o) {
@@ -192,6 +238,9 @@ int runClient(const Options& o) {
     cfg.host = o.host;
     cfg.port = uint16_t(o.port);
     cfg.playToken = o.token;
+    cfg.groups = cfg.badges = o.socialPeer != 0;
+    SocialCheck social;
+    bool socialDone = false;
     client.start(conn, cfg);
     // The loopback playground has no TutorialManager. Choose the stock skip path
     // for new avatars, matching the fixture's acknowledged returning avatars.
@@ -307,6 +356,11 @@ int runClient(const Options& o) {
         }
 
         if (o.estate && zoneEntries >= 2) break;
+        if (o.socialPeer && social.tick(client, o.socialPeer)) {
+            socialDone = true;
+            client.groupsWatch(false);
+            break;
+        }
         // Our toon walks a small circle at 5 Hz.
         if (client.inZone()) {
             if (!sentAnim) sentAnim = client.sendAnimState("run", 1.0f);
@@ -350,6 +404,7 @@ int runClient(const Options& o) {
         rc = 1;
     }
     if (o.estate) CHECK(zoneEntries == 2 && leftZone == 0);
+    if (o.socialPeer) CHECK(socialDone && zoneEntries == 1 && leftZone == 0 && client.droppedEvents() == 0);
     return rc || gFailures?1:0;
 }
 
@@ -375,13 +430,22 @@ int main(int argc, char** argv) {
             else if (!strcmp(argv[i], "--expect-reconnect")) o.expectReconnect = true;
             else if (!strcmp(argv[i], "--dynamic-hop")) o.dynamicHop = true;
             else if (!strcmp(argv[i], "--estate")) o.estate = true;
+            else if (!strcmp(argv[i], "--social-peer")) {
+                if (++i == argc) return 2;
+                char* end = nullptr;
+                const unsigned long id = std::strtoul(argv[i], &end, 10);
+                if (!id || id > UINT32_MAX || *end) return 2;
+                o.socialPeer = uint32_t(id);
+            }
         }
+        if (o.socialPeer && (strcmp(o.host, "127.0.0.1") || o.estate || o.dynamicHop || o.expectReconnect || o.expectZone))
+            return 2;
         if (o.estate && (strcmp(o.host, "127.0.0.1") || o.dynamicHop || o.expectReconnect || o.expectZone)) return 2;
         int rc = runClient(o);
         printf("client test: %s\n", rc ? "FAIL" : "PASS");
         return rc;
     }
     printf("usage: nettest unit <dc_vectors.bin> | nettest client [--host H] [--port P] [--token T] "
-           "[--seconds S] [--expect-zone] [--expect-reconnect] [--estate]\n");
+           "[--seconds S] [--expect-zone] [--expect-reconnect] [--estate] [--social-peer ID]\n");
     return 2;
 }
