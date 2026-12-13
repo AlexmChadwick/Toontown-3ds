@@ -447,7 +447,7 @@ int main() {
     // NPCs and treasures of the playground (anchors from the zone's .pts sidecar).
     tt::boot::stage("Waking up the neighbors", 0.75f);
     static tt::world::ZoneActors zoneActors;
-    zoneActors.init(&toonCache, place.pointsPath());
+    zoneActors.init(&toonCache, place);
     // Mickey and friends (DistributedCCharBase), walking their playground's graph.
     static tt::world::CCharActors cchars;
     static tt::world::BoatActor boat; // Donald's Dock ship (DistributedBoat) with Donald aboard
@@ -604,7 +604,7 @@ int main() {
     tt::world::BattleView battleView;
     tt::world::TutorialReward tutorialReward; // ---- tutorial ---- Movie.playTutorialReward
     bool tutorialRewardTom = false;
-    fishing.setZone(kStartZone, place.pointsPath());
+    fishing.setZone(place);
     // The per-zone systems follow whatever place is loaded. Transitions sync them on load; the
     // boss / cogdo / level exits load their return place directly (a sad Toon leaving the VP
     // reached Daisy Gardens with Sellbot's walk graphs: Daisy stood at 0,0,0).
@@ -613,9 +613,8 @@ int main() {
         const u32 zone = place.zoneId();
         const u32 assets = tt::world::assetZone(zone, place.kind() == tt::world::PlaceKind::Street);
         systemsZone = zone;
-        zoneActors.loadPoints(place.pointsPath());
         cchars.setZone(zone);
-        fishing.setZone(zone, place.pointsPath());
+        fishing.setZone(place);
         trolley.setZone(zone);
         waterfall.setZone(zone);
         animProps.setZone(assets, streamProps && place.kind() == tt::world::PlaceKind::Street);
@@ -639,9 +638,8 @@ int main() {
             TT_LOG("tutorial: missing bake for canonical zone %lu", static_cast<unsigned long>(canonical));
             return;
         }
-        zoneActors.loadPoints(place.pointsPath());
         cchars.setZone(canonical);
-        fishing.setZone(canonical, place.pointsPath());
+        fishing.setZone(place);
         suits.setZone(canonical);
         systemsZone = canonical; // the tutorial keeps its own subset
         float x, y, z, h;
@@ -673,6 +671,9 @@ int main() {
     const char* shotName = nullptr;
     enum class ZonePhase : u8 { Idle, Cover, Streaming };
     ZonePhase zonePhase = ZonePhase::Idle;
+    // Keep the latest snapshot. Closing a small SD file at the instant the
+    // loading card drops can cost several vblanks.
+    static char latestLoadProfile[640]{};
     u32 zoneDest = 0, zoneFrom = 0;
     u64 zoneT0 = 0, zoneStreamT0 = 0;
     float zoneAx = 0, zoneAy = 0, zoneAz = 0, zoneAh = 0;
@@ -2804,12 +2805,10 @@ int main() {
                 const u32 streamMs = static_cast<u32>(osGetTime() - zoneStreamT0);
                 tt::loadprof::notePlayable(playable);
                 tt::loadprof::noteStream(streamMs);
-                char profile[640];
+                tt::loadprof::report(latestLoadProfile, sizeof(latestLoadProfile));
                 TT_LOG("load: zone %lu stream %u ms, playable %u ms\n%s", static_cast<unsigned long>(zoneDest),
                        static_cast<unsigned>(streamMs), static_cast<unsigned>(playable),
-                       tt::loadprof::report(profile, sizeof(profile)));
-                if (!tt::loadprof::dump("sdmc:/3ds/toontown3ds/load_profile.txt"))
-                    TT_LOG("load: could not write load_profile.txt");
+                       latestLoadProfile);
                 // The card was on the previous frame. Free its textures after the next
                 // FrameBegin fence instead of a frameSync here: the sync, the music and
                 // ambient loads and the load profile write made one 100 ms card-drop frame.
@@ -4530,6 +4529,8 @@ int main() {
     if (netStarted) net.stop();
     if (netConnReady) netConn.shutdown();
     TT_LOG("exit: network down");
+    if (latestLoadProfile[0] && !tt::loadprof::dump("sdmc:/3ds/toontown3ds/load_profile.txt", latestLoadProfile))
+        TT_LOG("load: could not write load_profile.txt");
     frontEnd.shutdown();
     hud.shutdown();
     zoneActors.shutdown();

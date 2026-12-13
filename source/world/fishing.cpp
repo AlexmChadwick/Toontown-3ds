@@ -1,5 +1,6 @@
 #include "core/gpu_sync.h"
 #include "world/fishing.h"
+#include "world/place.h"
 #include "world/toon_avatar.h"
 
 #include <cmath>
@@ -135,26 +136,20 @@ void Fishing::unloadAssets() {
     }
 }
 
-void Fishing::setZone(u32 zoneId, const char* pointsPath) {
-    zoneId_ = zoneId;
+void Fishing::setZone(const Place& place) {
+    static_assert(kMaxSpots == PlacePoints::kMaxSpots);
+    zoneId_ = place.zoneId();
     numAnchors_ = 0;
     numSpots_ = 0;
     if (active() || state_ == State::Requesting) {
         state_ = State::Idle;
         bobVisible_ = false;
     }
-    if (FILE* f = pointsPath && pointsPath[0] ? fopen(pointsPath, "r") : nullptr) {
-        char line[128], name[40];
-        while (numAnchors_ < kMaxSpots && fgets(line, sizeof(line), f)) {
-            Spot s;
-            if (sscanf(line, "%39s %f %f %f %f", name, &s.x, &s.y, &s.z, &s.h) == 5 &&
-                !strncmp(name, "fishing_spot", 12)) {
-                anchors_[numAnchors_++] = s;
-            }
-        }
-        fclose(f);
+    for (int i = 0; i < place.numFishingSpots(); ++i) {
+        const auto& p = place.fishingSpot(i);
+        anchors_[numAnchors_++] = Spot{0, p.x, p.y, p.z, p.h, true};
     }
-    TT_LOG("fishing: zone %lu has %d local spot anchors", static_cast<unsigned long>(zoneId), numAnchors_);
+    TT_LOG("fishing: zone %lu has %d local spot anchors", static_cast<unsigned long>(zoneId_), numAnchors_);
 }
 
 // ---------------------------------------------------------------- helpers

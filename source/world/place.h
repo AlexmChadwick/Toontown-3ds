@@ -17,6 +17,7 @@
 #include "world/collision.h"
 #include "world/hood.h"
 #include "world/place_exit.h"
+#include "world/place_points.h"
 #include "world/zone.h"
 
 namespace tt::world {
@@ -30,11 +31,8 @@ float cameraFar(u32 zoneId);
 
 class Place {
 public:
-    static constexpr int kMaxPoints = 256; // streets: every door and tunnel anchor (up to 177 so far)
-    struct Point {
-        char name[64]; // e.g. "sz13:toon_landmark_TT_toonhall_DNARoot_door_origin"
-        float x, y, z, h;
-    };
+    static constexpr int kMaxPoints = PlacePoints::kMaxPoints;
+    using Point = PlacePoints::Point;
 
     // True if this zone's files are present (so a tunnel/door can lead there).
     static bool available(u32 zoneId);
@@ -69,15 +67,17 @@ public:
     void finishLoading(float x, float y, float z, Zone::CellChanged cb, void* user);
     void draw(render::Renderer& renderer, const C3D_FVec& eye);
     const char* pointsPath() const { return pointsPath_; }
-    const Point* point(const char* name) const;
+    const Point* point(const char* name) const { return anchors_.find(name); }
     const Point* pointWithPrefix(const char* prefix) const;
     // A building's DNA root ("tb<block>:<node>" on streets, "sz<block>:<node>" in playgrounds),
     // or a plain "tb<block>" / "sz<block>" anchor; nullptr if neither exists.
     const Point* buildingPoint(u32 block) const;
     // A Toon HQ's outside door <door> (door_0 / door_1) of that block, or nullptr.
     const Point* buildingDoorPoint(u32 block, int door) const;
-    int numPoints() const { return numPoints_; }
-    const Point& pointAt(int idx) const { return points_[idx]; }
+    int numPoints() const { return anchors_.count; }
+    const Point& pointAt(int idx) const { return anchors_.points[idx]; }
+    int numFishingSpots() const { return anchors_.numSpots; }
+    const PlacePoints::Spot& fishingSpot(int idx) const { return anchors_.spots[idx]; }
 
     // The exit the toon at (x, y, z) is standing in (tunnel/door trigger), if any.
     Exit exitAt(float x, float y, float z) const;
@@ -93,8 +93,7 @@ private:
     CollisionWorld collision_;
     Zone zone_;
     char pointsPath_[96] = {};
-    Point points_[kMaxPoints];
-    int numPoints_ = 0;
+    PlacePoints anchors_;
 };
 
 } // namespace tt::world

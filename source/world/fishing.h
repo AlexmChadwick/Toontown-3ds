@@ -27,6 +27,7 @@
 
 namespace tt::world {
 
+class Place;
 class ToonAvatar;
 
 class Fishing {
@@ -37,8 +38,8 @@ public:
     void init(Player* player, net::Client* net);
     void shutdown();
     void cancel(); // context lost: stop immediately, never leave a stale practice panel
-    // New zone: reload the local spot anchors from its .pts file and drop any session.
-    void setZone(u32 zoneId, const char* pointsPath);
+    // New zone: reuse the place's local spot anchors and drop any session.
+    void setZone(const Place& place);
     void handleEvent(const net::Event& ev);
 
     // True from sitting down until the toon has left the spot again.

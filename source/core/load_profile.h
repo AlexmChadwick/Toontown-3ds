@@ -116,16 +116,13 @@ inline const char* report(char* out, uint32_t cap) {
     return out;
 }
 
-inline bool dump(const char* path) {
-    char text[640];
-    report(text, sizeof(text));
-    if (!path) return false;
+inline bool dump(const char* path, const char* text) {
+    if (!path || !text || !text[0]) return false;
     FILE* f = std::fopen(path, "wb");
     if (!f) return false;
     const size_t n = std::strlen(text);
     const bool ok = std::fwrite(text, 1, n, f) == n;
-    std::fclose(f);
-    return ok;
+    return std::fclose(f) == 0 && ok;
 }
 
 } // namespace tt::loadprof

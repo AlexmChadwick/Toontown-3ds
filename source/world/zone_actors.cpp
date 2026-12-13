@@ -8,6 +8,7 @@
 #include "net/dc_generated.h"
 #include "ui/projection.h"
 #include "world/collision.h"
+#include "world/place.h"
 
 namespace tt::world {
 
@@ -32,9 +33,9 @@ u8 treasureKind(u16 classId) {
 
 } // namespace
 
-bool ZoneActors::init(ToonCache* cache, const char* pointsPath) {
+bool ZoneActors::init(ToonCache* cache, const Place& place) {
     cache_ = cache;
-    loadPoints(pointsPath);
+    place_ = &place;
     static const char* const kPaths[kTreasureKinds] = {
         "romfs:/baked/icecream.ttm",       "romfs:/baked/treasure_dd.ttm", "romfs:/baked/treasure_mm.ttm",
         "romfs:/baked/treasure_br.ttm",    "romfs:/baked/treasure_dg.ttm", "romfs:/baked/treasure_dl.ttm",
@@ -54,27 +55,8 @@ render::Model& ZoneActors::hoodTreasure(uint16_t hoodId) {
     }
 }
 
-void ZoneActors::loadPoints(const char* pointsPath) {
-    numPoints_ = 0;
-    if (FILE* f = pointsPath && pointsPath[0] ? fopen(pointsPath, "r") : nullptr) {
-        char line[128];
-        while (numPoints_ < kMaxPoints && fgets(line, sizeof(line), f)) {
-            Point& p = points_[numPoints_];
-            // A name longer than Point::name is skipped whole: "%63s" would leave its tail for
-            // the first "%f" (a tail starting with a digit read as x).
-            char name[128];
-            if (sscanf(line, "%127s %f %f %f %f", name, &p.x, &p.y, &p.z, &p.h) == 5 &&
-                strlen(name) < sizeof(p.name)) {
-                memcpy(p.name, name, strlen(name) + 1);
-                numPoints_++;
-            }
-        }
-        fclose(f);
-    }
-    TT_LOG("zone: %d anchor points from %s", numPoints_, pointsPath ? pointsPath : "(none)");
-}
-
 void ZoneActors::shutdown() {
+    place_ = nullptr;
     for (Npc& n : npcs_) {
         if (n.active && cache_) cache_->release(&n.look);
         n.active = false;
@@ -83,10 +65,7 @@ void ZoneActors::shutdown() {
 }
 
 const ZoneActors::Point* ZoneActors::findPoint(const char* name) const {
-    for (int i = 0; i < numPoints_; i++) {
-        if (!strcmp(points_[i].name, name)) return &points_[i];
-    }
-    return nullptr;
+    return place_ ? place_->point(name) : nullptr;
 }
 
 bool ZoneActors::anchor(const char* name, float* xyzh) const {

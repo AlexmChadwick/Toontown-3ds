@@ -246,7 +246,7 @@ void Place::unload() {
     zone_.unload();
     model_.unload();
     collision_.unload();
-    numPoints_ = 0;
+    anchors_.clear();
     zoneId_ = 0;
 }
 
@@ -288,46 +288,29 @@ bool Place::load(u32 zoneId) {
     zoneId_ = zoneId;
     loadPoints();
     TT_LOG("place: zone %lu loaded in %lu ms (%d points)", static_cast<unsigned long>(zoneId),
-           static_cast<unsigned long>((svcGetSystemTick() - t0) / (SYSCLOCK_ARM11 / 1000)), numPoints_);
+           static_cast<unsigned long>((svcGetSystemTick() - t0) / (SYSCLOCK_ARM11 / 1000)), numPoints());
     return true;
 }
 
 void Place::loadPoints() {
-    numPoints_ = 0;
+    anchors_.clear();
     pointsPath_[0] = '\0';
     if (!resolve(zoneId_, "pts", pointsPath_, sizeof(pointsPath_))) {
         pointsPath_[0] = '\0';
         return;
     }
     if (FILE* f = fopen(pointsPath_, "r")) {
-        char line[128];
-        while (numPoints_ < kMaxPoints && fgets(line, sizeof(line), f)) {
-            Point& p = points_[numPoints_];
-            // A name longer than Point::name is skipped whole: "%63s" would leave its tail for
-            // the first "%f" (a tail starting with a digit read as x).
-            char name[128];
-            if (sscanf(line, "%127s %f %f %f %f", name, &p.x, &p.y, &p.z, &p.h) == 5 &&
-                strlen(name) < sizeof(p.name)) {
-                memcpy(p.name, name, strlen(name) + 1);
-                numPoints_++;
-            }
-        }
+        anchors_.read(f);
         fclose(f);
-        if (repairLegacyHq(points_, numPoints_)) TT_LOG("place: restored legacy HQ door origins");
+        if (repairLegacyHq(anchors_.points, anchors_.count)) TT_LOG("place: restored legacy HQ door origins");
+        TT_LOG("zone: %d anchor points from %s", anchors_.count, pointsPath_);
     }
-}
-
-const Place::Point* Place::point(const char* name) const {
-    for (int i = 0; i < numPoints_; i++) {
-        if (!strcmp(points_[i].name, name)) return &points_[i];
-    }
-    return nullptr;
 }
 
 const Place::Point* Place::pointWithPrefix(const char* prefix) const {
     const size_t n = strlen(prefix);
-    for (int i = 0; i < numPoints_; i++) {
-        if (!strncmp(points_[i].name, prefix, n)) return &points_[i];
+    for (int i = 0; i < numPoints(); i++) {
+        if (!strncmp(pointAt(i).name, prefix, n)) return &pointAt(i);
     }
     return nullptr;
 }
@@ -340,10 +323,10 @@ const Place::Point* Place::buildingPoint(u32 block) const {
         if (const Point* p = point(name)) return p;
         snprintf(name, sizeof(name), "%s%lu:", prefix, static_cast<unsigned long>(block));
         const size_t n = strlen(name);
-        for (int i = 0; i < numPoints_; i++) {
+        for (int i = 0; i < numPoints(); i++) {
             // The DNA root itself, not its door anchors ("..._door_origin", "door_<n>").
-            const char* rest = points_[i].name + n;
-            if (!strncmp(points_[i].name, name, n) && !strstr(rest, "door")) return &points_[i];
+            const char* rest = pointAt(i).name + n;
+            if (!strncmp(pointAt(i).name, name, n) && !strstr(rest, "door")) return &pointAt(i);
         }
     }
     return nullptr;
@@ -359,11 +342,11 @@ const Place::Point* Place::buildingDoorPoint(u32 block, int door) const {
     for (const char* p : kPrefixes) {
         snprintf(prefix, sizeof(prefix), "%s%lu:", p, static_cast<unsigned long>(block));
         const size_t n = strlen(prefix);
-        for (int i = 0; i < numPoints_; i++) {
-            const char* name = points_[i].name;
+        for (int i = 0; i < numPoints(); i++) {
+            const char* name = pointAt(i).name;
             const size_t len = strlen(name);
             if (!strncmp(name, prefix, n) && len > suffixLen && !strcmp(name + len - suffixLen, suffix)) {
-                return &points_[i];
+                return &pointAt(i);
             }
         }
     }

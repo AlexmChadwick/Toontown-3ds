@@ -27,6 +27,7 @@ run() {
     fi
 }
 
+run place_points -O2 tools/perf_test/place_points.cpp
 run data_paths -O2 tools/perf_test/data_paths.cpp source/core/data_paths.cpp
 run read_snapshot -O2 tools/perf_test/read_snapshot.cpp
 run load_profile -O2 -pthread tools/perf_test/load_profile.cpp

@@ -10,20 +10,20 @@
 #include "render/model.h"
 #include "render/renderer.h"
 #include "ui/balloons.h"
+#include "world/place_points.h"
 #include "world/toon_avatar.h"
 #include "world/toon_cache.h"
 
 namespace tt::world {
 
+class Place;
+
 class ZoneActors {
 public:
-    static constexpr int kMaxPoints = 256; // streets: every door and tunnel anchor (up to 177 so far)
-
-    bool init(ToonCache* cache, const char* pointsPath);
+    // The same Place owns the active anchors throughout play.
+    bool init(ToonCache* cache, const Place& place);
     // A hood's treasure model by hood id (DistributedCashbotBossTreasure.Models); TT otherwise.
     render::Model& hoodTreasure(uint16_t hoodId);
-    // New zone: reload anchor points (NPCs of the old zone are dropped by the client).
-    void loadPoints(const char* pointsPath);
     void shutdown();
     void handleEvent(const net::Event& ev, const net::Client& client);
     void update(float dt);
@@ -66,10 +66,7 @@ public:
     bool nearestTreasure(float x, float y, float* tx, float* ty, float* tz) const;
 
 private:
-    struct Point {
-        char name[64];
-        float x, y, z, h;
-    };
+    using Point = PlacePoints::Point;
     struct Npc {
         bool active = false;
         u32 doId = 0;
@@ -94,8 +91,7 @@ private:
     Npc* findNpc(u32 doId);
 
     ToonCache* cache_ = nullptr;
-    Point points_[kMaxPoints];
-    int numPoints_ = 0;
+    const Place* place_ = nullptr;
     Npc npcs_[net::kMaxNpcs];
     Treasure treasures_[net::kMaxTreasures];
     render::Model treasureModels_[kTreasureKinds];
