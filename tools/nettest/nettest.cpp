@@ -8,6 +8,7 @@
 //       --expect-reconnect   fail unless we got back InZone after a drop
 //       --estate             exercise Go Home and EstateManager removal on loopback
 //       --social-peer ID     local Groups server only, join the named peer's test group
+//       --social-trio        require desktop, iOS and Android on the same roster
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -181,22 +182,26 @@ struct Options {
     bool dynamicHop = false; // after entering, move into dynamic zone 61000 (a facility floor)
     bool estate = false;
     uint32_t socialPeer = 0;
+    bool trio = false;
 };
 
 // Drive the real badge and Groups clients. The peer flips WEB -> VR -> WEB,
-// creates a two-seat building group, then leaves the handheld as leader.
+// creates a building group, then leaves the handheld as leader.
 struct SocialCheck {
     int stage = 0;
     uint32_t joined = 0;
+    bool paired = false;
     bool full = false;
     bool handedOff = false;
 
-    bool tick(Client& client, uint32_t peer) {
+    bool tick(Client& client, const Options& options) {
         if (!client.inZone()) return false;
+        const uint32_t peer = options.socialPeer;
         if (!client.groups().watchWanted) client.groupsWatch(true);
         const uint8_t sequence[] = {kPlatformWeb, kPlatformVr, kPlatformWeb};
         if (stage < 3 && client.badgePlatformFor(peer) == sequence[stage]) {
-            TT_LOG("social: peer badge step %d", ++stage);
+            ++stage;
+            TT_LOG("social: peer badge step %d", stage);
         }
         if (stage != 3) return false;
         const auto& board = client.groups();
@@ -204,7 +209,7 @@ struct SocialCheck {
             for (int i = 0; i < board.count; ++i) {
                 const auto& g = board.groups[i];
                 if (g.leader != peer || g.kind != tt::groups::kBuilding || g.hood != 2000 ||
-                    g.maxSize != 2 || g.memberCount != 1) continue;
+                    g.maxSize != (options.trio ? 5 : 2) || g.memberCount != 1) continue;
                 joined = g.id;
                 client.groupsCommand(tt::groups::kCmdJoin, 0, 0, joined);
                 break;
@@ -214,8 +219,19 @@ struct SocialCheck {
         const int index = board.indexOf(joined);
         if (index < 0) return handedOff;
         const auto& g = board.groups[index];
-        if (!full && g.full() && g.has(peer) && g.has(client.avatarId())) {
+        if (!paired && g.memberCount == 2 && g.members[0] == peer && g.members[1] == client.avatarId()) {
             TT_LOG("social: both peers in group");
+            paired = true;
+        }
+        if (paired && !full && g.full()) {
+            if (options.trio) {
+                if (g.memberCount != 5 || g.members[0] != peer || g.members[1] != client.avatarId()) return false;
+                const auto desktop = client.badgePlatformFor(g.members[2]);
+                if (desktop != kPlatformMac && desktop != kPlatformWindows && desktop != kPlatformLinux) return false;
+                if (client.badgePlatformFor(g.members[3]) != kPlatformIos ||
+                    client.badgePlatformFor(g.members[4]) != kPlatformAndroid) return false;
+                TT_LOG("social: roster %u %u %u", unsigned(g.members[2]), unsigned(g.members[3]), unsigned(g.members[4]));
+            }
             full = true;
         }
         if (full && !handedOff && g.leader == client.avatarId() && g.memberCount == 1) {
@@ -356,7 +372,7 @@ int runClient(const Options& o) {
         }
 
         if (o.estate && zoneEntries >= 2) break;
-        if (o.socialPeer && social.tick(client, o.socialPeer)) {
+        if (o.socialPeer && social.tick(client, o)) {
             socialDone = true;
             client.groupsWatch(false);
             break;
@@ -430,6 +446,7 @@ int main(int argc, char** argv) {
             else if (!strcmp(argv[i], "--expect-reconnect")) o.expectReconnect = true;
             else if (!strcmp(argv[i], "--dynamic-hop")) o.dynamicHop = true;
             else if (!strcmp(argv[i], "--estate")) o.estate = true;
+            else if (!strcmp(argv[i], "--social-trio")) o.trio = true;
             else if (!strcmp(argv[i], "--social-peer")) {
                 if (++i == argc) return 2;
                 char* end = nullptr;
@@ -438,6 +455,7 @@ int main(int argc, char** argv) {
                 o.socialPeer = uint32_t(id);
             }
         }
+        if (o.trio && !o.socialPeer) return 2;
         if (o.socialPeer && (strcmp(o.host, "127.0.0.1") || o.estate || o.dynamicHop || o.expectReconnect || o.expectZone))
             return 2;
         if (o.estate && (strcmp(o.host, "127.0.0.1") || o.dynamicHop || o.expectReconnect || o.expectZone)) return 2;
@@ -446,6 +464,6 @@ int main(int argc, char** argv) {
         return rc;
     }
     printf("usage: nettest unit <dc_vectors.bin> | nettest client [--host H] [--port P] [--token T] "
-           "[--seconds S] [--expect-zone] [--expect-reconnect] [--estate] [--social-peer ID]\n");
+           "[--seconds S] [--expect-zone] [--expect-reconnect] [--estate] [--social-peer ID [--social-trio]]\n");
     return 2;
 }
