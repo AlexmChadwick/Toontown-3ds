@@ -1,5 +1,6 @@
 #include "core/gpu_sync.h"
 #include "audio/audio.h"
+#include "render/quality.h"
 #include "audio/prefill.h"
 #include "audio/sfx_stage.h"
 #include "world/asset_loader.h"
@@ -345,6 +346,8 @@ struct Voice {
 
 Sfx gSfx[kMaxSfx];
 SfxStage gStage;
+world::AssetLoader::FileBytes gStagedBytes;
+bool gReadAhead = false;
 world::LoadTicket gStageOpen = world::kNoTicket;
 Voice gVoices[kNumSfxVoices];
 uint32_t gVoiceSeq = 0;
@@ -528,7 +531,13 @@ void prepareSfx(const char* path) {
     gStage.queue(path);
     // The SD open alone can take 20 ms. Keep the existing incremental
     // main-thread path when there is no worker or no spare loader slot.
-    if (gStage.path[0]) gStageOpen = world::AssetLoader::requestOpen(gStage.path);
+    if (!gStage.path[0]) return;
+    gReadAhead = false;
+    if (render::baseQuality().fast) {
+        gStageOpen = world::AssetLoader::requestRead(gStage.path);
+        if (gStageOpen) { gReadAhead = true; return; }
+    }
+    gStageOpen = world::AssetLoader::requestOpen(gStage.path);
 }
 
 void cancelPreparedSfx() {
@@ -541,17 +550,24 @@ void cancelPreparedSfx() {
         linearFree(data);
         gLinearUsed -= gStage.prefix.header.blockBytes;
     }
+    gStagedBytes = {};
 }
 
 static void advancePreparedSfx() {
     if (!gStage.path[0] || gStage.ready()) return;
     if (gStageOpen) {
         if (world::AssetLoader::poll(gStageOpen) == world::LoadStatus::Pending) return;
-        const int fd = world::AssetLoader::takeOpen(gStageOpen);
-        if (fd < 0) { cancelPreparedSfx(); return; }
+        if (gReadAhead) {
+            if (!world::AssetLoader::takeRead(gStageOpen, gStagedBytes)) { cancelPreparedSfx(); return; }
+            gStage.file = fmemopen(gStagedBytes.data.get(), gStagedBytes.size, "rb");
+            if (!gStage.file) { cancelPreparedSfx(); return; }
+        } else {
+            const int fd = world::AssetLoader::takeOpen(gStageOpen);
+            if (fd < 0) { cancelPreparedSfx(); return; }
+            gStage.file = fdopen(fd, "rb");
+            if (!gStage.file) { close(fd); cancelPreparedSfx(); return; }
+        }
         gStageOpen = world::kNoTicket;
-        gStage.file = fdopen(fd, "rb");
-        if (!gStage.file) { close(fd); cancelPreparedSfx(); return; }
         setvbuf(gStage.file, nullptr, _IONBF, 0);
     }
     const bool ok = gStage.advance([](const TsndHeader& h) -> uint8_t* {
@@ -567,7 +583,10 @@ static void advancePreparedSfx() {
         return data;
     });
     if (!ok) cancelPreparedSfx();
-    else if (gStage.ready()) DSP_FlushDataCache(gStage.data, gStage.offset);
+    else if (gStage.ready()) {
+        gStagedBytes = {}; // readChunk closed the memory stream
+        DSP_FlushDataCache(gStage.data, gStage.offset);
+    }
 }
 
 static void publishSfx(Sfx& s, const SfxPrefix& prefix, void* data) {
@@ -600,6 +619,7 @@ SfxId loadSfx(const char* path) {
         }
         if (id != kInvalidSfx && gStage.ready()) {
             auto* payload = gStage.release();
+            gStagedBytes = {};
             publishSfx(gSfx[id], gStage.prefix, payload);
             return id;
         }

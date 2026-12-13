@@ -184,6 +184,11 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   travel. Frame diagnostics report actual submissions separately from zone
   estimates. Run `tools/perf_test/view_sweep.cpp` against a full data set
   after changes to detail or streaming.
+- Old 60 can queue a short battle sound behind visible assets. The main
+  thread allocates 256 KiB plus 512 bytes on the regular heap. The worker
+  owns the buffer through any in-flight cancellation and closes the file.
+  Keep the backing bytes alive until the memory stream closes. Reuse the
+  usual incremental validator and fall back to normal cue loading on failure.
 
 ## 4. Architecture
 

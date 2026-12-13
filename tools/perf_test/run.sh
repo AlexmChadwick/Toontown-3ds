@@ -32,7 +32,7 @@ clang++ -Itools/perf_test/stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test
 clang++ -Itools/perf_test/stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/asset_batch.cpp tools/nettest/log_host.cpp -o "$OUT/asset_batch"
 "$OUT/asset_batch"
 clang++ -Itools/perf_test/loader_stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/asset_open.cpp -o "$OUT/asset_open"
-"$OUT/asset_open"
+"$OUT/asset_open" romfs/baked/audio/*.tsnd
 clang++ -Itools/perf_test/fence_stubs -Itools/perf_test/loader_stubs -D__3DS__ "${FLAGS[@]}" "${SANITIZERS[@]}" \
     tools/perf_test/zone_fence.cpp source/world/collision.cpp -o "$OUT/zone_fence"
 "$OUT/zone_fence"

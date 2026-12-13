@@ -1,6 +1,8 @@
 // Drive the real worker one job at a time. Intercept open only to observe
 // descriptor ownership and exercise cancellation before the worker publishes.
 #include "world/asset_loader.h"
+#include "audio/sfx_stage.h"
+#include <vector>
 #include <cassert>
 #include <cerrno>
 #include <cstdlib>
@@ -37,7 +39,43 @@ static void checkClosed() {
     assert(observed >= 0 && fcntl(observed, F_GETFD) == -1 && errno == EBADF);
 }
 
-int main() {
+// Read real short effects through the worker, close the descriptor,
+// then exercise the regular TSND parser and foreground publication path.
+static bool compareCue(const char* path) {
+    FILE* f = fopen(path, "rb");
+    assert(f);
+    tt::audio::SfxPrefix prefix;
+    assert(tt::audio::readSfxPrefix(f, prefix));
+    const auto& h = prefix.header;
+    if (h.channels!=1 || h.numBlocks!=1 || h.blockBytes>256*1024) {
+        fclose(f);
+        return false;
+    }
+    std::vector<u8> expected(h.blockBytes);
+    assert(fread(expected.data(),1,expected.size(),f)==expected.size());
+    fclose(f);
+    auto ticket = Loader::requestRead(path);
+    assert(ticket && step());
+    Loader::FileBytes b;
+    assert(Loader::takeRead(ticket,b));
+    checkClosed();
+    tt::audio::SfxStage stage;
+    stage.queue("test.tsnd");
+    stage.file = fmemopen(b.data.get(),b.size,"rb");
+    assert(stage.file);
+    setvbuf(stage.file,nullptr,_IONBF,0);
+    while (!stage.ready()) {
+        assert(stage.advance([](const auto& header) { return static_cast<u8*>(malloc(header.blockBytes)); }));
+    }
+    assert(!stage.file && !memcmp(&prefix,&stage.prefix,sizeof(prefix)));
+    b = {};
+    u8* data = stage.release();
+    assert(!memcmp(data,expected.data(),expected.size()));
+    free(data);
+    return true;
+}
+
+int main(int argc, char** argv) {
     char path[] = "/tmp/asset-open.XXXXXX";
     int file = mkstemp(path);
     assert(file >= 0 && write(file, "x", 1) == 1 && close(file) == 0);
@@ -81,9 +119,45 @@ int main() {
     checkClosed();
     cancelDuringOpen = kNoTicket;
 
+    // A staged read and a descriptor are distinct. Neither may consume
+    // the other's ticket. The bytes outlive both cancellation and reuse.
+    Loader::FileBytes fileBytes;
+    auto content = Loader::requestRead(path);
+    assert(content && step() && Loader::poll(content) == LoadStatus::Ready);
+    checkClosed();
+    assert(Loader::takeOpen(content) == -1 && Loader::takeRead(content, fileBytes));
+    assert(fileBytes.size == 1 && fileBytes.data[0] == 'x');
+    assert(!Loader::takeRead(content,fileBytes));
+    auto readNext = Loader::requestRead(path);
+    Loader::cancel(readNext);
+    assert(!step() && !Loader::takeRead(readNext,fileBytes));
+    cancelDuringOpen = Loader::requestRead(path);
+    assert(step() && Loader::poll(cancelDuringOpen) == LoadStatus::Invalid);
+    checkClosed();
+    cancelDuringOpen = kNoTicket;
+    readNext = Loader::requestRead(path);
+    assert(step());
+    Loader::cancel(readNext);
+    assert(fileBytes.size == 1 && fileBytes.data[0] == 'x');
+    auto onlyOpen = Loader::requestOpen(path);
+    assert(step() && !Loader::takeRead(onlyOpen,fileBytes));
+    Loader::cancel(onlyOpen);
+    checkClosed();
+    char other[] = "/tmp/asset-read.XXXXXX";
+    int empty = mkstemp(other);
+    assert(empty >= 0);
+    for (int size : {0, int(Loader::FileBytes::capacity), int(Loader::FileBytes::capacity+1)}) {
+        assert(ftruncate(empty, size) == 0);
+        auto large = Loader::requestRead(other);
+        assert(large && step() && Loader::poll(large) == LoadStatus::Failed);
+        checkClosed();
+        Loader::cancel(large);
+    }
+    assert(close(empty) == 0 && unlink(other) == 0);
+
     LoadTicket full[Loader::kSlots];
     for (auto& t : full) { t = Loader::requestModel("busy"); assert(t); }
-    assert(!Loader::requestOpen(path));
+    assert(!Loader::requestOpen(path) && !Loader::requestRead(path));
     for (auto t : full) Loader::cancel(t);
     auto last = Loader::requestOpen(path);
     assert(step() && Loader::poll(last) == LoadStatus::Ready);
@@ -99,5 +173,11 @@ int main() {
     assert(step() && Loader::poll(missing) == LoadStatus::Failed && Loader::takeOpen(missing) == -1);
     Loader::cancel(missing);
     assert(Loader::poll(missing) == LoadStatus::Invalid && !step());
+    int compared=0;
+    for (int i=1;i<argc;++i) compared+=compareCue(argv[i]);
+    if (argc>1) {
+        assert(compared);
+        printf("Worker reads matched %d short sound effects\n",compared);
+    }
     Loader::shutdown();
 }

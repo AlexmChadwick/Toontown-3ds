@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <cstring>
 #include <fcntl.h>
+#include <new>
+#include <utility>
 #include <unistd.h>
 
 #include "core/log.h"
@@ -27,6 +29,7 @@ struct Slot {
     render::Model model;
     render::Anim anim;
     int fd = -1;
+    AssetLoader::FileBytes bytes;
 
     void discard() {
         model.unload();
@@ -54,6 +57,7 @@ Slot* slotFor(LoadTicket t) {
 }
 
 void freeSlot(Slot& s) { // lock held; staging already empty
+    s.bytes = {};
     s.state = SlotState::Free;
     if (++s.gen == 0) s.gen = 1;
 }
@@ -77,6 +81,20 @@ bool step() {
     if (job->kind == Kind::Open) {
         job->fd = tt::data::readAsset(job->path, -1, [](const char* path) { return open(path, O_RDONLY); });
         ok = job->fd >= 0;
+        if (ok && job->bytes.data) {
+            auto& b = job->bytes;
+            // Never treat a truncated oversize read as complete. The caller
+            // can still use the normal cue path on failure.
+            while (b.size < b.capacity) {
+                const auto n = read(job->fd, b.data.get() + b.size, b.capacity - b.size);
+                if (n < 0) ok = false;
+                if (n <= 0) break;
+                b.size += size_t(n);
+            }
+            ok = ok && b.size && b.size < b.capacity;
+            close(job->fd);
+            job->fd = -1;
+        }
     } else {
         ok = job->kind == Kind::Model ? job->model.load(job->path) : job->anim.load(job->path);
     }
@@ -101,7 +119,7 @@ void loaderMain(void*) {
     }
 }
 
-LoadTicket request(Kind kind, const char* path) {
+LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {}) {
     if (!gInit) AssetLoader::init();
     LoadTicket t = kNoTicket;
     LightLock_Lock(&gLock);
@@ -109,6 +127,7 @@ LoadTicket request(Kind kind, const char* path) {
         Slot& s = gSlots[i];
         if (s.state != SlotState::Free) continue;
         s.kind = kind;
+        s.bytes = std::move(bytes);
         snprintf(s.path, sizeof(s.path), "%s", path);
         s.seq = ++gSeq;
         s.state = SlotState::Queued;
@@ -159,11 +178,31 @@ LoadTicket AssetLoader::requestOpen(const char* path) {
     return request(Kind::Open, path);
 }
 
+LoadTicket AssetLoader::requestRead(const char* path) {
+    if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path)) return kNoTicket;
+    FileBytes bytes;
+    bytes.data.reset(new(std::nothrow) u8[FileBytes::capacity]);
+    if (!bytes.data) return kNoTicket;
+    return request(Kind::Open, path, std::move(bytes));
+}
+
+bool AssetLoader::takeRead(LoadTicket t, FileBytes& out) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    const bool ok = s && s->kind == Kind::Open && s->state == SlotState::Ready && s->bytes.data;
+    if (ok) {
+        out = std::move(s->bytes);
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return ok;
+}
+
 int AssetLoader::takeOpen(LoadTicket t) {
     LightLock_Lock(&gLock);
     Slot* s = slotFor(t);
     int fd = -1;
-    if (s && s->kind == Kind::Open && s->state == SlotState::Ready) {
+    if (s && s->kind == Kind::Open && s->state == SlotState::Ready && !s->bytes.data) {
         fd = s->fd;
         s->fd = -1;
         freeSlot(*s);

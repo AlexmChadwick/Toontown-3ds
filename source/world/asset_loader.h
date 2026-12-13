@@ -14,6 +14,7 @@
 #pragma once
 
 #include <3ds.h>
+#include <memory>
 
 #include "render/anim.h"
 #include "render/model.h"
@@ -43,6 +44,17 @@ public:
     // to the caller, or returns -1. Cancel any ticket that was not taken.
     static LoadTicket requestOpen(const char* path);
     static int takeOpen(LoadTicket t);
+
+    // Optional small-file read, same low priority as an open. One sound
+    // lookahead owns the ticket. The main thread allocates the backing
+    // store and the slot retains it through in-flight cancellation.
+    struct FileBytes {
+        std::unique_ptr<u8[]> data;
+        size_t size = 0;
+        static constexpr size_t capacity = 256 * 1024 + 512;
+    };
+    static LoadTicket requestRead(const char* path);
+    static bool takeRead(LoadTicket t, FileBytes& out);
 
     static LoadStatus poll(LoadTicket t);
     // Ready -> moves the staged data into `dst` and frees the ticket. `dst` must be empty:
