@@ -32,6 +32,32 @@ constexpr u32 kDisplayTransferFlags =
     GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) |
     GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO);
 
+bool identityWorld(const C3D_Mtx& world) {
+    // citro3d stores each row in w,z,y,x order. No matrix construction
+    // or tolerance here: even a tiny placement needs the full transform.
+    static constexpr float identity[16] = {0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0};
+    return std::memcmp(world.m, identity, sizeof(identity)) == 0;
+}
+
+bool inBlendPass(const Batch& b, int pass) {
+    return !pass || (b.blend == kBlendAlpha) == (pass == 2);
+}
+
+// Multiply basis by a diagonal scale and translation in citro3d's x,y,z,w
+// order. Preserve the signs of zeroes as well: the identity translation
+// adds +0, and each scaled component normally includes three zero products.
+void zoneModelView(C3D_Mtx& out, const C3D_Mtx& basis, const float* scale, const float* offset) {
+    const float t[] = {offset[0] + 0.f, offset[1] + 0.f, offset[2] + 0.f};
+    dequantizeWorld(out.m, basis.m, scale, t);
+    for (int i = 0; i < 4; ++i) {
+        const auto& r = basis.r[i];
+        const float z = r.x * 0.f + r.y * 0.f + r.z * 0.f + r.w * 0.f;
+        out.r[i].x += z;
+        out.r[i].y += z;
+        out.r[i].z += z;
+    }
+}
+
 C3D_FVec normalizePlane(C3D_FVec p) {
     const float len = sqrtf(p.x * p.x + p.y * p.y + p.z * p.z);
     return FVec4_New(p.x / len, p.y / len, p.z / len, p.w / len);
@@ -237,21 +263,23 @@ bool Renderer::sphereVisible(const C3D_FVec& c, float radius) const {
     return true;
 }
 
-bool Renderer::beginDraw(const float* lo, const float* hi, const C3D_Mtx& world) {
+bool Renderer::beginDraw(const float* lo, const float* hi, const C3D_Mtx* world) {
     // Bounding sphere in world space (bounds are axis-aligned in model space).
     const C3D_FVec localCenter = FVec4_New((lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f, (lo[2] + hi[2]) * 0.5f, 1.0f);
-    const C3D_FVec worldCenter = Mtx_MultiplyFVec4(&world, localCenter);
+    const C3D_FVec worldCenter = world ? Mtx_MultiplyFVec4(world, localCenter) : localCenter;
     const float dx = hi[0] - lo[0], dy = hi[1] - lo[1], dz = hi[2] - lo[2];
     float radius = 0.5f * sqrtf(dx * dx + dy * dy + dz * dz);
     // A scaled model (the Cog flats stretch a unit suit wall to the flat's size) grows its
     // sphere by the largest axis scale; scales <= 1 keep the model-space radius.
-    float scale2 = 1.0f;
-    for (int c = 0; c < 3; ++c) {
-        const float x = world.r[0].c[3 - c], y = world.r[1].c[3 - c], z = world.r[2].c[3 - c];
-        const float s2 = x * x + y * y + z * z;
-        if (s2 > scale2) scale2 = s2;
+    if (world) {
+        float scale2 = 1.0f;
+        for (int c = 0; c < 3; ++c) {
+            const float x = world->r[0].c[3 - c], y = world->r[1].c[3 - c], z = world->r[2].c[3 - c];
+            const float s2 = x * x + y * y + z * z;
+            if (s2 > scale2) scale2 = s2;
+        }
+        if (scale2 > 1.0f) radius *= sqrtf(scale2);
     }
-    if (scale2 > 1.0f) radius *= sqrtf(scale2);
     if (!sphereVisible(worldCenter, radius)) {
         stats_.modelsCulled++;
         return false;
@@ -264,11 +292,16 @@ bool Renderer::beginDraw(const float* lo, const float* hi, const C3D_Mtx& world)
     return true;
 }
 
-void Renderer::setModelView(const C3D_Mtx& world, const float* posScale, const float* posOffset) {
+void Renderer::setModelView(const C3D_Mtx* world, const float* posScale, const float* posOffset) {
     // modelView = [projection *] view * world * dequantize
-    C3D_Mtx worldQ, modelView;
-    dequantizeWorld(worldQ.m, world.m, posScale, posOffset);
-    Mtx_Multiply(&modelView, &modelBasis_, &worldQ);
+    C3D_Mtx modelView;
+    if (world) {
+        C3D_Mtx worldQ;
+        dequantizeWorld(worldQ.m, world->m, posScale, posOffset);
+        Mtx_Multiply(&modelView, &modelBasis_, &worldQ);
+    } else {
+        zoneModelView(modelView, modelBasis_, posScale, posOffset);
+    }
     ++stats_.uniformUploads;
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, program(mode_).uModelView, &modelView);
 }
@@ -281,10 +314,8 @@ Renderer::BatchRange Renderer::batchRange(const Model& model) const {
         if (u32(onlyBatch_) >= range.end) return {0, 0};
         range = {u32(onlyBatch_), u32(onlyBatch_) + 1};
     }
-    if (blendPass_) {
-        while (range.first < range.end && (model.batch(range.first).blend == kBlendAlpha) != (blendPass_ == 2))
-            ++range.first;
-    }
+    if (blendPass_)
+        while (range.first < range.end && !inBlendPass(model.batch(range.first), blendPass_)) ++range.first;
     return range;
 }
 
@@ -292,11 +323,26 @@ void Renderer::drawModel(Model& model, const C3D_Mtx& world, const Tints* tints,
                          const C3D_Tex* const* slotTex, const BatchBounds* bounds) {
     if (!model.loaded()) return;
     auto range = batchRange(model);
-    range.bounds = bounds;
     if (range.first == range.end) return;
-    if (!beginDraw(model.boundsMin(), model.boundsMax(), world)) return;
+    // Only the staged, unplaced zone meshes have world-space batch bounds.
+    // Fall back to the full transform if a caller supplies a placement.
+    if (bounds && identityWorld(world)) {
+        // A large sphere can pass even if every batch in this pass is
+        // clipped. Avoid all setup when there is nothing to submit.
+        range.bounds = bounds;
+        for (; range.first < range.end; ++range.first) {
+            if (!inBlendPass(model.batch(range.first), blendPass_)) continue;
+            if (batchVisible(bounds[range.first], frustum_)) break;
+        }
+        if (range.first == range.end) {
+            ++stats_.modelsCulled;
+            return;
+        }
+    }
+    const C3D_Mtx* transform = range.bounds ? nullptr : &world;
+    if (!beginDraw(model.boundsMin(), model.boundsMax(), transform)) return;
     bindMode(kModeStatic);
-    setModelView(world, model.posScale(), model.posOffset());
+    setModelView(transform, model.posScale(), model.posOffset());
     if (program(kModeStatic).uUvShift >= 0 && batchState_.uploadUvShift(uvShift_)) {
         ++stats_.uniformUploads;
         C3D_FVUnifSet(GPU_VERTEX_SHADER, program(kModeStatic).uUvShift, uvShift_[0], uvShift_[1], 0, 0);
@@ -338,9 +384,9 @@ void Renderer::drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB,
         lo[i] = anim.posOffset()[i] - 32767.0f * anim.posScale()[i];
         hi[i] = anim.posOffset()[i] + 32767.0f * anim.posScale()[i];
     }
-    if (!beginDraw(lo, hi, world)) return;
+    if (!beginDraw(lo, hi, &world)) return;
     bindMode(kModeMorph);
-    setModelView(world, anim.posScale(), anim.posOffset());
+    setModelView(&world, anim.posScale(), anim.posOffset());
     if (!morphBlendValid_ || morphBlend_ != blend) {
         ++stats_.uniformUploads;
         C3D_FVUnifSet(GPU_VERTEX_SHADER, program(kModeMorph).uBlend, blend, 0.0f, 0.0f, 0.0f);
@@ -399,7 +445,7 @@ bool Renderer::drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u
             if (xyz[v][c] < lo[c]) lo[c] = xyz[v][c];
             if (xyz[v][c] > hi[c]) hi[c] = xyz[v][c];
         }
-    if (!beginDraw(lo, hi, world)) return true;
+    if (!beginDraw(lo, hi, &world)) return true;
     // Quantize like a baked model: world = q * scale + offset.
     float scale[3], offset[3];
     for (int c = 0; c < 3; c++) {
@@ -421,7 +467,7 @@ bool Renderer::drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u
     scratchUsed_ += vertBytes + indexBytes;
 
     bindMode(kModeStatic);
-    setModelView(world, scale, offset);
+    setModelView(&world, scale, offset);
     static const float kWhite[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     if (batchState_.uploadTint(kWhite)) {
         ++stats_.uniformUploads;
@@ -461,9 +507,11 @@ void Renderer::drawBatches(Model& model, BatchRange range, const Tints* tints, c
 
     for (u32 i = range.first; i < range.end; i++) {
         const Batch& b = model.batch(i);
-        if (blendPass_ && (b.blend == kBlendAlpha) != (blendPass_ == 2)) continue;
-
-        if (range.bounds && !batchVisible(range.bounds[i], frustum_)) continue;
+        // The first batch has already passed both tests before model setup.
+        if (i != range.first) {
+            if (!inBlendPass(b, blendPass_)) continue;
+            if (range.bounds && !batchVisible(range.bounds[i], frustum_)) continue;
+        }
         const float *color = tints && b.tint ? tints->rgba[b.tint] : baseTint_;
         if (batchState_.uploadTint(color)) {
             ++stats_.uniformUploads;

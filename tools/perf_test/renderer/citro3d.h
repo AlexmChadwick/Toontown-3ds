@@ -37,15 +37,40 @@ inline C3D_FVec FVec4_New(float x, float y, float z, float w) {
     return v;
 }
 inline C3D_FVec FVec3_New(float x, float y, float z) { return FVec4_New(x, y, z, 1); }
-inline C3D_FVec FVec4_Add(C3D_FVec, C3D_FVec b) { return b; }
-inline C3D_FVec FVec4_Subtract(C3D_FVec, C3D_FVec b) { return b; }
-inline C3D_FVec FVec4_Negate(C3D_FVec b) { return b; }
-inline C3D_FVec Mtx_MultiplyFVec4(const C3D_Mtx*, C3D_FVec) { return {}; }
-inline void Mtx_Multiply(C3D_Mtx* m, const C3D_Mtx*, const C3D_Mtx*) {
+inline C3D_FVec FVec4_Add(C3D_FVec a, C3D_FVec b) {
+    return FVec4_New(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+}
+inline C3D_FVec FVec4_Negate(C3D_FVec a) { return FVec4_New(-a.x, -a.y, -a.z, -a.w); }
+inline C3D_FVec FVec4_Subtract(C3D_FVec a, C3D_FVec b) { return FVec4_Add(a, FVec4_Negate(b)); }
+inline void Mtx_Identity(C3D_Mtx* m) {
     *m = {};
     m->r[0].x = m->r[1].y = m->r[2].z = m->r[3].w = 1;
 }
-inline float C3D_GetCmdBufUsage() { return 0; }
+inline C3D_Mtx testView{}, testProjection{}, uploadedMatrix{};
+inline unsigned matrixProducts, vectorProducts;
+inline C3D_FVec Mtx_MultiplyFVec4(const C3D_Mtx* m, C3D_FVec v) {
+    ++vectorProducts;
+    C3D_FVec out{};
+    for (int i = 0; i < 4; ++i) {
+        const auto& a = m->r[i];
+        out.c[3 - i] = a.x * v.x + a.y * v.y + a.z * v.z + a.w * v.w;
+    }
+    return out;
+}
+// citro3d accumulates x, y, z, w in order. The ARM11 VFP multiply-add
+// rounds the product separately, so host builds disable FP contraction.
+inline void Mtx_Multiply(C3D_Mtx* m, const C3D_Mtx* a, const C3D_Mtx* b) {
+    ++matrixProducts;
+    for (int i = 0; i < 4; ++i) for (int j = 0; j < 4; ++j)
+        m->r[i].c[j] = a->r[i].x * b->r[0].c[j] + a->r[i].y * b->r[1].c[j] +
+                       a->r[i].z * b->r[2].c[j] + a->r[i].w * b->r[3].c[j];
+}
+inline void Mtx_PerspTilt(C3D_Mtx* m, ...) { *m = testProjection; }
+inline void Mtx_PerspStereoTilt(C3D_Mtx* m, ...) { *m = testProjection; }
+inline void Mtx_LookAt(C3D_Mtx* m, ...) { *m = testView; }
+inline void C3D_FVUnifMtx4x4(int, int, const C3D_Mtx* m) { uploadedMatrix = *m; }
+inline float cmdUsage;
+inline float C3D_GetCmdBufUsage() { return cmdUsage; }
 inline float C3D_AngleFromDegrees(float d) { return d; }
 inline float FogLut_CalcZ(...) { return 1; }
 inline DVLB_s* DVLB_ParseFile(...) { static DVLB_s d{}; return &d; }
@@ -58,10 +83,9 @@ STUB(C3D_RenderTargetClear) STUB(C3D_RenderTargetDelete) STUB(C3D_RenderTargetSe
 STUB(C3D_BindProgram) STUB(shaderProgramFree) STUB(DVLB_Free)
 inline int shaderProgramInit(shaderProgram_s*) { return 0; }
 inline int shaderProgramSetVsh(shaderProgram_s* p, ...) { p->vertexShader = 1; return 0; }
-STUB(C3D_FogGasMode) STUB(C3D_FogColor) STUB(C3D_FogLutBind) STUB(FogLut_FromArray) STUB(C3D_FVUnifMtx4x4)
+STUB(C3D_FogGasMode) STUB(C3D_FogColor) STUB(C3D_FogLutBind) STUB(FogLut_FromArray)
 STUB(C3D_DepthMap) STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend) STUB(C3D_CullFace)
 STUB(AttrInfo_Init) STUB(AttrInfo_AddLoader) STUB(BufInfo_Init) STUB(BufInfo_Add)
-STUB(Mtx_PerspTilt) STUB(Mtx_PerspStereoTilt) STUB(Mtx_LookAt)
 #undef STUB
 inline C3D_TexEnv env{};
 inline C3D_Tex* bound;

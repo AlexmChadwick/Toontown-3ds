@@ -45,6 +45,16 @@ bool Model::loadFrom(FILE* f, u32 base, const char*, FILE*) {
     return true;
 }
 bool Model::load(const char*) {
+    posScale_[0] = 1.f / 30000;
+    posScale_[1] = 1.f / 20000;
+    posScale_[2] = 1.f / 32767;
+    posOffset_[0] = .38323f;
+    posOffset_[1] = -0.f;
+    posOffset_[2] = -.556f;
+    for (int i = 0; i < 3; ++i) {
+        boundsMin_[i] = -1.f;
+        boundsMax_[i] = 1.f;
+    }
     vertices_ = this;
     numVertices_ = 3;
     absoluteIndices_ = true;
@@ -107,7 +117,85 @@ static void eye(Renderer& r, int sign) {
     blend = -1;
     r.beginWorld(r.topLeft(), {}, {}, 0, sign);
 }
+
+// An identity world with no bounds follows the full matrix path. Compare
+// every bit against a staged zone draw, including zeros and off-axis eyes.
+static void checkZone(Renderer& r, Model& m) {
+    C3D_Mtx identity;
+    Mtx_Identity(&identity);
+    const BatchBounds away{{15, 15, 15}, {16, 16, 16}};
+    for (bool fast : {false, true}) for (int sign : {0, -1, 1}) {
+        BatchBounds boxes[6]{};
+        setActiveQuality(false, fast);
+        for (unsigned k = 0; k < 128; ++k) {
+            Mtx_Identity(&testView);
+            Mtx_Identity(&testProjection);
+            testProjection.r[1].z = sign * .015f;
+            for (unsigned j = 0; j < 3; ++j) {
+                auto& row = testView.r[j];
+                row.x = (k & 1 ? -1.f : 1.f) * (k & 8 ? 0.f : .1234f * (j + 1));
+                row.y = (k & 2 ? -1.f : 1.f) * (k & 16 ? 0.f : .73456f);
+                row.z = (k & 4 ? -1.f : 1.f) * (k & 32 ? 0.f : .54321f);
+                row.w = (k & 64) ? -.012f : .012f;
+                row.c[3 - j] += (k & 1 ? -1.f : 1.f);
+            }
+            eye(r, sign);
+            r.setOnlyBatch(0);
+            r.setBlendPass(0);
+            expected.push_back({m.texture(0), m.indices(), 3});
+            r.drawModel(m, identity);
+            const C3D_Mtx ref = uploadedMatrix;
+            const auto products = matrixProducts, vectors = vectorProducts;
+            uploadedMatrix = {};
+            expected.push_back({m.texture(0), m.indices(), 3});
+            r.drawModel(m, identity, nullptr, nullptr, boxes);
+            assert(!std::memcmp(ref.m, uploadedMatrix.m, sizeof(ref.m)));
+            assert(seen == expected.size() && products == matrixProducts && vectors == vectorProducts);
+            r.endWorld();
+        }
+        Mtx_Identity(&testView);
+        Mtx_Identity(&testProjection);
+        eye(r, sign);
+        r.setOnlyBatch(-1);
+        r.setBlendPass(1);
+        for (auto& b : boxes) b = away;
+        boxes[2] = {}; // visible only in the blended pass
+        r.resetStats();
+        r.drawModel(m, identity, nullptr, nullptr, boxes);
+        assert(!seen && !r.stats().uniformUploads && !r.stats().bufferBinds && r.stats().modelsCulled == 1);
+        r.setBlendPass(2);
+        expected.push_back({m.texture(2), m.indices() + 6, 3});
+        r.drawModel(m, identity, nullptr, nullptr, boxes);
+        assert(seen == 1);
+        r.setBlendPass(1);
+        boxes[3] = {};
+        expected.push_back({m.texture(3), m.indices() + 9, 3});
+        r.drawModel(m, identity, nullptr, nullptr, boxes);
+        assert(seen == 2);
+        r.setOnlyBatch(0);
+        C3D_Mtx placed = identity;
+        placed.r[0].w = .125f;
+        expected.push_back({m.texture(0), m.indices(), 3});
+        r.drawModel(m, placed, nullptr, nullptr, boxes); // never use world-space bounds after placement
+        assert(seen == 3);
+        const auto placedView = uploadedMatrix;
+        expected.push_back({m.texture(0), m.indices(), 3});
+        r.drawModel(m, placed);
+        assert(seen == 4 && !std::memcmp(placedView.m, uploadedMatrix.m, sizeof(placedView.m)));
+        boxes[0] = {};
+        cmdUsage = .95f;
+        r.drawModel(m, identity, nullptr, nullptr, boxes);
+        cmdUsage = 0;
+        assert(seen == 4 && r.stats().modelsSkipped == 1);
+        r.endWorld();
+    }
+    puts("Zone: 768 bit-identical matrices, no general products on staged identity path, "
+         "empty passes, placement and command limit checked");
+}
+
 int main(int argc, char** argv) {
+    Mtx_Identity(&testView);
+    Mtx_Identity(&testProjection);
     Renderer r;
     assert(r.init());
     Model m;
@@ -172,5 +260,6 @@ int main(int argc, char** argv) {
     if (argc > 1)
         printf("%d zones: %u ordered draws, combiners %u -> %u, setups %u -> %u\n",
                argc - 1, r.stats().drawCalls, referenceWrites, envWrites, referenceSetups, r.stats().modelsDrawn);
+    checkZone(r, m);
     r.shutdown();
 }
