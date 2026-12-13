@@ -7,6 +7,207 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, Old 60 street returns and crossplay
+
+Compared the full install at d3cf6c0 with df90f53, 71707bf, 3672f28 and 5d48d22. All
+device-mode tests used the same Azahar installation, isolated SD, bundled
+data and DSP, muted and closed between launches. They measure emulator
+behavior. Native 3DS frame times and production district behavior are
+still unverified.
+
+**Street changes.** The local fixture used a returning Toon, Loopy Lane
+and Punchline Place. Each trip ended in the playground using touch and
+then the D-pad. Each build completed both returns. Hitches are frames
+of at least 50 ms. The four times below run from cover to playable, in
+travel order. Startup is excluded from late counts. All other intervals,
+including the loading card, count.
+
+| Old 60 build | Mean fps | Minimum | Late/starts | Longest in refreshes | Hitches | Playable ms |
+|---|---:|---:|---:|---:|---:|---|
+| d3cf6c0 | 59.49 | 55.9 | 7/2444 | 5 | 4 | 523, 732, 330, 734 |
+| df90f53 | 59.65 | 56.9 | 7/2450 | 4 | 1 | 523, 717, 314, 716 |
+| 71707bf | 59.68 | 57.9 | 8/2451 | 3 | 0 | 501, 715, 298, 719 |
+
+The new run shortened the worst stall but still missed refreshes. The
+street preview read both exteriors and all four anchor tables. Under
+memory pressure or a late worker the normal file reader remains available.
+Only the optional wings in the bundled Old 60 loading card stage their
+uploads. A ready scene finishes the remaining sets before reveal.
+
+**Host comparisons.** Verified 577 anchor files including the boot copy,
+with all 128 block lookups compared against the previous search. Across
+17 street files, 488 blocks, 3,395 flats and 13,168 boxes decoded identically.
+The parser made 5,907 reads compared with 51,225. Both versions rejected
+seven damaged samples. Snapshot tests covered empty, small, limit and
+oversized files, wrong paths and one-time ownership after unlink.
+Wing tests covered incomplete models, forced completion, cancellation
+and no partial rendering.
+
+A paired renderer replay of the identity transform optimization matched
+530,688 ordered draws including matrix upload bits across 5,760 camera
+frames and three eye positions. Model setups fell from 213,932 to 171,061
+and buffer binds from 213,828 to 169,721. The final renderer replay passed
+12,441 ordered submissions in 37 zones, 768 matrix cases and both vertex
+layouts. The 16-view sweep found no additional missing foreground chunk
+within 48 units and no change in interest IDs. As in the previous sweep,
+the uncapped host model had three New memory peaks per rate above the
+texture budget. This model omits device admission and retirement fences.
+
+**Private tutorial and street guards.** On a disposable loopback district
+the first world-only test used an unplayed Toon. Its tutorial instance
+isolated it from the browser in the playground. Creating a returning Toon
+first let the travel test exercise both streets on df90f53. A five-client
+run on 71707bf then checked live badge changes and both returns. The
+Loopy Lane load recorded a 62.94 ms frame, including 11.62 ms waiting for
+the last submitted frame in Zone::unload. That fence protects old meshes.
+
+With a fresh Toon and the full front end, 71707bf completed the Flunky
+battle and then stayed at HQ. The test was stopped after the failure
+was captured. The game compared street 61001 to local 20001 and suppressed
+all street exits. The test driver was also facing the wrong side of HQ.
+At 3672f28 the driver approaches from outside, and the game converts the
+server zone through the active tutorial map before checking the branch.
+The host test checks the player's street, another allocation, a tutorial
+interior, clearing the mapping, ordinary cells and a Cog floor. All five
+tutorial senders and generated script checks passed.
+
+The new full launch made a Toon, chose Play it, took task 101, defeated
+the Flunky, entered HQ through its real door, took task 110 and went out
+again. The script completed the Shticker Book and SpeedChat interactions,
+the district sent allDone, the HUD returned and zone 2000 became playable
+in 718 ms. This test positions the Toon near each interaction. It does
+not check manual navigation. The heaviest 392.84 ms pause occurred while
+creating the Toon on the body page. The first HQ visit and UI page
+changes also exceeded 50 ms. The complete tutorial is not a 60 fps lock.
+
+**Network.** Both the stock two-client test and the private Groups
+district used loopback only. The stock pair tested movement, stops,
+SpeedChat, emotes, animation, zone changes and reconnect. The Groups run
+paired Chromium, a host 3DS client and desktop, iOS and Android Python
+clients on this Mac. All agreed on badges, roster changes, handoff and
+final removal. The three Python clients each led once, and disconnect
+and same-Toon rejoin removed and restored badges. The web client changed
+to VR and back. The stock hash remained 547155168 and all five copies of
+groups.dc matched. Host platform and Groups suites passed, including late
+Join responses, travel cancellation and protocol numbering. At 3672f28
+the network suite passed 391 descriptor vectors, login, remote movement,
+two clients, ordinary reconnect and dynamic-zone reconnect.
+
+**Packaging.** The final packaged code is 5d48d22. The linker reported the
+devkitARM crtn.o GNU-stack warning, with no warnings in game source. The
+full CIA contains 8,362 RomFS files including 8,197 game files, 164 boot
+files and one marker. TMD, NCCH, RomFS and IVFC checks passed. Its startup
+profile is 268 MHz, no L2, Legacy 64 MB, with DSP. The build uses the same
+bake and the same network definitions. The title tested was extracted
+from the verified CIA.
+
+**Occupied streets.** During a later five-client test on the same
+loopback district, one block in Loopy Lane and two in Punchline Place
+were Cog-owned. On 3672f28 the synchronous building loads recorded
+217.28 and 434.56 ms frames under the loading card. With 5d48d22 the
+Cog models and sign use unbuffered absolute reads before their existing
+contiguous payload read. The same two loads recorded 167.18 and
+367.70 ms. Both runs reported the same 30 models in order with identical
+triangle, batch, texture and linear memory counts. No building load
+failed. The four cover-to-playable times were 504, 717, 587 and 715 ms
+before and 497, 716, 536 and 716 ms after. These are single observations.
+The occupied streets still exceed the refresh budget. Never compare these
+with the empty fixture as if they were the same workload. A host replay
+with address and undefined-behavior sanitizers compared the two stdio
+modes on 82 building and sign models. All 410 seeks and 12,428,680 bytes
+matched. Both live runs completed both playground returns, saw both
+browser headset changes and cleared remote state at disconnect.
+
+The strict frame report at 58a7f2c requires a single completed 60 fps
+run, captures off, all seven motion steps after startup and no late
+starts. Tests reject switches, missing coverage, shots, truncated runs
+and late stress windows. It correctly rejected the 71707bf 64-Toon
+stress test and the shortened New route without a right turn. At
+3672f28 the performance and host suites passed again, including
+30/60 player movement, both TTC HQ probes, 576 installed point tables,
+three sets of 441 floor samples and the two-eye GPU retirement cases.
+
+**Controls and fidelity.** The first control launch was stopped before
+testing because macOS marked the hidden application active. The retry
+passed the mute and background checks. On the final title, the D-pad and
+A changed 30 to 60, touch returned it to 30, and a separate change to
+60 persisted into the next launch. SELECT showed Old 3DS, 59.8/60 fps
+and zero late starts in the captured 60-start window. Both closed TTC HQ
+entrances had visible teal leaves, bars and surrounding brickwork in both
+eyes. The mid and far playground views also had separate left and right
+captures. The option was returned to 30 before the default-rate check.
+Memory for the renderer and the network protocol were unchanged by the
+stdio change. The sampled heap varies with live scene state.
+
+The complete CIA SHA-256 is
+`f6c0a53a1f7aa34c08616bc50d78be932babf121f3f604e071e9d2ea7929c935`.
+The corresponding development 3DSX SHA-256 is
+`52017156fc961dafee8dd4678e3bc7581b0a48accfc6ca67f4e873b977b5e14b`.
+
+**Final movement results.** On 5d48d22 Old 60 the seven-step motion
+check returned 59.80 fps and 0/780 late after startup. Maximum stereo
+with the same steps, strides and eight extra Toons returned 59.82 and
+0/1,141. The separate crowd route recorded no late starts in 720
+intervals with 8, 16, 32 and 48 synthetic Toons. At 64 it recorded 11
+late out of 169 and 56.07 fps with a lowest sample of 53.8, then one
+late start in the following walk window. Those stress actors all draw
+deliberately. They do not represent a measured 64-player network session.
+The restored Old 30 target recorded 0/570 late after startup. The New
+profile requested CPU speedup and L2.
+The New 60 stereo motion and stride check returned 0/960 late and
+59.82 fps after startup. New 30 recorded 0/570 late at 29.91 fps
+after startup with eight extra Toons.
+
+The Old 60 four-Cog fixture with maximum stereo completed Sound,
+Drop and the rounds check. Its 3,178 intervals after startup included
+two late starts. Mean fps was 59.77 and the worst interval was two
+refreshes. The private district and Azahar were closed. Azahar settings
+matched the original backup byte for byte and the scratch DSP and
+test server files were gone.
+
+**Azahar measurements.** Mean and minimum fps use all one-second samples,
+including startup. Late starts and the longest gap in refreshes exclude only
+the first sample. The last three columns are peak heap and minimum free
+linear memory and VRAM, all sampled in KiB. Screen captures, mixed rates
+and avatar construction are functional checks. Their numbers include time
+spent writing screenshots or building models. A step label is the current
+step at sample end.
+
+| Build | Device and target | Exercise | Mean | Min | Late/starts | Gap | Heap | Linear | VRAM |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| d3cf6c0 | Old 60 | Four Cog battle | 59.72 | 57.1 | 2/3178 | 2 | 7565 | 9355 | 4194 |
+| d3cf6c0 | Old 60 | Motion + 8 to 64 | 59.63 | 57.6 | 5/1856 | 2 | 6309 | 11444 | 4194 |
+| d3cf6c0 | Old 60 stereo | Motion + 8 | 59.78 | 59.1 | 0/1141 | 1 | 6295 | 11444 | 4194 |
+| d3cf6c0 | New 60 stereo | Motion | 59.77 | 59.1 | 0/840 | 1 | 6794 | 10547 | 4194 |
+| d3cf6c0 | Old 30 | Motion + 8 | 29.93 | 29.9 | 0/570 | 2 | 6601 | 9756 | 4194 |
+| d3cf6c0 | Old 60 | Street fixture | 59.49 | 55.9 | 7/2444 | 5 | 9061 | 11737 | 4194 |
+| df90f53 | Old 60 | Motion + 8 to 64 | 59.59 | 56.8 | 6/1855 | 2 | 6314 | 11444 | 4194 |
+| df90f53 | Old 60 | Street fixture | 59.65 | 56.9 | 7/2450 | 4 | 9081 | 11737 | 4194 |
+| df90f53 | Old 60 | New Toon, wrong route | 59.49 | 42.9 | 3/3403 | 9 | 7562 | 11475 | 4194 |
+| df90f53 | Old 60 | Two clients | 59.72 | 57.1 | 6/3472 | 4 | 10292 | 10360 | 4194 |
+| 71707bf | Old 60 | Motion + 8 to 64 | 59.50 | 56.7 | 9/1852 | 2 | 6310 | 11444 | 4194 |
+| 71707bf | Old 60 | Four Cog battle | 59.77 | 58.9 | 1/3179 | 2 | 7819 | 9355 | 4194 |
+| 71707bf | Old 60 stereo | Motion + 8 | 59.77 | 58.8 | 0/1141 | 1 | 6667 | 11355 | 4194 |
+| 71707bf | New 60 stereo | Motion | 59.75 | 58.7 | 0/840 | 1 | 7560 | 10547 | 4194 |
+| 71707bf | Old 60 | Street fixture | 59.68 | 57.9 | 8/2451 | 3 | 9148 | 11737 | 4194 |
+| 71707bf | Old 60 | Five clients | 59.66 | 57.0 | 11/3470 | 4 | 9930 | 10286 | 4194 |
+| 71707bf | Old 60 | Tutorial blocked | 59.42 | 37.9 | 16/13890 | 23 | 10594 | 10128 | 4194 |
+| 3672f28 | Old 60 | Fresh tutorial | 59.17 | 37.9 | 22/9796 | 23 | 10594 | 10128 | 4194 |
+| 3672f28 | Old 60 | Five clients | 59.13 | 36.3 | 11/3440 | 26 | 9930 | 10710 | 4194 |
+| 5d48d22 | Old 60 | Five clients | 59.19 | 37.9 | 11/3442 | 22 | 9501 | 10710 | 4194 |
+| 5d48d22 | Old 60 stereo | Four Cog battle | 59.72 | 56.9 | 2/3178 | 2 | 7820 | 9355 | 4194 |
+| 5d48d22 | Old 60 | Meter capture | 59.50 | 58.9 | 0/120 | 1 | 6314 | 11444 | 4194 |
+| 5d48d22 | Old 60 | Motion | 59.74 | 58.9 | 0/780 | 1 | 6314 | 11444 | 4194 |
+| 5d48d22 | Old 60 stereo | HQ captures | 59.29 | 50.4 | 3/4118 | 10 | 7919 | 11479 | 4194 |
+| 5d48d22 | Old 60 | Motion + 8 to 64 | 59.40 | 53.8 | 12/1849 | 2 | 7396 | 11444 | 4194 |
+| 5d48d22 | New 30 | Motion + 8 | 29.93 | 29.9 | 0/570 | 2 | 6477 | 9042 | 4194 |
+| 5d48d22 | New 60 stereo | Motion | 59.75 | 58.6 | 0/960 | 1 | 6387 | 9042 | 4194 |
+| 5d48d22 | Old 30 | Motion + 8 | 29.93 | 29.9 | 0/570 | 2 | 6361 | 9756 | 4194 |
+| 5d48d22 | Old 60 stereo | Motion + 8 | 59.77 | 58.7 | 0/1141 | 1 | 6310 | 11444 | 4194 |
+| 5d48d22 | Old 30/60 | Pad + touch | 34.63 | 27.5 | 4/141 | 10 | 7064 | 10506 | 4194 |
+| 5d48d22 | Old 60/30 | Save 30 | 38.83 | 29.4 | 1/59 | 4 | 6295 | 10506 | 4194 |
+| 5d48d22 | Old 30/60 | Save 60 | 44.63 | 30.1 | 2/103 | 10 | 6637 | 11257 | 4194 |
+
 ### 2026-12-12, Old 3DS frame budget and stereo
 
 All game timing results here are from Azahar with isolated SD directories.
