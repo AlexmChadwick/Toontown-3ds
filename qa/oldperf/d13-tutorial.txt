@@ -1,0 +1,25 @@
+2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4
+Round 3 (Dec 13): Toontorial entry behind the loading card (2a1a043). Old Azahar (Xvfb, software GL, 100% CPU clock).
+Front-end script (autotest_fe with the 'tutorial' line) against tools/nettest/fake_server.py on loopback,
+which now has a TutorialManager (b676284): requestTutorial hands off dynamic zones 61000 to 61003 only
+(no Tutorial Tom, interior objects, Flunky or doors). Not stock AI.
+Product 2a1a043: 3DSX 6a3c01be08ae5c60674cf81d0044e3c4103b6fdcf582f24ea527296b2af761cf (tested build, rebuilt in tree identical)
+                 CIA  060ea5ca293975e33c467fe02d2be611d382f82ad364d61895830eb0ae5c87fe (cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, VRAM RO)
+Before: 7ce0b7c (3DSX 101225c6, run r2-tut).
+
+1. Toontorial entry (toonArrived to first frame in Tom's shop, zone 20502)
+   7ce0b7c: one 617.62 ms frame (net 565.53) with the last Make-a-Toon name frame still on screen,
+            then a cut to the shop. Interior 20502.ttm read inside the event loop: place load 416 ms.
+   2a1a043: card frame 117.30 ms (its three RomFS models, loading_bg/title_logo/loading_gui, the same cost
+            as every transition's cover frame), then a 817.88 ms frame (net 660.02) with the card on screen:
+            place load 412 ms, autotest zone_load capture about 100 ms, loader timing before the read.
+            toonArrived to shop 710 ms before, 1028 ms now in Azahar (about 110 ms is the card itself).
+   First shop frame (shot_tutorial_001_top) differs from 7ce0b7c by 2 px. Card frame reviewed:
+   Toontown logo, Toon tip scroll, 'Loading the building...', progress bar.
+2. In the shop (tutorial: play, mono): 87 draws, 6.7k tris, frame CPU about 2.2 ms without capture frames.
+   fps 27.5 in the log only because each second's step capture costs about 109 ms. Offline pose: of the
+   tutorial street (20000) and the shop: 29.9 fps, 42 draws, 1.25 ms CPU in the street.
+3. Regressions on 2a1a043: front end with 'skip' (TutorialManager present) sends requestSkipTutorial,
+   gets skipTutorialResponse 1, enters TTC; offline travel passes (zones 2226 2742 2200 2742 2200 2000 2301 2000,
+   four door endpoints, both Playground actions, interior Map titles); nettest run_tests.sh all pass; 0 panics.
+Console SD read speed for the interior is owed (HARDWARE-OWED 13).
