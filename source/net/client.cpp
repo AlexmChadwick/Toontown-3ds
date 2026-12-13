@@ -402,6 +402,7 @@ bool Client::start(Transport& transport, const ClientConfig& cfg) {
     now_ = plat::nowMs();
     cfg_ = cfg;
     numVisZones_ = 0;
+    lastStaticZone_ = relocatedZone_ = 0;
     strncpy(host_, cfg.host, sizeof(host_) - 1);
     strncpy(token_, cfg.playToken, sizeof(token_) - 1);
     cfg_.host = host_;
@@ -1667,8 +1668,24 @@ void Client::onAvatarList() {
                     return;
                 }
             }
-            rejoinAvatarId_ = 0;
         }
+        // A different Toon can occupy the same slot when another client
+        // changed the roster. The old street, tutorial choice and open
+        // Groups page belong to the previous Toon only.
+        if (rejoinAvatarId_ || lastStaticZone_) {
+            if (cfg_.zoneId != kTtcPlayground || relocatedZone_) relocatedZone_ = kTtcPlayground;
+            cfg_.zoneId = targetZone_ = kTtcPlayground;
+            lastStaticZone_ = 0;
+            numVisZones_ = 0;
+        }
+        rejoinAvatarId_ = newAvatarId_ = 0;
+        clearPendingName();
+        pendingAckAvId_ = 0;
+        namePatternResult_ = nameTypedResult_ = -1;
+        skipTutorialSent_ = tutorialDone_ = false;
+        skipTutorialResult_ = -1;
+        tutorialChoice_ = TutorialChoice::Play;
+        groups_.watchWanted = false;
         setState(State::ChooseAvatar);
         return;
     }
@@ -3012,6 +3029,7 @@ void Client::maybePickDistrict() {
 void Client::enterZone() {
     // ---- tutorial ----
     if (tutorialHoldsZone()) {
+        relocatedZone_ = 0; // the tutorial moves to its own generated place
         // ToontownClientRepository.enterTutorialQuestion: only the uber zone (where the
         // TutorialManager lives) until enterTutorial names our zone (client_tutorial.cpp).
         TT_LOG("net: entering district %u \"%s\" for the Toontorial", unsigned(shardId_), districtName());

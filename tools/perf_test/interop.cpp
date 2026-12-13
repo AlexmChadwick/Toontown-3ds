@@ -225,11 +225,62 @@ static void board(Client& c, Wire& wire) {
     assert(wire.count == 2 && !wire.field(1, g::kManagerDoId, g::kStopBoard).remaining());
 }
 
+static void replacement(Client& c, Wire& wire) {
+    auto roster = [&](uint32_t id) {
+        // Same slot on both logins. Only the avatar ID identifies our Toon.
+        uint8_t bytes[128];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(4 + 2 + 4 + 2 + kDnaSize + 2);
+        w.u32(id);
+        w.string("Toon");
+        w.u16(kDnaSize);
+        w.bytes(c.cfg_.dna, kDnaSize);
+        w.u8(0);
+        w.u8(0);
+        c.setState(State::AvatarList);
+        DatagramReader r(bytes, w.size());
+        c.handleLoginManagerField(r, tt::dc::AstronLoginManager::k_avatarListResponse);
+        assert(r.ok() && !r.remaining() && c.avatarInSlot(0)->id == id);
+    };
+    enter(c, wire, 2226);
+    c.cfg_.manualAvatar = c.cfg_.groups = true;
+    c.rejoinAvatarId_ = c.newAvatarId_ = c.avatarId_;
+    c.numVisZones_ = 3;
+    c.tutorialDone_ = c.skipTutorialSent_ = true;
+    c.pendingAckAvId_ = 123;
+    c.setPendingTypedName("Old Toon");
+    c.groups_.watchWanted = c.groups_.subscribed = true;
+    c.groups_.awaitFriend = 555;
+    c.friends_.numFriends = 1;
+    c.forceReconnect("rejoin same Toon");
+    roster(123);
+    assert(c.avatarId() == 123 && c.state_ == State::PlayAvatar);
+    assert(c.zoneId() == 2226 && c.numVisZones_ == 3 && c.tutorialDone_);
+    assert(c.groups_.watchWanted && !c.groups_.subscribed && !c.groups_.awaitFriend);
+    c.forceReconnect("replacement Toon");
+    wire.count = 0;
+    roster(456);
+    assert(c.avatarListReady() && !c.avatarId() && !wire.count);
+    assert(c.zoneId() == kTtcPlayground && !c.numVisZones_);
+    assert(!c.tutorialDone_ && !c.skipTutorialSent_ && !c.newAvatarId_);
+    assert(!c.pendingNameAction_ && !c.pendingAckAvId_);
+    assert(!c.groups_.watchWanted && !c.friends_.numFriends);
+    assert(!c.chooseAvatar(123) && c.chooseAvatar(456));
+    c.ownTutorialAck_ = 0;
+    assert(c.tutorialHoldsZone());
+    assert(c.avatarId() == 456 && c.groups_.selfId != 123);
+    c.state_ = State::EnterZone;
+    c.shardId_ = 654;
+    c.enterZone();
+    assert(!c.relocatedZone_); // tutorial owns the place from this point
+}
+
 int main() {
     static Client c;
     Wire wire;
     travel(c, wire);
     badges(c, wire);
     board(c, wire);
+    replacement(c, wire);
     puts("Gameplay interop checks passed");
 }

@@ -875,11 +875,14 @@ int main() {
             TT_LOG("autotest: dropping the connection at '%s'", autotest.label());
             net.forceReconnect("autotest drop");
         }
-        // Lost the server for good (e.g. logged in elsewhere): back to the title.
-        if (netStarted && net.fatal()) {
+        // If the selected Toon disappeared while offline, let the player
+        // pick from the new roster. A fatal disconnect returns to the title.
+        if (netStarted && (net.fatal() || net.avatarListReady())) {
             remoteToons.clear();
             transition.reset(); // a transition in progress is abandoned with the session
-            frontEnd.reset();
+            if (ui.book().isOpen()) ui.book().close("disconnect");
+            if (net.avatarListReady()) frontEnd.showPicker();
+            else frontEnd.reset();
             inFrontEnd = true;
             continue;
         }
