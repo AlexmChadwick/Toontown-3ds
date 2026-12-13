@@ -7,6 +7,49 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-13, QA-20261119-613 staging validators and install notes
+
+Host and build checks on Linux only. No emulator or hardware run, so no new
+fps, heap, linear or VRAM numbers. No source/ file changed. make -j6
+(devkitARM GCC 16.1, incremental: build_info.cpp and the link) at d07a22a had
+no warnings in source/ (only the known crtn.o stack note).
+
+**Staging.** stage_game.py now refuses GPH files over 20,000 triangles or
+with a surface outside 0, 2, 3 and 4; TMZ descriptors missing any section,
+hedge block, point or hint record, with a wrong hint count, trailing bytes,
+non-finite values or hedge names other than the room's exact distinct set;
+floor collision failing CollisionWorld::adopt's version, size, section,
+cell and trigger checks; and floors whose rooms differ from the pinned
+CountryClubLayout table (layouts 0-2, 3-5, 6-8 use ClubLayout3_0, 6_0, 9_0),
+which now decides the maze: Battle00, 01, 02 on 21, 15 and 9 floors, none
+on 9. The real golf and Country Club kit in ../baked-data (154 files,
+SHA256SUMS) passed validate_golf and validate_club, with empty stand-ins for
+the non-maze room files it does not hold.
+
+**Tests.** test_stage_game.py 15/15 (new: golf limits accepted at 20,000
+triangles and surfaces 0, 2, 3, 4; GPH over the cap and surfaces 1 and 255;
+8-byte Battle00 and 01, Battle02 cut before its points, one byte short or
+long, a missing hint, wrong hint count, bad pad, entrance equal to finish,
+NaN and inf values, wrong magic and version, reordered and duplicate hedge
+names with and without the 0_1 model; a floor swapping Battle00 for a second
+entrance with and without maze variants, missing or partial variants, a
+missing room, a trailing hallway, a room in a hallway slot, a no-maze floor
+with another floor's rooms; TTC1 version 2, magic, short, file size,
+truncation, cell size, grid, section bounds, alignment, triangle count, cell
+data count, cell offset and index, trigger kind and range, TLF collision past
+the end). test_tables_match_upstream checks the layout and room name tables
+against ref/open-toontown. Seventeen mutations, one per new check, each made
+the suite fail. test_verify_content.py 3/3.
+
+**Docs.** The QR install no longer implies HTTPS makes it safe (FBI checks
+neither certificates nor the SHA-256). The data recipe lost its repeats,
+runs the minimap after the last zone 1000 bake, installs NumPy and Pillow,
+lists ffmpeg and passes --audio to the HQ bake. Title description claims
+were removed where packaging does not check them.
+
+Still owed: an Azahar or hardware run of a MiniGolf hole and a Country Club
+maze from a newly packaged installer.
+
 ### 2026-12-13, QA-20261119-587 golf, Country Club maze and build identity
 
 Host and build checks on Linux only. No emulator or hardware run, so no new
