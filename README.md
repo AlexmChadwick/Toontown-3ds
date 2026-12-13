@@ -4,12 +4,6 @@ Unofficial native Nintendo 3DS client for [Open Toontown](https://github.com/ope
 written in C++ on devkitARM + libctru + citro3d/citro2d. Targets **Old 3DS** as the
 baseline; New 3DS gets optional extras only.
 
-Status: **Phase 1** (renderer skeleton). It shows the Toontown Central playground
-terrain, the gazebo, the mailboxes and a controllable, tinted toon on the top screen,
-and a five-tab touch UI on the bottom screen. There is no collision, animation or
-networking yet. See [AGENTS.md](AGENTS.md) for architecture, budgets and the phase
-plan, and [docs/test-log.md](docs/test-log.md) for measured results.
-
 > Toontown Online assets belong to The Walt Disney Company. The baked assets in
 > `romfs/baked/` and the `ref/resources` submodule are included as-is and are **not**
 > covered by this project's MIT license; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -21,7 +15,7 @@ plan, and [docs/test-log.md](docs/test-log.md) for measured results.
    - If pkg.devkitpro.org is unreachable for you (it served us a Cloudflare block
      page), [tools/toolchain/bootstrap_from_source.sh](tools/toolchain/bootstrap_from_source.sh)
      builds the same toolchain from GitHub/GNU sources into `~/devkitpro`, without
-     sudo, in about 30–60 min. The script collects the exact steps that worked on our
+     sudo, in about 30 to 60 min. The script collects the exact steps that worked on our
      machine but has not yet been re-run end to end from a clean state.
    - Otherwise, on macOS install the `devkitpro-pacman` .pkg, then:
    ```bash
@@ -80,8 +74,8 @@ produces the small development `toontown3ds.cia` for use with external data.
 
 After `make`, point `DATA` at the complete baked game data directory. It
 must contain the current TTC zone, all 37 zone and minimap sets, the 539
-interiors, character packs, sound, and the other game assets. A partial
-developer bake or a directory of changed files alone is insufficient.
+interiors, character packs, sound, and the other game assets. "Bake the
+SD data set" below lists the bakers.
 
 When baking the release assets, enable `TT_ATLAS_WORLD_DETAIL=1` for
 the 23 verified zones in `tools/pipeline/near_detail.py` and
@@ -97,8 +91,16 @@ DATA=/path/to/complete/data tools/release/build_one_scan_cia.sh
 
 The script needs Python 3, makerom and bannertool on PATH. It stages a
 fresh RomFS and verifies the memory profile, hashes and every staged file
-before replacing `toontown3ds-one-scan.cia`. Allow space for the staging
-copy and the installer. Pass an output path as the first argument to
+before replacing `toontown3ds-one-scan.cia`. Staging fails unless all 36
+MiniGolf holes have their `golf/hole_<id>.ttm` and `.gph`, and every
+Country Club floor has its rooms and, for the three hedge maze rooms, the
+`.tmz` descriptor, section and hedge models and the maze collision.
+The client release version is in `VERSION`. `make` embeds it with the
+source commit (`TT3DS-BUILD <version> <commit>`, also logged at boot).
+The script refuses uncommitted tracked changes or an ELF built from another
+commit, writes the version to the TMD and the title's long description, and
+checks the TMD version and the build id in the finished CIA. Bump `VERSION`
+for every release. Allow space for the staging copy and the installer. Pass an output path as the first argument to
 choose another name. Set `STAGE` to an unused path to retain the staged
 tree for inspection. No server configuration or DSP firmware belongs
 in the game data.
@@ -120,7 +122,27 @@ It mirrors `sdmc-out/3ds/toontown3ds/data/` with rsync, prints the size and leav
 patch is needed. Old data files can stay in place. This build streams
 assets from its own RomFS, including the updated Toon HQ doors. It still
 reads your local server settings and uses the console's DSP firmware for
-sound. See steps 4 and 5 below.
+sound. See steps 4 and 5 below. Check the release notes in
+[docs/release-1.0.md](docs/release-1.0.md) for the changes and known issues
+of each version.
+
+Install it in one of two ways. Both need [FBI](https://github.com/Steveice10/FBI)
+on the console.
+
+- **QR code.** Open the release entry that publishes the installer, its
+  SHA-256 and its QR code. In FBI choose *Remote Install*, then
+  *Scan QR Code*, and point the camera at that QR code. FBI downloads and
+  installs the title. Use this only when the QR code points to an HTTPS
+  address: FBI cannot check the download against the published SHA-256.
+- **Download and check.** Download the installer CIA on a computer and
+  compare its SHA-256 (`sha256sum file.cia` on Linux, `shasum -a 256 file.cia`
+  on macOS, `certutil -hashfile file.cia SHA256` on Windows) with the value in
+  the release entry. Copy it to the SD card, then in FBI choose *SD*, select
+  the file and choose *Install CIA*.
+
+The installed title is **Toontown 3DS** by toontown-3ds contributors, program
+ID `000400000F7A3D00`. Its long description and a `boot: TT3DS-BUILD` line
+in `sdmc:/3ds/toontown3ds/log.txt` name the client version and source commit.
 
 **Development builds.** Copy the contents of `dist/sd/` to the root of the SD card. Merge the `3ds` folder,
 do not replace it. The result looks like this:
@@ -166,19 +188,49 @@ prerequisites (Python 3.12, `panda3d==1.10.15`). Run from the repo root:
 ```bash
 make assets                 # bake_phase1.sh: TTC boot set into romfs/baked/,
                             # toon parts into sdmc-out/3ds/toontown3ds/data/toon/
-.venv/bin/python -I tools/pipeline/bake_street.py --zone all   # zones/*.tz: playgrounds and streets
+.venv/bin/python -I tools/pipeline/bake_street.py --zone all   # zones/*.tz: the 26 playgrounds, streets and Goofy Speedway
+.venv/bin/python -I tools/pipeline/bake_coghq.py --zone all    # zones/*.tz: the 10 Cog HQ zones
+.venv/bin/python -I tools/pipeline/bake_street.py --zone 20000 # zones/20000.tz: the Toontorial street
 .venv/bin/python -I tools/pipeline/bake_hoods.py              # zones/*.ttm|ttc and audio/<zone>.tsnd (playground music)
 .venv/bin/python -I tools/pipeline/bake_minimap.py            # zones/*.tmap (run after bake_street)
 .venv/bin/python -I tools/pipeline/bake_suit_paths.py         # zones/*.tsp (cog walk graphs)
 .venv/bin/python -I tools/pipeline/bake_boat.py --resources ref/resources  # Donald's Dock boat
 .venv/bin/python -I tools/pipeline/bake_street.py --zone 1000 --separate-boat  # 1000.tz without the boat
-.venv/bin/python -I tools/pipeline/bake_interior.py --all     # interiors/ (536 buildings)
+.venv/bin/python -I tools/pipeline/bake_interior.py --all     # interiors/ (537 standard rooms)
+.venv/bin/python -I tools/pipeline/bake_interior.py --tutorial  # interiors/20501 and 20502 (Toontorial)
 .venv/bin/python -I tools/pipeline/bake_char.py              # chars/ (classic characters)
 .venv/bin/python -I tools/pipeline/char_paths_bin.py sdmc-out/3ds/toontown3ds/data/chars  # chars/*.tcp walk graphs
 ```
 
-Order matters. `bake_minimap.py` reads the zone files, and the 1000 street bake is
-redone after `bake_boat.py`. Output goes to `sdmc-out/3ds/toontown3ds/data/`, which
+Order matters. `bake_minimap.py` reads the zone files, so run it after every
+zone bake above, and the 1000 street bake is redone after `bake_boat.py`.
+Those steps give the 37 zone sets and 539 interiors.
+
+The single installer needs every other data group too. Facility rooms come
+before their floors, and the floors carry the Country Club maze collision:
+
+```bash
+.venv/bin/python -I tools/pipeline/bake_level.py                # level/: factory and every mint, DA office and club room (.tz .tlv, maze .tmz)
+.venv/bin/python -I tools/pipeline/bake_level_props.py          # level/ props and their sounds
+.venv/bin/python -I tools/pipeline/bake_facility_floors.py      # level/floors/*.tlf (run after bake_level.py)
+.venv/bin/python -I tools/pipeline/bake_golf.py                 # golf/hole_<id>.ttm for all 36 HoleInfo ids, kart, putter
+.venv/bin/python -I tools/pipeline/bake_golf_physics.py         # golf/hole_<id>.gph for all 36 ids
+```
+
+The remaining groups each have their own baker, documented in AGENTS.md
+section 8 and the design note named there: `bake_factory.py` (factory/),
+`bake_mintoffice.py` (mint/, stage/), `bake_boss.py` once plain and once each
+with `--cfo`, `--cj` and `--ceo` (boss/), `bake_cogbldg.py`, `bake_cog_exterior.py` and
+`bake_hq_elevators.py` (cogbldg/), `bake_cogdo.py` (cogdo/), `bake_estate.py`
+(estate/), `bake_fishing.py` and `bake_fishing_ripples.py` (fishing/),
+`bake_minigame.py`, `bake_diving_crab.py` and `bake_target_scene.py`
+(minigames/), `bake_racing.py`, `bake_racing_karts.py`, `bake_racing_props.py`
+and `bake_race_town.py` (racing/), `bake_clerk_karts.py` (clerks/),
+`bake_butterfly.py` (butterfly/), `bake_suit.py` (suit/), `bake_props.py` and
+`bake_suit_props.py` (props/), `bake_toon_hands.py` (toon/) and `bake_audio.py`
+(its SD sounds go to audio/). `bake_street.py` writes
+animprops/ itself. `tools/release/stage_game.py` names the first missing file
+when a group or required set is incomplete. Output goes to `sdmc-out/3ds/toontown3ds/data/`, which
 `tools/dev/make_sd_package.sh` packages. The bakers are deterministic. Each one prints a
 budget report and fails if a budget is exceeded. `bake_audio.py` (footstep and UI
 sounds) writes to `romfs/baked/audio` by default. Pass `--out` to write elsewhere.
