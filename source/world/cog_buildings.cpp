@@ -75,8 +75,10 @@ static bool kartPose(const net::CogElevator& e, uint32_t nowMs, float* x, float*
 
 void CogBuildings::syncAnchors(Place& place) {
     place.zone().setDrawHook(&CogBuildings::zoneDrawHook, this);
+    const Place::Point* roots[kMaxBlock];
+    place.buildingRoots(roots);
     for (uint32_t block = 0; block < kMaxBlock; ++block) {
-        if (const Place::Point* p = place.buildingPoint(block)) setAnchor(block, p->x, p->y, p->z, p->h);
+        if (const Place::Point* p = roots[block]) setAnchor(block, p->x, p->y, p->z, p->h);
     }
     for (int i = 0; i < kMaxSpots; ++i) {
         char spot[24];

@@ -15,6 +15,8 @@ run() {
     "${CXX:-c++}" -std=c++17 -fno-rtti -fno-exceptions -Isource "$@" -o "$out/$test"
     if [[ $test == config ]]; then
         "$out/$test" "$out/server.txt"
+    elif [[ $test == place_points ]]; then
+        "$out/$test" "$data"/zones/*.pts "$data"/interiors/*.pts
     elif [[ $test == ttc_links ]]; then
         "$out/$test" "$data"
     elif [[ $test == view_sweep ]]; then

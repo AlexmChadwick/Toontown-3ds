@@ -72,6 +72,8 @@ public:
     // A building's DNA root ("tb<block>:<node>" on streets, "sz<block>:<node>" in playgrounds),
     // or a plain "tb<block>" / "sz<block>" anchor; nullptr if neither exists.
     const Point* buildingPoint(u32 block) const;
+    template<std::size_t N>
+    void buildingRoots(const Point* (&roots)[N]) const { anchors_.buildingRoots(roots); }
     // A Toon HQ's outside door <door> (door_0 / door_1) of that block, or nullptr.
     const Point* buildingDoorPoint(u32 block, int door) const;
     int numPoints() const { return anchors_.count; }
@@ -85,7 +87,6 @@ public:
     void arrival(u32 fromZone, float* x, float* y, float* z, float* h) const;
 
 private:
-    bool resolve(u32 zoneId, const char* ext, char* out, size_t outSize) const;
     void loadPoints();
 
     u32 zoneId_ = 0;

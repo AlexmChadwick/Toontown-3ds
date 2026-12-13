@@ -94,7 +94,9 @@ u32 safeZoneOf(u32 zoneId) {
     }
 }
 
-bool Place::resolve(u32 zoneId, const char* ext, char* out, size_t outSize) const {
+namespace {
+
+bool resolve(u32 zoneId, const char* ext, char* out, size_t outSize) {
     if (zoneId == kTtcPlayground) {
         snprintf(out, outSize, "romfs:/baked/ttc_sz.%s", ext);
         return exists(out);
@@ -107,8 +109,6 @@ bool Place::resolve(u32 zoneId, const char* ext, char* out, size_t outSize) cons
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/%s/%lu.%s", dir, static_cast<unsigned long>(fileZone), ext);
     return exists(out);
 }
-
-namespace {
 
 bool tzPath(u32 zoneId, char* out, size_t outSize) {
     const PlaceKind kind = placeKind(zoneId);
@@ -123,6 +123,10 @@ bool tzPath(u32 zoneId, char* out, size_t outSize) {
 // collision, interests and all live world state on the main thread.
 struct Preview {
     char path[96] = {};
+    u32 zoneId = 0;
+    char pointsPath[96] = {};
+    PlacePoints anchors{};
+    bool pointsReady = false;
     Zone::Metadata metadata;
     tt::crash::WorkerStack stack;
     Thread worker = nullptr;
@@ -134,6 +138,15 @@ void previewWorker(void* arg) {
     auto& job = *static_cast<Preview*>(arg);
     tt::crash::installForJob(job.stack);
     job.metadata.prepare(job.path);
+    // Parse the immutable text file during the movie, after the critical
+    // zone headers. Never access the departing Place from the worker.
+    if (resolve(job.zoneId, "pts", job.pointsPath, sizeof(job.pointsPath))) {
+        if (FILE* f = fopen(job.pointsPath, "r")) {
+            job.anchors.read(f);
+            job.pointsReady = !ferror(f);
+            fclose(f);
+        }
+    }
 }
 
 bool previewDone() {
@@ -154,6 +167,7 @@ void Place::preview(u32 zoneId) {
     if (!zoneId || !tt::data::bundled || !tt::gpu::vblankLive()) return;
     auto* job = new(std::nothrow) Preview;
     if (!job) return;
+    job->zoneId = zoneId;
     if (tzPath(zoneId, job->path, sizeof(job->path)))
         job->worker = threadCreate(previewWorker, job, 32 * 1024, 0x32, 0, false);
     if (job->worker) pending = job;
@@ -167,10 +181,9 @@ void Place::shutdownPreview() {
 }
 
 bool Place::available(u32 zoneId) {
-    Place probe;
     char path[96];
     if (tzPath(zoneId, path, sizeof(path))) return true;
-    return probe.resolve(zoneId, "ttm", path, sizeof(path)) && probe.resolve(zoneId, "ttc", path, sizeof(path));
+    return resolve(zoneId, "ttm", path, sizeof(path)) && resolve(zoneId, "ttc", path, sizeof(path));
 }
 
 void Place::setCamera(const C3D_FVec& eye, const C3D_FVec& target, float fovYDeg) {
@@ -261,14 +274,24 @@ bool Place::load(u32 zoneId) {
             TT_LOG("place: prepared metadata for zone %lu", static_cast<unsigned long>(zoneId));
         }
         const bool ok = zone_.load(tz, prepared);
-        preview(0);
+        const bool staged = ok && prepared && pending->pointsReady && pending->zoneId == zoneId;
+        if (staged) {
+            anchors_ = pending->anchors;
+            memcpy(pointsPath_, pending->pointsPath, sizeof(pointsPath_));
+        }
+        preview(0); // Release the joined job only after copying its points.
         if (!ok) {
             TT_LOG("place: %s", zone_.error());
             unload();
             return false;
         }
         zoneId_ = zoneId;
-        loadPoints();
+        if (staged) {
+            if (repairLegacyHq(anchors_.points, anchors_.count)) TT_LOG("place: restored legacy HQ door origins");
+            TT_LOG("zone: %d prepared anchor points from %s", anchors_.count, pointsPath_);
+        } else {
+            loadPoints();
+        }
         TT_LOG("place: zone %lu streamed from %s (%d chunks) in %lu ms", static_cast<unsigned long>(zoneId), tz,
                zone_.numChunks(), static_cast<unsigned long>((svcGetSystemTick() - t0) / (SYSCLOCK_ARM11 / 1000)));
         return true;

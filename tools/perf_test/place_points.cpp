@@ -8,6 +8,32 @@
 
 using tt::world::PlacePoints;
 
+static void checkRoots(const PlacePoints& points) {
+    const PlacePoints::Point* roots[128];
+    points.buildingRoots(roots);
+    const char* prefixes[] = {"tb", "sz"};
+    for (int block = 0; block < 128; ++block) {
+        const PlacePoints::Point* expected = nullptr;
+        for (const char* prefix : prefixes) {
+            char key[16];
+            std::snprintf(key, sizeof(key), "%s%d", prefix, block);
+            expected = points.find(key);
+            if (expected) break;
+            std::strcat(key, ":");
+            const auto n = std::strlen(key);
+            for (int i = 0; i < points.count; ++i) {
+                const auto& point = points.points[i];
+                if (!std::strncmp(point.name, key, n) && !std::strstr(point.name + n, "door")) {
+                    expected = &point;
+                    break;
+                }
+            }
+            if (expected) break;
+        }
+        assert(expected == roots[block]);
+    }
+}
+
 template<class A, class B>
 static bool samePose(const A& a, const B& b) {
     return a.x == b.x && a.y == b.y && a.z == b.z && a.h == b.h;
@@ -37,6 +63,7 @@ static void checkFile(FILE* file, PlacePoints& got) {
         }
     }
     assert(count == got.count && spots == got.numSpots);
+    checkRoots(got);
     std::fclose(file);
 }
 
@@ -55,6 +82,13 @@ int main(int argc, char** argv) {
     assert(got.count == 4 && got.numSpots == 2);
     assert(got.find("npc_origin_1") && !got.find("npc_origin"));
     assert(got.find("fishing_spot_DNARoot")->x == -5 && got.spots[1].x == -8);
+
+    FILE* blocks = std::tmpfile();
+    assert(blocks);
+    const char* names[] = {"tb0", "tb01", "sz1:shop", "sz1", "tb1:shop/door_1", "tb1:shop", "tb1:shop2",
+                           "sz4", "tb4:shop", "tb4", "tb4", "sz127:end", "tb128", "tb9999999999999999", "tb+8"};
+    for (const auto name : names) std::fprintf(blocks, "%s 1 2 3 4\n", name);
+    checkFile(blocks, got);
 
     FILE* extra = std::tmpfile();
     assert(extra);

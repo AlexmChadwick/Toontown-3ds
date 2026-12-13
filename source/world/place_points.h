@@ -56,6 +56,31 @@ struct PlacePoints {
         }
         return nullptr;
     }
+
+    // Match Place::buildingPoint for a whole street in one pass. Keep
+    // the first point at the best rank, independent of file order.
+    template<std::size_t N>
+    void buildingRoots(const Point* (&roots)[N]) const {
+        unsigned char rank[N]{};
+        for (auto& root : roots) root = nullptr;
+        for (int i = 0; i < count; ++i) {
+            const char* p = points[i].name;
+            const bool street = p[0] == 't' && p[1] == 'b';
+            if (!street && !(p[0] == 's' && p[1] == 'z')) continue;
+            p += 2;
+            if (*p < '0' || *p > '9' || (*p == '0' && p[1] >= '0' && p[1] <= '9')) continue;
+            std::size_t id = 0;
+            do {
+                id = 10 * id + (*p++ - '0');
+            } while (id < N && *p >= '0' && *p <= '9');
+            if (id >= N || (*p && (*p != ':' || std::strstr(p + 1, "door")))) continue;
+            const unsigned char priority = (street ? 3 : 1) + (*p == 0);
+            if (priority > rank[id]) {
+                rank[id] = priority;
+                roots[id] = &points[i];
+            }
+        }
+    }
 };
 
 } // namespace tt::world
