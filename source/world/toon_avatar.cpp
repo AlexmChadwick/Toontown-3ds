@@ -93,9 +93,12 @@ void ToonClipSet::load(const ToonLook& l,const char* const* names,int n) {
     for(int i=0;i<count;i++) clips[i]=toonAnimByName(names[i]);
 }
 void ToonAvatar::draw(render::Renderer& renderer,const C3D_Mtx& world,const render::Tints* tintOverride) const {
-    const ToonLook* look=look_&&look_->ready()?look_:fallback_;
+    const ToonLook* look=look_;
     torsoValid_=false;
-    if (!look || !look->ready()) return;
+    if (!look || !look->ready()) {
+        look=fallback_;
+        if (!look || !look->ready()) return;
+    }
     const render::Tints* tints=tintOverride?tintOverride:&look->tints;
     const C3D_Tex* textures[render::kTexSlotCount];look->slotTextures(textures);
     // enterEyelidsOpen / Closed / Surprised: the eye texture, pupils and lashes per state.
@@ -109,8 +112,8 @@ void ToonAvatar::draw(render::Renderer& renderer,const C3D_Mtx& world,const rend
     }
     C3D_Mtx actorWorld=world;
     if (bodyRoll_!=0) Mtx_RotateY(&actorWorld,bodyRoll_*0.01745329252f,true);
-    Mtx_RotateX(&actorWorld,bodyPitch_*0.01745329252f,true);
-    Mtx_Translate(&actorWorld,0,0,bodyZ_,true);
+    if (bodyPitch_!=0) Mtx_RotateX(&actorWorld,bodyPitch_*0.01745329252f,true);
+    if (bodyZ_!=0) Mtx_Translate(&actorWorld,0,0,bodyZ_,true);
     C3D_Mtx partWorld=actorWorld;Mtx_Scale(&partWorld,look->scale,look->scale,look->scale);
     // Toon.putOnSuit: the head goes to headPosNode on the suit's joint_head at the head's world
     // scale, raised 0.2 (in head units); the Toon's own body is hidden.
@@ -134,8 +137,8 @@ void ToonAvatar::draw(render::Renderer& renderer,const C3D_Mtx& world,const rend
     for (int p=0;p<3;p++) {
         if (p==1) { torso_.world=partWorld; torso_.anim=anim; torso_.time=time; torso_.torsoKey=look->torso->key; torsoValid_=true; }
         if (p==2) {
-            Mtx_RotateZ(&partWorld,emote.headH*0.01745329252f,true);
-            Mtx_RotateX(&partWorld,emote.headP*0.01745329252f,true);
+            if (emote.headH!=0) Mtx_RotateZ(&partWorld,emote.headH*0.01745329252f,true);
+            if (emote.headP!=0) Mtx_RotateX(&partWorld,emote.headP*0.01745329252f,true);
             if (disguised) partWorld=disguiseHead;
             if (headOnly_) { partWorld=world; Mtx_Scale(&partWorld,look->scale,look->scale,look->scale); Mtx_RotateX(&partWorld,headPitch_*0.01745329252f,true); }
         }

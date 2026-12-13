@@ -23,8 +23,29 @@ struct ToonSourceTiming { const char* prefix; uint16_t frames[kAnimCount]; };
 inline constexpr ToonSourceTiming kToonSourceTiming[] = {
 #include "world/toon_timing.inc"
 };
+// Most clips have the same source length for every part and LOD. Resolve
+// those at compile time, including missing rows that use the longest take.
+struct ToonDurations {
+    float common[kAnimCount] = {};
+    constexpr ToonDurations() {
+        for (int i = 0; i < kAnimCount; ++i) {
+            uint16_t frames = 0;
+            for (const auto& row : kToonSourceTiming) {
+                if (!row.frames[i]) continue;
+                if (frames && frames != row.frames[i]) {
+                    frames = 0;
+                    break;
+                }
+                frames = row.frames[i];
+            }
+            common[i] = frames / 24.0f;
+        }
+    }
+};
+inline constexpr ToonDurations kToonDurations{};
 inline float toonDuration(ToonAnim clip,const char* key=nullptr) {
     if (clip<0 || clip>=kAnimCount) return 0;
+    if (kToonDurations.common[clip]) return kToonDurations.common[clip];
     if (key) for (const auto& row : kToonSourceTiming)
         if (!std::strncmp(key,row.prefix,std::strlen(row.prefix)) && row.frames[clip]) return row.frames[clip]/24.0f;
     uint16_t frames=0;

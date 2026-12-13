@@ -85,7 +85,27 @@ static void checkLoopSamples() {
     std::printf("PASS %d exact looping key and blend comparisons\n",checks);
 }
 
+static void checkDurations() {
+    // Reference the generated counts independently, including missing clips,
+    // the part-specific takes, and the maximum used for unknown parts.
+    for (int i = 0; i < kAnimCount; ++i) {
+        const auto clip = static_cast<ToonAnim>(i);
+        uint16_t longest = 0;
+        for (const auto& row : kToonSourceTiming)
+            if (row.frames[i] > longest) longest = row.frames[i];
+        assert(toonDuration(clip) == longest / 24.0f);
+        assert(toonDuration(clip, "other") == longest / 24.0f);
+        for (const auto& row : kToonSourceTiming) {
+            char key[32];
+            std::snprintf(key, sizeof(key), "%s500", row.prefix);
+            assert(toonDuration(clip, key) == (row.frames[i] ? row.frames[i] : longest) / 24.0f);
+        }
+    }
+    assert(toonDuration(kAnimCount) == 0);
+}
+
 int main() {
+    checkDurations();
     checkLoopSamples();
     checkLoopRates();
     static_assert(kAnimCount==67 && kAnimWave==4,"IDs");
