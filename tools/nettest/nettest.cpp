@@ -237,7 +237,7 @@ struct SocialCheck {
         if (full && !handedOff && g.leader == client.avatarId() && g.memberCount == 1) {
             TT_LOG("social: handheld became leader");
             handedOff = true;
-            client.groupsCommand(tt::groups::kCmdLeave, 0, 0, 0);
+            client.groupsCommand(tt::groups::kCmdLeave, 0, 0, joined);
         }
         return false;
     }
