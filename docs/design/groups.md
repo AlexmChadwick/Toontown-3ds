@@ -25,7 +25,7 @@ All of these are `clsend`. Each one is a `CLIENT_OBJECT_SET_FIELD` (120) to DoId
 
 `TTGroupInfo` on the wire is nine fields, then `uint32 members[]` as a Panda variable array: a `u16` byte length, then the ids. `setBoard` is a `u32` version plus that array. `groupChanged` is a version plus one struct. `groupGone` is a version plus a `u32` id. `result` is `u8` op, `u8` code, `u32` group id.
 
-The client keeps at most 32 groups. The UberDOG allows 200. The parser still consumes the whole array.
+The client keeps at most 32 groups. The UberDOG allows 200. The parser consumes the whole array and keeps the player's group even if it appears last, so Leave stays accessible.
 
 ## Page
 

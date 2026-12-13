@@ -434,8 +434,9 @@ inline bool readGroup(net::DatagramReader& r, GroupView& g) {
     return r.ok();
 }
 
-// Reads the whole array. Stores at most cap groups and still consumes every byte.
-inline int readGroupArray(net::DatagramReader& r, GroupView* out, int cap) {
+// Consume every row. A player's own group must stay reachable for Leave,
+// even if the server lists it after the last slot in the local cache.
+inline int readGroupArray(net::DatagramReader& r, GroupView* out, int cap, uint32_t selfId = 0) {
     const uint16_t bytes = r.u16();
     const uint32_t start = r.pos();
     const uint32_t end = start + bytes;
@@ -445,6 +446,7 @@ inline int readGroupArray(net::DatagramReader& r, GroupView* out, int cap) {
         GroupView g;
         if (!readGroup(r, g)) return -1;
         if (stored < cap) out[stored++] = g;
+        else if (cap > 0 && selfId && g.has(selfId)) out[cap - 1] = g;
         n++;
         if (n > 400) {
             r.fail();
@@ -521,6 +523,7 @@ struct GroupsState {
         const int at = indexOf(g.id);
         if (at >= 0) groups[at] = g;
         else if (count < kMaxGroups) groups[count++] = g;
+        else if (selfId && g.has(selfId)) groups[kMaxGroups - 1] = g;
         hasBoard = true;
     }
 

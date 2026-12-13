@@ -297,7 +297,7 @@ bool Client::groupsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fie
     if (fieldId == groups::kSetBoard) {
         const uint32_t ver = r.u32();
         groups::GroupView tmp[groups::kMaxGroups];
-        const int n = groups::readGroupArray(r, tmp, groups::kMaxGroups);
+        const int n = groups::readGroupArray(r, tmp, groups::kMaxGroups, avatarId_);
         if (n < 0 || !r.ok()) return true;
         for (int i = 0; i < n; i++) groupsName(tmp[i]);
         groups_.applyBoard(ver, tmp, n);

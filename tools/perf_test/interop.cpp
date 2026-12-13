@@ -275,6 +275,46 @@ static void replacement(Client& c, Wire& wire) {
     assert(!c.relocatedZone_); // tutorial owns the place from this point
 }
 
+static void busyBoard(Client& c, Wire& wire) {
+    namespace g = tt::groups;
+    enter(c, wire, 2000);
+    c.cfg_.groups = true;
+    c.groupsWatch(true);
+    auto receive = [&](uint32_t version, int rows, bool joined) {
+        uint8_t bytes[8192];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(g::kManagerDoId);
+        w.u16(rows == 1 ? g::kGroupChanged : g::kSetBoard);
+        w.u32(version);
+        if (rows != 1) w.u16(rows * 26); // one member per group
+        for (int i = 0; i < rows; ++i) {
+            g::GroupView group{};
+            group.id = rows == 1 ? 200 : i + 1;
+            group.leader = group.members[0] = joined && group.id == 200 ? c.avatarId() : 1000 + i;
+            group.memberCount = 1;
+            group.maxSize = 4;
+            g::writeGroup(w, group);
+        }
+        assert(w.ok());
+        DatagramReader r(bytes, w.size());
+        c.handleMessage(r);
+        assert(r.ok() && !r.remaining());
+        assert(c.groups_.count == g::kMaxGroups);
+    };
+    // The server sorts oldest first. A newly created group may arrive last.
+    receive(1, 199, false);
+    assert(!c.groups_.own());
+    receive(2, 1, true);
+    assert(c.groups_.own() && c.groups_.own()->id == 200);
+    receive(3, 200, true);
+    assert(c.groups_.own() && c.groups_.own()->id == 200);
+    int order[g::kMaxGroups];
+    assert(c.groups_.rows(order) == g::kMaxGroups && c.groups_.groups[order[0]].id == 200);
+    receive(4, 200, false);
+    assert(!c.groups_.own());
+}
+
 int main() {
     static Client c;
     Wire wire;
@@ -282,5 +322,6 @@ int main() {
     badges(c, wire);
     board(c, wire);
     replacement(c, wire);
+    busyBoard(c, wire);
     puts("Gameplay interop checks passed");
 }
