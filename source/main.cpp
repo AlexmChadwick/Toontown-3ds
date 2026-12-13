@@ -3183,10 +3183,11 @@ int main() {
                 }
                 if (netOnBoat) net.setOwnWorldPos(player.x(), player.y(), player.z()); // chat targets use world
                 wasMovingNet = movingNow;
-                // Anim *states*, as LocalAvatar sends them: "run" covers all ground locomotion
-                // (others derive walk/run/neutral from our smoothed speed), "jumpAirborne" in the air.
+                // Stock clients derive the ground gait from smoothed velocity.
+                // Reannounce Happy as soon as Laff recovers, even at rest.
                 const char* netState = trolley.seated()?trolley.toonNetworkState(nowMs):fishing.active()?"off":minigame.inScene()?minigame.toonNetworkState():
-                    transition.active() ? transition.toonNetworkState() : water.swimming() ? "swim" : player.airborne() ? "jumpAirborne" : "run";
+                    transition.active() ? transition.toonNetworkState() : water.swimming() ? "swim" : player.airborne() ? "jumpAirborne" :
+                    net.ownStats().hp > 0 ? "Happy" : "Sad";
                 // The teleport cover can begin before we leave the old interest.
                 // No animation is due until arrival. Keep the last successful state.
                 if (netState && netState != sentState && net.sendAnimState(netState, 1.0f)) {

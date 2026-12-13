@@ -56,6 +56,24 @@ int main() {
     };
     update(toon::k_setHp, -1);
     assert(client.ownStats().hp == -1);
+    client.now_ = 30000;
+    update(toon::k_toonUp, 1);
+    assert(client.ownStats().hp == 0 && !client.ownStats().hpTextMs);
+    update(toon::k_setHp, 0); // same total from the AI, never apply the gain twice
+    client.now_ += 30000;
+    update(toon::k_toonUp, 1);
+    assert(client.ownStats().hp == 1 && client.ownStats().hpTextValue == 1);
+    assert(client.ownStats().hpTextMs == client.now_);
+    update(toon::k_setHp, 1);
+    assert(client.ownStats().hp == 1);
+    update(toon::k_setHp, -1);
+    update(toon::k_toonUp, 3); // recovery past zero uses the full gain
+    assert(client.ownStats().hp == 3 && client.ownStats().hpTextValue == 3);
+    update(toon::k_setHp, 41);
+    update(toon::k_toonUp, 3);
+    assert(client.ownStats().hp == 42 && client.ownStats().hpTextValue == 1);
+    update(toon::k_takeDamage, 4);
+    assert(client.ownStats().hp == 38 && client.ownStats().hpTextValue == -4);
     update(toon::k_setHp, 8);
     update(toon::k_setMaxHp, 40);
     assert(client.ownStats().hp == 8 && client.ownStats().maxHp == 40);

@@ -1929,6 +1929,8 @@ public:
 
 private:
     void setState(State s);
+    void syncSafeZone();
+    void setSafeZone(bool entering);
     void fail(const char* why, bool retry);
     void beginConnect();
     void onSessionStart();
@@ -2221,6 +2223,9 @@ private:
     void pushEventArg(EventType type, uint32_t doId, int32_t arg);
     uint8_t ownDna_[kDnaSize] = {};
     uint32_t timeManagerId_ = 0;
+    uint32_t safeZoneManagerId_ = 0; // management interest, survives place changes
+    bool safeZoneEntered_ = false;
+    bool safeZoneRetry_ = false;
     uint32_t tutorialManagerId_ = 0;
     // Survive reconnects (not reset by resetWorld): which toon to re-play, and the
     // once-per-new-toon tutorial skip.

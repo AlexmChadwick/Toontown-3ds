@@ -66,6 +66,7 @@ WANTED = {
                        'setColorScale', 'setEyeColor', 'setGender', 'setLastSeenTimestamp',
                        'setMood', 'setMovie', 'freeAvatar'],
     'TimeManager': ['requestServerTime', 'serverTime'],
+    'SafeZoneManager': ['enterSafeZone', 'exitSafeZone'],
     'TutorialManager': ['requestTutorial', 'rejectTutorial', 'requestSkipTutorial',
                         'skipTutorialResponse', 'enterTutorial', 'allDone', 'toonArrived'],
     'DistributedTutorialSuit': ['requestBattle'],

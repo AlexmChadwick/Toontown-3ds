@@ -380,6 +380,16 @@ constexpr const char* sig_requestServerTime = "u8";
 constexpr const char* sig_serverTime = "u8,i32,u32";
 } // namespace TimeManager
 
+namespace SafeZoneManager {
+constexpr uint16_t kClassId = 178;
+constexpr uint16_t k_enterSafeZone = 1146;
+constexpr uint16_t k_exitSafeZone = 1147;
+constexpr uint16_t kw_enterSafeZone = 0x110;
+constexpr uint16_t kw_exitSafeZone = 0x110;
+constexpr const char* sig_enterSafeZone = "";
+constexpr const char* sig_exitSafeZone = "";
+} // namespace SafeZoneManager
+
 namespace TutorialManager {
 constexpr uint16_t kClassId = 179;
 constexpr uint16_t k_requestTutorial = 1148;
@@ -4230,10 +4240,6 @@ constexpr uint16_t kClassId = 382;
 namespace DistributedTrophyMgr {
 constexpr uint16_t kClassId = 198;
 } // namespace DistributedTrophyMgr
-
-namespace SafeZoneManager {
-constexpr uint16_t kClassId = 178;
-} // namespace SafeZoneManager
 
 namespace ToontownMagicWordManager {
 constexpr uint16_t kClassId = 168;

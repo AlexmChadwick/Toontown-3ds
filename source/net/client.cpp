@@ -39,6 +39,15 @@ constexpr bool isStreetCell(uint32_t zone) {
     return zone < 10000 && zone % 1000 >= 100 && zone % 1000 < 500;
 }
 
+// ZoneUtil.getLoaderName: interiors use their outdoor loader (e.g. 2521
+// is on the playground, 2605 on a street). Cog HQs have a separate loader.
+// Welcome Valley copies of TTC and Speedway retain the same local suffix.
+constexpr bool safeZoneLoader(uint32_t zone) {
+    const bool hood = (zone >= 1000 && zone < 10000 && zone / 1000 != 7) ||
+                      zone == 17000 || (zone >= 22000 && zone < Client::kDynamicZonesBegin);
+    return hood && zone % 500 < 100;
+}
+
 constexpr uint32_t placeBranch(uint32_t zone) {
     return isStreetCell(zone) ? zone - zone % 100 : zone;
 }
@@ -68,6 +77,8 @@ TT_SIG(TutorialManager, requestSkipTutorial, "");
 TT_SIG(TutorialManager, skipTutorialResponse, "u8");
 TT_SIG(DistributedDistrict, setName, "string");
 TT_SIG(DistributedDistrict, setAvailable, "u8");
+TT_SIG(SafeZoneManager, enterSafeZone, "");
+TT_SIG(SafeZoneManager, exitSafeZone, "");
 TT_SIG(TimeManager, requestServerTime, "u8");
 TT_SIG(TimeManager, serverTime, "u8,i32,u32");
 TT_SIG(DistributedNode, setParent, "u32");
@@ -465,7 +476,34 @@ void Client::setState(State s) {
     TT_LOG("net: %s -> %s", stateName(state_), stateName(s));
     state_ = s;
     stateSince_ = now_;
+    if (s == State::InZone) syncSafeZone();
     groupsEnsure();
+}
+
+// SafeZoneManagerAI owns the 30-second Toon-Up task. Repeating enter
+// resets its timer, so preserve a successful subscription across shops.
+void Client::setSafeZone(bool entering) {
+    safeZoneRetry_ = false;
+    if (!avatarId_ || !safeZoneManagerId_ || entering == safeZoneEntered_) return;
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    if (entering) {
+        TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, enterSafeZone);
+    } else {
+        TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, exitSafeZone);
+    }
+    if (finish(w)) {
+        safeZoneEntered_ = entering;
+        TT_LOG("net: safe zone %s", entering ? "enter" : "exit");
+    } else {
+        safeZoneRetry_ = true;
+    }
+}
+
+void Client::syncSafeZone() {
+    if (state_ != State::InZone) return;
+    // ToonHood also enables healing in trolley games and gag purchases.
+    const bool game = cfg_.zoneId >= kDynamicZonesBegin && (minigame_.active || purchase_.active);
+    setSafeZone(safeZoneLoader(cfg_.zoneId) || game);
 }
 
 void Client::beginConnect() {
@@ -601,6 +639,8 @@ void Client::resetWorld() {
     ownTutorialAck_ = -1;
     shardId_ = 0;
     timeManagerId_ = 0;
+    safeZoneManagerId_ = 0;
+    safeZoneEntered_ = safeZoneRetry_ = false;
     tutorialManagerId_ = 0;
     // ---- tutorial ----
     resetTutorialSession();
@@ -663,6 +703,7 @@ void Client::update(uint32_t nowMs) {
 
     friendsUpdate(); // friends hook (client_friends.cpp)
     maybeFinishEnterZone();
+    if (safeZoneRetry_) syncSafeZone();
     platformUpdate(); // platform badges (client_platform.cpp)
     if (state_ == State::InZone && cfg_.zoneId < kDynamicZonesBegin) lastStaticZone_ = cfg_.zoneId;
     // ChooseAvatar waits for the player; the heartbeat keeps the session alive.
@@ -931,6 +972,16 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
         return;
     }
 
+    if (classId == dc::SafeZoneManager::kClassId) {
+        // The management interest normally arrives before the place is ready.
+        // A late or replacement manager must also see the current location.
+        if (doId && shardId_ && parent == shardId_ && zone == kManagementZone && doId != safeZoneManagerId_) {
+            safeZoneManagerId_ = doId;
+            safeZoneEntered_ = false;
+            syncSafeZone();
+        }
+        return;
+    }
     if (classId == dc::TimeManager::kClassId) {
         timeManagerId_ = doId;
         if (avatarId_) sendRequestServerTime();
@@ -1365,6 +1416,10 @@ void Client::handleLeaving(uint32_t doId) {
         return;
     }
     if (doId == timeManagerId_) timeManagerId_ = 0;
+    if (doId == safeZoneManagerId_) {
+        safeZoneManagerId_ = 0;
+        safeZoneEntered_ = safeZoneRetry_ = false;
+    }
     if (doId == tutorialManagerId_) tutorialManagerId_ = 0;
     for (NpcToon& n : npcs_) {
         if (n.active && n.doId == doId) {
@@ -1738,13 +1793,20 @@ bool Client::applyOwnField(DatagramReader& r, uint16_t fieldId) {
         static_assert(dc::sigEq(dc::DistributedToon::sig_takeDamage, "u16"), "takeDamage layout changed");
         const int v = r.u16();
         if (!r.ok()) return false;
-        const int old = ownStats_.hp > 0 ? ownStats_.hp : 0;
-        int hp;
-        if (fieldId == dc::DistributedToon::k_toonUp) hp = old + v < ownStats_.maxHp ? old + v : ownStats_.maxHp;
-        else hp = old - v > 0 ? old - v : 0;
-        if (ownStats_.hp > 0 || fieldId == dc::DistributedToon::k_toonUp) ownStats_.hp = int16_t(hp);
-        if (hp != old) {
-            ownStats_.hpTextValue = int16_t(hp - old);
+        const int before = ownStats_.hp;
+        const int old = std::max(before, 0);
+        if (fieldId == dc::DistributedToon::k_toonUp) {
+            // DistributedToon.toonUp keeps the signed deficit until it is
+            // cleared. The first +1 from -1 reaches zero with no popup.
+            const int hp = before + v <= 0 ? before + v : std::min(old + v, int(ownStats_.maxHp));
+            ownStats_.hp = int16_t(hp);
+            if (before <= 0 && hp != before) TT_LOG("net: toonUp laff %d -> %d", before, hp);
+        } else if (before > 0) {
+            ownStats_.hp = int16_t(std::max(before - v, 0));
+        }
+        const int delta = std::max(int(ownStats_.hp), 0) - old;
+        if (delta) {
+            ownStats_.hpTextValue = int16_t(delta);
             ownStats_.hpTextMs = now_ ? now_ : 1;
         }
         pushEvent(EventType::Stats, avatarId_);
@@ -3150,6 +3212,7 @@ bool Client::changeStreetCell(uint32_t cellZone, const uint16_t* visZones, int n
     }
     numVisZones_ = count;
     if (cellZone != cfg_.zoneId) {
+        if (!safeZoneLoader(cellZone)) setSafeZone(false);
         cfg_.zoneId = cellZone;
         sendSetLocation(avatarId_, shardId_, cellZone);
     } else if (!changed) {
@@ -3169,6 +3232,7 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     for (int i = 0; i < numVisZones_; ++i) visZones_[i] = visZones[i];
     numDoors_ = 0;
     TT_LOG("net: changing zone %u -> %u (%d vis zones)", unsigned(cfg_.zoneId), unsigned(targetZone_), numVisZones_);
+    if (!safeZoneLoader(targetZone_)) setSafeZone(false);
     sendSetLocation(avatarId_, shardId_, kQuietZone);
     quietCtx_ = nextContext_;
     quietDone_ = false;
@@ -4472,6 +4536,7 @@ bool Client::handleMinigameEnter(uint32_t doId, uint16_t classId, DatagramReader
     }
     tmp.active = true;
     minigame_ = tmp;
+    syncSafeZone();
     TT_LOG("net: minigame %u class %u players %d trolley zone %u", unsigned(doId), unsigned(classId),
            tmp.numParticipants, unsigned(tmp.trolleyZone));
     pushEvent(EventType::MinigameUp, doId);
@@ -4526,6 +4591,7 @@ bool Client::handlePurchaseEnter(uint32_t doId, uint16_t classId, DatagramReader
     }
     tmp.active = true;
     purchase_ = tmp;
+    syncSafeZone();
     TT_LOG("net: purchase manager %u (class %u) points %u/%u/%u/%u", unsigned(doId), unsigned(classId),
            unsigned(tmp.minigamePoints[0]), unsigned(tmp.minigamePoints[1]), unsigned(tmp.minigamePoints[2]),
            unsigned(tmp.minigamePoints[3]));
@@ -4557,11 +4623,13 @@ bool Client::handleTrolleyLeaving(uint32_t doId) {
     }
     if (minigame_.active && minigame_.doId == doId) {
         minigame_.active = false;
+        syncSafeZone();
         pushEvent(EventType::MinigameGone, doId);
         return true;
     }
     if (purchase_.active && purchase_.doId == doId) {
         purchase_.active = false;
+        syncSafeZone();
         pushEvent(EventType::PurchaseGone, doId);
         return true;
     }
