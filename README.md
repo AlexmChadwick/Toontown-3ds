@@ -35,10 +35,12 @@ baseline; New 3DS gets optional extras only.
 
    Put them in `$DEVKITPRO/tools/bin` and make them executable. Plain `make` does
    not need them. `make cia` stops with a message naming the missing tool.
-3. **For the asset pipeline (Phase 1+):** Python 3.12 + stock `panda3d==1.10.15`.
+3. **For the asset pipeline (Phase 1+):** Python 3.12 with stock `panda3d==1.10.15`,
+   NumPy and Pillow, plus `ffmpeg` on `PATH` (the music and sound bakers decode
+   `.ogg` with it).
    ```bash
    uv venv -p 3.12 .venv
-   uv pip install --python .venv panda3d==1.10.15
+   uv pip install --python .venv panda3d==1.10.15 numpy pillow
    ```
 4. **Upstream reference repos** live in `ref/` as pinned, shallow git submodules.
    You need them only to re-bake assets or regenerate `dc_generated.h`. The
@@ -183,32 +185,27 @@ sdmc:/3ds/toontown3ds/server.txt        server settings (see below)
 
 ## Bake the SD data set
 
-The baker scripts need the upstream submodules and the Python venv from the
-prerequisites (Python 3.12, `panda3d==1.10.15`). Run from the repo root:
+The baker scripts need the upstream submodules, the Python venv and ffmpeg
+from the prerequisites. Run from the repo root:
 
 ```bash
 make assets                 # bake_phase1.sh: TTC boot set into romfs/baked/,
                             # toon parts into sdmc-out/3ds/toontown3ds/data/toon/
 .venv/bin/python -I tools/pipeline/bake_street.py --zone all   # zones/*.tz: the 26 playgrounds, streets and Goofy Speedway
-.venv/bin/python -I tools/pipeline/bake_coghq.py --zone all    # zones/*.tz: the 10 Cog HQ zones
+.venv/bin/python -I tools/pipeline/bake_coghq.py --zone all --audio  # zones/*.tz: the 10 Cog HQ zones, audio/: HQ music
 .venv/bin/python -I tools/pipeline/bake_street.py --zone 20000 # zones/20000.tz: the Toontorial street
 .venv/bin/python -I tools/pipeline/bake_hoods.py              # zones/*.ttm|ttc and audio/<zone>.tsnd (playground music)
-.venv/bin/python -I tools/pipeline/bake_minimap.py            # zones/*.tmap (run after bake_street)
 .venv/bin/python -I tools/pipeline/bake_suit_paths.py         # zones/*.tsp (cog walk graphs)
 .venv/bin/python -I tools/pipeline/bake_boat.py --resources ref/resources  # Donald's Dock boat
 .venv/bin/python -I tools/pipeline/bake_street.py --zone 1000 --separate-boat  # 1000.tz without the boat
+.venv/bin/python -I tools/pipeline/bake_minimap.py            # zones/*.tmap (after the last zone bake)
 .venv/bin/python -I tools/pipeline/bake_interior.py --all     # interiors/ (537 standard rooms)
 .venv/bin/python -I tools/pipeline/bake_interior.py --tutorial  # interiors/20501 and 20502 (Toontorial)
 .venv/bin/python -I tools/pipeline/bake_char.py              # chars/ (classic characters)
 .venv/bin/python -I tools/pipeline/char_paths_bin.py sdmc-out/3ds/toontown3ds/data/chars  # chars/*.tcp walk graphs
 ```
 
-Order matters. `bake_minimap.py` reads the zone files, so run it after every
-zone bake above, and the 1000 street bake is redone after `bake_boat.py`.
-Those steps give the 37 zone sets and 539 interiors.
-
-The single installer needs every other data group too. Facility rooms come
-before their floors, and the floors carry the Country Club maze collision:
+Facility rooms come before their floors, and the floors carry the Country Club maze collision:
 
 ```bash
 .venv/bin/python -I tools/pipeline/bake_level.py                # level/: factory and every mint, DA office and club room (.tz .tlv, maze .tmz)
