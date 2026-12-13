@@ -18,9 +18,6 @@ constexpr LaffPart kTeeth[6] = {kLaffTooth6, kLaffTooth5, kLaffTooth4, kLaffToot
 // LaffMeter.deathColor: the head at 0 laff.
 constexpr float kDeathColor[3] = {0.58039216f, 0.80392157f, 0.34117647f};
 
-constexpr float kPulseChange = 0.333f; // ToontownIntervals.PULSE_GUI_CHANGE
-constexpr float kPulseSeconds = 0.2f;  // PULSE_GUI_DURATION, each half
-
 render::Model gAtlas;
 
 } // namespace
@@ -82,21 +79,7 @@ bool drawLaffMeter(const LaffFace& v, float x0, float y0, float size, const C2D_
 }
 
 float LaffPulse::update(int hp) {
-    if (lastHp_ >= 0 && hp != lastHp_) {
-        change_ = hp > lastHp_ ? 1.0f + kPulseChange : 1.0f - kPulseChange;
-        startMs_ = osGetTime();
-    }
-    lastHp_ = hp;
-    if (!startMs_) return 1.0f;
-    // Scale to change_ (easeOut), then back to 1 (easeIn), 0.2 s each.
-    const float t = (osGetTime() - startMs_) / 1000.0f;
-    if (t >= 2 * kPulseSeconds) return 1.0f;
-    if (t < kPulseSeconds) {
-        const float u = t / kPulseSeconds;
-        return 1.0f + (change_ - 1.0f) * (1.0f - (1.0f - u) * (1.0f - u));
-    }
-    const float u = (t - kPulseSeconds) / kPulseSeconds;
-    return change_ + (1.0f - change_) * (u * u);
+    return update(hp, [] { return osGetTime(); });
 }
 
 bool LaffDisplay::init() {
@@ -112,8 +95,9 @@ void LaffDisplay::shutdown() {
 
 void LaffDisplay::draw(const LaffFace& face, float cx, float cy, float size, float z) {
     if (!buf_) return;
-    const int hp = face.hp > 0 ? face.hp : 0; // LaffMeter never shows a negative laff
-    if (hp != hpShown_ || face.maxHp != maxShown_) {
+    // The sad frown has no eye labels. Keep the last visible pair cached.
+    const int hp = face.hp;
+    if (hp > 0 && (hp != hpShown_ || face.maxHp != maxShown_)) {
         char n[12];
         C2D_TextBufClear(buf_);
         snprintf(n, sizeof n, "%d", hp);
