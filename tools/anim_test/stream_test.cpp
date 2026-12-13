@@ -2,6 +2,7 @@
 #include "world/toon_cache.h"
 #include "render/toon_eye_slots.h"
 #include "world/toon_anim.h"
+#include "world/toon_playback.h"
 #include "core/memory.h"
 #include <cassert>
 #include <cmath>
@@ -119,7 +120,52 @@ static void checkLegacyEyeSlots() {
     assert(b[1].texSlot == 7);
 }
 
+static void checkMotion() {
+    using namespace tt::world;
+    ToonCache cache;
+    assert(cache.init(true) && cache.initFallback());
+    const auto& look = cache.fallback();
+    const size_t initial = allocations;
+    int local = 0, leader = 1, follower = 2;
+    cache.reserveLocalStream(&local);
+    unsigned checks = 0;
+    for (int hz : {30,60}) {
+        for (ToonAnim clip : {kAnimRun,kAnimWalk,kAnimNeutral}) {
+            for (int frame = 0; frame < hz * 10; ++frame) {
+                hostFrame(cache);
+                // Draw a peer one tick behind first. Its pose must not pin
+                // the leading peer to last frame's window or cause disk I/O.
+                for (int* actor : {&local,&follower,&leader}) {
+                    const float t = (frame - (actor == &follower)) / float(hz) *
+                                    (actor == &local && clip == kAnimWalk ? -1.f : 1.f);
+                    ToonCache::Pose pose, right;
+                    assert(cache.sample(actor,look,clip,t,true,&pose));
+                    assert(cache.sample(actor,look,clip,t,true,&right));
+                    int p = 0;
+                    for (const auto* part : {look.legs,look.torso,look.head}) {
+                        const float period = toonDuration(clip,part->key);
+                        const auto expected = clipSample(t,12,(unsigned(period * 24 + .5f) + 1) / 2,true,period);
+                        assert(pose.parts[p] && pose.parts[p] == right.parts[p]);
+                        assert(pose.blend[p] == expected.blend && pose.blend[p] == right.blend[p]);
+                        for (unsigned key = 0; key < 2; ++key) {
+                            const auto actual = static_cast<const int16_t*>(pose.parts[p]->frame(key))[0];
+                            assert(unsigned(actual) == (key ? expected.b : expected.a));
+                        }
+                        ++p;
+                    }
+                    ++checks;
+                }
+            }
+        }
+    }
+    assert(allocations == initial);
+    cache.shutdown();
+    assert(!live);
+    std::printf("PASS %u cached local and offset peer poses at 30/60 Hz in both eyes\n", checks);
+}
+
 int main() {
+    checkMotion();
     checkLegacyEyeSlots();
     checkResidentClip();
     using namespace tt::world;

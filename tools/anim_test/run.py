@@ -7,6 +7,10 @@ ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'sdmc-out/anim-test'
 OUT.mkdir(parents=True,exist_ok=True)
 COMMON=['c++','-std=c++17','-fno-rtti','-fno-exceptions','-O1','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(ROOT/'source')]
+subprocess.run(COMMON+['-I',str(ROOT/'tools/anim_test/stubs'),str(ROOT/'tools/anim_test/anim_source_test.cpp'),
+    str(ROOT/'source/render/anim.cpp'),'-o',str(OUT/'anim_source')],check=True)
+sources=sorted((Path(os.environ['TT_DATA'])/'toon').glob('*.tta')) if os.environ.get('TT_DATA') else []
+subprocess.run([str(OUT/'anim_source'),*map(str,sources)],check=True)
 subprocess.run(COMMON+[str(ROOT/'tools/anim_test/playback_test.cpp'),str(ROOT/'source/ui/speedchat_data.cpp'),'-o',str(OUT/'playback')],check=True)
 subprocess.run([str(OUT/'playback')],check=True)
 subprocess.run(COMMON+['-I',str(ROOT/'tools/anim_test/stubs'),'-I',str(ROOT/'tools/perf_test/stubs'),

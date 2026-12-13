@@ -5,6 +5,7 @@
 
 #include <cstdlib>
 #include <initializer_list>
+#include <new>
 #include <cstring>
 #include <sys/stat.h>
 
@@ -72,7 +73,51 @@ bool ToonCache::findFile(const char* file, char* out, size_t outSize) const {
     return false;
 }
 
-bool ToonCache::init() {
+// Only the loader fills this append-only arena. The draw thread never
+// searches it or touches storage. A released look can reuse the same bytes
+// on re-entry without retaining any GPU allocation or open file.
+struct ToonCache::MotionStore {
+    struct Entry {
+        char key[24];
+        u32 vertices;
+        int clip;
+        render::AnimSource source;
+    };
+    Entry entries[80];
+    size_t count = 0, used = 0;
+    u8 data[1600 * 1024];
+};
+
+const render::AnimSource* ToonCache::cacheSource(const char* key, u32 vertices, int clip) {
+    if (!motion_) return nullptr;
+    auto& store = *motion_;
+    for (size_t i = 0; i < store.count; ++i) {
+        const auto& e = store.entries[i];
+        if (e.clip == clip && e.vertices == vertices && !strcmp(e.key, key)) return &e.source;
+    }
+    if (store.count >= sizeof(store.entries) / sizeof(store.entries[0])) return nullptr;
+    char file[72], path[128];
+    snprintf(file, sizeof(file), "%.23s_%.31s.tta", key, kToonAnimNames[clip]);
+    if (!findFile(file, path, sizeof(path))) return nullptr;
+    FILE* f = fopen(path, "rb");
+    if (!f) return nullptr;
+    setvbuf(f, nullptr, _IONBF, 0);
+    const long n = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    u8* dest = store.data + store.used;
+    const bool ok = n > 0 && size_t(n) <= sizeof(store.data) - store.used &&
+                    !fseek(f, 0, SEEK_SET) && fread(dest, 1, size_t(n), f) == size_t(n);
+    fclose(f);
+    auto& e = store.entries[store.count];
+    if (!ok || !e.source.bind(dest, size_t(n), vertices)) return nullptr;
+    snprintf(e.key, sizeof(e.key), "%s", key);
+    e.clip = clip;
+    e.vertices = vertices;
+    store.used += size_t(n);
+    ++store.count;
+    return &e.source;
+}
+
+bool ToonCache::init(bool cacheMotion) {
     LightLock_Init(&lock_);
     LightEvent_Init(&wake_, RESET_ONESHOT);
     quit_ = false;
@@ -85,6 +130,7 @@ bool ToonCache::init() {
         streamBytes_ += kStreamVertices*32;
     }
 
+    if (cacheMotion) motion_ = new(std::nothrow) MotionStore;
     char path[128];
     if (findFile("clothes.ttx", path, sizeof(path))) {
         clothesFile_ = fopen(path, "rb");
@@ -187,11 +233,14 @@ void ToonCache::shutdown() {
     for (ToonPart& p : parts_) {
         p.model.unload();
         p.neutral.unload();
+        for (auto& source : p.motion) source = nullptr;
         p.key[0] = '\0';
         p.refs = 0;
         p.bytes = 0;
         p.state = SlotState::Free;
     }
+    delete motion_;
+    motion_ = nullptr;
     for (ToonClothing& c : clothes_) {
         if (c.state == SlotState::Ready) {
             mem::LinearGuard g;
@@ -487,11 +536,25 @@ void ToonCache::loadPart(ToonPart& p) {
     bool ok = findFile(file,path,sizeof(path));
     const u32 cost=ok?partCost(path,p.animated):0;
     ok = cost && admit(cost) && p.model.load(path);
+    for (auto& source : p.motion) source = nullptr;
     if (ok && p.animated) {
-        snprintf(file,sizeof(file),"%s_neutral.tta",key);
-        FILE* f=findFile(file,path,sizeof(path))?fopen(path,"rb"):nullptr;
-        ok=p.neutral.reserveWindow(p.model.numVertices()) && p.neutral.readWindow(f,0,false,p.model.numVertices());
-        if (f) fclose(f);
+        const u32 vertices = p.model.numVertices();
+        ok = p.neutral.reserveWindow(vertices);
+        if (ok) {
+            p.motion[kAnimNeutral] = cacheSource(key, vertices, kAnimNeutral);
+            if (p.motion[kAnimNeutral]) {
+                ok = p.neutral.readMemory(*p.motion[kAnimNeutral], 0, false);
+            } else {
+                snprintf(file,sizeof(file),"%s_neutral.tta",key);
+                FILE* f=findFile(file,path,sizeof(path))?fopen(path,"rb"):nullptr;
+                ok=p.neutral.readWindow(f,0,false,vertices);
+                if (f) fclose(f);
+            }
+        }
+        if (ok) {
+            p.motion[kAnimWalk] = cacheSource(key, vertices, kAnimWalk);
+            p.motion[kAnimRun] = cacheSource(key, vertices, kAnimRun);
+        }
     }
     if (!ok) { p.model.unload(); p.neutral.unload(); }
     const u32 bytes=ok?cost:0;
@@ -531,7 +594,10 @@ void ToonCache::pump() {
             for (int p=0;p<3;p++) { s.active[p].swap(s.staging[p]); s.activeFallback[p]=s.stagedFallback[p]; }
             s.valid=true;
             s.holdingStride=false;
-            s.shownTime=s.time; s.shownLoop=s.loop;
+            for (int p=0;p<3;++p) {
+                s.shownBlend[p]=0;
+                s.active[p].windowMatches(s.time,s.loop,&s.shownBlend[p]);
+            }
             s.state=StreamState::Idle;
         } else s.state=s.owner?StreamState::Queued:StreamState::Idle;
     }
@@ -558,6 +624,9 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
     for (auto& shared:streams_) if (shared.valid && shared.clip==clip) {
         if (owner==localOwner_ && shared.owner!=owner) continue;
         if (shared.owner==localOwner_ && owner!=localOwner_) continue;
+        // Let a moving owner refresh its own pair before a trailing peer
+        // can pin last frame's pair. Already drawn poses can still be shared.
+        if (motion_ && clip<=kAnimRun && shared.owner!=owner && shared.usedFrame!=frame_) continue;
         // Keep this caller's interpolation while checking the three parts. Only
         // publish it after a full match, so a miss cannot leave a partial pose.
         float blend[3] = {};
@@ -575,6 +644,7 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
             pose->parts[p]=shared.activeFallback[p] ? &requested[p]->neutral :
                            shared.active[p].loaded()?&shared.active[p]:nullptr;
             pose->blend[p]=blend[p];
+            if (shared.owner==owner) shared.shownBlend[p]=blend[p];
         }
         return true;
     }
@@ -598,21 +668,49 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
         ++s.generation; s.valid=false; s.owner=owner; s.clip=clip; s.time=time; s.loop=loop;
         for (int p=0;p<3;p++) { snprintf(s.key[p],sizeof(s.key[p]),"%s",parts[p]->key); s.vertices[p]=parts[p]->model.numVertices(); s.animated[p]=parts[p]->animated; }
     }
+    // A command for a peer or the first stereo eye may already point at
+    // this window. Never rotate it twice within a submission.
+    const bool writable = s.usedFrame != frame_ && s.state == StreamState::Idle;
     s.usedFrame=frame_;
     bool matches=s.valid;
     for (int p=0;p<3;p++) if (s.animated[p]) {
         if (!s.activeFallback[p]) matches=matches && s.active[p].windowMatches(time,loop,nullptr);
         else if ((clip==kAnimWalk || clip==kAnimRun) && frame_>=s.retryFrame) matches=false;
     }
-    if (!matches || changed) {
+    if (!matches && writable && clip <= kAnimRun && motion_) {
+        // All three parts must be available. A missing clip uses the
+        // ordinary streaming and retry path, including neutral attachments.
+        bool ready = true;
+        for (int p=0;p<3;++p)
+            if (s.animated[p] && !parts[p]->motion[clip]) ready=false;
+        for (int p=0;p<3 && ready;++p) {
+            s.staging[p].clearWindow();
+            if (s.animated[p]) {
+                ready=s.staging[p].readMemory(*parts[p]->motion[clip],time,loop,
+                                              toonDuration(static_cast<ToonAnim>(clip),s.key[p]));
+            }
+        }
+        if (ready) {
+            for (int p=0;p<3;++p) {
+                s.active[p].swap(s.staging[p]);
+                s.activeFallback[p]=false;
+            }
+            s.valid=matches=true;
+            s.holdingStride=false;
+        }
+    }
+    if (!matches) {
         if (s.state==StreamState::Idle) { s.time=time; s.loop=loop; s.state=StreamState::Queued; LightEvent_Signal(&wake_); }
     }
     if (!s.valid && !s.holdingStride) return false;
     for (int p=0;p<3;p++) {
         pose->parts[p]=s.activeFallback[p] ? &parts[p]->neutral :
                        s.active[p].loaded()?&s.active[p]:nullptr;
-        pose->blend[p]=0;
-        if (!s.activeFallback[p]) s.active[p].windowMatches(matches?time:s.shownTime,matches?loop:s.shownLoop,&pose->blend[p]);
+        // Do not rewind to the time at which the loader first requested
+        // this pair. Advance to the shared edge, or hold the last drawn pose.
+        if (!s.holdingStride && !s.activeFallback[p])
+            s.active[p].windowBlend(time,loop,&s.shownBlend[p]);
+        pose->blend[p]=s.activeFallback[p] ? 0 : s.shownBlend[p];
     }
     return true;
 }

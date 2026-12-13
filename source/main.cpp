@@ -426,7 +426,7 @@ int main() {
     tt::boot::stage("Dressing up the toons", 0.6f);
     // Toon parts/clothing shared by every toon (SD set, RomFS boot set fallback).
     static tt::world::ToonCache toonCache;
-    if (!toonCache.init()) {
+    if (!toonCache.init(heapRep.heap >= tt::mem::kHeapBudget)) {
         tt::boot::showFatal("Not enough memory for toons.", "The toon cache could not be allocated.");
         return 1;
     }

@@ -37,6 +37,8 @@ struct ToonPart {
     char key[24] = {}; // e.g. "torso_ms_500"
     render::Model model;
     render::Anim neutral; // two neutral keys, including the required child attachment
+    // Immutable, shared CPU sources for neutral/walk/run, published with the part.
+    const render::AnimSource* motion[3] = {};
     int refs = 0;
     u32 lastUsed = 0;
     bool animated = false;
@@ -85,7 +87,7 @@ public:
     static constexpr int kMaxClothes = 48;
 
     // Opens the clothing pack and starts the loader thread.
-    bool init();
+    bool init(bool cacheMotion = false);
     // Loads the default toon and waits for it (call once after init()).
     bool initFallback();
     void shutdown();
@@ -132,6 +134,9 @@ private:
     static void loaderMain(void* arg);
     bool loaderStep(); // one unit of work; false when idle
     void loadPart(ToonPart& p);
+    struct MotionStore;
+    MotionStore* motion_ = nullptr;
+    const render::AnimSource* cacheSource(const char* key, u32 vertices, int clip);
     void loadClothing(ToonClothing& c);
     bool admit(u32 bytes);
     bool streamStep(bool localOnly = false);
@@ -148,8 +153,8 @@ private:
         FILE* files[3] = {};
         char fileNames[3][72] = {};
         u32 retryFrame = 0;
-        float time = 0, shownTime = 0;
-        bool loop = true, shownLoop = true, valid = false;
+        float time = 0, shownBlend[3] = {};
+        bool loop = true, valid = false;
         bool holdingStride = false; // previous local gait, never shared as the new clip
         int clip = 0;
         u32 generation = 0, loadedGeneration = 0, usedFrame = 0;
