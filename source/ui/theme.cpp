@@ -6,15 +6,16 @@ namespace tt::ui::theme {
 
 namespace {
 
-// Corner fans: 4 segments per quarter circle read as round at the 4-10 px radii used here.
-constexpr int kCornerSegments = 4;
-float gCos[kCornerSegments + 1], gSin[kCornerSegments + 1];
+// A focus ring uses eight segments per quarter. Smaller filled corners
+// use every other sample from the same table.
+constexpr int kRingSegments = 8;
+float gCos[kRingSegments], gSin[kRingSegments];
 bool gTrigReady = false;
 
 void initTrig() {
     if (gTrigReady) return;
-    for (int i = 0; i <= kCornerSegments; i++) {
-        const float a = 1.5707963f * i / kCornerSegments;
+    for (int i = 0; i < kRingSegments; i++) {
+        const float a = 1.5707963f * (i + 1) / kRingSegments;
         gCos[i] = cosf(a);
         gSin[i] = sinf(a);
     }
@@ -23,9 +24,12 @@ void initTrig() {
 
 // Quarter fan centred at (cx, cy); sx, sy pick the quadrant (+1 / -1).
 void corner(float cx, float cy, float r, float sx, float sy, u32 c, float z) {
-    for (int i = 0; i < kCornerSegments; i++) {
-        C2D_DrawTriangle(cx, cy, c, cx + sx * gCos[i] * r, cy + sy * gSin[i] * r, c, cx + sx * gCos[i + 1] * r,
-                         cy + sy * gSin[i + 1] * r, c, z);
+    float x = cx + sx * r, y = cy;
+    for (int i = 1; i < kRingSegments; i += 2) {
+        const float nx = cx + sx * gCos[i] * r, ny = cy + sy * gSin[i] * r;
+        C2D_DrawTriangle(cx, cy, c, x, y, c, nx, ny, c, z);
+        x = nx;
+        y = ny;
     }
 }
 
@@ -81,23 +85,23 @@ void roundRing(float x, float y, float w, float h, float r, float t, u32 c, floa
     C2D_DrawRectSolid(x + w - t, y + r, z, t, h - 2 * r, c);
     // ...and each corner as an annulus quarter (two triangles per segment; 8 segments, so a
     // pill-sized radius stays round).
-    constexpr int kSeg = 8;
-    float co[kSeg + 1], si[kSeg + 1];
-    for (int i = 0; i <= kSeg; i++) {
-        co[i] = cosf(1.5707963f * i / kSeg);
-        si[i] = sinf(1.5707963f * i / kSeg);
-    }
+    initTrig();
     const float ri = r - t;
     const float cx[4] = {x + r, x + w - r, x + r, x + w - r}, cy[4] = {y + r, y + r, y + h - r, y + h - r};
     const float sx[4] = {-1, 1, -1, 1}, sy[4] = {-1, -1, 1, 1};
     for (int k = 0; k < 4; k++) {
-        for (int i = 0; i < kSeg; i++) {
-            const float ox0 = cx[k] + sx[k] * co[i] * r, oy0 = cy[k] + sy[k] * si[i] * r;
-            const float ox1 = cx[k] + sx[k] * co[i + 1] * r, oy1 = cy[k] + sy[k] * si[i + 1] * r;
-            const float ix0 = cx[k] + sx[k] * co[i] * ri, iy0 = cy[k] + sy[k] * si[i] * ri;
-            const float ix1 = cx[k] + sx[k] * co[i + 1] * ri, iy1 = cy[k] + sy[k] * si[i + 1] * ri;
+        float ox0 = cx[k] + sx[k] * r, oy0 = cy[k];
+        float ix0 = cx[k] + sx[k] * ri, iy0 = cy[k];
+        for (int i = 0; i < kRingSegments; i++) {
+            const float dx = sx[k] * gCos[i], dy = sy[k] * gSin[i];
+            const float ox1 = cx[k] + dx * r, oy1 = cy[k] + dy * r;
+            const float ix1 = cx[k] + dx * ri, iy1 = cy[k] + dy * ri;
             C2D_DrawTriangle(ox0, oy0, c, ox1, oy1, c, ix0, iy0, c, z);
             C2D_DrawTriangle(ix0, iy0, c, ox1, oy1, c, ix1, iy1, c, z);
+            ox0 = ox1;
+            oy0 = oy1;
+            ix0 = ix1;
+            iy0 = iy1;
         }
     }
 }

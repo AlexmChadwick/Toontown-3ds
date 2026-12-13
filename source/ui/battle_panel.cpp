@@ -1,6 +1,7 @@
 #include "ui/panel_geometry.h"
 #include "ui/battle_panel.h"
 
+#include <charconv>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -578,18 +579,23 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
         }
         drawOutlinedText(label, pad::battle::kRowX + 4, y + (h - lh) * 0.5f, 0.56f, ls, theme::rgb(0x33, 0x33, 0x33),
                          owned[t] ? theme::kWhite : theme::rgb(0xFF, 0xFF, 0xFF, 0x90));
+        if (!levels[t]) continue;
+        // The icons stay inside their cells and the outlined counts end
+        // 1.5 px before the right edge. Batch the atlas once per row.
+        auto& atlas = world::GagAtlas::instance();
+        float icon = h * 0.84f;
+        if (icon > kCellW * 0.78f) icon = kCellW * 0.78f;
+        for (int l = 0; l < levels[t]; l++) {
+            atlas.drawIcon(t, l, cellX(l) + (kCellW - icon) * 0.5f - 2, y + (h - icon) * 0.5f, icon, 0.58f,
+                           ok[t][l] ? 1.0f : 0.3f); // UnpressableGeomColor alpha 0.3
+        }
+        const float ns = h >= 24 ? 0.42f : h >= 16 ? 0.36f : 0.3f;
         for (int l = 0; l < levels[t]; l++) {
             const float x = cellX(l);
-            // geom_scale 0.7 of the button: the icon fills most of the face, a little left of centre.
-            float icon = h * 0.84f;
-            if (icon > kCellW * 0.78f) icon = kCellW * 0.78f;
-            world::GagAtlas::instance().drawIcon(t, l, x + (kCellW - icon) * 0.5f - 2, y + (h - icon) * 0.5f, icon, 0.58f,
-                                                 ok[t][l] ? 1.0f : 0.3f); // UnpressableGeomColor alpha 0.3
-            char num[8];
-            snprintf(num, sizeof num, "%u", unsigned(g.count[t][l]));
+            char num[4]; // uint8_t plus terminator
+            *std::to_chars(num, num + 3, g.count[t][l]).ptr = '\0';
             C2D_Text n;
             textCache_.parse(&n, buf_, num, 1024);
-            const float ns = h >= 24 ? 0.42f : h >= 16 ? 0.36f : 0.3f;
             float nw = 0, nh = 0;
             C2D_TextGetDimensions(&n, ns, ns, &nw, &nh);
             // text_pos (0.07, -0.04), right-aligned: the count sits in the bottom-right corner.
