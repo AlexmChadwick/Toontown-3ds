@@ -38,13 +38,24 @@ float headingTo(const float* from, const float* to) {
 }
 } // namespace
 
-void Butterflies::setZone(uint32_t zoneId) {
+void Butterflies::setZone(uint32_t zoneId, bool stream) {
     const bool want = zoneId == 2000 || zoneId == 5000;
-    if (want == attempted_) return;
+    if (want == attempted_) {
+        if (!stream) finishLoading(true);
+        return;
+    }
     shutdown();
     if (!want) return;
+    attempted_ = true;
+    nextWing_ = 0;
+    if (!stream) finishLoading(true);
+}
+
+bool Butterflies::finishLoading(bool force) {
     char path[96];
-    for (int w = 0; w < kWings; ++w) {
+    const int end = force ? kWings : nextWing_ + 1;
+    while (nextWing_ < kWings && nextWing_ < end) {
+        const int w = nextWing_++;
         snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/butterfly/wing_%d.ttm", w);
         if (!model_[w].load(path)) {
             TT_LOG("butterflies: wing set %d missing", w);
@@ -59,7 +70,7 @@ void Butterflies::setZone(uint32_t zoneId) {
         if (usable(land_[w])) landMask_ |= 1u << w;
         if (!(flutterMask_ & landMask_ & (1u << w))) TT_LOG("butterflies: wing set %d missing", w);
     }
-    attempted_ = true;
+    return nextWing_ == kWings;
 }
 
 void Butterflies::shutdown() {
@@ -69,11 +80,12 @@ void Butterflies::shutdown() {
         land_[w].unload();
     }
     attempted_ = false;
+    nextWing_ = kWings;
     flutterMask_ = landMask_ = 0;
 }
 
 void Butterflies::draw(render::Renderer& renderer, const net::Client& client, float eyeX, float eyeY, uint32_t nowMs) {
-    if (!(flutterMask_ | landMask_)) return;
+    if (nextWing_ != kWings || !(flutterMask_ | landMask_)) return;
     namespace bf = butterfly;
     for (int i = 0; i < net::kMaxButterflies; ++i) {
         const net::Butterfly& b = client.butterflySlot(i);

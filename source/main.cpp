@@ -481,7 +481,9 @@ int main() {
     }       // exit trigger we're standing in (toast/zone change once per entry)
     const char* toast = nullptr;
     float toastAge = 99.0f;
-    char toastBuf[96];
+    // Match the HUD's cached text, including a full sender and Whisper.
+    char toastBuf[160];
+    static_assert(sizeof(toastBuf) >= tt::net::kWhisperTextLen + tt::net::kNameLen + sizeof(" whispers: "));
     char infoTimeBuf[24]; // the info panel's "Time: N" line (trolley, Cog elevator)
     const tt::audio::SfxId sfxTreasure = tt::audio::loadSfx("romfs:/baked/audio/treasure_grab.tsnd");
     u32 grabRequested = 0;
@@ -624,7 +626,7 @@ int main() {
         gsBoards.setZone(zone);
         cashbotTrains.setZone(zone);
         brSnow.setZone(zone);
-        butterflies.setZone(zone);
+        butterflies.setZone(zone, streamProps && tt::render::baseQuality().fast);
         dgFlower.setZone(zone);
         cogBuildings.setZone(assets);
         cogBuildings.syncAnchors(place);
@@ -2821,7 +2823,10 @@ int main() {
             auto readyToReveal = [&]() {
                 // A delayed optional prop must never hold the card indefinitely.
                 // Use the same synchronous fallback as an unavailable worker.
-                return place.streamReady() && animProps.finishLoading(osGetTime() - zoneStreamT0 >= 2000);
+                // Let the wings upload while scenery reads are in flight.
+                const bool ready = place.streamReady();
+                const bool wings = butterflies.finishLoading(ready);
+                return ready && wings && animProps.finishLoading(osGetTime() - zoneStreamT0 >= 2000);
             };
             auto finishZoneStream = [&]() {
                 const tt::world::Exit arrivalExit = place.exitAt(zoneAx, zoneAy, zoneAz);
@@ -2917,6 +2922,7 @@ int main() {
         } else if (zonePhase != ZonePhase::Idle) {
             // The transition was abandoned (disconnect, relocation). Don't leave the load screen up.
             animProps.finishLoading(true);
+            butterflies.finishLoading(true);
             ::tt::gpu::frameSync();
             zoneLoad.release();
             zonePhase = ZonePhase::Idle;

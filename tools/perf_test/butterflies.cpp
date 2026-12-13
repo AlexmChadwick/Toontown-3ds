@@ -49,6 +49,33 @@ int main() {
     check(7, 12, 0, 1);
     check(7, 7, 0, 0);
     check(12, 12, 2, 1);
+    // Stagger work under the card. No partial render or repeat attempt
+    // when one wing exists and later models are missing.
+    wings.setZone(1000);
+    models = clips = client.reads = 0;
+    tt::render::Renderer renderer;
+    wings.setZone(2000, true);
+    assert(!models && !clips);
+    for (unsigned frame = 1; frame <= 6; ++frame) {
+        assert(wings.finishLoading() == (frame == 6));
+        assert(models == frame && clips == 2);
+        if (frame != 6) {
+            wings.draw(renderer, client, 84, -116, 0);
+            assert(!client.reads);
+        }
+    }
+    assert(wings.finishLoading(true) && models == 6);
+    wings.draw(renderer, client, 84, -116, 0);
+    assert(renderer.flights == 1);
+    wings.setZone(1000);
+    wings.setZone(5000, true);
+    assert(!wings.finishLoading());
+    wings.setZone(2200);
+    assert(wings.finishLoading(true) && models == 7);
+    wings.setZone(2000, true);
+    assert(!wings.finishLoading());
+    wings.setZone(5000);
+    assert(wings.finishLoading() && models == 13);
     installed = false;
     check(12, 12, 0, 0);
 }
