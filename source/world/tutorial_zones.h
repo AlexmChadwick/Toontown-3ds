@@ -77,6 +77,12 @@ struct TutorialZones {
         return zone;
     }
 
+    // Street cells share a hundred with the loaded exterior. A private
+    // tutorial street only has that relationship after conversion.
+    bool onStreetBranch(uint32_t serverZone, uint32_t exterior) const {
+        return toCanonical(serverZone) / 100 == exterior / 100;
+    }
+
     // A baked tutorial zone (20000-20999).
     static bool isTutorialPlace(uint32_t canonicalZone) {
         return canonicalZone >= kTutorialBranch && canonicalZone < kTutorialBranch + 1000;

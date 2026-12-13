@@ -68,6 +68,17 @@ int main() {
     assert(z.toNetwork(tt::world::kTutorialStreet) == 61001);
     assert(z.toNetwork(tt::world::kTutorialShop) == 61002);
     assert(z.toNetwork(tt::world::kTutorialHq) == 61003);
+    // Exterior doors and the tunnel must stay live on the private tutorial
+    // street, but not in an interior or on another player's street.
+    assert(z.onStreetBranch(61001, tt::world::kTutorialStreet));
+    assert(!z.onStreetBranch(61003, tt::world::kTutorialStreet));
+    assert(!z.onStreetBranch(61101, tt::world::kTutorialStreet));
+    assert(!z.onStreetBranch(61001, 2200));
+    z.clear();
+    assert(!z.onStreetBranch(61001, tt::world::kTutorialStreet));
+    assert(z.onStreetBranch(2226, 2200));
+    assert(!z.onStreetBranch(2301, 2200));
+    assert(!z.onStreetBranch(2701, 2200));
     assert(!TutorialZones::valid(60999, 61001, 61002, 61003));
     assert(!TutorialZones::valid(61000, 61000, 61002, 61003));
 }

@@ -1047,12 +1047,11 @@ int main() {
                         }
                     } else if (!tutorialHqVisited) {
                         if (const tt::world::Place::Point* p = place.point("tb1:toon_landmark_hqTT_DNARoot/door_0")) {
-                            // As at the tunnel: a toon standing on the door never touches its
-                            // trigger, so start a few units out in the street and run in.
+                            // HQ anchors face into the building. Approach from local -Y.
                             static bool runningToHq = false;
                             if (!runningToHq) {
                                 const float hr = p->h * 3.14159265f / 180.0f;
-                                player.reset(p->x - sinf(hr) * 4.0f, p->y + cosf(hr) * 4.0f, p->z, p->h + 180.0f);
+                                player.reset(p->x + sinf(hr) * 4.0f, p->y - cosf(hr) * 4.0f, p->z, p->h);
                                 runningToHq = true;
                                 TT_LOG("tutorial: enter HQ via %s", p->name);
                             }
@@ -2713,7 +2712,7 @@ int main() {
         // An elevator ride has moved us off this street (Cog building / facility zone) while the
         // street stays loaded underneath: its door triggers are not ours to use.
         const bool offPlaceZone = netStarted && net.inZone() && place.kind() == tt::world::PlaceKind::Street &&
-                                  net.zoneId() - net.zoneId() % 100 != place.zoneId() - place.zoneId() % 100;
+                                  !net.tutorialZones().onStreetBranch(net.zoneId(), place.zoneId());
         if (transition.active() || minigame.active() || trolley.seated() || battle.active() || cogInterior.active() ||
             offPlaceZone) {
             // A transition is running, we are on the trolley / away at a minigame, or in a battle or
