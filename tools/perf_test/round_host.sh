@@ -32,6 +32,7 @@ run read_snapshot -O2 tools/perf_test/read_snapshot.cpp
 run load_profile -O2 -pthread tools/perf_test/load_profile.cpp
 run prop_test -O2 -iquote tools/perf_test/prop_stubs -iquote tools/perf_test/loader_stubs \
     -Itools/perf_test/prop_stubs -Itools/perf_test/loader_stubs tools/perf_test/prop_test.cpp source/world/anim_props.cpp
+run player_rate -O2 -Itools/anim_test/stubs -Itools/perf_test/stubs -include tools/perf_test/player_stubs.h tools/perf_test/player_rate.cpp source/world/{player,collision}.cpp tools/collision_test/log_stub.cpp
 run gpu_sync -O2 -D__3DS__ -Itools/perf_test/pacing_stubs tools/perf_test/gpu_sync.cpp source/core/gpu_sync.cpp
 run map_key -O2 source/ui/test/map_key_test.cpp
 run map_controls -O2 source/ui/test/map_controls_test.cpp

@@ -171,7 +171,7 @@ void RemoteToons::handleEvent(const net::Event& ev, const net::Client& client) {
             // arrives in a later network update.
             r->smoothing = Remote::Smoothing::AwaitPose;
             r->tx = r->x, r->ty = r->y, r->tz = r->z, r->th = r->h;
-            r->speed = r->turnRate = 0.0f;
+            r->speed = r->gaitSpeed = r->turnRate = 0.0f;
             r->tunnelHasPose = false;
         }
         break;
@@ -300,7 +300,7 @@ void RemoteToons::update(float dt) {
     for (Remote& r : toons_) {
         if (!r.active) continue;
         if (r.battlePosed) {
-            r.speed = r.turnRate = 0.0f;
+            r.speed = r.gaitSpeed = r.turnRate = 0.0f;
             if (r.battleOnce) {
                 r.avatar.playAction(r.battleAnim, ClipMode::Once);
                 r.avatar.seek(float(int32_t(net::plat::nowMs() - r.battleClipMs)) / 1000.0f);
@@ -374,7 +374,7 @@ void RemoteToons::update(float dt) {
             // The scripted track already supplies the speed. Its first
             // frame can be far from the previous zone's last broadcast.
             deriveSpeed = false;
-            r.speed = r.inTunnelTrack ? 20.0f : 0.0f;
+            r.speed = r.gaitSpeed = r.inTunnelTrack ? 20.0f : 0.0f;
             r.turnRate = 0.0f;
             if (!r.inTunnelTrack && !r.tunnelHasPose) {
                 // A late first sample must not pull us back to the old zone.
@@ -390,7 +390,7 @@ void RemoteToons::update(float dt) {
                 r.z = r.tz;
                 r.h = wrapDeg(r.th);
                 // A teleport is a discontinuity, not a very fast stride.
-                r.speed = r.turnRate = 0.0f;
+                r.speed = r.gaitSpeed = r.turnRate = 0.0f;
                 deriveSpeed = false;
             } else {
                 r.x += dx * k;
@@ -407,6 +407,9 @@ void RemoteToons::update(float dt) {
                 fwd = ((r.x - px) * -sinf(hr) + (r.y - py) * cosf(hr)) / dt;
             }
             r.speed += (fwd - r.speed) * sk;
+            // Even a steady 8 units/s ranges from 7.06 to 8.53 here at 5 Hz.
+            // Filter just the gait choice again, leaving the visible pose untouched.
+            r.gaitSpeed += (r.speed - r.gaitSpeed) * sk;
             r.turnRate += (wrapDeg(r.h - ph) / dt - r.turnRate) * sk;
         }
         const ToonLod want=r.distSq>kLowLodDistSq?ToonLod::Low:r.distSq<kHighLodDistSq?ToonLod::High:r.lod;
@@ -421,10 +424,13 @@ void RemoteToons::update(float dt) {
             if (r.stateAnim==kAnimSadNeutral) { idle=kAnimSadNeutral;walk=run=kAnimSadWalk;rate=1.2f; }
             if (r.stateAnim==kAnimCatchNeutral) { idle=kAnimCatchNeutral;walk=run=kAnimCatchRun; }
             if (r.stateAnim==kAnimCatchEatneutral) { idle=kAnimCatchEatneutral;walk=run=kAnimCatchEatnrun; }
-            if(r.speed>=8) r.avatar.play(run,rate);
-            else if(r.speed>.5f || fabsf(r.turnRate)>5) r.avatar.play(walk,rate);
-            else if(r.speed<-.5f) r.avatar.play(walk,-1);
-            else r.avatar.play(idle,1);
+            // Keep the current run through small dips between broadcasts. A clear
+            // sprint or slow walk takes effect without waiting for the extra filter.
+            const float cutoff = r.avatar.anim() == run ? 7.5f : 8.0f;
+            if (r.speed >= 10.0f || (r.speed > 6.0f && r.gaitSpeed >= cutoff)) r.avatar.play(run, rate);
+            else if (r.speed < -0.5f) r.avatar.play(walk, -1.0f);
+            else if (r.speed > 0.5f || fabsf(r.turnRate) > 5.0f) r.avatar.play(walk, rate);
+            else r.avatar.play(idle, 1.0f);
         } else if (!r.avatar.emoteActive()) {
             const bool once=r.stateAnim==kAnimJumpSquat || r.stateAnim==kAnimJumpLand ||
                 r.stateAnim==kAnimSitStart || r.stateAnim==kAnimTeleport || r.stateAnim==kAnimJump;
@@ -437,7 +443,7 @@ void RemoteToons::update(float dt) {
     }
 }
 
-void RemoteToons::draw(render::Renderer& renderer, float cx, float cy) {
+RemoteToons::Visible RemoteToons::selectVisible(float cx, float cy) {
     // Nearest kMax: partial selection over a small array is cheaper than sorting.
     Remote* order[net::kMaxRemoteToons];
     int n = 0;
@@ -446,8 +452,9 @@ void RemoteToons::draw(render::Renderer& renderer, float cx, float cy) {
         r.distSq = (r.wx - cx) * (r.wx - cx) + (r.wy - cy) * (r.wy - cy);
         order[n++] = &r;
     }
-    const int shown = n < kMax ? n : kMax;
-    for (int i = 0; i < shown; i++) {
+    Visible visible{};
+    visible.count = n < kMax ? n : kMax;
+    for (int i = 0; i < visible.count; i++) {
         int best = i;
         for (int j = i + 1; j < n; j++) {
             if (order[j]->distSq < order[best]->distSq) best = j;
@@ -456,7 +463,17 @@ void RemoteToons::draw(render::Renderer& renderer, float cx, float cy) {
         order[i] = order[best];
         order[best] = tmp;
 
-        Remote& r = *order[i];
+        const Remote& r = *order[i];
+        visible.slot[i] = static_cast<u8>(&r - toons_);
+        visible.project[i] = r.parent != net::kParentDonaldsBoat && !r.battlePosed && !r.inTunnelTrack &&
+                             !r.swimPitch && !r.gamePlaced;
+    }
+    return visible;
+}
+
+void RemoteToons::draw(render::Renderer& renderer, const Visible& visible) {
+    for (int i = 0; i < visible.count; i++) {
+        Remote& r = toons_[visible.slot[i]];
         C3D_Mtx m;
         Mtx_Identity(&m);
         Mtx_Translate(&m, r.wx, r.wy, r.wz, true);
@@ -480,17 +497,15 @@ int RemoteToons::mapPositions(float* xy, int maxOut) const {
     return n;
 }
 
-int RemoteToons::shadowPositions(float* xyzs, int maxOut) const {
-    int n = 0;
-    for (const Remote& r : toons_) {
-        if (!r.active || n >= maxOut) continue;
+int RemoteToons::shadowPositions(float* xyzs, const Visible& visible) const {
+    for (int n = 0; n < visible.count; ++n) {
+        const Remote& r = toons_[visible.slot[n]];
         xyzs[4 * n] = r.wx;
         xyzs[4 * n + 1] = r.wy;
         xyzs[4 * n + 2] = r.wz;
         xyzs[4 * n + 3] = r.look.valid() ? r.look.scale : 1.0f;
-        n++;
     }
-    return n;
+    return visible.count;
 }
 
 void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view,

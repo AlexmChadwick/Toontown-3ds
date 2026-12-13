@@ -66,6 +66,7 @@ public:
     float headingDeg() const { return heading_; }
     bool moving() const { return speed_ != 0.0f; }
     float groundZ() const { return ground_; }
+    Vec3 groundNormal() const { return groundNormal_; }
     bool onPlatform() const { return onPlat_; }
     // Pose to send over the network: platform-local while aboard (setParent token), else world.
     void netPose(float* x, float* y, float* z, float* headingDeg) const;
@@ -129,6 +130,7 @@ private:
     }
     float turnRate_ = 0; // deg/s this frame
     float ground_ = 0;   // ground height under the toon (flat until collision lands)
+    Vec3 groundNormal_{0, 0, 1};
     float vz_ = 0;
     float camYawOffset_ = 0; // degrees relative to toon heading
     float camPitch_ = 0;     // degrees above horizontal (stock camera is level)

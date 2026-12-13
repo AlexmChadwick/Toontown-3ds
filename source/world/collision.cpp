@@ -424,8 +424,13 @@ uint32_t CollisionWorld::nextStamp() const {
 }
 
 float CollisionWorld::groundHeight(float x, float y, float zFrom, bool* found, float stepHeight) const {
+    return groundHeight(x, y, zFrom, found, stepHeight, nullptr);
+}
+
+float CollisionWorld::groundHeight(float x, float y, float zFrom, bool* found, float stepHeight, Vec3* normal) const {
     const float limit = zFrom + stepHeight + 1e-4f;
     float best = -INFINITY;
+    const float* plane = nullptr;
     bool hit = false;
     int cx, cy;
     if (blob_ && cellCoords(x, y, &cx, &cy)) {
@@ -447,6 +452,7 @@ float CollisionWorld::groundHeight(float x, float y, float zFrom, bool* found, f
             float z = (t.d - t.n[0] * x - t.n[1] * y) / nz;
             if (z <= limit && z > best) {
                 best = z;
+                plane = t.n;
                 hit = true;
             }
         }
@@ -461,6 +467,7 @@ float CollisionWorld::groundHeight(float x, float y, float zFrom, bool* found, f
             float z = top - t;
             if (z <= limit && z > best) {
                 best = z;
+                plane = nullptr;
                 hit = true;
             }
         }
@@ -471,9 +478,11 @@ float CollisionWorld::groundHeight(float x, float y, float zFrom, bool* found, f
         float z = (p.d - p.n[0] * x - p.n[1] * y) / p.n[2];
         if (z <= limit && z > best) {
             best = z;
+            plane = p.n;
             hit = true;
         }
     }
+    if (normal) *normal = plane ? Vec3{plane[0], plane[1], plane[2]} : Vec3{0, 0, 1};
     if (found) *found = hit;
     return hit ? best : zFrom;
 }

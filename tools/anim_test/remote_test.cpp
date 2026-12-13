@@ -51,10 +51,11 @@ int main() {
     };
     auto near=[](float a,float b) { return std::fabs(a-b)<.001f; };
     auto checkPose=[&](float x,float y,float z,float h) {
-        float pos[4];
-        assert(actors.shadowPositions(pos,1)==1);
+        float pos[4*RemoteToons::kMax];
+        const auto visible=actors.selectVisible(x,y);
+        assert(actors.shadowPositions(pos,visible)==1);
         assert(near(pos[0],x) && near(pos[1],y) && near(pos[2],z));
-        actors.draw(renderer,x,y);
+        actors.draw(renderer,visible);
         assert(near(submittedHeading,h*3.14159265f/180));
     };
     auto anim=[&]() { return actors.avatar(peer.doId)->anim(); };
@@ -106,6 +107,7 @@ int main() {
     peer.tunnelEndX=2;
     event(EventType::TunnelIn);
     actors.update(1.8f);
+    assert(!actors.selectVisible(0,0).project[0]);
     actors.draw(renderer,0,0);
     assert(near(submittedHeading,22.5f*3.14159265f/180));
     actors.update(1.25f);
@@ -168,6 +170,30 @@ int main() {
     // Irregular delivery, including two updates before the same draw, must
     // keep the latest target and let the gait settle when broadcasts cease.
     event(EventType::LeftZone);
+    // A full crowd still casts only the eight shadows belonging to drawn
+    // bodies. Map markers and network slots are not limited by this cap.
+    actors.clear();
+    for (int i=0;i<tt::net::kMaxRemoteToons;++i) {
+        peer={};
+        peer.doId=100+i;
+        peer.parentToken=tt::net::kParentRender;
+        peer.x=float(tt::net::kMaxRemoteToons-i);
+        event(EventType::Spawn);
+    }
+    actors.update(dt);
+    const auto nearest=actors.selectVisible(0,0);
+    float shadows[4*RemoteToons::kMax];
+    assert(actors.shadowPositions(shadows,nearest)==RemoteToons::kMax);
+    for (int i=0;i<RemoteToons::kMax;++i) {
+        assert(near(shadows[4*i],float(i+1)));
+        assert(nearest.project[i]);
+    }
+    float markers[2*tt::net::kMaxRemoteToons];
+    assert(actors.mapPositions(markers,tt::net::kMaxRemoteToons)==tt::net::kMaxRemoteToons);
+    std::strcpy(peer.animState,"swim");
+    event(EventType::Anim);
+    assert(!actors.selectVisible(0,0).project[0]);
+    actors.clear();
     spawn(20);
     float shown=0;
     for (int i=0;i<150;++i) {
@@ -189,6 +215,45 @@ int main() {
     event(EventType::Pose);
     actors.update(dt);
     checkPose(0,2,0,0);
+    assert(!actors.selectVisible(0,0).project[0]);
     assert(anim()==kAnimNeutral);
+    // A 5 Hz sender at constant velocity should not restart the gait on every
+    // packet. Keep the old positions exactly even while the clip is stabilized.
+    for (int hz : {30, 60}) {
+        const int interval = hz / 5;
+        const float step = 1.f / hz;
+        const float gain = 1.f - std::exp(-step/.1f);
+        for (float speed : {6.0f, 7.5f, 8.0f, 8.5f, 9.0f, 20.0f, -2.5f}) {
+            for (int jitter : {0, 1}) {
+                event(EventType::LeftZone);
+                spawn(peer.doId + 1);
+                shown = 0;
+                for (int frame = 0; frame < 12 * hz; ++frame) {
+                    const int packet = frame / interval;
+                    if (frame % interval == jitter * (packet % 2)) {
+                        peer.y = std::round(speed * packet * 2) / 10;
+                        if (speed < 0) peer.h = packet % 2 ? 0 : 8;
+                        event(EventType::Pose);
+                    }
+                    actors.update(step);
+                    shown += (peer.y - shown) * gain;
+                    float pos[2];
+                    assert(actors.mapPositions(pos, 1) == 1 && near(pos[1], shown));
+                    if (frame >= 2 * hz) {
+                        assert(anim() == (speed >= 8 ? kAnimRun : kAnimWalk));
+                        assert(actors.avatar(peer.doId)->rate() == (speed < 0 ? -1 : 1));
+                    }
+                }
+                event(EventType::ClearSmoothing);
+                actors.update(step);
+                assert(anim() == kAnimNeutral);
+                peer.y += 0.5f;
+                event(EventType::Pose);
+                actors.update(step);
+                assert(anim() == kAnimNeutral);
+            }
+        }
+    }
+    std::puts("PASS steady 5 Hz walk, run and turning reverse at 30/60 fps with delivery jitter");
     std::puts("PASS remote smoothing, reset, idle, teleport, tunnel, slot reuse, reconnect and scripted poses");
 }

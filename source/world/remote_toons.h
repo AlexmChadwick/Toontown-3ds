@@ -40,8 +40,16 @@ public:
     // them in department `dept` (0..3), or none (-1), instead of their setCogIndex (kSuitNet).
     static constexpr int kSuitNet = -2;
     void setSuitMode(int dept) { suitMode_ = dept; }
-    // Draws the nearest kMax toons to (cx, cy).
-    void draw(render::Renderer& renderer, float cx, float cy);
+    // A frame's nearest bodies. Their shadows and both eyes share the same
+    // selection. Scripted cameras can still select from their own position.
+    struct Visible {
+        int count = 0;
+        u8 slot[kMax];
+        bool project[kMax];
+    };
+    Visible selectVisible(float cx, float cy);
+    void draw(render::Renderer& renderer, const Visible& visible);
+    void draw(render::Renderer& renderer, float cx, float cy) { draw(renderer, selectVisible(cx, cy)); }
     // Adds nametags/balloons for toons in front of the camera.
     // net supplies each toon's platform badge (net::Client::badgePlatformFor).
     void addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view, const net::Client& net) const;
@@ -49,8 +57,8 @@ public:
     const ToonAvatar* avatar(u32 doId) const; // nullptr if not visible
     // Appends up to maxOut map markers (x, y) for active toons; returns how many were written.
     int mapPositions(float* xy, int maxOut) const;
-    // Feet positions + body scale (x, y, z, scale) of active toons, for drop shadows.
-    int shadowPositions(float* xyzs, int maxOut) const;
+    // Feet positions + body scale (x, y, z, scale) of the selected toons.
+    int shadowPositions(float* xyzs, const Visible& visible) const;
 
 private:
     struct Remote {
@@ -83,6 +91,7 @@ private:
         u32 emoteSerial = 0;
         float catchFallAge = 2;
         float speed = 0;        // smoothed forward speed (units/s), for walk/run choice
+        float gaitSpeed = 0;    // filtered only for walk/run selection between packets
         float turnRate = 0;
         float distSq = 0;
         // Tunnel transition playback (source/world/transition.*)

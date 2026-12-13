@@ -74,6 +74,7 @@
 #include "world/place.h"
 #include "world/player.h"
 #include "world/remote_toons.h"
+#include "world/shadow.h"
 #include "world/toon_avatar.h"
 #include "world/toon_cache.h"
 #include "world/toon_dna.h"
@@ -3785,6 +3786,11 @@ int main() {
         C3D_Mtx m;
         const int eyes = stereoActive ? 2 : 1;
         C3D_FVec eyeRows[2];
+        tt::world::RemoteToons::Visible visibleRemotes{};
+        constexpr int kToonShadows = tt::world::RemoteToons::kMax + 1;
+        float shadowPos[4 * (kToonShadows + tt::net::kMaxNpcs + tt::net::kMaxTreasures + tt::net::kMaxCChars + tt::net::kMaxSuits)];
+        tt::world::ShadowSlope slopes[kToonShadows + tt::net::kMaxCChars];
+        int toonShadows = 0, shadowCount = 0;
         for (int e = 0; e < eyes; e++) {
             C3D_RenderTarget* target = e == 0 ? renderer.topLeft() : renderer.topRight();
             const int eyeSign = stereoActive ? (e == 0 ? -1 : 1) : 0;
@@ -3888,25 +3894,46 @@ int main() {
             pets.draw(renderer, net);
             tt::prof::lap(tt::prof::kDrawPlace);
 
-            // Drop shadows under every toon, on the ground just above it (FloorOffset 0.025).
+            // Share selection and floor contacts across both eyes. Minigames can
+            // re-pose their players per eye above and use their own stage.
+            if (e == 0 || minigame.active()) {
+                visibleRemotes = remoteToons.selectVisible(player.x(), player.y());
+                shadowPos[0] = player.x();
+                shadowPos[1] = player.y();
+                shadowPos[2] = player.groundZ();
+                shadowPos[3] = localLook.valid() ? localLook.scale : 1.0f;
+                slopes[0] = tt::world::ShadowSlope::fromNormal(player.groundNormal());
+                toonShadows = 1 + remoteToons.shadowPositions(shadowPos + 4, visibleRemotes);
+                const bool inPlace = !minigame.active() && !level.active() && !racing.active()
+                                     && !estate.active() && !golf.active() && !cogInterior.active();
+                for (int i = 1; i < toonShadows; ++i) {
+                    slopes[i] = inPlace && visibleRemotes.project[i - 1]
+                                    ? tt::world::projectRemoteShadow(place.collision(), shadowPos + 4 * i)
+                                    : tt::world::ShadowSlope{0, 0};
+                }
+                // The character walking past TTC HQ also crosses the sloping
+                // paving. Keep scripted heights in other hoods untouched.
+                shadowCount = toonShadows + cchars.shadowPositions(shadowPos + 4 * toonShadows, tt::net::kMaxCChars);
+                if (inPlace && place.zoneId() == 2000) {
+                    for (int i = toonShadows; i < shadowCount; ++i)
+                        slopes[i] = tt::world::projectRemoteShadow(place.collision(), shadowPos + 4 * i);
+                    toonShadows = shadowCount;
+                }
+                shadowCount += zoneActors.shadowPositions(shadowPos + 4 * shadowCount, tt::net::kMaxNpcs + tt::net::kMaxTreasures);
+                shadowCount += suits.shadowPositions(shadowPos + 4 * shadowCount, tt::net::kMaxSuits);
+            }
             {
-                float pos[4 * (tt::net::kMaxRemoteToons + tt::net::kMaxNpcs + tt::net::kMaxTreasures + tt::net::kMaxCChars + tt::net::kMaxSuits + 1)];
-                int n = 0;
-                pos[0] = player.x();
-                pos[1] = player.y();
-                pos[2] = player.groundZ();
-                pos[3] = localLook.valid() ? localLook.scale : 1.0f;
-                n = 1;
-                n += remoteToons.shadowPositions(pos + 4 * n, tt::net::kMaxRemoteToons);
-                n += zoneActors.shadowPositions(pos + 4 * n, tt::net::kMaxNpcs + tt::net::kMaxTreasures);
-                n += cchars.shadowPositions(pos + 4 * n, tt::net::kMaxCChars);
-                n += suits.shadowPositions(pos + 4 * n, tt::net::kMaxSuits);
                 renderer.setBaseTint(0.0f, 0.0f, 0.0f, kShadowGray);
-                for (int i = 0; i < n; i++) {
-                    const float sc = kShadowScale * pos[4 * i + 3];
+                for (int i = 0; i < shadowCount; i++) {
+                    const float* pos = shadowPos + 4 * i;
+                    const float sc = kShadowScale * pos[3];
                     Mtx_Identity(&m);
-                    Mtx_Translate(&m, pos[4 * i], pos[4 * i + 1], pos[4 * i + 2] + 0.05f, true);
+                    Mtx_Translate(&m, pos[0], pos[1], pos[2] + 0.05f, true);
                     Mtx_Scale(&m, sc, sc, sc);
+                    if (i < toonShadows) {
+                        m.r[2].x = sc * slopes[i].x;
+                        m.r[2].y = sc * slopes[i].y;
+                    }
                     renderer.drawModel(dropShadow, m);
                 }
                 renderer.setBaseTint(1.0f, 1.0f, 1.0f, 1.0f);
@@ -3964,7 +3991,7 @@ int main() {
             if (racing.driving())
                 racing.drawToons(renderer, localToon, remoteToons, net.avatarId());
             else
-                remoteToons.draw(renderer, player.x(), player.y());
+                remoteToons.draw(renderer, visibleRemotes);
             // ---- end racing2 ----
             tt::prof::lap(tt::prof::kDrawToons);
             zoneActors.draw(renderer, player.cameraEye());

@@ -83,6 +83,9 @@ public:
     // zFrom) when there is no floor; found may be null.
     float groundHeight(float x, float y, float zFrom, bool* found,
                        float stepHeight = kFloorReach) const;
+    // Same floor query, optionally returning the winning plane's normal for
+    // rendering. Curved solids and misses have no plane and return straight up.
+    float groundHeight(float x, float y, float zFrom, bool* found, float stepHeight, Vec3* normal) const;
 
     // Moves a vertical capsule (feet at pos, radius, total height >= 2 * radius) by
     // desiredDelta and returns the resolved feet position. Walls push only horizontally;

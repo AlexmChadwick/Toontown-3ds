@@ -163,17 +163,26 @@ void Player::locomote(const Input& in, float dt, const CollisionWorld* world) {
     const float h = heading_ * kDegToRad;
     // Panda heading: H=0 faces +Y, positive H turns left (CCW seen from above).
     const float dx = -sinf(h) * speed_ * dt, dy = cosf(h) * speed_ * dt;
-    probeX_ = x_ + dx, probeY_ = y_ + dy; // the unpushed move (Player::probeX)
+    // Keep the existing door reach even when a refresh covers half the
+    // distance. The wall ray in main still rejects probes through walls.
+    const float reach = dt > 0 && dt < 1.0f / 30.0f ? (1.0f / 30.0f) / dt : 1.0f;
+    probeX_ = x_ + dx * reach, probeY_ = y_ + dy * reach;
     const bool grounded = !airborne();
     const bool jumping = (in.down & KEY_A) && grounded && !disguised_;
     if (jumping) vz_ = kJumpVelocity;
     vz_ -= kGravity * dt;
+    // Integrate shorter steps along the original 30 Hz jump arc. With
+    // uncorrected semi-implicit Euler, two half steps give extra height.
+    const float dz = dt < 1.0f / 30.0f
+                         ? (vz_ + 0.5f * kGravity * (dt - 1.0f / 30.0f)) * dt
+                         : vz_ * dt;
 
     const DynamicSolids* dyn = deck_ ? nullptr : dynamic_; // (never while aboard the boat)
     if (dyn && dyn->carry && grounded) { // ride the lift / platform we stand on
         float cx = 0, cy = 0, cz = 0;
         if (dyn->carry(dyn->user, x_, y_, z_, &cx, &cy, &cz)) x_ += cx, y_ += cy, z_ += cz, ground_ += cz;
     }
+    groundNormal_ = {0, 0, 1};
     if (world && world->loaded()) {
         // GravityWalker order: slide along walls, find the floor (step-up reach 4), apply
         // the jump arc, then slide again at the new height so ledges can't trap the toon.
@@ -187,16 +196,17 @@ void Player::locomote(const Input& in, float dt, const CollisionWorld* world) {
             if (px != p.x || py != p.y) p = world->slideCapsule(p, r, 2.0f * r, Vec3{px - p.x, py - p.y, 0.0f});
         }
         bool found = false;
-        float g = world->groundHeight(p.x, p.y, p.z, &found);
+        float g = world->groundHeight(p.x, p.y, p.z, &found, kFloorReach, onPlat_ ? nullptr : &groundNormal_);
         float top;
         bool onSolid = false; // standing on a lift/platform: CollisionHandlerFloor sets Z directly
         if (dyn && dyn->floor && dyn->floor(dyn->user, p.x, p.y, p.z, &top) && (!found || top > g)) {
             g = top;
+            groundNormal_ = {0, 0, 1};
             found = true;
             onSolid = true;
         }
         if (found) ground_ = g;
-        float nz = z_ + vz_ * dt;
+        float nz = z_ + dz;
         // Walking down stairs or a kerb: stay on the floor instead of starting a fall
         // (which would play the jump/fall clip on every step).
         if (grounded && !jumping && nz > ground_ && nz - ground_ <= kStepDown) nz = ground_;
@@ -212,7 +222,7 @@ void Player::locomote(const Input& in, float dt, const CollisionWorld* world) {
     } else {
         x_ += dx;
         y_ += dy;
-        z_ += vz_ * dt;
+        z_ += dz;
         ground_ = 0.0f;
         if (z_ < ground_) {
             z_ = ground_;
