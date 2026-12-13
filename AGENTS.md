@@ -609,7 +609,10 @@ server.
 - ✅ **Front end** (`game/front_end.*`). Title → connect → Pick-a-Toon → 5-step
   Make-a-Toon → Toontorial → playground (an account's first Toon goes straight into the
   Toontorial; later Toons get Enter / Skip, and only Skip sends `requestSkipTutorial`). The
-  `autotest_fe` trigger drives the whole flow.
+  `autotest_fe` trigger drives the whole flow. While a Make-a-Toon shop is up, the next
+  shop's room and the smoke frames are read ahead on the shared AssetLoader; reading a shop
+  on the main thread at Next stalled the top screen 160 to 443 ms in Old Azahar.
+  `tools/nettest/fake_server.py` serves that flow on loopback (autotest line `skip`).
 - ✅ **Zone objects.** NPC toons stand at the DNA anchors listed in the `.pts`
   sidecar of `bake_zone.py`. Treasures can be grabbed (the AI refuses at full laff:
   `validAvatar` requires hp < maxHp). Our laff and jellybeans drive `ui/hud.*`.

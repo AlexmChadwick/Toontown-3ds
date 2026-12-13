@@ -902,6 +902,12 @@ void drawRoomPart(render::Renderer& renderer, render::Model& model, const ui::Ma
 } // namespace
 
 void FrontEnd::releaseRoom() {
+    cancelRoomNext();
+    for (world::LoadTicket& t : smokeTickets_) {
+        world::AssetLoader::cancel(t);
+        t = world::kNoTicket;
+    }
+    smokeRequested_ = false;
     roomCommon_.unload();
     for (render::Model& m : roomSmoke_) m.unload();
     for (RoomShop& r : roomShops_) {
@@ -922,18 +928,82 @@ void FrontEnd::playRoomCrash() {
     if (id >= 0) audio::playSfx(id);
 }
 
-bool FrontEnd::ensureRoom() {
-    if (roomFailed_) return false;
-    int shop = kRoomName;
-    if (!renameAvId_) {
-        switch (step_) {
-        case MakeStep::Species: shop = kRoomBody; break;
-        case MakeStep::Body: shop = kRoomGender; break;
-        case MakeStep::Color: shop = kRoomColor; break;
-        case MakeStep::Clothes: shop = kRoomClothes; break;
-        default: shop = kRoomName; break;
+int FrontEnd::shopForStep(MakeStep s) const {
+    if (renameAvId_) return kRoomName;
+    switch (s) {
+    case MakeStep::Species: return kRoomBody;
+    case MakeStep::Body: return kRoomGender;
+    case MakeStep::Color: return kRoomColor;
+    case MakeStep::Clothes: return kRoomClothes;
+    default: return kRoomName;
+    }
+}
+
+void FrontEnd::cancelRoomNext() {
+    for (world::LoadTicket& t : nextTickets_) {
+        world::AssetLoader::cancel(t);
+        t = world::kNoTicket;
+    }
+    roomNext_.walls.unload(); // staged only, never drawn
+    roomNext_.props.unload();
+    roomNext_.shop = -1;
+    nextWaitFrames_ = 0;
+}
+
+// Starts or advances the read-ahead of `shop` into roomNext_ (one shop at a time).
+FrontEnd::ReadAhead FrontEnd::pumpRoomNext(int shop) {
+    if (roomNext_.shop != shop) {
+        cancelRoomNext();
+        roomNext_.shop = shop;
+    }
+    render::Model* dst[2] = {&roomNext_.walls, &roomNext_.props};
+    for (int i = 0; i < 2; i++) {
+        if (dst[i]->loaded()) continue;
+        world::LoadTicket& t = nextTickets_[i];
+        if (t == world::kNoTicket) {
+            char path[64];
+            snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_%s_%s.ttm", kRoomShops[shop], i ? "props" : "walls");
+            t = world::AssetLoader::requestModel(path); // kNoTicket: every slot is busy, ask next frame
+            continue;
+        }
+        const world::LoadStatus st = world::AssetLoader::poll(t);
+        if (st == world::LoadStatus::Ready) {
+            world::AssetLoader::takeModel(t, *dst[i]);
+            t = world::kNoTicket;
+        } else if (st != world::LoadStatus::Pending) {
+            cancelRoomNext();
+            return ReadAhead::Failed;
         }
     }
+    return dst[0]->loaded() && dst[1]->loaded() ? ReadAhead::Ready : ReadAhead::Pending;
+}
+
+// dropRoom's smoke frames, read ahead once the first shop is up; a frame still missing at the
+// first drop is read there (as before).
+void FrontEnd::pumpSmoke() {
+    for (int i = 0; i < 6; i++) {
+        world::LoadTicket& t = smokeTickets_[i];
+        if (!smokeRequested_ && !roomSmoke_[i].loaded()) {
+            char path[64];
+            snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_smoke_%d.ttm", i + 1);
+            t = world::AssetLoader::requestModel(path);
+        }
+        if (t == world::kNoTicket) continue;
+        const world::LoadStatus st = world::AssetLoader::poll(t);
+        if (st == world::LoadStatus::Ready && !roomSmoke_[i].loaded()) {
+            world::AssetLoader::takeModel(t, roomSmoke_[i]);
+            t = world::kNoTicket;
+        } else if (st != world::LoadStatus::Pending) {
+            world::AssetLoader::cancel(t);
+            t = world::kNoTicket;
+        }
+    }
+    smokeRequested_ = true;
+}
+
+bool FrontEnd::ensureRoom() {
+    if (roomFailed_) return false;
+    const int shop = shopForStep(step_);
     RoomShop& cur = roomShops_[roomCur_];
     RoomShop& other = roomShops_[1 - roomCur_];
     if (cur.shop == shop && roomCommon_.loaded()) {
@@ -941,6 +1011,13 @@ bool FrontEnd::ensureRoom() {
             other.walls.unload();
             other.props.unload();
             other.shop = -1;
+        }
+        pumpSmoke();
+        // Read the next shop ahead once the old one is gone: at most the shop on screen, the one
+        // squishing away and the read-ahead are resident.
+        if (roomAnimT_ >= kRoomAnimSecs && other.shop < 0 && step_ < MakeStep::Name) {
+            const int next = shopForStep(MakeStep(int(step_) + 1));
+            if (next != shop) pumpRoomNext(next);
         }
         return true;
     }
@@ -950,13 +1027,30 @@ bool FrontEnd::ensureRoom() {
     bool ok = roomCommon_.loaded() || roomCommon_.load("romfs:/baked/mat_room/mat_room_common.ttm");
     const bool first = cur.shop < 0; // MakeAToon's first shop is posed in place, not dropped
     RoomShop& slot = first ? cur : other;
-    slot.walls.unload();
-    slot.props.unload();
-    slot.shop = -1;
-    snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_%s_walls.ttm", kRoomShops[shop]);
-    ok = ok && slot.walls.load(path);
-    snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_%s_props.ttm", kRoomShops[shop]);
-    ok = ok && slot.props.load(path);
+    bool readAhead = false;
+    if (!first && roomNext_.shop == shop) {
+        const ReadAhead ra = pumpRoomNext(shop);
+        // A read in flight usually lands within a few frames: keep the current shop up until then
+        // rather than reading the same files again here. After 2 s read them here.
+        if (ra == ReadAhead::Pending && ++nextWaitFrames_ < 60) return true;
+        if (ra == ReadAhead::Ready) {
+            slot.walls.unload();
+            slot.props.unload();
+            slot.walls.swap(roomNext_.walls);
+            slot.props.swap(roomNext_.props);
+            readAhead = true;
+        }
+    }
+    cancelRoomNext();
+    if (!readAhead) {
+        slot.walls.unload();
+        slot.props.unload();
+        slot.shop = -1;
+        snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_%s_walls.ttm", kRoomShops[shop]);
+        ok = ok && slot.walls.load(path);
+        snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_%s_props.ttm", kRoomShops[shop]);
+        ok = ok && slot.props.load(path);
+    }
     if (!ok) {
         roomFailed_ = true;
         releaseRoom();
@@ -969,12 +1063,13 @@ bool FrontEnd::ensureRoom() {
     if (!first) {
         playRoomCrash();
         for (int i = 0; i < 6; i++) { // optional: a missing frame only loses the puff
-            if (roomSmoke_[i].loaded()) continue;
+            if (roomSmoke_[i].loaded() || smokeTickets_[i] != world::kNoTicket) continue; // read ahead
             snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_smoke_%d.ttm", i + 1);
             roomSmoke_[i].load(path);
         }
     }
-    TT_LOG("frontend: mat room %s %s (%lu linear bytes, %u tris, %u ms)", kRoomShops[shop], first ? "posed" : "drops in",
+    TT_LOG("frontend: mat room %s %s%s (%lu linear bytes, %u tris, %u ms)", kRoomShops[shop], first ? "posed" : "drops in",
+           readAhead ? ", read ahead" : "",
            (unsigned long)(slot.walls.linearBytes() + slot.props.linearBytes()),
            unsigned(slot.walls.numTriangles() + slot.props.numTriangles()), unsigned(osGetTime() - t0));
     return true;

@@ -14,6 +14,7 @@
 #include "net/client.h"
 #include "render/model.h"
 #include "render/renderer.h"
+#include "world/asset_loader.h"
 #include "world/toon_avatar.h"
 #include "world/toon_cache.h"
 #include "world/toon_dna.h"
@@ -149,6 +150,19 @@ private:
     int roomCur_ = 0;          // roomShops_ index of the shop on screen; the other one squishes away
     float roomAnimT_ = 10.0f;  // seconds since the current shop started dropping in
     bool roomFailed_ = false;  // a room file is missing: the plain preview instead (logged once)
+    // The next shop's walls + props and the smoke frames are read ahead on the shared AssetLoader
+    // while a shop is up, so Next does not stall the top screen (each shop was 243 to 411 ms of
+    // main-thread reads in Old Azahar). A shop the read-ahead does not hold loads as before.
+    enum class ReadAhead : u8 { Pending, Ready, Failed };
+    int shopForStep(MakeStep s) const;
+    ReadAhead pumpRoomNext(int shop);
+    void cancelRoomNext();
+    void pumpSmoke();
+    RoomShop roomNext_;
+    world::LoadTicket nextTickets_[2] = {world::kNoTicket, world::kNoTicket}; // walls, props
+    int nextWaitFrames_ = 0; // frames a step has waited on the read-ahead
+    world::LoadTicket smokeTickets_[6] = {};
+    bool smokeRequested_ = false;
     int crashSfx_[5] = {-1, -1, -1, -1, -1}; // tt::audio::SfxId, loaded with the first drop
     bool crashTried_ = false;
     float makeTurn_ = 0.0f;     // L / R: MakeAToon's rotate buttons, degrees added to the shop's heading
