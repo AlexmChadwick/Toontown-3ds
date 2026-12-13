@@ -373,6 +373,18 @@ static void busyBoard(Client& c, Wire& wire) {
     assert(c.groups_.rows(order) == g::kMaxGroups && c.groups_.groups[order[0]].id == 200);
     receive(4, 200, false);
     assert(!c.groups_.own());
+    wire.count = 0;
+    c.groupsCommand(g::kCmdJoin, 0, 0, 200); // no longer visible
+    c.groupsCommand(g::kCmdLeave, 0, 0, 200);
+    assert(!wire.count);
+    c.groupsCommand(g::kCmdJoin, 0, 0, 1);
+    assert(wire.field(0, g::kManagerDoId, g::kJoinGroup).u32() == 1);
+    receive(5, 200, true);
+    c.groupsCommand(g::kCmdLeave, 0, 0, 1); // stale queued leave
+    c.groupsCommand(g::kCmdJoin, 0, 0, 1);
+    assert(wire.count == 1);
+    c.groupsCommand(g::kCmdLeave, 0, 0, 200);
+    assert(!wire.field(1, g::kManagerDoId, g::kLeaveGroup).remaining());
 }
 
 int main() {

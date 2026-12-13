@@ -41,6 +41,8 @@ if the page is still open.
 
 On the 320x240 sheet the three filters (Boss, Building, Task) and the row's Join or Leave are 48px tall. One group is on screen. D-pad Down and Up move between groups. D-pad Left and Right on the row turn the book page, because the row is full width. A activates the focused control. Touch does too.
 
+The card follows its group ID across live reordering. Joining or creating a group brings your group into view. If a live update replaces the card or changes its action, the first press shows Confirm Join or Confirm Leave and a second press sends it. The client checks the selected group again before sending because the Leave message carries no ID.
+
 An empty board says "No groups yet. Start one with Boss, Building or Task." There is no Create button. Create is those three filters. At Impress scale 0.40 that line is about 211px, inside the 288px wrap. A disabled Join, Full, or filter draws `kInk` on `kGrey`. An enabled Join draws white on `kGreenDark`, Leave draws white on `kRedDark`, and an enabled filter draws white on `kBlueDark`. Each of those pairs is at least 4.5:1. Leader and member names are copied through `copyPlainName` before they are drawn, so Panda colour codes, newlines and tags from another player do not reach citro2d.
 
 The picker asks for a department (four cells) or a task playground (six). It covers the tab bar so the six cells and Back (44px, y 190) fit on the 240px screen. B closes the picker. B closes the book when the picker is not open.

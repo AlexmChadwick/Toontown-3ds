@@ -164,7 +164,7 @@ void Client::groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t i
     if (!canSend(*this, groups_)) return;
     groups_.selfId = avatarId_;
     if (cmd == groups::kCmdCreate) {
-        if (kind > 2) return;
+        if (kind > 2 || groups_.own()) return;
         const uint8_t size = uint8_t(groups::kDefaultMaxSize[kind]);
         groupsSendContext();
         DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
@@ -178,6 +178,8 @@ void Client::groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t i
         return;
     }
     if (cmd == groups::kCmdJoin) {
+        const int at = groups_.indexOf(id);
+        if (at < 0 || groups_.groups[at].full() || groups_.own()) return;
         DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
         TT_GROUPS_SEND(JoinGroup);
         beginUpdate(w, groups_.managerId, groups::kJoinGroup);
@@ -187,6 +189,10 @@ void Client::groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t i
         return;
     }
     if (cmd == groups::kCmdLeave) {
+        // Leave has no group id on the wire. Check the selection again
+        // in case a board update landed since the book queued the action.
+        const auto* mine = groups_.own();
+        if (!mine || mine->id != id) return;
         DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
         TT_GROUPS_SEND(LeaveGroup);
         beginUpdate(w, groups_.managerId, groups::kLeaveGroup);

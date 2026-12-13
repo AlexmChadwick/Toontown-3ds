@@ -3,6 +3,7 @@
 
 #include "net/groups_logic.h"
 #include "ui/book_pages/book_page.h"
+#include "ui/book_pages/group_selection.h"
 #include "ui/focus.h"
 #include "ui/page_text.h"
 
@@ -25,14 +26,13 @@ private:
     void ensure();
     void rebuild(const groups::GroupsState* g);
     void activate(int id, BookDrawContext& bdc);
-    const groups::GroupView* visible(const groups::GroupsState& g) const;
 
     PageText text_;
     FocusGroup focus_{"groups"};
     bool built_ = false;
     bool picker_ = false;
     int pickKind_ = 0;
-    int row_ = 0;
+    GroupSelection selection_;
 };
 
 } // namespace tt::ui

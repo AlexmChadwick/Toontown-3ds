@@ -13,18 +13,6 @@ namespace {
 
 constexpr int kIdBoss = 1, kIdBuilding = 2, kIdTask = 3, kIdRow = 10, kIdBack = 40, kIdCell = 20;
 
-const char* actionLabel(const groups::GroupView& g, uint32_t self, bool inGroup) {
-    if (g.has(self)) return groups::kLeave;
-    if (g.full() || inGroup) return g.full() ? groups::kFull : groups::kJoin;
-    return groups::kJoin;
-}
-
-bool actionEnabled(const groups::GroupView& g, uint32_t self, bool inGroup) {
-    if (g.has(self)) return true;
-    if (g.full() || inGroup) return false;
-    return true;
-}
-
 } // namespace
 
 void PageGroups::shutdown() {
@@ -34,23 +22,14 @@ void PageGroups::shutdown() {
 
 void PageGroups::enter() {
     picker_ = false;
-    row_ = 0;
+    selection_ = {};
+    focus_.clear();
 }
 
 void PageGroups::exit() { picker_ = false; }
 
 void PageGroups::ensure() {
     if (!built_) built_ = text_.init(768);
-}
-
-const groups::GroupView* PageGroups::visible(const groups::GroupsState& g) const {
-    int order[groups::kMaxGroups];
-    const int n = g.rows(order);
-    if (n <= 0) return nullptr;
-    int row = row_;
-    if (row < 0) row = 0;
-    if (row >= n) row = n - 1;
-    return &g.groups[order[row]];
 }
 
 void PageGroups::rebuild(const groups::GroupsState* g) {
@@ -70,7 +49,7 @@ void PageGroups::rebuild(const groups::GroupsState* g) {
         const float x = groups::kFilterX + i * (groups::kFilterW + groups::kFilterGap);
         focus_.addItem(kIdBoss + i, x, groups::kFilterY, groups::kFilterW, groups::kFilterH, canCreate);
     }
-    if (g && visible(*g)) focus_.addItem(kIdRow, groups::kRowBtnX, groups::kRowBtnY, groups::kRowBtnW, groups::kRowBtnH);
+    if (g && g->count) focus_.addItem(kIdRow, groups::kRowBtnX, groups::kRowBtnY, groups::kRowBtnW, groups::kRowBtnH);
 }
 
 void PageGroups::activate(int id, BookDrawContext& bdc) {
@@ -86,21 +65,18 @@ void PageGroups::activate(int id, BookDrawContext& bdc) {
         return;
     }
     if (id >= kIdCell && id < kIdCell + 6) {
+        picker_ = false;
+        if (!bdc.groups || !bdc.groups->managerId || bdc.groups->own()) return;
         bdc.state->groupsCmd = groups::kCmdCreate;
         bdc.state->groupsKind = uint8_t(pickKind_);
         bdc.state->groupsTarget = uint8_t(id - kIdCell);
-        picker_ = false;
         return;
     }
     if (id == kIdRow && bdc.groups) {
-        const groups::GroupView* g = visible(*bdc.groups);
-        if (!g) return;
-        const bool inGroup = bdc.groups->own() != nullptr;
-        if (!actionEnabled(*g, bdc.selfId, inGroup)) return;
-        if (g->has(bdc.selfId)) bdc.state->groupsCmd = groups::kCmdLeave;
-        else {
-            bdc.state->groupsCmd = groups::kCmdJoin;
-            bdc.state->groupsId = g->id;
+        const uint8_t cmd = selection_.activate(*bdc.groups);
+        if (cmd) {
+            bdc.state->groupsCmd = cmd;
+            bdc.state->groupsId = selection_.id;
         }
     }
 }
@@ -112,22 +88,11 @@ u32 PageGroups::handleInput(u32 keysDown, const touchPosition& touch, BookDrawCo
         TT_LOG("padnav: groups activate %d", kIdBack);
         return KEY_B;
     }
-    int count = 0;
-    if (bdc.groups) {
-        int order[groups::kMaxGroups];
-        count = bdc.groups->rows(order);
-        if (row_ >= count) row_ = count > 0 ? count - 1 : 0;
-    }
-    if (!picker_ && focus_.focusedId() == kIdRow) {
-        if ((keysDown & KEY_DDOWN) && row_ + 1 < count) {
-            row_++;
-            TT_LOG("padnav: groups focus %d", row_);
-            return KEY_DDOWN;
-        }
-        if ((keysDown & KEY_DUP) && row_ > 0) {
-            row_--;
-            TT_LOG("padnav: groups focus %d", row_);
-            return KEY_DUP;
+    if (!picker_ && bdc.groups && focus_.focusedId() == kIdRow) {
+        const int step = (keysDown & KEY_DDOWN) ? 1 : (keysDown & KEY_DUP) ? -1 : 0;
+        if (step && selection_.move(*bdc.groups, step)) {
+            TT_LOG("padnav: groups focus %u", unsigned(selection_.id));
+            return step > 0 ? KEY_DDOWN : KEY_DUP;
         }
     }
     rebuild(bdc.groups);
@@ -176,7 +141,8 @@ void PageGroups::draw(float x, float y, float w, float h, const BookDrawContext&
     }
 
     if (status && status[0]) text_.fit(10, groups::kStatusY, theme::kTextTiny, theme::kInk, 300, "%s", status);
-    const bool inGroup = board->own() != nullptr;
+    const auto* g = selection_.sync(*board);
+    const bool inGroup = selection_.ownId != 0;
     const bool canCreate = board->managerId != 0 && !inGroup;
     for (int i = 0; i < 3; i++) {
         const float fx = groups::kFilterX + i * (groups::kFilterW + groups::kFilterGap);
@@ -189,7 +155,7 @@ void PageGroups::draw(float x, float y, float w, float h, const BookDrawContext&
 
     if (empty) {
         text_.wrap(16, 112, theme::kTextSmall, theme::kInkSoft, 288, 18, 3, groups::kEmpty);
-    } else if (const groups::GroupView* g = visible(*board)) {
+    } else if (g) {
         const bool mine = g->has(board->selfId);
         theme::paper(groups::kRowX, groups::kRowY, groups::kRowW, groups::kRowH, 8, mine ? theme::kYellow : theme::kPaper,
                      theme::kPaperEdge);
@@ -208,14 +174,15 @@ void PageGroups::draw(float x, float y, float w, float h, const BookDrawContext&
         text_.fit(16, groups::kRowY + 22, theme::kTextTiny, theme::kInkSoft, 200, "%s", groups::placeName(*g));
         text_.right(groups::kRowX + groups::kRowW - 8, groups::kRowY + 4, theme::kTextSmall, theme::kInk, 64, "%d/%d",
                     g->memberCount, g->maxSize);
-        const bool enabled = actionEnabled(*g, board->selfId, inGroup);
-        const bool leave = g->has(board->selfId);
+        const bool enabled = selection_.command != 0;
+        const bool leave = mine;
         const u32 face = !enabled ? theme::kGrey : leave ? theme::kRedDark : theme::kGreenDark;
         const u32 lip = !enabled ? theme::kGreyDark : theme::shade(face, 0.72f);
         theme::button(groups::kRowBtnX, groups::kRowBtnY, groups::kRowBtnW, groups::kRowBtnH, face, lip, false, 8);
+        const char* label = leave ? groups::kLeave : g->full() ? groups::kFull : groups::kJoin;
+        if (selection_.confirming) label = leave ? "Confirm Leave" : "Confirm Join";
         text_.centered(groups::kRowBtnX + groups::kRowBtnW * 0.5f, groups::kRowBtnY + 14, theme::kTextBody,
-                       enabled ? theme::kWhite : theme::kInk, groups::kRowBtnW - 12, "%s",
-                       actionLabel(*g, board->selfId, inGroup));
+                       enabled ? theme::kWhite : theme::kInk, groups::kRowBtnW - 12, "%s", label);
     }
     focus_.drawHighlight();
 }

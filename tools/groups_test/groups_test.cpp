@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "net/groups_logic.h"
+#include "ui/book_pages/group_selection.h"
 
 namespace {
 
@@ -181,6 +182,54 @@ void checkContrast() {
     CHECK(seen == 6);
 }
 
+void checkSelection() {
+    using namespace tt::groups;
+    GroupsState board;
+    board.managerId = kManagerDoId;
+    board.selfId = 123;
+    auto add = [&](uint32_t id, bool mine = false, bool full = false) {
+        GroupView row;
+        row.id = id;
+        row.maxSize = full ? 1 : 4;
+        row.leader = row.members[0] = mine ? 123 : 456;
+        row.memberCount = 1;
+        board.upsert(row);
+    };
+    tt::ui::GroupSelection card;
+    add(50);
+    add(80);
+    tt::ui::GroupSelection unseen;
+    CHECK(!unseen.activate(board) && unseen.confirming);
+    CHECK(card.sync(board)->id == 50);
+    CHECK(card.move(board, 1) && card.id == 80);
+    add(20);
+    CHECK(card.activate(board) == kCmdJoin && card.id == 80);
+    board.remove(20);
+    CHECK(card.sync(board)->id == 80 && !card.move(board, 1));
+    add(80, true);
+    CHECK(card.activate(board) == 0 && card.confirming);
+    CHECK(card.sync(board)->id == 80 && card.confirming);
+    CHECK(card.activate(board) == kCmdLeave && !card.confirming);
+    CHECK(card.move(board, 1) && card.id == 50 && !card.activate(board));
+    board.remove(80);
+    CHECK(card.sync(board)->id == 50 && !card.activate(board));
+    CHECK(card.activate(board) == kCmdJoin);
+    add(60, true); // own group arrives while looking at a different card
+    CHECK(card.sync(board)->id == 60 && !card.activate(board));
+    CHECK(card.activate(board) == kCmdLeave);
+    board.remove(60);
+    CHECK(!card.activate(board) && card.id == 50);
+    add(50, false, true);
+    CHECK(!card.activate(board) && !card.confirming);
+    add(50);
+    CHECK(!card.activate(board) && card.confirming);
+    board.remove(50);
+    CHECK(!card.sync(board) && !card.activate(board));
+    add(90);
+    CHECK(!card.activate(board) && card.id == 90);
+    CHECK(card.activate(board) == kCmdJoin);
+}
+
 void checkAdopt() {
     // No ENTER is required. A live session takes DoId 4722. A session that is not
     // logged in leaves the id at 0, and the page stays on the unavailable line.
@@ -212,6 +261,7 @@ int main() {
     checkWire();
     checkRoundTrip();
     checkCache();
+    checkSelection();
     checkRules();
     checkAdopt();
     checkPlainName();
