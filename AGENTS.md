@@ -363,6 +363,12 @@ Key decisions:
    (`golf/hole_<id>.ttm` and `.gph`), every Country Club floor with its rooms,
    and each maze room's `.tmz`, sections, hedges and floor maze collision.
    When the runtime gains such a lookup, add its check and a removal test.
+   Staging also refuses what the loader would reject (QA-20261119-613): GPH
+   over 20,000 triangles or with a surface outside golf_logic.h, a TMZ
+   without every record loadMaze reads or with other hedge names, and floor
+   collision failing CollisionWorld::adopt's header and index checks. A
+   floor's rooms, and so its maze, come from the pinned CountryClubLayout
+   table in stage_game.py, never from the floor file.
    `VERSION` is the client release version. The executable carries
    `TT3DS-BUILD <version> <commit>` (`core/build_info.*`), and the single
    installer script refuses a dirty tree or an ELF from another commit.
