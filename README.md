@@ -94,8 +94,9 @@ DATA=/path/to/complete/data tools/release/build_one_scan_cia.sh
 The script needs Python 3, makerom and bannertool on PATH. It stages a
 fresh RomFS and verifies the memory profile, hashes and every staged file
 before replacing `toontown3ds-one-scan.cia`. Staging fails unless all 36
-MiniGolf holes have their `golf/hole_<id>.ttm` and `.gph`, and every
-Country Club floor has its rooms and, for the three hedge maze rooms, the
+MiniGolf holes have their `golf/hole_<id>.ttm` and a `.gph` the client
+loads, and every Country Club floor has the rooms of its pinned layout,
+collision the client loads and, for the three hedge maze rooms, a complete
 `.tmz` descriptor, section and hedge models and the maze collision.
 The client release version is in `VERSION`. `make` embeds it with the
 source commit (`TT3DS-BUILD <version> <commit>`, also logged at boot).

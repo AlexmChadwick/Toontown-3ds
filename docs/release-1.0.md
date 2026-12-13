@@ -1,7 +1,7 @@
 # Toontown 3DS 1.0 release notes
 
 The client version is in `VERSION`. Each installer names its version and
-source commit in its title description and in the `boot: TT3DS-BUILD` line of
+source commit in the `boot: TT3DS-BUILD` line of
 `sdmc:/3ds/toontown3ds/log.txt`. Measured results are in
 [test-log.md](test-log.md). Install steps are in the README section
 "Install on a 3DS".
@@ -20,10 +20,11 @@ Not yet packaged. Fixes QA-20261119-587 against the held 1.0 build
   use them carry the maze collision. Before, the maze stayed inactive on 45
   of the 54 floor layouts.
 - Staging refuses an installer without those files, with any stale golf name
-  or with a floor baked before the maze split.
+  or with a floor baked before the maze split. It also refuses golf physics,
+  maze descriptors and floor collision the client would not load, and floors
+  whose rooms differ from the pinned country club layouts.
 - The executable carries `TT3DS-BUILD <version> <commit>`. The TMD title
-  version and the title description come from `VERSION`, and packaging
-  checks them.
+  version comes from `VERSION`, and packaging checks it and the build id.
 - README: removed the obsolete Phase 1 status and documented the QR and
   checked download installs and the full data recipe.
 
