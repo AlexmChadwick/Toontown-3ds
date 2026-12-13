@@ -265,7 +265,8 @@ int main() {
         osSetSpeedupEnable(true);
         TT_LOG("boot: New 3DS CPU speedup and L2 requested");
     }
-    tt::render::setActiveQuality(isNew3ds);
+    const bool startHighRate = tt::config::highFrameRate();
+    tt::render::setActiveQuality(isNew3ds, startHighRate);
     {
         const tt::render::Quality& q = tt::render::activeQuality();
         TT_LOG("render: %s profile far %.0f draw %.0f lod %.0f/%.0f must %.0f fog %.0f-%.0f cogs %s",
@@ -650,7 +651,7 @@ int main() {
     };
     // ---- end tutorial ----
     tt::ui::State uiState;
-    uiState.highFrameRate = tt::config::highFrameRate();
+    uiState.highFrameRate = startHighRate;
     tt::gpu::setHighFrameRate(uiState.highFrameRate);
     tt::gpu::takeFramePacing();
     TT_LOG("display: %d fps target", uiState.highFrameRate ? 60 : 30);
@@ -717,6 +718,14 @@ int main() {
 
     u64 lastTick = svcGetSystemTick();
     u64 fpsTick = lastTick;
+    tt::render::DetailPressure pressure;
+    tt::gpu::FramePacing pacing;
+    auto applyRateProfile = [&](bool constrained) {
+        const auto& active = tt::render::activeQuality();
+        const float far = tt::render::fogDisabled(active) ? active.drawDistance : 0;
+        tt::render::setActiveQuality(isNew3ds, uiState.highFrameRate, constrained);
+        tt::render::setPlaceFar(far);
+    };
     int fpsFrames = 0;
     float fps = 0.0f;
     tt::render::FrameStats lastStats;
@@ -765,8 +774,15 @@ int main() {
         }
         touchPosition touch;
         hidTouchRead(&touch);
+        if (secondElapsed) {
+            pacing = tt::gpu::takeFramePacing();
+            if (tt::render::baseQuality().fast && !inFrontEnd && zonePhase == ZonePhase::Idle &&
+                pressure.observe(pacing.intervals, pacing.missed)) {
+                applyRateProfile(true);
+                TT_LOG("render: reducing distant detail after sustained late frames");
+            }
+        }
         if (autotest.active() && secondElapsed) {
-            const auto pacing = tt::gpu::takeFramePacing();
             TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks",
                    autotest.label(), uiState.highFrameRate ? 60u : 30u, (unsigned long)pacing.intervals,
                    (unsigned long)pacing.missed, (unsigned long)pacing.longest);
@@ -1994,6 +2010,9 @@ int main() {
         in.down &= ~ui.handleInput(in.down, in.held, touch, uiState);
         if (uiState.highFrameRate != wasHighFrameRate) {
             tt::gpu::setHighFrameRate(uiState.highFrameRate);
+            pressure = {};
+            pacing = {};
+            applyRateProfile(false);
             const bool saved = tt::config::saveFrameRate(uiState.highFrameRate);
             TT_LOG("display: %d fps target (%s)", uiState.highFrameRate ? 60 : 30, saved ? "saved" : "session only");
         }
@@ -2823,6 +2842,14 @@ int main() {
                 zoneDest = transition.targetZone();
                 zoneFrom = transition.fromZone();
                 zoneT0 = osGetTime();
+                // Try the normal detail ring again on a new visit. Never
+                // oscillate between rings during a continuous camera pan.
+                pressure = {};
+                if (tt::render::baseQuality().constrained) {
+                    tt::render::setActiveQuality(false, true);
+                    if (tt::world::placeKind(zoneDest) != tt::world::PlaceKind::Interior)
+                        tt::render::setPlaceFar(tt::world::cameraFar(zoneDest));
+                }
                 zonePhase = ZonePhase::Cover;
                 TT_LOG("load: cover zone %lu", static_cast<unsigned long>(zoneDest));
             } else if (zonePhase == ZonePhase::Cover) {
@@ -4351,6 +4378,8 @@ int main() {
         ctx.numMarkers = numMapMarkers;
         ctx.fps = fps;
         ctx.targetFps = uiState.highFrameRate ? 60 : 30;
+        ctx.frameIntervals = pacing.intervals;
+        ctx.lateFrames = pacing.missed;
         ctx.cpuMs = frameCpuMs();
         ctx.gpuMs = C3D_GetDrawingTime();
         ctx.drawCalls = lastStats.drawCalls;

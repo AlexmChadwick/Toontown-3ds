@@ -1,6 +1,7 @@
 #include "core/nearest.h"
 #include "render/legacy_ground.h"
 #include "render/quality.h"
+#include "render/batch_visibility.h"
 #include "world/sign_focus.h"
 
 #include <cassert>
@@ -71,6 +72,48 @@ int main() {
         std::printf("%s: %s draw %.0f lod %.0f fog %.0f..%.0f; override restored\n",
                     isNew ? "New" : "Old", q.cogLod(), q.drawDistance, q.lodNear, q.fogStart, q.fogEnd);
     }
+
+    // Rates and hardware are orthogonal. Never leave a low ring or a
+    // no-fog courtyard on a different console or after returning to 30.
+    setActiveQuality(false,true);
+    const Quality fast = activeQuality();
+    assert(fast.fast && !fast.constrained && fast.drawDistance == 320 && fast.lodMust == 24);
+    assert(fast.lodMust < fast.lodNear && fast.lodNear < fast.lodKeep && fast.fogEnd < fast.drawDistance);
+    DetailPressure pressure;
+    assert(!pressure.observe(1,1) && !pressure.observe(55,5) && !pressure.observe(59,1));
+    assert(!pressure.observe(52,8) && pressure.observe(57,3) && !pressure.observe(30,30));
+    setActiveQuality(false,true,true);
+    setPlaceFar(2000);
+    assert(fogDisabled(activeQuality()) && activeQuality().constrained);
+    setPlaceFar(0);
+    const Quality low = activeQuality();
+    assert(low.drawDistance == fast.drawDistance && low.fogEnd == fast.fogEnd);
+    assert(low.lodMust == 16 && low.lodNear < fast.lodNear && low.lodKeep < fast.lodKeep);
+    assert(low.detailTris() < fast.detailTris() && low.detailDraws() < fast.detailDraws());
+    setActiveQuality(true,true,true);
+    assert(!activeQuality().fast && !activeQuality().constrained && activeQuality().drawDistance == 740);
+    setActiveQuality(false,false,true);
+    assert(!activeQuality().fast && !activeQuality().constrained && activeQuality().drawDistance == 440);
+
+    // Compare the optimized positive vertex test with all eight corners.
+    struct Plane { float x, y, z, w; } planes[6]{};
+    const BatchBounds box{{-4, 3, -5}, {7, 9, 4}};
+    for (int n = 0; n < 8; ++n) for (int shift = -40; shift <= 40; ++shift) {
+        auto& p = planes[0];
+        p = {(n&1) ? .6f : -.6f, (n&2) ? .2f : -.2f, (n&4) ? .75f : -.75f, shift * .5f};
+        bool visible = false;
+        for (int i = 0; i < 8; ++i) {
+            float x = (i&1) ? box.lo[0] : box.hi[0];
+            float y = (i&2) ? box.lo[1] : box.hi[1];
+            float z = (i&4) ? box.lo[2] : box.hi[2];
+            visible |= p.x*x + p.y*y + p.z*z + p.w >= -.5f;
+        }
+        assert(batchVisible(box, planes) == visible);
+    }
+    planes[0] = {1,0,0,-7.5f};
+    assert(batchVisible(box,planes));
+    planes[5] = {1,0,0,-7.51f};
+    assert(!batchVisible(box,planes));
 
     int out[8];
     const float cutoff = baseQuality().drawDistance * baseQuality().drawDistance;

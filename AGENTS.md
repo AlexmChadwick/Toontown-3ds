@@ -138,16 +138,16 @@ independent. Every Azahar or hardware test logs those numbers in
 - **Rough GPU envelope** to validate in Phase 1: ≤ 15k triangles and ≤ 150 draw calls
 per frame on the top screen. When a camera is set, world chunks spend the
 130-draw and 15k-triangle caps (`Zone::kDrawBudget`) on what that frame submits,
-in view and nearer first (`Quality::lodMust` is that near band: 48 Old / 64 New),
+in view and nearer first (`Quality::lodMust` is that near band: 48 Old at 30, 24 or 16 Old at 60, 64 New),
 so a chunk behind the toon cannot take Toon Hall's budget. Memory caps still
 cover the whole cell. With no camera the same caps cover the cell (host tests).
 The playground and Cog HQ baker raises the grid until the far view fits 130 draws.
 - **CPU per frame:** ≤ 6 ms for animation and skinning, ≤ 3 ms for networking.
-- **Draw distance:** `source/render/quality.h`. Old 3DS draws to 440 and fogs from
+- **Draw distance:** `source/render/quality.h`. Old 3DS at 30 draws to 440 and fogs from
   110 to 400, with the far plane at 520 so the sky is fog colour rather than a clip
   edge. New 3DS (detected with `APT_CheckNew3DS`) draws to
-  740 and fogs from 180 to 680, far plane 900. High LOD is used inside 160 (Old) or
-  260 (New); past that the chunk is the coarse far mesh. Streets still stream by
+  740 and fogs from 180 to 680, far plane 900. High LOD is eligible inside 160 (Old at 30) or
+  260 (New). Far meshes provide cover around nearby upgrades. Streets still stream by
   DNA visgroup. A chunk past the profile draw distance is not loaded. Donald's Dock
   white fog and underwater fog stay owned by `world/water.cpp`.
   Toon hoods match upstream's DefaultCameraFar 400. Cog HQ hoods (not facilities or
@@ -157,6 +157,33 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   Their in-view chunks past the baked 760 PVS join as far meshes under the same frame caps. Warm
   rings keep the device radius. Re-baking the HQs with a 2000 vis radius was rejected:
   every cell then saw the whole yard and the far mesh coarsened to voxel 32.
+
+### Old 3DS at 60 fps
+
+- Load the saved rate before the initial zone plan. At 60 on Old hardware
+  use 320 draw distance, 96 to 280 fog and 520 far. Keep fixed place far
+  overrides, water fog and game lenses. Set the near / keep / must radii
+  to 52 / 68 / 24. Optional upgrades have soft limits of 80 draws and 8,500
+  triangles. Close geometry, existing cover and hard admission caps still
+  take priority. Slice uploads at 3 ms. Use the same baked meshes, collision
+  and server interests as before. Do not depend on a second asset pack.
+- Two consecutive one-second windows with at least eight starts and three
+  late starts each tighten the radii to 28 / 44 / 16 and optional limits to
+  56 / 6,000. Keep this detail level until a place change or rate switch.
+  Keep the horizon fixed and replan even if the camera is stationary.
+  Report measured starts and late counts on Debug. No skipped simulation,
+  player motion or input steps.
+- Old hardware prepares conservative batch boxes from original indices on
+  the loader thread at both rates to support changing rates in place.
+  Each box uses 24 extra heap bytes. The Old 60 renderer tests them per eye
+  only on untransformed zone geometry. Missing boxes draw normally. The
+  fast vertex shaders reuse the per-eye clip matrix and the regular shader
+  pair remains available. Never mix the two transform conventions.
+- Place reads the anchor sidecar once for NPCs, doors and fishing. Save the
+  latest load profile to SD at orderly shutdown to keep the write outside
+  travel. Frame diagnostics report actual submissions separately from zone
+  estimates. Run `tools/perf_test/view_sweep.cpp` against a full data set
+  after changes to detail or streaming.
 
 ## 4. Architecture
 
@@ -641,7 +668,7 @@ server.
   drawn: a warm-ring or previous-cell far mesh that happens to be in view is not (Old
   3DS once showed a house floating over Silly Street's fence that New had evicted).
   Inside the cone every chunk that fits is drawn, at least at its
-  far mesh. Near upgrades stop at 130 draws (`Zone::kDrawBudget`). The submitted
+  far mesh. Old 60 uses the additional soft upgrade limits in section 3. Near upgrades stop at 130 draws (`Zone::kDrawBudget`). The submitted
   set also stops at 150 draws and 15,000 triangles. A resident near mesh inside
   `lodMust` may stay up to that 150 (Toon Hall). `lodKeep` does not bypass the
   cap. `Zone::draw` does not skip an in-cone chunk the plan kept. With no camera

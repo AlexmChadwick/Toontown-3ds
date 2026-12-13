@@ -11,6 +11,19 @@ namespace tt::render {
 // vertically (Renderer::kFovYDeg; here so host-built streaming code can use it).
 constexpr float kTopFovYDeg = 40.2f;
 
+// Main thread, sampled once per second. Ignore isolated load and SD stalls.
+// A sustained miss is expensive at one vblank per frame. Latch the lighter
+// tier until the next place or explicit frame-rate change to avoid LOD churn.
+struct DetailPressure {
+    unsigned lateWindows = 0;
+    bool observe(unsigned starts, unsigned missed) {
+        if (lateWindows >= 2) return false;
+        if (starts < 8 || missed < 3) lateWindows = 0;
+        else ++lateWindows;
+        return lateWindows == 2;
+    }
+};
+
 struct Quality {
     float farPlane;
     float drawDistance;
@@ -23,6 +36,10 @@ struct Quality {
     float fogStart;
     float fogEnd;
     bool new3ds;
+    bool fast = false; // Old 3DS at 60 only
+    bool constrained = false; // sustained missed vblanks in this place
+    constexpr unsigned detailTris() const { return constrained ? 6000 : 8500; }
+    constexpr unsigned detailDraws() const { return constrained ? 56 : 80; }
 
     // One resident mesh and matching morph tracks per Cog body, including defeat models.
     constexpr const char* cogLod() const { return new3ds ? "full" : "low"; }
@@ -49,8 +66,11 @@ struct Quality {
 // submitted set counts the mesh on screen (150 draws and 15k triangles), so a
 // published far stays up while its near mesh is still loading. With no camera
 // the whole cell stays inside 15k triangles and 150 draws.
-constexpr Quality qualityFor(bool new3ds) {
+constexpr Quality qualityFor(bool new3ds, bool highRate = false, bool constrained = false) {
     if (new3ds) return {900.0f, 740.0f, 260.0f, 290.0f, 64.0f, 180.0f, 680.0f, true};
+    // Keep a stable horizon under load. Only the optional detail ring changes.
+    if (highRate) return {520.0f, 320.0f, constrained ? 28.0f : 52.0f,
+                          constrained ? 44.0f : 68.0f, constrained ? 16.0f : 24.0f, 96.0f, 280.0f, false, true, constrained};
     return {520.0f, 440.0f, 160.0f, 185.0f, 48.0f, 110.0f, 400.0f, false};
 }
 
@@ -65,7 +85,9 @@ inline Quality& baseQuality() {
     return q;
 }
 
-inline void setActiveQuality(bool new3ds) { activeQuality() = baseQuality() = qualityFor(new3ds); }
+inline void setActiveQuality(bool new3ds, bool highRate = false, bool constrained = false) {
+    activeQuality() = baseQuality() = qualityFor(new3ds, highRate, constrained);
+}
 
 // Cog HQ hoods set the camera far for the whole hood (CogHQ / CashbotHQ / LawbotHQ /
 // BossbotHQ.enter: 900, 2000, 3000, 3000) and have no fog, so the far end of a courtyard

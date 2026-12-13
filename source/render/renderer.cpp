@@ -1,6 +1,7 @@
 #include "render/renderer.h"
 
 #include "render/quality.h"
+#include "render/batch_visibility.h"
 
 #include <cmath>
 #include <cstring>
@@ -9,6 +10,8 @@
 #include "core/memory.h"
 #include "morph_shbin.h"
 #include "world_shbin.h"
+#include "world_fast_shbin.h"
+#include "morph_fast_shbin.h"
 
 namespace tt::render {
 
@@ -58,14 +61,25 @@ bool Renderer::init() {
     }
     if (!loadProgram(world_shbin, world_shbin_size, &programs_[kModeStatic])) return false;
     if (!loadProgram(morph_shbin, morph_shbin_size, &programs_[kModeMorph])) return false;
+    if (!baseQuality().new3ds) {
+        // Optional. Memory pressure on startup must still leave normal shaders usable.
+        loadProgram(world_fast_shbin, world_fast_shbin_size, &programs_[kModeCount + kModeStatic]);
+        loadProgram(morph_fast_shbin, morph_fast_shbin_size, &programs_[kModeCount + kModeMorph]);
+    }
     return true;
 }
 
 bool Renderer::loadProgram(const u8* shbin, u32 size, Program* out) {
     out->dvlb = DVLB_ParseFile(reinterpret_cast<u32*>(const_cast<u8*>(shbin)), size);
     if (!out->dvlb) return false;
-    shaderProgramInit(&out->program);
-    shaderProgramSetVsh(&out->program, &out->dvlb->DVLE[0]);
+    const bool initialized = shaderProgramInit(&out->program) >= 0;
+    if (!initialized || shaderProgramSetVsh(&out->program, &out->dvlb->DVLE[0]) < 0 ||
+        !out->program.vertexShader) {
+        if (initialized) shaderProgramFree(&out->program);
+        DVLB_Free(out->dvlb);
+        out->dvlb = nullptr;
+        return false;
+    }
     out->uProjection = shaderInstanceGetUniformLocation(out->program.vertexShader, "projection");
     out->uModelView = shaderInstanceGetUniformLocation(out->program.vertexShader, "modelView");
     out->uTint = shaderInstanceGetUniformLocation(out->program.vertexShader, "tint");
@@ -94,10 +108,11 @@ void Renderer::shutdown() {
 void Renderer::bindMode(Mode mode) {
     if (mode == mode_) return;
     mode_ = mode;
+    morphBlendValid_ = false;
     batchState_.tintValid = false;
     batchState_.uvShiftValid = false;
     batchState_.geometryValid = false;
-    const Program& p = programs_[mode];
+    const Program& p = program(mode);
     C3D_BindProgram(const_cast<shaderProgram_s*>(&p.program));
     C3D_AttrInfo* attr = C3D_GetAttrInfo();
     AttrInfo_Init(attr);
@@ -108,13 +123,16 @@ void Renderer::bindMode(Mode mode) {
         AttrInfo_AddLoader(attr, 3, GPU_SHORT, 4); // frame A position
         AttrInfo_AddLoader(attr, 4, GPU_SHORT, 4); // frame B position
     }
-    ++stats_.uniformUploads;
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, p.uProjection, &projection_);
+    if (!combined_) {
+        ++stats_.uniformUploads;
+        C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, p.uProjection, &projection_);
+    }
 }
 
 void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C3D_FVec& lookAt, float iod,
                           int eyeSign) {
     batchState_ = BatchState{};
+    texEnv_ = TexEnv::Unknown;
     eye_ = eye;
     if (eyeSign <= 0) scratchUsed_ = 0; // the right eye reuses the left eye's frame
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, fogOn_ ? fogClear_ : background_, 0);
@@ -142,15 +160,21 @@ void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C
         Mtx_PerspStereoTilt(&projection_, fovy, C3D_AspectRatioTop, kNear, farPlane_, eyeSign * iod, 2.0f, false);
     }
     // citro2d rebinds its own shader/attributes/texenv every frame, so rebind ours.
+    combined_ = activeQuality().fast && programs_[kModeCount + kModeStatic].dvlb &&
+                programs_[kModeCount + kModeMorph].dvlb;
     mode_ = kModeNone;
     bindMode(kModeStatic);
 
     // Panda/Toontown world space: Z up, right-handed.
-    Mtx_LookAt(&view_, eye, lookAt, FVec3_New(0.0f, 0.0f, 1.0f), false);
+    C3D_Mtx view;
+    Mtx_LookAt(&view, eye, lookAt, FVec3_New(0.0f, 0.0f, 1.0f), false);
 
     // Frustum planes from clip = P * V (Gribb/Hartmann). PICA clip z range is [-w, 0].
     C3D_Mtx clip;
-    Mtx_Multiply(&clip, &projection_, &view_);
+    Mtx_Multiply(&clip, &projection_, &view);
+    // Reuse the clip matrix we already need for culling. This removes
+    // four dot products per vertex without another per-model multiply.
+    modelBasis_ = combined_ ? clip : view;
     const C3D_FVec r0 = clip.r[0], r1 = clip.r[1], r2 = clip.r[2], r3 = clip.r[3];
     // Mtx_PerspTilt rotates x/y for the sideways framebuffer; both axes are bounded
     // by |x| <= w and |y| <= w, so the plane set is the same either way.
@@ -241,22 +265,41 @@ bool Renderer::beginDraw(const float* lo, const float* hi, const C3D_Mtx& world)
 }
 
 void Renderer::setModelView(const C3D_Mtx& world, const float* posScale, const float* posOffset) {
-    // modelView = view * world * dequantize
+    // modelView = [projection *] view * world * dequantize
     C3D_Mtx worldQ, modelView;
     dequantizeWorld(worldQ.m, world.m, posScale, posOffset);
-    Mtx_Multiply(&modelView, &view_, &worldQ);
+    Mtx_Multiply(&modelView, &modelBasis_, &worldQ);
     ++stats_.uniformUploads;
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, programs_[mode_].uModelView, &modelView);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, program(mode_).uModelView, &modelView);
 }
 
-void Renderer::drawModel(Model& model, const C3D_Mtx& world, const Tints* tints, const C3D_Tex* const* slotTex) {
+Renderer::BatchRange Renderer::batchRange(const Model& model) const {
+    // Zone submits every chunk in both passes. Skip empty passes before
+    // culling, matrix setup and buffer binding. No ordering assumption.
+    BatchRange range{0, model.numBatches()};
+    if (onlyBatch_ >= 0) {
+        if (u32(onlyBatch_) >= range.end) return {0, 0};
+        range = {u32(onlyBatch_), u32(onlyBatch_) + 1};
+    }
+    if (blendPass_) {
+        while (range.first < range.end && (model.batch(range.first).blend == kBlendAlpha) != (blendPass_ == 2))
+            ++range.first;
+    }
+    return range;
+}
+
+void Renderer::drawModel(Model& model, const C3D_Mtx& world, const Tints* tints,
+                         const C3D_Tex* const* slotTex, const BatchBounds* bounds) {
     if (!model.loaded()) return;
+    auto range = batchRange(model);
+    range.bounds = bounds;
+    if (range.first == range.end) return;
     if (!beginDraw(model.boundsMin(), model.boundsMax(), world)) return;
     bindMode(kModeStatic);
     setModelView(world, model.posScale(), model.posOffset());
-    if (programs_[kModeStatic].uUvShift >= 0 && batchState_.uploadUvShift(uvShift_)) {
+    if (program(kModeStatic).uUvShift >= 0 && batchState_.uploadUvShift(uvShift_)) {
         ++stats_.uniformUploads;
-        C3D_FVUnifSet(GPU_VERTEX_SHADER, programs_[kModeStatic].uUvShift, uvShift_[0], uvShift_[1], 0, 0);
+        C3D_FVUnifSet(GPU_VERTEX_SHADER, program(kModeStatic).uUvShift, uvShift_[0], uvShift_[1], 0, 0);
     }
 
     const u8* vbase = static_cast<const u8*>(model.vertices());
@@ -267,7 +310,7 @@ void Renderer::drawModel(Model& model, const C3D_Mtx& world, const Tints* tints,
         BufInfo_Add(buf, vbase, kVertexStride, 3, 0x210);
     }
     if (!model.absoluteIndices()) batchState_.geometryValid=false;
-    drawBatches(model, tints, slotTex, !model.absoluteIndices());
+    drawBatches(model, range, tints, slotTex, !model.absoluteIndices());
 }
 
 void Renderer::drawSky(Model& model, const C3D_Mtx& world, bool fogged) {
@@ -288,6 +331,8 @@ void Renderer::drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB,
     if (!model.loaded() || !anim.loaded() || !model.absoluteIndices() || anim.numVertices() != model.numVertices()) {
         return;
     }
+    const auto range = batchRange(model);
+    if (range.first == range.end) return;
     float lo[3], hi[3];
     for (int i = 0; i < 3; i++) {
         lo[i] = anim.posOffset()[i] - 32767.0f * anim.posScale()[i];
@@ -296,8 +341,12 @@ void Renderer::drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB,
     if (!beginDraw(lo, hi, world)) return;
     bindMode(kModeMorph);
     setModelView(world, anim.posScale(), anim.posOffset());
-    ++stats_.uniformUploads;
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, programs_[kModeMorph].uBlend, blend, 0.0f, 0.0f, 0.0f);
+    if (!morphBlendValid_ || morphBlend_ != blend) {
+        ++stats_.uniformUploads;
+        C3D_FVUnifSet(GPU_VERTEX_SHADER, program(kModeMorph).uBlend, blend, 0.0f, 0.0f, 0.0f);
+        morphBlend_ = blend;
+        morphBlendValid_ = true;
+    }
 
     C3D_BufInfo* buf = C3D_GetBufInfo();
     ++stats_.bufferBinds;
@@ -306,7 +355,35 @@ void Renderer::drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB,
     BufInfo_Add(buf, model.vertices(), kVertexStride, 3, 0x210);
     BufInfo_Add(buf, anim.frame(frameA), kMorphStride, 1, 0x3);
     BufInfo_Add(buf, anim.frame(frameB), kMorphStride, 1, 0x4);
-    drawBatches(model, tints, slotTex, false);
+    drawBatches(model, range, tints, slotTex, false);
+}
+
+void Renderer::bindTexture(const C3D_Tex* tex) {
+    if (!batchState_.bindTexture(tex)) return;
+    if (tex) {
+        ++stats_.textureBinds;
+        C3D_TexBind(0, const_cast<C3D_Tex*>(tex));
+    }
+    // The combiner depends on the sampling rule, not the texture address.
+    // Keep it across texture and vertex shader changes within this eye.
+    const TexEnv next = !tex ? TexEnv::Solid : tex->fmt == GPU_A8 ? TexEnv::Alpha : TexEnv::Color;
+    if (texEnv_ == next) return;
+    texEnv_ = next;
+    C3D_TexEnv* env = C3D_GetTexEnv(0);
+    C3D_TexEnvInit(env);
+    if (next == TexEnv::Alpha) {
+        // A8 lettering needs vertex RGB. The PICA returns black RGB for A8.
+        C3D_TexEnvSrc(env, C3D_RGB, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
+        C3D_TexEnvFunc(env, C3D_RGB, GPU_REPLACE);
+        C3D_TexEnvSrc(env, C3D_Alpha, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
+        C3D_TexEnvFunc(env, C3D_Alpha, GPU_MODULATE);
+    } else if (next == TexEnv::Color) {
+        C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
+        C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+    } else {
+        C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
+        C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
+    }
 }
 
 bool Renderer::drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u8 (*rgba)[4], u32 numVertices,
@@ -348,14 +425,9 @@ bool Renderer::drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u
     static const float kWhite[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     if (batchState_.uploadTint(kWhite)) {
         ++stats_.uniformUploads;
-        C3D_FVUnifSet(GPU_VERTEX_SHADER, programs_[kModeStatic].uTint, 1.0f, 1.0f, 1.0f, 1.0f);
+        C3D_FVUnifSet(GPU_VERTEX_SHADER, program(kModeStatic).uTint, 1.0f, 1.0f, 1.0f, 1.0f);
     }
-    if (batchState_.bindTexture(nullptr)) {
-        C3D_TexEnv* env = C3D_GetTexEnv(0);
-        C3D_TexEnvInit(env);
-        C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-        C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
-    }
+    bindTexture(nullptr);
     C3D_AlphaTest(false, GPU_ALWAYS, 0);
     C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_COLOR);
     C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ONE, GPU_ZERO, GPU_ONE);
@@ -382,15 +454,16 @@ bool Renderer::drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u
     return true;
 }
 
-void Renderer::drawBatches(Model& model, const Tints* tints, const C3D_Tex* const* slotTex, bool perBatchBuffer) {
-    const int uTint = programs_[mode_].uTint;
+void Renderer::drawBatches(Model& model, BatchRange range, const Tints* tints, const C3D_Tex* const* slotTex,
+                           bool perBatchBuffer) {
+    const int uTint = program(mode_).uTint;
     const u8* vbase = static_cast<const u8*>(model.vertices());
 
-    for (u32 i = 0; i < model.numBatches(); i++) {
+    for (u32 i = range.first; i < range.end; i++) {
         const Batch& b = model.batch(i);
         if (blendPass_ && (b.blend == kBlendAlpha) != (blendPass_ == 2)) continue;
-        if (onlyBatch_ >= 0 && int(i) != onlyBatch_) continue;
 
+        if (range.bounds && !batchVisible(range.bounds[i], frustum_)) continue;
         const float *color = tints && b.tint ? tints->rgba[b.tint] : baseTint_;
         if (batchState_.uploadTint(color)) {
             ++stats_.uniformUploads;
@@ -399,28 +472,7 @@ void Renderer::drawBatches(Model& model, const Tints* tints, const C3D_Tex* cons
 
         const C3D_Tex* tex = b.texture == 0xFFFF ? nullptr : model.texture(b.texture);
         if (slotTex && b.texSlot && b.texSlot < kTexSlotCount && slotTex[b.texSlot]) tex = slotTex[b.texSlot];
-        if (batchState_.bindTexture(tex)) {
-            C3D_TexEnv* env = C3D_GetTexEnv(0);
-            C3D_TexEnvInit(env);
-            if (tex) {
-                ++stats_.textureBinds;
-                C3D_TexBind(0, const_cast<C3D_Tex*>(tex));
-                if (tex->fmt == GPU_A8) {
-                    // Panda samples an alpha-only texture as white with alpha (sign and font
-                    // lettering); the PICA returns black RGB, so take RGB from the vertex colour.
-                    C3D_TexEnvSrc(env, C3D_RGB, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-                    C3D_TexEnvFunc(env, C3D_RGB, GPU_REPLACE);
-                    C3D_TexEnvSrc(env, C3D_Alpha, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-                    C3D_TexEnvFunc(env, C3D_Alpha, GPU_MODULATE);
-                } else {
-                    C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-                    C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
-                }
-            } else {
-                C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-                C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
-            }
-        }
+        bindTexture(tex);
 
         if (b.blend != batchState_.blend) {
             C3D_AlphaTest(b.blend == kBlendAlphaTest, GPU_GREATER, 127);

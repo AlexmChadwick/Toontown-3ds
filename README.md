@@ -252,10 +252,18 @@ Choose 60 fps to request a frame every display refresh. The setting is
 saved in `sdmc:/3ds/toontown3ds/fps.txt` if writable. A missing or invalid
 setting selects 30 on startup. Switching modes leaves server settings alone.
 
+On Old 3DS, 60 fps uses lighter distant scenery, a shorter fog range and
+smaller texture upload slices. After two seconds of repeated missed refreshes,
+it can reduce distant detail again until your next visit or rate change.
+The slider still controls stereoscopic 3D. New 3DS keeps its full detail range
+at both rates. The same installed game data works with every setting.
+
 Press SELECT while walking to see measured fps and the target on the bottom
-screen. An uninterrupted 60 fps run may read about 59.8. Check movement,
-crowds, stereo and battles separately. Heavy scenes and loading can miss
-refreshes. Choose 30 again for more time per frame.
+screen. An uninterrupted 60 fps run may read about 59.8. The top line shows
+late frames in the last sample. For example, `0/60 late` means all 60 frame
+starts met their refresh deadline. Check movement, crowds, stereo and battles
+separately. Heavy scenes and loading can miss refreshes. Choose 30 again
+for more time per frame and a longer view on Old 3DS.
 
 For scripted checks, put `only ratecheck` on its own line in the world
 autotest file. This toggles by D-Pad and touch, ending at the original rate.

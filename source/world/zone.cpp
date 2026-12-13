@@ -12,6 +12,7 @@
 #include <cstring>
 #include <new>
 #ifdef __3DS__
+#include <atomic>
 #include "core/gpu_sync.h"
 #include "core/memory.h"
 #include "render/renderer.h"
@@ -249,9 +250,11 @@ struct Zone::Impl {
     float halfFovV = render::kTopFovYDeg * 0.5f * 3.14159265f / 180.0f; // setCamera's lens, vertical half angle (radians)
     float halfFovH = atanf(tanf(halfFovV) * (400.0f / 240.0f));
     float planHalfFovV = halfFovV;
+    float planNear = 0.0f; // a rate change also affects places with a fixed far plane
     float planDist = 0.0f; // draw distance of the last plan (render::setPlaceFar may change it)
     int cell = -1;
     uint32_t geom = 0, tex = 0, tris = 0, draws = 0;
+    bool frameCountsDirty = false;
     // Far cover has its own bounded allowance inside total resident and inflight bytes.
     bool cover[kMaxChunks] = {};
     uint32_t coverGeom = 0, coverTex = 0;
@@ -287,11 +290,14 @@ struct Zone::Impl {
 #ifdef __3DS__
     enum JobState : uint8_t { Free, Queued, Reading, Uploading, Done, Failed };
     struct Job {
-        volatile JobState state = Free;
+        // The first upload pass reads state outside the queue lock. Publish
+        // the worker's completed buffers before handing ownership to pump().
+        std::atomic<JobState> state{Free};
         uint16_t chunk = 0;
         uint8_t lod = 0;
         uint32_t seq = 0; // queue order: the loader takes the oldest, so a re-queued chunk cannot starve another
         render::Model model;
+        bool batchBounds = false; // snapshot under the queue lock, no worker access to live settings
         render::ModelStaging staging; // loader fills the bytes; the main thread uploads
     };
     static constexpr int kJobs = 4;
@@ -314,7 +320,7 @@ struct Zone::Impl {
     LightLock lock;
     LightEvent wake;
     Thread thread = nullptr;
-    volatile bool quit = false;
+    std::atomic<bool> quit{false};
 #endif
 };
 
@@ -333,10 +339,10 @@ void loaderMain(void* arg) {
         if (!job) { LightEvent_Wait(&z.wake); continue; }
         const Chunk d = modelInfo(z.chunks[job->chunk], job->lod);
         // Bytes only. GPU upload is sliced on the main thread so one chunk cannot stall a frame.
-        const bool ok = job->staging.read(z.file, d.offset, d.size);
+        const bool ok = job->staging.read(z.file, d.offset, d.size, nullptr, job->batchBounds);
         if (ok && z.h.version < 3 && job->lod == 0) job->staging.restoreLegacyGround(z.h.branch);
         LightLock_Lock(&z.lock);
-        job->state = ok ? Zone::Impl::Uploading : Zone::Impl::Failed;
+        job->state.store(ok ? Zone::Impl::Uploading : Zone::Impl::Failed, std::memory_order_release);
         LightLock_Unlock(&z.lock);
     }
 }
@@ -808,7 +814,7 @@ static void recountMemory(Zone::Impl& z) {
     // again is first coverage, even if it started as a discretionary read.
 #ifdef __3DS__
     for (const auto& job:z.jobs) {
-        if (job.state==Zone::Impl::Free) continue;
+        if (job.state.load(std::memory_order_relaxed)==Zone::Impl::Free) continue;
 #else
     for (const auto& job:z.hostJobs) {
         if (!job.used) continue;
@@ -822,9 +828,12 @@ static void recountMemory(Zone::Impl& z) {
     }
 }
 
-// Admission only needs resident bytes. Count visible meshes once after all
-// publications, parked restores and headroom evictions for this update.
+// Admission only needs resident bytes. The real renderer counts its own
+// submissions. Only repeat the visibility walk when a diagnostic or host
+// test asks for pre-render estimates.
 static void recountFrame(Zone::Impl& z) {
+    if (!z.frameCountsDirty) return;
+    z.frameCountsDirty = false;
     z.tris = z.draws = 0;
     if (!z.haveCamera) {
         uint32_t nearDraws = 0, nearTris = 0, farDraws = 0, farTris = 0;
@@ -854,6 +863,7 @@ static void recountFrame(Zone::Impl& z) {
         const Chunk& c = z.chunks[i];
         if (!(z.lod[i] ? c.lowSize : c.size)) return false;
         if (static_cast<int>(i) == z.cell) return distance2(z.camEye, c) <= dist * dist;
+        if (!z.desired[i]) return false;
         if (z.h.version >= 2 && !z.inCone[i] && z.lod[i] != 1) return false;
         return inView(c, z.camEye, fwd, right, up, dist, z.halfFovV, z.halfFovH);
     };
@@ -925,7 +935,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     if (z.haveCamera) cameraBasis(z.camEye, z.camTarget, fwd, right, up);
     if (next>=0 && !replan && z.haveCamera && !z.plannedCam) replan=true;
     // A place far set after the first plan (Cog HQ hoods) must add the chunks past the PVS.
-    if (next>=0 && !replan && z.planDist!=tt::render::activeQuality().drawDistance) replan=true;
+    if (next>=0 && !replan && (z.planDist!=tt::render::activeQuality().drawDistance ||
+        z.planNear!=tt::render::activeQuality().lodNear)) replan=true;
     if (next>=0 && !replan && z.haveCamera && z.plannedCam) {
         const float dx=z.camEye.x-z.planEye.x, dy=z.camEye.y-z.planEye.y, dz=z.camEye.z-z.planEye.z;
         const float facing=fwd.x*z.planFwd.x+fwd.y*z.planFwd.y+fwd.z*z.planFwd.z;
@@ -1111,6 +1122,12 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             const uint64_t geomCap = z.retainGeom < kGeometryBudget ? z.retainGeom : kGeometryBudget;
             const uint64_t texCap = z.retainTex < kTextureBudget ? z.retainTex : kTextureBudget;
             const uint32_t drawCap = viewCap ? kDrawBudget : 150u;
+            // A soft budget limits upgrades only. Never drop a replacement far
+            // mesh, the ground or a close building to meet the 60 fps target.
+            const bool fast=viewCap && quality.fast;
+            auto detailFits=[&](uint64_t tr, uint64_t dr) {
+                return !fast || (tr<=quality.detailTris() && dr<=quality.detailDraws());
+            };
             int signPick[2] = {-1, -1};
             float signScore[2] = {-1.0f, -1.0f};
             auto markNear=[&](uint16_t id) {
@@ -1241,7 +1258,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 const uint64_t trR=tr+restTris, drR=dr+restDraws;
                 const bool restOk=trR<=kTriangleBudget && drR<=kSubmitDrawCap;
                 const bool countOk=restOk && dr<=drawCap;
-                const bool fits=memOk && restOk && dr<=kDrawBudget;
+                const bool fits=memOk && restOk && dr<=kDrawBudget &&
+                                (mustNear || id==next || detailFits(trR,drR));
                 // lodMust may stay near only when BOTH the 150-draw file cap and
                 // the 15k triangle cap still have room (Toon Hall). Draws alone
                 // used to keep the near ring and a street settled at 154 draws
@@ -1250,7 +1268,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                                                 : trR<=kTriangleBudget && drR<=kSubmitDrawCap;
                 const bool keepNear=nearResident && within && memOk && underSubmit &&
                                     (viewCap ? mustNear : countOk);
-                if (keepNear || (fits && (within || nearResident || signNear))) {
+                if (keepNear || (fits && (within || (!fast && nearResident) || signNear || (fast && id==next)))) {
                     mustOver[id]=keepNear && !restOk;
                     markNear(id);
                     geom=g; tex=t;
@@ -1322,8 +1340,12 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                     const uint64_t t=tex>=low.tex ? tex-low.tex+high.tex : high.tex;
                     const uint64_t tr=viewTris>=low.tris ? viewTris-low.tris+high.tris : high.tris;
                     const uint64_t dr=viewDraws>=low.draws ? viewDraws-low.draws+high.draws : high.draws;
-                    return g<=geomCap && t<=texCap && tr<=kTriangleBudget && dr<=kDrawBudget;
+                    return g<=geomCap && t<=texCap && tr<=kTriangleBudget && dr<=kDrawBudget &&
+                           (distance2(feet,high)<=must2 || detailFits(tr,dr));
                 };
+                // Do not dislodge a good mid-distance mesh to chase a sign
+                // which cannot fit the smaller detail envelope.
+                if (fast && !signFits() && distance2(feet,high)>must2) continue;
                 while (!signFits()) {
                     int victim=-1;
                     float worstSize=0, worstDist=-1.0f;
@@ -1358,6 +1380,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         if (turning) z.turnTicks=6;
         z.lastPlan=feet;
         z.planDist=quality.drawDistance;
+        z.planNear=quality.lodNear;
         z.plannedCam=z.haveCamera;
         if (z.haveCamera) { z.planEye=z.camEye; z.planFwd=fwd; z.planHalfFovV=z.halfFovV; }
         z.planned=true;
@@ -1415,10 +1438,12 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     // An orbit can bring a missing mesh into view behind a long detail
     // upload. Spend the same budget on first coverage before replacements.
     {
-        uint32_t budget=kUploadBudgetUs;
+        // Hold some of the shorter frame for drawing and audio. Give
+        // missing coverage priority over optional detail in either mode.
+        uint32_t budget=render::activeQuality().fast ? 3000u : kUploadBudgetUs;
         bool nearDone=false;
         for (int pass=0; pass<2 && budget; ++pass) for (auto& j:z.jobs) {
-            if (j.state!=Impl::Uploading || !budget) continue;
+            if (!budget || j.state.load(std::memory_order_acquire)!=Impl::Uploading) continue;
             const bool missing=z.inCone[j.chunk] && !z.resident[j.chunk];
             if (missing!=(pass==0)) continue;
             // One near mesh finishes its upload per frame. Far meshes are the
@@ -1539,7 +1564,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     auto readInFlight=[&](uint16_t i, int* otherLod) {
         *otherLod=-1;
 #ifdef __3DS__
-        for (auto& job:z.jobs) if (job.state!=Impl::Free && job.chunk==i) {
+        for (auto& job:z.jobs) if (job.state.load(std::memory_order_relaxed)!=Impl::Free && job.chunk==i) {
             *otherLod=job.lod;
             return true;
         }
@@ -1728,6 +1753,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         z.inflightGeom+=d.geom; z.inflightTex+=d.tex;
 #ifdef __3DS__
         LightLock_Lock(&z.lock);
+        // Old 3DS can switch rates with this chunk still resident.
+        slot->batchBounds=!render::baseQuality().new3ds;
         slot->chunk=i; slot->lod=lod; slot->seq=z.jobSeq++; slot->state=Impl::Queued;
         LightLock_Unlock(&z.lock);
         LightEvent_Signal(&z.wake);
@@ -1868,7 +1895,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             if (z.deferRetirement && !synced && z.submitted[i]) continue;
             if (!canFree(i)) continue;
             bool busy=false;
-            for (auto& j:z.jobs) if (j.state!=Impl::Free && j.chunk==i) busy=true;
+            for (auto& j:z.jobs) if (j.state.load(std::memory_order_relaxed)!=Impl::Free && j.chunk==i) busy=true;
             if (busy) continue;
             if (z.seenAt[i]<seen) { best=static_cast<int>(i); seen=z.seenAt[i]; }
         }
@@ -1889,7 +1916,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     }
     if (evicted) recountMemory(z);
 #endif
-    recountFrame(z);
+    z.frameCountsDirty=true;
     return true;
 }
 bool Zone::loading() const {
@@ -1922,6 +1949,7 @@ void Zone::setCamera(const Vec3& eye, const Vec3& target, float fovYDeg) {
     if (!impl_) return;
     if (!std::isfinite(eye.x) || !std::isfinite(eye.y) || !std::isfinite(eye.z) ||
         !std::isfinite(target.x) || !std::isfinite(target.y) || !std::isfinite(target.z)) return;
+    impl_->frameCountsDirty=true;
     impl_->camEye=eye;
     impl_->camTarget=target;
     const float halfV=std::isfinite(fovYDeg) && fovYDeg>1.0f && fovYDeg<170.0f
@@ -2034,7 +2062,7 @@ int Zone::completeLoads() {
         j.used=false;
         ++n;
     }
-    if (n) { recountMemory(z); recountFrame(z); }
+    if (n) { recountMemory(z); z.frameCountsDirty=true; }
     return n;
 #endif
 }
@@ -2103,9 +2131,13 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
 #ifdef __3DS__
     if (drawHook_)
         for (uint32_t j=0;j<ndrawn;++j) drawHook_(drawHookUser_, z.models[drawn[j]], z.lod[drawn[j]]==1);
+    const bool cullBatches = !placement && render::activeQuality().fast;
     for (int pass=1;pass<=2;++pass) {
         renderer.setBlendPass(pass);
-        for (uint32_t j=0;j<ndrawn;++j) renderer.drawModel(z.models[drawn[j]], identity);
+        for (uint32_t j=0;j<ndrawn;++j) {
+            auto& model=z.models[drawn[j]];
+            renderer.drawModel(model, identity, nullptr, nullptr, cullBatches ? model.batchBounds() : nullptr);
+        }
     }
     renderer.setBlendPass(0);
 #else
@@ -2165,8 +2197,16 @@ int Zone::numVisible() const {
     return static_cast<int>(impl_->chunks[impl_->cell].numVis);
 }
 uint16_t Zone::version() const { return impl_ ? impl_->h.version : 0; }
-uint32_t Zone::triangles() const { return impl_ ? impl_->tris : 0; }
-uint32_t Zone::drawCalls() const { return impl_ ? impl_->draws : 0; }
+uint32_t Zone::triangles() const {
+    if (!impl_) return 0;
+    recountFrame(*impl_);
+    return impl_->tris;
+}
+uint32_t Zone::drawCalls() const {
+    if (!impl_) return 0;
+    recountFrame(*impl_);
+    return impl_->draws;
+}
 int Zone::chunkLod(int i) const { return impl_ && i>=0 && i<numChunks() && impl_->resident[i] ? impl_->lod[i] : -1; }
 uint32_t Zone::geometryBytes() const { return impl_ ? impl_->geom : 0; }
 uint32_t Zone::textureBytes() const { return impl_ ? impl_->tex : 0; }

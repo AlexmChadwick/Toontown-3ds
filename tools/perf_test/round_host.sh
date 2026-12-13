@@ -17,6 +17,8 @@ run() {
         "$out/$test" "$out/server.txt"
     elif [[ $test == ttc_links ]]; then
         "$out/$test" "$data"
+    elif [[ $test == view_sweep ]]; then
+        "$out/$test" "$data/zones"
     elif [[ $test == zone_preview ]]; then
         "$out/$test" "$data"/zones/{2000,2200,2300}.tz
     elif [[ $test == zone_open ]]; then
@@ -54,5 +56,6 @@ for test in owner safe_zone remote_net street_interest extensions; do
 done
 run projection source/ui/test/projection_test.cpp
 run zone_preview -pthread tools/perf_test/zone_preview.cpp source/world/{zone,collision}.cpp
+run view_sweep -O2 tools/perf_test/view_sweep.cpp source/world/{zone,collision}.cpp
 run zone_open tools/perf_test/zone_open.cpp source/world/{zone,collision}.cpp
 echo 'All host checks exited 0'

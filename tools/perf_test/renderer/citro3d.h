@@ -1,0 +1,84 @@
+#pragma once
+// Record the draw state under test. No hardware timing or rasterization.
+#include <3ds.h>
+#include <cstring>
+using s16 = int16_t;
+enum {
+    GFX_BOTTOM, GFX_LEFT, GFX_RIGHT, GFX_TOP, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8, GPU_SHORT,
+    GPU_UNSIGNED_BYTE, GPU_VERTEX_SHADER, C3D_CLEAR_ALL, GPU_FOG, GPU_NO_FOG, GPU_PLAIN_DENSITY,
+    GPU_GREATER, GPU_ALWAYS, GPU_WRITE_ALL, GPU_WRITE_COLOR, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO,
+    GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_CULL_NONE, GPU_CULL_BACK_CCW, C3D_RGB, C3D_Alpha,
+    C3D_Both, GPU_PRIMARY_COLOR, GPU_TEXTURE0, GPU_MODULATE, GPU_REPLACE, GPU_TRIANGLES, C3D_UNSIGNED_SHORT
+};
+constexpr int GPU_A8 = 8;
+using GPU_CULLMODE = int;
+constexpr float C3D_AspectRatioTop = 1;
+#define GX_TRANSFER_FLIP_VERT(x) 0
+#define GX_TRANSFER_OUT_TILED(x) 0
+#define GX_TRANSFER_RAW_COPY(x) 0
+#define GX_TRANSFER_IN_FORMAT(x) 0
+#define GX_TRANSFER_OUT_FORMAT(x) 0
+#define GX_TRANSFER_SCALING(x) 0
+struct C3D_FVec {
+    union { struct { float w, z, y, x; }; float c[4]; };
+};
+union C3D_Mtx { C3D_FVec r[4]; float m[16]; };
+struct C3D_Tex { int fmt; };
+struct C3D_TexEnv { int rgb, alpha, rgbOp, alphaOp; };
+struct C3D_RenderTarget {};
+struct C3D_FogLut {};
+struct C3D_AttrInfo {};
+struct C3D_BufInfo {};
+struct DVLB_s { int DVLE[1]; };
+struct shaderProgram_s { int vertexShader; };
+inline C3D_FVec FVec4_New(float x, float y, float z, float w) {
+    C3D_FVec v{};
+    v.x = x; v.y = y; v.z = z; v.w = w;
+    return v;
+}
+inline C3D_FVec FVec3_New(float x, float y, float z) { return FVec4_New(x, y, z, 1); }
+inline C3D_FVec FVec4_Add(C3D_FVec, C3D_FVec b) { return b; }
+inline C3D_FVec FVec4_Subtract(C3D_FVec, C3D_FVec b) { return b; }
+inline C3D_FVec FVec4_Negate(C3D_FVec b) { return b; }
+inline C3D_FVec Mtx_MultiplyFVec4(const C3D_Mtx*, C3D_FVec) { return {}; }
+inline void Mtx_Multiply(C3D_Mtx* m, const C3D_Mtx*, const C3D_Mtx*) {
+    *m = {};
+    m->r[0].x = m->r[1].y = m->r[2].z = m->r[3].w = 1;
+}
+inline float C3D_GetCmdBufUsage() { return 0; }
+inline float C3D_AngleFromDegrees(float d) { return d; }
+inline float FogLut_CalcZ(...) { return 1; }
+inline DVLB_s* DVLB_ParseFile(...) { static DVLB_s d{}; return &d; }
+inline int shaderInstanceGetUniformLocation(int, const char* name) { return !std::strcmp(name, "blend"); }
+inline C3D_RenderTarget* C3D_RenderTargetCreate(...) { static C3D_RenderTarget t; return &t; }
+inline C3D_AttrInfo* C3D_GetAttrInfo() { return nullptr; }
+inline C3D_BufInfo* C3D_GetBufInfo() { return nullptr; }
+#define STUB(name) inline void name(...) {}
+STUB(C3D_RenderTargetClear) STUB(C3D_RenderTargetDelete) STUB(C3D_RenderTargetSetOutput) STUB(C3D_FrameDrawOn)
+STUB(C3D_BindProgram) STUB(shaderProgramFree) STUB(DVLB_Free)
+inline int shaderProgramInit(shaderProgram_s*) { return 0; }
+inline int shaderProgramSetVsh(shaderProgram_s* p, ...) { p->vertexShader = 1; return 0; }
+STUB(C3D_FogGasMode) STUB(C3D_FogColor) STUB(C3D_FogLutBind) STUB(FogLut_FromArray) STUB(C3D_FVUnifMtx4x4)
+STUB(C3D_DepthMap) STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend) STUB(C3D_CullFace)
+STUB(AttrInfo_Init) STUB(AttrInfo_AddLoader) STUB(BufInfo_Init) STUB(BufInfo_Add)
+STUB(Mtx_PerspTilt) STUB(Mtx_PerspStereoTilt) STUB(Mtx_LookAt)
+#undef STUB
+inline C3D_TexEnv env{};
+inline C3D_Tex* bound;
+inline unsigned envWrites, blendWrites;
+inline float blend;
+inline C3D_TexEnv* C3D_GetTexEnv(int) { ++envWrites; return &env; }
+inline void C3D_TexBind(int, C3D_Tex* tex) { bound = tex; }
+inline void C3D_TexEnvInit(C3D_TexEnv* p) { *p = {}; }
+inline void C3D_TexEnvSrc(C3D_TexEnv* p, int mask, int src, int, int) {
+    if (mask != C3D_Alpha) p->rgb = src;
+    if (mask != C3D_RGB) p->alpha = src;
+}
+inline void C3D_TexEnvFunc(C3D_TexEnv* p, int mask, int op) {
+    if (mask != C3D_Alpha) p->rgbOp = op;
+    if (mask != C3D_RGB) p->alphaOp = op;
+}
+inline void C3D_FVUnifSet(int, int loc, float v, float, float, float) {
+    if (loc == 1) { ++blendWrites; blend = v; }
+}
+void C3D_DrawElements(int, u32 count, int, const u16* indices);

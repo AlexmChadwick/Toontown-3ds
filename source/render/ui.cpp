@@ -946,7 +946,8 @@ void Ui::drawDebug(const Context& c) {
         const u32 bad = C2D_Color32(0xFF, 0x80, 0x80, 0xFF);
         C2D_TextBufClear(debugBuf_);
         numDebugLines_ = 0;
-        debugLine(8, 4, 0.5f, kWhite, "Debug  (%s)   SELECT hides", c.isNew3ds ? "New 3DS" : "Old 3DS");
+        debugLine(8, 4, 0.45f, kWhite, "%s  %u/%u late  SELECT hides",
+                  c.isNew3ds ? "New 3DS" : "Old 3DS", c.lateFrames, c.frameIntervals);
         debugLine(8, 24, 0.5f, c.fps >= c.targetFps - 0.5f ? good : bad, "%.1f/%d fps  cpu %.1f ms  gpu %.1f ms", c.fps, c.targetFps, c.cpuMs,
                   c.gpuMs);
         debugLine(8, 42, 0.5f, kWhite, "draws %u  tris %u  models %u (+%u culled)", c.drawCalls, c.triangles,

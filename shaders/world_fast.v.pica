@@ -1,0 +1,38 @@
+; Old 3DS 60. modelView includes the projection from this eye.
+; World/static mesh vertex shader. Vertex layout matches tools/pipeline/ttm.py:
+;   v0 = s16 position (quantized; dequantization is folded into modelView)
+;   v1 = s16 uv (x/1024)
+;   v2 = u8 rgba
+.fvec modelView[4]
+.fvec tint
+; xy added to the texture coordinates (Renderer::setUvShift: scrolling water)
+.fvec uvShift
+
+; x = 1/255 (color), y = 1/1024 (uv), z = 1, w = 0
+.constf consts(0.003921569, 0.0009765625, 1.0, 0.0)
+.alias  ones consts.zzzz
+
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+
+.alias inpos v0
+.alias intex v1
+.alias inclr v2
+
+.proc main
+    mov r0.xyz, inpos
+    mov r0.w, ones
+
+    dp4 outpos.x, modelView[0], r0
+    dp4 outpos.y, modelView[1], r0
+    dp4 outpos.z, modelView[2], r0
+    dp4 outpos.w, modelView[3], r0
+
+    mul r3, consts.yyyy, intex
+    add outtc0, uvShift, r3
+
+    mul r2, consts.xxxx, inclr
+    mul outclr, tint, r2
+    end
+.end

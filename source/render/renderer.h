@@ -40,8 +40,9 @@ public:
     const C3D_FVec& eye() const { return eye_; } // camera position of the current world pass (billboards)
     // slotTex (optional, kTexSlotCount entries): per-draw textures for batches whose
     // texSlot is non-zero (toon clothing). A null entry keeps the batch's own texture.
+    // Only an untransformed zone mesh may pass world-space batch bounds.
     void drawModel(Model& model, const C3D_Mtx& world, const Tints* tints = nullptr,
-                   const C3D_Tex* const* slotTex = nullptr);
+                   const C3D_Tex* const* slotTex = nullptr, const BatchBounds* bounds = nullptr);
     // Vertex-animated part: blends anim frames a and b (weight `blend` on b).
     // The current frame's view frustum test (world-space sphere).
     bool inView(const C3D_FVec& center, float radius) const { return sphereVisible(center, radius); }
@@ -130,7 +131,10 @@ private:
     // scale), which only makes the sphere conservative.
     bool beginDraw(const float* boundsMin, const float* boundsMax, const C3D_Mtx& world);
     void setModelView(const C3D_Mtx& world, const float* posScale, const float* posOffset);
-    void drawBatches(Model& model, const Tints* tints, const C3D_Tex* const* slotTex, bool perBatchBuffer);
+    struct BatchRange { u32 first, end; const BatchBounds* bounds = nullptr; };
+    BatchRange batchRange(const Model& model) const;
+    void drawBatches(Model& model, BatchRange range, const Tints* tints, const C3D_Tex* const* slotTex, bool perBatchBuffer);
+    void bindTexture(const C3D_Tex* tex);
     bool sphereVisible(const C3D_FVec& center, float radius) const;
 
     float baseTint_[4] = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -149,18 +153,24 @@ private:
     C3D_FogLut fogLut_{};
     u8* scratch_ = nullptr; // drawAdditive ring (linear memory)
     u32 scratchUsed_ = 0;
-    Program programs_[kModeCount];
+    Program programs_[2 * kModeCount];
+    bool combined_ = false;
+    const Program& program(int mode) const { return programs_[mode + (combined_ ? kModeCount : 0)]; }
     int mode_ = kModeNone;
 
     C3D_RenderTarget* topLeft_ = nullptr;
     C3D_RenderTarget* topRight_ = nullptr;
 
     C3D_Mtx projection_{};
-    C3D_Mtx view_{};
+    C3D_Mtx modelBasis_{}; // view, or projection * view with the fast shaders
     C3D_FVec eye_{};
     C3D_FVec frustum_[6]{}; // world-space planes (xyz normal, w distance), inside >= 0
     FrameStats stats_{};
     BatchState batchState_{};
+    enum class TexEnv : u8 { Unknown, Solid, Alpha, Color };
+    TexEnv texEnv_ = TexEnv::Unknown;
+    bool morphBlendValid_ = false;
+    float morphBlend_ = 0;
 };
 
 } // namespace tt::render

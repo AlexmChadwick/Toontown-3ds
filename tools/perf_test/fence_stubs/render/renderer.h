@@ -30,6 +30,7 @@ public:
         std::swap(bytes, other.bytes);
         std::swap(submitted, other.submitted);
     }
+    const void* batchBounds() const { return nullptr; }
     void setSignLodBias(float) {}
     template<class Match> void discardBatchIf(Match) {}
     void applyAnisoLodBias() {}
@@ -38,7 +39,7 @@ public:
 class Renderer {
 public:
     void setBlendPass(int) {}
-    void drawModel(Model& m, const C3D_Mtx&) {
+    void drawModel(Model& m, const C3D_Mtx&, const void*, const void*, const void*) {
         assert(m.loaded());
         m.submitted = epoch;
     }
@@ -47,7 +48,7 @@ public:
 // The test supplies completed jobs directly. No worker or uploads should run.
 struct ModelStaging {
     enum class Result { Pending, Complete, Error };
-    bool read(FILE*, uint32_t, uint32_t) { assert(false); return false; }
+    bool read(FILE*, uint32_t, uint32_t, FILE* = nullptr, bool = false) { assert(false); return false; }
     void restoreLegacyGround(uint32_t) { assert(false); }
     Result pump(Model&, unsigned) { assert(false); return Result::Error; }
     void reset() {}

@@ -84,6 +84,7 @@ struct Context {
     // Debug
     float fps, cpuMs, gpuMs, drawMs;
     int targetFps = 30;
+    unsigned lateFrames = 0, frameIntervals = 0;
     unsigned drawCalls, triangles, modelsDrawn, modelsCulled;
     bool isNew3ds;
     // Network (Debug tab); netState null = offline.
