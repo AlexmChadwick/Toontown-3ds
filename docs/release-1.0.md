@@ -33,8 +33,8 @@ The installer with SHA-256
 `552c4782c32f32b24c447b4d0bee57e66966e569b178c393eac83541c4c1761e`
 (1267348416 bytes) and the earlier
 `49b2a85712badb62f99fdc1e21dce18e9d7f9329d69daec25acea0a31b99c7b0` carry TMD
-version 0 and no build id. Both lack the MiniGolf and Country Club maze data
-above.
+version 0 and no build id. QA-20261119-587 found the first one lacks the
+MiniGolf and Country Club maze data above.
 
 ## Known issues
 
