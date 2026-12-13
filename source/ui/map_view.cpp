@@ -51,14 +51,19 @@ void initText() {
     }
 }
 
-void drawArrow(float px, float py, float h, float big) {
+void drawArrow(float px, float py, float h, float big, bool street = false) {
     const float fx = -sinf(h), fy = -cosf(h); // screen-space forward
     const float sx = -fy, sy = fx, b = big, t = big * 0.54f, w = big * 0.5f, s = big * 0.77f;
     const float tw = w * 0.69f, tt = t * 0.71f;
-    C2D_DrawTriangle(px + fx * b, py + fy * b, theme::kInk, px - fx * t + sx * w, py - fy * t + sy * w, theme::kInk,
-                     px - fx * t - sx * w, py - fy * t - sy * w, theme::kInk, 0.6f);
+    // Most street maps have dark navy gutters next to the tunnel entrances.
+    // A paper rim separates the pointer from those gutters and from the
+    // tunnel's ink outline. Keep the dark rim on grass and on the paper key.
+    const u32 rim = street ? theme::kPaper : theme::kInk;
+    const u32 base = street ? theme::kRedDark : theme::kRed;
+    C2D_DrawTriangle(px + fx * b, py + fy * b, rim, px - fx * t + sx * w, py - fy * t + sy * w, rim,
+                     px - fx * t - sx * w, py - fy * t - sy * w, rim, 0.6f);
     C2D_DrawTriangle(px + fx * s, py + fy * s, theme::kRed, px - fx * tt + sx * tw, py - fy * tt + sy * tw,
-                     theme::kRed, px - fx * tt - sx * tw, py - fy * tt - sy * tw, theme::kRed, 0.6f);
+                     base, px - fx * tt - sx * tw, py - fy * tt - sy * tw, base, 0.6f);
 }
 
 // Keep the same eight-pixel footprint on the map and the key. Use only solid
@@ -133,12 +138,16 @@ void drawMapFrame(const Context& c, const MapSource& map, float fx0, float fy0, 
     theme::paper(fx0, fy0, fw, fh, 6.0f, theme::kPaperShade);
     const float areaX = fx0 + 5, areaY = fy0 + 5, areaW = fw - 10, areaH = fh - 10;
     const bool hasMap = map.image && map.w && map.h;
+    // Indoors the map can keep showing the exterior and the last doorway.
+    // The interior index is the exterior branch plus 500 and the block.
+    const auto kind = world::placeKind(hasMap && c.mapOutside && c.currentZone >= 500
+                                          ? c.currentZone - 500 : c.currentZone);
     const float minX = hasMap ? map.minX : c.zoneMinX, maxX = hasMap ? map.maxX : c.zoneMaxX;
     const float minY = hasMap ? map.minY : c.zoneMinY, maxY = hasMap ? map.maxY : c.zoneMaxY;
     const float zw = fmaxf(1.0f, maxX - minX), zh = fmaxf(1.0f, maxY - minY);
     const float scale = hasMap ? fminf(areaW / map.w, areaH / map.h) * map.w / zw : fminf(areaW / zw, areaH / zh);
     int rows[kLegendRows], count = 0;
-    if (areaW - zw * scale >= 70 && (c.mapOutside || world::placeKind(c.currentZone) != world::PlaceKind::Interior)) {
+    if (areaW - zw * scale >= 70 && (c.mapOutside || kind != world::PlaceKind::Interior)) {
         if (!c.mapNoArrow) rows[count++] = 0;
         for (int r = 1; r < kLegendRows; ++r) {
             for (int i = 0; i < c.numMarkers; ++i) {
@@ -154,7 +163,7 @@ void drawMapFrame(const Context& c, const MapSource& map, float fx0, float fy0, 
     auto mx = [&](float x) { return ox + (x - minX) * scale; };
     auto my = [&](float y) { return oy + (maxY - y) * scale; };
 
-    const bool indoors = !hasMap && world::placeKind(c.currentZone) == world::PlaceKind::Interior;
+    const bool indoors = !hasMap && kind == world::PlaceKind::Interior;
     if (key.w > 0) drawKeyPaper(key, count);
     if (hasMap) {
         // Narrow cream mat around the printed map.
@@ -175,11 +184,12 @@ void drawMapFrame(const Context& c, const MapSource& map, float fx0, float fy0, 
         float x = mx(c.markers[i].x), y = my(c.markers[i].y);
         if (rect.marker(&x, &y, 4)) drawMark(x, y, c.markers[i].color);
     }
-    // Player arrow (heading 0 = +Y = up on the map; positive heading turns left), outlined in
-    // ink so it reads on grass, water and paths alike.
+    // Heading 0 = +Y = up on the map. Positive heading turns left.
     const float h = c.playerHeadingDeg * 3.14159265f / 180.0f;
     float px = mx(c.playerX), py = my(c.playerY);
-    if (!c.mapNoArrow && rect.marker(&px, &py, 13)) drawArrow(px, py, h, 13.0f);
+    if (!c.mapNoArrow && rect.marker(&px, &py, 13)) {
+        drawArrow(px, py, h, 13.0f, hasMap && kind == world::PlaceKind::Street);
+    }
     if (key.w > 0) {
         initText();
         // Finish the solid shapes before switching to the font texture.
