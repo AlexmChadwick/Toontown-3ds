@@ -158,7 +158,11 @@ private:
     ReadAhead pumpRoomNext(int shop);
     void cancelRoomNext();
     void pumpSmoke();
+    void pumpCommon();
+    void readAheadFirstShop();
     RoomShop roomNext_;
+    world::LoadTicket commonTicket_ = world::kNoTicket;
+    int nextFailedShop_ = -1; // a read-ahead that failed is not retried (the step reads it and reports)
     world::LoadTicket nextTickets_[2] = {world::kNoTicket, world::kNoTicket}; // walls, props
     int nextWaitFrames_ = 0; // frames a step has waited on the read-ahead
     world::LoadTicket smokeTickets_[6] = {};

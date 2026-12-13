@@ -903,6 +903,9 @@ void drawRoomPart(render::Renderer& renderer, render::Model& model, const ui::Ma
 
 void FrontEnd::releaseRoom() {
     cancelRoomNext();
+    world::AssetLoader::cancel(commonTicket_);
+    commonTicket_ = world::kNoTicket;
+    nextFailedShop_ = -1;
     for (world::LoadTicket& t : smokeTickets_) {
         world::AssetLoader::cancel(t);
         t = world::kNoTicket;
@@ -952,6 +955,7 @@ void FrontEnd::cancelRoomNext() {
 
 // Starts or advances the read-ahead of `shop` into roomNext_ (one shop at a time).
 FrontEnd::ReadAhead FrontEnd::pumpRoomNext(int shop) {
+    if (shop == nextFailedShop_) return ReadAhead::Failed;
     if (roomNext_.shop != shop) {
         cancelRoomNext();
         roomNext_.shop = shop;
@@ -972,6 +976,7 @@ FrontEnd::ReadAhead FrontEnd::pumpRoomNext(int shop) {
             t = world::kNoTicket;
         } else if (st != world::LoadStatus::Pending) {
             cancelRoomNext();
+            nextFailedShop_ = shop;
             return ReadAhead::Failed;
         }
     }
@@ -1001,6 +1006,35 @@ void FrontEnd::pumpSmoke() {
     smokeRequested_ = true;
 }
 
+// The floor / background / spotlight, read ahead with the first shop.
+void FrontEnd::pumpCommon() {
+    if (commonTicket_ == world::kNoTicket) return;
+    const world::LoadStatus st = world::AssetLoader::poll(commonTicket_);
+    if (st == world::LoadStatus::Pending) return;
+    if (st == world::LoadStatus::Ready && !roomCommon_.loaded()) world::AssetLoader::takeModel(commonTicket_, roomCommon_);
+    else world::AssetLoader::cancel(commonTicket_);
+    commonTicket_ = world::kNoTicket;
+}
+
+// Pick-a-Toon with an empty square: read the room and the first shop ahead, as MakeAToon has
+// every shop loaded before it shows (reading them at the tap stalled the top screen ~300 ms).
+void FrontEnd::readAheadFirstShop() {
+    if (roomShops_[0].shop >= 0 || roomShops_[1].shop >= 0) { // back from Make-A-Toon
+        releaseRoom(); // the previous frame is complete
+        return;
+    }
+    bool empty = false;
+    for (int i = 0; i < net::kMaxAvatars && !empty; i++) empty = !net_->avatarInSlot(static_cast<uint8_t>(i));
+    if (!empty || roomFailed_) {
+        if (roomCommon_.loaded() || commonTicket_ != world::kNoTicket || roomNext_.shop >= 0) releaseRoom();
+        return;
+    }
+    if (!roomCommon_.loaded() && commonTicket_ == world::kNoTicket)
+        commonTicket_ = world::AssetLoader::requestModel("romfs:/baked/mat_room/mat_room_common.ttm");
+    pumpCommon();
+    pumpRoomNext(kRoomBody); // MakeStep::Species
+}
+
 bool FrontEnd::ensureRoom() {
     if (roomFailed_) return false;
     const int shop = shopForStep(step_);
@@ -1024,15 +1058,19 @@ bool FrontEnd::ensureRoom() {
     // We draw after C3D_FrameBegin: the previous frame no longer reads what is replaced here.
     const u64 t0 = osGetTime();
     char path[64];
+    pumpCommon();
+    world::AssetLoader::cancel(commonTicket_); // still in flight: read it here
+    commonTicket_ = world::kNoTicket;
     bool ok = roomCommon_.loaded() || roomCommon_.load("romfs:/baked/mat_room/mat_room_common.ttm");
     const bool first = cur.shop < 0; // MakeAToon's first shop is posed in place, not dropped
     RoomShop& slot = first ? cur : other;
     bool readAhead = false;
-    if (!first && roomNext_.shop == shop) {
+    if (roomNext_.shop == shop) {
         const ReadAhead ra = pumpRoomNext(shop);
         // A read in flight usually lands within a few frames: keep the current shop up until then
-        // rather than reading the same files again here. After 2 s read them here.
-        if (ra == ReadAhead::Pending && ++nextWaitFrames_ < 60) return true;
+        // rather than reading the same files again here. After 2 s read them here. The first
+        // shop has nothing on screen to keep, so it reads at once.
+        if (ra == ReadAhead::Pending && !first && ++nextWaitFrames_ < 60) return true;
         if (ra == ReadAhead::Ready) {
             slot.walls.unload();
             slot.props.unload();
@@ -1175,7 +1213,9 @@ void FrontEnd::drawLoadingScroll(const char* label) {
 
 void FrontEnd::drawTop(render::Renderer& renderer) {
     const bool room = screen_ == Screen::Make && ensureRoom();
-    if (!room && roomCommon_.loaded()) releaseRoom(); // left Make-A-Toon: the previous frame is complete
+    if (screen_ == Screen::Pick) readAheadFirstShop();
+    else if (!room && (roomCommon_.loaded() || commonTicket_ != world::kNoTicket || roomNext_.shop >= 0))
+        releaseRoom(); // left Make-A-Toon: the previous frame is complete
     // The title logo covers the top third: aim higher there so the toon stands below it.
     const bool loading = screen_ == Screen::Connecting || screen_ == Screen::Entering;
     const bool logo = (screen_ == Screen::Title || loading) && logo_.loaded() && logo_.texture(0);
