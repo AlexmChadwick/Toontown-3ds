@@ -33,8 +33,11 @@ int main() {
         assert(!isLaserHazard(0));  // blank
         assert(!isLaserHazard(1));  // number 1
         assert(!isLaserHazard(9));  // number 9
-        assert(isLaserHazard(12));  // hidden bomb
-        assert(isLaserHazard(13));  // bomb
+        // DistributedLaserField.gridSymbols: 10 square, 11 hidden bomb, 12 skull, 13 triangle.
+        assert(!isLaserHazard(10)); // square
+        assert(isLaserHazard(11));  // hidden bomb
+        assert(isLaserHazard(12));  // skull
+        assert(!isLaserHazard(13)); // triangle
         std::printf("pass: laser field tile indexing and hazard detection\n");
     }
 
