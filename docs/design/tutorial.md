@@ -25,6 +25,12 @@ and `tb1` (HQ). `Client::changeZone` converts canonical destinations back to the
 id just before sending an Astron location update. Nothing in the baked data contains a
 per-player dynamic id.
 
+On `enterTutorial` the loading card (`ui/zone_load_screen.*`, "Loading the building...") is
+presented for one frame, then the canonical place loads at the top of the next frame
+(`requestTutorialPlace` / `loadTutorialPlace` in `main.cpp`); net events after
+`TutorialEnter` wait in the queue until then. Loading inside the event loop had frozen the
+last Make-a-Toon frame for 617 ms in Old Azahar before cutting to Tom's shop.
+
 Bake the assets from this worktree (Python is isolated):
 
 ```sh

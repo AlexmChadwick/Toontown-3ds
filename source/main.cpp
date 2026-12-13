@@ -608,6 +608,9 @@ int main() {
         suits.setZone(zone);
     };
     // ---- tutorial ----
+    // Network zone of a Toontorial place waiting to load. The loading card is presented for one
+    // frame first: the interior's open() stalled on the last Make-a-Toon frame (617 ms in Old Azahar).
+    u32 tutorialCardZone = 0;
     // enterTutorial already moved our Astron interest to the dynamic shop zone.  Load its
     // canonical bake before that interest generates Tutorial Tom and the interior objects.
     auto loadTutorialPlace = [&](u32 networkZone) {
@@ -627,6 +630,12 @@ int main() {
         player.reset(x, y, z, h);
         TT_LOG("tutorial: loaded canonical zone %lu for server zone %lu", static_cast<unsigned long>(canonical),
                static_cast<unsigned long>(networkZone));
+    };
+    // Shows the loading card this frame; the place loads at the start of the next frame's tutorial block.
+    auto requestTutorialPlace = [&](u32 networkZone) {
+        const u32 canonical = net.tutorialZones().toCanonical(networkZone);
+        if (!tt::world::TutorialZones::isTutorialPlace(canonical) || place.zoneId() == canonical) return;
+        tutorialCardZone = networkZone;
     };
     // ---- end tutorial ----
     tt::ui::State uiState;
@@ -735,7 +744,7 @@ int main() {
         in.down = hidKeysDown();
         hidCircleRead(&in.pad);
         if (isNew3ds) hidCstickRead(&in.cstick);
-        if (zonePhase != ZonePhase::Idle) {
+        if (zonePhase != ZonePhase::Idle || tutorialCardZone != 0) {
             // The loading screen owns this frame. Don't walk into the next tunnel under it.
             in.held = in.down = 0;
             in.pad.dx = in.pad.dy = 0;
@@ -2853,10 +2862,16 @@ int main() {
                        net.inZone() ? 1 : 0, transition.idle() ? 1 : 0);
             }
         }
+        if (tutorialCardZone != 0) { // the card was presented last frame
+            const u32 networkZone = tutorialCardZone;
+            tutorialCardZone = 0;
+            if (netStarted) loadTutorialPlace(networkZone);
+            releaseZoneCard = true; // after the next FrameBegin fence
+        }
         if (netStarted && net.inZone() && net.tutorialZones().active() && transition.idle()) {
             const u32 canonical = net.tutorialZones().toCanonical(net.zoneId());
             if (tt::world::TutorialZones::isTutorialPlace(canonical) && place.zoneId() != canonical)
-                loadTutorialPlace(net.zoneId());
+                requestTutorialPlace(net.zoneId());
         }
         // ---- end tutorial ----
         if (netStarted) {
@@ -2866,7 +2881,10 @@ int main() {
             while (net.pollEvent(ev)) {
                 // ---- tutorial ----
                 if (ev.type == tt::net::EventType::TutorialEnter) {
-                    loadTutorialPlace(net.zoneId());
+                    requestTutorialPlace(net.zoneId());
+                    // Later events (Tom, the interior script) wait in the queue until the place
+                    // has loaded at the top of the next frame's tutorial block.
+                    if (tutorialCardZone != 0) break;
                 } else if (ev.type == tt::net::EventType::TutorialInterior) {
                     tutorialSpeaker = 0;
                     tutorial.start(tt::quest::ScriptId::TutorialMickey, localToonFemale(net));
@@ -3788,7 +3806,7 @@ int main() {
                 tt::prof::lap(tt::prof::kDrawPlace);
                 continue;
             }
-            if (zonePhase != ZonePhase::Idle) {
+            if (zonePhase != ZonePhase::Idle || tutorialCardZone != 0) {
                 zoneLoad.drawCard(renderer, player.cameraEye(), player.cameraTarget());
                 continue;
             }
@@ -4001,7 +4019,7 @@ int main() {
             transition.drawWorld(renderer);
         }
         renderer.endWorld();
-        if (zonePhase == ZonePhase::Idle) {
+        if (zonePhase == ZonePhase::Idle && tutorialCardZone == 0) {
         lastStats = renderer.stats();
         lastCmdBufUsage = C3D_GetCmdBufUsage();
 
@@ -4426,9 +4444,11 @@ int main() {
         ui.draw(bottom, uiState, ctx);
         tt::prof::lap(tt::prof::kBottomUi);
         } else {
-            const float prog = zonePhase == ZonePhase::Cover ? 0.12f : place.streamProgress();
+            const bool tutorialCard = tutorialCardZone != 0;
+            const float prog = tutorialCard || zonePhase == ZonePhase::Cover ? 0.12f : place.streamProgress();
             C2D_Prepare();
-            zoneLoad.drawUi(renderer, bottom, stereoActive, zoneDest, prog);
+            zoneLoad.drawUi(renderer, bottom, stereoActive,
+                            tutorialCard ? net.tutorialZones().toCanonical(tutorialCardZone) : zoneDest, prog);
             if (autotest.active() && !zoneShotArmed) {
                 zoneShotArmed = true;
                 if (!shotName) shotName = "zone_load";
