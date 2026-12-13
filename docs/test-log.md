@@ -16,7 +16,7 @@ the known crtn.o stack note and picasso comment note).
 
 **Bakes.** Python 3.12.15, panda3d 1.10.15, pinned ref/open-toontown 2b366a2
 and ref/resources d00df01. bake_golf.py and bake_golf_physics.py wrote
-hole_0 to hole_35 (.ttm and .gph, 490 to 1581 physics triangles) plus the
+hole_0 to hole_35 (.ttm and .gph, 474 to 1581 physics triangles) plus the
 kart and putter. bake_level.py wrote the three maze rooms with their .tmz,
 7 section and 4 hedge models. bake_facility_floors.py --only club wrote 54
 floors; 45 carry maze collision (21, 15 and 9 floors for Battle00, 01, 02).
