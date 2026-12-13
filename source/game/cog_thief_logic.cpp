@@ -44,8 +44,11 @@ void Simulation::step(float dt) {
     if (pie.active) {
         pie.pos.x += pie.vel.x * dt;
         pie.pos.y += pie.vel.y * dt;
-        pie.pos.z += pie.vel.z * dt;
-        pie.vel.z -= 25.0f * dt; // gravity
+        // The original 30 Hz tick advances the pie before applying gravity.
+        constexpr float gravity = 25.0f, tick = 1.0f / 30.0f;
+        pie.pos.z += dt < tick ? (pie.vel.z + 0.5f * gravity * (tick - dt)) * dt
+                               : pie.vel.z * dt;
+        pie.vel.z -= gravity * dt;
 
         // Check ground hit
         if (pie.pos.z <= 0.0f) {

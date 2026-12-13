@@ -1,4 +1,5 @@
 #include "game/vine_logic.h"
+#include <cassert>
 #include <cstdio>
 #include <cmath>
 
@@ -37,12 +38,21 @@ int main() {
     auto clean = [](float v) { return std::fabs(v) < 0.0005f ? 0.0f : v; };
     std::printf("launch: pos=(%.3f, %.3f) vel=(%.3f, %.3f)\n", clean(s.posX), clean(s.posZ), clean(s.velX), clean(s.velZ));
     int caught = -1;
+    VineToonState fast = s;
     for (int frame = 0; frame < 40; ++frame) {
         updateJump(s, dt);
+        updateJump(fast, dt / 2);
+        updateJump(fast, dt / 2);
+        assert(std::fabs(fast.posZ - s.posZ) < .0001f);
+        assert(std::fabs(fast.posX - s.posX) < .0001f);
         const float now = gt + (frame + 1) * dt;
         int vine = -1;
         float t = 0.0f;
         if (findCatch(s, course, now, &vine, &t)) caught = vine;
+        int fastVine = -1;
+        float fastT = 0;
+        assert(findCatch(fast, course, now, &fastVine, &fastT) == (caught >= 0));
+        assert(fastVine == caught);
         std::printf("jump frame %02d: pos=(%7.3f, %7.3f) vel=(%7.3f, %7.3f) caught=%d\n", frame, s.posX, s.posZ,
                     s.velX, s.velZ, caught);
         if (caught >= 0) break;

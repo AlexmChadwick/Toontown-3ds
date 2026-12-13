@@ -1,9 +1,28 @@
 #include "game/diving_logic.h"
+#include <cassert>
 #include <cstdio>
 #include <cmath>
 
 int main() {
     using namespace tt::game::diving;
+
+    constexpr float tick = 1.0f / 30;
+    SwimmerState slow, fast;
+    slow.z = fast.z = 0;
+    for (int i = 0; i < 45; ++i) {
+        const float x = i < 15 ? .8f : 0, z = i < 15 ? -.6f : 0;
+        updateSwimmer(slow, x, z, tick);
+        updateSwimmer(fast, x, z, tick / 2);
+        updateSwimmer(fast, x, z, tick / 2);
+        assert(std::fabs(slow.xVel - fast.xVel) < .0001f);
+        assert(std::fabs(slow.zVel - fast.zVel) < .0001f);
+        assert(std::fabs(slow.x - fast.x) < .001f);
+        assert(std::fabs(slow.z - fast.z) < .001f);
+    }
+    SwimmerState sprint;
+    sprint.xVel = 19.9f;
+    updateSwimmer(sprint, 1, 0, tick / 2);
+    assert(sprint.xVel == 20 && sprint.x <= 20 * tick / 2);
 
     const float dt = 0.033f;
     SwimmerState s;

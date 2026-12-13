@@ -14,15 +14,29 @@ void updateSwimmer(SwimmerState& s, float inputX, float inputZ, float dt) {
         inputZ = 0.0f;
     }
 
-    // Velocity drag matching DistributedDivingGame.py:871
-    s.xVel *= 0.99f;
-    s.zVel *= 0.99f;
+    // DistributedDivingGame.py:871 applies 1% drag per 30 Hz tick. Preserve
+    // the original 33 ms and slower frames. For shorter frames scale drag and
+    // thrust together by (1 - .99^fraction) / .01, expanded through the
+    // cubic term to avoid a pow and cancellation on short frames.
+    constexpr float tick = 1.0f / 30.0f;
+    const float oldX = s.xVel, oldZ = s.zVel;
+    float drag = .99f, thrustDt = dt, correction = 0.0f;
+    if (dt < .033f) {
+        const float fraction = dt * 30.0f;
+        const float scale = fraction * (1.0f + (1.0f - fraction) *
+                                        (.005f + (2.0f - fraction) * (1.0f / 60000.0f)));
+        drag = 1.0f - .01f * scale;
+        thrustDt = tick * scale;
+        correction = .5f * (tick - dt);
+    }
+    s.xVel *= drag;
+    s.zVel *= drag;
 
     // Apply input acceleration
     constexpr float kAccelX = 35.0f;
     constexpr float kAccelZ = 30.0f;
-    s.xVel += inputX * kAccelX * dt;
-    s.zVel += inputZ * kAccelZ * dt;
+    s.xVel += inputX * kAccelX * thrustDt;
+    s.zVel += inputZ * kAccelZ * thrustDt;
 
     // Velocity limits matching upstream (x: [-20, 20], z: [-10, 10])
     if (s.xVel > 20.0f) s.xVel = 20.0f;
@@ -30,9 +44,10 @@ void updateSwimmer(SwimmerState& s, float inputX, float inputZ, float dt) {
     if (s.zVel > 10.0f) s.zVel = 10.0f;
     else if (s.zVel < -10.0f) s.zVel = -10.0f;
 
-    // Position integration
-    s.x += s.xVel * dt;
-    s.z += s.zVel * dt;
+    // Match the original end-velocity integration when a tick is split in two.
+    // The correction cannot push a swimmer past the speed limits.
+    s.x += std::clamp(s.xVel * dt + (s.xVel - oldX) * correction, -20.0f * dt, 20.0f * dt);
+    s.z += std::clamp(s.zVel * dt + (s.zVel - oldZ) * correction, -10.0f * dt, 10.0f * dt);
 
     // Buoyancy matching DistributedDivingGame.py:916-919:
     // Sinks by -0.8 * dt when carrying treasure, rises by +0.8 * dt when free

@@ -143,7 +143,9 @@ void updateJump(VineToonState& s, float dt) {
     if (s.state != State::Jumping) return;
     s.velZ += kGravity * dt;
     s.posX += s.velX * dt;
-    s.posZ += s.velZ * dt;
+    // Preserve the reach planner's 30 Hz arc when a tick is split across renders.
+    s.posZ += dt < kSimStep ? (s.velZ + 0.5f * kGravity * (kSimStep - dt)) * dt
+                            : s.velZ * dt;
 }
 
 bool findCatch(const VineToonState& s, const VineSpec* course, float gameTime, int* vineOut, float* tOut) {
