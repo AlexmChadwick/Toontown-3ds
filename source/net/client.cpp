@@ -955,6 +955,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
             pushEvent(EventType::Spawn, doId);
         }
         platformNoteToon(doId);
+        if (okParse && r.ok()) friendsNoteToon(*t);
         return;
     }
 
@@ -1321,6 +1322,8 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
     }
     if (RemoteToon* t = toonById(doId)) {
         if (!applyToonField(*t, r, fieldId)) TT_LOG("net: bad field %u for toon %u", unsigned(fieldId), unsigned(doId));
+        else if (fieldId == dc::DistributedToon::k_setName || fieldId == dc::DistributedToon::k_setDNAString)
+            friendsNoteToon(*t);
         return;
     }
     if (District* d = districtById(doId)) {
@@ -3180,7 +3183,10 @@ void Client::dropZoneObjects() {
     // server also sends OBJECT_LEAVING; unknown ids are ignored then).
     if (platformSupported()) platform_.book.reset();
     for (RemoteToon& t : toons_) {
-        if (t.active) pushEvent(EventType::Despawn, t.doId);
+        if (t.active) {
+            friendsHandleLeaving(t.doId);
+            pushEvent(EventType::Despawn, t.doId);
+        }
         t.active = false;
     }
     numToons_ = 0;

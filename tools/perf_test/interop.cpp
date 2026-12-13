@@ -118,6 +118,63 @@ static void spawn(Client& c, uint32_t id) {
     assert(r.ok() && !r.remaining() && c.findToon(id));
 }
 
+static void friends(Client& c, Wire& wire) {
+    namespace toon = tt::dc::DistributedToon;
+    enter(c, wire, 2000);
+    auto field = [&](uint32_t id, uint16_t number, auto write) {
+        uint8_t bytes[128];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(id);
+        w.u16(number);
+        write(w);
+        DatagramReader r(bytes, w.size());
+        c.handleMessage(r);
+        return r.ok() && !r.remaining();
+    };
+    auto list = [&] {
+        return field(123, toon::k_setFriendsList, [](auto& w) {
+            w.u16(5);
+            w.u32(456);
+            w.u8(1);
+        });
+    };
+    assert(list() && !c.findFriend(456)->nearby);
+    spawn(c, 456);
+    assert(c.findFriend(456)->nearby && !c.findFriend(456)->hasName);
+    assert(field(456, toon::k_setName, [](auto& w) { w.string("Walker"); }));
+    assert(field(456, toon::k_setDNAString, [&](auto& w) { w.blob(c.cfg_.dna, kDnaSize); }));
+    const FriendInfo& peer = *c.findFriend(456);
+    assert(peer.hasName && !strcmp(peer.name, "Walker"));
+    assert(peer.hasDna && !memcmp(peer.dna, c.cfg_.dna, kDnaSize));
+    assert(list() && peer.nearby && peer.hasDna); // list after peer
+    assert(!field(123, toon::k_setFriendsList, [](auto& w) { w.u16(5); w.u32(456); }));
+    assert(c.findFriend(456) && peer.hasName && peer.hasDna);
+    c.handleLeaving(456);
+    assert(!peer.nearby && peer.hasName && peer.hasDna);
+    assert(field(123, toon::k_setFriendsList, [](auto& w) {
+        w.u16(10);
+        w.u32(678);
+        w.u8(1);
+        w.u32(456);
+        w.u8(0);
+    }));
+    assert(!c.findFriend(678)->hasName && !c.findFriend(678)->hasDna);
+    assert(!c.findFriend(456)->nearby && !c.findFriend(456)->code);
+    assert(c.findFriend(456)->hasDna && !strcmp(c.findFriend(456)->name, "Walker"));
+    assert(list() && !c.findFriend(678) && peer.hasName && peer.hasDna);
+    spawn(c, 456);
+    assert(field(456, toon::k_setName, [](auto& w) { w.string("Skipper"); }));
+    assert(peer.nearby && !strcmp(peer.name, "Skipper"));
+    c.friends_.managerId = 777;
+    assert(c.requestFriend(456));
+    assert(c.changeZone(2226));
+    assert(!peer.nearby && c.friendRequest().state == RequestState::WentAway);
+    assert(!c.sendWhisperSC(456, 1));
+    c.forceReconnect("fresh friends list");
+    assert(!c.findFriend(456));
+}
+
 static void whispers(Client& c, Wire& wire) {
     static_assert(sizeof(FriendEvent) == 8);
     enter(c, wire, 2000);
@@ -391,6 +448,7 @@ int main() {
     static Client c;
     Wire wire;
     travel(c, wire);
+    friends(c, wire);
     whispers(c, wire);
     badges(c, wire);
     board(c, wire);

@@ -2308,6 +2308,7 @@ private:
                             uint16_t reqCount, bool other);
     bool friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId);
     bool friendsOwnField(DatagramReader& r, uint16_t fieldId);
+    void friendsNoteToon(const RemoteToon& t);
     void friendsHandleLeaving(uint32_t doId);
     void friendsUpdate();
     void friendsReset();
