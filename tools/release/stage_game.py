@@ -1,5 +1,6 @@
 """Stage the complete game in a fresh RomFS without touching developer files."""
 import argparse
+import math
 from pathlib import Path
 import shutil
 import struct
@@ -29,19 +30,44 @@ GPH_TRIANGLE = struct.Struct("<9fB3x")
 # surfaces a GPH triangle may carry (grass, hard, cup, slick).
 GPH_MAX_TRIANGLES = 20000
 GPH_SURFACES = {0, 2, 3, 4}
-# CountryClubManagerAI.CountryClubId2Layouts and the floor count of each
-# CountryClubLayout.countryClubLayouts entry: the 54 floors the AI can create.
+# CountryClubManagerAI.CountryClubId2Layouts.
 CLUB_LAYOUTS = {10500: (0, 1, 2), 10600: (3, 4, 5), 10700: (6, 7, 8)}
-CLUB_FLOORS = (3, 3, 3, 6, 6, 6, 9, 9, 9)
-# The country club rooms with a DistributedMaze entity, with the sections and removable
-# hedge blocks bake_level.maze_parts writes for each (level_games.cpp loadMaze).
-MAZE_ROOMS = {"BossbotCountryClubMazeRoom_Battle00": (1, 0),
-              "BossbotCountryClubMazeRoom_Battle01": (2, 0),
-              "BossbotCountryClubMazeRoom_Battle02": (4, 4)}
+# CountryClubRoomSpecs.BossbotCountryClubRoomId2RoomName for the rooms the layouts use.
+CLUB_ROOM_NAMES = {0: "BossbotCountryClubEntrance_Action00", 2: "BossbotCountryClubTeeOffRoom_Action00",
+                   4: "BossbotCountryClubFairwayRoom_Battle00", 5: "BossbotCountryClubMazeRoom_Battle00",
+                   6: "BossbotCountryClubMazeRoom_Battle01", 7: "BossbotCountryClubMazeRoom_Battle02",
+                   9: "BossbotCountryClubGreenRoom_Action00", 17: "BossbotCountryClubKartRoom_Battle00",
+                   18: "BossbotCountryClubPresidentRoom_Battle00", 22: "BossbotCountryClubTeeOffRoom_Action01",
+                   32: "BossbotCountryClubTeeOffRoom_Action02", 29: "BossbotCountryClubGreenRoom_Action01",
+                   39: "BossbotCountryClubGreenRoom_Action02"}
+# The room ids of each floor. CountryClubLayout ends with countryClubLayouts = testLayout,
+# so layouts 0-2, 3-5 and 6-8 are ClubLayout3_0, ClubLayout6_0 and ClubLayout9_0. This
+# table, not the floor file, decides which floors need which hedge maze.
+_CLUB3 = ((0, 2, 5, 9, 17), (0, 2, 4, 9, 17), (0, 2, 5, 9, 18))
+_CLUB6 = ((0, 22, 4, 29, 17), (0, 22, 5, 29, 17), (0, 22, 6, 29, 17), (0, 22, 5, 29, 17),
+          (0, 22, 6, 29, 17), (0, 22, 5, 29, 18))
+_CLUB9 = ((0, 32, 4, 39, 17), (0, 32, 5, 39, 17), (0, 32, 6, 39, 17), (0, 32, 7, 39, 17),
+          (0, 32, 5, 39, 17), (0, 32, 6, 39, 17), (0, 32, 7, 39, 17), (0, 32, 7, 39, 17),
+          (0, 32, 6, 39, 18))
+CLUB_FLOOR_ROOMS = (_CLUB3,) * 3 + (_CLUB6,) * 3 + (_CLUB9,) * 3
+CLUB_FLOORS = tuple(len(floors) for floors in CLUB_FLOOR_ROOMS)
+# The country club rooms with a DistributedMaze entity: the section count, the removable
+# hedge blocks in collision variant order and the dead-end hint count bake_level.maze_parts
+# writes for each (level_games.cpp loadMaze).
+MAZE_BLOCKS = ("HedgeBlock_0_1", "HedgeBlock_0_2", "HedgeBlock_1_3", "HedgeBlock_2_3")
+MAZE_ROOMS = {"BossbotCountryClubMazeRoom_Battle00": (1, (), 7),
+              "BossbotCountryClubMazeRoom_Battle01": (2, (), 14),
+              "BossbotCountryClubMazeRoom_Battle02": (4, MAZE_BLOCKS, 28)}
 TLF = struct.Struct("<4sHHIHHHHIIIIIII")
 TLF_PIECE = struct.Struct("<48sHBBhH12f3f3f")
 TMZ = struct.Struct("<4sHBB")
-MAZE_BLOCKS = ("HedgeBlock_0_1", "HedgeBlock_0_2", "HedgeBlock_1_3", "HedgeBlock_2_3")
+TMZ_SECTION = struct.Struct("<12f")
+TMZ_BLOCK = struct.Struct("<16s12f")
+TMZ_POINTS = struct.Struct("<3f3fHH")
+TMZ_HINT = struct.Struct("<3f")
+# collision.cpp Header and CollisionWorld::adopt.
+TTC = struct.Struct("<4sHH2ffHH4I6f8I")
+TTC_TRI, TTC_CAP, TTC_PLANE, TTC_TRIGGER = 56, 32, 20, 100
 
 
 def assets(root, boot=False):
@@ -117,6 +143,46 @@ def validate_golf(files):
             raise ValueError(f"invalid golf surface {max(surfaces - GPH_SURFACES)} in hole {hole}")
 
 
+def club_rooms(layout, floor):
+    """The room names CountryClubLayout gives one floor of one layout."""
+    return [CLUB_ROOM_NAMES[room] for room in CLUB_FLOOR_ROOMS[layout][floor]]
+
+
+def ttc_variants(coll, name):
+    """The maze variants of a TTC1 blob, after the checks CollisionWorld::adopt makes."""
+    if len(coll) < TTC.size:
+        raise ValueError(f"invalid floor collision {name}")
+    (magic, version, _, _, _, cell, grid_w, grid_h, tris, caps, planes, triggers, *rest) = TTC.unpack_from(coll)
+    tri_off, cap_off, plane_off, table_off, data_off, data_count, trig_off, size = rest[6:]
+
+    def section(off, count, item):
+        return off % 4 == 0 and off >= TTC.size and off + count * item <= len(coll)
+
+    if (magic != b"TTC1" or version != 1 or size != len(coll) or not cell > 0 or not grid_w or not grid_h
+            or tris > 65535 or caps > 65535 or not section(tri_off, tris, TTC_TRI)
+            or not section(cap_off, caps, TTC_CAP) or not section(plane_off, planes, TTC_PLANE)
+            or not section(table_off, grid_w * grid_h, 4) or not section(data_off, data_count, 2)
+            or not section(trig_off, triggers, TTC_TRIGGER)):
+        raise ValueError(f"invalid floor collision {name}")
+    table = struct.unpack_from(f"<{grid_w * grid_h}I", coll, table_off)
+    data = struct.unpack_from(f"<{data_count}H", coll, data_off)
+    for off in table:
+        counts = data[off:off + 6]
+        if len(counts) != 6 or off + 6 + sum(counts) > data_count:
+            raise ValueError(f"corrupt floor collision cells {name}")
+        index = off + 6
+        for k, count in enumerate(counts):
+            limit = caps if k & 1 else tris
+            if any(i >= limit for i in data[index:index + count]):
+                raise ValueError(f"corrupt floor collision cells {name}")
+            index += count
+    for i in range(triggers):
+        kind, _, count, first = struct.unpack_from("<BBHI", coll, trig_off + i * TTC_TRIGGER)
+        if kind > 1 or first + count > (tris if kind else caps):
+            raise ValueError(f"corrupt floor collision triggers {name}")
+    return {coll[tri_off + TTC_TRI * i + 55] & 0x1F for i in range(tris)} - {0}
+
+
 def tlf_rooms(name, data, key):
     """The room names of one TLF1 floor and the maze variants in its collision."""
     if len(data) < TLF.size:
@@ -125,23 +191,26 @@ def tlf_rooms(name, data, key):
      coll_off, coll_size, size) = TLF.unpack_from(data)
     if (magic, version, kind, facility, layout, floor) != (b"TLF1", 1, 2, *key) or size != len(data):
         raise ValueError(f"invalid floor {name}")
+    if pieces_off < TLF.size or pieces_off + pieces * TLF_PIECE.size > size or coll_off + coll_size > size:
+        raise ValueError(f"invalid floor {name}")
     rooms = []
     for i in range(pieces):
         piece = TLF_PIECE.unpack_from(data, pieces_off + i * TLF_PIECE.size)
+        if piece[2] != i % 2:  # Level::loadFloor: rooms and hallways alternate
+            raise ValueError(f"invalid floor {name}")
         if not piece[2]:
-            rooms.append(piece[0].split(b"\0")[0].decode())
-    coll = data[coll_off:coll_off + coll_size]
-    if coll[:4] != b"TTC1" or len(coll) < 96:
-        raise ValueError(f"invalid floor collision {name}")
-    (tris,), (tri_off,) = struct.unpack_from("<I", coll, 24), struct.unpack_from("<I", coll, 64)
-    variants = {coll[tri_off + 56 * i + 55] & 0x1F for i in range(tris)} - {0}
-    return rooms, variants
+            rooms.append(piece[0].split(b"\0")[0].decode("ascii", "replace"))
+    if pieces != 2 * len(rooms) - 1:
+        raise ValueError(f"invalid floor {name}")
+    return rooms, ttc_variants(data[coll_off:coll_off + coll_size], name)
 
 
 def validate_club(files):
     """Every country club floor, its rooms, and each hedge maze room's descriptor, section and
-    hedge models. A floor with a maze room must carry the maze's collision variants
-    (bake_facility_floors.maze_collision), or it predates the maze bake."""
+    hedge models. The pinned layout says which floors have a maze room; such a floor must carry
+    the maze's collision variants (bake_facility_floors.maze_collision), or it predates the
+    maze bake."""
+    mazes = {room: validate_maze(files, room) for room in MAZE_ROOMS}
     for facility, layouts in CLUB_LAYOUTS.items():
         for layout in layouts:
             for floor in range(CLUB_FLOORS[layout]):
@@ -149,43 +218,52 @@ def validate_club(files):
                 if name not in files:
                     raise ValueError(f"missing country club floor {name}")
                 rooms, variants = tlf_rooms(name, files[name].read_bytes(), (facility, layout, floor))
+                expected = club_rooms(layout, floor)
+                if rooms != expected:
+                    raise ValueError(f"floor {name} has rooms {rooms}, the layout has {expected}")
                 for room in rooms:
                     for ext in ("tz", "tlv"):
                         if f"level/{room}.{ext}" not in files:
                             raise ValueError(f"missing room level/{room}.{ext} for {name}")
-                    if room not in MAZE_ROOMS:
-                        continue
-                    sections, blocks = validate_maze(files, room)
-                    need = {1 + 4 * i + r for i in range(sections) for r in range(4)}
-                    need |= {17 + k for k in blocks}
-                    if not need <= variants:
-                        raise ValueError(f"floor {name} lacks the {room} maze collision")
+                    if room in mazes:
+                        sections, blocks = mazes[room]
+                        need = {1 + 4 * i + r for i in range(sections) for r in range(4)}
+                        need |= {17 + k for k in range(blocks)}
+                        if not need <= variants:
+                            raise ValueError(f"floor {name} lacks the {room} maze collision")
 
 
 def validate_maze(files, room):
+    """Every record LevelGames::loadMaze reads, with the exact section, hedge and hint
+    counts and the distinct hedge names the room's model has."""
     name = f"level/{room}.tmz"
     if name not in files:
         raise ValueError(f"missing maze descriptor {name}")
     data = files[name].read_bytes()
-    if len(data) < TMZ.size:
+    sections, blocks, hints = MAZE_ROOMS[room]
+    size = (TMZ.size + TMZ_SECTION.size * sections + TMZ_BLOCK.size * len(blocks) + TMZ_POINTS.size
+            + TMZ_HINT.size * hints)
+    if len(data) != size or TMZ.unpack_from(data) != (b"TMZ1", 1, sections, len(blocks)):
         raise ValueError(f"invalid maze descriptor {name}")
-    magic, version, sections, blocks = TMZ.unpack_from(data)
-    if (magic, version, sections, blocks) != (b"TMZ1", 1, *MAZE_ROOMS[room]):
-        raise ValueError(f"invalid maze descriptor {name}")
+    offset = TMZ.size + TMZ_SECTION.size * sections
+    names = [TMZ_BLOCK.unpack_from(data, offset + i * TMZ_BLOCK.size)[0] for i in range(len(blocks))]
+    if names != [block.encode().ljust(16, b"\0") for block in blocks]:
+        raise ValueError(f"invalid maze blocks in {name}")
+    offset += TMZ_BLOCK.size * len(blocks)
+    points = TMZ_POINTS.unpack_from(data, offset)
+    if points[6:] != (hints, 0) or points[:3] == points[3:6]:
+        raise ValueError(f"invalid maze points in {name}")
+    floats = [*TMZ_SECTION.iter_unpack(data[TMZ.size:TMZ.size + TMZ_SECTION.size * sections]),
+              *(record[1:] for record in TMZ_BLOCK.iter_unpack(data[offset - TMZ_BLOCK.size * len(blocks):offset])),
+              points[:6], *TMZ_HINT.iter_unpack(data[offset + TMZ_POINTS.size:])]
+    if not all(math.isfinite(v) for record in floats for v in record):
+        raise ValueError(f"non-finite maze value in {name}")
     need = [f"level/{room}_maze_{i}.ttm" for i in range(sections)]
-    offset = TMZ.size + 48 * sections
-    block_ids = []
-    for _ in range(blocks):
-        block = data[offset:offset + 16].split(b"\0")[0].decode()
-        if block not in MAZE_BLOCKS:
-            raise ValueError(f"invalid maze block {block} in {name}")
-        block_ids.append(MAZE_BLOCKS.index(block))
-        need.append(f"level/{room}_hedge_{block}.ttm")
-        offset += 64
+    need += [f"level/{room}_hedge_{block}.ttm" for block in blocks]
     missing = [n for n in need if n not in files]
     if missing:
         raise ValueError(f"incomplete maze {room}, missing {missing[0]}")
-    return sections, block_ids
+    return sections, len(blocks)
 
 
 def stage(data, baked, dest):

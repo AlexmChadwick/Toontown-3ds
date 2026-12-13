@@ -26,28 +26,47 @@ def gph(tris=2, surface=0):
     return struct.pack("<4sHHI", b"GPH1", 1, 0, tris) + record * tris
 
 
-def ttc(variants):
-    """A TTC1 blob whose triangles carry the given maze variants (flags bits 24-28)."""
+def ttc(variants, version=1):
+    """A TTC1 blob whose triangles carry the given maze variants (flags bits 24-28), in a
+    one-cell grid that lists every triangle, laid out as collide.py writes it."""
     tris = [0] + sorted(variants)
-    head = bytearray(96)
-    head[:4] = b"TTC1"
-    struct.pack_into("<I", head, 24, len(tris))
-    struct.pack_into("<I", head, 64, 96)
-    return bytes(head) + b"".join(bytes(52) + struct.pack("<I", v << 24) for v in tris)
+    tri_off = game.TTC.size
+    table_off = tri_off + game.TTC_TRI * len(tris)
+    data_off = table_off + 4
+    cell = [len(tris), 0, 0, 0, 0, 0, *range(len(tris))]
+    trig_off = data_off + (2 * len(cell) + 3) // 4 * 4
+    size = trig_off + game.TTC_TRIGGER
+    head = game.TTC.pack(b"TTC1", version, 0, 0.0, 0.0, 8.0, 1, 1, len(tris), 0, 0, 1, *[0.0] * 6,
+                         tri_off, table_off, table_off, table_off, data_off, len(cell), trig_off, size)
+    body = b"".join(bytes(52) + struct.pack("<I", v << 24) for v in tris)
+    body += struct.pack("<I", 0) + struct.pack(f"<{len(cell)}H", *cell).ljust(trig_off - data_off, b"\0")
+    return head + body + struct.pack("<BBHI", 1, 0, 1, 0).ljust(game.TTC_TRIGGER, b"\0")
 
 
 def maze_variants(sections, blocks):
     return {1 + 4 * i + r for i in range(sections) for r in range(4)} | {17 + k for k in range(blocks)}
 
 
-def tlf(key, rooms, variants):
+def floor_variants(rooms):
+    variants = set()
+    for room in rooms:
+        if room in game.MAZE_ROOMS:
+            sections, blocks, _ = game.MAZE_ROOMS[room]
+            variants |= maze_variants(sections, len(blocks))
+    return variants
+
+
+def tlf(key, rooms, variants=None, coll=None, trailing_hallway=False):
     """A TLF1 club floor: rooms joined by hallways, with its collision."""
     pieces = []
     for i, room in enumerate(rooms):
         if i:
             pieces.append(game.TLF_PIECE.pack(b"connector_tunnel_a", 2 * i - 1, 1, 0, -1, 0, *[0.0] * 18))
         pieces.append(game.TLF_PIECE.pack(room.encode(), 2 * i, 0, 0, i, 0, *[0.0] * 18))
-    coll = ttc(variants)
+    if trailing_hallway:
+        pieces.append(game.TLF_PIECE.pack(b"connector_tunnel_a", len(pieces), 1, 0, -1, 0, *[0.0] * 18))
+    if coll is None:
+        coll = ttc(floor_variants(rooms) if variants is None else variants)
     coll_off = game.TLF.size + len(pieces) * game.TLF_PIECE.size
     size = coll_off + len(coll)
     head = game.TLF.pack(b"TLF1", 1, 2, *key, len(pieces), 0, 0, game.TLF.size, coll_off, coll_off,
@@ -55,11 +74,23 @@ def tlf(key, rooms, variants):
     return head + b"".join(pieces) + coll
 
 
-def tmz(sections, blocks):
-    data = game.TMZ.pack(b"TMZ1", 1, sections, len(blocks)) + bytes(48 * sections)
+def tmz(room, sections=None, blocks=None, hints=None, pad=0, finish=(1.0, 2.0, 0.0), hint=(3.0, 4.0, 0.0)):
+    """A maze descriptor for room as bake_level.maze_parts writes it; the arguments
+    override the room's real section count, hedge names and hint count."""
+    real = game.MAZE_ROOMS[room]
+    sections = real[0] if sections is None else sections
+    blocks = real[1] if blocks is None else blocks
+    hints = real[2] if hints is None else hints
+    data = game.TMZ.pack(b"TMZ1", 1, sections, len(blocks)) + game.TMZ_SECTION.pack(*[1.0] * 12) * sections
     for block in blocks:
-        data += block.encode().ljust(16, b"\0") + bytes(48)
-    return data + bytes(28)
+        data += game.TMZ_BLOCK.pack(block.encode(), *[1.0] * 12)
+    return data + game.TMZ_POINTS.pack(0.0, 0.0, 0.0, *finish, hints, pad) + game.TMZ_HINT.pack(*hint) * hints
+
+
+def club_floor(name):
+    """The (key, path) of a floor file name like club_10500_0_0."""
+    key = tuple(int(n) for n in name.split("_")[1:])
+    return key, f"floors/{name}.tlf"
 
 
 def upstream():
@@ -108,30 +139,21 @@ class StageGame(unittest.TestCase):
             write(self.data / f"golf/hole_{hole}.gph", gph())
         for name in game.GOLF_EQUIPMENT:
             write(self.data / name)
-        mazes = sorted(game.MAZE_ROOMS)
-        entrance = "BossbotCountryClubEntrance_Action00"
-        for room in (entrance, *mazes):
+        for room in game.CLUB_ROOM_NAMES.values():
             for ext in ("tz", "tlv"):
                 write(self.data / f"level/{room}.{ext}")
-        for room, (sections, blocks) in game.MAZE_ROOMS.items():
-            names = game.MAZE_BLOCKS[:blocks]
-            write(self.data / f"level/{room}.tmz", tmz(sections, names))
+        for room, (sections, blocks, _) in game.MAZE_ROOMS.items():
+            write(self.data / f"level/{room}.tmz", tmz(room))
             for i in range(sections):
                 write(self.data / f"level/{room}_maze_{i}.ttm")
-            for block in names:
+            for block in blocks:
                 write(self.data / f"level/{room}_hedge_{block}.ttm")
-        n = 0
         for facility, layouts in game.CLUB_LAYOUTS.items():
             for layout in layouts:
                 for floor in range(game.CLUB_FLOORS[layout]):
                     key = (facility, layout, floor)
-                    rooms, variants = [entrance], set()
-                    if n % 6:  # every sixth floor has no maze room, like the real layouts
-                        maze = mazes[n % 3]
-                        rooms.append(maze)
-                        variants = maze_variants(*game.MAZE_ROOMS[maze])
-                    write(self.data / "level/floors/club_{}_{}_{}.tlf".format(*key), tlf(key, rooms, variants))
-                    n += 1
+                    write(self.data / "level/floors/club_{}_{}_{}.tlf".format(*key),
+                          tlf(key, game.club_rooms(layout, floor)))
         for group in game.GROUPS:
             if not (self.data / group).exists():
                 write(self.data / group / "sample.ttm")
@@ -232,21 +254,116 @@ class StageGame(unittest.TestCase):
                   (level / f"{room2}_hedge_HedgeBlock_2_3.ttm", None),
                   (level / f"{room2}.tz", None),
                   (level / f"{room1}.tlv", None),
-                  (level / f"{room2}.tmz", tmz(3, game.MAZE_BLOCKS)),
-                  (level / f"{room2}.tmz", tmz(4, game.MAZE_BLOCKS[:3])),
-                  (level / f"{room2}.tmz", tmz(4, ("HedgeBlock_9_9", *game.MAZE_BLOCKS[1:]))),
-                  (level / f"{room0}.tmz", b"TMZ1"),
-                  (level / "floors/club_10500_0_0.tlf", None),
-                  (level / "floors/club_10700_8_8.tlf", None),
-                  (level / "floors/club_10600_3_1.tlf", b"TLF1"),
-                  # A floor baked before the maze split has no maze collision variants.
-                  (level / "floors/club_10500_0_1.tlf",
-                   tlf((10500, 0, 1), ["BossbotCountryClubEntrance_Action00", room1], set())),
-                  (level / "floors/club_10500_0_1.tlf",
-                   tlf((10500, 0, 2), ["BossbotCountryClubEntrance_Action00", room1], maze_variants(2, 0)))]
+                  (level / "BossbotCountryClubGreenRoom_Action02.tz", None),
+                  (level / f"{room2}.tmz", tmz(room2, sections=3)),
+                  (level / f"{room2}.tmz", tmz(room2, blocks=game.MAZE_BLOCKS[:3])),
+                  (level / f"{room2}.tmz", tmz(room2, blocks=("HedgeBlock_9_9", *game.MAZE_BLOCKS[1:]))),
+                  (level / f"{room0}.tmz", b"TMZ1")]
         for path, replacement in cases:
             with self.subTest(path=path.name, replacement=replacement and replacement[:8]):
                 self.expect_reject(path, replacement)
+
+    def test_reject_malformed_maze_descriptor(self):
+        level = self.data / "level"
+        room0, room1, room2 = sorted(game.MAZE_ROOMS)
+        full = tmz(room2)
+        points = game.TMZ.size + 4 * game.TMZ_SECTION.size + 4 * game.TMZ_BLOCK.size
+        cases = [(room0, tmz(room0)[:8]), (room1, tmz(room1)[:8]),
+                 # Cut before the entrance and finish, the short read loadMaze gives up on.
+                 (room2, full[:points]), (room2, full[:-1]), (room2, full + b"\0"),
+                 (room0, b"TMZ2" + tmz(room0)[4:]), (room0, tmz(room0)[:4] + b"\2" + tmz(room0)[5:]),
+                 (room0, tmz(room0)[:-game.TMZ_HINT.size]),
+                 (room0, tmz(room0, hints=6)), (room0, tmz(room0, hints=8)),
+                 (room1, tmz(room1, pad=1)), (room1, tmz(room1, finish=(0.0, 0.0, 0.0))),
+                 (room1, tmz(room1, hint=(float("nan"), 0.0, 0.0))),
+                 (room2, full[:points] + game.TMZ_POINTS.pack(0.0, 0.0, float("inf"), 1.0, 1.0, 1.0, 28, 0)
+                  + full[points + game.TMZ_POINTS.size:]),
+                 (room2, tmz(room2, blocks=(*game.MAZE_BLOCKS[1:], game.MAZE_BLOCKS[0]))),
+                 (room2, full.replace(b"HedgeBlock_0_1\0\0", b"HedgeBlock_0_1\0x"))]
+        for room, replacement in cases:
+            with self.subTest(room=room, size=len(replacement)):
+                self.expect_reject(level / f"{room}.tmz", replacement)
+
+    def test_reject_duplicate_hedge(self):
+        """HedgeBlock_0_2 written over HedgeBlock_0_1 must not hide the missing 0_1 model."""
+        level = self.data / "level"
+        room = "BossbotCountryClubMazeRoom_Battle02"
+        blocks = ("HedgeBlock_0_2", *game.MAZE_BLOCKS[1:])
+        (level / f"{room}_hedge_HedgeBlock_0_1.ttm").unlink()
+        self.expect_reject(level / f"{room}.tmz", tmz(room, blocks=blocks))
+        write(level / f"{room}_hedge_HedgeBlock_0_1.ttm")
+        self.expect_reject(level / f"{room}.tmz", tmz(room, blocks=blocks))
+
+    def test_reject_floor_against_layout(self):
+        level = self.data / "level"
+        entrance = "BossbotCountryClubEntrance_Action00"
+        cases = []
+        for name in ("club_10500_0_0", "club_10700_8_8"):
+            key, path = club_floor(name)
+            cases.append((level / path, None))
+        key, path = club_floor("club_10500_0_0")
+        rooms = game.club_rooms(0, 0)
+        self.assertEqual(rooms[2], "BossbotCountryClubMazeRoom_Battle00")
+        swapped = [*rooms[:2], entrance, *rooms[3:]]
+        # A floor that drops its maze room for another room and clears every maze variant.
+        cases += [(level / path, tlf(key, swapped, set())),
+                  (level / path, tlf(key, swapped)),
+                  # The right rooms without the maze collision: baked before the maze split.
+                  (level / path, tlf(key, rooms, set())),
+                  (level / path, tlf(key, rooms, maze_variants(1, 0) - {4})),
+                  (level / path, tlf(key, rooms[:-1])),
+                  (level / path, tlf(key, rooms, trailing_hallway=True)),
+                  (level / path, tlf((10500, 0, 1), rooms)),
+                  (level / path, b"TLF1")]
+        # The rooms in layout order, but a room piece where Level::loadFloor expects a hallway.
+        whole, size = tlf(key, rooms), game.TLF_PIECE.size
+        first = game.TLF.size + size
+        cases.append((level / path, whole[:first] + whole[first + size:first + 2 * size]
+                      + whole[first:first + size] + whole[first + 2 * size:]))
+        # A floor the layout gives no maze must still have its own rooms.
+        key, path = club_floor("club_10600_3_0")
+        self.assertFalse(set(game.club_rooms(3, 0)) & set(game.MAZE_ROOMS))
+        cases.append((level / path, tlf(key, game.club_rooms(3, 1))))
+        for path, replacement in cases:
+            with self.subTest(path=path.name, replacement=replacement and replacement[:8]):
+                self.expect_reject(path, replacement)
+
+    def test_reject_floor_collision(self):
+        key, path = club_floor("club_10600_4_2")
+        path = self.data / "level" / path
+        rooms = game.club_rooms(4, 2)
+        good = ttc(floor_variants(rooms))
+
+        def patched(offset, fmt, value):
+            data = bytearray(good)
+            struct.pack_into(fmt, data, offset, value)
+            return bytes(data)
+
+        header = game.TTC.unpack_from(good)
+        tri_off, data_off, data_count, trig_off = header[18], header[22], header[23], header[24]
+        cases = {"version 2": ttc(floor_variants(rooms), version=2),
+                 "magic": b"TTC0" + good[4:],
+                 "short": good[:game.TTC.size - 1],
+                 "file size": patched(92, "<I", len(good) + 4),
+                 "truncated": good[:-4],
+                 "cell size": patched(16, "<f", 0.0),
+                 "grid": patched(20, "<H", 0),
+                 "triangle section": patched(64, "<I", len(good)),
+                 "unaligned": patched(64, "<I", tri_off + 2),
+                 "too many triangles": patched(24, "<I", 70000),
+                 "cell data count": patched(84, "<I", data_count + 1000),
+                 "cell offset": patched(game.TTC.size + game.TTC_TRI * header[8], "<I", data_count),
+                 "cell index": patched(data_off + 12, "<H", header[8]),
+                 "trigger kind": patched(trig_off, "<B", 2),
+                 "trigger range": patched(trig_off + 4, "<I", header[8])}
+        for label, coll in cases.items():
+            with self.subTest(case=label):
+                self.expect_reject(path, tlf(key, rooms, coll=coll))
+        whole = tlf(key, rooms)
+        self.expect_reject(path, whole[:-1])
+        bad = bytearray(whole)
+        struct.pack_into("<I", bad, game.TLF.size - 8, len(good) + 1)  # coll_size past the end
+        self.expect_reject(path, bytes(bad))
 
     def test_runtime_and_bake_names_agree(self):
         golf = (ROOT / "source/world/golf.cpp").read_text()
@@ -279,6 +396,15 @@ class StageGame(unittest.TestCase):
         mazes = {p.stem for p in (ref / "coghq").glob("BossbotCountryClub*.py")
                  if "'type': 'maze'" in p.read_text()}
         self.assertEqual(mazes, set(game.MAZE_ROOMS))
+        room_names = ast.literal_eval(assigned(ref / "coghq/CountryClubRoomSpecs.py",
+                                               "BossbotCountryClubRoomId2RoomName")[0])
+        self.assertEqual(room_names, game.CLUB_ROOM_NAMES)
+        rooms = tuple(tuple(ast.literal_eval(names[layout.id])) for layout in floors.elts)
+        self.assertEqual(rooms, tuple(tuple(map(tuple, f)) for f in game.CLUB_FLOOR_ROOMS))
+        # QA-20261119-613: Battle00, 01 and 02 are on 21, 15 and 9 floors; 9 floors have none.
+        uses = [next((r for r in game.club_rooms(layout, floor) if r in game.MAZE_ROOMS), None)
+                for layout in range(9) for floor in range(game.CLUB_FLOORS[layout])]
+        self.assertEqual([uses.count(r) for r in (*sorted(game.MAZE_ROOMS), None)], [21, 15, 9, 9])
 
     def test_reject_non_game_data(self):
         for name in ("data/zones/2000.tz", "toon/other.bin", "audio/data/other.ttm",
