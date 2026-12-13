@@ -129,20 +129,21 @@ of each version.
 Install it in one of two ways. Both need [FBI](https://github.com/Steveice10/FBI)
 on the console.
 
-- **QR code.** Open the release entry that publishes the installer, its
-  SHA-256 and its QR code. In FBI choose *Remote Install*, then
-  *Scan QR Code*, and point the camera at that QR code. FBI downloads and
-  installs the title. Use this only when the QR code points to an HTTPS
-  address: FBI cannot check the download against the published SHA-256.
-- **Download and check.** Download the installer CIA on a computer and
-  compare its SHA-256 (`sha256sum file.cia` on Linux, `shasum -a 256 file.cia`
-  on macOS, `certutil -hashfile file.cia SHA256` on Windows) with the value in
-  the release entry. Copy it to the SD card, then in FBI choose *SD*, select
-  the file and choose *Install CIA*.
+- **Download and check.** This is the only route that checks the installer.
+  Download the installer CIA on a computer and compare its SHA-256
+  (`sha256sum file.cia` on Linux, `shasum -a 256 file.cia` on macOS,
+  `certutil -hashfile file.cia SHA256` on Windows) with the value in the
+  release entry. Copy it to the SD card, then in FBI choose *SD*, select the
+  file and choose *Install CIA*.
+- **QR code.** In FBI choose *Remote Install*, then *Scan QR Code*, and point
+  the camera at the release entry's QR code. FBI downloads and installs the
+  title without checking it: it does not verify the server's certificate, even
+  for an HTTPS address, and never compares the download with the published
+  SHA-256.
 
 The installed title is **Toontown 3DS** by toontown-3ds contributors, program
-ID `000400000F7A3D00`. Its long description and a `boot: TT3DS-BUILD` line
-in `sdmc:/3ds/toontown3ds/log.txt` name the client version and source commit.
+ID `000400000F7A3D00`. The `boot: TT3DS-BUILD` line in
+`sdmc:/3ds/toontown3ds/log.txt` names the client version and source commit.
 
 **Development builds.** Copy the contents of `dist/sd/` to the root of the SD card. Merge the `3ds` folder,
 do not replace it. The result looks like this:

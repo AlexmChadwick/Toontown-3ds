@@ -34,7 +34,7 @@ The installer with SHA-256
 (1267348416 bytes) and the earlier
 `49b2a85712badb62f99fdc1e21dce18e9d7f9329d69daec25acea0a31b99c7b0` carry TMD
 version 0 and no build id. QA-20261119-587 found the first one lacks the
-MiniGolf and Country Club maze data above.
+MiniGolf and Country Club maze data above. Neither is a release target.
 
 ## Known issues
 
@@ -45,9 +45,10 @@ MiniGolf and Country Club maze data above.
 - In Azahar on Old 3DS, travel still drops frames on the loading cover and
   on arrival (lows of 25 to 28 fps, worst cover frame about 96 ms). The
   developer 3DSX on older SD data had a low of 15 fps.
-- The QR code points to a plain HTTP address. FBI cannot check what it
-  downloads. Until the installer is served over HTTPS, use the download and
-  SHA-256 check route in the README.
+- FBI's QR install checks nothing: it does not verify the server
+  certificate, even over HTTPS, and never compares the download with the
+  published SHA-256. The checked install is the README's download and SHA-256
+  comparison on a computer followed by installing from the SD card.
 - The stock server does not create estates, the catalog, mail or
   accessories, and spawns no fishing spots (fishing is practice mode).
 - The MiniGolf and Country Club maze data in 1.0.2 is verified by host and
