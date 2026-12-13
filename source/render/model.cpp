@@ -1,6 +1,7 @@
 #include "render/model.h"
 #include "render/toon_eye_slots.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -50,6 +51,47 @@ bool signFontTexture(const TexEntry& e) {
 
 bool readAt(FILE* f, u32 offset, void* dst, u32 size) {
     return fseek(f, offset, SEEK_SET) == 0 && fread(dst, 1, size, f) == size;
+}
+
+// Run once on the worker, before relative indices are rebased. Work in
+// quantized units until the final six extrema. Unused vertices never enlarge
+// a box, and later hiding/restoring triangles cannot escape the original box.
+bool measureBatches(const Header& h, Batch* batches, const u8* vertices, const u16* indices) {
+    static_assert(sizeof(Batch) % alignof(BatchBounds) == 0);
+    auto* boxes = reinterpret_cast<BatchBounds*>(batches + h.numBatches);
+    const bool absolute = (h.flags & 1) != 0;
+    if ((absolute && h.numVertices > 0x10000) || h.numVertices > UINT32_MAX / kVertexSize ||
+        h.numIndices > UINT32_MAX / sizeof(u16)) return false;
+    u32 end = 0;
+    for (u16 i = 0; i < h.numBatches; ++i) {
+        const Batch& b = batches[i];
+        if (!b.numIndices || b.firstIndex < end || b.firstIndex > h.numIndices ||
+            b.numIndices > h.numIndices - b.firstIndex || b.firstVertex > h.numVertices ||
+            b.numVertices > h.numVertices - b.firstVertex) return false;
+        end = b.firstIndex + b.numIndices;
+        int lo[3] = {32767, 32767, 32767}, hi[3] = {-32768, -32768, -32768};
+        const u32 base = absolute ? b.firstVertex : 0;
+        const auto* first = reinterpret_cast<const s16*>(vertices + b.firstVertex * kVertexSize);
+        for (u32 j = b.firstIndex; j < end; ++j) {
+            const u32 local = u32(indices[j]) - base;
+            if (local >= b.numVertices) return false;
+            const auto* q = first + local * (kVertexSize / sizeof(s16));
+            for (int k = 0; k < 3; ++k) {
+                if (q[k] < lo[k]) lo[k] = q[k];
+                if (q[k] > hi[k]) hi[k] = q[k];
+            }
+        }
+        for (int k = 0; k < 3; ++k) {
+            const float s = h.posScale[k], t = h.posOffset[k];
+            if (!(s > 0)) return false;
+            // Leave room for rounding the folded model-view on the PICA.
+            const float pad = (1.0f + std::fabs(t) + 32768.0f * s) * 0.0001f;
+            boxes[i].lo[k] = t + lo[k] * s - pad;
+            boxes[i].hi[k] = t + hi[k] * s + pad;
+            if (!std::isfinite(boxes[i].lo[k]) || !std::isfinite(boxes[i].hi[k])) return false;
+        }
+    }
+    return true;
 }
 
 } // namespace
@@ -114,6 +156,7 @@ void Model::unload() {
     if (indices_) linearFree(indices_);
     textures_ = nullptr;
     batches_ = nullptr;
+    boundsAt_ = 0;
     vertices_ = nullptr;
     indices_ = nullptr;
     numTextures_ = numBatches_ = 0;
@@ -171,6 +214,7 @@ void Model::swap(Model& o) {
     }
     std::swap(textures_, o.textures_);
     std::swap(batches_, o.batches_);
+    std::swap(boundsAt_, o.boundsAt_);
     std::swap(vertices_, o.vertices_);
     std::swap(indices_, o.indices_);
     std::swap(linearBytes_, o.linearBytes_);
@@ -454,11 +498,12 @@ void ModelStaging::reset() {
     texReady_ = false;
     rebaseOk_ = true;
     absolute_ = false;
+    hasBounds_ = false;
 }
 
 ModelStaging::~ModelStaging() { reset(); }
 
-bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool) {
+bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool, bool computeBounds) {
     reset();
     Header h;
     if (!readAt(f, base, &h, sizeof(h)) || memcmp(h.magic, "TTM1", 4) ||
@@ -476,7 +521,13 @@ bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool) {
     memcpy(posOffset_, h.posOffset, sizeof(posOffset_));
     vertBytes_ = numVertices_ * kVertexSize;
     indexBytes_ = numIndices_ * sizeof(u16);
-    batches_ = static_cast<Batch*>(malloc(sizeof(Batch) * (numBatches_ ? numBatches_ : 1)));
+    // Extend the existing table rather than adding another worker allocation.
+    // If the extra storage cannot fit, fall back to drawing all batches.
+    const size_t tableBytes = sizeof(Batch) * (numBatches_ ? numBatches_ : 1);
+    if (computeBounds && numBatches_)
+        batches_ = static_cast<Batch*>(malloc(tableBytes + sizeof(BatchBounds) * numBatches_));
+    const bool reserved = batches_ != nullptr;
+    if (!reserved) batches_ = static_cast<Batch*>(malloc(tableBytes));
     tex_ = static_cast<TexEntry*>(malloc(sizeof(TexEntry) * (numTextures_ ? numTextures_ : 1)));
     verts_ = static_cast<u8*>(malloc(vertBytes_ ? vertBytes_ : 1));
     indices_ = static_cast<u16*>(malloc(indexBytes_ ? indexBytes_ : 1));
@@ -557,6 +608,7 @@ bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool) {
         reset();
         return false;
     }
+    hasBounds_ = reserved && measureBatches(h, batches_, verts_, indices_);
     stage_ = Stage::Copy;
     return true;
 }
@@ -582,7 +634,6 @@ ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
     if (stage_ == Stage::Copy && !dst.vertices_) {
         dst.unload();
         dst.numTextures_ = numTextures_;
-        dst.numBatches_ = numBatches_;
         dst.numVertices_ = numVertices_;
         dst.numIndices_ = numIndices_;
         memcpy(dst.posScale_, posScale_, sizeof(posScale_));
@@ -591,19 +642,17 @@ ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
             dst.boundsMin_[i] = posOffset_[i] - 32767.0f * posScale_[i];
             dst.boundsMax_[i] = posOffset_[i] + 32767.0f * posScale_[i];
         }
-        dst.batches_ = static_cast<Batch*>(malloc(sizeof(Batch) * (numBatches_ ? numBatches_ : 1)));
         dst.textures_ = static_cast<C3D_Tex*>(calloc(numTextures_ ? numTextures_ : 1, sizeof(C3D_Tex)));
         {
             mem::LinearGuard g;
             dst.vertices_ = linearAlloc(vertBytes_ ? vertBytes_ : 1);
             dst.indices_ = static_cast<u16*>(linearAlloc(indexBytes_ ? indexBytes_ : 1));
         }
-        if (!dst.batches_ || !dst.textures_ || !dst.vertices_ || !dst.indices_) {
+        if (!dst.textures_ || !dst.vertices_ || !dst.indices_) {
             dst.unload();
             reset();
             return Result::Error;
         }
-        memcpy(dst.batches_, batches_, sizeof(Batch) * numBatches_);
         // The buffers are the whole mesh. Copying vertices in this same call is
         // the post-card hitch: Azahar's tick does not move during memcpy, so a
         // time check never stops the loop. The next pump copies 64 KB.
@@ -637,7 +686,7 @@ ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
     if (stage_ == Stage::Rebase) {
         if (numVertices_ <= 0x10000) {
             while (rebased_ < numBatches_) {
-                const Batch& bt = dst.batches_[rebased_];
+                const Batch& bt = batches_[rebased_];
                 if (rebasedAt_ == 0) {
                     rebaseOk_ = rebaseOk_ && bt.firstVertex <= numVertices_ &&
                                 bt.numVertices <= numVertices_ - bt.firstVertex &&
@@ -754,6 +803,9 @@ ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
         TT_LOG("model: staged %lu tris, %u batches, %u tex, %lu KB linear",
                (unsigned long)(numIndices_ / 3), numBatches_, numTextures_,
                (unsigned long)(dst.linearBytes_ / 1024));
+        dst.batches_ = std::exchange(batches_, nullptr);
+        dst.numBatches_ = numBatches_;
+        dst.boundsAt_ = hasBounds_ ? numBatches_ : 0;
         dst.applyAnisoLodBias();
         reset(); // heap copy is in the model now
         stage_ = Stage::Done;

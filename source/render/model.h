@@ -6,6 +6,8 @@
 
 #include <cstdio>
 
+#include "render/batch_bounds.h"
+
 namespace tt::render {
 
 // Tint slots baked by tools/pipeline/bake_toon.py.
@@ -100,6 +102,7 @@ public:
 
     u32 numBatches() const { return numBatches_; }
     const Batch& batch(u32 i) const { return batches_[i]; }
+    const BatchBounds* batchBounds() const { return boundsData(); }
     // At load time only, before the first draw. The vertex and index buffers
     // stay intact, since each remaining draw has its own explicit offsets.
     template<class Match>
@@ -107,7 +110,11 @@ public:
         for (u32 i = 0; i < numBatches_; ++i) {
             if (!match(*this, batches_[i])) continue;
             --numBatches_;
-            for (; i < numBatches_; ++i) batches_[i] = batches_[i + 1];
+            auto* bounds = boundsData();
+            for (; i < numBatches_; ++i) {
+                batches_[i] = batches_[i + 1];
+                if (bounds) bounds[i] = bounds[i + 1];
+            }
             return;
         }
     }
@@ -153,6 +160,12 @@ private:
     u16* indices_ = nullptr;
     u32 linearBytes_ = 0;
     bool absoluteIndices_ = false;
+    // Optional bounds follow the original batch table in the same allocation.
+    // Its capacity stays fixed even if discardBatchIf removes a draw.
+    u16 boundsAt_ = 0;
+    BatchBounds* boundsData() const {
+        return boundsAt_ ? reinterpret_cast<BatchBounds*>(batches_ + boundsAt_) : nullptr;
+    }
     u32 signFonts_ = 0; // bit i: texture i is a sign-letter font (first 32 textures)
     u32 hideRevision_ = 0;
     u32* hideSaved_ = nullptr; // per collapsed triangle: first index position, then i1 | i2 << 16
@@ -177,7 +190,7 @@ public:
     void reset();
     // Heap only: no linearAlloc and no C3D. `pool` is the textures.ttp a v2 model reads.
     // In a zone, only bytes inside this chunk belong to its contiguous read.
-    bool read(FILE* f, u32 base, u32 chunkBytes, FILE* pool = nullptr);
+    bool read(FILE* f, u32 base, u32 chunkBytes, FILE* pool = nullptr, bool computeBounds = false);
     void restoreLegacyGround(u32 branch);
     bool pending() const { return stage_ != Stage::Empty && stage_ != Stage::Done; }
     // Uploads into `dst` until `budgetUs` microseconds have been spent or the model is
@@ -213,6 +226,7 @@ private:
     bool texReady_ = false; // C3D_Tex for texDone_ is allocated
     bool rebaseOk_ = true;
     bool absolute_ = false; // header flags bit 0: indices already address the whole vertex array
+    bool hasBounds_ = false;
 };
 
 } // namespace tt::render
