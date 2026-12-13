@@ -29,6 +29,10 @@ GFXBUILD    := $(ROMFS)/gfx
 APP_TITLE       := Toontown 3DS
 APP_DESCRIPTION := Unofficial Open Toontown client
 APP_AUTHOR      := toontown-3ds contributors
+# Client release version (TMD title version and build id); tools/release/build_info.sh.
+APP_VERSION     := $(strip $(shell cat $(TOPDIR)/VERSION))
+APP_VERSION_ARGS = -major $(word 1,$(subst ., ,$(APP_VERSION))) -minor $(word 2,$(subst ., ,$(APP_VERSION))) \
+                   -micro $(word 3,$(subst ., ,$(APP_VERSION)))
 ICON            := meta/icon.png
 
 # CIA metadata
@@ -84,6 +88,7 @@ export _3DSXFLAGS += --smdh=$(OUTPUT).smdh --romfs=$(CURDIR)/$(ROMFS)
 .PHONY: all clean cia cia-check assets banner
 
 all: $(BUILD)
+	@tools/release/build_info.sh $(BUILD)/build_version.h
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 $(BUILD):
@@ -115,7 +120,7 @@ cia: cia-check all
 	@PATH="$(CIA_TOOL_PATH)" bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" \
 		-i $(ICON) -o $(BUILD)/icon.icn
 	@PATH="$(CIA_TOOL_PATH)" makerom -f cia -o $(OUTPUT).cia -elf $(OUTPUT).elf -rsf $(CIA_RSF) \
-		-icon $(BUILD)/icon.icn -banner $(BUILD)/banner.bnr -exefslogo -target t
+		-icon $(BUILD)/icon.icn -banner $(BUILD)/banner.bnr -exefslogo -target t $(APP_VERSION_ARGS)
 	@echo built ... $(notdir $(OUTPUT).cia)
 
 clean:

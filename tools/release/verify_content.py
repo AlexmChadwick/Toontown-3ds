@@ -66,6 +66,75 @@ def package(f):
     return base, n, tmd[-32:], base + off, length, hashed, header[0x1E0:]
 
 
+def title_version(text):
+    """MAJOR.MINOR.MICRO as makerom stores it in the TMD (6, 6 and 4 bits)."""
+    major, minor, micro = (int(x) for x in text.split("."))
+    require(major < 64 and minor < 64 and micro < 16, f"version out of range: {text}")
+    return major << 10 | minor << 4 | micro
+
+
+def blz_decompress(data):
+    """Bottom-up LZ77 as makerom writes a compressed ExeFS .code (footer: u32 encoded length
+    with the header length in its top byte, u32 extra output bytes)."""
+    require(len(data) >= 8, "short compressed code")
+    bounds, extra = struct.unpack_from("<II", data, len(data) - 8)
+    encoded, header = bounds & 0xFFFFFF, bounds >> 24
+    end = len(data) - encoded
+    require(0 <= end and 8 <= header <= encoded, "bad compressed code footer")
+    out = bytearray(data) + bytearray(extra)
+    src, dst = len(data) - header, len(out)
+    while src > end:
+        src -= 1
+        flags = data[src]
+        for _ in range(8):
+            if src <= end:
+                break
+            if flags & 0x80:
+                require(src - 2 >= end, "truncated compressed code")
+                src -= 2
+                pair = data[src] | data[src + 1] << 8
+                count, back = (pair >> 12) + 3, (pair & 0xFFF) + 3
+                require(dst - count >= end and dst + back - 1 < len(out), "bad compressed code reference")
+                for _ in range(count):
+                    dst -= 1
+                    out[dst] = out[dst + back]
+            else:
+                src -= 1
+                dst -= 1
+                out[dst] = data[src]
+            flags = flags << 1 & 0xFF
+    return bytes(out)
+
+
+def exefs_code(f, base):
+    """The decompressed (when the exheader says so) ExeFS .code of the NCCH at base."""
+    header = read(f, base, 512)
+    exheader = read(f, base + 512, 0x400)
+    off, length = (x * 512 for x in struct.unpack_from("<2I", header, 0x1A0))
+    require(off and length, "NCCH has no ExeFS")
+    exefs = read(f, base + off, 0x200)
+    for i in range(10):
+        name, at, size = struct.unpack_from("<8sII", exefs, i * 16)
+        if name.rstrip(b"\0") == b".code":
+            code = read(f, base + off + 0x200 + at, size)
+            return blz_decompress(code) if exheader[0xD] & 1 else code
+    raise ValueError("ExeFS has no .code")
+
+
+def identity(f, version=None, build=None):
+    """Check the TMD title version and that the executable carries the build id string."""
+    h, _, _, cert, ticket, size = struct.unpack("<IHHIII", read(f, 0, 20))
+    tmd_at = sum(align(x, 64) for x in (h, cert, ticket))
+    base = tmd_at + align(size, 64)
+    if version is not None:
+        found, = struct.unpack(">H", read(f, tmd_at + 0x1DC, 2))
+        require(found == title_version(version), f"TMD title version {found} is not {version}")
+        print(f"PASS TMD title version {version}")
+    if build is not None:
+        require(build.encode() + b"\0" in exefs_code(f, base), f"executable lacks build id {build}")
+        print(f"PASS executable build id {build}")
+
+
 def ivfc(f, start, length, hashed, expected):
     # makerom physical order: header + master hashes, L3 data, L1, L2.
     h = read(f, start, 0x60)
@@ -245,9 +314,12 @@ if __name__ == "__main__":
     parser.add_argument("cia", type=Path)
     parser.add_argument("stage", type=Path, help="exact RomFS root, including empty directories")
     parser.add_argument("--extract", type=Path, metavar="PATH", help="also write a new title.app")
+    parser.add_argument("--version", metavar="X.Y.Z", help="require this TMD title version")
+    parser.add_argument("--build", metavar="ID", help="require this build id in the ExeFS code")
     args = parser.parse_args()
     try:
         with args.cia.open("rb") as source:
             verify(source, args.stage, args.extract)
+            identity(source, args.version, args.build)
     except (ValueError, OSError, struct.error) as exc:
         sys.exit(f"FAIL {exc}")

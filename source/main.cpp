@@ -12,6 +12,7 @@
 #include "audio/audio.h"
 #include "core/autotest.h"
 #include "core/boot_screen.h"
+#include "core/build_info.h"
 #include "core/crash.h"
 #include "core/config.h"
 #include "core/data_paths.h"
@@ -271,6 +272,7 @@ int main() {
                q.new3ds ? "New 3DS" : "Old 3DS", double(q.farPlane), double(q.drawDistance), double(q.lodNear),
                double(q.lodKeep), double(q.lodMust), double(q.fogStart), double(q.fogEnd), q.cogLod());
     }
+    TT_LOG("boot: %s", tt::build::kBuildId);
     TT_LOG("boot: %s, romfs %08lx", isNew3ds ? "New 3DS" : "Old 3DS", static_cast<unsigned long>(romfsRc));
 
     if (!C3D_Init(2 * C3D_DEFAULT_CMDBUF_SIZE)) { // 512 KB; stress tests overflowed 256 KB at ~700 draws
