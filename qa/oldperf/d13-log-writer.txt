@@ -1,0 +1,39 @@
+Old 3DS perf lane, Dec 13 loop round 4 (2026-12-13), product 61e41e2877c29981eaef849d4482b45cdeb5b689
+
+Change: the SD log is written by a writer thread (core/log.cpp). Before,
+TT_LOG wrote on whichever thread logged: newlib's small stdio buffer filled
+and wrote, plus a fflush once a second, all under the shared log lock, so a
+loader thread mid-write also held up the main thread's next line. Now lines
+go to a 64 KiB memory queue and a writer thread (prio 0x38, core 0) writes
+them about once a second or at 4 KiB queued. Boot and exit stay
+synchronous; log::flush (watchdog, APT hook, panic) drains with a bounded
+try-lock. Autotest stats lines print 'log <us>/<max us> us <n> lines
+<bytes> queued' (main thread only).
+
+Builds (lean, Old Azahar, offline unless noted):
+  old = 0d084cf log.cpp plus the same counters (scratch, not committed), 3DSX 90d9c095
+  new = 61e41e2877c29981eaef849d4482b45cdeb5b689, 3DSX 0d448a05 (reproduced in tree), CIA 1366b40c
+  cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff, RO 1f000000..1f5fffff
+  size: text 2417700 data 148956 bss 1417716 (3.98 MB, the queue adds 64 KiB of bss)
+
+Main-thread time inside log::write (per second, autotest stats lines):
+  TTC motion (12 s, 39 lines/s, mostly autotest stats and orbit trace):
+    old mean 5344 us/s, worst single call 461 us
+    new mean 5038 us/s, worst single call 335 us, queue peak 3848 bytes
+  Offline travel (75 s, 12 lines/s):
+    old mean 1231 us/s, worst 480 us
+    new mean 1095 us/s, worst 336 us, queue peak 3280 bytes
+  Four-Cog movies, loopback fixture (new only): 1024 us/s, worst 336 us,
+    rewardDone, 0 hitch lines, 0 panics
+  Front end with Toontorial against fake_server (new only): reaches zone
+    20502, same five hitch lines as r3-tc within 4 ms, 0 panics
+
+Reading: Azahar charges little for the SD write itself; the remaining
+~330 us per line is formatting and the debug string, and in normal play
+(no autotest lines) the main thread logs a few lines a second. The change
+is for console SD write latency, which the emulator does not show; console
+numbers are owed. Travel passes on both builds with matching hitch lines.
+New logs: 0 dropped lines, no unprefixed lines except the multi-line load
+profile (same as old), timestamps in order.
+
+Runs: lane dir r4d13-{old,new}-{motion,travel}, r4d13-new-movies, r4d13-new-fe.

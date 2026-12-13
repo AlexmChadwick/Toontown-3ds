@@ -2764,3 +2764,11 @@ frame then an 818 ms frame with the card up (interior read 412 ms). Shop
 27.5 fps with per-second captures, about 2.2 ms CPU, 87 draws. Skip path,
 offline travel and nettest pass. 0 panics. Console read time owed.
 
+
+`r4d13-old-*`, `r4d13-new-*`, Old 3DS Azahar, 2026-12-13, `61e41e2`
+(SD log writer thread), 3DSX `0d448a05`. TTC motion, offline travel,
+four-Cog movies (loopback fixture) and the front end with the Toontorial
+(fake server). Main-thread time in log::write 5.3 to 5.0 ms per second in
+motion, worst single call 461 to 336 us; travel passes with matching hitch
+lines; movies rewardDone with no hitch lines; front end reaches zone 20502.
+29.9 fps, 0 panics, 0 dropped log lines. Console SD write timing owed.

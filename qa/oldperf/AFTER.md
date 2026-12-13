@@ -408,3 +408,11 @@ Interior read 416 to 412 ms; card frame 117 ms; toonArrived to shop 710 to
 the autotest capture. Skip path, travel and nettest pass, 0 panics.
 See [d13-tutorial.txt](d13-tutorial.txt).
 
+
+SD log writer thread (Dec 13 round 4, product `61e41e2`, 3DSX
+`0d448a05`, CIA `1366b40c`): game threads no longer write log.txt; lines
+queue in memory and a writer thread writes them. Old Azahar main-thread log
+time 5.3 to 5.0 ms per second in TTC motion (autotest lines), worst single
+call 461 to 336 us. The SD write is cheap in the emulator, so the console
+gain is unmeasured. Travel, four-Cog movies and the front end pass, 0
+panics. See [d13-log-writer.txt](d13-log-writer.txt).

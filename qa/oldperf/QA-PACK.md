@@ -1,4 +1,4 @@
-2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4
+61e41e2877c29981eaef849d4482b45cdeb5b689
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -66,12 +66,18 @@ frame with the last Make-a-Toon frame frozen on screen for 617 ms in Old
 Azahar. The loading card now shows for that load (the read is unchanged,
 the card adds its usual 110 ms cover frame). Timed against the loopback
 fake server's new TutorialManager, not stock AI ([Toontorial](d13-tutorial.txt)).
+Game threads no longer write log.txt themselves: lines queue in memory and
+a writer thread puts them on the SD card about once a second. Before, a
+line could wait for an SD write on the main thread, or behind a loader
+thread's write. The emulator charges little for those writes (worst log
+call 461 to 336 us), so the console gain is unmeasured ([log writer](d13-log-writer.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4`
-- `toontown3ds.3dsx` SHA-256: `6a3c01be08ae5c60674cf81d0044e3c4103b6fdcf582f24ea527296b2af761cf`
-- `toontown3ds.cia` SHA-256: `060ea5ca293975e33c467fe02d2be611d382f82ad364d61895830eb0ae5c87fe`
-- Previous product: `7ce0b7cfb1e231745579cba0079745551977a7c5` (3DSX `101225c6`, CIA `b8be2a0b`)
+- Product: `61e41e2877c29981eaef849d4482b45cdeb5b689`
+- `toontown3ds.3dsx` SHA-256: `0d448a0508f2aabce31e48e8022f5a5bf75dadf1248b679f55a11373f80f627d`
+- `toontown3ds.cia` SHA-256: `1366b40cd7693b669f047938aec94c2138599e695266ec35eb544d69359a65fc`
+- Previous product: `2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4` (3DSX `6a3c01be`, CIA `060ea5ca`)
+- Earlier product: `7ce0b7cfb1e231745579cba0079745551977a7c5` (3DSX `101225c6`, CIA `b8be2a0b`)
 - Earlier product: `80668a28153a6947f91d6d3fe0840060a5af54de` (3DSX `a8e6cecf`, CIA `f4a17d6b`)
 - Earlier product: `b4294a6375e7c910727eb42f6ca4f9b4c3523a80` (3DSX `f437bb8b`, CIA `012cacaa`)
 - Earlier product: `aab45470975592dbfc05b233c075285e032ccbdd` (3DSX `6c26c31c`, CIA `60d4190b`)
@@ -344,3 +350,7 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 13. Make a new Toon and choose to play the Toontorial. Note how long the
    loading card ('Loading the building...') stays up before Tutorial Tom's
    shop appears, and the `place: zone 20502 loaded in <ms>` log line.
+14. After a session with turning and street changes, check `log.txt` for
+   `log: dropped` lines (there should be none) and whether turning or
+   walking into new street sections feels smoother than the previous
+   build. Send the log either way.
