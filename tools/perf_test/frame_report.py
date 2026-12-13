@@ -8,6 +8,8 @@ from statistics import mean
 PACE = re.compile(r'pacing: \[(.*?)\] target (30|60) starts (\d+) late (\d+) longest (\d+) vblanks')
 RATE = re.compile(r'stats: \[(.*?)\] fps (\d+\.\d+) ')
 TARGET = re.compile(r'display: (30|60) fps target')
+MOTION = ('idle', 'run forward', 'run + turn right', 'running jump',
+          'walk (B)', 'camera orbit (L)', 'reverse')
 
 
 def samples(log):
@@ -38,6 +40,29 @@ def samples(log):
         raise ValueError('unterminated pacing window')
 
 
+def check_motion(log):
+    """Check every measured window after boot, including any extra stress steps."""
+    if TARGET.findall(log) != ['60']:
+        raise ValueError('expected a single 60 fps target with no switches')
+    if 'shot: ' in log:
+        raise ValueError('repeat with shots off for timing')
+    measured = set()
+    count = 0
+    for label, _, starts, late, longest, fps, boundary in samples(log):
+        if boundary == 'startup':
+            continue
+        if not starts or not fps or not longest:
+            raise ValueError('empty timing window for ' + label)
+        if late:
+            raise ValueError(f'{label} missed {late} of {starts} frame starts, worst gap {longest} VBlanks')
+        measured.add(label)
+        count += starts
+    missing = [label for label in MOTION if label not in measured]
+    if missing:
+        raise ValueError('missing post-startup motion samples for ' + ', '.join(missing))
+    return count
+
+
 def report(log):
     groups = defaultdict(list)
     for label, target, starts, late, longest, fps, boundary in samples(log):
@@ -55,8 +80,13 @@ def report(log):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('log', type=Path)
+    parser.add_argument('--check-60', action='store_true',
+                        help='require the full 60 fps motion test and zero late starts after startup')
     args = parser.parse_args()
     try:
-        report(args.log.read_text(errors='replace'))
+        log = args.log.read_text(errors='replace')
+        report(log)
+        if args.check_60:
+            print(f'{check_motion(log)} measured frame starts on time after startup')
     except (OSError, ValueError) as exc:
         parser.error(str(exc))

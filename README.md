@@ -285,6 +285,14 @@ Each sample is labeled by the step active at its end. The report separates
 startup and target changes. The late count measures frames spanning more
 than one display refresh at 60 or more than two at 30.
 
+For a strict check of the 60 fps motion route above, run
+`python3 tools/perf_test/frame_report.py --check-60 path/to/log.txt`.
+It requires one completed run at 60 with captures off and a measured
+sample for each of the seven steps after the startup sample. Any late
+start in those windows or additional steps fails the check. Keep crowd
+stress in a separate run to measure it independently. This tests the
+frame starts recorded in the log. Only a console run measures the device.
+
 ## Layout
 
 | Path | Purpose |

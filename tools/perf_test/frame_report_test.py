@@ -1,7 +1,9 @@
 from pathlib import Path
 import runpy
 
-samples = runpy.run_path(str(Path(__file__).with_name('frame_report.py')))['samples']
+module = runpy.run_path(str(Path(__file__).with_name('frame_report.py')))
+samples = module['samples']
+check_motion = module['check_motion']
 log = """boot: Old 3DS, romfs 00000000
 display: 30 fps target
 pacing: [idle] target 30 starts 30 late 1 longest 80 vblanks
@@ -27,3 +29,25 @@ for bad in (log * 2, log.replace('finished', 'interrupted'), log.replace('stats:
         continue
     raise AssertionError('accepted inconsistent frame data')
 print('Frame pacing report passed startup, switch, late and invalid window cases')
+
+
+def window(label, counts='starts 60 late 0 longest 1'):
+    return (f'pacing: [{label}] target 60 {counts} vblanks\n'
+            f'stats: [{label}] fps 59.8 cpu 5\n')
+
+
+startup = ('boot: Old 3DS, romfs 00000000\ndisplay: 60 fps target\n' +
+           window('idle', 'starts 58 late 1 longest 71'))
+finish = 'autotest: finished\n'
+motion = startup + ''.join(window(step) for step in module['MOTION']) + finish
+assert check_motion(motion) == 420
+for bad in (log, motion + motion, motion.replace(finish, ''), motion.replace(window('idle'), ''),
+            motion.replace(window('reverse'), ''), motion.replace('60 late 0 longest 1', '0 late 0 longest 0'),
+            motion.replace(finish, 'shot: path ok\n' + finish),
+            motion.replace(finish, window('stress 64 toons', 'starts 59 late 1 longest 2') + finish)):
+    try:
+        check_motion(bad)
+    except ValueError:
+        continue
+    raise AssertionError('classified a late or incomplete run as on time')
+print('60 fps motion check passed coverage, late, screenshot and incomplete run cases')
