@@ -176,9 +176,13 @@ bool Model::load(const char* path) {
         TT_LOG("model: cannot open %s", path);
         return false;
     }
-    // Large reads go straight to their destination; a bigger stdio buffer cuts
-    // per-call overhead on RomFS/SD.
-    setvbuf(f, nullptr, _IOFBF, 32 * 1024);
+    // Street takeovers load many small models together. Their header,
+    // tables and payload use absolute seeks. Avoid refilling a 32 KiB
+    // buffer for each seek before the single contiguous payload read.
+    if (strstr(path, "/data/cogbldg/") || strstr(path, "_cogsign.ttm"))
+        setvbuf(f, nullptr, _IONBF, 0);
+    else
+        setvbuf(f, nullptr, _IOFBF, 32 * 1024);
     // A pooled (v2) model reads its textures from textures.ttp next to it.
     FILE* pool = nullptr;
     Header h;
