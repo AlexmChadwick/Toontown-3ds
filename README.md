@@ -240,7 +240,42 @@ see [docs/test-log.md](docs/test-log.md). Record results there.
 | D-Pad left/right or touch | switch bottom-screen tab |
 | X | Chat tab |
 | Y | Map tab |
-| START | quit |
+| START | Open the book during ordinary play |
+| SELECT | Toggle Debug and Map during ordinary play |
+| Hold SELECT and press START | Quit |
+
+### Frame rate
+
+Open **Book > Options & Districts** (page 8) and tap **Frame rate**.
+You can also highlight it with the D-Pad and press A. The default is 30 fps.
+Choose 60 fps to request a frame every display refresh. The setting is
+saved in `sdmc:/3ds/toontown3ds/fps.txt` if writable. A missing or invalid
+setting selects 30 on startup. Switching modes leaves server settings alone.
+
+Press SELECT while walking to see measured fps and the target on the bottom
+screen. An uninterrupted 60 fps run may read about 59.8. Check movement,
+crowds, stereo and battles separately. Heavy scenes and loading can miss
+refreshes. Choose 30 again for more time per frame.
+
+For scripted checks, put `only ratecheck` on its own line in the world
+autotest file. This toggles by D-Pad and touch, ending at the original rate.
+Use `only ratetoggle` for a single change that persists across launches.
+Use a test SD card. The first pacing sample can include startup work and
+writing screenshots can stall the game, so use `shots off` for timing.
+
+For a repeatable on-device motion check, select a target in the game, then
+use the following world autotest file in an offline test session.
+
+```text
+only idle,run forward,run + turn right,running jump,walk (B),camera orbit (L),reverse
+shots off
+```
+
+Afterward remove the autotest file to resume normal play. Run
+`python3 tools/perf_test/frame_report.py path/to/log.txt` on the captured log.
+Each sample is labeled by the step active at its end. The report separates
+startup and target changes. The late count measures frames spanning more
+than one display refresh at 60 or more than two at 30.
 
 ## Layout
 

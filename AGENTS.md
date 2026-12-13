@@ -130,8 +130,11 @@ independent. Every Azahar or hardware test logs those numbers in
 `docs/test-log.md`.
 
 ### Frame budget
-- **Target 30 fps locked** on Old 3DS, which is 33.3 ms per frame. Never trade
-  stability for 60 fps.
+- **Default 30 fps** on both models, with a 33.3 ms budget. The optional
+  60 fps target allows about 16.7 ms. Keep SYNCDRAW, the GPU fence and
+  VBlank shutdown checks in both modes. Keep game and network timing
+  independent of the draw rate. Compare ordinary motion separately from
+  scene changes, screenshot writes and the synthetic 64-Toon load.
 - **Rough GPU envelope** to validate in Phase 1: ≤ 15k triangles and ≤ 150 draw calls
 per frame on the top screen. When a camera is set, world chunks spend the
 130-draw and 15k-triangle caps (`Zone::kDrawBudget`) on what that frame submits,
@@ -159,7 +162,7 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
 
 ```
 source/
-  main.cpp          app lifecycle, main loop (fixed 30 Hz sim tick, render once per vblank pair)
+  main.cpp          app lifecycle, main loop (elapsed time, render every two vblanks or every vblank)
   core/             memory budgets, logging (to sdmc:/3ds/toontown3ds/log.txt), timing, config
   render/           citro3d world renderer (top), citro2d UI renderer (bottom), texture/mesh cache
   world/            baked-zone loader + streamer, collision (ground + walls), camera, toon controller
@@ -304,10 +307,12 @@ Key decisions:
      order and authored slots. Legacy open-only lashes hide during a blink.
    - Runtime animation catalog: 67 stable clip IDs (52-66 are the battle gag clips of the Movie*.py tracks), shared model/clothing cache,
      bounded two-frame active/staging windows (12 three-part groups, 576 KiB).
-     The complete Toon cache has a hard 4 MiB admission limit. Call `ToonCache::pump`
-     before GPU frame submission; it fences publication and retired-resource reuse.
-     Whole Toon action files are never eagerly loaded. Battle `playClip` uses this
-     same pool. See `docs/design/toon_anims.md` for controls, hooks and validation.
+     The linear Toon cache has a hard 4 MiB admission limit. Call `ToonCache::pump`
+     after the previous frame's fence and before drawing. With a full regular
+     heap, an optional 1,600 KiB arena plus its index holds neutral, walk and
+     run files for loaded parts. Only the loader adds bytes. Rotate a window
+     at most once per GPU frame, including stereo. Other clips and cache
+     misses still stream from storage. Battle `playClip` uses this same pool. See `docs/design/toon_anims.md` for controls, hooks and validation.
    - Animation tracks are baked per (species head, torso size, legs size) at a reduced
      rate (12 fps, interpolated), for a minimum set: neutral, walk, run, jump.
    - Skinning runs on the GPU, with ≤ 20 bones per draw (PICA has 96 float uniforms;
