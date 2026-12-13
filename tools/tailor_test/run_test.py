@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import os
 import pathlib
 import subprocess
 import sys
@@ -11,7 +12,19 @@ import tempfile
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-UPSTREAM = ROOT.parent / "toontown-3ds" / "ref" / "open-toontown" / "toontown" / "toon" / "ToonDNA.py"
+
+
+def upstream_root():
+    """ref/open-toontown, or ref/ref/open-toontown in an agent worktree; TT_UPSTREAM overrides."""
+    if os.environ.get("TT_UPSTREAM"):
+        return pathlib.Path(os.environ["TT_UPSTREAM"])
+    for path in (ROOT / "ref" / "open-toontown", ROOT / "ref" / "ref" / "open-toontown"):
+        if (path / "toontown").is_dir():
+            return path
+    return ROOT / "ref" / "open-toontown"
+
+
+UPSTREAM = upstream_root() / "toontown" / "toon" / "ToonDNA.py"
 
 
 def assignments(tree):

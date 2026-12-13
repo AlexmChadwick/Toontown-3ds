@@ -9,6 +9,19 @@ import sys
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def ref(name, marker):
+    """A pinned submodule under ref/. Agent worktrees that link the main checkout's ref/ as
+    ref/ref are accepted too. TT_UPSTREAM / TT_RESOURCES override."""
+    for path in (ROOT / "ref" / name, ROOT / "ref" / "ref" / name):
+        if (path / marker).exists():
+            return path
+    return ROOT / "ref" / name
+
+
+UPSTREAM = Path(os.environ.get("TT_UPSTREAM") or ref("open-toontown", "toontown"))
+RESOURCES = Path(os.environ.get("TT_RESOURCES") or ref("resources", "phase_3"))
 OUT = ROOT / "sdmc-out/perf/regressions"
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "tmp").mkdir(exist_ok=True)
@@ -24,15 +37,15 @@ env = dict(
     OPENBLAS_NUM_THREADS="1",
     OMP_NUM_THREADS="1",
     TT_ROOT=str(ROOT),
-    TT_RESOURCES=str(ROOT / "ref/ref/resources"),
-    TT_RES=str(ROOT / "ref/ref/resources"),
-    TT_UPSTREAM=str(ROOT / "ref/ref/open-toontown"),
+    TT_RESOURCES=str(RESOURCES),
+    TT_RES=str(RESOURCES),
+    TT_UPSTREAM=str(UPSTREAM),
     TT_SERVER_PY=str(ROOT / "tools/server/.venv/bin/python"),
 )
 commands = [
     (
         f"{name}_test",
-        ["bash", f"tools/{name}_test/run_tests.sh", "ref/ref/open-toontown"],
+        ["bash", f"tools/{name}_test/run_tests.sh", str(UPSTREAM)],
     )
     for name in (
         "cannon",
@@ -77,7 +90,7 @@ commands += [
         (
             "shop",
             "tools/shop_test/run_test.py",
-            ["--upstream", "ref/ref/open-toontown"],
+            ["--upstream", str(UPSTREAM)],
         ),
         ("cogbldg", "tools/cogbldg_test/run_test.py", []),
         ("tailor", "tools/tailor_test/run_test.py", []),

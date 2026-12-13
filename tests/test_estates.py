@@ -1,7 +1,19 @@
 #!/usr/bin/env python3
-import importlib.util, pathlib, struct, sys
+import importlib.util, os, pathlib, struct, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def upstream_root():
+    """ref/open-toontown, or ref/ref/open-toontown in an agent worktree; TT_UPSTREAM overrides."""
+    if os.environ.get("TT_UPSTREAM"):
+        return pathlib.Path(os.environ["TT_UPSTREAM"])
+    for path in (ROOT / "ref" / "open-toontown", ROOT / "ref" / "ref" / "open-toontown"):
+        if (path / "toontown").is_dir():
+            return path
+    return ROOT / "ref" / "open-toontown"
+
+
 dc = ROOT / "source/net/dc_generated.h"
 text = dc.read_text()
 assert "547155168u" in text
@@ -10,7 +22,7 @@ assert "namespace DistributedPet" in text
 assert "namespace DistributedCloset" in text
 assert "sendClosetDNA" in (ROOT / "source/net/client.h").read_text()
 
-upstream = pathlib.Path("/Users/alexchadwick/toontown-3ds/ref/open-toontown")
+upstream = upstream_root()
 spec = importlib.util.spec_from_file_location("petdna", upstream / "toontown/pets/PetDNA.py")
 mod = importlib.util.module_from_spec(spec)
 sys.path.insert(0, str(upstream))
