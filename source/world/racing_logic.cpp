@@ -149,6 +149,19 @@ void Vehicle::update(float dt, float horizontal, float vertical) {
         lean = std::clamp((lean + increment) * std::min(currentSpeed, 150.0f) / 162, -10.0f, 10.0f);
     }
 }
+void Vehicle::fall(float dt) {
+    constexpr float gravity = 32.174f * 3; // DistributedVehicle.setupCollisions
+    constexpr float tick = 1.0f / 30.0f;
+    gravityVelocity -= gravity * dt;
+    position.z += dt < tick ? (gravityVelocity + .5f * gravity * (dt - tick)) * dt
+                            : gravityVelocity * dt;
+}
+void Vehicle::alignToGround(float rightMinusLeft, float frontMinusRear, float dt) {
+    // Wheel rays run once per render. Keep the original 30 Hz response and hitch cap.
+    const float rate = std::clamp(dt * 30.0f, 0.0f, 1.0f);
+    roll += std::clamp(rightMinusLeft, -1.0f, 1.0f) * 2 * rate;
+    pitch -= std::clamp(frontMinusRear, -1.0f, 1.0f) * rate;
+}
 void Vehicle::wallShove(float shoveX, float shoveY) {
     const float length = std::sqrt(shoveX * shoveX + shoveY * shoveY);
     const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);

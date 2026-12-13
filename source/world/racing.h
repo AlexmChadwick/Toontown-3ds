@@ -100,7 +100,7 @@ class Racing {
     bool spawned_ = false, requestedKart_ = false, finished_ = false, left_ = false;
     uint8_t movie_ = 0;
     bool movieDone_ = false;
-    float movieAge_ = 0, gravityVelocity_ = 0;
+    float movieAge_ = 0;
     char hudLines_[3][192] = {};
 };
 } // namespace tt::world

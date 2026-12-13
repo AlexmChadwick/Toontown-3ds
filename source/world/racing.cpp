@@ -16,7 +16,6 @@ constexpr float kRadians = .017453292519943295f;
 constexpr uint32_t kProgressInterval = 500; // DistributedRace.raceWatcher
 constexpr uint32_t kPoseInterval = 200;     // DistributedSmoothNode broadcast period
 constexpr float kKartRadius = 4;            // DistributedVehicle sphere (0,0,4), radius 4
-constexpr float kGravity = 32.174f * 3;     // DistributedVehicle.setupCollisions
 } // namespace
 void Racing::loadAssets(uint16_t track) {
     if (loadedTrack_ == track)
@@ -416,10 +415,9 @@ void Racing::update(net::Client &client, const Input &input, float dt, float x, 
     const float height = collision_.groundHeight(resolved.x, resolved.y, 40000, &ground);
     if (ground && physics_.position.z <= height + 4) {
         physics_.position.z = height + kFloorOffset;
-        gravityVelocity_ = 0;
+        physics_.gravityVelocity = 0;
     } else {
-        gravityVelocity_ -= kGravity * dt;
-        physics_.position.z += gravityVelocity_ * dt;
+        physics_.fall(dt);
     }
     // Four original wheel-base rays drive DistributedVehicle.stickCarToGround.
     const auto &anchors = racing::kKartAnchors[0][racers_[local].body];
@@ -445,8 +443,7 @@ void Racing::update(net::Client &client, const Input &input, float dt, float x, 
         const float left = (offsets[1] + offsets[3]) * .5f;
         const float front = (offsets[0] + offsets[1]) * .5f;
         const float rear = (offsets[2] + offsets[3]) * .5f;
-        physics_.roll += std::clamp(right - left, -1.0f, 1.0f) * 2;
-        physics_.pitch -= std::clamp(front - rear, -1.0f, 1.0f);
+        physics_.alignToGround(right - left, front - rear, dt);
     }
     const bool wrong = progress_.wrongWay;
     const bool lapChanged = progress_.update(metadata_.points, metadata_.count, physics_.position,

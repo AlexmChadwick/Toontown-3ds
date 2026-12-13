@@ -8,13 +8,15 @@ enum class Surface : uint8_t { Asphalt, Gravel, Dirt, Grass, Ice, Unknown };
 struct Vehicle {
     Vector position, velocity;
     float heading = 0, pitch = 0, roll = 0, lean = 0;
-    float accumulator = 0;
+    float accumulator = 0, gravityVelocity = 0;
     Surface surface = Surface::Gravel;
     bool stopped = true, turbo = false;
     float hitMultiplier = 1;
     float speed() const;
     // DistributedVehicle.__watchControls, stock proRacer=0; fixed 60Hz Euler integration.
     void update(float dt, float horizontal, float vertical);
+    void fall(float dt);
+    void alignToGround(float rightMinusLeft, float frontMinusRear, float dt);
     // The wall pusher moved the kart by (shoveX, shoveY): PhysicsCollisionHandler.apply_net_shove.
     void wallShove(float shoveX, float shoveY);
 };
