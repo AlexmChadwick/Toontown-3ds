@@ -313,6 +313,26 @@ static void replacement(Client& c, Wire& wire) {
     c.shardId_ = 654;
     c.enterZone();
     assert(!c.relocatedZone_); // tutorial owns the place from this point
+
+    // The world is showing Tutorial Terrace. Its dynamic zone is already
+    // gone by the time we learn that the new Toon finished the tutorial.
+    c.tutorialZones_ = {62000, 62001, 62002, 62003};
+    c.state_ = State::InZone;
+    c.cfg_.zoneId = c.tutorialZones_.street;
+    c.forceReconnect("lost tutorial Toon");
+    assert(!c.tutorialZones_.active() && c.zoneId() == kTtcPlayground);
+    roster(789);
+    assert(c.avatarListReady() && c.chooseAvatar(789));
+    c.ownTutorialAck_ = 1;
+    assert(!c.tutorialHoldsZone());
+    c.state_ = State::EnterZone;
+    c.shardId_ = 654;
+    c.enterZone();
+    uint32_t relocated = 0;
+    assert(!c.takeRelocation(&relocated));
+    c.setState(State::InZone);
+    assert(c.takeRelocation(&relocated) && relocated == kTtcPlayground);
+    assert(!c.takeRelocation(&relocated));
 }
 
 static void busyBoard(Client& c, Wire& wire) {

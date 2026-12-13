@@ -504,6 +504,7 @@ int main() {
     static u32 tutorialSpeaker = 0; // the NPC saying the running QuestScript's lines (0 = Tom's room)
     static bool tutorialSaidSpeedChat = false;
     static bool tutorialBlockerPlayed = false; // Flippy's movie ran on this street visit
+    static u32 lastTouchedBlocker = 0, blockerZone = 0;
     // ---- end tutorial ----
     tt::ui::Hud hud;
     hud.init();
@@ -880,6 +881,14 @@ int main() {
         if (netStarted && (net.fatal() || net.avatarListReady())) {
             remoteToons.clear();
             transition.reset(); // a transition in progress is abandoned with the session
+            talk.reset();
+            if (battle.active()) battle.reset();
+            tutorial.stop();
+            tutorial.setInTutorialHood(false);
+            tutorialReward.stop();
+            tutorialSpeaker = lastTouchedBlocker = blockerZone = 0;
+            tutorialSaidSpeedChat = tutorialBlockerPlayed = false;
+            uiState.groupsCmd = 0;
             if (ui.book().isOpen()) ui.book().close("disconnect");
             if (net.avatarListReady()) frontEnd.showPicker();
             else frontEnd.reset();
@@ -3303,8 +3312,6 @@ int main() {
                 // avatarEnter once per contact; the AI answers with BLOCKER_MOVIE_START. After his
                 // movie resetBlocker clears his collision: no second lesson on this street visit.
                 if (net.inTutorial()) {
-                    static u32 lastTouchedBlocker = 0;
-                    static u32 blockerZone = 0;
                     if (place.zoneId() != blockerZone) {
                         blockerZone = place.zoneId();
                         tutorialBlockerPlayed = false;

@@ -1673,7 +1673,10 @@ void Client::onAvatarList() {
         // changed the roster. The old street, tutorial choice and open
         // Groups page belong to the previous Toon only.
         if (rejoinAvatarId_ || lastStaticZone_) {
-            if (cfg_.zoneId != kTtcPlayground || relocatedZone_) relocatedZone_ = kTtcPlayground;
+            // resetTutorialSession already put cfg_ back in TTC, but the
+            // scene can still be Tutorial Terrace. A new tutorial cancels
+            // this relocation in enterZone and chooses its own place.
+            relocatedZone_ = kTtcPlayground;
             cfg_.zoneId = targetZone_ = kTtcPlayground;
             lastStaticZone_ = 0;
             numVisZones_ = 0;
