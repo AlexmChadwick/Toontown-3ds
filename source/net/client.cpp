@@ -951,7 +951,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
             TT_LOG("net: toon %u \"%s\" entered (%d here)", unsigned(doId), t->name, numToons_);
             pushEvent(EventType::Spawn, doId);
         }
-        platformNoteToon(doId); // platform badges: requested once per session
+        platformNoteToon(doId);
         return;
     }
 
@@ -1358,6 +1358,7 @@ void Client::handleLeaving(uint32_t doId) {
     if (racingRace_.active && racingRace_.doId == doId) { racingRace_ = RacingRace{}; pushEvent(EventType::RacingGone, doId); return; }
     if (RemoteToon* t = toonById(doId)) {
         t->active = false;
+        if (platformSupported()) platform_.book.forget(doId);
         --numToons_;
         TT_LOG("net: toon %u left (%d here)", unsigned(doId), numToons_);
         pushEvent(EventType::Despawn, doId);
@@ -3154,6 +3155,7 @@ void Client::dropZoneObjects() {
     // ---- end tutorial ----
     // QuietZoneState.dumpAllSubShardObjects: forget everything in the old zone (the
     // server also sends OBJECT_LEAVING; unknown ids are ignored then).
+    if (platformSupported()) platform_.book.reset();
     for (RemoteToon& t : toons_) {
         if (t.active) pushEvent(EventType::Despawn, t.doId);
         t.active = false;

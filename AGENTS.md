@@ -1160,6 +1160,8 @@ Use `badges=1` in server.txt only with TTPlatformManager at 4721.
 The default client sends no badge traffic. The optional `platform=`
 override sets the reported platform for testing. Keep the stock
 CLIENT_HELLO hash 547155168. Run `PY=.venv/bin/python bash tools/platform_test/run.sh`.
+Request a peer again when they reappear. Drop their badge on departure
+and ignore pushes while absent or waiting to send a fresh request.
 
 ### Optional Groups page
 

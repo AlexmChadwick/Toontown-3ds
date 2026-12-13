@@ -36,6 +36,11 @@ struct Wire : Transport {
         assert(r.u16() == type);
         return r;
     }
+    DatagramReader field(int i, uint32_t id, uint16_t fieldId) const {
+        auto r = read(i, msg::CLIENT_OBJECT_SET_FIELD);
+        assert(r.u32() == id && r.u16() == fieldId && r.ok());
+        return r;
+    }
 };
 
 static void enter(Client& c, Wire& wire, uint32_t zone) {
@@ -93,9 +98,94 @@ static void travel(Client& c, Wire& wire) {
     assert(c.zoneId() == 2000 && !c.numVisZones_);
 }
 
+static void spawn(Client& c, uint32_t id) {
+    const auto& cls = *findClass(tt::dc::DistributedToon::kClassId);
+    uint8_t bytes[8192], blank[1024] = {};
+    DatagramWriter w(bytes, sizeof(bytes));
+    w.u16(msg::CLIENT_ENTER_OBJECT_REQUIRED);
+    w.u32(id);
+    w.u32(c.shardId_);
+    w.u32(c.zoneId());
+    w.u16(cls.classId);
+    for (int i = 0; i < cls.otherCount; ++i) {
+        DatagramReader field(blank, sizeof(blank));
+        assert(skipField(field, requiredOther(cls)[i]));
+        w.bytes(blank, field.pos());
+    }
+    assert(w.ok());
+    DatagramReader r(bytes, w.size());
+    c.handleMessage(r);
+    assert(r.ok() && !r.remaining() && c.findToon(id));
+}
+
+static void badges(Client& c, Wire& wire) {
+    namespace manager = tt::dc::TTPlatformManager;
+    enter(c, wire, 2000);
+    c.cfg_.badges = true;
+    auto send = [&] {
+        c.now_ += kPlatformFlushMs;
+        c.platformUpdate();
+    };
+    auto answer = [&](uint32_t id, uint8_t value) {
+        uint8_t bytes[32];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(kPlatformManagerId);
+        w.u16(manager::k_setPlatforms);
+        w.u16(4);
+        w.u32(id);
+        w.u16(1);
+        w.u8(value);
+        DatagramReader r(bytes, w.size());
+        c.handleMessage(r);
+        assert(r.ok() && !r.remaining());
+    };
+    auto requested = [&](int index, uint32_t id) {
+        auto r = wire.field(index, kPlatformManagerId, manager::k_requestPlatforms);
+        assert(r.u16() == 4 && r.u32() == id && r.ok() && !r.remaining());
+    };
+
+    send();
+    assert(wire.field(0, kPlatformManagerId, manager::k_setMyPlatform).u8() == kPlatformN3ds);
+    spawn(c, 456);
+    send();
+    requested(1, 456);
+    answer(456, kPlatformWeb);
+    assert(c.badgePlatformFor(456) == kPlatformWeb);
+    answer(456, kPlatformVr);
+    assert(c.badgePlatformFor(456) == kPlatformVr);
+    c.handleLeaving(456);
+    answer(456, kPlatformMac); // late push, no longer in interest
+    assert(c.badgePlatformFor(456) == kPlatformUnknown);
+    spawn(c, 456);
+    answer(456, kPlatformWindows);
+    assert(c.badgePlatformFor(456) == kPlatformUnknown);
+    answer(456, kPlatformUnknown); // previous connection's logout push
+    send();
+    requested(2, 456);
+    answer(456, kPlatformAndroid);
+    assert(c.badgePlatformFor(456) == kPlatformAndroid);
+    spawn(c, 456); // duplicate generate within the same interest
+    send();
+    assert(wire.count == 3);
+    c.dropZoneObjects();
+    assert(c.badgePlatformFor(456) == kPlatformUnknown);
+    spawn(c, 555);
+    c.handleLeaving(555); // before flush
+    spawn(c, 789);
+    wire.reject = true;
+    send();
+    wire.reject = false;
+    send();
+    requested(3, 789);
+    send();
+    assert(wire.count == 4);
+}
+
 int main() {
     static Client c;
     Wire wire;
     travel(c, wire);
+    badges(c, wire);
     puts("Gameplay interop checks passed");
 }

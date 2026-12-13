@@ -93,6 +93,18 @@ bool PlatformBook::note(uint32_t avId, uint32_t ownAvId, uint32_t tick) {
     return true;
 }
 
+void PlatformBook::forget(uint32_t avId) {
+    if (Slot* s = find(avId)) {
+        s->state = kFree;
+        --used_;
+    }
+}
+
+void PlatformBook::retry(const uint32_t* ids, int count) {
+    for (int i = 0; i < count; ++i)
+        if (Slot* s = find(ids[i])) s->state = kQueued;
+}
+
 int PlatformBook::take(uint32_t* out, int max) {
     int n = 0;
     while (n < max) {
@@ -106,17 +118,20 @@ int PlatformBook::take(uint32_t* out, int max) {
     return n;
 }
 
-void PlatformBook::set(uint32_t avId, uint8_t platform, uint32_t tick) {
-    if (avId == 0) return;
+bool PlatformBook::set(uint32_t avId, uint8_t platform, uint32_t tick) {
+    if (avId == 0) return false;
     Slot* s = find(avId);
     if (!s) {
         s = alloc();
-        if (!s) return;
+        if (!s) return false;
         *s = Slot{avId, seq_++, tick, kSent, kPlatformUnknown};
     }
-    if (s->state == kQueued) s->state = kSent; // the server already knows we watch it
+    // A delayed push from the previous visit cannot satisfy a new request.
+    if (s->state == kQueued) return false;
+    const uint8_t old = s->platform;
     s->platform = clampPlatform(platform);
     s->tick = tick;
+    return old != s->platform;
 }
 
 uint8_t PlatformBook::get(uint32_t avId) const {
