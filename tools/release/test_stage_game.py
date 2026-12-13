@@ -2,6 +2,7 @@
 import ast
 from pathlib import Path
 import re
+import shutil
 import struct
 import tempfile
 import unittest
@@ -20,8 +21,9 @@ def write(path, content=b"x"):
     path.write_bytes(content)
 
 
-def gph(tris=2):
-    return struct.pack("<4sHHI", b"GPH1", 1, 0, tris) + bytes(40 * tris)
+def gph(tris=2, surface=0):
+    record = struct.pack("<9fB3x", *[0.0] * 9, surface)
+    return struct.pack("<4sHHI", b"GPH1", 1, 0, tris) + record * tris
 
 
 def ttc(variants):
@@ -183,13 +185,16 @@ class StageGame(unittest.TestCase):
             path.unlink()
         else:
             write(path, replacement)
-        with self.assertRaises(ValueError):
-            self.stage()
-        self.assertFalse(self.dest.exists())
-        if original is None:
-            path.unlink()
-        else:
-            path.write_bytes(original)
+        try:
+            with self.assertRaises(ValueError):
+                self.stage()
+            self.assertFalse(self.dest.exists())
+        finally:
+            shutil.rmtree(self.dest, ignore_errors=True)
+            if original is None:
+                path.unlink()
+            else:
+                path.write_bytes(original)
 
     def test_reject_incomplete_golf(self):
         golf = self.data / "golf"
@@ -199,12 +204,22 @@ class StageGame(unittest.TestCase):
                   (golf / "hole_5.gph", gph()[:-1]),
                   (golf / "hole_5.gph", gph(0)),
                   (golf / "hole_5.gph", b"GPH2" + gph()[4:]),
+                  # Physics::load refuses both: over 20,000 triangles, or an unknown surface.
+                  (golf / "hole_5.gph", gph(game.GPH_MAX_TRIANGLES + 1)),
+                  (golf / "hole_0.gph", gph(1, 255)),
+                  (golf / "hole_0.gph", gph(2)[:48] + b"\x01" + gph(2)[49:]),
                   # The old 18-model bake used terrain names the runtime never asks for.
                   (golf / "hole1.ttm", b"x"),
                   (golf / "hole18.gph", gph())]
         for path, replacement in cases:
-            with self.subTest(path=path.name, replacement=replacement):
+            with self.subTest(path=path.name, replacement=replacement and replacement[:16], size=replacement and len(replacement)):
                 self.expect_reject(path, replacement)
+
+    def test_accept_golf_limits(self):
+        golf = self.data / "golf"
+        write(golf / "hole_3.gph", gph(game.GPH_MAX_TRIANGLES))
+        write(golf / "hole_4.gph", b"".join([gph(4)[:12]] + [gph(1, s)[12:] for s in (0, 2, 3, 4)]))
+        self.stage()
 
     def test_reject_incomplete_maze(self):
         level = self.data / "level"

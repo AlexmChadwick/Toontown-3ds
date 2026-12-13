@@ -24,6 +24,11 @@ GOLF_HOLES = range(36)
 GOLF_HOLE = ("golf/hole_{}.ttm", "golf/hole_{}.gph")
 GOLF_EQUIPMENT = {"golf/golf_cart3.ttm"}
 GPH = struct.Struct("<4sHHI")
+GPH_TRIANGLE = struct.Struct("<9fB3x")
+# golf_logic.cpp Physics::load refuses more triangles, and golf_logic.h Surface lists the
+# surfaces a GPH triangle may carry (grass, hard, cup, slick).
+GPH_MAX_TRIANGLES = 20000
+GPH_SURFACES = {0, 2, 3, 4}
 # CountryClubManagerAI.CountryClubId2Layouts and the floor count of each
 # CountryClubLayout.countryClubLayouts entry: the 54 floors the AI can create.
 CLUB_LAYOUTS = {10500: (0, 1, 2), 10600: (3, 4, 5), 10700: (6, 7, 8)}
@@ -104,8 +109,12 @@ def validate_golf(files):
         if len(data) < GPH.size:
             raise ValueError(f"invalid golf physics {hole}")
         magic, version, _, tris = GPH.unpack_from(data)
-        if magic != b"GPH1" or version != 1 or not tris or len(data) != GPH.size + 40 * tris:
+        if (magic != b"GPH1" or version != 1 or not 0 < tris <= GPH_MAX_TRIANGLES
+                or len(data) != GPH.size + GPH_TRIANGLE.size * tris):
             raise ValueError(f"invalid golf physics {hole}")
+        surfaces = {t[9] for t in GPH_TRIANGLE.iter_unpack(data[GPH.size:])}
+        if not surfaces <= GPH_SURFACES:
+            raise ValueError(f"invalid golf surface {max(surfaces - GPH_SURFACES)} in hole {hole}")
 
 
 def tlf_rooms(name, data, key):
