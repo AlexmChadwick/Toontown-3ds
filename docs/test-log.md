@@ -2754,3 +2754,13 @@ Make-a-Toon shop changes had 160 to 443 ms frames on `80668a2`, none
 logged now; entry 395 to 111 ms; 29.9 fps between steps; linear free low
 10698 KiB; frames reviewed against `80668a2`. Offline travel passes.
 0 panics. Toontorial not run (no TutorialManager in the fake server).
+
+`r2-tut`, `r3-tc`, `r3-tcskip`, `r3-tctravel`, Old 3DS Azahar, 2026-12-13,
+`2a1a043` (Toontorial entry behind the loading card), 3DSX `6a3c01be`.
+Front-end script with the `tutorial` line against the loopback fake
+server's new TutorialManager (zone hand-off only, not stock AI): entry was
+one 617 ms frame on the frozen name screen (`7ce0b7c`); now a 117 ms card
+frame then an 818 ms frame with the card up (interior read 412 ms). Shop
+27.5 fps with per-second captures, about 2.2 ms CPU, 87 draws. Skip path,
+offline travel and nettest pass. 0 panics. Console read time owed.
+

@@ -398,3 +398,13 @@ entry 395 to 111 ms (mat_gui.ttm left), linear free low 11741 to 10698
 KiB. Travel passes, 0 panics. The `input` profiler section in motion
 steps is mostly the autotest-only orbit trace log (0.33 of 0.38 ms).
 See [d13-frontend.txt](d13-frontend.txt). Console read speed is owed.
+
+Toontorial entry behind the loading card (Dec 13 round 3, product `2a1a043`,
+3DSX `6a3c01be`, CIA `060ea5ca`): the interior loaded inside the net event
+loop with the last Make-a-Toon frame frozen (617 ms frame in Old Azahar).
+The card is now presented for one frame and the place loads on the next.
+Interior read 416 to 412 ms; card frame 117 ms; toonArrived to shop 710 to
+1028 ms in Azahar, about 110 ms of it the card's models and about 100 ms
+the autotest capture. Skip path, travel and nettest pass, 0 panics.
+See [d13-tutorial.txt](d13-tutorial.txt).
+

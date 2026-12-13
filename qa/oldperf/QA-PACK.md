@@ -1,4 +1,4 @@
-7ce0b7cfb1e231745579cba0079745551977a7c5
+2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -61,12 +61,18 @@ the loopback fake server, not stock AI). The next shop, the smoke frames
 and, from Pick-a-Toon, the room and first shop are now read ahead on the
 asset loader: no shop change logs a hitch and entry is one 111 ms frame
 (was 395). Frames show the same rooms ([front end](d13-frontend.txt)).
+The Toontorial entry loaded Tutorial Tom's interior on the first world
+frame with the last Make-a-Toon frame frozen on screen for 617 ms in Old
+Azahar. The loading card now shows for that load (the read is unchanged,
+the card adds its usual 110 ms cover frame). Timed against the loopback
+fake server's new TutorialManager, not stock AI ([Toontorial](d13-tutorial.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `7ce0b7cfb1e231745579cba0079745551977a7c5`
-- `toontown3ds.3dsx` SHA-256: `101225c6e4d39cdc1d68d9bd7de6b89470dcf5c54152a166371a2ecc58c69bb9`
-- `toontown3ds.cia` SHA-256: `b8be2a0b3878b30b058b1034c21060872bd90351bf6c1d6a4ca16bcc6fcccb4b`
-- Previous product: `80668a28153a6947f91d6d3fe0840060a5af54de` (3DSX `a8e6cecf`, CIA `f4a17d6b`)
+- Product: `2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4`
+- `toontown3ds.3dsx` SHA-256: `6a3c01be08ae5c60674cf81d0044e3c4103b6fdcf582f24ea527296b2af761cf`
+- `toontown3ds.cia` SHA-256: `060ea5ca293975e33c467fe02d2be611d382f82ad364d61895830eb0ae5c87fe`
+- Previous product: `7ce0b7cfb1e231745579cba0079745551977a7c5` (3DSX `101225c6`, CIA `b8be2a0b`)
+- Earlier product: `80668a28153a6947f91d6d3fe0840060a5af54de` (3DSX `a8e6cecf`, CIA `f4a17d6b`)
 - Earlier product: `b4294a6375e7c910727eb42f6ca4f9b4c3523a80` (3DSX `f437bb8b`, CIA `012cacaa`)
 - Earlier product: `aab45470975592dbfc05b233c075285e032ccbdd` (3DSX `6c26c31c`, CIA `60d4190b`)
 - Earlier product: `7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c` (3DSX `792d36f6`, CIA `10f30a30`)
@@ -335,3 +341,6 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    and back once. Note any pause when tapping an empty square or Next,
    whether each shop drops in smoothly with its puff of smoke, and the
    `frontend: mat room` lines (`read ahead` means no main-thread read).
+13. Make a new Toon and choose to play the Toontorial. Note how long the
+   loading card ('Loading the building...') stays up before Tutorial Tom's
+   shop appears, and the `place: zone 20502 loaded in <ms>` log line.
