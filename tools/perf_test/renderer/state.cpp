@@ -90,6 +90,7 @@ void C3D_DrawElements(int, u32 count, int, const u16* indices) {
 static void submit(Renderer& r, Model& m, int pass, int only = -1, Anim* a = nullptr, float weight = 0,
                    C3D_Tex* shirt = nullptr) {
     ++referenceSetups;
+    const auto start = seen;
     for (u32 i = 0; i < m.numBatches(); ++i) {
         const auto& b = m.batch(i);
         if (pass && (b.blend == kBlendAlpha) != (pass == 2)) continue;
@@ -108,6 +109,8 @@ static void submit(Renderer& r, Model& m, int pass, int only = -1, Anim* a = nul
         r.drawModel(m, {}, nullptr, shirt ? slots : nullptr);
     }
     assert(seen == expected.size());
+    if (seen != start) assert(activeAttributes == (a ? 5 : 3));
+    assert(builtAttributes == 8);
 }
 static void eye(Renderer& r, int sign) {
     expected.clear();

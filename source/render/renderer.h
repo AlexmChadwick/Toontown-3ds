@@ -155,6 +155,7 @@ private:
     u8* scratch_ = nullptr; // drawAdditive ring (linear memory)
     u32 scratchUsed_ = 0;
     Program programs_[2 * kModeCount];
+    C3D_AttrInfo layouts_[kModeCount]{};
     bool combined_ = false;
     const Program& program(int mode) const { return programs_[mode + (combined_ ? kModeCount : 0)]; }
     int mode_ = kModeNone;

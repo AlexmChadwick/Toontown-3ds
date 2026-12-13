@@ -2,6 +2,7 @@
 // Record the draw state under test. No hardware timing or rasterization.
 #include <3ds.h>
 #include <cstring>
+#include <cassert>
 using s16 = int16_t;
 enum {
     GFX_BOTTOM, GFX_LEFT, GFX_RIGHT, GFX_TOP, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8, GPU_SHORT,
@@ -27,7 +28,7 @@ struct C3D_Tex { int fmt; };
 struct C3D_TexEnv { int rgb, alpha, rgbOp, alphaOp; };
 struct C3D_RenderTarget {};
 struct C3D_FogLut {};
-struct C3D_AttrInfo {};
+struct C3D_AttrInfo { int count; };
 struct C3D_BufInfo {};
 struct DVLB_s { int DVLE[1]; };
 struct shaderProgram_s { int vertexShader; };
@@ -76,7 +77,15 @@ inline float FogLut_CalcZ(...) { return 1; }
 inline DVLB_s* DVLB_ParseFile(...) { static DVLB_s d{}; return &d; }
 inline int shaderInstanceGetUniformLocation(int, const char* name) { return !std::strcmp(name, "blend"); }
 inline C3D_RenderTarget* C3D_RenderTargetCreate(...) { static C3D_RenderTarget t; return &t; }
-inline C3D_AttrInfo* C3D_GetAttrInfo() { return nullptr; }
+inline int activeAttributes, builtAttributes;
+inline void C3D_SetAttrInfo(C3D_AttrInfo* layout) { activeAttributes = layout->count; }
+inline void AttrInfo_Init(C3D_AttrInfo* layout) { layout->count = 0; }
+inline void AttrInfo_AddLoader(C3D_AttrInfo* layout, int reg, int fmt, int count) {
+    assert(reg == layout->count && reg < 5 && count == (reg == 1 ? 2 : 4));
+    assert(fmt == (reg == 2 ? GPU_UNSIGNED_BYTE : GPU_SHORT));
+    ++layout->count;
+    ++builtAttributes;
+}
 inline C3D_BufInfo* C3D_GetBufInfo() { return nullptr; }
 #define STUB(name) inline void name(...) {}
 STUB(C3D_RenderTargetClear) STUB(C3D_RenderTargetDelete) STUB(C3D_RenderTargetSetOutput) STUB(C3D_FrameDrawOn)
@@ -85,7 +94,7 @@ inline int shaderProgramInit(shaderProgram_s*) { return 0; }
 inline int shaderProgramSetVsh(shaderProgram_s* p, ...) { p->vertexShader = 1; return 0; }
 STUB(C3D_FogGasMode) STUB(C3D_FogColor) STUB(C3D_FogLutBind) STUB(FogLut_FromArray)
 STUB(C3D_DepthMap) STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend) STUB(C3D_CullFace)
-STUB(AttrInfo_Init) STUB(AttrInfo_AddLoader) STUB(BufInfo_Init) STUB(BufInfo_Add)
+STUB(BufInfo_Init) STUB(BufInfo_Add)
 #undef STUB
 inline C3D_TexEnv env{};
 inline C3D_Tex* bound;

@@ -87,6 +87,19 @@ bool Renderer::init() {
     }
     if (!loadProgram(world_shbin, world_shbin_size, &programs_[kModeStatic])) return false;
     if (!loadProgram(morph_shbin, morph_shbin_size, &programs_[kModeMorph])) return false;
+    // Static and animated parts alternate frequently in a crowd. The two
+    // layouts are immutable and shared by the regular and combined shaders.
+    for (int mode = 0; mode < kModeCount; ++mode) {
+        auto* attr = &layouts_[mode];
+        AttrInfo_Init(attr);
+        AttrInfo_AddLoader(attr, 0, GPU_SHORT, 4);         // padded position
+        AttrInfo_AddLoader(attr, 1, GPU_SHORT, 2);         // UV
+        AttrInfo_AddLoader(attr, 2, GPU_UNSIGNED_BYTE, 4); // RGBA
+        if (mode == kModeMorph) {
+            AttrInfo_AddLoader(attr, 3, GPU_SHORT, 4);
+            AttrInfo_AddLoader(attr, 4, GPU_SHORT, 4);
+        }
+    }
     if (!baseQuality().new3ds) {
         // Optional. Memory pressure on startup must still leave normal shaders usable.
         loadProgram(world_fast_shbin, world_fast_shbin_size, &programs_[kModeCount + kModeStatic]);
@@ -140,15 +153,7 @@ void Renderer::bindMode(Mode mode) {
     batchState_.geometryValid = false;
     const Program& p = program(mode);
     C3D_BindProgram(const_cast<shaderProgram_s*>(&p.program));
-    C3D_AttrInfo* attr = C3D_GetAttrInfo();
-    AttrInfo_Init(attr);
-    AttrInfo_AddLoader(attr, 0, GPU_SHORT, 4);         // position (w = pad, overridden in shader)
-    AttrInfo_AddLoader(attr, 1, GPU_SHORT, 2);         // uv
-    AttrInfo_AddLoader(attr, 2, GPU_UNSIGNED_BYTE, 4); // rgba
-    if (mode == kModeMorph) {
-        AttrInfo_AddLoader(attr, 3, GPU_SHORT, 4); // frame A position
-        AttrInfo_AddLoader(attr, 4, GPU_SHORT, 4); // frame B position
-    }
+    C3D_SetAttrInfo(&layouts_[mode]);
     if (!combined_) {
         ++stats_.uniformUploads;
         C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, p.uProjection, &projection_);
