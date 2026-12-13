@@ -27,6 +27,39 @@ static ClipSample referenceLoop(float time, float fps, uint32_t frames, float pe
     return {a,(a+1)%frames,static_cast<float>(f-a)};
 }
 
+static void checkLoopRates() {
+    ToonPlayback p;
+    for (float duration : {1.f, 16/24.f, 49/24.f}) {
+        for (float speed : {1.f, -1.f, 0.9f, -1.2f}) {
+            for (int i = 0; i < 90; ++i) {
+                p.begin(ClipMode::Loop, 0, -1, speed, i/30.f);
+                const float time = p.sample(duration);
+                const auto token = p.token;
+                p.setLoopRate(-speed, duration);
+                assert(p.token == token && p.rate == -speed);
+                assert(near(std::remainder(p.sample(duration) - time, duration), 0));
+                p.update(1/30.f);
+                assert(near(std::remainder(p.sample(duration) - time + speed/30.f, duration), 0));
+            }
+        }
+    }
+    p.begin(ClipMode::Loop, 1, 2, 1, 1.25f);
+    p.setLoopRate(-1, 5);
+    assert(p.sample(5) == 1.25f);
+    p.update(.25f);
+    assert(p.sample(5) == 1.f);
+    p.setLoopRate(1, 5);
+    assert(p.sample(5) == 1.f);
+    p.setLoopRate(INFINITY, 5);
+    assert(p.rate == 1 && p.sample(5) == 1.f);
+    for (ClipMode mode : {ClipMode::Hold, ClipMode::Once}) {
+        p.begin(mode, 0, 1, 1, 0.25f);
+        const float time = p.sample(1);
+        p.setLoopRate(-1, 1);
+        assert(p.rate == 1 && p.sample(1) == time && p.elapsed == 0.25f);
+    }
+}
+
 static void checkLoopSamples() {
     int checks=0;
     for (uint32_t n : {2u,8u,12u,25u,46u,99u,4096u}) {
@@ -54,6 +87,7 @@ static void checkLoopSamples() {
 
 int main() {
     checkLoopSamples();
+    checkLoopRates();
     static_assert(kAnimCount==67 && kAnimWave==4,"IDs");
     ToonPlayback p;
     p.begin(ClipMode::Once,.45f,-1,1,.5f);

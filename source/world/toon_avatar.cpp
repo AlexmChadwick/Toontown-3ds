@@ -11,8 +11,10 @@ void ToonAvatar::play(ToonAnim anim,float rate) {
     if (anim<0 || anim>=kAnimCount) anim=kAnimNeutral;
     if (anim_!=anim || playback_.mode!=ClipMode::Loop) {
         anim_=anim; playback_.begin(ClipMode::Loop,0,-1,rate);
+    } else if (playback_.rate != rate) {
+        playback_.setLoopRate(rate, toonDuration(anim_, torsoKey(look_)));
     }
-    rate_=rate; playback_.rate=rate;
+    rate_=playback_.rate;
 }
 void ToonAvatar::playAction(ToonAnim anim,ClipMode mode,float rate,float start,float end,bool restart,float seekTime) {
     if (anim<0 || anim>=kAnimCount) return;

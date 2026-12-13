@@ -54,6 +54,20 @@ struct ToonPlayback {
         }
         return value<lo?lo:value>hi?hi:value;
     }
+    // Reversing an existing loop must keep the displayed pose. Rebase elapsed
+    // from the new direction's origin without restarting or changing the token.
+    void setLoopRate(float speed, float duration) {
+        if (mode != ClipMode::Loop || speed == rate || !std::isfinite(speed)) return;
+        if (speed != 0) {
+            const float last = end >= 0 ? end : duration;
+            const float lo = start < last ? start : last;
+            const float hi = start < last ? last : start;
+            const float time = sample(duration);
+            const float distance = speed < 0 || last < start ? hi - time : time - lo;
+            elapsed = distance >= hi - lo ? 0 : distance / std::fabs(speed);
+        }
+        rate = speed;
+    }
     bool finished(float duration) const {
         if (mode!=ClipMode::Once) return false;
         const float last=end>=0?end:duration;

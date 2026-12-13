@@ -554,7 +554,8 @@ void CogdoRuntime::simulate(BossFrame &frame, const net::CogdoState &interior, c
             frame.toon.play(static_cast<ToonAnim>(pose.anim), 1);
     } else if (!frame.toon.actionActive()) {
         float rate = 1;
-        frame.toon.play(frame.player.animState(&rate), rate);
+        const auto gait = frame.player.animState(&rate);
+        frame.toon.play(gait, rate);
     }
     frame.effects.update(frame.dt, now, &frame.battle, frame.toon.look());
     frame.toon.update(frame.dt);
