@@ -504,10 +504,13 @@ struct GroupsState {
     char status[96] = {};
     bool showEmpty = false;
     // Join travel. The main loop consumes goZone through groupsTakeTravel.
+    // A canceled Join can still receive a result, but pendingJoin is zero.
+    bool joinInFlight = false;
+    bool goFromMap = false;
+    uint32_t pendingJoin = 0;
+    uint32_t goZone = 0;
     // awaitFriend is a teleportQuery still waiting on teleportResponse.
     // hoodFallback is the playground used when that query cannot complete.
-    uint32_t goZone = 0;
-    bool goFromMap = false;
     uint32_t awaitFriend = 0;
     uint32_t hoodFallback = 0;
 
