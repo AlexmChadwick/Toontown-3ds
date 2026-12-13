@@ -7,6 +7,52 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, timed healing and consecutive HQ frames
+
+These follow-up measurements use Old 3DS mode in Azahar. No physical
+console, deployed shard or user account was involved. The installable CIA
+and the development 3DSX in the entry below are unchanged. Azahar was
+muted, hidden and closed after each run. The original profile matched
+byte for byte at the end.
+
+**Healing.** The unmodified development 3DSX at 60 used a copy of the
+complete SD data and a loopback server. A local fixture ran the stock
+SafeZoneManagerAI enter/exit methods and DistributedToonAI healing
+methods from the reference checkout, with an asyncio timer in place of
+the Panda task manager. The original 30-second interval was preserved.
+There was one enter event. From -1 the server sent HP totals 0, 1, 2 and
+3 at elapsed times 30.00, 60.00, 90.00 and 120.01 seconds. The client sent
+Sad at -1 and Happy at +1 while standing still. The bottom-screen captures
+showed the frown at -1 and 0, then positive Laff. Walking and running did
+not reassert Sad. This checks one healing sequence on the reference logic.
+The affected account on the deployed server still needs confirmation.
+
+**Shadow.** A separate diagnostic 3DSX sampled the previous frame after
+the GPU fence. The only rebuilt objects were main and autotest. It used
+a second pose with drop shadows disabled as a control. No capture hook or
+control rendering was added to the shipping code. A loopback character
+stood at TTC node b (17.5, 7.6, 4.03) with normal idle animation. The
+camera looked from (22.5, 16.5, 8.2) to (17.5, 7.6, 5.2).
+
+For each target, sampled 360 consecutive frames with shadows and 360
+control frames. Each sample was the green channel of a 96 by 48 rectangle
+starting at (152,128). Of 3,108 stable control pixels above 100, 920
+darkened by at least 8 at the median with shadows. At both 30 and 60,
+919 stayed dark in every frame. One value at (204,152) near a moving
+foot varied. No full shadow dropout. Both sets of 360 frames had 360
+distinct samples. The measurement covers that viewpoint and character.
+Other angles, actors, walking and real-device depth precision remain open.
+
+All reported windows include image writes and diagnostic capture overhead.
+Memory figures are KiB. The last columns give regular heap peak and minimum
+free linear memory and VRAM.
+
+| Old mode test | n | Mean fps | Min | Hitches | Worst ms | Heap | Linear | VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Timed healing and capture, 60 | 107 | 58.92 | 36.8 | 18 | 125.66 | 6186 | 9990 | 4194 |
+| Shadow and control, 30 | 35 | 29.72 | 26.7 | 6 | 142.23 | 6629 | 10194 | 4194 |
+| Shadow and control, 60 | 35 | 59.23 | 53.8 | 6 | 119.07 | 6630 | 10194 | 4194 |
+
 ### 2026-12-12, animation, Laff, shadows and optional 60 fps
 
 Runtime through 2b21633 on top of 6a1fec0. The one-install build uses the
