@@ -2772,3 +2772,11 @@ four-Cog movies (loopback fixture) and the front end with the Toontorial
 motion, worst single call 461 to 336 us; travel passes with matching hitch
 lines; movies rewardDone with no hitch lines; front end reaches zone 20502.
 29.9 fps, 0 panics, 0 dropped log lines. Console SD write timing owed.
+
+`r5d13-old-*`, `r5d13-new-*`, Old 3DS Azahar, 2026-12-13, `a6c4f68`
+(morph draw spans), 3DSX `2fbe4d89`. Offline TTC stress: 8 Toons cpu 3.72
+to 2.63 ms, 16 Toons 5.48 to 3.46 ms, same 358 draws / 24.3k tris, 29.9
+fps. Four-Cog movies with shots match frame for frame apart from animation
+phase; stereo movies finish on the rerun (first run hit the Azahar pause);
+offline travel and front end with Toontorial pass. 0 panics. Heap and
+linear as before (linfree 11.1 MiB). Console timing owed.

@@ -416,3 +416,11 @@ time 5.3 to 5.0 ms per second in TTC motion (autotest lines), worst single
 call 461 to 336 us. The SD write is cheap in the emulator, so the console
 gain is unmeasured. Travel, four-Cog movies and the front end pass, 0
 panics. See [d13-log-writer.txt](d13-log-writer.txt).
+
+Morph draw spans (Dec 13 round 5, product `a6c4f68`, 3DSX `2fbe4d89`,
+CIA `17e4be60`): Toon, Cog and animated prop parts copy recorded batch
+commands. Old Azahar offline TTC frame CPU: idle 2.47 to 2.33 ms, 8
+stress Toons 3.72 to 2.63, 16 stress Toons 5.48 to 3.46 (Toon drawing
+3.77 to 1.80). Four-Cog movies: Cog drawing 0.31 to 0.20 ms. Same draws
+and triangles; movies, stereo movies, travel and front end pass, 0 panics.
+See [d13-morph-spans.txt](d13-morph-spans.txt).

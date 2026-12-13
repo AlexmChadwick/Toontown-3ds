@@ -1,0 +1,49 @@
+Old 3DS perf lane, Dec 13 loop round 5 (2026-12-13), product a6c4f6859737937ebe0abfb49b69d08f6f1c3ea4
+
+Change: Renderer::drawMorph (Toon, Cog and animated prop parts) records its
+batch command words once and copies them on later frames, as zone chunks
+already did. Separate 64 KiB heap arena and 256-slot table (reset on its
+own, so actor churn never drops zone chunk spans). Key: model address,
+revision, blend pass, fog, and a 64-bit FNV hash of the tints and of every
+slot texture's whole C3D_Tex. The model view, blend uniform and per-frame
+attribute buffers are flushed before each copy; a morph span holding any
+attribute buffer write (registers 0x200 to 0x226) is refused. Host test
+tools/perf_test/cmd_span.cpp covers both cases.
+
+Build: 3DSX 2fbe4d89ab40c85ec51fd3648ec76c36d08e89a1d302911805fc4ce44332d573
+(reproduced from the commit), CIA 17e4be601c5e2cacc8fb60d01cfc366791b0917a4d08d681819ea49d03447d38,
+cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff,
+RO 1f000000..1f5fffff. No C++ warnings. Static size 3.99 MB.
+Before: 61e41e2 (3DSX 0d448a05).
+
+Old 3DS Azahar (emulator, not cycle accurate; console owed), offline TTC,
+autotest stress steps, steady-state stats lines:
+
+| Step            | draws / tris  | cpu ms before | cpu ms after | dtoons before | after |
+|-----------------|---------------|---------------|--------------|---------------|-------|
+| idle            | 134 / 14489   | 2.47          | 2.33         |               |       |
+| stress 8 Toons  | 246 / 19377   | 3.72          | 2.63         |               |       |
+| stress 16 Toons | 358 / 24265   | 5.48          | 3.46         | 3.77          | 1.80  |
+
+Same draws and triangles, 0 refused spans ('morph 53+0' copied+recorded
+per frame at 16 Toons), 29.9 fps, 0 panics. Runs r5d13-old-stress,
+r5d13-new-stress.
+
+Four-Cog movies with shots (loopback fixture), both builds: rewardDone,
+0 panics, dact 0.31 to 0.20 ms, dtoons 0.25 to 0.19 ms. Of 221 top frames
+31 identical, the rest differ by animation phase; the defeat sequence strip
+matches frame by frame. Sheet /workspace/shots/codex-3ds-oldperf/r5-morph-battle-pairs.png
+(drop_061 outlier is a one-frame phase offset in the defeat squash).
+
+Stereo four-Cog movies (slider max): first run reached rewardDone then the
+log and heartbeats stopped about 1 s later with no watchdog line (the
+known Azahar pause on this box); the rerun finished (autotest finished,
+10 heartbeats), right eye replay never refused, morph copies in both eyes.
+
+Offline travel: 8 arrivals, four door endpoints, both Playground actions,
+titles match, 0 panics. Front end with Toontorial (fake server) reaches
+zone 20502; Toons look right (/workspace/shots/codex-3ds-oldperf/r5-morph-fe-pairs.png,
+species differs because Make-a-Toon's pick varies per run).
+
+Not proven: console CPU per draw (expected larger than Azahar), GPU time
+(unchanged: the GPU receives the same commands).

@@ -1,4 +1,4 @@
-61e41e2877c29981eaef849d4482b45cdeb5b689
+a6c4f6859737937ebe0abfb49b69d08f6f1c3ea4
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -71,12 +71,17 @@ a writer thread puts them on the SD card about once a second. Before, a
 line could wait for an SD write on the main thread, or behind a loader
 thread's write. The emulator charges little for those writes (worst log
 call 461 to 336 us), so the console gain is unmeasured ([log writer](d13-log-writer.txt)).
+Toon, Cog and animated prop draws now copy their recorded batch commands
+like zone chunks do, instead of walking citro3d per batch. Old Azahar frame
+CPU with 16 extra Toons 5.48 to 3.46 ms, with 8 Toons 3.72 to 2.63 ms;
+same draws, triangles and frames ([morph spans](d13-morph-spans.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `61e41e2877c29981eaef849d4482b45cdeb5b689`
-- `toontown3ds.3dsx` SHA-256: `0d448a0508f2aabce31e48e8022f5a5bf75dadf1248b679f55a11373f80f627d`
-- `toontown3ds.cia` SHA-256: `1366b40cd7693b669f047938aec94c2138599e695266ec35eb544d69359a65fc`
-- Previous product: `2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4` (3DSX `6a3c01be`, CIA `060ea5ca`)
+- Product: `a6c4f6859737937ebe0abfb49b69d08f6f1c3ea4`
+- `toontown3ds.3dsx` SHA-256: `2fbe4d89ab40c85ec51fd3648ec76c36d08e89a1d302911805fc4ce44332d573`
+- `toontown3ds.cia` SHA-256: `17e4be601c5e2cacc8fb60d01cfc366791b0917a4d08d681819ea49d03447d38`
+- Previous product: `61e41e2877c29981eaef849d4482b45cdeb5b689` (3DSX `0d448a05`, CIA `1366b40c`)
+- Earlier product: `2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4` (3DSX `6a3c01be`, CIA `060ea5ca`)
 - Earlier product: `7ce0b7cfb1e231745579cba0079745551977a7c5` (3DSX `101225c6`, CIA `b8be2a0b`)
 - Earlier product: `80668a28153a6947f91d6d3fe0840060a5af54de` (3DSX `a8e6cecf`, CIA `f4a17d6b`)
 - Earlier product: `b4294a6375e7c910727eb42f6ca4f9b4c3523a80` (3DSX `f437bb8b`, CIA `012cacaa`)
@@ -354,3 +359,6 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    `log: dropped` lines (there should be none) and whether turning or
    walking into new street sections feels smoother than the previous
    build. Send the log either way.
+15. In a crowded spot (several Toons in view) and in a four-Cog battle,
+   note fps against the previous build and watch for any Toon or Cog
+   drawn with the wrong colours, clothes or eyes, or parts missing.
