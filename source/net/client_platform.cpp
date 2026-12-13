@@ -86,6 +86,7 @@ void Client::platformUpdate() {
     w.u16(uint16_t(n * 4));
     for (int i = 0; i < n; i++) w.u32(ids[i]);
     if (finish(w)) TT_LOG("platform: requested %d ids (first %u)", n, unsigned(ids[0]));
+    else platform_.book.retry(ids, n);
 }
 
 bool Client::platformHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) {
@@ -114,12 +115,12 @@ bool Client::platformHandleSetField(DatagramReader& r, uint32_t doId, uint16_t f
                               uint32_t(ids[i * 4 + 3]) << 24;
         const uint8_t p = clampPlatform(ps[i]);
         if (avId == 0 || avId == avatarId_) continue;
-        if (platform_.book.get(avId) != p) {
-            const RemoteToon* t = findToon(avId);
-            TT_LOG("platform: toon %u \"%s\" is %s%s", unsigned(avId), t ? t->name : "?", platformName(p),
+        const RemoteToon* t = findToon(avId);
+        if (!t) continue;
+        if (platform_.book.set(avId, p, now_)) {
+            TT_LOG("platform: toon %u \"%s\" is %s%s", unsigned(avId), t->name, platformName(p),
                    shouldShowPlatformBadge(platform_.own, p, false) ? " (badge)" : "");
         }
-        platform_.book.set(avId, p, now_);
     }
     ++platform_.answers;
     return true;

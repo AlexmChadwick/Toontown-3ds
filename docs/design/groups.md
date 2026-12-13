@@ -25,7 +25,7 @@ All of these are `clsend`. Each one is a `CLIENT_OBJECT_SET_FIELD` (120) to DoId
 
 `TTGroupInfo` on the wire is nine fields, then `uint32 members[]` as a Panda variable array: a `u16` byte length, then the ids. `setBoard` is a `u32` version plus that array. `groupChanged` is a version plus one struct. `groupGone` is a version plus a `u32` id. `result` is `u8` op, `u8` code, `u32` group id.
 
-The client keeps at most 32 groups. The UberDOG allows 200. The parser still consumes the whole array.
+The client keeps at most 32 groups. The UberDOG allows 200. The parser consumes the whole array and keeps the player's group even if it appears last, so Leave stays accessible.
 
 ## Page
 
@@ -33,7 +33,15 @@ The client keeps at most 32 groups. The UberDOG allows 200. The parser still con
 
 The page builds its text cache the first time it is used. `init()` does not allocate. There is no per-frame poll. The main loop subscribes when the book is open on this page and unsubscribes when it leaves. That is an edge, not a check that sends every frame.
 
+The global subscription survives quiet-zone travel. On arrival, refresh
+the context if the page stayed open, or send the pending stop if the page
+closed. A full outgoing queue leaves that change pending for the next update.
+Reconnecting drops the old subscription and requests a fresh board only
+if the page is still open.
+
 On the 320x240 sheet the three filters (Boss, Building, Task) and the row's Join or Leave are 48px tall. One group is on screen. D-pad Down and Up move between groups. D-pad Left and Right on the row turn the book page, because the row is full width. A activates the focused control. Touch does too.
+
+The card follows its group ID across live reordering. Joining or creating a group brings your group into view. If a live update replaces the card or changes its action, the first press shows Confirm Join or Confirm Leave and a second press sends it. The client checks the selected group again before sending because the Leave message carries no ID.
 
 An empty board says "No groups yet. Start one with Boss, Building or Task." There is no Create button. Create is those three filters. At Impress scale 0.40 that line is about 211px, inside the 288px wrap. A disabled Join, Full, or filter draws `kInk` on `kGrey`. An enabled Join draws white on `kGreenDark`, Leave draws white on `kRedDark`, and an enabled filter draws white on `kBlueDark`. Each of those pairs is at least 4.5:1. Leader and member names are copied through `copyPlainName` before they are drawn, so Panda colour codes, newlines and tags from another player do not reach citro2d.
 

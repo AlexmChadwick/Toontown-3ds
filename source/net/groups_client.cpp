@@ -16,7 +16,7 @@ namespace {
     static_assert((groups::kw##field & dc::kKwClsend) != 0, "groups keyword bit")
 
 bool canSend(const Client& c, const groups::GroupsState& g) {
-    return g.managerId != 0 && c.inZone();
+    return g.managerId != 0 && c.inZone() && c.avatarId() != 0;
 }
 
 // Same gate the Map page uses: a publishable hood, and the teleport-access bit
@@ -66,8 +66,8 @@ void Client::groupsName(groups::GroupView& g) const {
     groups::copyPlainName(g.leaderName, int(sizeof(g.leaderName)), name);
 }
 
-void Client::groupsSendContext() {
-    if (!canSend(*this, groups_)) return;
+bool Client::groupsSendContext() {
+    if (!canSend(*this, groups_)) return false;
     const uint32_t zone = zoneId();
     const uint32_t hood = groups::hoodOfZone(zone);
     const int activity = groups::activityFor(zone);
@@ -80,15 +80,17 @@ void Client::groupsSendContext() {
     uint32_t taskHoods[groups::kMaxTaskHoods];
     const int n = taskHoodsOf(ownQuests_, taskHoods, groups::kMaxTaskHoods);
     groups::writeTaskHoods(w, taskHoods, n);
-    finish(w);
+    return finish(w);
 }
 
 void Client::groupsSendBoardRequest() {
+    groups_.refreshPending = true;
     if (!canSend(*this, groups_)) return;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_GROUPS_SEND(RequestBoard);
     beginUpdate(w, groups_.managerId, groups::kRequestBoard);
-    finish(w);
+    if (!finish(w)) return;
+    groups_.refreshPending = false;
     groups_.subscribed = true;
 }
 
@@ -98,10 +100,7 @@ void Client::groupsNoteGenerate(uint32_t doId) {
     groups_.selfId = avatarId_;
     groups_.touch();
     TT_LOG("groups: manager %u", unsigned(doId));
-    if (groups_.watchWanted && !groups_.subscribed) {
-        groupsSendContext();
-        groupsSendBoardRequest();
-    }
+    groupsEnsure();
 }
 
 bool Client::groupsLive() const {
@@ -128,30 +127,36 @@ bool Client::groupsLive() const {
     return false;
 }
 
-void Client::groupsEnsure() {
+void Client::groupsEnsure(bool entered) {
     if (!cfg_.groups) return;
     if (groups::adoptGlobalManager(groups_, groupsLive())) {
         groups_.selfId = avatarId_;
         TT_LOG("groups: manager %u (global)", unsigned(groups::kManagerDoId));
     }
-    if (!groups_.watchWanted || groups_.subscribed || !canSend(*this, groups_)) return;
-    groupsSendContext();
-    groupsSendBoardRequest();
+    if (!canSend(*this, groups_)) return;
+    groups_.selfId = avatarId_;
+    if (!groups_.watchWanted) {
+        // A quiet zone drops the place, but the global manager keeps its
+        // subscription until it receives stopBoard or the avatar leaves.
+        groups_.refreshPending = false;
+        if (groups_.subscribed) {
+            DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+            TT_GROUPS_SEND(StopBoard);
+            beginUpdate(w, groups_.managerId, groups::kStopBoard);
+            if (finish(w)) groups_.subscribed = false;
+        }
+        return;
+    }
+    if (!entered && groups_.subscribed && !groups_.refreshPending) return;
+    if (!groupsSendContext()) {
+        groups_.refreshPending = true;
+        return;
+    }
+    if (!groups_.subscribed || groups_.refreshPending) groupsSendBoardRequest();
 }
 
 void Client::groupsWatch(bool on) {
     groups_.watchWanted = on;
-    groups_.selfId = avatarId_;
-    if (!on) {
-        if (groups_.subscribed && canSend(*this, groups_)) {
-            DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
-            TT_GROUPS_SEND(StopBoard);
-            beginUpdate(w, groups_.managerId, groups::kStopBoard);
-            finish(w);
-        }
-        groups_.subscribed = false;
-        return;
-    }
     groupsEnsure();
 }
 
@@ -159,7 +164,7 @@ void Client::groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t i
     if (!canSend(*this, groups_)) return;
     groups_.selfId = avatarId_;
     if (cmd == groups::kCmdCreate) {
-        if (kind > 2) return;
+        if (kind > 2 || groups_.own()) return;
         const uint8_t size = uint8_t(groups::kDefaultMaxSize[kind]);
         groupsSendContext();
         DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
@@ -173,6 +178,8 @@ void Client::groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t i
         return;
     }
     if (cmd == groups::kCmdJoin) {
+        const int at = groups_.indexOf(id);
+        if (at < 0 || groups_.groups[at].full() || groups_.own()) return;
         DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
         TT_GROUPS_SEND(JoinGroup);
         beginUpdate(w, groups_.managerId, groups::kJoinGroup);
@@ -182,6 +189,10 @@ void Client::groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t i
         return;
     }
     if (cmd == groups::kCmdLeave) {
+        // Leave has no group id on the wire. Check the selection again
+        // in case a board update landed since the book queued the action.
+        const auto* mine = groups_.own();
+        if (!mine || mine->id != id) return;
         DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
         TT_GROUPS_SEND(LeaveGroup);
         beginUpdate(w, groups_.managerId, groups::kLeaveGroup);
@@ -292,7 +303,7 @@ bool Client::groupsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fie
     if (fieldId == groups::kSetBoard) {
         const uint32_t ver = r.u32();
         groups::GroupView tmp[groups::kMaxGroups];
-        const int n = groups::readGroupArray(r, tmp, groups::kMaxGroups);
+        const int n = groups::readGroupArray(r, tmp, groups::kMaxGroups, avatarId_);
         if (n < 0 || !r.ok()) return true;
         for (int i = 0; i < n; i++) groupsName(tmp[i]);
         groups_.applyBoard(ver, tmp, n);

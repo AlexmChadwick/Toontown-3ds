@@ -75,6 +75,8 @@ on 2026-10-23.
   - `createAvatar(15-byte DNA netString, slot)`
   - `requestPlayAvatar(avId)` → `CLIENT_ENTER_OBJECT_REQUIRED_OTHER_OWNER (173)` for our
     `DistributedToon` (class 65).
+  - Reconnect by avatar ID. If the selected Toon is gone, show Pick-A-Toon
+    again even if a different Toon now occupies the same slot.
 - **Districts.** `DistributedDistrict`s appear under interest (4618, 3).
 - **Entering a zone.** For example the TTC playground, zone 2000:
   `CLIENT_OBJECT_LOCATION(avId, shard, 2000)`, then interest (shard, 2), then
@@ -1160,6 +1162,8 @@ Use `badges=1` in server.txt only with TTPlatformManager at 4721.
 The default client sends no badge traffic. The optional `platform=`
 override sets the reported platform for testing. Keep the stock
 CLIENT_HELLO hash 547155168. Run `PY=.venv/bin/python bash tools/platform_test/run.sh`.
+Request a peer again when they reappear. Drop their badge on departure
+and ignore pushes while absent or waiting to send a fresh request.
 
 ### Optional Groups page
 

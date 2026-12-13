@@ -358,6 +358,13 @@ void FrontEnd::rebuildMakeDna() {
     }
 }
 
+void FrontEnd::showPicker() {
+    confirmDelete_ = false;
+    pickSlot_ = 0;
+    updatePickPreview();
+    go(Screen::Pick);
+}
+
 void FrontEnd::updatePickPreview() {
     if (!net_) return;
     const net::PotentialAvatar* pa = net_->avatarInSlot(static_cast<uint8_t>(pickSlot_));
@@ -428,9 +435,7 @@ Action FrontEnd::update(u32 down, u32 held, const touchPosition& touch, float dt
             snprintf(error_, sizeof(error_), "%s", net_->lastError());
             go(Screen::Error);
         } else if (net_ && net_->avatarListReady()) {
-            pickSlot_ = 0;
-            updatePickPreview();
-            go(Screen::Pick);
+            showPicker();
         } else if (net_ && net_->inZone()) {
             action = Action::EnterWorld; // reconnect path: the client re-played our toon
         }
@@ -542,6 +547,8 @@ Action FrontEnd::update(u32 down, u32 held, const touchPosition& touch, float dt
     case Screen::Entering:
         if (net_ && net_->inZone()) {
             action = Action::EnterWorld;
+        } else if (net_ && net_->avatarListReady()) {
+            showPicker();
         } else if (net_ && net_->fatal()) {
             snprintf(error_, sizeof(error_), "%s", net_->lastError());
             go(Screen::Error);

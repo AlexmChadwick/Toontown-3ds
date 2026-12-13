@@ -38,6 +38,8 @@ public:
     void setServer(const char* host, int port, bool online);
     // Back to the title (e.g. after a fatal disconnect in the world).
     void reset();
+    // A reconnect may have returned a different roster for this account.
+    void showPicker();
     // Frees the Pick-A-Toon and Make-A-Toon art (about 0.55 MB of linear memory, plus the
     // Make-A-Toon room when one is resident) once we are in
     // the world; call after C3D_FrameBegin (the last front-end frame is then complete). It

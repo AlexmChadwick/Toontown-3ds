@@ -504,6 +504,7 @@ int main() {
     static u32 tutorialSpeaker = 0; // the NPC saying the running QuestScript's lines (0 = Tom's room)
     static bool tutorialSaidSpeedChat = false;
     static bool tutorialBlockerPlayed = false; // Flippy's movie ran on this street visit
+    static u32 lastTouchedBlocker = 0, blockerZone = 0;
     // ---- end tutorial ----
     tt::ui::Hud hud;
     hud.init();
@@ -875,11 +876,22 @@ int main() {
             TT_LOG("autotest: dropping the connection at '%s'", autotest.label());
             net.forceReconnect("autotest drop");
         }
-        // Lost the server for good (e.g. logged in elsewhere): back to the title.
-        if (netStarted && net.fatal()) {
+        // If the selected Toon disappeared while offline, let the player
+        // pick from the new roster. A fatal disconnect returns to the title.
+        if (netStarted && (net.fatal() || net.avatarListReady())) {
             remoteToons.clear();
             transition.reset(); // a transition in progress is abandoned with the session
-            frontEnd.reset();
+            talk.reset();
+            if (battle.active()) battle.reset();
+            tutorial.stop();
+            tutorial.setInTutorialHood(false);
+            tutorialReward.stop();
+            tutorialSpeaker = lastTouchedBlocker = blockerZone = 0;
+            tutorialSaidSpeedChat = tutorialBlockerPlayed = false;
+            uiState.groupsCmd = 0;
+            if (ui.book().isOpen()) ui.book().close("disconnect");
+            if (net.avatarListReady()) frontEnd.showPicker();
+            else frontEnd.reset();
             inFrontEnd = true;
             continue;
         }
@@ -3146,8 +3158,8 @@ int main() {
                 // Whispers and friend invites (net/client_friends.cpp) as top-screen toasts.
                 tt::net::FriendEvent fe;
                 while (net.pollFriendEvent(fe)) {
-                    if (fe.type == tt::net::FriendEventType::Whisper && net.numWhispers() > 0) {
-                        const tt::net::Whisper& w = net.whisperAt(net.numWhispers() - 1);
+                    if (const tt::net::Whisper* message = net.whisperFor(fe)) {
+                        const tt::net::Whisper& w = *message;
                         const char* said = w.kind == tt::net::WhisperKind::SpeedChat ? tt::sc::phraseText(w.index) : w.text;
                         snprintf(toastBuf, sizeof(toastBuf), "%s whispers: %s", w.name[0] ? w.name : "A toon",
                                  said ? said : "...");
@@ -3300,8 +3312,6 @@ int main() {
                 // avatarEnter once per contact; the AI answers with BLOCKER_MOVIE_START. After his
                 // movie resetBlocker clears his collision: no second lesson on this street visit.
                 if (net.inTutorial()) {
-                    static u32 lastTouchedBlocker = 0;
-                    static u32 blockerZone = 0;
                     if (place.zoneId() != blockerZone) {
                         blockerZone = place.zoneId();
                         tutorialBlockerPlayed = false;

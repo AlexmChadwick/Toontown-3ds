@@ -402,6 +402,7 @@ bool Client::start(Transport& transport, const ClientConfig& cfg) {
     now_ = plat::nowMs();
     cfg_ = cfg;
     numVisZones_ = 0;
+    lastStaticZone_ = relocatedZone_ = 0;
     strncpy(host_, cfg.host, sizeof(host_) - 1);
     strncpy(token_, cfg.playToken, sizeof(token_) - 1);
     cfg_.host = host_;
@@ -477,7 +478,7 @@ void Client::setState(State s) {
     state_ = s;
     stateSince_ = now_;
     if (s == State::InZone) syncSafeZone();
-    groupsEnsure();
+    groupsEnsure(s == State::InZone);
 }
 
 // SafeZoneManagerAI owns the 30-second Toon-Up task. Repeating enter
@@ -520,6 +521,10 @@ void Client::fail(const char* why, bool retry) {
     }
     error_ = errorBuf_;
     TT_LOG("net: error in %s: %s", stateName(state_), why);
+    // changeZone already committed the destination scene and its visibility
+    // list. If the quiet-zone reply was lost, reconnect to that same place.
+    // A temporary destination still goes through the relocation logic below.
+    if (state_ == State::ChangingZone && targetZone_) cfg_.zoneId = targetZone_;
     // ---- cogdo reconnect: return to the stored street, never a dead interior ----
     if (const CogdoState* interior = cogdoInterior()) {
         cfg_.zoneId = interior->exterior;
@@ -704,6 +709,8 @@ void Client::update(uint32_t nowMs) {
     friendsUpdate(); // friends hook (client_friends.cpp)
     maybeFinishEnterZone();
     if (safeZoneRetry_) syncSafeZone();
+    if (cfg_.groups && state_ == State::InZone &&
+        (groups_.watchWanted != groups_.subscribed || groups_.refreshPending)) groupsEnsure();
     platformUpdate(); // platform badges (client_platform.cpp)
     if (state_ == State::InZone && cfg_.zoneId < kDynamicZonesBegin) lastStaticZone_ = cfg_.zoneId;
     // ChooseAvatar waits for the player; the heartbeat keeps the session alive.
@@ -947,7 +954,8 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
             TT_LOG("net: toon %u \"%s\" entered (%d here)", unsigned(doId), t->name, numToons_);
             pushEvent(EventType::Spawn, doId);
         }
-        platformNoteToon(doId); // platform badges: requested once per session
+        platformNoteToon(doId);
+        if (okParse && r.ok()) friendsNoteToon(*t);
         return;
     }
 
@@ -1314,6 +1322,8 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
     }
     if (RemoteToon* t = toonById(doId)) {
         if (!applyToonField(*t, r, fieldId)) TT_LOG("net: bad field %u for toon %u", unsigned(fieldId), unsigned(doId));
+        else if (fieldId == dc::DistributedToon::k_setName || fieldId == dc::DistributedToon::k_setDNAString)
+            friendsNoteToon(*t);
         return;
     }
     if (District* d = districtById(doId)) {
@@ -1354,6 +1364,7 @@ void Client::handleLeaving(uint32_t doId) {
     if (racingRace_.active && racingRace_.doId == doId) { racingRace_ = RacingRace{}; pushEvent(EventType::RacingGone, doId); return; }
     if (RemoteToon* t = toonById(doId)) {
         t->active = false;
+        if (platformSupported()) platform_.book.forget(doId);
         --numToons_;
         TT_LOG("net: toon %u left (%d here)", unsigned(doId), numToons_);
         pushEvent(EventType::Despawn, doId);
@@ -1660,8 +1671,27 @@ void Client::onAvatarList() {
                     return;
                 }
             }
-            rejoinAvatarId_ = 0;
         }
+        // A different Toon can occupy the same slot when another client
+        // changed the roster. The old street, tutorial choice and open
+        // Groups page belong to the previous Toon only.
+        if (rejoinAvatarId_ || lastStaticZone_) {
+            // resetTutorialSession already put cfg_ back in TTC, but the
+            // scene can still be Tutorial Terrace. A new tutorial cancels
+            // this relocation in enterZone and chooses its own place.
+            relocatedZone_ = kTtcPlayground;
+            cfg_.zoneId = targetZone_ = kTtcPlayground;
+            lastStaticZone_ = 0;
+            numVisZones_ = 0;
+        }
+        rejoinAvatarId_ = newAvatarId_ = 0;
+        clearPendingName();
+        pendingAckAvId_ = 0;
+        namePatternResult_ = nameTypedResult_ = -1;
+        skipTutorialSent_ = tutorialDone_ = false;
+        skipTutorialResult_ = -1;
+        tutorialChoice_ = TutorialChoice::Play;
+        groups_.watchWanted = false;
         setState(State::ChooseAvatar);
         return;
     }
@@ -3005,6 +3035,7 @@ void Client::maybePickDistrict() {
 void Client::enterZone() {
     // ---- tutorial ----
     if (tutorialHoldsZone()) {
+        relocatedZone_ = 0; // the tutorial moves to its own generated place
         // ToontownClientRepository.enterTutorialQuestion: only the uber zone (where the
         // TutorialManager lives) until enterTutorial names our zone (client_tutorial.cpp).
         TT_LOG("net: entering district %u \"%s\" for the Toontorial", unsigned(shardId_), districtName());
@@ -3150,8 +3181,12 @@ void Client::dropZoneObjects() {
     // ---- end tutorial ----
     // QuietZoneState.dumpAllSubShardObjects: forget everything in the old zone (the
     // server also sends OBJECT_LEAVING; unknown ids are ignored then).
+    if (platformSupported()) platform_.book.reset();
     for (RemoteToon& t : toons_) {
-        if (t.active) pushEvent(EventType::Despawn, t.doId);
+        if (t.active) {
+            friendsHandleLeaving(t.doId);
+            pushEvent(EventType::Despawn, t.doId);
+        }
         t.active = false;
     }
     numToons_ = 0;
