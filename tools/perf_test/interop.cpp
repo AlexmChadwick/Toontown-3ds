@@ -297,9 +297,18 @@ static void board(Client& c, Wire& wire) {
     c.groupsWatch(true);
     context(0, 2000);
     assert(!wire.field(1, g::kManagerDoId, g::kRequestBoard).remaining());
+    c.groups_.awaitFriend = 456;
+    c.groups_.hoodFallback = 1000;
     assert(c.changeZone(2226));
     c.groupsWatch(false); // page closes before our new interest is ready
     done();
+    // Crossing a tunnel bypasses the map request. A late friend reply
+    // must not queue another trip from the newly loaded street.
+    c.friends_.teleport = {true, 456, 1, c.shardId_, 1000, 1105, c.now_};
+    c.groupsOnTeleportResult();
+    uint32_t redirected = 0;
+    bool fromMap = false;
+    assert(!c.groupsTakeTravel(redirected, fromMap));
     assert(wire.count == 1 && !wire.field(0, g::kManagerDoId, g::kStopBoard).remaining());
     c.groupsWatch(false);
     assert(wire.count == 1);
