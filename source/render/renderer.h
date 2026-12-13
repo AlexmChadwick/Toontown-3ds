@@ -129,8 +129,9 @@ private:
     void bindMode(Mode mode);
     // Culls with a bounding sphere; `world` may contain a uniform scale <= 1 (toon body
     // scale), which only makes the sphere conservative.
-    bool beginDraw(const float* boundsMin, const float* boundsMax, const C3D_Mtx& world);
-    void setModelView(const C3D_Mtx& world, const float* posScale, const float* posOffset);
+    // A null world is the identity, verified once for an unplaced zone mesh.
+    bool beginDraw(const float* boundsMin, const float* boundsMax, const C3D_Mtx* world);
+    void setModelView(const C3D_Mtx* world, const float* posScale, const float* posOffset);
     struct BatchRange { u32 first, end; const BatchBounds* bounds = nullptr; };
     BatchRange batchRange(const Model& model) const;
     void drawBatches(Model& model, BatchRange range, const Tints* tints, const C3D_Tex* const* slotTex, bool perBatchBuffer);
