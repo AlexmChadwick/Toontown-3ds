@@ -22,7 +22,7 @@ constexpr float kBoardRadius = 5.0f;
 const char* kDept[] = {"c", "l", "m", "s"};
 }
 
-void CogBuildings::setZone(uint32_t zone) {
+void CogBuildings::setZone(uint32_t zone, data::SnapshotBytes* exterior) {
     zone_ = zone;
     requestedElevator_ = 0;
     requestMs_ = 0;
@@ -32,7 +32,7 @@ void CogBuildings::setZone(uint32_t zone) {
     // flats load when a building of that department is first seen (ensureModels).
     const bool street = placeKind(zone) == PlaceKind::Street;
     unloadExterior();
-    if (street) loadExterior(zone);
+    if (street) loadExterior(zone, exterior);
     // ---- cogdo exterior: load geometry and door anchor once per street ----
     cogdoShell_.unload();
     if (street) cogdoShell_.load("sdmc:/3ds/toontown3ds/data/cogdo/shell.ttm");
@@ -360,7 +360,7 @@ int CogBuildings::deptIndex(int8_t track) {
     }
 }
 
-void CogBuildings::loadExterior(uint32_t zone) {
+void CogBuildings::loadExterior(uint32_t zone, data::SnapshotBytes* exterior) {
     char path[112];
     if (!exteriorOk_) {
         snprintf(path, sizeof(path), "%ssuit_exterior.bin", kCogDir);
@@ -376,7 +376,7 @@ void CogBuildings::loadExterior(uint32_t zone) {
         if (!exteriorOk_) TT_LOG("cog buildings: %s missing or bad", path);
     }
     snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu.tsb", static_cast<unsigned long>(zone));
-    tt::data::ReadSnapshot input(path);
+    tt::data::ReadSnapshot input(path, exterior);
     FILE* f = input.get();
     if (!f) {
         TT_LOG("cog buildings: no %s (Cog buildings keep the Toon look)", path);

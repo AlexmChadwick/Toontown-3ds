@@ -12,6 +12,7 @@
 
 #include <3ds.h>
 
+#include "core/read_snapshot.h"
 #include "render/model.h"
 #include "render/renderer.h"
 #include "world/collision.h"
@@ -39,7 +40,7 @@ public:
     // Main thread only. Zero abandons any outstanding destination.
     static void preview(u32 zoneId);
     static void shutdownPreview();
-    bool load(u32 zoneId);
+    bool load(u32 zoneId, data::SnapshotBytes* exterior = nullptr);
     void unload();
     u32 zoneId() const { return zoneId_; }
     PlaceKind kind() const { return placeKind(zoneId_); }

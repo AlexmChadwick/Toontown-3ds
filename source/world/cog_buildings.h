@@ -7,12 +7,14 @@
 #include "render/model.h"
 #include "render/renderer.h"
 
+namespace tt::data { class SnapshotBytes; }
+
 namespace tt::world {
 class Place;
 
 class CogBuildings {
 public:
-    void setZone(uint32_t zone);
+    void setZone(uint32_t zone, data::SnapshotBytes* exterior = nullptr);
     // Also registers the zone draw hook that hides Cog-owned Toon blocks.
     void syncAnchors(Place& place);
     void handleEvent(const net::Event& ev, const net::Client& client);
@@ -62,7 +64,7 @@ private:
     static constexpr int kFieldOffice = kDepts; // a Cogdominium's index in the per-block signs
     static constexpr int kWalls = 10;  // storage_town.dna suit_wall codes
     static constexpr int kMaxHidden = 16;
-    void loadExterior(uint32_t zone);
+    void loadExterior(uint32_t zone, data::SnapshotBytes* exterior);
     void unloadExterior();
     const Block* findBlock(uint32_t block) const;
     void elevatorMatrix(const Block& b, int dept, float out[12]) const;

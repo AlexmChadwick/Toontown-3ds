@@ -2,40 +2,69 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <utility>
 
-// Short-lived input for two-pass asset readers. Read small files in one
-// transfer instead of seeking across storage and then replaying every row.
-// The stream always closes before its backing bytes are released.
 namespace tt::data {
-class ReadSnapshot {
+// Only immutable bundled files are read ahead. No FILE or GPU resources
+// cross threads. A joined worker hands off ownership of the bounded bytes.
+class SnapshotBytes {
 public:
-    explicit ReadSnapshot(const char* path) {
-        stream_ = std::fopen(path, "rb");
-        if (!stream_) return;
-        if (!std::fseek(stream_, 0, SEEK_END)) {
-            const long length = std::ftell(stream_);
-            if (length > 0 && length <= 256 * 1024) {
-                bytes_ = std::malloc(static_cast<size_t>(length));
-                if (bytes_ && !std::fseek(stream_, 0, SEEK_SET) &&
-                    std::fread(bytes_, 1, length, stream_) == static_cast<size_t>(length)) {
-                    if (FILE* view = fmemopen(bytes_, length, "rb")) {
-                        std::fclose(stream_);
-                        stream_ = view;
-                        return;
-                    }
+    SnapshotBytes() = default;
+    SnapshotBytes(const SnapshotBytes&) = delete;
+    SnapshotBytes& operator=(const SnapshotBytes&) = delete;
+    ~SnapshotBytes() { std::free(bytes_); }
+
+    bool read(const char* path) {
+        if (bytes_ || std::strlen(path) >= sizeof(path_)) return false;
+        FILE* file = std::fopen(path, "rb");
+        if (!file) return false;
+        if (!std::fseek(file, 0, SEEK_END)) {
+            const long length = std::ftell(file);
+            if (length > 0 && length <= 256 * 1024 && !std::fseek(file, 0, SEEK_SET)) {
+                const auto size = static_cast<size_t>(length);
+                void* bytes = std::malloc(size);
+                if (bytes && std::fread(bytes, 1, size, file) == size) {
+                    bytes_ = bytes;
+                    size_ = size;
+                    std::strcpy(path_, path);
+                } else {
+                    std::free(bytes);
                 }
             }
         }
-        // On low memory, unsupported seeks or a short read, keep the
-        // original parser and validation on a fresh stream.
-        std::free(bytes_);
-        bytes_ = nullptr;
-        std::fclose(stream_);
-        stream_ = std::fopen(path, "rb");
+        std::fclose(file);
+        return bytes_ != nullptr;
+    }
+
+    bool take(SnapshotBytes& other) {
+        if (bytes_ || !other.bytes_) return false;
+        bytes_ = std::exchange(other.bytes_, nullptr);
+        size_ = other.size_;
+        std::strcpy(path_, other.path_);
+        return true;
+    }
+
+private:
+    friend class ReadSnapshot;
+    char path_[112]{};
+    void* bytes_ = nullptr;
+    size_t size_ = 0;
+};
+
+// Short-lived input for two-pass asset readers. The stream always closes
+// before its backing bytes are released, including on a parser failure.
+class ReadSnapshot {
+public:
+    explicit ReadSnapshot(const char* path, SnapshotBytes* staged = nullptr) {
+        const bool hit = staged && !std::strcmp(path, staged->path_) && storage_.take(*staged);
+        if (hit || storage_.read(path)) stream_ = fmemopen(storage_.bytes_, storage_.size_, "rb");
+        // Keep the ordinary file path for a missing preview, unsupported
+        // seeks, low memory, oversized file or short read.
+        if (!stream_) stream_ = std::fopen(path, "rb");
     }
     ~ReadSnapshot() {
         if (stream_) std::fclose(stream_);
-        std::free(bytes_);
     }
     ReadSnapshot(const ReadSnapshot&) = delete;
     ReadSnapshot& operator=(const ReadSnapshot&) = delete;
@@ -43,6 +72,6 @@ public:
 
 private:
     FILE* stream_ = nullptr;
-    void* bytes_ = nullptr;
+    SnapshotBytes storage_;
 };
 } // namespace tt::data

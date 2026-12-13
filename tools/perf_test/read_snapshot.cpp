@@ -15,10 +15,21 @@ static void test(size_t size) {
         assert(write(fd, block, n) == (ssize_t)n);
     }
     assert(close(fd) == 0);
+    tt::data::SnapshotBytes staging, handoff;
+    const bool fits = size && size <= 256 * 1024;
+    assert(staging.read(path) == fits);
+    assert(handoff.take(staging) == fits);
+    assert(!handoff.take(staging));
     tt::data::ReadSnapshot input(path);
     FILE* f = input.get();
     assert(f && !unlink(path));
     assert(!tt::data::ReadSnapshot(path).get());
+    char missing[64];
+    std::snprintf(missing, sizeof(missing), "%s.other", path);
+    assert(!tt::data::ReadSnapshot(missing, &handoff).get());
+    tt::data::ReadSnapshot staged(path, &handoff);
+    assert(bool(staged.get()) == fits);
+    assert(!tt::data::ReadSnapshot(path, &handoff).get());
     assert(ftell(f) == 0);
     if (size) {
         assert(fseek(f, -1, SEEK_END) == 0);
@@ -31,6 +42,7 @@ static void test(size_t size) {
         size_t n = size - pos;
         if (n > sizeof(block)) n = sizeof(block);
         assert(fread(actual, 1, n, f) == n && !memcmp(actual, block, n));
+        if (fits) assert(fread(actual, 1, n, staged.get()) == n && !memcmp(actual, block, n));
     }
     assert(fgetc(f) == EOF);
 }

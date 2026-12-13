@@ -127,6 +127,7 @@ struct Preview {
     char pointsPath[96] = {};
     PlacePoints anchors{};
     bool pointsReady = false;
+    data::SnapshotBytes exterior;
     Zone::Metadata metadata;
     tt::crash::WorkerStack stack;
     Thread worker = nullptr;
@@ -146,6 +147,10 @@ void previewWorker(void* arg) {
             job.pointsReady = !ferror(f);
             fclose(f);
         }
+    }
+    if (placeKind(job.zoneId) == PlaceKind::Street) {
+        char path[96];
+        if (resolve(job.zoneId, "tsb", path, sizeof(path))) job.exterior.read(path);
     }
 }
 
@@ -263,7 +268,7 @@ void Place::unload() {
     zoneId_ = 0;
 }
 
-bool Place::load(u32 zoneId) {
+bool Place::load(u32 zoneId, data::SnapshotBytes* exterior) {
     char tz[96];
     if (tzPath(zoneId, tz, sizeof(tz))) {
         unload();
@@ -279,6 +284,8 @@ bool Place::load(u32 zoneId) {
             anchors_ = pending->anchors;
             memcpy(pointsPath_, pending->pointsPath, sizeof(pointsPath_));
         }
+        if (ok && prepared && exterior && pending->zoneId == zoneId && exterior->take(pending->exterior))
+            TT_LOG("place: prepared street exterior for zone %lu", static_cast<unsigned long>(zoneId));
         preview(0); // Release the joined job only after copying its points.
         if (!ok) {
             TT_LOG("place: %s", zone_.error());

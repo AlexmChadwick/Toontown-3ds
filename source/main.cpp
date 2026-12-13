@@ -613,7 +613,7 @@ int main() {
     // boss / cogdo / level exits load their return place directly (a sad Toon leaving the VP
     // reached Daisy Gardens with Sellbot's walk graphs: Daisy stood at 0,0,0).
     u32 systemsZone = place.zoneId();
-    auto syncZoneSystems = [&](bool streamProps = false) {
+    auto syncZoneSystems = [&](bool streamProps = false, tt::data::SnapshotBytes* exterior = nullptr) {
         const u32 zone = place.zoneId();
         const u32 assets = tt::world::assetZone(zone, place.kind() == tt::world::PlaceKind::Street);
         systemsZone = zone;
@@ -628,7 +628,7 @@ int main() {
         brSnow.setZone(zone);
         butterflies.setZone(zone, streamProps && tt::render::baseQuality().fast);
         dgFlower.setZone(zone);
-        cogBuildings.setZone(assets);
+        cogBuildings.setZone(assets, exterior);
         cogBuildings.syncAnchors(place);
         suits.setZone(zone);
     };
@@ -2872,12 +2872,13 @@ int main() {
             } else if (zonePhase == ZonePhase::Cover) {
                 remoteToons.clear();
                 const u32 previous = place.zoneId();
-                if (place.load(zoneDest)) {
+                tt::data::SnapshotBytes exterior;
+                if (place.load(zoneDest, &exterior)) {
                     if (level.active()) {
                         TT_LOG("level: left for zone %u", unsigned(zoneDest));
                         level.shutdown();
                     }
-                    syncZoneSystems(bundled);
+                    syncZoneSystems(bundled, &exterior);
                     place.arrival(zoneFrom, &zoneAx, &zoneAy, &zoneAz, &zoneAh);
                     player.setCollision(&place.collision());
                     player.reset(zoneAx, zoneAy, zoneAz, zoneAh);
