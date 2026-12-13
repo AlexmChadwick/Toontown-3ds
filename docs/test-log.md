@@ -7,6 +7,127 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, Old 3DS frame budget and stereo
+
+All game timing results here are from Azahar with isolated SD directories.
+Each launch used the muted, hidden app bundle and closed before the next.
+The connectivity tests used local fixtures. A physical console and the
+production shard remain unverified. A 60 fps target does not guarantee an
+uninterrupted refresh on the device.
+
+**Scenery and actors.** Two development 3DSX runs used the same SD bake,
+camera inputs and disabled captures, first the previous build and then
+the new detail and visibility settings before the shorter shaders.
+Across 13 ordinary motion samples after startup the renderer averaged
+124.69 then 67.54 draws, 13,580 then 9,533 triangles, 107 then 57 texture
+binds and 3.32 then 2.53 emulated CPU ms. Both started 780 frames with
+zero late. Across the complete warm script, including artificial loads
+through 64 actors, late starts fell from 91/1,770 to 5/1,857. Separate
+64-actor windows averaged 30.2 then 58.1 fps. These deliberately exceed
+the normal visible peer count. None of the performance changes reduce the
+number of peers or the animation clock.
+
+**Image checks.** In the same TTC mid and far cameras the shorter shaders
+changed 19 and 41 of 96,000 pixels respectively versus the preceding
+visibility build. Only one pixel changed by 16 or more channel levels.
+Checked both eyes at full slider, the textured outside HQ door, the ramp
+and a distant Cashbot HQ view. The comparison across eight fixed views also
+covered Silly Street and Donald's Dock. A distant fence loses sharpness
+at the lighter detail level. Screenshot writes and scripted moves between
+zones are deliberately included only in the capture rows below.
+
+**Host checks.** The 16-location sweep ran 14,400 camera frames and
+8,000 additional frames switching profiles during streaming. The floor
+underfoot remained high detail. No visible foreground chunk within 48
+units was lost against the matching reference. Server interest IDs
+remained identical during switches. The old profile at 60 averaged
+69 world draws and 9,440 triangles before individual batch culling,
+the new one 61 and 8,885, and the pressure setting 57 and 8,629.
+At 240 units the shorter horizon removed 458 further distant chunk
+submissions for about three triangles saved per frame. Kept 320.
+The host-only model of unrestricted publication still exceeded 8 MiB
+of zone textures for three New samples at each rate on Loopy Lane.
+It omits device admission and retirement fences. This remains a New
+hardware check. Old profiles stayed below that limit.
+
+The renderer stub replayed 12,441 ordered submissions in 37 zones.
+Combiner setups fell from 10,577 to 1,732 and model setups from 5,424
+to 4,321 across all meshes. The conservative bounds check covered
+2,712 nonempty meshes with both relative and absolute indices. Zone
+validation passed 1,014 floor samples and 426 malformed fixtures.
+Four TTC orbit runs had zero missing resident chunks across 3,600
+samples. The anchor parser matched 577 current and 115 legacy files.
+Host animation tests covered 2,442 clips, 79,234 key pairs, 143,500
+loop checks, 8,100 stereo poses and jittered 5 Hz movement. The host
+UI test matched 512 rounded highlights with zero warm trigonometric
+calls. The performance and round host suites passed.
+
+**Packaged tests.** Timing runs disable screenshots. Tables use all
+one-second samples for average and minimum fps. Late/start counts exclude
+the first sample, which includes boot. Hitches count profiler records
+at or above 50 ms. The maximum is the largest logged hitch.
+Memory is peak regular heap used, minimum linear free and minimum VRAM
+free in KiB. Development runs used silent mode.
+The full installers exercised DSP with the emulator output muted.
+CIA rows are the first package before sound read-ahead. Final rows
+use the same bake with read-ahead enabled on Old 60.
+
+| Old 60 unless specified | Samples | Mean | Min | Late/starts | Hitches | Max ms | Heap | Linear | VRAM |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Development reference motion | 32 | 56.97 | 29.9 | 91/1770 | 0 | 0 | 5375 | 10268 | 4194 |
+| Development motion 1 | 32 | 59.55 | 56.8 | 8/1853 | 0 | 0 | 4934 | 11956 | 4194 |
+| Development motion 2 | 32 | 59.64 | 56.8 | 5/1857 | 0 | 0 | 5004 | 11956 | 4194 |
+| Reference views (capture) | 120 | 58.71 | 15.1 | 17/7035 | 17 | 834.85 | 5473 | 10804 | 4194 |
+| Lighter views (capture) | 120 | 58.80 | 16.4 | 16/7043 | 15 | 751.28 | 5437 | 12328 | 4194 |
+| Shader views (capture) | 90 | 58.40 | 17.9 | 15/5255 | 14 | 1453.87 | 5509 | 11407 | 4194 |
+| Stereo views (capture) | 15 | 59.17 | 50.9 | 1/831 | 2 | 176.18 | 4935 | 11956 | 4194 |
+| CIA 30 to 60 (capture) | 3 | 44.63 | 30.1 | 2/103 | 5 | 138.47 | 6346 | 11315 | 4194 |
+| CIA motion and stress | 32 | 59.52 | 56.8 | 8/1853 | 0 | 0 | 6314 | 11444 | 4194 |
+| CIA stereo motion | 20 | 59.78 | 59.1 | 0/1141 | 0 | 0 | 6310 | 11444 | 4194 |
+| CIA New 60 stereo | 15 | 59.81 | 59.5 | 0/840 | 0 | 0 | 7560 | 10547 | 4194 |
+| CIA street returns | 42 | 59.43 | 55.9 | 10/2441 | 4 | 79.64 | 9061 | 11737 | 4194 |
+| CIA four Cogs | 54 | 59.45 | 55.9 | 18/3165 | 0 | 0 | 7566 | 9355 | 4194 |
+| CIA debug (capture) | 3 | 59.60 | 59.2 | 0/120 | 1 | 126.32 | 6309 | 11444 | 4194 |
+| CIA 60 to 30 | 3 | 38.50 | 29.4 | 1/59 | 2 | 68.73 | 6294 | 10506 | 4194 |
+| CIA Old 30 motion | 20 | 29.93 | 29.9 | 0/570 | 0 | 0 | 6602 | 9756 | 4194 |
+| Final motion and stress | 32 | 59.57 | 57.6 | 7/1854 | 0 | 0 | 6310 | 11444 | 4194 |
+| Final four Cogs | 54 | 59.72 | 57.1 | 2/3178 | 0 | 0 | 7820 | 9355 | 4194 |
+| Final street returns | 42 | 59.46 | 55.9 | 9/2442 | 4 | 79.59 | 9022 | 11737 | 4194 |
+| Final stereo motion | 20 | 59.77 | 58.9 | 0/1141 | 0 | 0 | 6309 | 11444 | 4194 |
+| Final stereo four Cogs | 54 | 59.72 | 57.1 | 2/3178 | 0 | 0 | 7819 | 9355 | 4194 |
+
+**Final installer.** With the DSP running, ordinary movement averaged
+59.8 fps at 2.57 emulated CPU ms with 0/780 late starts. The 8, 16, 32
+and 48 synthetic actor windows averaged 59.77 fps with 0/720 late. The
+64-actor test averaged 57.73 with 6/174 late and a further late start in
+the following walk sample. The live visibility limit remains eight peers.
+Full-slider movement including eight actors had 0/1,141 late starts.
+The SELECT display showed 59.8/60 and 0/60 late during the HUD check.
+
+In a local four-Cog battle with movies and sound, the largest sampled
+audio work fell from 21.6 to 0.1 ms after the worker began reading the
+next effect. Late starts fell from 18/3,165 to 2/3,178. The final run
+averaged 59.77 fps after warmup with a 58.8 low. Peak regular heap grew
+by 254 KiB. The separate full-slider battle also had 2/3,178 late
+starts and no logged hitch. ASan and UBSan checks matched all 175 eligible short sound
+files byte for byte, with separate cancellation, generation reuse,
+zero-length and oversize tests.
+
+The local travel fixture confirmed both returns to TTC from Loopy Lane
+and Punchline Place by touch and pad. The final load-to-playable times
+were 732 and 736 ms. All four logged hitches followed loading cover,
+with a maximum of 79.59 ms. No parse failure, reconnect or crash.
+Test real SD latency, loaded districts and both eyes on a physical unit
+before drawing conclusions about a lock. Azahar GPU readings around
+0.5 ms cannot establish hardware cost.
+
+The single-install build retained Legacy 64 MB, 268 MHz, no L2 at boot
+and the existing 8,197 game and 164 boot files plus the full-game marker.
+Verified the CIA content hashes and RomFS against the source tree.
+Tested the extracted title from that CIA. Game code ends at `6009108`.
+The CIA is 1,267,360,704 bytes with SHA-256
+`a9e702da52ff0d78f34068b6d7b2157fdfdcfe98324b05e26471551fce4ad441`.
+
 ### 2026-12-12, timed healing and consecutive HQ frames
 
 These follow-up measurements use Old 3DS mode in Azahar. No physical
