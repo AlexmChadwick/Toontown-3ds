@@ -7,6 +7,152 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-12, animation, Laff, shadows and optional 60 fps
+
+Runtime through 2b21633 on top of 6a1fec0. The one-install build uses the
+same game data, title ID 000400000F7A3D00 and Old 268 MHz Legacy 64 MB
+profile. New 3DS requests CPU speedup and L2. The devkitARM build with
+`make -j3` reported ELF text/data/BSS 2466944/143488/1370348 bytes and the
+existing GNU stack warning. Built via `tools/release/build_one_scan_cia.sh`
+with DATA pointing at the previous complete bake. On creation and again
+using `tools/release/verify_content.py --extract`, all 8,362 RomFS files,
+TMD, NCCH RomFS and IVFC hashes passed. The two SHA-256 values are
+
+* Standalone CIA (1267352512 bytes)
+  `f1e569596af52dc9e78a4fd58e74a95cc444d63046ca4bad15d8cb1c9ca2eaba`
+* Developer 3DSX
+  `8502db189d67ff78da19e50145774bba7114831e6b2a9bbefdc648e942a6d71d`
+
+**Host results**
+
+* With TT_DATA set to the current bake, `bash tools/perf_test/round_host.sh`
+  passed 25 checks. `bash tools/perf_test/run.sh` passed, including the
+  pacing report and capture parity. The mock VBlank test detected exactly
+  one forced overrun in 3,600 frames. Tested suspension, counter wrap,
+  failed submission, saved values, missing files and malformed input.
+* `python3 -B tools/anim_test/run.py` under ASan and UBSan compared 79,234
+  frame pairs from 2,442 clips, 143,500 loop samples, 4,076 resident
+  comparisons and 8,100 cached poses at 30 and 60 Hz with both eyes.
+  Checked 5 Hz peer movement with jitter, turns, reverse, stops, slot reuse,
+  tunnels and scripted poses. The admission test peaked at 4,000,128 bytes
+  of linear memory. The optional regular heap arena uses 1,600 KiB plus
+  its index. The current 78 motion files fit in 1,581,184 bytes.
+* In a separate host replay with the real Toon cache, the prior local run
+  went backward on 120 of 300 frames with a one-frame worker delay. Cached
+  playback matched the expected source time on 4,500 samples at 30 Hz and
+  9,000 at 60 Hz across local run, walk, reverse, remote run and NPC idle
+  with 1, 2 and 4 frame delays. No draw-time file reads or extra linear
+  allocations for those clips. A further 900,000 mixed-rate samples
+  matched, alternating 29.91 and 59.82 Hz every 109 frames and injecting
+  50 ms and 100 ms steps every 73 and 181 frames respectively. Streaming fallback can still hold a pose
+  while waiting for a new pair.
+* `tools/collision_test/run.sh` passed terrain and assembled TTC checks.
+  Both rates reached both indexed HQ triggers and matched the original
+  jump arc at shared timestamps. A separate 120,000-frame 30 Hz TTC
+  comparison matched movement, door probes, network poses and camera
+  bit for bit with FP contraction disabled. With native Mac contraction
+  the largest difference was 0.000081 units or less. Measured opaque mesh
+  overlap under a 1.3-unit disk on the HQ approach at (12,35) and (12,39).
+  The previous flat card intersected at 5.4% and 4.6% of sampled points.
+  Slope projection reduced both to zero. The four flat entrances were
+  clear before and after. This test cannot identify a particular live NPC.
+* `tools/nettest/run_tests.sh` passed 391 DC vectors, two clients, estate,
+  and reconnect from static and dynamic zones. A local web browser and the
+  sanitizer-built C++ client passed `tests/crossplay-local.mjs` with dog
+  DNA, reciprocal motion and stops, SpeedChat, emote, animation, travel,
+  return and reconnect. No DC changes. `tools/perf_test/laff_loopback.py`
+  passed its in-memory self-test.
+* Controller navigation passed 194 checks. The options handler was also
+  exercised with Debug visible and hidden. Host tests for Toon Escape,
+  diving, Cog Thief, vines and racing checked taps between ticks and time
+  scaling. Reference checks included 405 Toon Escape frames and 12 courses,
+  150 diving frames, 18 Cog Thief cases, 40 vine jumps and six 300-frame
+  kart traces. Worst kart deviation was 0.02491 against a 0.04 tolerance.
+
+**Emulation only**
+
+Azahar with the verified extracted CIA unless noted, muted and hidden
+during tests and closed between launches. The blank SD profile lacks DSP firmware, so those runs
+used silent mode. The 3DSX reported unavailable DSP memory. Networking
+used local fixtures. These are arithmetic means and minima of all reported
+one-second windows, including startup, load cards, capture and mixed-rate
+windows. Hitches are profiler events. The last three columns are peak
+regular heap use and minimum free linear memory and VRAM in KiB.
+
+
+| Profile and test | n | Mean fps | Min | Hitches | Worst hitch ms | Heap | Linear | VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Old 6a1fec0, four HQ views | 99 | 29.85 | 26.8 | 4 | 142.76 | 4727 | 11026 | 4194 |
+| Old dev preview, pad and touch captures | 6 | 34.45 | 26.9 | 8 | 142.45 | 5359 | 11018 | 4194 |
+| Old dev preview, 30 to 60 | 3 | 48.60 | 30.1 | 2 | 66.6 | 5360 | 11018 | 4194 |
+| Old dev preview, motion and stress 60 | 32 | 56.97 | 29.9 | 0 | 0 | 5375 | 10268 | 4194 |
+| Old dev 3DSX, both street returns 30 | 43 | 28.61 | 15.4 | 15 | 549.25 | 5819 | 12168 | 4194 |
+| Old, switch 30 to 60 with capture | 3 | 44.43 | 29.5 | 5 | 142.42 | 6311 | 11018 | 4194 |
+| Old, motion and stress 60 | 32 | 56.98 | 29.9 | 0 | 0 | 6672 | 10268 | 4194 |
+| Old, Laff and travel captures 30 | 44 | 29.63 | 26.0 | 11 | 171.72 | 9073 | 10745 | 4194 |
+| Old, Laff reconnect 30 | 20 | 29.95 | 29.9 | 0 | 0 | 8453 | 12005 | 4194 |
+| Old, both connected returns 60 | 42 | 59.27 | 53.9 | 7 | 79.64 | 9073 | 10745 | 4194 |
+| Old, four Cogs 60 | 54 | 59.78 | 57.9 | 0 | 0 | 8679 | 8933 | 4194 |
+| New, stereo movement 60 | 15 | 59.75 | 58.7 | 0 | 0 | 7334 | 11060 | 4194 |
+| Old, eight offline arrivals with captures 60 | 73 | 58.14 | 50.0 | 22 | 189.07 | 7820 | 11069 | 4194 |
+| Old, legacy SD and DSP travel 30 | 42 | 29.78 | 28.0 | 8 | 96.27 | 9104 | 10529 | 4194 |
+| Old, switch 60 to 30 | 3 | 38.40 | 29.4 | 2 | 76.72 | 6311 | 11018 | 4194 |
+| Old, four HQ views and two ramps 30 | 149 | 29.84 | 26.8 | 6 | 158.71 | 6327 | 11026 | 4194 |
+| Old, four Cogs 30 | 54 | 29.92 | 29.9 | 0 | 0 | 8776 | 8933 | 4194 |
+| New, stereo legacy SD and DSP travel 30 | 42 | 29.79 | 28.0 | 8 | 96.32 | 9574 | 9893 | 4194 |
+| Old, loopback character near HQ 30 | 29 | 29.74 | 27.0 | 2 | 142.19 | 7871 | 10194 | 4194 |
+
+The touch toggle in Options & Districts saved 60, survived a relaunch
+and later saved 30. The preview 3DSX also toggled with the D-Pad and
+returned to 30 by touch. Use `tools/perf_test/frame_report.py` to inspect
+the pacing lines in a completed autotest log. They count late frame
+intervals, including those spent loading and writing images.
+
+* `only idle,run forward,run + turn right,running jump,walk (B),camera orbit (L),reverse,stride:,stress`
+  with `shots off` on Old. The 13 post-startup samples before stress averaged
+  59.82 fps, low 59.8 with 0 late in 780 starts. The 8, 16, 32 and 48
+  synthetic Toon steps added 720 starts without a miss. The 64-Toon
+  developer load reached 1,025 draws and about 53k triangles. It averaged
+  30.2 with 89 late in 91 starts, with two more late starts on exit.
+  Ordinary peer drawing still has the eight-nearest cap. New with full
+  stereo averaged 59.83 after startup, low 59.8 and zero late in 840
+  starts in its separate movement script without stress.
+* `tools/perf_test/four_cogs.py --movies` verified both attack requests,
+  effects, both movie acknowledgements, rewards and exit at each rate.
+  At 60 the 53 windows after startup averaged 59.81 fps, low 59.8
+  and zero late in 3,180 starts. The 30 fps comparison had zero late
+  in 1,590 starts after startup.
+* The accelerated Laff loopback fixture saw Sad at -1 and Happy at +1.
+  Healing went through 0 to 1 then 27/42, including after defeat on a
+  return. Five enter/exit calls covered TTC, 2226, TTC, 2301 and TTC.
+  A forced drop at -1 re-registered with a new manager on reconnect.
+  Both street returns showed 27/42. No live server or user account was used.
+* Both connected returns took 724 ms from cover to playable at 60 with
+  no capture. Nine of 2,434 post-startup intervals were late. The largest
+  logged hitch was 79.64 ms in the place change. `travel.py --titles`
+  confirmed eight arrivals, all four HQ endpoints, touch and D-Pad
+  Playground actions and both interior map titles. In Old mode with
+  legacy SD files and DSP, nominal 30, both returns took 754 ms. The
+  preceding candidate measured 753 and 752 ms. New requested speedup
+  and L2 with slider 1.00. Both profiles using the existing SD reported
+  mapped DSP memory, ndspInit OK, music and sound effects. Output was
+  muted, so there was no listening test.
+* Four TTC corner views retained the teal doors. Three top screens were
+  pixel identical to the previous build. In the fourth, 207 RGB pixels
+  changed, confined to the feet and shadow (x 172 to 225, y 151 to 178).
+  Two extra ramp views showed a shadow. A temporary loopback fixture
+  generated DistributedMickey at b to b in 2000. Both the meet shot
+  facing the HQ and a close pose facing the character showed the same
+  grounded shadow. Static shots cannot rule out intermittent flicker.
+  Azahar closed after each run and the original settings matched byte
+  for byte at the end.
+
+**Needs hardware check.** On a physical Old and New 3DS, check sustained
+motion, heat, full-stereo pacing, DSP sound, HOME Close, actual SD latency,
+the specific HQ corner flicker and the reported persistent sad state with
+the affected account. The emulator cannot establish a guaranteed 60 fps
+lock. No binary upload, public release or live deployment.
+
 ### 2026-12-12, near textures, HUD and travel pacing
 
 Runtime through d6cad72, atlas recipe dc74a27 and suite 186b2d6. Built with
