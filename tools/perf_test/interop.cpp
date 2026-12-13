@@ -118,6 +118,46 @@ static void spawn(Client& c, uint32_t id) {
     assert(r.ok() && !r.remaining() && c.findToon(id));
 }
 
+static void whispers(Client& c, Wire& wire) {
+    static_assert(sizeof(FriendEvent) == 8);
+    enter(c, wire, 2000);
+    spawn(c, 456);
+    spawn(c, 457);
+    c.friends_.logSerial = 65534;
+    auto receive = [&](uint32_t id, uint16_t index) {
+        uint8_t bytes[32];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(c.avatarId_);
+        w.u16(tt::dc::DistributedToon::k_setWhisperSCFrom);
+        w.u32(id);
+        w.u16(index);
+        DatagramReader r(bytes, w.size());
+        c.handleMessage(r);
+        assert(r.ok() && !r.remaining());
+    };
+    receive(456, 17);
+    assert(c.sendWhisperSC(456, 18));
+    receive(457, 19);
+    FriendEvent event;
+    assert(c.pollFriendEvent(event));
+    const Whisper* first = c.whisperFor(event);
+    assert(first && first->fromId == 456 && first->index == 17);
+    assert(c.pollFriendEvent(event));
+    const Whisper* second = c.whisperFor(event);
+    assert(second && second->fromId == 457 && second->index == 19);
+    assert(!c.pollFriendEvent(event));
+
+    // A burst larger than both rings must not replay stale slots.
+    for (int i = 0; i < 41; ++i) receive(456, i);
+    int seen = 0, next = 41 - kWhisperLogLen;
+    while (c.pollFriendEvent(event)) {
+        ++seen;
+        if (const Whisper* w = c.whisperFor(event)) assert(w->index == next++);
+    }
+    assert(seen == 32 && next == 41);
+}
+
 static void badges(Client& c, Wire& wire) {
     namespace manager = tt::dc::TTPlatformManager;
     enter(c, wire, 2000);
@@ -319,6 +359,7 @@ int main() {
     static Client c;
     Wire wire;
     travel(c, wire);
+    whispers(c, wire);
     badges(c, wire);
     board(c, wire);
     replacement(c, wire);

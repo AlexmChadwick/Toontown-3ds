@@ -1212,13 +1212,14 @@ enum class FriendEventType : uint8_t {
     InviteIn,         // pendingInvite() is set
     InviteCancelled,  // the inviter withdrew (pendingInvite() cleared)
     RequestUpdate,    // friendRequest().state changed
-    Whisper,          // a new whisper (last entry of the log); doId = sender
+    Whisper,          // use whisperFor(event) to resolve the message; doId = sender
     TeleportResult,   // teleportResult() updated
     TeleportAsked,    // someone sent us teleportQuery (we answered automatically); doId = requester
     Notify,           // friendsNotify: doId = who, see notifyStatus()
 };
 struct FriendEvent {
     FriendEventType type;
+    uint16_t logSerial;
     uint32_t doId;
 };
 // State (kept in Client::friends_).
@@ -1232,6 +1233,7 @@ struct FriendsState {
     int logHead = 0, logCount = 0;          // ring; logHead = oldest
     TeleportResult teleport;
     int8_t notifyStatus = 0;
+    uint16_t logSerial = 0;
     FriendEvent events[32] = {};
     uint32_t evHead = 0, evTail = 0;
     uint32_t teleportAskId = 0;             // the toon our last teleportQuery went to
@@ -1887,6 +1889,7 @@ public:
     const FriendInvite* pendingInvite() const { return friends_.invite.active ? &friends_.invite : nullptr; }
     bool answerInvite(bool accept);
     int numWhispers() const { return friends_.logCount; }
+    const Whisper* whisperFor(const FriendEvent& event) const;
     const Whisper& whisperAt(int i) const { return friends_.log[(friends_.logHead + i) % kWhisperLogLen]; } // 0 = oldest
     bool sendTeleportQuery(uint32_t avId);
     void sendTeleportGiveup(uint32_t avId);
