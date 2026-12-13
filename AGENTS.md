@@ -499,6 +499,11 @@ Lessons recorded for agents:
   - Never rebuild while Azahar runs the tree's `.3dsx`: the emulator reads RomFS from that
     file on demand, so a relink mid-run feeds the test shifted data. Copy it first
     (`cp toontown3ds.3dsx /tmp/run.3dsx; tools/dev/azahar_test.sh /tmp/run.3dsx ...`).
+- **Game threads never write the SD log.** In play `TT_LOG` copies the line into a 64 KiB
+  queue (`core/log.cpp`) and a writer thread (prio 0x38, core 0) writes it about once a second
+  or at 4 KiB queued. Boot and exit stay synchronous, and `log::flush` (watchdog, APT hook,
+  panic) drains the queue. A full queue drops lines and says so. Autotest `stats:` lines print
+  the main thread's time inside `log::write` (`log <us>/<max us>`).
 - **Main-thread stack.** It is 256 KB (`__stacksize__` in `main.cpp`). `main()` keeps a 16 KB
   frame of subsystems; the 32 KB default crashed at startup (PC 0).
 - **CPU faults** on the main thread are logged by `core/crash.*` (type, pc, fault address,

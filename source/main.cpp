@@ -766,13 +766,15 @@ int main() {
                    static_cast<unsigned long>(lastStats.spanRecords),
                    static_cast<unsigned long>(lastStats.spanRefused));
             const tt::alloc::Counts allocNow = tt::alloc::counts();
-            TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f allocs %lu+%lu",
+            const tt::log::Stats logStats = tt::log::takeStats();
+            TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f allocs %lu+%lu log %lu/%lu us %lu lines %lu queued",
                    autotest.label(), static_cast<unsigned>(mallinfo().uordblks / 1024),
                    static_cast<unsigned long>(linearSpaceFree() / 1024),
                    static_cast<unsigned long>(vramSpaceFree() / 1024), uiState.stressToons, remoteToons.count(),
                    player.x(), player.y(), player.z(), player.headingDeg(),
                    static_cast<unsigned long>(allocNow.main - allocMark.main),
-                   static_cast<unsigned long>(allocNow.other - allocMark.other));
+                   static_cast<unsigned long>(allocNow.other - allocMark.other),
+                   logStats.mainUs, logStats.mainMaxUs, logStats.mainLines, logStats.queued);
             allocMark = allocNow;
         }
         tt::prof::lap(tt::prof::kInput);

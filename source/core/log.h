@@ -9,9 +9,17 @@ namespace tt::log {
 void init();
 void shutdown();
 void flush(); // force buffered lines to the SD card
-// On (the default, for boot): flush after every line. Off: at most once a second.
+// On (the default, for boot and exit): every line is written before write() returns. Off (play):
+// lines queue in memory and a writer thread puts them on the SD card about once a second.
 void setFlushEveryLine(bool on);
 void write(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+
+// Time the main thread spent inside write() since the last call (autotest stats lines).
+struct Stats {
+    unsigned long mainUs = 0, mainMaxUs = 0, mainLines = 0;
+    unsigned long queued = 0; // bytes waiting for the writer thread when taken
+};
+Stats takeStats();
 
 constexpr int kRingLines = 8;
 constexpr int kLineLength = 64;
