@@ -190,6 +190,8 @@ int runClient(const Options& o) {
     cfg.host = o.host;
     cfg.port = uint16_t(o.port);
     cfg.playToken = o.token;
+    // The front end's skip path: a Toon made here asks TutorialManager to skip the Toontorial.
+    client.setTutorialChoice(Client::TutorialChoice::Skip);
     client.start(conn, cfg);
 
     uint32_t start = plat::nowMs();

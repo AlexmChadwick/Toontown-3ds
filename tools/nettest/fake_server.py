@@ -9,7 +9,8 @@ of dcgen's tables), and is strict like Astron: wrong hash/version, a message
 before HELLO, or an update to a field that is not clsend (or ownsend on our own
 avatar) gets the client ejected.
 
-World: one district ("Fake District"), a TimeManager, a toon "Walker" that runs
+World: one district ("Fake District"), a TimeManager, a TutorialManager (skip, or only the
+zone hand-off of requestTutorial), a toon "Walker" that runs
 in a circle in zone 2000 and talks, a toon "Stander" that never moves (sent as
 ENTER_OBJECT_REQUIRED without OTHER fields), and some objects of classes the
 client has no table for (it must drop them). Several clients can connect; they
@@ -42,6 +43,9 @@ GAME_ROOT, DISTRICTS_ZONE, UBER_ZONE, TTC = 4618, 3, 2, 2000
 DISTRICT_ID = 200000000
 STATS_ID = 200000001
 TIME_MANAGER_ID = 200000002
+TUTORIAL_MANAGER_ID = 200000003
+# TutorialManagerAI.__createTutorial's branch, street, shop and hq zones (dynamic ids).
+TUTORIAL_ZONES = (61000, 61001, 61002, 61003)
 WALKER_ID = 100000001
 STANDER_ID = 100000002
 JUNK_ID = 200000010
@@ -148,11 +152,13 @@ class Avatar:
         self.parent, self.zone = 0, 0
         self.name_state = 0
         self.wish_name = ''
+        self.tutorial_ack = 0  # set by TutorialManager.requestSkipTutorial
         self.ram = {}  # field number -> bytes (broadcast ram fields set by the owner)
 
     def required(self, owner_view):
         return required_blob(TOON, owner_view, {'setName': f'("{self.name}")',
-                                                'setDNAString': f'({dna_hex(self.dna)})'})
+                                                'setDNAString': f'({dna_hex(self.dna)})',
+                                                'setTutorialAck': f'({self.tutorial_ack})'})
 
 
 class World:
@@ -298,6 +304,8 @@ class ClientConn:
             cls = TOON
         elif doId == TIME_MANAGER_ID and self.avatar:
             cls = CLS['TimeManager']
+        elif doId == TUTORIAL_MANAGER_ID and self.avatar:
+            cls = CLS['TutorialManager']
         else:
             return await self.eject(113, f'update to unknown/unowned object {doId}')
         f = cls.getFieldByIndex(fnum)
@@ -319,6 +327,18 @@ class ClientConn:
             (ctx,) = struct.unpack_from('<B', data)
             self.send(set_field(TIME_MANAGER_ID, CLS['TimeManager'], 'serverTime',
                                 f'({ctx}, {net_time32()}, {int(time.time())})'))
+            return
+        if cls.getName() == 'TutorialManager':
+            # requestTutorial gets only the zone hand-off: no Tutorial Tom, interior, Flunky or doors
+            # are generated, so a client stays in Tom's empty shop (enough to time the Toontorial load).
+            # requestSkipTutorial is respondToSkipTutorial: b_setTutorialAck(1), then the response.
+            log(f'{self.peer} TutorialManager.{name}')
+            if name == 'requestTutorial':
+                self.send(set_field(TUTORIAL_MANAGER_ID, cls, 'enterTutorial', '(%d, %d, %d, %d)' % TUTORIAL_ZONES))
+            elif name == 'requestSkipTutorial':
+                self.avatar.tutorial_ack = 1
+                self.send(set_field(self.avatar.doId, TOON, 'setTutorialAck', '(1)'))
+                self.send(set_field(TUTORIAL_MANAGER_ID, cls, 'skipTutorialResponse', '(1)'))
             return
         lm = CLS['AstronLoginManager']
         if name == 'requestLogin':
@@ -451,6 +471,9 @@ class ClientConn:
             tm = CLS['TimeManager']
             self.send(msg(CLIENT_ENTER_OBJECT_REQUIRED, struct.pack('<IIIH', TIME_MANAGER_ID, parent, zone,
                                                                      tm.getNumber())))
+            tut = CLS['TutorialManager']  # a new Toon (tutorialAck 0) asks it to skip or play
+            self.send(msg(CLIENT_ENTER_OBJECT_REQUIRED, struct.pack('<IIIH', TUTORIAL_MANAGER_ID, parent, zone,
+                                                                     tut.getNumber())))
         elif (parent, zone) == (DISTRICT_ID, TTC):
             self.send(enter_walker())
             self.send(msg(CLIENT_ENTER_OBJECT_REQUIRED, struct.pack('<IIIH', STANDER_ID, DISTRICT_ID, TTC,

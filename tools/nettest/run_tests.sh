@@ -12,7 +12,8 @@ PY="$ROOT/.venv/bin/python"
 OUT="$HERE/out"
 PORT="${PORT:-7298}"
 # The main checkout has ref/open-toontown; agent worktrees link the main checkout's ref/ as ref/ref.
-TT_ETC="$ROOT/ref/open-toontown/etc"
+# TT_ETC from the environment wins (a tree without ref/ checked out).
+[ -f "${TT_ETC:-}/otp.dc" ] || TT_ETC="$ROOT/ref/open-toontown/etc"
 [ -f "$TT_ETC/otp.dc" ] || TT_ETC="$ROOT/ref/ref/open-toontown/etc"
 export TT_ETC
 mkdir -p "$OUT"
