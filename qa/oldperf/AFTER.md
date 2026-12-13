@@ -388,3 +388,13 @@ to 0.50 ms in battle windows, mean frame CPU 3.96 to 2.72 ms, 29.92 fps,
 rewardDone. Mono and stereo `view:` frames byte-identical to `b4294a6`
 except the loading card tip; travel passes; 0 span refusals, 0 panics.
 See [r9-spans.txt](r9-spans.txt). Console GPU work is unchanged.
+
+Make-a-Toon read-ahead (Dec 13 round 1, product `7ce0b7c`, 3DSX `101225c6`,
+CIA `b8be2a0b`): the next shop's room, the smoke frames and, from
+Pick-a-Toon with an empty square, the room and first shop load on the
+shared AssetLoader. Old Azahar front-end script on the loopback fake
+server: shop changes 160 to 443 ms frames to none logged, Make-a-Toon
+entry 395 to 111 ms (mat_gui.ttm left), linear free low 11741 to 10698
+KiB. Travel passes, 0 panics. The `input` profiler section in motion
+steps is mostly the autotest-only orbit trace log (0.33 of 0.38 ms).
+See [d13-frontend.txt](d13-frontend.txt). Console read speed is owed.

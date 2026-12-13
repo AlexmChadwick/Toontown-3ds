@@ -2746,3 +2746,11 @@ frame CPU 2.72 ms (was 3.96), 29.92 fps, rewardDone, one 50 ms battle
 join hitch (net). Mono 18 of 20 and stereo 26 of 29 view captures
 byte-identical to `b4294a6`; the rest are the loading card tip. Travel
 passes. 0 span refusals, 0 panics. Console CPU and GPU time still owed.
+
+`d13-fe`, `d13-fe-ra`, `d13-fe-ra2`, `d13-travel`, Old 3DS Azahar,
+2026-12-13, `7ce0b7c` (Make-a-Toon read-ahead), 3DSX `101225c6`. Front-end
+script against `tools/nettest/fake_server.py` (loopback, `skip` line):
+Make-a-Toon shop changes had 160 to 443 ms frames on `80668a2`, none
+logged now; entry 395 to 111 ms; 29.9 fps between steps; linear free low
+10698 KiB; frames reviewed against `80668a2`. Offline travel passes.
+0 panics. Toontorial not run (no TutorialManager in the fake server).

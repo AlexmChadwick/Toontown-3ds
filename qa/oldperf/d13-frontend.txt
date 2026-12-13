@@ -1,0 +1,49 @@
+7ce0b7cfb1e231745579cba0079745551977a7c5
+Round 1 (Dec 13): Make-a-Toon shop read-ahead (9deb03b, 7ce0b7c). Old Azahar (Xvfb, software GL, 100% CPU clock).
+Front-end script (autotest_fe with the 'skip' line) against tools/nettest/fake_server.py on loopback:
+title, connect, Pick-a-Toon, delete, Make-a-Toon (5 shops), names, create, enter TTC. Not stock AI.
+Product 7ce0b7c: 3DSX 101225c6e4d39cdc1d68d9bd7de6b89470dcf5c54152a166371a2ecc58c69bb9 (tested build)
+                 CIA  b8be2a0b3878b30b058b1034c21060872bd90351bf6c1d6a4ca16bcc6fcccb4b (cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, VRAM RO)
+Before: 80668a2 (3DSX a8e6cecf, the r9-span2 build).
+
+1. Hitch lines (frames >= 50 ms, screenshot frames left out):
+   step                    80668a2                       9deb03b (shops ahead)          7ce0b7c (also first shop ahead)
+   fe: play online         92.48 fedraw 59.62            75.86 fedraw 43.00             92.60 fedraw 59.74
+   fe: avatar list         68.01 ui 59.87                -                              59.82 ui 51.66
+   fe: make a toon         378.70 fedraw 343.98          395.41 fedraw 360.69           111.28 fedraw 76.56
+   fe: next -> body        443.00 fedraw 411.51          -                              -
+   fe: next -> colour      277.59 fedraw 244.36          -                              -
+   fe: next -> clothes     209.68 fedraw 177.48          -                              -
+   fe: next -> name        160.48 fedraw 127.07          -                              -
+   fe: create              92.74 fedraw 59.47            92.74 fedraw 59.44             92.74 fedraw 59.46 and 63.85 net 43.97
+   The last 'create' net line is the fixture's street 2100 suit graph read landing in that frame
+   (the fake server puts a 2100 suit planner in zone 2000); it is not a stock-server path.
+   The 76 ms left at 'make a toon' is mat_gui.ttm (the Make-a-Toon button art, 256 KB).
+
+2. Room loads logged by the client:
+   80668a2: body posed 277 ms, gender drops in 411 ms, color 243 ms (clothes / name similar to the hitch lines)
+   7ce0b7c: body posed, read ahead 0 ms; gender, color, clothes, name drops in, read ahead 0 ms
+
+3. Memory (stats lines): linear free in Pick-a-Toon 13965 KiB (80668a2) to 12949 KiB (7ce0b7c, room and
+   first shop held while a square is empty); lowest in Make-a-Toon 11741 KiB to 10698 KiB (one shop read
+   ahead). Heap unchanged (6945 to 6948 KiB). 0 emulator panics in every run.
+
+4. Frames: every front-end capture compared with 80668a2. Pick, species, colour and the shops show the same
+   rooms; differences are the Toon's animation phase and the drop phase (the drop now starts without the
+   stall). Reviewed: /workspace/shots/codex-3ds-oldperf/d13-mat-drop-pair.png, d13-mat-entry-pair.png.
+
+5. Offline travel on the 7ce0b7c build (tools/perf_test/travel.py --titles):
+   Completed zones: 2226 2742 2200 2742 2200 2000 2301 2000
+   Four door endpoints, both Playground actions, no extra zone load
+   Both interior Map titles match the street
+   Sheet reviewed: /workspace/shots/codex-3ds-oldperf/d13-travel-sheet.png
+
+6. Input section (temporary timing build, not committed): the 'input' profiler section was 0.38 ms of the
+   about 2.3 ms TTC motion frame. 0.33 ms of it is the autotest-only 'orbit trace:' log written every frame
+   of the motion steps (main.cpp), so TTC motion-step CPU since 458cbd0 includes that trace. Outside it the
+   input range is 50 to 60 us a TTC frame and about 0.2 ms a battle frame; mallinfo() for the Debug tab is
+   9 to 10 us, linear and VRAM free 2 us. No device change made.
+
+Not measured: console SD and RomFS read speed (Azahar charges about one vblank per SD open), so console
+stall lengths at these steps are unknown; with the read-ahead they no longer sit on the main thread.
+The Toontorial was not run (the fake server has no TutorialManager).

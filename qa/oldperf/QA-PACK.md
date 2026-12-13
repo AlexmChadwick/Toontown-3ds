@@ -1,4 +1,4 @@
-80668a28153a6947f91d6d3fe0840060a5af54de
+7ce0b7cfb1e231745579cba0079745551977a7c5
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -55,12 +55,19 @@ in four-Cog rounds (fixture frame CPU 3.96 to 2.72 ms). Every fixed
 view frame, mono and stereo, is byte-identical to the previous build
 apart from the loading card's random tip ([spans](r9-spans.txt)). The
 GPU draws the same commands, so console GPU time is unchanged.
+Make-a-Toon read each shop's room on the main thread when it changed
+shop: frames of 160 to 443 ms in Old Azahar (front-end script against
+the loopback fake server, not stock AI). The next shop, the smoke frames
+and, from Pick-a-Toon, the room and first shop are now read ahead on the
+asset loader: no shop change logs a hitch and entry is one 111 ms frame
+(was 395). Frames show the same rooms ([front end](d13-frontend.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `80668a28153a6947f91d6d3fe0840060a5af54de`
-- `toontown3ds.3dsx` SHA-256: `a8e6cecf640836dbdfda9416942db31f735a9a41d8d0648ab401fc673b6d3827`
-- `toontown3ds.cia` SHA-256: `f4a17d6bf5266775ae5ed5abe3f2f2c7d33446b1058fc693f5e30c96b7cc5597`
-- Previous product: `b4294a6375e7c910727eb42f6ca4f9b4c3523a80` (3DSX `f437bb8b`, CIA `012cacaa`)
+- Product: `7ce0b7cfb1e231745579cba0079745551977a7c5`
+- `toontown3ds.3dsx` SHA-256: `101225c6e4d39cdc1d68d9bd7de6b89470dcf5c54152a166371a2ecc58c69bb9`
+- `toontown3ds.cia` SHA-256: `b8be2a0b3878b30b058b1034c21060872bd90351bf6c1d6a4ca16bcc6fcccb4b`
+- Previous product: `80668a28153a6947f91d6d3fe0840060a5af54de` (3DSX `a8e6cecf`, CIA `f4a17d6b`)
+- Earlier product: `b4294a6375e7c910727eb42f6ca4f9b4c3523a80` (3DSX `f437bb8b`, CIA `012cacaa`)
 - Earlier product: `aab45470975592dbfc05b233c075285e032ccbdd` (3DSX `6c26c31c`, CIA `60d4190b`)
 - Earlier product: `7ddf92a2825a5678c55f4c02ab27b03a4ab9ea6c` (3DSX `792d36f6`, CIA `10f30a30`)
 - Earlier product: `915b12b4cde09f3f6a1bcda87692375fd0d76078` (3DSX `c02d6c41`, CIA `9b75d3a7`)
@@ -324,3 +331,7 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    thread finished and whether it sat in a GPU wait (`frameSync` or
    `frameBegin`). Send those lines with the session notes; none were seen
    in Old Azahar outside a forced test.
+12. Make a new Toon from Pick-a-Toon through all five Make-a-Toon shops
+   and back once. Note any pause when tapping an empty square or Next,
+   whether each shop drops in smoothly with its puff of smoke, and the
+   `frontend: mat room` lines (`read ahead` means no main-thread read).
