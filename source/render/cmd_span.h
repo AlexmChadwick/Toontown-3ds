@@ -29,6 +29,10 @@ struct SpanCheck {
 // `tintReg` is the vertex shader float uniform register of the tint (32-bit uploads only).
 // `needTexture` requires the texture unit 0 address before the first draw (the first drawn
 // batch is textured). Returns true when the span is self-contained and safe to copy.
-bool checkModelSpan(const uint32_t* words, uint32_t count, uint32_t tintReg, bool needTexture, SpanCheck* out);
+// `needBuffers` requires the attribute buffer location before the first draw; morph spans pass
+// false, since drawMorph flushes its per-frame buffers before every copy; such a span is refused
+// if it writes any attribute buffer register (0x200 to 0x226).
+bool checkModelSpan(const uint32_t* words, uint32_t count, uint32_t tintReg, bool needTexture, SpanCheck* out,
+                    bool needBuffers = true);
 
 } // namespace tt::render

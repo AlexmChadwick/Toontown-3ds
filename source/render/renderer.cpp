@@ -101,6 +101,16 @@ bool Renderer::init() {
     }
     spanArena_ = static_cast<u32*>(malloc(kSpanArenaWords * sizeof(u32)));
     if (!spanArena_) TT_LOG("renderer: no span arena, zone chunks draw batch by batch");
+    morphArena_ = static_cast<u32*>(malloc(kMorphArenaWords * sizeof(u32)));
+    morphSpans_ = static_cast<MorphSpan*>(malloc(kMorphSlots * sizeof(MorphSpan)));
+    if (!morphArena_ || !morphSpans_) {
+        free(morphArena_);
+        free(morphSpans_);
+        morphArena_ = nullptr;
+        morphSpans_ = nullptr;
+        TT_LOG("renderer: no morph span arena, actors draw batch by batch");
+    }
+    resetMorphSpans();
     if (!loadProgram(world_shbin, world_shbin_size, &programs_[kModeStatic])) return false;
     if (!loadProgram(morph_shbin, morph_shbin_size, &programs_[kModeMorph])) return false;
     replayable_ = true;
@@ -127,6 +137,11 @@ void Renderer::shutdown() {
     free(spanArena_);
     spanArena_ = nullptr;
     resetSpans();
+    free(morphArena_);
+    free(morphSpans_);
+    morphArena_ = nullptr;
+    morphSpans_ = nullptr;
+    morphCount_ = morphUsed_ = 0;
     for (Program& p : programs_) {
         if (!p.dvlb) continue;
         shaderProgramFree(&p.program);
@@ -408,13 +423,7 @@ bool Renderer::copySpan(const Span& span) {
     // else pending) first, so the span lands in the state it was recorded after.
     C3Di_UpdateContext();
     if (span.words) {
-        u32* buf = nullptr;
-        u32 size = 0, offset = 0;
-        GPUCMD_GetBuffer(&buf, &size, &offset);
-        if (offset & 1) return false;
-        if (float(offset + span.words) > kCmdBufLimit * float(size)) return false;
-        memcpy(buf + offset, spanArena_ + span.offset, span.words * sizeof(u32));
-        GPUCMD_SetBufferOffset(offset + span.words);
+        if (!copyWords(spanArena_ + span.offset, span.words)) return false;
         // The GPU now has the span's last batch state, citro3d's cache the state before it.
         // Forget ours, so the next batch drawn the usual way sets every group again from
         // citro3d's cache (a later copy needs nothing: each span sets its own state). The span
@@ -431,6 +440,17 @@ bool Renderer::copySpan(const Span& span) {
     stats_.textureBinds += span.textureBinds;
     stats_.uniformUploads += span.uniformUploads;
     stats_.spanCopies++;
+    return true;
+}
+
+bool Renderer::copyWords(const u32* words, u32 count) {
+    u32* buf = nullptr;
+    u32 size = 0, offset = 0;
+    GPUCMD_GetBuffer(&buf, &size, &offset);
+    if (offset & 1) return false;
+    if (float(offset + count) > kCmdBufLimit * float(size)) return false;
+    memcpy(buf + offset, words, count * sizeof(u32));
+    GPUCMD_SetBufferOffset(offset + count);
     return true;
 }
 
@@ -578,7 +598,151 @@ void Renderer::drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB,
     BufInfo_Add(buf, model.vertices(), kVertexStride, 3, 0x210);
     BufInfo_Add(buf, anim.frame(frameA), kMorphStride, 1, 0x3);
     BufInfo_Add(buf, anim.frame(frameB), kMorphStride, 1, 0x4);
+    drawMorphBatches(model, tints, slotTex);
+}
+
+namespace {
+u64 fnv64(u64 h, const void* data, u32 bytes) {
+    const u8* p = static_cast<const u8*>(data);
+    for (u32 i = 0; i < bytes; ++i) h = (h ^ p[i]) * 0x100000001B3ull;
+    return h;
+}
+} // namespace
+
+void Renderer::resetMorphSpans() {
+    if (morphSpans_)
+        for (u32 i = 0; i < kMorphSlots; ++i) morphSpans_[i] = MorphSpan{};
+    morphCount_ = morphUsed_ = 0;
+}
+
+// The slot of (model, key, pass, fog): its entry, or the empty slot where it would go.
+Renderer::MorphSpan* Renderer::findMorphSpan(const Model& model, u64 key) {
+    const u8 pass = static_cast<u8>(blendPass_);
+    u32 h = static_cast<u32>(key ^ key >> 32) ^ static_cast<u32>(reinterpret_cast<uintptr_t>(&model));
+    h = h * 2654435761u;
+    for (u32 i = (h >> 16 ^ h) & (kMorphSlots - 1), n = 0; n < kMorphSlots; ++n, i = (i + 1) & (kMorphSlots - 1)) {
+        MorphSpan& e = morphSpans_[i];
+        if (!e.span.model ||
+            (e.span.model == &model && e.key == key && e.span.pass == pass && e.span.fog == fogOn_))
+            return &e;
+    }
+    return nullptr;
+}
+
+void Renderer::drawMorphBatches(Model& model, const Tints* tints, const C3D_Tex* const* slotTex) {
+    if (!morphArena_ || skyPass_ || onlyBatch_ >= 0 || baseTint_[0] != 1.0f || baseTint_[1] != 1.0f ||
+        baseTint_[2] != 1.0f || baseTint_[3] != 1.0f) {
+        drawBatches(model, tints, slotTex, false);
+        return;
+    }
+    // Everything the batch words depend on besides the model: tint values and the slot
+    // textures' C3D_Tex contents (address, size, format, filtering, LOD), so a cache slot
+    // reused for another texture is a new key.
+    u64 key = 0xCBF29CE484222325ull;
+    const u8 noTints = 0;
+    if (tints) key = fnv64(key, tints, sizeof(Tints));
+    else key = fnv64(key, &noTints, 1);
+    for (u32 i = 0; i < kTexSlotCount; ++i) {
+        const C3D_Tex* t = slotTex ? slotTex[i] : nullptr;
+        key = fnv64(key, &t, sizeof t);
+        if (t) key = fnv64(key, t, sizeof(C3D_Tex));
+    }
+    MorphSpan* slot = findMorphSpan(model, key);
+    if (slot && slot->span.model && slot->span.revision == model.revision()) {
+        const Span& span = slot->span;
+        if (span.refused || !drawnInTarget_) {
+            drawBatches(model, tints, slotTex, false);
+            return;
+        }
+        // drawMorph's model view, blend and buffers go out first, then the batch words.
+        C3Di_UpdateContext();
+        if (span.words && !copyWords(morphArena_ + span.offset, span.words)) {
+            drawBatches(model, tints, slotTex, false);
+            return;
+        }
+        BatchState next;
+        next.uvShiftValid = batchState_.uvShiftValid;
+        next.uvShift[0] = batchState_.uvShift[0];
+        next.uvShift[1] = batchState_.uvShift[1];
+        batchState_ = next;
+        stats_.drawCalls += span.draws;
+        stats_.triangles += span.triangles;
+        stats_.textureBinds += span.textureBinds;
+        stats_.uniformUploads += span.uniformUploads;
+        stats_.morphCopies++;
+        return;
+    }
+    // Record: pending state (model view, blend, buffers) goes out before the span, and every
+    // batch state is forced inside it.
+    C3Di_UpdateContext();
+    u32* base = nullptr;
+    u32 start = 0;
+    GPUCMD_GetBuffer(&base, nullptr, &start);
+    const FrameStats before = stats_;
+    BatchState forced;
+    forced.uvShiftValid = batchState_.uvShiftValid;
+    forced.uvShift[0] = batchState_.uvShift[0];
+    forced.uvShift[1] = batchState_.uvShift[1];
+    batchState_ = forced;
     drawBatches(model, tints, slotTex, false);
+    u32* baseAfter = nullptr;
+    u32 end = 0;
+    GPUCMD_GetBuffer(&baseAfter, nullptr, &end);
+    if (baseAfter != base || end < start || ((start | end) & 1)) return;
+    const u32 words = end - start;
+    Span span;
+    span.model = &model;
+    span.revision = model.revision();
+    span.pass = static_cast<u8>(blendPass_);
+    span.fog = fogOn_;
+    span.draws = stats_.drawCalls - before.drawCalls;
+    span.triangles = stats_.triangles - before.triangles;
+    span.textureBinds = stats_.textureBinds - before.textureBinds;
+    span.uniformUploads = stats_.uniformUploads - before.uniformUploads;
+    span.words = words;
+    if (words) {
+        bool needTexture = false;
+        for (u32 i = 0; i < model.numBatches(); ++i) {
+            const Batch& b = model.batch(i);
+            if (blendPass_ && (b.blend == kBlendAlpha) != (blendPass_ == 2)) continue;
+            const C3D_Tex* tex = b.texture == 0xFFFF ? nullptr : model.texture(b.texture);
+            if (slotTex && b.texSlot && b.texSlot < kTexSlotCount && slotTex[b.texSlot]) tex = slotTex[b.texSlot];
+            needTexture = tex != nullptr;
+            break;
+        }
+        SpanCheck check;
+        if (!checkModelSpan(base + start, words, u32(programs_[kModeMorph].uTint), needTexture, &check, false) ||
+            check.draws != span.draws) {
+            span.refused = true;
+            stats_.spanRefused = check.refusedReg ? check.refusedReg : 0x30000;
+            static u32 logged = 0;
+            if (logged != stats_.spanRefused) {
+                logged = stats_.spanRefused;
+                TT_LOG("renderer: morph span refused %lx (%lu draws, %lu words)", (unsigned long)logged,
+                       (unsigned long)span.draws, (unsigned long)words);
+            }
+        }
+    }
+    if (span.refused) {
+        span.words = 0;
+        span.draws = span.triangles = 0;
+    }
+    const u32 need = span.words;
+    if (need > kMorphArenaWords) return;
+    if (morphUsed_ + need > kMorphArenaWords || !slot || (!slot->span.model && morphCount_ == kMorphMaxUsed)) {
+        resetMorphSpans();
+        slot = findMorphSpan(model, key);
+        if (!slot) return;
+    }
+    if (!slot->span.model) ++morphCount_;
+    span.offset = morphUsed_;
+    if (need) {
+        memcpy(morphArena_ + morphUsed_, base + start, need * sizeof(u32));
+        morphUsed_ += need;
+        stats_.morphRecords++;
+    }
+    slot->key = key;
+    slot->span = span;
 }
 
 bool Renderer::drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u8 (*rgba)[4], u32 numVertices,

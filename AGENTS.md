@@ -379,6 +379,12 @@ Key decisions:
      the tint; a refused span draws batch by batch (`stats:` prints `spans <copied>+<recorded>
      refused <reg>`). After a copy the renderer forgets its batch state, so the next ordinary
      draw sets every group again. Old Azahar TTC dplace 1.88 to 0.48 ms.
+   - `Renderer::drawMorph` (Toon, Cog and animated prop parts) records its batch words the same way
+     in a separate 64 KiB arena and table (reset on its own, so actor churn never drops zone spans).
+     The key is model address, revision, blend pass, fog and a 64-bit hash of the tints and of every
+     slot texture's whole `C3D_Tex`; the model view, blend and per-frame attribute buffers are
+     flushed before the copy, and a morph span holding any attribute buffer write (0x200 to 0x226)
+     is refused. `stats:` prints `morph <copied>+<recorded>`.
 
 ## 5. Dual-screen and control design
 

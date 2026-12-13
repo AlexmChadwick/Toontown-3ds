@@ -27,6 +27,8 @@ struct FrameStats {
     u32 spanCopies = 0;    // zone chunk passes copied from a recorded span (drawModelCached)
     u32 spanRecords = 0;   // zone chunk passes recorded
     u32 spanRefused = 0;   // last refused recording (SpanCheck::refusedReg), sticky in a frame
+    u32 morphCopies = 0;   // morph part passes copied from a recorded span (drawMorph)
+    u32 morphRecords = 0;  // morph part passes recorded
 };
 
 class Renderer {
@@ -176,6 +178,25 @@ private:
     bool copySpan(const Span& span);
     void recordSpan(Model& model);
     void drawBatchesBound(Model& model); // drawModel's tail: geometry, then every batch
+    // drawMorph's recorded spans (Toon, Cog and animated prop parts): the batch words only, as
+    // drawMorph's model view, blend and buffers are flushed before the copy. Keyed by model,
+    // revision, pass, fog and a 64-bit hash of the tints and of every slot texture's C3D_Tex.
+    // Own heap table and arena, so key churn here (an animated tint) never resets zone spans.
+    struct MorphSpan {
+        u64 key = 0;
+        Span span;
+    };
+    static constexpr u32 kMorphSlots = 256;
+    static constexpr u32 kMorphMaxUsed = 160;
+    static constexpr u32 kMorphArenaWords = 16 * 1024; // 64 KiB
+    MorphSpan* findMorphSpan(const Model& model, u64 key);
+    void resetMorphSpans();
+    void drawMorphBatches(Model& model, const Tints* tints, const C3D_Tex* const* slotTex);
+    bool copyWords(const u32* words, u32 count);
+    MorphSpan* morphSpans_ = nullptr; // kMorphSlots entries
+    u32 morphCount_ = 0;
+    u32* morphArena_ = nullptr;
+    u32 morphUsed_ = 0;
     Span spans_[kSpanSlots];
     u32 spanCount_ = 0;
     u32* spanArena_ = nullptr;

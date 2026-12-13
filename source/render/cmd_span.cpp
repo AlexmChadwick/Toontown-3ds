@@ -12,6 +12,7 @@ constexpr uint32_t kRegTexEnv0 = 0x00C0;       // TEXENV0_SOURCE
 constexpr uint32_t kRegAlphaTest = 0x0104;     // FRAGOP_ALPHA_TEST
 constexpr uint32_t kRegDepthMask = 0x0107;     // DEPTH_COLOR_MASK
 constexpr uint32_t kRegAttribLoc = 0x0200;     // ATTRIBBUFFERS_LOC
+constexpr uint32_t kRegAttribLast = 0x0226;    // ATTRIBBUFFERB_CONFIG2 (the last buffer word)
 constexpr uint32_t kRegDrawElements = 0x022F;  // DRAWELEMENTS
 constexpr uint32_t kRegUniformConfig = 0x02C0; // VSH_FLOATUNIFORM_CONFIG
 constexpr uint32_t kRegUniformDataFirst = 0x02C1;
@@ -44,7 +45,8 @@ constexpr uint32_t kRequired[] = {kRegCull, kRegDepthScale, kRegTexEnv0, kRegAlp
 
 } // namespace
 
-bool checkModelSpan(const uint32_t* words, uint32_t count, uint32_t tintReg, bool needTexture, SpanCheck* out) {
+bool checkModelSpan(const uint32_t* words, uint32_t count, uint32_t tintReg, bool needTexture, SpanCheck* out,
+                    bool needBuffers) {
     SpanCheck sink;
     SpanCheck& r = out ? *out : sink;
     r = SpanCheck{};
@@ -71,7 +73,8 @@ bool checkModelSpan(const uint32_t* words, uint32_t count, uint32_t tintReg, boo
         for (uint32_t k = 0; k < n; ++k) {
             const uint32_t at = incremental ? reg + k : reg;
             const uint32_t value = k == 0 ? words[i] : words[i + 1 + k];
-            if (at > 0x3FF || !allowed(at)) {
+            // A morph span must not carry the attribute buffers: they move every frame.
+            if (at > 0x3FF || !allowed(at) || (!needBuffers && at >= kRegAttribLoc && at <= kRegAttribLast)) {
                 r.refusedReg = at;
                 return false;
             }
@@ -99,7 +102,7 @@ bool checkModelSpan(const uint32_t* words, uint32_t count, uint32_t tintReg, boo
             } else if (at == kRegDrawElements) {
                 if (r.draws == 0) {
                     for (uint32_t q = 0; q < sizeof kRequired / sizeof kRequired[0]; ++q)
-                        if (!seenReq[q]) {
+                        if (!seenReq[q] && (needBuffers || kRequired[q] != kRegAttribLoc)) {
                             r.refusedReg = 0x20000 | kRequired[q];
                             return false;
                         }

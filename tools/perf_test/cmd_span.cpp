@@ -34,7 +34,7 @@ void uniform(Words& w, uint32_t first, uint32_t count, bool f32 = true) {
 }
 
 // The state groups citro3d emits for a batch (texture optional), then C3D_DrawElements.
-void batch(Words& w, bool texture, bool state) {
+void batch(Words& w, bool texture, bool state, bool buffers = true) {
     if (state) {
         const uint32_t effect[8] = {};
         write(w, 0x040, 0);                // cull
@@ -53,7 +53,7 @@ void batch(Words& w, bool texture, bool state) {
             write(w, 0x080, 0x10001, 0xB); // unit config with cache clear
         }
         uint32_t attrib[3] = {0, 0, 0};
-        add(w, 0x200, attrib, 3, true);    // buffers location, formats
+        if (buffers) add(w, 0x200, attrib, 3, true); // buffers location, formats
         uniform(w, kTint, 1);
     }
     write(w, 0x25E, 0x300, 2);
@@ -73,9 +73,9 @@ void batch(Words& w, bool texture, bool state) {
     write(w, 0x25E, 0, 8);
 }
 
-uint32_t refused(const Words& w, bool needTexture = true) {
+uint32_t refused(const Words& w, bool needTexture = true, bool needBuffers = true) {
     SpanCheck c;
-    const bool ok = checkModelSpan(w.data(), uint32_t(w.size()), kTint, needTexture, &c);
+    const bool ok = checkModelSpan(w.data(), uint32_t(w.size()), kTint, needTexture, &c, needBuffers);
     assert(ok == (c.refusedReg == 0));
     return c.refusedReg;
 }
@@ -148,6 +148,20 @@ int main() {
         batch(y, false, true); // untextured first batch
         assert(refused(y, true) == (0x20000 | 0x085));
         assert(refused(y, false) == 0);
+    }
+
+    // Morph spans: drawMorph flushes its buffers before the copy, so the span has none, and
+    // one that carries attribute buffers (stale addresses next frame) is refused.
+    {
+        Words m;
+        batch(m, true, true, false);
+        batch(m, true, false);
+        assert(refused(m, true, false) == 0);
+        assert(refused(m) == (0x20000 | 0x200));
+        Words b;
+        batch(b, true, true);
+        assert(refused(b) == 0);
+        assert(refused(b, true, false) == 0x200);
     }
 
     std::puts("cmd_span: all checks passed");
