@@ -178,13 +178,19 @@ void Client::groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t i
         return;
     }
     if (cmd == groups::kCmdJoin) {
+        // The reply has no request serial. Wait for the previous Join to
+        // resolve even if travel was canceled and the same card is tapped.
+        if (!id || groups_.joinInFlight) return;
         const int at = groups_.indexOf(id);
         if (at < 0 || groups_.groups[at].full() || groups_.own()) return;
         DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
         TT_GROUPS_SEND(JoinGroup);
         beginUpdate(w, groups_.managerId, groups::kJoinGroup);
         w.u32(id);
-        finish(w);
+        if (!finish(w)) return;
+        groupsCancelTravel();
+        groups_.pendingJoin = id;
+        groups_.joinInFlight = true;
         TT_LOG("groups: join %u", unsigned(id));
         return;
     }
@@ -202,6 +208,7 @@ void Client::groupsCommand(uint8_t cmd, uint8_t kind, uint8_t target, uint32_t i
 }
 
 void Client::groupsCancelTravel() {
+    groups_.pendingJoin = 0;
     groups_.goZone = 0;
     groups_.goFromMap = false;
     groups_.awaitFriend = 0;
@@ -209,20 +216,28 @@ void Client::groupsCancelTravel() {
 }
 
 void Client::groupsResult(uint8_t op, uint8_t code, uint32_t groupId) {
+    bool follow = false;
+    if (op == groups::kOpJoin) {
+        if (!groups_.joinInFlight) return;
+        // ERR_IN_GROUP names the current group, not the requested one.
+        if (code == groups::kOk && groups_.pendingJoin && groupId != groups_.pendingJoin) return;
+        follow = groups_.pendingJoin != 0 && canSend(*this, groups_);
+        groups_.pendingJoin = 0;
+        groups_.joinInFlight = false;
+    }
     groups_.status[0] = 0;
     if (code != groups::kOk) {
         const char* err = code < 7 ? groups::kErrors[code] : groups::kErrors[groups::kErrBadArgs];
         std::snprintf(groups_.status, sizeof(groups_.status), "%s", err);
     } else if (op == groups::kOpCreate) {
+        groupsCancelTravel();
         std::snprintf(groups_.status, sizeof(groups_.status), "%s", groups::kCreated);
     } else if (op == groups::kOpLeave) {
         groupsCancelTravel();
         std::snprintf(groups_.status, sizeof(groups_.status), "%s", groups::kLeft);
     } else if (op == groups::kOpJoin) {
-        groupsCancelTravel();
-        const groups::GroupView* g = nullptr;
-        for (int i = 0; i < groups_.count; i++)
-            if (groups_.groups[i].id == groupId) g = &groups_.groups[i];
+        const int at = follow ? groups_.indexOf(groupId) : -1;
+        const groups::GroupView* g = at < 0 ? nullptr : &groups_.groups[at];
         if (!g) {
             std::snprintf(groups_.status, sizeof(groups_.status), "%s", groups::kJoined);
         } else {

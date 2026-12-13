@@ -47,7 +47,7 @@ An empty board says "No groups yet. Start one with Boss, Building or Task." Ther
 
 The picker asks for a department (four cells) or a task playground (six). It covers the tab bar so the six cells and Back (44px, y 190) fit on the 240px screen. B closes the picker. B closes the book when the picker is not open.
 
-After a successful join the client follows Android's `teleport_plan` through the travel path that already exists.
+The client follows Android's `teleport_plan` only for the matching successful Join while still in a zone. Starting another trip cancels the automatic travel, including any outstanding friend teleport. A late Join can still confirm membership. Since replies have no request serial, the client waits for that result before sending another Join.
 
 - Same district and same hood: "You are already here!".
 - The leader is a friend on this district: "You joined the group!" and `teleportQuery`, which only reaches a toon already in interest. When the reply is available on this district, the main loop sets `teleportRequest` to that zone. When the query cannot be sent, or the reply is not a same-district visit, the page uses the Map teleport to the group's hood if teleport access allows it.

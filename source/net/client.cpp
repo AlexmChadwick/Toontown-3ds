@@ -3272,6 +3272,9 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     quietCtx_ = nextContext_;
     quietDone_ = false;
     sendAddInterest(kZoneInterest, shardId_, kQuietZone);
+    // Door, tunnel and activity travel bypass the book's map controls.
+    // A late reply to a previous Join must not take us away again.
+    groupsCancelTravel();
     dropZoneObjects();
     setState(State::ChangingZone);
     return true;

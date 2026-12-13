@@ -297,9 +297,18 @@ static void board(Client& c, Wire& wire) {
     c.groupsWatch(true);
     context(0, 2000);
     assert(!wire.field(1, g::kManagerDoId, g::kRequestBoard).remaining());
+    c.groups_.awaitFriend = 456;
+    c.groups_.hoodFallback = 1000;
     assert(c.changeZone(2226));
     c.groupsWatch(false); // page closes before our new interest is ready
     done();
+    // Crossing a tunnel bypasses the map request. A late friend reply
+    // must not queue another trip from the newly loaded street.
+    c.friends_.teleport = {true, 456, 1, c.shardId_, 1000, 1105, c.now_};
+    c.groupsOnTeleportResult();
+    uint32_t redirected = 0;
+    bool fromMap = false;
+    assert(!c.groupsTakeTravel(redirected, fromMap));
     assert(wire.count == 1 && !wire.field(0, g::kManagerDoId, g::kStopBoard).remaining());
     c.groupsWatch(false);
     assert(wire.count == 1);
@@ -320,6 +329,106 @@ static void board(Client& c, Wire& wire) {
     c.update(++c.now_);
     c.update(++c.now_);
     assert(wire.count == 2 && !wire.field(1, g::kManagerDoId, g::kStopBoard).remaining());
+}
+
+static void joinTravel(Client& c, Wire& wire) {
+    namespace g = tt::groups;
+    auto setup = [&] {
+        enter(c, wire, 2000);
+        c.cfg_.groups = true;
+        c.groupsWatch(true);
+        g::GroupView group;
+        group.id = 79;
+        group.shard = c.shardId_;
+        group.hood = 1000;
+        group.leader = group.members[0] = 456;
+        group.memberCount = 1;
+        group.maxSize = 4;
+        c.groups_.upsert(group);
+        wire.count = 0;
+    };
+    auto join = [&] { c.groupsCommand(g::kCmdJoin, 0, 0, 79); };
+    auto reply = [&](uint8_t code = g::kOk, uint32_t id = 79) {
+        uint8_t bytes[32];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(g::kManagerDoId);
+        w.u16(g::kResult);
+        w.u8(g::kOpJoin);
+        w.u8(code);
+        w.u32(id);
+        DatagramReader r(bytes, w.size());
+        c.handleMessage(r);
+        assert(r.ok() && !r.remaining());
+    };
+    uint32_t zone = 0;
+    bool fromMap = false;
+    setup();
+    join();
+    assert(wire.field(0, g::kManagerDoId, g::kJoinGroup).u32() == 79);
+    assert(c.changeZone(2226));
+    c.handleInterestDone(c.quietCtx_, 3);
+    c.handleInterestDone(c.zoneCtx_, 3);
+    assert(c.inZone() && c.zoneId() == 2226);
+    reply(); // already through the tunnel before the Join result arrived
+    assert(!c.groupsTakeTravel(zone, fromMap) && !c.groups_.awaitFriend);
+
+    setup();
+    join();
+    c.groupsCancelTravel(); // the map wins even before changeZone
+    join(); // the protocol cannot distinguish two requests for the same group
+    assert(wire.count == 1);
+    reply();
+    assert(!c.groupsTakeTravel(zone, fromMap));
+    join();
+    assert(wire.count == 2);
+    reply();
+    assert(c.groupsTakeTravel(zone, fromMap) && zone == 1000 && fromMap);
+    reply(); // duplicate success
+    assert(!c.groupsTakeTravel(zone, fromMap));
+
+    setup();
+    wire.reject = true;
+    join();
+    wire.reject = false;
+    reply();
+    assert(!wire.count && !c.groupsTakeTravel(zone, fromMap));
+    join();
+    reply(g::kErrInGroup, 55); // this error carries the other group's ID
+    reply();
+    assert(!c.groupsTakeTravel(zone, fromMap));
+    join();
+    reply(g::kOk, 80);
+    assert(!c.groupsTakeTravel(zone, fromMap));
+    reply();
+    assert(c.groupsTakeTravel(zone, fromMap) && zone == 1000 && fromMap);
+
+    setup();
+    spawn(c, 456);
+    c.friends_.numFriends = 1;
+    c.friends_.list[0].doId = 456;
+    join();
+    c.groupsCancelTravel();
+    reply();
+    assert(wire.count == 1 && !c.groups_.awaitFriend);
+    join();
+    reply();
+    assert(wire.field(2, 456, tt::dc::DistributedToon::k_teleportQuery).u32() == c.avatarId());
+    c.friends_.teleport = {true, 456, 1, c.shardId_, 1000, 1105, c.now_};
+    c.groupsOnTeleportResult();
+    assert(c.groupsTakeTravel(zone, fromMap) && zone == 1105 && !fromMap);
+
+    setup();
+    join();
+    c.forceReconnect("lost Join response");
+    setup();
+    reply();
+    assert(!c.groupsTakeTravel(zone, fromMap));
+    join();
+    assert(wire.count == 1);
+    assert(c.changeZone(2226));
+    reply(); // received while in the quiet zone
+    assert(!c.groupsTakeTravel(zone, fromMap));
 }
 
 static void replacement(Client& c, Wire& wire) {
@@ -452,6 +561,7 @@ int main() {
     whispers(c, wire);
     badges(c, wire);
     board(c, wire);
+    joinTravel(c, wire);
     replacement(c, wire);
     busyBoard(c, wire);
     puts("Gameplay interop checks passed");
