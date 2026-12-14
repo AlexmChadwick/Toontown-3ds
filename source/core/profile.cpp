@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 
 #include "core/log.h"
 
@@ -56,6 +57,12 @@ struct State {
     float hitchSync = 0;
     uint32_t hitchSyncs = 0;
     uintptr_t hitchSyncPc = 0;
+    float hitchFile = 0;
+    uint32_t hitchFiles = 0;
+    char hitchFilePath[40] = {};
+    uint64_t fileTicks = 0, fileLongest = 0;
+    uint32_t fileCount = 0;
+    char filePath[40] = {};
     uint64_t syncTicks = 0, syncLongest = 0;
     uint32_t syncCount = 0;
     uintptr_t syncPc = 0;
@@ -113,6 +120,9 @@ void frameBegin() {
             s.hitchSync = ticksToMs(s.syncTicks);
             s.hitchSyncs = s.syncCount;
             s.hitchSyncPc = s.syncPc;
+            s.hitchFile = ticksToMs(s.fileTicks);
+            s.hitchFiles = s.fileCount;
+            memcpy(s.hitchFilePath, s.filePath, sizeof(s.filePath));
             // Name the busiest section: the vblank wait is the gap, not the cause.
             for (int index = 0; index < kCount; ++index) {
                 if (index == kWait)
@@ -155,6 +165,9 @@ void frameBegin() {
     s.syncTicks = s.syncLongest = 0;
     s.syncCount = 0;
     s.syncPc = 0;
+    s.fileTicks = s.fileLongest = 0;
+    s.fileCount = 0;
+    s.filePath[0] = 0;
     s.open = true;
 }
 
@@ -165,6 +178,18 @@ void noteSync(uint64_t ticks, uintptr_t caller) {
     if (ticks >= s.syncLongest) {
         s.syncLongest = ticks;
         s.syncPc = caller;
+    }
+}
+
+void noteFile(uint64_t ticks, const char* path) {
+    State& s = gS;
+    s.fileTicks += ticks;
+    s.fileCount++;
+    if (ticks >= s.fileLongest && path) {
+        s.fileLongest = ticks;
+        const size_t len = strlen(path);
+        const size_t keep = sizeof(s.filePath) - 1;
+        memcpy(s.filePath, len > keep ? path + len - keep : path, (len > keep ? keep : len) + 1);
     }
 }
 
@@ -201,13 +226,16 @@ int windowFrames() {
 void logWindow(const char* label) {
     State& s = gS;
     if (s.hitchPending) {
-        if (s.hitchSyncs)
-            log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f sync %.2f x%u at %08lx", label,
-                       double(s.hitchTotal), double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest),
-                       double(s.hitchSync), unsigned(s.hitchSyncs), static_cast<unsigned long>(s.hitchSyncPc));
-        else
-            log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f", label, double(s.hitchTotal),
-                       double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest));
+        char line[240];
+        int n = snprintf(line, sizeof(line), "prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f", label,
+                         double(s.hitchTotal), double(s.hitchBusy), name(s.hitchSection), double(s.hitchLargest));
+        if (s.hitchSyncs && n > 0 && static_cast<size_t>(n) < sizeof(line))
+            n += snprintf(line + n, sizeof(line) - n, " sync %.2f x%u at %08lx", double(s.hitchSync),
+                          unsigned(s.hitchSyncs), static_cast<unsigned long>(s.hitchSyncPc));
+        if (s.hitchFiles && n > 0 && static_cast<size_t>(n) < sizeof(line))
+            snprintf(line + n, sizeof(line) - n, " file %.2f x%u slowest %s", double(s.hitchFile),
+                     unsigned(s.hitchFiles), s.hitchFilePath);
+        log::write("%s", line);
         s.hitchPending = false;
     }
     if (s.windows == 0 || s.windows - s.loggedWindows < static_cast<uint32_t>(kLogPeriodSec))

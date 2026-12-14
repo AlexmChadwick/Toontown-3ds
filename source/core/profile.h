@@ -88,6 +88,9 @@ void logWindow(const char* label);
 // A GPU frame sync inside a section: `ticks` waited, called from `caller`.
 // A hitch line adds the frame's sync total, count and the longest caller.
 void noteSync(uint64_t ticks, uintptr_t caller);
+// A main-thread fopen / stat of `path` that took `ticks` (data_paths.cpp). A hitch line adds
+// the frame's file total, count and the slowest path's tail.
+void noteFile(uint64_t ticks, const char* path);
 
 // Ticks to milliseconds, exposed for tests.
 float ticksToMs(uint64_t ticks);
@@ -107,6 +110,7 @@ inline float busyAvgMs() { return 0.0f; }
 inline int windowFrames() { return 0; }
 inline void logWindow(const char*) {}
 inline void noteSync(uint64_t, uintptr_t) {}
+inline void noteFile(uint64_t, const char*) {}
 #endif
 
 } // namespace tt::prof

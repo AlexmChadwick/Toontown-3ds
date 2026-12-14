@@ -47,6 +47,14 @@ int main() {
     ticks += 268112;
     frameBegin();
     logWindow("after sync");
+    // Main-thread file opens: total, count and the slowest path's last 39 characters.
+    ticks += 268112;
+    noteFile(2681119, "sdmc:/3ds/toontown3ds/data/zones/2200.tmap");
+    noteFile(13405595, "sdmc:/3ds/toontown3ds/data/audio/music/tt_street.tsnd");
+    ticks += 16086714;
+    lap(kPlace);
+    frameBegin();
+    logWindow("file hitch");
     // A long vblank wait does not hide the busy section that caused the overrun.
     ticks += 4021678;
     lap(kDrawActors);

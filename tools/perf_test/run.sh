@@ -9,6 +9,8 @@ clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/profile.cpp source/core
 "$OUT/profile" | tee "$OUT/profile.log"
 rg -q "test hitch.*hitch total 125" "$OUT/profile.log"
 rg -q "sync hitch.*hitch total 78.00 busy 48.00 ms largest place 38.00 sync 28.00 x1 at 00123456" "$OUT/profile.log"
+rg -q "file hitch.*largest place 61.00 file 60.00 x2 slowest town3ds/data/audio/music/tt_street.tsnd$" "$OUT/profile.log"
+! rg -q "after sync.*file" "$OUT/profile.log"
 rg -q "wait hitch.*hitch total 60.00 busy 20.00 ms largest dact 15.00" "$OUT/profile.log"
 for NAME in hot_paths text nearest quality; do
     clang++ "${FLAGS[@]}" tools/perf_test/$NAME.cpp -o "$OUT/$NAME"
