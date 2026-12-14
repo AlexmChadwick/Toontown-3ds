@@ -2792,9 +2792,11 @@ int main() {
             if (transition.departing()) {
                 zoneLoad.prefetch();
                 place.prefetch(transition.targetZone());
+                place.zone().pauseReads(true);
             } else if (!transition.active() && !tutorialAhead) {
                 zoneLoad.dropPrefetch();
                 place.dropPrefetch();
+                place.zone().pauseReads(false);
             }
         }
 

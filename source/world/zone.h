@@ -50,6 +50,11 @@ public:
     // down: DistributedLevel's camera ray onto the zone floors has no length limit).
     bool update(const Vec3& feet, CellChanged callback = nullptr, void* user = nullptr, float reach = kFloorReach);
     bool loading() const; // in-cone chunks are not yet at the planned LOD
+    // Leaving this place (departure movie): drop the queued chunk reads and queue only cover
+    // for an in-view chunk with nothing shown, so unload() on the card frame does not wait for
+    // a read nobody will see. The read already in progress finishes. pauseReads(false)
+    // resumes (a cancelled transition).
+    void pauseReads(bool on);
     // Wait for the first mesh underfoot, in the close band and in the distant
     // projected-area prefix. Near upgrades of visible far meshes do not block.
     bool cardPending() const;

@@ -781,6 +781,9 @@ server.
     Toontorial place loads (its first card frame was 175 ms in Old Azahar).
     An interior's `.ttm` is read on the same loader during the door movie (`Place::prefetch`,
     taken by `Place::load` with no extra SD stats); it was about 200 ms of the card frame.
+    From the first departure frame `Zone::pauseReads` drops queued chunk reads and queues only
+    cover for an in-view chunk with nothing shown, so the card frame's `Zone::unload` does not
+    join the loader mid warm-ring read (about 150 ms of the first interior entry).
 - ✅ **Cog bosses** (`world/boss_*`, `docs/design/bosses.md`): VP, CFO, CJ and CEO.
   - In Azahar the VP and CFO board and reach their first Cog rounds, and the VP reached
     `BattleTwo` once.

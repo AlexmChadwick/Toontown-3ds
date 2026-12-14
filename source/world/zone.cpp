@@ -215,6 +215,7 @@ inline void testFloor(const Floor& f,const Vec3& feet,float reach,float* best,in
 // The open .tz is only read by that thread once load() has returned.
 struct Zone::Impl {
     FILE* file = nullptr;
+    bool paused = false; // pauseReads: queue nothing new
     Header h{};
     Chunk* chunks = nullptr;
     uint16_t* vis = nullptr;
@@ -1566,6 +1567,9 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
 #else
         for (auto& job:z.hostJobs) if (job.used && job.chunk==i && job.lod==lod) return 1;
 #endif
+        // Paused (leaving): only a chunk in view with nothing on screen still reads, so a
+        // departure camera never shows a hole; upgrades and the warm ring wait (as if busy).
+        if (z.paused && !(z.desired[i] && z.inCone[i] && !meshShown(i))) return 0;
         const Chunk d=modelInfo(z.chunks[i],lod);
         if (!d.size) {
             // An empty lod is not a mesh we can swap in. Blanking the chunk
@@ -1769,6 +1773,18 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
 #endif
     return true;
 }
+void Zone::pauseReads(bool on) {
+    if (!impl_ || impl_->paused==on) return;
+    impl_->paused=on;
+#ifdef __3DS__
+    if (!on) return;
+    // Reads not yet started are dropped; update() recounts the in-flight bytes each frame.
+    LightLock_Lock(&impl_->lock);
+    for (auto& j:impl_->jobs) if (j.state==Impl::Queued) j.state=Impl::Free;
+    LightLock_Unlock(&impl_->lock);
+#endif
+}
+
 bool Zone::loading() const {
     if (!impl_ || !impl_->planned) return false;
     for (uint32_t j=0;j<impl_->numOrder;++j) {
