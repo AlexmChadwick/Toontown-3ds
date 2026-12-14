@@ -526,3 +526,11 @@ starts (an uncovered chunk in view still reads), so the card frame's unload
 does not wait on the loader. Old Azahar HQ interior load frame 342 / 225 to
 192 / 192 ms (509 / 425 at the round start). See
 [d14-interior-ahead.txt](d14-interior-ahead.txt).
+
+Door stat trim and battle reserve (round 19 to 20, product `44842f7`, 3DSX
+`b91cddc7`, CIA `d5a4bb12`): the door trigger frame stats one interior file
+(83.6 to 50.1 ms), interior card 191.5 to 158.1 ms, street walk-out 384 to
+334 / 351 ms. In an Old 3DS battle the zone leaves 50 draws / 3000 triangles
+for actors: four-Cog movie rounds draws mean 150.4 to 134.6, peak 197 to 174
+(still over 150), triangles peak 16,264 to 15,141. See
+[d14-door-battle.txt](d14-door-battle.txt).

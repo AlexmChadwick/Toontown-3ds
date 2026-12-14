@@ -1,4 +1,4 @@
-f0dcb75df2244e9d98eb171a7afd72556ac182b3
+44842f76745a3f45480ab8edd743aae7fe1e44d9
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -120,13 +120,19 @@ An interior's model is read on the loader during the door movie instead of on
 the card frame, and the street stops queuing chunk reads once the departure
 movie starts (only an uncovered chunk in view still reads), so the card frame's
 unload does not wait on one: HQ interior 509 / 425 to 192 / 192 ms
-([interior read ahead](d14-interior-ahead.txt)).
+([interior read ahead](d14-interior-ahead.txt)). The door trigger frame stats
+one interior file instead of two (83.6 to 50.1 ms) and the interior card frame
+drops to 158 ms. In an Old 3DS battle the zone leaves 50 draws and 3000
+triangles of its caps for Cogs, Toons, props and shadows: four-Cog movie
+rounds 150.4 to 134.6 draws mean, peak 197 to 174 (still over 150), triangles
+peak 16,264 to 15,141 ([door and battle](d14-door-battle.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3`
-- `toontown3ds.3dsx` SHA-256: `439859df1c68fb4fffde4f3154dbab02e6178915dd8bbbc176d3d5bdc2b4deb2`
-- `toontown3ds.cia` SHA-256: `a95751389ebce205af14ec6f3b09ee0e8b538237a60aeba291ebc4ce7df873a6`
-- Previous product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
+- Product: `44842f76745a3f45480ab8edd743aae7fe1e44d9`
+- Previous product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
+- `toontown3ds.3dsx` SHA-256: `b91cddc7d93e07fda2fe0766767f337ca21bcba7c3c21572b4b9a480cd986a2f`
+- `toontown3ds.cia` SHA-256: `d5a4bb12b84ce2a9e09afb458b648f32d2fd2de4b13018014be8205ee3760dbb`
+- Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
 - Earlier product: `817493a1bf070b89be971281318e4cbadf98693c` (3DSX `750e300c`, CIA `e97be4f9`)
@@ -459,3 +465,8 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    appear complete when its card drops, and its card should be shorter than
    the street's. Time both. Leave by a tunnel and a door while turning the
    camera: no hole may open in the street during the departure movie.
+26. Fight a four-Cog battle on a street and watch the debug overlay: draws
+   should stay near 150 or below during gag and Cog attack movies, no street
+   building may vanish or turn into a coarse far mesh near the battle, and
+   the frame rate should hold. Walk into a Toon building door: the step onto
+   the door should not pause before the door movie starts.

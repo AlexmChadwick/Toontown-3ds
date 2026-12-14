@@ -2868,3 +2868,10 @@ chunk reads paused during the departure movie), 3DSX `439859df`, CIA
 `a9575138`. Travel: HQ interior load frame 342 / 225 to 192 / 192 ms, other
 arrivals unchanged, frames reviewed; skip reaches TTC; CIA boots (cia_profile
 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r19d14-br*`, `r19d14-tr`, `r20d14-cia`, Old 3DS Azahar, 2026-12-14, `44842f7`
+(door trigger stats one interior file; Old 3DS battle frame reserve), 3DSX
+`b91cddc7`, CIA `d5a4bb12`. Travel passes: door trigger 83.6 to 50.1 ms,
+interior card 191.5 to 158.1 ms, frames reviewed. Four-Cog movies: draws mean
+150.4 to 134.6, peak 197 to 174 (over 150), fps 21.4 (host loaded). CIA boots
+(cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
