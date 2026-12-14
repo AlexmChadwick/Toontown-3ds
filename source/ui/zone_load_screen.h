@@ -19,6 +19,12 @@ public:
     void drawUi(render::Renderer& renderer, C3D_RenderTarget* bottom, bool stereo, u32 zoneId, float progress);
     // Frees the baked card after the world is about to show, so it does not sit in linear memory.
     void release();
+    // Reads the card's models ahead on the shared AssetLoader (call each frame of a departure
+    // movie): reading them when the card first draws froze that frame about 127 ms in Old Azahar.
+    void prefetch();
+    // Frees a read-ahead card that was never drawn (the transition was cancelled). Nothing
+    // drew it, so no fence is needed.
+    void dropPrefetch();
 
 private:
     void ensure();

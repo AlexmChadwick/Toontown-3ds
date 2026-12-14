@@ -11,6 +11,7 @@
 #include "render/text_cache.h"
 #include "ui/loading_atlas.h"
 #include "ui/theme.h"
+#include "world/asset_loader.h"
 #include "world/place.h"
 
 namespace tt::ui {
@@ -22,7 +23,9 @@ public:
     render::Model logo;
     C2D_TextBuf text = nullptr;
     render::TextCache cache;
-    bool guiTried = false;
+    world::LoadTicket bgTicket = world::kNoTicket;
+    world::LoadTicket logoTicket = world::kNoTicket;
+    world::LoadTicket guiTicket = world::kNoTicket;
 };
 
 namespace {
@@ -36,23 +39,71 @@ const char* caption(u32 zoneId) {
     }
     return "Loading...";
 }
+
+constexpr const char* kBgPath = "romfs:/baked/loading_bg.ttm";
+constexpr const char* kLogoPath = "romfs:/baked/title_logo.ttm";
+constexpr const char* kGuiPath = "romfs:/baked/loading_gui.ttm";
+
+// Takes a read-ahead model, waiting up to 2 s for one still in flight; otherwise (no read-ahead,
+// failed or too slow) reads the file here as before.
+void finishModel(render::Model& dst, world::LoadTicket& ticket, const char* path, const char* name) {
+    if (ticket != world::kNoTicket) {
+        world::LoadStatus st = world::AssetLoader::poll(ticket);
+        for (u32 waited = 0; st == world::LoadStatus::Pending && waited < 2000; waited += 2) {
+            svcSleepThread(2000000LL);
+            st = world::AssetLoader::poll(ticket);
+        }
+        if (st == world::LoadStatus::Ready && !dst.loaded() && world::AssetLoader::takeModel(ticket, dst)) {
+            ticket = world::kNoTicket;
+            return;
+        }
+        world::AssetLoader::cancel(ticket);
+        ticket = world::kNoTicket;
+    }
+    if (!dst.loaded() && !dst.load(path)) TT_LOG("loadscreen: no %s", name);
+}
 } // namespace
+
+void ZoneLoadScreen::prefetch() {
+    if (tried_) return;
+    if (!models_) {
+        models_ = new (std::nothrow) Models;
+        if (!models_) return;
+    }
+    // A full loader queue: try again next frame.
+    if (!models_->bg.loaded() && models_->bgTicket == world::kNoTicket)
+        models_->bgTicket = world::AssetLoader::requestModel(kBgPath);
+    if (!models_->logo.loaded() && models_->logoTicket == world::kNoTicket)
+        models_->logoTicket = world::AssetLoader::requestModel(kLogoPath);
+    if (!models_->gui.loaded() && models_->guiTicket == world::kNoTicket)
+        models_->guiTicket = world::AssetLoader::requestModel(kGuiPath);
+}
+
+void ZoneLoadScreen::dropPrefetch() {
+    if (models_ && !tried_) release();
+}
 
 void ZoneLoadScreen::ensure() {
     if (tried_) return;
     tried_ = true;
-    models_ = new (std::nothrow) Models;
+    if (!models_) models_ = new (std::nothrow) Models;
     if (!models_) return;
+    const u64 t0 = osGetTime();
+    const bool ahead = models_->bgTicket != world::kNoTicket || models_->logoTicket != world::kNoTicket ||
+                       models_->guiTicket != world::kNoTicket;
     models_->text = C2D_TextBufNew(512);
-    if (!models_->bg.load("romfs:/baked/loading_bg.ttm")) TT_LOG("loadscreen: no loading_bg.ttm");
-    if (!models_->logo.load("romfs:/baked/title_logo.ttm")) TT_LOG("loadscreen: no title_logo.ttm");
-    models_->guiTried = true;
-    if (!models_->gui.load("romfs:/baked/loading_gui.ttm")) TT_LOG("loadscreen: no loading_gui.ttm");
+    finishModel(models_->bg, models_->bgTicket, kBgPath, "loading_bg.ttm");
+    finishModel(models_->logo, models_->logoTicket, kLogoPath, "title_logo.ttm");
+    finishModel(models_->gui, models_->guiTicket, kGuiPath, "loading_gui.ttm");
+    if (ahead) TT_LOG("loadscreen: card read ahead, %u ms", unsigned(osGetTime() - t0));
     tip_ = static_cast<u32>(osGetTime() / 4000u) % static_cast<u32>(tt::game::kLoadingTipCount);
 }
 
 void ZoneLoadScreen::release() {
     if (!models_) return;
+    world::AssetLoader::cancel(models_->bgTicket);
+    world::AssetLoader::cancel(models_->logoTicket);
+    world::AssetLoader::cancel(models_->guiTicket);
     if (models_->text) C2D_TextBufDelete(models_->text);
     delete models_;
     models_ = nullptr;

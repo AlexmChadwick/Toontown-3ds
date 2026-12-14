@@ -769,6 +769,9 @@ server.
   - door, tunnel and teleport movies, plus death
   - tunnels run from the tunnel model's `tunnel_origin`, and doors from `.pts` door anchors
   - `requestEnter` with the real `DistributedDoor`
+  - the loading card's three RomFS models are read on the shared AssetLoader during the
+    departure movie (`ZoneLoadScreen::prefetch`); reading them on the card's first frame froze
+    it about 127 ms in Old Azahar. A transition cancelled before the card frees them.
 - ✅ **Cog bosses** (`world/boss_*`, `docs/design/bosses.md`): VP, CFO, CJ and CEO.
   - In Azahar the VP and CFO board and reach their first Cog rounds, and the VP reached
     `BattleTwo` once.

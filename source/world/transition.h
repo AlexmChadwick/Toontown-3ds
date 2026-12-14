@@ -45,6 +45,7 @@ public:
     bool idle() const { return phase_ == TransitionPhase::Idle; }
     bool active() const { return phase_ != TransitionPhase::Idle; }
     bool readyToLoad() const { return phase_ == TransitionPhase::BlackFrame; }
+    bool departing() const { return phase_ == TransitionPhase::Departing; }
     float fade() const { return fadeAlpha_; }
     // DistributedDoor.rejectEnter: the AI refused our requestEnter, the door movie was cancelled and
     // the toon put back. Returns the FADoorCodes message once (nullptr when there is none to show).

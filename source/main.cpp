@@ -2747,6 +2747,12 @@ int main() {
             toast = doorReject;
             toastAge = 0.0f;
         }
+        // The loading card's models read on the loader while the departure movie plays; a
+        // transition cancelled before the card frees them (nothing drew them).
+        if (zonePhase == ZonePhase::Idle && !releaseZoneCard) {
+            if (transition.departing()) zoneLoad.prefetch();
+            else if (!transition.active()) zoneLoad.dropPrefetch();
+        }
 
         // finishLoading used to upload every chunk before the next frame. Zone::update
         // now uploads about 10 ms per frame. The loading card stays up until the chunks
