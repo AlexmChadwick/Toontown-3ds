@@ -237,7 +237,7 @@ class StageGame(unittest.TestCase):
                   (golf / "hole_5.gph", gph(0)),
                   (golf / "hole_5.gph", b"GPH2" + gph()[4:]),
                   # Physics::load refuses both: over 20,000 triangles, or an unknown surface.
-                  (golf / "hole_5.gph", gph(game.GPH_MAX_TRIANGLES + 1)),
+                  (golf / "hole_5.gph", gph(20001)),
                   (golf / "hole_0.gph", gph(1, 255)),
                   (golf / "hole_0.gph", gph(2)[:48] + b"\x01" + gph(2)[49:]),
                   # The old 18-model bake used terrain names the runtime never asks for.
@@ -249,7 +249,7 @@ class StageGame(unittest.TestCase):
 
     def test_accept_golf_limits(self):
         golf = self.data / "golf"
-        write(golf / "hole_3.gph", gph(game.GPH_MAX_TRIANGLES))
+        write(golf / "hole_3.gph", gph(20000))  # golf_logic.cpp Physics::load's limit
         write(golf / "hole_4.gph", b"".join([gph(4)[:12]] + [gph(1, s)[12:] for s in (0, 2, 3, 4)]))
         self.stage()
 
