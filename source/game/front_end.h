@@ -54,6 +54,12 @@ public:
     Action update(u32 down, u32 held, const touchPosition& touch, float dt);
     // MakeAToon.music (create_a_toon) while making or naming a Toon; otherwise the title's tt_theme.
     bool wantsMakeAToonMusic() const { return screen_ == Screen::Make; }
+    // Online, naming a Toon or about to enter with one: the Toontorial's loading card may be next,
+    // so main reads its models ahead (they froze the card's first frame 160 ms in Old Azahar).
+    bool nearToontorial() const {
+        return net_ && ((screen_ == Screen::Make && step_ == MakeStep::Name) || screen_ == Screen::TutorialChoice ||
+                        screen_ == Screen::Entering);
+    }
     // Top screen: 3D toon preview, then a citro2d overlay. Call between C3D_FrameBegin/End.
     void drawTop(render::Renderer& renderer);
     void drawBottom(C3D_RenderTarget* bottom);

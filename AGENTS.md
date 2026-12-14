@@ -772,6 +772,9 @@ server.
   - the loading card's three RomFS models are read on the shared AssetLoader during the
     departure movie (`ZoneLoadScreen::prefetch`); reading them on the card's first frame froze
     it about 127 ms in Old Azahar. A transition cancelled before the card frees them.
+    The Toontorial entry has no departure movie, so the front end reads the card from the
+    Make-a-Toon name step, TutorialChoice and Entering, and the world keeps it until the
+    Toontorial place loads (its first card frame was 175 ms in Old Azahar).
 - ✅ **Cog bosses** (`world/boss_*`, `docs/design/bosses.md`): VP, CFO, CJ and CEO.
   - In Azahar the VP and CFO board and reach their first Cog rounds, and the VP reached
     `BattleTwo` once.

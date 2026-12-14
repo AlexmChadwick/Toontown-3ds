@@ -790,6 +790,11 @@ int main() {
             if (autotest.pendingShot()) shotName = autotest.pendingShot();
             const tt::game::Action action = frontEnd.update(in.down, in.held, touch, dt);
             playFrontEndMusic(frontEnd.wantsMakeAToonMusic() ? 2 : 1);
+            // The Toontorial's loading card follows Create! straight away (enterTutorial arrives
+            // inside the same front-end frames), so its models are read on the loader while the
+            // name is being chosen.
+            if (frontEnd.nearToontorial()) zoneLoad.prefetch();
+            else zoneLoad.dropPrefetch();
             if (action == tt::game::Action::StartOnline) {
                 if (startNet(true)) {
                     frontEnd.setNet(&net);
@@ -2751,8 +2756,14 @@ int main() {
         // The loading card's models read on the loader while the departure movie plays; a
         // transition cancelled before the card frees them (nothing drew them).
         if (zonePhase == ZonePhase::Idle && !releaseZoneCard) {
+            // Kept while the Toontorial place is still to load: its card was read ahead in the
+            // front end, and enterTutorial is handled further down this frame.
+            const bool tutorialAhead =
+                netStarted && net.tutorialZones().active() &&
+                tt::world::TutorialZones::isTutorialPlace(net.tutorialZones().toCanonical(net.zoneId())) &&
+                place.zoneId() != net.tutorialZones().toCanonical(net.zoneId());
             if (transition.departing()) zoneLoad.prefetch();
-            else if (!transition.active()) zoneLoad.dropPrefetch();
+            else if (!transition.active() && !tutorialAhead) zoneLoad.dropPrefetch();
         }
 
         // finishLoading used to upload every chunk before the next frame. Zone::update
