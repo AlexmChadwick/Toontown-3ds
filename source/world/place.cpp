@@ -9,6 +9,7 @@
 #include <sys/stat.h>
 
 #include "core/log.h"
+#include "world/asset_loader.h"
 // ---- tutorial ----
 #include "world/tutorial_zones.h"
 // ---- end tutorial ----
@@ -214,6 +215,7 @@ void Place::unload() {
 bool Place::load(u32 zoneId) {
     char tz[96];
     if (tzPath(zoneId, tz, sizeof(tz))) {
+        dropPrefetch();
         unload();
         const u64 t0 = svcGetSystemTick();
         if (!zone_.load(tz)) {
@@ -228,13 +230,33 @@ bool Place::load(u32 zoneId) {
         return true;
     }
     char ttm[96], ttc[96];
-    if (!resolve(zoneId, "ttm", ttm, sizeof(ttm)) || !resolve(zoneId, "ttc", ttc, sizeof(ttc))) {
+    // A model read ahead on the loader already names its file (and fails there if absent).
+    const bool ahead = prefetchTicket_ != kNoTicket && prefetchZone_ == zoneId;
+    // The trigger's available() already stat'ed both files; a missing one still fails below.
+    if (ahead) {
+        snprintf(ttm, sizeof(ttm), "%s", prefetchPath_);
+        snprintf(ttc, sizeof(ttc), "%.*sttc", static_cast<int>(strlen(ttm) - 3), ttm);
+    } else if (!resolve(zoneId, "ttm", ttm, sizeof(ttm)) || !resolve(zoneId, "ttc", ttc, sizeof(ttc))) {
         TT_LOG("place: zone %lu is not installed", static_cast<unsigned long>(zoneId));
         return false;
     }
     unload();
     const u64 t0 = svcGetSystemTick();
-    if (!model_.load(ttm) || !collision_.load(ttc)) {
+    bool modelOk;
+    if (ahead) {
+        // Read ahead during the departure movie; finishModel falls back to reading here.
+        LoadTicket t = prefetchTicket_;
+        const bool ready = AssetLoader::poll(t) == LoadStatus::Ready;
+        modelOk = AssetLoader::finishModel(t, model_, ttm);
+        TT_LOG("place: zone %lu model %s", static_cast<unsigned long>(zoneId), ready ? "read ahead" : "read ahead late");
+        prefetchTicket_ = kNoTicket;
+        prefetchZone_ = 0;
+        prefetchPath_[0] = '\0';
+    } else {
+        dropPrefetch();
+        modelOk = model_.load(ttm);
+    }
+    if (!modelOk || !collision_.load(ttc)) {
         unload();
         return false;
     }
@@ -243,6 +265,28 @@ bool Place::load(u32 zoneId) {
     TT_LOG("place: zone %lu loaded in %lu ms (%d points)", static_cast<unsigned long>(zoneId),
            static_cast<unsigned long>((svcGetSystemTick() - t0) / (SYSCLOCK_ARM11 / 1000)), numPoints_);
     return true;
+}
+
+void Place::prefetch(u32 zoneId) {
+    if (zoneId == prefetchZone_ && (prefetchTicket_ != kNoTicket || !prefetchPath_[0])) return;
+    if (zoneId != prefetchZone_) {
+        dropPrefetch();
+        prefetchZone_ = zoneId; // resolved once per target (each resolve stats the SD card)
+        if (zoneId == zoneId_ || placeKind(zoneId) != PlaceKind::Interior) return;
+        // No exists() stat: the door trigger that started this already asked available(),
+        // and a missing file just fails on the loader (load() then reports it as before).
+        snprintf(prefetchPath_, sizeof(prefetchPath_), "sdmc:/3ds/toontown3ds/data/interiors/%lu.ttm",
+                 static_cast<unsigned long>(zoneId));
+    }
+    // Every loader slot busy: try again next frame.
+    prefetchTicket_ = AssetLoader::requestModel(prefetchPath_);
+}
+
+void Place::dropPrefetch() {
+    if (prefetchTicket_ != kNoTicket) AssetLoader::cancel(prefetchTicket_);
+    prefetchTicket_ = kNoTicket;
+    prefetchZone_ = 0;
+    prefetchPath_[0] = '\0';
 }
 
 void Place::loadPoints() {

@@ -39,6 +39,11 @@ public:
     // True if this zone's files are present (so a tunnel/door can lead there).
     static bool available(u32 zoneId);
     bool load(u32 zoneId);
+    // Interiors (one .ttm, not streamed): queue the model on the shared AssetLoader while the
+    // departure movie plays, so load() takes it instead of reading it on the card frame.
+    // Repeated calls for the same zone are free; another zone cancels the old read.
+    void prefetch(u32 zoneId);
+    void dropPrefetch();
     void unload();
     u32 zoneId() const { return zoneId_; }
     PlaceKind kind() const { return placeKind(zoneId_); }
@@ -86,6 +91,9 @@ private:
     void loadPoints();
 
     u32 zoneId_ = 0;
+    u32 prefetchZone_ = 0;
+    u32 prefetchTicket_ = 0; // LoadTicket
+    char prefetchPath_[96] = {};
     render::Model model_;
     CollisionWorld collision_;
     Zone zone_;

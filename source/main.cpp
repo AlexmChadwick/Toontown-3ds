@@ -2789,8 +2789,13 @@ int main() {
                 netStarted && net.tutorialZones().active() &&
                 tt::world::TutorialZones::isTutorialPlace(net.tutorialZones().toCanonical(net.zoneId())) &&
                 place.zoneId() != net.tutorialZones().toCanonical(net.zoneId());
-            if (transition.departing()) zoneLoad.prefetch();
-            else if (!transition.active() && !tutorialAhead) zoneLoad.dropPrefetch();
+            if (transition.departing()) {
+                zoneLoad.prefetch();
+                place.prefetch(transition.targetZone());
+            } else if (!transition.active() && !tutorialAhead) {
+                zoneLoad.dropPrefetch();
+                place.dropPrefetch();
+            }
         }
 
         // finishLoading used to upload every chunk before the next frame. Zone::update
