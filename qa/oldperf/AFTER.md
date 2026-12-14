@@ -512,3 +512,10 @@ resident through its hood. Old Azahar TTC load frame 366 to 269 ms (playable
 1360 to 1260 ms); over this lane the TTC load frame went 1428 to 269 ms. Travel
 and front-end skip pass, CIA boots, 0 panics. See
 [d14-zone-sync.txt](d14-zone-sync.txt).
+
+Interior read ahead (round 18, product `d297e29`, 3DSX `ef98a853`, CIA
+`a2bbfc09`): the interior model was read on the loading card frame; it is now
+read on the shared loader during the door movie. Old Azahar HQ interior load
+frame 509 / 425 to 342 / 225 ms (playable 541 / 458 to 375 / 257 ms). Travel
+and front-end skip pass, CIA boots, 0 panics. See
+[d14-interior-ahead.txt](d14-interior-ahead.txt).

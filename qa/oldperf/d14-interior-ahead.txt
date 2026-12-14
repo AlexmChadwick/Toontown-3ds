@@ -1,0 +1,30 @@
+d297e2999364c58f383ec9dba519c1bcc262073a
+
+Interior model read ahead, Old 3DS Azahar, 2026-12-14 (Dec 14 loop round 18)
+Products c906ed0 (code) and d297e2999364c58f383ec9dba519c1bcc262073a (AGENTS.md note), 3DSX ef98a853, CIA a2bbfc09.
+Emulator timing is not cycle accurate; Azahar finishes SD opens on vblank boundaries, so file
+times here overstate a console.
+
+Cause: entering a building read the interior's .ttm (2742: 2502 tris, 19 textures, 308 KB linear,
+textures from the shared interiors/textures.ttp) on the loading card frame, after a stat of the
+.ttm and .ttc that the door trigger's Place::available() had already made.
+Change: Place::prefetch queues the interior's .ttm on the shared AssetLoader from the first
+departure movie frame (beside the loading card read ahead); Place::load takes it with
+AssetLoader::finishModel (waits for a read in flight, falls back to a direct read) and builds the
+.ttm / .ttc paths without stats. A cancelled transition or a load of another zone cancels it.
+
+Offline travel route, HQ interior 2742 from Loopy Lane (r17d14-tr -> r18d14-ip, 3DSX 988a672f -> ef98a853):
+  first entry:  card frame 509 ms -> 342 ms, playable 541 ms -> 375 ms ("model read ahead")
+  second entry: card frame 425 ms -> 225 ms, playable 458 ms -> 257 ms ("model read ahead")
+  door trigger frame 83.55 ms both (an earlier try that stat'ed the .ttm again made it 100 ms)
+  streets and TTC: unchanged.
+Left on the first entry's card frame: about 190 ms in the street zone's unload, which joins the
+chunk loader thread while it is still reading the street's warm ring; then .ttc and .pts 100 ms.
+Frames: interior shots byte-identical to r17 (inside0, inside1); TTC differs only at the animated
+fire station siren and clouds (/workspace/shots/codex-3ds-oldperf/r18d14-ip-sheet.png, reviewed).
+Travel check passes (8 arrivals, four door endpoints, both Playground actions, interior titles).
+Front end skip (r18d14-ipskip) reaches TTC (skipTutorialResponse 1, frame reviewed). 0 panics.
+Pack build (cia-r18): full rebuild of d297e2999364c58f383ec9dba519c1bcc262073a, 3DSX ef98a853 (byte-identical to the travel build),
+no C++ warnings, static 3.99 MB; CIA a2bbfc09, cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP,
+RW 1ff00000..1ff7ffff, RO 1f000000..1f5fffff; boots Old 3DS and finishes its autotest with a 180 s
+window (r18d14-cia, run frame reviewed), 0 panics. Console timing owed.

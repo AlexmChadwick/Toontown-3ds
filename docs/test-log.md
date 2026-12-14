@@ -2856,3 +2856,9 @@ kept resident through its hood), 3DSX `988a672f`, CIA `cede453d`. Travel: TTC
 load frame 366 to 269 ms, other arrivals unchanged; skip reaches TTC (host
 loaded, ejected after the skip); CIA boots with a 180 s window (cia_profile
 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r18d14-ip*`, `r18d14-cia`, Old 3DS Azahar, 2026-12-14, `d297e29` (interior
+model read ahead during the door movie), 3DSX `ef98a853`, CIA `a2bbfc09`.
+Travel: HQ interior load frame 509 / 425 to 342 / 225 ms, other arrivals
+unchanged, frames reviewed; skip reaches TTC; CIA boots with a 180 s window
+(cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
