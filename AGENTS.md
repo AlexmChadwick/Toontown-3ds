@@ -368,7 +368,9 @@ Key decisions:
    without every record loadMaze reads or with other hedge names, and floor
    collision failing CollisionWorld::adopt's header and index checks. A
    floor's rooms, and so its maze, come from the pinned CountryClubLayout
-   table in stage_game.py, never from the floor file.
+   table in stage_game.py, never from the floor file. A floor's pieces, door
+   frames, floor triangles and collision must lie in that order inside the
+   file, and each room id must equal the table's (QA-20261119-622).
    `VERSION` is the client release version. The executable carries
    `TT3DS-BUILD <version> <commit>` (`core/build_info.*`), and the single
    installer script refuses a dirty tree or an ELF from another commit.
