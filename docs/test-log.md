@@ -2843,3 +2843,10 @@ props read on the shared loader, sky kept resident indoors), 3DSX `750e300c`,
 CIA `e97be4f9`. Travel: TTC load frame 1428 to 438 ms, Loopy Lane after the HQ
 1212 to 635 ms; frames reviewed; skip reaches TTC; CIA boots (cia_profile
 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r17d14-*`, Old 3DS Azahar, 2026-12-14, `3c877bc` (zone sync rereads cut:
+points, Cog building data, field office shell and anchor, HQ elevator probe,
+knock-knock doors), 3DSX `bb3b7741`, CIA `84e1b661`. Travel: Loopy Lane after
+the HQ 635 to 384 ms, TTC 438 to 366 ms, Punchline Place 626 to 459 ms; frames
+reviewed; skip reaches TTC; CIA boots (cia_profile 268 MHz / no L2 / Legacy
+64 MB). 0 panics. Console timing owed.

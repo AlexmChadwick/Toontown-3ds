@@ -1,0 +1,39 @@
+3c877bc751fd289f66660bb1d7f2e7ee354c9567
+
+Zone sync reads, Old 3DS Azahar, 2026-12-14 (Dec 14 loop round 17)
+Product 3c877bc751fd289f66660bb1d7f2e7ee354c9567, 3DSX bb3b7741, CIA 84e1b661. Emulator timing is not cycle accurate; Azahar finishes SD
+opens on vblank boundaries (16 to 50 ms each here), so these times overstate a console.
+
+Cause: after a place streams in, the per-zone systems ran on the load frame (loading card frozen)
+and reread files the client already had. Timing build zs-r17 ("zone sync" log line per arrival):
+  zone actors   reread the zone's .pts that Place had just parsed              33 to 50 ms
+  fishing       reread the same .pts for fishing_spot anchors                  33 ms, every zone
+  cog buildings .tsb parsed with about 5,000 small reads and a rewind           116 ms (Loopy Lane)
+                cogdo shell.ttm unloaded and read again on every street        33 to 50 ms
+                cogdo points.bin (one constant anchor) read in every zone      33 ms
+                a missing .thq probed in every Toon hood (only Cog HQs have one) 16 ms
+  interior life the street's .kkd knock-knock spheres reread after any interior 20 to 32 ms
+Change 3c877bc: zone actors and fishing copy Place's points; the .tsb is read once into memory and
+parsed there; the shell (51 KB linear) stays resident below the Cog HQs (it draws only on a street's
+Cog blocks); points.bin is read once; .thq is opened only for zones 10000 and up; knock-knock
+spheres are kept per street branch. The "zone sync" line stays as load instrumentation.
+
+Offline travel route (8 arrivals), load frame and playable time, r16d14-ap (817493a) to r17d14-rd:
+  Loopy Lane (2200) walk-out from the HQ   635 to 384 ms   playable 1946 to 1713 / 1729 ms
+  HQ interior (2742) entry           626 / 542 to 509 / 425 ms   playable 575 / 658 to 457 / 542 ms
+  TTC (2000)                          438 to 366 / 376 ms   playable 1427 to 1360 ms
+  first Loopy Lane (2226)                   794 to 660 ms   playable 1344 to 1210 ms
+  Punchline Place (2301)                    626 to 459 ms   playable 942 to 775 ms
+Parsed data unchanged: 2200.tsb 28 blocks, 218 flats, 993 boxes; the same anchor point, fishing
+spot and knock-knock door counts in every zone. Frames match r16 apart from cloud, periscope and
+Toon pose phase (/workspace/shots/codex-3ds-oldperf/r17d14-rd-sheet.png, reviewed).
+The travel run used 3DSX 511a1844, which differs from the product only by initialising a 4-byte
+local in the .tsb parse (a new maybe-uninitialized warning, fixed before the commit).
+Front end skip (product source, r17d14-rdskip2) reaches TTC (skipTutorialResponse 1), Toon running
+in TTC reviewed. Both skip runs saw emulated time stall about 2 min against real time while other
+lanes loaded the shared host (the first was ejected with 345 at the name step, before any changed
+code ran); the r16 run had a 50 s gap. 0 emulator panics.
+Pack build (cia-r17): full rebuild of 3c877bc751fd289f66660bb1d7f2e7ee354c9567, 3DSX bb3b7741, no C++ warnings, static 3.99 MB;
+CIA 84e1b661, cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff,
+RO 1f000000..1f5fffff; boots Old 3DS and finishes its autotest (r17d14-cia, run frame reviewed),
+0 panics. Console timing owed.

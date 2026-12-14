@@ -494,3 +494,14 @@ before the zone is playable; the sky stays resident indoors. Old Azahar TTC
 load frame 1428 to 438 ms (playable 2413 to 1427 ms), Loopy Lane after the HQ
 1212 to 635 ms (playable 2398 to 1946 ms). Travel and front-end skip pass, CIA
 boots, 0 panics. See [d14-load-frame.txt](d14-load-frame.txt).
+
+Zone sync reads (Dec 14 round 17, product `3c877bc`, 3DSX `bb3b7741`, CIA
+`84e1b661`): after a place streamed in, zone actors and fishing reread the
+zone's points, the Cog building data took about 5,000 small reads, the field
+office shell and anchor were read again on every street, a missing HQ elevator
+file was probed in every Toon hood and the knock-knock doors were reread after
+any interior (16 to 116 ms each in Old Azahar). Each is now read once or kept.
+Old Azahar load frames: Loopy Lane after the HQ 635 to 384 ms (playable 1946 to
+1713 ms), TTC 438 to 366 ms, Punchline Place 626 to 459 ms, HQ interior 626 /
+542 to 509 / 425 ms. Travel and front-end skip pass, CIA boots, 0 panics. See
+[d14-zone-sync.txt](d14-zone-sync.txt).

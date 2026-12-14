@@ -1,4 +1,4 @@
-817493a1bf070b89be971281318e4cbadf98693c
+3c877bc751fd289f66660bb1d7f2e7ee354c9567
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -109,12 +109,19 @@ playground animated props (290 to 420 ms) and, after any interior, the sky
 (134 ms) on the main thread while the card was frozen; they are now read on the
 loader or kept resident. Old Azahar TTC load frame 1428 to 438 ms, Loopy Lane
 after the HQ 1212 to 635 ms ([load frames](d14-load-frame.txt)).
+After the place streamed in, the per-zone systems reread files the client
+already had (the zone's points twice, the Cog building data in about 5,000
+small reads, the field office shell and anchor, a missing HQ elevator file,
+the knock-knock doors); each is now read once or kept. Old Azahar Loopy Lane
+after the HQ 635 to 384 ms, TTC 438 to 366 ms, Punchline Place 626 to 459 ms
+([zone sync](d14-zone-sync.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `817493a1bf070b89be971281318e4cbadf98693c`
-- `toontown3ds.3dsx` SHA-256: `750e300c292051bf32baad7f1f2e56326b3286ec820ad11f5cd87acbc68b55c3`
-- `toontown3ds.cia` SHA-256: `e97be4f9d3d059331a18de031aa0f1096c9d6f02955cc75d744de9a2cbce02a4`
-- Previous product: `a9beab3a23e6a1b237ce9b4d486afa5b017dd544` (3DSX `1a3f72ad`, CIA `d6de28b9`)
+- Product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567`
+- `toontown3ds.3dsx` SHA-256: `bb3b7741395567eb969d7233d5b9b9a37987f03faf7bc3fbce0ee23f2e1f8ca3`
+- `toontown3ds.cia` SHA-256: `84e1b661bc236bd07488bb7d9537d12a0a55386bd728da7ef95e8963ccf3566a`
+- Previous product: `817493a1bf070b89be971281318e4cbadf98693c` (3DSX `750e300c`, CIA `e97be4f9`)
+- Earlier product: `a9beab3a23e6a1b237ce9b4d486afa5b017dd544` (3DSX `1a3f72ad`, CIA `d6de28b9`)
 - Earlier product: `62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af` (3DSX `b7426353`, CIA `237132f4`)
 - Earlier product: `e3ee1932fe5d9c612518c17a6f9905a691d9cd3f` (3DSX `7e0dfc23`, CIA `e935ff1c`)
 - Earlier product: `085ed01c39dd105ed58783bc60a3003ea83f3997` (3DSX `c4c39c8b`, CIA `78238b12`)
@@ -433,3 +440,8 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    that the sky and clouds are back outside, the hydrants, mailboxes and trash
    cans wiggle, and the HQ periscope and butterflies appear within about a
    second of arrival with no pop of missing geometry after that.
+24. On a street with a Cog building or field office, walk into a Toon
+   building and back out, then out to the playground and back: the Cog
+   building and field office must look the same each time, knock-knock doors
+   must still answer, and fishing spots must still work in the playground.
+   Time each loading card.
