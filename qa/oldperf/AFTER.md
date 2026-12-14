@@ -466,3 +466,11 @@ in the playground, Old Azahar). The report stays in the log only: no arrival
 on the travel route logs a 50 ms frame now, interior load frames 676 to 626
 and 592 to 543 ms. Travel, four-Cog movies, front end with Toontorial and
 skip pass, CIA boots, 0 panics. See [d14-fade-file.txt](d14-fade-file.txt).
+
+Toontorial loading card (Dec 14 rounds 11 and 12, product `62edaa4`, 3DSX
+`b7426353`, CIA `237132f4`): the Toontorial entry has no departure movie, so
+its card read its three RomFS models on its first frame (174.6 ms, Old
+Azahar). The front end now reads them on the loader from the Make-a-Toon name
+step; that frame logs no hitch and the card reports `read ahead, 0 ms`.
+Front end with Toontorial and skip pass, CIA boots, 0 panics. See
+[d14-tutorial-card.txt](d14-tutorial-card.txt).

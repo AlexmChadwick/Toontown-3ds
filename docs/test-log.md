@@ -2823,3 +2823,10 @@ interior load frames 676 to 626 and 592 to 543 ms. Four-Cog movies
 rewardDone (one 51.6 ms fixture-startup line, suit graph read); front end
 with Toontorial and skip pass; CIA boots (cia_profile 268 MHz / no L2 /
 Legacy 64 MB). 0 panics. Box load average about 20. Console timing owed.
+
+`r12d14-*`, Old 3DS Azahar, 2026-12-14, `62edaa4` (Toontorial loading card
+read ahead from the Make-a-Toon name step), 3DSX `b7426353`, CIA `237132f4`.
+Front end with Toontorial: card first frame 174.6 ms to no hitch line
+("card read ahead, 0 ms"), Toontorial place load frame 829 to 827 ms; card
+and Tom's shop reviewed; skip reaches TTC; CIA boots (cia_profile 268 MHz /
+no L2 / Legacy 64 MB). 0 panics. Console timing owed.

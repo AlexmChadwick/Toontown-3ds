@@ -1,4 +1,4 @@
-e3ee1932fe5d9c612518c17a6f9905a691d9cd3f
+62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -97,12 +97,16 @@ Hitch lines now name the main-thread file opens of the frame. They showed the
 first fade-in frame after every load writing `load_profile.txt` (51 ms of a
 91 ms street frame in Old Azahar); that report stays in the log only, and no
 arrival on the travel route now logs a 50 ms frame ([fade-in file](d14-fade-file.txt)).
+The Toontorial entry's loading card read its three models on its first frame
+(174.6 ms in Old Azahar); they are now read on the loader from the Make-a-Toon
+name step, and that frame no longer logs a hitch ([Toontorial card](d14-tutorial-card.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `e3ee1932fe5d9c612518c17a6f9905a691d9cd3f`
-- `toontown3ds.3dsx` SHA-256: `7e0dfc236226b94af76f16027996f1200c62b320a5388e377484cf3f4233fd84`
-- `toontown3ds.cia` SHA-256: `e935ff1ca4ab2451c36157b893ae8bb94e74484f6f73240606f2f5d755aecf12`
-- Previous product: `085ed01c39dd105ed58783bc60a3003ea83f3997` (3DSX `c4c39c8b`, CIA `78238b12`)
+- Product: `62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af`
+- `toontown3ds.3dsx` SHA-256: `b74263538711d97041af42f6a7c7a78d192843195946d6a52627b2d063906f06`
+- `toontown3ds.cia` SHA-256: `237132f44eaf6172078980c1d4eb7bf1b635459cef2174a5d2a8cefe59ba45b3`
+- Previous product: `e3ee1932fe5d9c612518c17a6f9905a691d9cd3f` (3DSX `7e0dfc23`, CIA `e935ff1c`)
+- Earlier product: `085ed01c39dd105ed58783bc60a3003ea83f3997` (3DSX `c4c39c8b`, CIA `78238b12`)
 - Earlier product: `17a14ff8ab1e687f0735809c3b8e79f3d925256b` (3DSX `602c5364`, CIA `33b58c2c`)
 - Earlier product: `a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7` (3DSX `80b39e48`, CIA `c900ab9b`)
 - Earlier product: `2eceee5be0287e8be279f5e5a44b0321003c9d86` (3DSX `d0df7744`, CIA `69bb0822`)
@@ -405,3 +409,6 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    of the fade-in must not stutter. Record any `hitch total` line from
    the play and its `file` field: it names the file the main thread was
    opening in that frame.
+21. Create a new Toon online and choose the Toontorial: after Create! the
+   loading card must appear complete (logo, scroll, tip, bar) without a
+   pause before it. Record any `hitch total` line around `[fe: create]`.

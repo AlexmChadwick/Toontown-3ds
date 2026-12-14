@@ -1,0 +1,34 @@
+62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af
+
+Toontorial entry loading card, Old 3DS Azahar, 2026-12-14 (Dec 14 loop rounds 11 and 12)
+Product 62edaa4, 3DSX b7426353, CIA 237132f4. Emulator timing is not cycle accurate;
+Azahar finishes RomFS opens on vblank boundaries, so file times here overstate a console.
+
+Cause: the Toontorial entry has no departure movie, so ZoneLoadScreen::prefetch (a7840ec)
+never ran for it. The card's first frame read loading_bg, title_logo and loading_gui from
+RomFS on the main thread: r10d14-lpfe (e3ee193) "[fe: create] hitch total 174.55 busy 163.21 ms
+largest fend 160.67". Round 8 tried a read-ahead from Entering only; against fake_server,
+create, play avatar and enterTutorial land within one or two frames, so it never ran.
+Change (62edaa4): FrontEnd::nearToontorial() is true online on the Make-a-Toon name step,
+TutorialChoice and Entering; main reads the card ahead on the loader there and drops it
+elsewhere in the front end. The world loop keeps it while the Toontorial place is still to
+load (tutorial zones active, place not yet the canonical tutorial zone).
+
+Front end with Toontorial against tools/nettest/fake_server.py, before r10d14-lpfe (e3ee193),
+after r12d14-tcfe (3DSX b7426353, same code as 62edaa4):
+  card models read                  on the card frame          ->  on the loader at the name step
+  card first frame                  174.55 ms (fend 160.67)    ->  no hitch line, "card read ahead, 0 ms"
+  create frame before the card      69.13 (fedraw 35.84)       ->  92.74 (fedraw 59.49), front end's own
+                                                                    loading_gui read; Make-a-Toon entry
+                                                                    frame also rose 80 to 95 ms with no
+                                                                    code change there (box load)
+  Toontorial place load frame       829.05                     ->  826.92 (interior read 413 vs 414 ms)
+  linear held at the name step      -                          ->  about 264 KB (linfree 11.5 MiB)
+Card and Tom's shop reviewed: /workspace/shots/codex-3ds-oldperf/r12d14-tutorial-card.png
+(logo, scroll, tip, progress bar on top; scroll and bar on the bottom; shop renders after).
+Skip path r12d14-tcskip: requestSkipTutorial, skipTutorialResponse 1, TTC reached.
+0 emulator panics in both runs.
+Pack build (cia-r12): full rebuild of 62edaa4 reproduced 3DSX b7426353, no C++ warnings,
+static 3.99 MB; CIA 237132f4, cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP,
+RW 1ff00000..1ff7ffff, RO 1f000000..1f5fffff; boots Old 3DS and finishes its autotest
+(r12d14-cia, run frame reviewed), 0 panics. Console timing owed.
