@@ -206,12 +206,10 @@ make assets                 # bake_phase1.sh: TTC boot set into romfs/baked/,
 .venv/bin/python -I tools/pipeline/char_paths_bin.py sdmc-out/3ds/toontown3ds/data/chars  # chars/*.tcp walk graphs
 ```
 
-Facility rooms come before their floors, and the floors carry the Country Club maze collision:
-
 ```bash
 .venv/bin/python -I tools/pipeline/bake_level.py                # level/: factory and every mint, DA office and club room (.tz .tlv, maze .tmz)
 .venv/bin/python -I tools/pipeline/bake_level_props.py          # level/ props and their sounds
-.venv/bin/python -I tools/pipeline/bake_facility_floors.py      # level/floors/*.tlf (run after bake_level.py)
+.venv/bin/python -I tools/pipeline/bake_facility_floors.py      # level/floors/*.tlf
 .venv/bin/python -I tools/pipeline/bake_golf.py                 # golf/hole_<id>.ttm for all 36 HoleInfo ids, kart, putter
 .venv/bin/python -I tools/pipeline/bake_golf_physics.py         # golf/hole_<id>.gph for all 36 ids
 ```

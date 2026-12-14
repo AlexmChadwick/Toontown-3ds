@@ -41,12 +41,6 @@ the end). test_tables_match_upstream checks the layout and room name tables
 against ref/open-toontown. Seventeen mutations, one per new check, each made
 the suite fail. test_verify_content.py 3/3.
 
-**Docs.** The QR install no longer implies HTTPS makes it safe (FBI checks
-neither certificates nor the SHA-256). The data recipe lost its repeats,
-runs the minimap after the last zone 1000 bake, installs NumPy and Pillow,
-lists ffmpeg and passes --audio to the HQ bake. Title description claims
-were removed where packaging does not check them.
-
 Still owed: an Azahar or hardware run of a MiniGolf hole and a Country Club
 maze from a newly packaged installer.
 
