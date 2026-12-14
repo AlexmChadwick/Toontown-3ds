@@ -197,6 +197,7 @@ private:
     int tip_ = 0; // kLoadingTips index, picked each time a loading screen opens
     render::Model pickArt_; // AvatarChooser's background + squares and the trashcan (pick_a_toon.ttm)
     bool pickArtTried_ = false;
+    world::LoadTicket pickArtTicket_ = world::kNoTicket; // read ahead on the title / connecting screens
     char serverLine_[96] = "";
 };
 

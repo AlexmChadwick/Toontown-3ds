@@ -25,6 +25,7 @@ static char sTestTypedName[64] = {};
 static bool sHasTestTypedName = false;
 
 constexpr const char* kLoadingGuiPath = "romfs:/baked/loading_gui.ttm";
+constexpr const char* kPickArtPath = "romfs:/baked/pick_a_toon.ttm";
 constexpr float kW = 320.0f;
 const u32 kBg = C2D_Color32(0x1E, 0x2A, 0x44, 0xFF);
 const u32 kAccent = C2D_Color32(0xF5, 0xB8, 0x1A, 0xFF);
@@ -163,6 +164,8 @@ void FrontEnd::shutdown() {
     loadingGuiTicket_ = world::kNoTicket;
     loadingGui_.unload();
     releaseRoom();
+    world::AssetLoader::cancel(pickArtTicket_);
+    pickArtTicket_ = world::kNoTicket;
     pickArt_.unload();
     ui::releaseMatArt();
 }
@@ -178,6 +181,8 @@ void FrontEnd::releaseArt() {
     loadingGuiTicket_ = world::kNoTicket;
     loadingGui_.unload();
     loadingGuiTried_ = false;
+    world::AssetLoader::cancel(pickArtTicket_);
+    pickArtTicket_ = world::kNoTicket;
     pickArt_.unload();
     pickArtTried_ = false;
     ui::releaseMatArt();
@@ -1228,6 +1233,11 @@ void FrontEnd::drawTop(render::Renderer& renderer) {
     if (screen_ == Screen::Title && !loadingGui_.loaded() && !loadingGuiTried_ &&
         loadingGuiTicket_ == world::kNoTicket)
         loadingGuiTicket_ = world::AssetLoader::requestModel(kLoadingGuiPath);
+    // Pick-A-Toon's background and trashcan likewise, while the title and connecting screens are
+    // up (its first frame read them on the main thread, 57 ms in Old Azahar).
+    if ((screen_ == Screen::Title || screen_ == Screen::Connecting) && !pickArt_.loaded() && !pickArtTried_ &&
+        pickArtTicket_ == world::kNoTicket)
+        pickArtTicket_ = world::AssetLoader::requestModel(kPickArtPath);
     if (screen_ == Screen::Pick) readAheadFirstShop();
     else if (!room && (roomCommon_.loaded() || commonTicket_ != world::kNoTicket || roomNext_.shop >= 0))
         releaseRoom(); // left Make-A-Toon: the previous frame is complete
@@ -1480,7 +1490,11 @@ void FrontEnd::drawPickBottom() {
     namespace th = ui::theme;
     if (!pickArt_.loaded() && !pickArtTried_) {
         pickArtTried_ = true; // one attempt per visit; a missing file logs once
-        if (!pickArt_.load("romfs:/baked/pick_a_toon.ttm")) TT_LOG("frontend: no pick_a_toon.ttm");
+        const bool ahead = pickArtTicket_ != world::kNoTicket;
+        const u64 t0 = osGetTime();
+        if (!world::AssetLoader::finishModel(pickArtTicket_, pickArt_, kPickArtPath))
+            TT_LOG("frontend: no pick_a_toon.ttm");
+        else if (ahead) TT_LOG("frontend: pick_a_toon read ahead, %u ms", unsigned(osGetTime() - t0));
     }
     C3D_Tex* bg = pickArt_.loaded() ? pickArt_.texture(0) : nullptr;
     C3D_Tex* trash = pickArt_.loaded() ? pickArt_.texture(1) : nullptr;
