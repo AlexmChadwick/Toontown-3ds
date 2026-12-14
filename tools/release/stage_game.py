@@ -186,7 +186,7 @@ def ttc_variants(coll, name):
 
 
 def tlf_rooms(name, data, key):
-    """The room names of one TLF1 floor and the maze variants in its collision."""
+    """The room names and ids of one TLF1 floor and the maze variants in its collision."""
     if len(data) < TLF.size:
         raise ValueError(f"short floor {name}")
     (magic, version, kind, facility, layout, floor, pieces, doors, tris, pieces_off, doors_off, tris_off,
@@ -199,16 +199,17 @@ def tlf_rooms(name, data, key):
             and doors_off + doors * TLF_DOOR.size <= tris_off
             and tris_off + tris * TLF_TRI.size <= coll_off and coll_off + coll_size <= size):
         raise ValueError(f"invalid floor {name}")
-    rooms = []
+    rooms, ids = [], []
     for i in range(pieces):
         piece = TLF_PIECE.unpack_from(data, pieces_off + i * TLF_PIECE.size)
         if piece[2] != i % 2:  # Level::loadFloor: rooms and hallways alternate
             raise ValueError(f"invalid floor {name}")
         if not piece[2]:
             rooms.append(piece[0].split(b"\0")[0].decode("ascii", "replace"))
+            ids.append(piece[4])
     if pieces != 2 * len(rooms) - 1:
         raise ValueError(f"invalid floor {name}")
-    return rooms, ttc_variants(data[coll_off:coll_off + coll_size], name)
+    return rooms, ids, ttc_variants(data[coll_off:coll_off + coll_size], name)
 
 
 def validate_club(files):
@@ -223,10 +224,14 @@ def validate_club(files):
                 name = f"level/floors/club_{facility}_{layout}_{floor}.tlf"
                 if name not in files:
                     raise ValueError(f"missing country club floor {name}")
-                rooms, variants = tlf_rooms(name, files[name].read_bytes(), (facility, layout, floor))
+                rooms, ids, variants = tlf_rooms(name, files[name].read_bytes(), (facility, layout, floor))
                 expected = club_rooms(layout, floor)
                 if rooms != expected:
                     raise ValueError(f"floor {name} has rooms {rooms}, the layout has {expected}")
+                # Level::tryBeginFloor compares each piece's room id with the AI's level id.
+                if tuple(ids) != CLUB_FLOOR_ROOMS[layout][floor]:
+                    raise ValueError(f"floor {name} has room ids {ids}, the layout has "
+                                     f"{list(CLUB_FLOOR_ROOMS[layout][floor])}")
                 for room in rooms:
                     for ext in ("tz", "tlv"):
                         if f"level/{room}.{ext}" not in files:

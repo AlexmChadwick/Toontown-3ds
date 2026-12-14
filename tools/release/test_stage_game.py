@@ -56,14 +56,19 @@ def floor_variants(rooms):
     return variants
 
 
-def tlf(key, rooms, variants=None, coll=None, trailing_hallway=False, doors=1, tris=2):
+ROOM_IDS = {name: room for room, name in game.CLUB_ROOM_NAMES.items()}
+
+
+def tlf(key, rooms, variants=None, coll=None, trailing_hallway=False, doors=1, tris=2, ids=None):
     """A TLF1 club floor as bake_facility_floors.py lays it out: rooms joined by hallways,
-    door frames, floor triangles, then its collision on a 16-byte boundary."""
+    door frames, floor triangles, then its collision on a 16-byte boundary. Each room piece
+    carries its CountryClubRoomSpecs id unless ids says otherwise."""
+    ids = [ROOM_IDS[room] for room in rooms] if ids is None else ids
     pieces = []
     for i, room in enumerate(rooms):
         if i:
             pieces.append(game.TLF_PIECE.pack(b"connector_tunnel_a", 2 * i - 1, 1, 0, -1, 0, *[0.0] * 18))
-        pieces.append(game.TLF_PIECE.pack(room.encode(), 2 * i, 0, 0, i, 0, *[0.0] * 18))
+        pieces.append(game.TLF_PIECE.pack(room.encode(), 2 * i, 0, 0, ids[i], 0, *[0.0] * 18))
     if trailing_hallway:
         pieces.append(game.TLF_PIECE.pack(b"connector_tunnel_a", len(pieces), 1, 0, -1, 0, *[0.0] * 18))
     if coll is None:
@@ -309,6 +314,12 @@ class StageGame(unittest.TestCase):
         key, path = club_floor("club_10500_0_0")
         rooms = game.club_rooms(0, 0)
         self.assertEqual(rooms[2], "BossbotCountryClubMazeRoom_Battle00")
+        self.assertEqual(game.CLUB_FLOOR_ROOMS[0][0], (0, 2, 5, 9, 17))
+        # Battle00's room id is the int16 at byte 612 of its piece (the third room, fifth piece).
+        renumbered = bytearray(tlf(key, rooms))
+        self.assertEqual(game.TLF.size + 4 * game.TLF_PIECE.size + 52, 612)
+        self.assertEqual(struct.unpack_from("<h", renumbered, 612), (5,))
+        struct.pack_into("<h", renumbered, 612, 0)
         swapped = [*rooms[:2], entrance, *rooms[3:]]
         # A floor that drops its maze room for another room and clears every maze variant.
         cases += [(level / path, tlf(key, swapped, set())),
@@ -319,6 +330,9 @@ class StageGame(unittest.TestCase):
                   (level / path, tlf(key, rooms[:-1])),
                   (level / path, tlf(key, rooms, trailing_hallway=True)),
                   (level / path, tlf((10500, 0, 1), rooms)),
+                  # Battle00 keeps its name but carries another room id.
+                  (level / path, bytes(renumbered)),
+                  (level / path, tlf(key, rooms, ids=[0, 2, 4, 9, 17])),
                   (level / path, b"TLF1")]
         # The rooms in layout order, but a room piece where Level::loadFloor expects a hallway.
         whole, size = tlf(key, rooms), game.TLF_PIECE.size
