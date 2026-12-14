@@ -14,6 +14,7 @@
 
 #include "render/anim.h"
 #include "render/model.h"
+#include "world/asset_loader.h"
 
 namespace tt::render {
 class Renderer;
@@ -23,8 +24,13 @@ namespace tt::world {
 
 class AnimProps {
 public:
-    // On every zone load: reads <zone>.tap when the zone has one.
+    // On every zone load: reads <zone>.tap when the zone has one and queues each kind's model
+    // and clip on the shared AssetLoader (read on the place load frame they froze the loading
+    // card 230 to 420 ms in Old Azahar).
     void setZone(uint32_t zoneId);
+    // Every frame: swaps finished reads in and queues the next kinds. A kind draws once both
+    // its model and clip are in.
+    void pump();
     // Draws the nearest in-view props inside the profile draw distance, at most kMaxDrawn and
     // kTriangleBudget triangles (a Dreamland trash can is 1,368; the chunks no longer hold them).
     // The phase comes from nowMs, except while holdTime is set (fixed-camera autotest steps).
@@ -40,16 +46,21 @@ private:
     static constexpr int kMaxInstances = 64;
     static constexpr int kMaxDrawn = 10;
     static constexpr u32 kTriangleBudget = 6000;
+    static constexpr int kKindsInFlight = 2; // leave the shared loader's other slots free
+    enum class KindState : uint8_t { Queued, Loading, Ready, Failed };
     struct Kind {
         char stem[64] = {};
         render::Model model;
         render::Anim anim;
+        LoadTicket modelTicket = kNoTicket, animTicket = kNoTicket;
+        KindState state = KindState::Queued;
     };
     struct Instance {
         C3D_Mtx world;
         float x, y;
-        C3D_FVec centre; // bounding sphere over every frame, world space
+        C3D_FVec centre; // bounding sphere over every frame, world space (once the clip is in)
         float radius;
+        float scale2; // largest squared column length of the 3x3
         uint8_t kind, track;
     };
     Kind kinds_[kMaxKinds];
@@ -57,6 +68,7 @@ private:
     Instance instances_[kMaxInstances];
     int count_ = 0;
     uint32_t zone_ = 0;
+    uint64_t queuedMs_ = 0;
     bool hold_ = false;
     float holdSeconds_ = 0.0f;
 };

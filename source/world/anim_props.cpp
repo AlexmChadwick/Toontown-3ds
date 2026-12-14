@@ -60,10 +60,15 @@ float trackFrame(const Segment* segs, int n, float t) {
 
 void AnimProps::shutdown() {
     for (Kind& k : kinds_) {
+        if (k.modelTicket != kNoTicket) AssetLoader::cancel(k.modelTicket);
+        if (k.animTicket != kNoTicket) AssetLoader::cancel(k.animTicket);
+        k.modelTicket = k.animTicket = kNoTicket;
+        k.state = KindState::Queued;
         k.model.unload();
         k.anim.unload();
         k.stem[0] = 0;
     }
+    queuedMs_ = 0;
     numKinds_ = count_ = 0;
     zone_ = 0;
     hold_ = false;
@@ -108,18 +113,8 @@ void AnimProps::setZone(uint32_t zoneId) {
         if (kind < 0) {
             if (numKinds_ == kMaxKinds) continue;
             Kind& k = kinds_[numKinds_];
-            char file[128];
-            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.ttm", stem);
-            bool loaded = k.model.load(file);
-            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.tta", stem);
-            loaded = k.anim.load(file) && loaded;
-            if (!loaded || k.anim.numVertices() != k.model.numVertices()) {
-                TT_LOG("animprops: cannot load %s", stem);
-                k.model.unload();
-                k.anim.unload();
-                continue;
-            }
             std::snprintf(k.stem, sizeof(k.stem), "%s", stem);
+            k.state = KindState::Queued;
             kind = numKinds_++;
         }
         Instance& in = instances_[count_++];
@@ -132,21 +127,88 @@ void AnimProps::setZone(uint32_t zoneId) {
         }
         in.x = m[3];
         in.y = m[7];
-        const render::Anim& a = kinds_[kind].anim;
-        float c[3], r2 = 0.0f, s2 = 1.0f;
+        float s2 = 1.0f;
         for (int i = 0; i < 3; ++i) {
-            c[i] = a.posOffset()[i];
-            r2 += 32767.0f * a.posScale()[i] * 32767.0f * a.posScale()[i];
             const float col2 = m[i] * m[i] + m[4 + i] * m[4 + i] + m[8 + i] * m[8 + i];
             if (col2 > s2) s2 = col2;
         }
-        in.centre = Mtx_MultiplyFVec4(&in.world, FVec4_New(c[0], c[1], c[2], 1.0f));
-        in.radius = std::sqrt(r2 * s2);
+        in.scale2 = s2;
+        in.centre = FVec4_New(in.x, in.y, m[11], 1.0f);
+        in.radius = 0.0f;
         in.kind = uint8_t(kind);
         in.track = uint8_t(track);
     }
     std::fclose(f);
     TT_LOG("animprops: zone %lu, %d props of %d kinds", static_cast<unsigned long>(zoneId), count_, numKinds_);
+    if (numKinds_) {
+        queuedMs_ = osGetTime();
+        pump();
+    }
+}
+
+void AnimProps::pump() {
+    int loading = 0;
+    for (int i = 0; i < numKinds_; ++i) {
+        Kind& k = kinds_[i];
+        if (k.state != KindState::Loading) continue;
+        const LoadStatus ms = k.modelTicket != kNoTicket ? AssetLoader::poll(k.modelTicket) : LoadStatus::Ready;
+        const LoadStatus as = k.animTicket != kNoTicket ? AssetLoader::poll(k.animTicket) : LoadStatus::Ready;
+        if (ms == LoadStatus::Pending || as == LoadStatus::Pending) {
+            ++loading;
+            continue;
+        }
+        bool ok = ms == LoadStatus::Ready && as == LoadStatus::Ready;
+        if (ok && k.modelTicket != kNoTicket) ok = AssetLoader::takeModel(k.modelTicket, k.model);
+        if (ok && k.animTicket != kNoTicket) ok = AssetLoader::takeAnim(k.animTicket, k.anim);
+        if (!ok) {
+            if (k.modelTicket != kNoTicket) AssetLoader::cancel(k.modelTicket);
+            if (k.animTicket != kNoTicket) AssetLoader::cancel(k.animTicket);
+        }
+        k.modelTicket = k.animTicket = kNoTicket;
+        if (!ok || k.anim.numVertices() != k.model.numVertices()) {
+            TT_LOG("animprops: cannot load %s", k.stem);
+            k.model.unload();
+            k.anim.unload();
+            k.state = KindState::Failed;
+            continue;
+        }
+        // Each prop's bounding sphere over every frame of its clip, in world space.
+        const render::Anim& a = k.anim;
+        for (int j = 0; j < count_; ++j) {
+            Instance& in = instances_[j];
+            if (in.kind != i) continue;
+            float c[3], r2 = 0.0f;
+            for (int d = 0; d < 3; ++d) {
+                c[d] = a.posOffset()[d];
+                r2 += 32767.0f * a.posScale()[d] * 32767.0f * a.posScale()[d];
+            }
+            in.centre = Mtx_MultiplyFVec4(&in.world, FVec4_New(c[0], c[1], c[2], 1.0f));
+            in.radius = std::sqrt(r2 * in.scale2);
+        }
+        k.state = KindState::Ready;
+    }
+    bool queued = false;
+    for (int i = 0; i < numKinds_ && loading < kKindsInFlight; ++i) {
+        Kind& k = kinds_[i];
+        if (k.state != KindState::Queued) continue;
+        queued = true;
+        char file[128];
+        if (k.modelTicket == kNoTicket) {
+            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.ttm", k.stem);
+            k.modelTicket = AssetLoader::requestModel(file);
+        }
+        if (k.animTicket == kNoTicket) {
+            snprintf(file, sizeof(file), "sdmc:/3ds/toontown3ds/data/animprops/%s.tta", k.stem);
+            k.animTicket = AssetLoader::requestAnim(file);
+        }
+        if (k.modelTicket == kNoTicket || k.animTicket == kNoTicket) break; // slots busy: next frame
+        k.state = KindState::Loading;
+        ++loading;
+    }
+    if (queuedMs_ && !loading && !queued) {
+        TT_LOG("animprops: %d kinds read on the loader in %u ms", numKinds_, unsigned(osGetTime() - queuedMs_));
+        queuedMs_ = 0;
+    }
 }
 
 void AnimProps::draw(render::Renderer& renderer, float eyeX, float eyeY, uint32_t nowMs) {
@@ -157,6 +219,7 @@ void AnimProps::draw(render::Renderer& renderer, float eyeX, float eyeY, uint32_
     float dist[kMaxDrawn];
     int n = 0;
     for (int i = 0; i < count_; ++i) {
+        if (kinds_[instances_[i].kind].state != KindState::Ready) continue;
         const float dx = instances_[i].x - eyeX, dy = instances_[i].y - eyeY;
         const float d2 = dx * dx + dy * dy;
         if (d2 > maxDist * maxDist || !renderer.inView(instances_[i].centre, instances_[i].radius)) continue;
