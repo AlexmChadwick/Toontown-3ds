@@ -568,6 +568,9 @@ Lessons recorded for agents:
 - `Quality::cogLod()` uses the baked low body set on Old and full on New, including
   skeletons, disguises and defeat models. Install both sets. Keep the matching suffix
   on every morph clip. Heads and the local Toon stay at their existing detail.
+- A Cog whose body, neutral clip or head is still streaming draws nothing (no shadow or
+  nametag); the head is queued with the body. `suit_placeholder.ttm` boxes are only for
+  parts that failed to load (they showed for about 0.5 s at a four-Cog battle start).
 - Attack and reaction clips share eight LRU slots across all six Cog bodies, keyed
   by body and clip name. Neutral, walk and defeat clips stay with the body. On
   replacement, check the batch destination rather than waiting for a draw to see

@@ -111,6 +111,7 @@ private:
         SuitPose pose{};
         bool poseValid = false;
         bool walkerCulled = false; // rendering only, including shadow and label
+        bool streaming = false;    // body, neutral clip or head still loading: draw nothing yet
         u8 legType = kLegOff;
         float flash = 0.0f; // battle hit tint, set by overridePose for one frame
         float externalScale = 1; // cogdo: per-maze suit scale; ordinary actors retain 1
@@ -165,6 +166,7 @@ private:
     // Bodies 0-2: suitA/B/C; 3-5: their skelecog (cog*_robot) versions.
     bool loadBody(int b);
     Head* head(const char* code);
+    bool assetsStreaming(int b, const char* headCode);
     void loadDepartments();
     void drawReal(render::Renderer& renderer, const Actor& a, const C3D_Mtx& world);
     // Per body: model, neutral, walk, defeat model and defeat clip.

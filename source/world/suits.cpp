@@ -653,13 +653,35 @@ void SuitActors::selectStreetWalkers(const render::Renderer& renderer, float pla
         if (i >= 0) actors_[i].walkerCulled = false;
 }
 
+// Body, its neutral clip or the head still in the asset batch. The head is queued here, with the
+// body, rather than after the body's first drawn frame (a headless frame followed).
+bool SuitActors::assetsStreaming(int b, const char* headCode) {
+    const Body& body = bodies_[b];
+    if (assetBatch_.pending(&body.model) || assetBatch_.pending(&body.neutral)) return true;
+    if (!headCode) return false;
+    head(headCode);
+    for (const Head& h : heads_)
+        if (h.tried && !strcmp(h.code, headCode)) return assetBatch_.pending(&h.model);
+    return false;
+}
+
 void SuitActors::draw(render::Renderer& renderer) {
     if (!model_.loaded()) return;
     C3D_Mtx m;
-    for (const Actor& a : actors_) {
+    for (Actor& a : actors_) {
+        a.streaming = false;
         if (!a.active || a.walkerCulled || !a.poseValid || !a.pose.visible || a.pose.alpha <= 0.0f) continue;
         const SuitAsset* info = a.type >= 0 ? findSuitAsset(kSuitTypes[a.type].code) : nullptr;
-        if (info && loadBody(info->body - 'a' + (a.skelecog ? 3 : 0))) {
+        const int b = info ? info->body - 'a' + (a.skelecog ? 3 : 0) : -1;
+        const bool bodyReady = info && loadBody(b);
+        // A Cog whose parts are still streaming draws nothing (no shadow or nametag either) rather
+        // than the coloured placeholder box; the box stays for parts that failed to load.
+        if (info && (bodyReady || assetBatch_.pending(&bodies_[b].model)) &&
+            assetsStreaming(b, a.skelecog ? nullptr : info->code)) {
+            a.streaming = true;
+            continue;
+        }
+        if (bodyReady) {
             Mtx_Identity(&m);
             Mtx_Translate(&m, a.pose.x, a.pose.y, a.pose.z, true);
             Mtx_RotateZ(&m, a.pose.h * kDegToRad, true);
@@ -688,7 +710,7 @@ void SuitActors::draw(render::Renderer& renderer) {
 
 void SuitActors::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view) const {
     for (const Actor& a : actors_) {
-        if (!a.active || a.walkerCulled || !a.poseValid || !a.pose.visible || a.pose.alpha < 0.5f) continue;
+        if (!a.active || a.walkerCulled || a.streaming || !a.poseValid || !a.pose.visible || a.pose.alpha < 0.5f) continue;
         // MovieUtil.createSuitDeathTrack hides the Cog (and its nametag) for its lose actor.
         if (a.pose.anim == 13) continue;
         float sx, sy, depth;
@@ -703,7 +725,7 @@ void SuitActors::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const 
 int SuitActors::shadowPositions(float* xyzs, int maxOut) const {
     int n = 0;
     for (const Actor& a : actors_) {
-        if (!a.active || a.walkerCulled || !a.poseValid || !a.pose.visible || n >= maxOut) continue;
+        if (!a.active || a.walkerCulled || a.streaming || !a.poseValid || !a.pose.visible || n >= maxOut) continue;
         xyzs[4 * n] = a.pose.x;
         xyzs[4 * n + 1] = a.pose.y;
         xyzs[4 * n + 2] = a.pose.groundZ;
