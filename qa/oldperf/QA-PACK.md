@@ -1,4 +1,4 @@
-085ed01c39dd105ed58783bc60a3003ea83f3997
+e3ee1932fe5d9c612518c17a6f9905a691d9cd3f
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -93,12 +93,17 @@ Walking into a Toon HQ read its door leaves from RomFS on the walk-in frame
 frame behind the card: walk-in 110 to 67 ms, card-drop after leaving the HQ
 122 to 91 ms; two other load frames rose about 30 ms without running that code
 ([HQ doors](d14-hq-doors.txt)).
+Hitch lines now name the main-thread file opens of the frame. They showed the
+first fade-in frame after every load writing `load_profile.txt` (51 ms of a
+91 ms street frame in Old Azahar); that report stays in the log only, and no
+arrival on the travel route now logs a 50 ms frame ([fade-in file](d14-fade-file.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `085ed01c39dd105ed58783bc60a3003ea83f3997`
-- `toontown3ds.3dsx` SHA-256: `c4c39c8b17c0c0c2015bc817e1666981d30bba0de80dc54af5d9e233b2a7475d`
-- `toontown3ds.cia` SHA-256: `78238b12aed1b8742a97cd91cf58296f72689afa5e565309226d5b3131cc3a70`
-- Previous product: `17a14ff8ab1e687f0735809c3b8e79f3d925256b` (3DSX `602c5364`, CIA `33b58c2c`)
+- Product: `e3ee1932fe5d9c612518c17a6f9905a691d9cd3f`
+- `toontown3ds.3dsx` SHA-256: `7e0dfc236226b94af76f16027996f1200c62b320a5388e377484cf3f4233fd84`
+- `toontown3ds.cia` SHA-256: `e935ff1ca4ab2451c36157b893ae8bb94e74484f6f73240606f2f5d755aecf12`
+- Previous product: `085ed01c39dd105ed58783bc60a3003ea83f3997` (3DSX `c4c39c8b`, CIA `78238b12`)
+- Earlier product: `17a14ff8ab1e687f0735809c3b8e79f3d925256b` (3DSX `602c5364`, CIA `33b58c2c`)
 - Earlier product: `a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7` (3DSX `80b39e48`, CIA `c900ab9b`)
 - Earlier product: `2eceee5be0287e8be279f5e5a44b0321003c9d86` (3DSX `d0df7744`, CIA `69bb0822`)
 - Earlier product: `a6c4f6859737937ebe0abfb49b69d08f6f1c3ea4` (3DSX `2fbe4d89`, CIA `17e4be60`)
@@ -322,8 +327,8 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    Expect `cogs low` on the new build. Note any device detection failure.
 2. Time a cold launch with a returning Toon to first movement in TTC.
    Separately time entry from a street to control in zone 2000. Target
-   under 20 s. Keep `load: zone 2000` and `load_profile.txt` for that
-   transition. Neither measures cold launch. Check first-time creation
+   under 20 s. Keep the `load: zone 2000` lines of log.txt (they hold
+   the load profile) for that transition. Neither measures cold launch. Check first-time creation
    and Toontorial separately so player input time is not counted as I/O.
 3. Press SELECT in TTC for Debug. Walk and turn through the plaza for
    at least a minute. Record fps, highest heap used, lowest linear and
@@ -396,3 +401,7 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 19. Walk into both doors of a Toon HQ from the street and walk out of each:
    the HQ's own door leaves must swing open on every door with the right
    leaf on each side, and the walk-in must not pause.
+20. After every arrival (street, playground, interior) the first moments
+   of the fade-in must not stutter. Record any `hitch total` line from
+   the play and its `file` field: it names the file the main thread was
+   opening in that frame.

@@ -457,3 +457,12 @@ offline travel: HQ walk-in frame 110 to 67 ms, card-drop after leaving the HQ
 (642 to 676 ms) rose without running that code, likely SD order. Travel,
 four-Cog movies, front end with Toontorial and skip pass, CIA boots, 0 panics.
 See [d14-hq-doors.txt](d14-hq-doors.txt).
+
+Fade-in frame file write (Dec 14 round 10, product `e3ee193`, 3DSX
+`7e0dfc23`, CIA `e935ff1c`): hitch lines now name the main-thread file opens
+of the frame (`a0b37be`). They showed the first fade-in frame after every
+load writing `load_profile.txt` (51 to 53 ms of 91 ms on streets, 33 of 58 ms
+in the playground, Old Azahar). The report stays in the log only: no arrival
+on the travel route logs a 50 ms frame now, interior load frames 676 to 626
+and 592 to 543 ms. Travel, four-Cog movies, front end with Toontorial and
+skip pass, CIA boots, 0 panics. See [d14-fade-file.txt](d14-fade-file.txt).

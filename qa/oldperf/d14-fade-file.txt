@@ -1,0 +1,48 @@
+e3ee1932fe5d9c612518c17a6f9905a691d9cd3f
+
+First fade-in frame after every zone load, Old 3DS Azahar, 2026-12-14 (Dec 14 loop round 10)
+Product e3ee193, 3DSX 7e0dfc23, CIA e935ff1c. Emulator timing is not cycle accurate; Azahar
+finishes SD and RomFS opens on vblank boundaries, so file times here overstate a console.
+
+Diagnostic (a0b37be): the fopen and stat wrappers in source/core/data_paths.cpp time every
+main-thread call and pass it to prof::noteFile. A hitch line now ends with
+"file <ms> x<count> slowest <path tail>" when the frame opened or stat'ed a file.
+Host test tools/perf_test/run.sh checks the new field.
+
+Cause found with it: the first frame after the loading card (the black fade-in frame) opened
+and wrote sdmc:/3ds/toontown3ds/load_profile.txt on the main thread, 51 to 53 ms on streets
+and 33 ms in the playground in Old Azahar. The same report is already logged with the
+"load: zone <id> stream ... playable ..." line.
+Change (e3ee193): the file is no longer written; the log line keeps the report.
+
+Hitch lines, offline travel route, without shot frames.
+before = r10d14-file (a0b37be, profiler only), after = r10d14-lp (e3ee193):
+  Loopy Lane first fade-in              91.37 (file 51.13 x2)  ->  no hitch line (< 50 ms)
+  outside back first fade-in            91.38 (file 52.93 x2)  ->  no hitch line
+  outside front first fade-in           91.40 (file 52.96 x2)  ->  no hitch line
+  Playground touch first fade-in        57.93 (file 33.44 x1)  ->  no hitch line
+  Punchline Place first fade-in         91.34 (file 52.90 x2)  ->  no hitch line
+  Playground pad first fade-in          57.89 (file 33.40 x1)  ->  no hitch line
+  inside front (interior load, card)   675.91                  ->  626.23
+  inside back (interior load, card)    592.53                  ->  542.63
+The r9 run of the same route (r9d13-hq, 085ed01) had the Loopy Lane frame at 117.80; the
+profiler-only run measured 91.37 there, so that frame varies run to run.
+
+Unchanged, now named by the file field:
+  first door or tunnel trigger to a zone: one or two SD stats for Place::available
+    (zones/2200.tz 40 ms, zones/2300.tz 40 ms, interiors/2742 ttm + ttc 66 to 74 ms);
+    all under 100 ms, repeat triggers are memoised (17a14ff)
+  load frames behind the card: 264 to 577 ms of file time (zone metadata, interior model)
+  autotest shot frames: 75 ms writing the two dump files (test only)
+
+Travel check (tools/perf_test/travel.py --titles): completed zones 2226 2742 2200 2742 2200
+2000 2301 2000, four door endpoints, both Playground actions, interior Map titles match, 0 panics.
+Regressions on the same code (3DSX 7e0dfc23), box load average about 20:
+  four-Cog movies (r10d14-lpmovies): rewardDone, 0 panics; one 51.6 ms line in the fixture's
+    first frames (net 40.6 ms, the 2100.tsp suit graph read, 15.7 ms file); the r9 run had an
+    empty profiler window there, so not comparable
+  front end with Toontorial (r10d14-lpfe): reaches 20502; skip (r10d14-lpskip): skipTutorialResponse 1
+  CIA (r10d14-cia): cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP, VRAM RO; boots Old 3DS
+    and finishes its autotest (CIA e935ff1c, full rebuild reproduced 3DSX 7e0dfc23)
+  static size 3,990,028 bytes (budget 4 MB), no C++ warnings
+No visual code changed; arrival shots come from the same travel run and the travel check passes.

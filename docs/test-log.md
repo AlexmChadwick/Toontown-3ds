@@ -2814,3 +2814,12 @@ to 91 ms, Loopy Lane card-drop 91 to 118 ms and HQ interior load 642 to
 no hitch line; front end with Toontorial and skip pass; CIA boots
 (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. HQ leaf swing not
 captured. Console timing owed.
+
+`r10d14-*`, Old 3DS Azahar, 2026-12-14, `e3ee193` (no load_profile.txt
+write on the first fade-in frame; hitch lines name main-thread file opens),
+3DSX `7e0dfc23`, CIA `e935ff1c`. Offline travel passes; first fade-in frames
+91 / 58 ms to under the 50 ms hitch line on all six exterior arrivals,
+interior load frames 676 to 626 and 592 to 543 ms. Four-Cog movies
+rewardDone (one 51.6 ms fixture-startup line, suit graph read); front end
+with Toontorial and skip pass; CIA boots (cia_profile 268 MHz / no L2 /
+Legacy 64 MB). 0 panics. Box load average about 20. Console timing owed.
