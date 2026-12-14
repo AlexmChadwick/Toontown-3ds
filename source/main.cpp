@@ -730,6 +730,9 @@ int main() {
     int fpsFrames = 0;
     float fps = 0.0f;
     tt::render::FrameStats lastStats;
+    // Draws / triangles the sky and place (zone chunks, street props) submitted last frame;
+    // the rest of lastStats is actors, battle props, shadows and nametags.
+    u32 lastPlaceDraws = 0, lastPlaceTris = 0;
     float lastCmdBufUsage = 0.0f;
 
     TT_LOG("boot: heap %u KB used, linear %lu KB free, vram %lu KB free",
@@ -781,7 +784,7 @@ int main() {
         touchPosition touch;
         hidTouchRead(&touch);
         if (autotest.active() && secondElapsed) {
-            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu replay %lu refused %lx spans %lu+%lu refused %lx morph %lu+%lu",
+            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu replay %lu refused %lx spans %lu+%lu refused %lx morph %lu+%lu place %lu/%lu",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
                    static_cast<unsigned long>(lastStats.modelsSkipped),
                    static_cast<unsigned long>(lastStats.drawCalls), static_cast<unsigned long>(lastStats.triangles),
@@ -794,7 +797,8 @@ int main() {
                    static_cast<unsigned long>(lastStats.spanRecords),
                    static_cast<unsigned long>(lastStats.spanRefused),
                    static_cast<unsigned long>(lastStats.morphCopies),
-                   static_cast<unsigned long>(lastStats.morphRecords));
+                   static_cast<unsigned long>(lastStats.morphRecords),
+                   static_cast<unsigned long>(lastPlaceDraws), static_cast<unsigned long>(lastPlaceTris));
             const tt::alloc::Counts allocNow = tt::alloc::counts();
             const tt::log::Stats logStats = tt::log::takeStats();
             TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f allocs %lu+%lu log %lu/%lu us %lu lines %lu queued",
@@ -3832,6 +3836,7 @@ int main() {
             tt::prof::lap(tt::prof::kCapture);
         }
         renderer.resetStats();
+        lastPlaceDraws = lastPlaceTris = 0;
         C3D_Mtx m;
         const int eyes = stereoActive ? 2 : 1;
         C3D_FVec eyeRows[2];
@@ -3927,8 +3932,11 @@ int main() {
                 cogInterior.draw(renderer);
             } else {
                 // Donald's Dock's white / underwater fog (world/water.cpp) covers its sky too.
+                const tt::render::FrameStats before = renderer.stats();
                 sky.draw(renderer, player.cameraEye(), water.fogActive());
                 place.draw(renderer, player.cameraEye());
+                lastPlaceDraws = renderer.stats().drawCalls - before.drawCalls;
+                lastPlaceTris = renderer.stats().triangles - before.triangles;
             }
             // ---- clerks: preview the selected body/equipped accessory components ----
             if (clerkKartPreview.active())
