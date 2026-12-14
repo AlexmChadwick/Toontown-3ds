@@ -49,6 +49,10 @@ public:
     static bool takeJnt(LoadTicket t, JntTrack& dst);
     // Frees the ticket; a load in flight is discarded by the loader thread.
     static void cancel(LoadTicket t);
+    // Read ahead, then needed now: takes `t` into the empty `dst`, waiting up to `maxMs` for a
+    // read still in flight; otherwise (no ticket, failed, too slow) frees it and reads `path` on
+    // this thread as before. Clears `t`. False when `dst` is still empty.
+    static bool finishModel(LoadTicket& t, render::Model& dst, const char* path, u32 maxMs = 2000);
 
     // Number of queued + loading slots (debug).
     static int pending();

@@ -24,6 +24,7 @@ namespace {
 static char sTestTypedName[64] = {};
 static bool sHasTestTypedName = false;
 
+constexpr const char* kLoadingGuiPath = "romfs:/baked/loading_gui.ttm";
 constexpr float kW = 320.0f;
 const u32 kBg = C2D_Color32(0x1E, 0x2A, 0x44, 0xFF);
 const u32 kAccent = C2D_Color32(0xF5, 0xB8, 0x1A, 0xFF);
@@ -158,6 +159,8 @@ void FrontEnd::shutdown() {
     textBuf_ = nullptr;
     logo_.unload();
     loadingBg_.unload();
+    world::AssetLoader::cancel(loadingGuiTicket_);
+    loadingGuiTicket_ = world::kNoTicket;
     loadingGui_.unload();
     releaseRoom();
     pickArt_.unload();
@@ -171,6 +174,8 @@ void FrontEnd::releaseArt() {
         id = -1;
     }
     crashTried_ = false;
+    world::AssetLoader::cancel(loadingGuiTicket_);
+    loadingGuiTicket_ = world::kNoTicket;
     loadingGui_.unload();
     loadingGuiTried_ = false;
     pickArt_.unload();
@@ -1029,6 +1034,7 @@ void FrontEnd::readAheadFirstShop() {
         if (roomCommon_.loaded() || commonTicket_ != world::kNoTicket || roomNext_.shop >= 0) releaseRoom();
         return;
     }
+    ui::prefetchMatArt(); // Make-A-Toon's buttons
     if (!roomCommon_.loaded() && commonTicket_ == world::kNoTicket)
         commonTicket_ = world::AssetLoader::requestModel("romfs:/baked/mat_room/mat_room_common.ttm");
     pumpCommon();
@@ -1186,7 +1192,11 @@ void FrontEnd::drawLoadingBg(render::Renderer& renderer, const C3D_FVec& eye, co
 void FrontEnd::drawLoadingScroll(const char* label) {
     if (!loadingGui_.loaded() && !loadingGuiTried_) {
         loadingGuiTried_ = true;
-        if (!loadingGui_.load("romfs:/baked/loading_gui.ttm")) TT_LOG("frontend: no loading_gui.ttm");
+        const bool ahead = loadingGuiTicket_ != world::kNoTicket;
+        const u64 t0 = osGetTime();
+        if (!world::AssetLoader::finishModel(loadingGuiTicket_, loadingGui_, kLoadingGuiPath))
+            TT_LOG("frontend: no loading_gui.ttm");
+        else if (ahead) TT_LOG("frontend: loading_gui read ahead, %u ms", unsigned(osGetTime() - t0));
     }
     const ui::LoadingArtRect& r = ui::kLoadingArtRects[int(ui::LoadingArt::Scroll)];
     const float x = 200.0f - r.w * 0.5f, y = 80.0f;
@@ -1213,6 +1223,11 @@ void FrontEnd::drawLoadingScroll(const char* label) {
 
 void FrontEnd::drawTop(render::Renderer& renderer) {
     const bool room = screen_ == Screen::Make && ensureRoom();
+    // The connecting screen's scroll is read on the loader while the title waits (its first
+    // frame read it on the main thread, 43 ms in Old Azahar).
+    if (screen_ == Screen::Title && !loadingGui_.loaded() && !loadingGuiTried_ &&
+        loadingGuiTicket_ == world::kNoTicket)
+        loadingGuiTicket_ = world::AssetLoader::requestModel(kLoadingGuiPath);
     if (screen_ == Screen::Pick) readAheadFirstShop();
     else if (!room && (roomCommon_.loaded() || commonTicket_ != world::kNoTicket || roomNext_.shop >= 0))
         releaseRoom(); // left Make-A-Toon: the previous frame is complete

@@ -165,6 +165,20 @@ bool AssetLoader::takeModel(LoadTicket t, render::Model& dst) {
     return ok;
 }
 
+bool AssetLoader::finishModel(LoadTicket& t, render::Model& dst, const char* path, u32 maxMs) {
+    if (t != kNoTicket) {
+        LoadStatus st = poll(t);
+        for (u32 waited = 0; st == LoadStatus::Pending && waited < maxMs; waited += 2) {
+            svcSleepThread(2000000LL);
+            st = poll(t);
+        }
+        if (!(st == LoadStatus::Ready && !dst.loaded() && takeModel(t, dst))) cancel(t);
+        t = kNoTicket;
+    }
+    if (!dst.loaded() && path) dst.load(path);
+    return dst.loaded();
+}
+
 bool AssetLoader::takeAnim(LoadTicket t, render::Anim& dst) {
     LightLock_Lock(&gLock);
     Slot* s = slotFor(t);

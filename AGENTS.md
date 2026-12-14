@@ -626,7 +626,11 @@ server.
   `autotest_fe` trigger drives the whole flow. While a Make-a-Toon shop is up, the next
   shop's room and the smoke frames are read ahead on the shared AssetLoader, and Pick-a-Toon
   with an empty square reads the room and first shop ahead; reading a shop on the main
-  thread at a tap stalled the top screen 160 to 443 ms in Old Azahar.
+  thread at a tap stalled the top screen 160 to 443 ms in Old Azahar. The title reads the
+  connecting scroll (`loading_gui.ttm`) and Pick-a-Toon with an empty square reads Make-a-Toon's
+  buttons (`mat_gui.ttm`) ahead the same way. `FrontEnd::releaseArt` runs at the first world
+  frame's fence: on the front end's own last frame it ran before that frame's draw, which read
+  the scroll again on the main thread and kept it for the session.
   `tools/nettest/fake_server.py` serves that flow on loopback (autotest line `skip`).
 - ✅ **Zone objects.** NPC toons stand at the DNA anchors listed in the `.pts`
   sidecar of `bake_zone.py`. Treasures can be grabbed (the AI refuses at full laff:

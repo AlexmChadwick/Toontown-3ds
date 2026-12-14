@@ -674,7 +674,10 @@ int main() {
     frontEnd.init(&toonCache);
     frontEnd.setServer(settings.host, settings.port, settings.online);
     bool inFrontEnd = !autotest.active() || autotest.frontEndScript();
-    bool releaseFrontEndArt = false; // FrontEnd::releaseArt at the next frame fence
+    // FrontEnd::releaseArt at the first world frame's fence. Not the front end's own fence on the
+    // EnterWorld frame: that frame still draws the front end, which read loading_gui.ttm again on
+    // the main thread (59 ms in Old Azahar) and kept it for the whole session.
+    bool releaseFrontEndArt = false;
     const u64 sceneryStart = osGetTime();
     while (!place.streamReady() && osGetTime() - sceneryStart < 4000 && tt::gpu::vblankLive()) {
         place.update(player.x(), player.y(), player.z(), onStreetCell, nullptr);
@@ -782,6 +785,7 @@ int main() {
         }
         tt::prof::lap(tt::prof::kInput);
         if (inFrontEnd) {
+            releaseFrontEndArt = false; // back in the front end before a world frame: still in use
             // START no longer quits from the front end (a stray press ended the whole game on
             // hardware); HOME closes the app, and the book's Options page has Quit Toontown.
             if (netStarted) net.update(tt::net::plat::nowMs());
@@ -820,10 +824,6 @@ int main() {
             tt::prof::lap(tt::prof::kWait);
             renderer.resetStats();
             toonCache.pump(); // previous GPU frame is complete: publish streamed poses
-            if (releaseFrontEndArt) { // the last front-end frame is complete too
-                frontEnd.releaseArt();
-                releaseFrontEndArt = false;
-            }
             tt::prof::lap(tt::prof::kLoads);
             if (shotName) {
                 char path[96];
@@ -3734,6 +3734,10 @@ int main() {
         if (releaseZoneCard) { // the card's last frame is complete
             if (zonePhase == ZonePhase::Idle) zoneLoad.release();
             releaseZoneCard = false;
+        }
+        if (releaseFrontEndArt) { // the last front-end frame is complete too
+            frontEnd.releaseArt();
+            releaseFrontEndArt = false;
         }
         // ---- clerks: publish preview resources only after the GPU fence ----
         int8_t clerkKartDna[9];

@@ -193,6 +193,7 @@ private:
     render::Model loadingBg_;
     render::Model loadingGui_;
     bool loadingGuiTried_ = false;
+    world::LoadTicket loadingGuiTicket_ = world::kNoTicket; // read ahead on the title screen
     int tip_ = 0; // kLoadingTips index, picked each time a loading screen opens
     render::Model pickArt_; // AvatarChooser's background + squares and the trashcan (pick_a_toon.ttm)
     bool pickArtTried_ = false;

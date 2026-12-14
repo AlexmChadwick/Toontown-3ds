@@ -5,18 +5,24 @@
 
 #include "core/log.h"
 #include "render/model.h"
+#include "world/asset_loader.h"
 
 namespace tt::ui {
 
 namespace {
 
+constexpr const char* kPath = "romfs:/baked/mat_gui.ttm";
 render::Model gArt;
 bool gTried = false;
+world::LoadTicket gTicket = world::kNoTicket;
 
 C3D_Tex* atlas() {
     if (!gTried) {
         gTried = true;
-        if (!gArt.load("romfs:/baked/mat_gui.ttm")) TT_LOG("ui: no mat_gui.ttm");
+        const bool ahead = gTicket != world::kNoTicket;
+        const u64 t0 = osGetTime();
+        if (!world::AssetLoader::finishModel(gTicket, gArt, kPath)) TT_LOG("ui: no mat_gui.ttm");
+        else if (ahead) TT_LOG("ui: mat_gui read ahead, %u ms", unsigned(osGetTime() - t0));
     }
     return gArt.loaded() ? gArt.texture(0) : nullptr;
 }
@@ -53,7 +59,14 @@ float matArtAspect(MatArt art) {
     return r.w / r.h;
 }
 
+void prefetchMatArt() {
+    if (!gTried && !gArt.loaded() && gTicket == world::kNoTicket)
+        gTicket = world::AssetLoader::requestModel(kPath); // a full queue: again next frame
+}
+
 void releaseMatArt() {
+    world::AssetLoader::cancel(gTicket);
+    gTicket = world::kNoTicket;
     gArt.unload();
     gTried = false;
 }
