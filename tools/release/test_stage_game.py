@@ -56,8 +56,9 @@ def floor_variants(rooms):
     return variants
 
 
-def tlf(key, rooms, variants=None, coll=None, trailing_hallway=False):
-    """A TLF1 club floor: rooms joined by hallways, with its collision."""
+def tlf(key, rooms, variants=None, coll=None, trailing_hallway=False, doors=1, tris=2):
+    """A TLF1 club floor as bake_facility_floors.py lays it out: rooms joined by hallways,
+    door frames, floor triangles, then its collision on a 16-byte boundary."""
     pieces = []
     for i, room in enumerate(rooms):
         if i:
@@ -67,11 +68,15 @@ def tlf(key, rooms, variants=None, coll=None, trailing_hallway=False):
         pieces.append(game.TLF_PIECE.pack(b"connector_tunnel_a", len(pieces), 1, 0, -1, 0, *[0.0] * 18))
     if coll is None:
         coll = ttc(floor_variants(rooms) if variants is None else variants)
-    coll_off = game.TLF.size + len(pieces) * game.TLF_PIECE.size
+    doors_off = game.TLF.size + len(pieces) * game.TLF_PIECE.size
+    tris_off = doors_off + doors * game.TLF_DOOR.size
+    records = b"".join(pieces) + game.TLF_DOOR.pack(0, 0, *[0.0] * 12) * doors
+    records += game.TLF_TRI.pack(0, 0, *[0.0] * 9) * tris
+    coll_off = (game.TLF.size + len(records) + 15) & ~15
     size = coll_off + len(coll)
-    head = game.TLF.pack(b"TLF1", 1, 2, *key, len(pieces), 0, 0, game.TLF.size, coll_off, coll_off,
+    head = game.TLF.pack(b"TLF1", 1, 2, *key, len(pieces), doors, tris, game.TLF.size, doors_off, tris_off,
                          coll_off, len(coll), size)
-    return head + b"".join(pieces) + coll
+    return head + records.ljust(coll_off - game.TLF.size, b"\0") + coll
 
 
 def tmz(room, sections=None, blocks=None, hints=None, pad=0, finish=(1.0, 2.0, 0.0), hint=(3.0, 4.0, 0.0)):
@@ -364,6 +369,43 @@ class StageGame(unittest.TestCase):
         bad = bytearray(whole)
         struct.pack_into("<I", bad, game.TLF.size - 8, len(good) + 1)  # coll_size past the end
         self.expect_reject(path, bytes(bad))
+
+    def test_reject_floor_records(self):
+        """Level::loadFloor reads every door frame (52 bytes) and floor triangle (40 bytes)."""
+        key, path = club_floor("club_10500_0_0")
+        path = self.data / "level" / path
+        rooms = game.club_rooms(0, 0)
+        whole = tlf(key, rooms)
+        head = game.TLF.unpack_from(whole)
+        pieces_end = head[9] + head[6] * game.TLF_PIECE.size
+        self.assertEqual((head[7], head[8], head[10]), (1, 2, pieces_end))
+
+        def patched(offset, value, fmt="<I"):
+            data = bytearray(whole)
+            struct.pack_into(fmt, data, offset, value)
+            return bytes(data)
+
+        cases = {"door offset at end": patched(28, len(whole)),
+                 "door offset into collision": patched(28, head[12]),
+                 "door offset inside pieces": patched(28, pieces_end - game.TLF_DOOR.size),
+                 "door count past triangles": patched(18, 2, "<H"),
+                 "door count past end": patched(18, 3000, "<H"),
+                 "triangle offset at end": patched(32, len(whole)),
+                 "triangle offset into collision": patched(32, head[12] - game.TLF_TRI.size),
+                 "triangle offset before doors": patched(32, head[10]),
+                 "triangle count into collision": patched(20, (head[12] - head[11]) // game.TLF_TRI.size + 1),
+                 "triangle count past end": patched(20, 3529),
+                 "piece offset into doors": patched(24, game.TLF.size + 4)}
+        for label, replacement in cases.items():
+            with self.subTest(case=label):
+                self.expect_reject(path, replacement)
+
+    def test_accept_floor_records(self):
+        key, path = club_floor("club_10500_0_0")
+        write(self.data / "level" / path, tlf(key, game.club_rooms(0, 0), doors=0, tris=0))
+        key, path = club_floor("club_10500_0_1")
+        write(self.data / "level" / path, tlf(key, game.club_rooms(0, 1), doors=3, tris=5))
+        self.stage()
 
     def test_runtime_and_bake_names_agree(self):
         golf = (ROOT / "source/world/golf.cpp").read_text()

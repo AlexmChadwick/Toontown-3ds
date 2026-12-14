@@ -60,6 +60,8 @@ MAZE_ROOMS = {"BossbotCountryClubMazeRoom_Battle00": (1, (), 7),
               "BossbotCountryClubMazeRoom_Battle02": (4, MAZE_BLOCKS, 28)}
 TLF = struct.Struct("<4sHHIHHHHIIIIIII")
 TLF_PIECE = struct.Struct("<48sHBBhH12f3f3f")
+TLF_DOOR = struct.Struct("<HH12f")
+TLF_TRI = struct.Struct("<HH9f")
 TMZ = struct.Struct("<4sHBB")
 TMZ_SECTION = struct.Struct("<12f")
 TMZ_BLOCK = struct.Struct("<16s12f")
@@ -187,11 +189,15 @@ def tlf_rooms(name, data, key):
     """The room names of one TLF1 floor and the maze variants in its collision."""
     if len(data) < TLF.size:
         raise ValueError(f"short floor {name}")
-    (magic, version, kind, facility, layout, floor, pieces, _, _, pieces_off, _, _,
+    (magic, version, kind, facility, layout, floor, pieces, doors, tris, pieces_off, doors_off, tris_off,
      coll_off, coll_size, size) = TLF.unpack_from(data)
     if (magic, version, kind, facility, layout, floor) != (b"TLF1", 1, 2, *key) or size != len(data):
         raise ValueError(f"invalid floor {name}")
-    if pieces_off < TLF.size or pieces_off + pieces * TLF_PIECE.size > size or coll_off + coll_size > size:
+    # bake_facility_floors.py writes pieces, door frames, floor triangles and collision in that
+    # order; Level::loadFloor reads every record of each, so no array may run into the next.
+    if not (TLF.size <= pieces_off and pieces_off + pieces * TLF_PIECE.size <= doors_off
+            and doors_off + doors * TLF_DOOR.size <= tris_off
+            and tris_off + tris * TLF_TRI.size <= coll_off and coll_off + coll_size <= size):
         raise ValueError(f"invalid floor {name}")
     rooms = []
     for i in range(pieces):
