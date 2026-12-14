@@ -2,6 +2,7 @@
 
 #include "core/crash.h"
 #include "core/load_profile.h"
+#include "core/log.h"
 #include "render/quality.h"
 #include <algorithm>
 #include <cmath>
@@ -39,8 +40,24 @@ bool span(uint32_t off, uint32_t count, uint32_t stride, uint32_t size) {
 bool section(uint32_t off, uint32_t count, uint32_t stride, uint32_t size) {
     return off % 128 == 0 && span(off, count, stride, size);
 }
+uint32_t gReadCount = 0; // Zone::load open timing (one main-thread caller)
 bool readAt(FILE* f, uint32_t off, void* dst, size_t bytes) {
+    ++gReadCount;
     return fseek(f, static_cast<long>(off), SEEK_SET) == 0 && fread(dst, 1, bytes, f) == bytes;
+}
+// Model-header validation of a TZ already opened this session. Each check is one small
+// SD read per chunk mesh (about 1.4 ms each in Old Azahar, 100 ms to reopen 2200.tz),
+// and the result only depends on the file's bytes. The key hashes the path, the header
+// and the whole chunk table (every blob offset, size and budget), which are read on each
+// open anyway; the structural checks that need no blob read still run every time.
+struct ValidEntry { uint64_t key; uint32_t chunks; bool letters[Zone::kMaxChunks]; uint16_t batches[Zone::kMaxChunks]; };
+constexpr int kValidEntries = 4;
+ValidEntry gValid[kValidEntries];
+uint32_t gValidNext = 0;
+uint64_t fnv64(uint64_t h, const void* data, size_t bytes) {
+    const uint8_t* p = static_cast<const uint8_t*>(data);
+    for (size_t i = 0; i < bytes; ++i) h = (h ^ p[i]) * 1099511628211ull;
+    return h;
 }
 bool bounds(const float* lo, const float* hi) {
     for (int i = 0; i < 3; ++i)
@@ -432,6 +449,7 @@ bool Zone::load(const char* path) {
     impl_ = new(std::nothrow) Impl;
     if (!impl_) return fail("zone: out of heap");
     Impl& z=*impl_;
+    gReadCount=0;
     z.file=fopen(path,"rb");
     if (z.file) setvbuf(z.file, nullptr, _IOFBF, 128 * 1024);
     // Metadata is many small reads scattered over the file. Through the loader's 128 KiB
@@ -466,6 +484,12 @@ bool Zone::load(const char* path) {
     else for (uint32_t i=0;ok && i<h.chunks;++i) {
         ok=readAt(meta,h.chunkOff+i*stride,&z.chunks[i],stride);
     }
+    uint64_t validKey=0;
+    const ValidEntry* cached=nullptr;
+    if (ok) {
+        validKey=fnv64(fnv64(fnv64(14695981039346656037ull,path,strlen(path)),&h,sizeof(h)),z.chunks,h.chunks*sizeof(Chunk));
+        for (const ValidEntry& e:gValid) if (e.key==validKey && e.chunks==h.chunks) cached=&e;
+    }
     for (uint32_t i=0;ok && i<h.chunks;++i) {
         const Chunk& c=z.chunks[i];
         ok=c.zone>0 && c.zone<=65535 && c.firstVis<=h.vis && c.numVis<=h.vis-c.firstVis &&
@@ -485,6 +509,7 @@ bool Zone::load(const char* path) {
         bool letters=false;
         uint16_t letterBatches=0;
         auto acceptModel=[&](const Chunk& mesh) {
+            if (cached) return true;
             uint16_t batches=0;
             if (!validModel(meta, mesh, h.poolOff, h.poolSize, &letters, &batches)) return false;
             if (batches>letterBatches) letterBatches=batches;
@@ -497,8 +522,8 @@ bool Zone::load(const char* path) {
             if (low.size) ok=ok && section(low.offset,low.size,1,h.size) && acceptModel(low);
             else ok=ok && !(low.offset || low.geom || low.tex || low.draws || low.tris);
         }
-        z.letters[i]=letters;
-        z.letterBatches[i]=letterBatches;
+        z.letters[i]=cached ? cached->letters[i] : letters;
+        z.letterBatches[i]=cached ? cached->batches[i] : letterBatches;
     }
     // Sections must be disjoint, including blobs (prevents aliasing metadata).
     uint32_t starts[kMaxChunks*2+6], ends[kMaxChunks*2+6];
@@ -535,10 +560,23 @@ bool Zone::load(const char* path) {
         }
         ok=geom<=kGeometryBudget && tex<=kTextureBudget && draws<=150 && (h.version==1 || tris<=kTriangleBudget);
     }
+    if (ok && !cached) {
+        ValidEntry& e=gValid[gValidNext++ % kValidEntries];
+        e.key=validKey;
+        e.chunks=h.chunks;
+        memcpy(e.letters,z.letters,sizeof(e.letters));
+        memcpy(e.batches,z.letterBatches,sizeof(e.batches));
+    }
+    const uint64_t validT1 = tt::loadprof::nowUs();
+    const uint32_t validReads = gReadCount;
     if (ok) {
         ok=collision_.loadFrom(meta,h.collisionOff,h.collisionSize,"tz collision");
     }
     if (meta) fclose(meta);
+    TT_LOG("zone open: validate %lu ms (%lu reads%s), collision %lu ms",
+           static_cast<unsigned long>((validT1 - metaT0) / 1000), static_cast<unsigned long>(validReads),
+           cached ? ", models known" : "",
+           static_cast<unsigned long>((tt::loadprof::nowUs() - validT1) / 1000));
 #ifdef __3DS__
     if (ok) {
         z.models=new(std::nothrow) render::Model[h.chunks];
