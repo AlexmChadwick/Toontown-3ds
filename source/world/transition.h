@@ -62,6 +62,8 @@ public:
 
     // Call after place.load() and player.reset() have completed behind the black frame
     void notifyLoaded(u32 loadedZone, Place& place, Player& player, net::Client* net);
+    // Reads the Toon HQ door leaves this place can swing (on its load frame, behind the card).
+    void prepareHqDoors(const Place& place);
 
     // Per-frame tick
     void update(float dt, Player& player, Place& place, net::Client* net);
@@ -82,6 +84,8 @@ private:
     // origin (tools/pipeline/door_colors.py). A place with colour lines but none for this door
     // (a Toon HQ outside: its own model carries the leaves) draws no generic leaves.
     void pickDoorTint(const Place& place);
+    // Reads door_<n>'s leaves and holes into hqModels_[n] unless they are already there.
+    void loadHqDoor(const HqDoor& door);
 
     TransitionType type_ = TransitionType::None;
     TransitionPhase phase_ = TransitionPhase::Idle;
@@ -128,8 +132,8 @@ private:
     float doorTint_[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     bool doorLeaves_ = true; // draw door_double_round_ur's leaves at this door
     const HqDoor* hqDoor_ = nullptr;   // this door is a Toon HQ's own (world/hq_doors.h)
-    const HqDoor* hqLoaded_ = nullptr; // whose leaves and holes hqModels_ hold
-    render::Model hqModels_[4];        // right, left, hole_right, hole_left
+    const HqDoor* hqLoaded_[2] = {};   // whose leaves and holes hqModels_[n] hold (door_<n>)
+    render::Model hqModels_[2][4];     // per door_<n>: right, left, hole_right, hole_left
     bool doorActive_ = false;
     // The door movie waits at the threshold for the AI's setOtherZoneIdAndDoId / rejectEnter.
     bool doorAwaitReply_ = false;

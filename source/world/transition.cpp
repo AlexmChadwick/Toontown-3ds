@@ -128,8 +128,9 @@ void Transition::shutdown() {
     doorModelLeft_.unload();
     doorHoleRight_.unload();
     doorHoleLeft_.unload();
-    for (render::Model& m : hqModels_) m.unload();
-    hqLoaded_ = nullptr;
+    for (auto& set : hqModels_)
+        for (render::Model& m : set) m.unload();
+    hqLoaded_[0] = hqLoaded_[1] = nullptr;
     // [end interior life: door leaves]
     reset();
 }
@@ -241,15 +242,41 @@ void Transition::pickDoorTint(const Place& place) {
         hqDoor_ = nullptr;
         return;
     }
-    if (hqLoaded_ != hqDoor_) {
-        static const char* const kParts[4] = {"right", "left", "hole_right", "hole_left"};
-        for (int k = 0; k < 4; k++) {
-            char path[96];
-            snprintf(path, sizeof(path), "romfs:/baked/hq_doors/%s_%d_%s.ttm", hqDoor_->hq, hqDoor_->n, kParts[k]);
-            hqModels_[k].unload();
-            hqModels_[k].load(path);
+    if (hqDoor_->n < 0 || hqDoor_->n > 1) {
+        hqDoor_ = nullptr;
+        return;
+    }
+    loadHqDoor(*hqDoor_);
+}
+
+void Transition::loadHqDoor(const HqDoor& door) {
+    if (door.n < 0 || door.n > 1 || hqLoaded_[door.n] == &door) return;
+    static const char* const kParts[4] = {"right", "left", "hole_right", "hole_left"};
+    for (int k = 0; k < 4; k++) {
+        char path[96];
+        snprintf(path, sizeof(path), "romfs:/baked/hq_doors/%s_%d_%s.ttm", door.hq, door.n, kParts[k]);
+        hqModels_[door.n][k].unload();
+        hqModels_[door.n][k].load(path);
+    }
+    hqLoaded_[door.n] = &door;
+}
+
+void Transition::prepareHqDoors(const Place& place) {
+    // Four RomFS reads per door took 36 ms of the frame a Toon walked into a Toon HQ (Old Azahar),
+    // and of the card-drop frame after arriving through one. Read the place's HQ doors here, on
+    // its load frame behind the card. Called before the frame fence: the frame in flight is the
+    // card, which draws no door.
+    for (int i = 0; i < place.numPoints(); i++) {
+        const char* name = place.pointAt(i).name;
+        const char* hq = strstr(name, ":toon_landmark_");
+        const char* door = strstr(name, "_DNARoot/door_");
+        if (!hq || !door || strchr(door + 14, '_')) continue;
+        hq += 15;
+        const int n = atoi(door + 14);
+        for (const HqDoor& d : kHqDoors) {
+            if (d.flat && d.n == n && strlen(d.hq) == size_t(door - hq) && !strncmp(hq, d.hq, door - hq))
+                loadHqDoor(d);
         }
-        hqLoaded_ = hqDoor_;
     }
 }
 
@@ -1030,9 +1057,9 @@ void Transition::drawWorld(render::Renderer& renderer) {
         Mtx_Identity(&door);
         Mtx_Translate(&door, doorOriginX_, doorOriginY_, doorOriginZ_, true);
         Mtx_RotateZ(&door, doorOriginH_ * kDegToRad, true);
-        render::Model& hole = hqModels_[out ? 3 : 2];
+        render::Model& hole = hqModels_[hqDoor_->n][out ? 3 : 2];
         if (hole.loaded()) renderer.drawModel(hole, door);
-        render::Model& leaf = hqModels_[out ? 1 : 0];
+        render::Model& leaf = hqModels_[hqDoor_->n][out ? 1 : 0];
         if (leaf.loaded()) {
             const float* hinge = out ? hqDoor_->left : hqDoor_->right;
             C3D_Mtx m = door;

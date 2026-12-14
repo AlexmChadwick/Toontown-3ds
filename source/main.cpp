@@ -461,6 +461,7 @@ int main() {
     // Place transitions: tunnels, building doors, teleports, and death.
     tt::world::Transition transition;
     transition.init();
+    transition.prepareHqDoors(place); // boot: before the first frame draws anything
     unsigned hoodsAvailable = 0;
     for (int i = 0; i < tt::ui::kNumTeleportHoods; i++) {
         if (tt::world::Place::available(tt::ui::kTeleportHoods[i])) hoodsAvailable |= 1u << i;
@@ -2803,6 +2804,7 @@ int main() {
                         level.shutdown();
                     }
                     syncZoneSystems();
+                    transition.prepareHqDoors(place);
                     place.arrival(zoneFrom, &zoneAx, &zoneAy, &zoneAz, &zoneAh);
                     player.setCollision(&place.collision());
                     player.reset(zoneAx, zoneAy, zoneAz, zoneAh);
