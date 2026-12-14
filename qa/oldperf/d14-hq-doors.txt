@@ -1,0 +1,39 @@
+085ed01c39dd105ed58783bc60a3003ea83f3997
+
+Toon HQ door leaves read before the Toon reaches them, Old 3DS Azahar, 2026-12-14 (Dec 13 loop round 9)
+Product 085ed01, 3DSX c4c39c8b, CIA 78238b12. Emulator timing is not cycle accurate; Azahar
+finishes SD and RomFS opens on vblank boundaries.
+
+Cause: walking into a Toon HQ door read that door's four leaf and hole models from RomFS on
+the trigger frame (36 ms in Old Azahar). Arriving through an HQ door read them again on the
+card-drop frame, and the next door of the same HQ replaced them.
+Change: Transition::prepareHqDoors reads every HQ door of the place (one model set per
+door_<n>) at boot and on the place's load frame behind the card; a set already loaded is kept.
+On the travel route all eight models load once at boot (TTC and Loopy Lane share hqTT), about
+32 KiB linear, and never again.
+
+Hitch lines, offline travel route (no shot frames), before r9d13-travel (17a14ff), after r9d13-hq:
+  approach HQ door 0 (walk-in frame)        place 109.96  ->  place 67.30
+     (the rest is the autotest placing the Toon 300 units away plus the first destination stat)
+  outside back (card-drop, black fade)       place 121.80  ->  place 91.25
+  outside front (card-drop, black fade)      place 122.19  ->  place 91.24
+  Loopy Lane (card-drop, black fade)         place  91.15  ->  place 117.63   (worse, see below)
+  inside front (HQ interior load, card)      place 642.37  ->  place 675.99   (worse, see below)
+The two worse frames run no HQ door code (no model load is logged in them). In both the extra
+time sits around SD reads (Loopy Lane: between the last chunk publish and the ambient sound
+reads; interior: before the interior model read). The boot change shifts the timing of every
+later read, and Azahar rounds each to a vblank, so this is likely SD order. Not proven.
+Hitch lines in the travel log: 26 to 26; play-frame (walk-in) hitch over 100 ms: 1 to 0.
+
+Not captured: a mid-swing frame of the HQ leaves (the travel route keeps no per-frame shots).
+Arrival shots and the travel check pass; the swing is owed on a console (HARDWARE-OWED 19).
+
+Travel check (tools/perf_test/travel.py --titles): completed zones 2226 2742 2200 2742 2200
+2000 2301 2000, four door endpoints, both Playground actions, interior Map titles match, 0 panics.
+Regressions on the same code (3DSX c4c39c8b):
+  four-Cog movies (r9d13-hqmovies): rewardDone, 0 hitch lines, 0 panics
+  front end with Toontorial (r9d13-hqfe): reaches 20502; skip (r9d13-hqskip): skipTutorialResponse 1
+  CIA (r9d13-hqcia): cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP, VRAM RO; boots Old 3DS and
+  finishes its autotest (the first CIA run at load average 9.6 did not reach its steps in 28 s;
+  rerun with 60 s)
+  static size 3,989,788 bytes (budget 4 MB), no C++ warnings

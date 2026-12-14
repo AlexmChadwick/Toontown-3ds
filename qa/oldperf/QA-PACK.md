@@ -1,4 +1,4 @@
-17a14ff8ab1e687f0735809c3b8e79f3d925256b
+085ed01c39dd105ed58783bc60a3003ea83f3997
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -88,12 +88,18 @@ every time, and the minimap was read on the first fade-in frame. The answers are
 now remembered and the map is read on a card frame: in Old Azahar travel the
 three 41 ms map frames and the repeat-trigger frames (67 and 33 ms) are gone; a
 first trigger to a new zone still pays its stat ([trigger and map](d14-trigger-map.txt)).
+Walking into a Toon HQ read its door leaves from RomFS on the walk-in frame
+(110 ms frame in Old Azahar). Each place's HQ doors are now read on its load
+frame behind the card: walk-in 110 to 67 ms, card-drop after leaving the HQ
+122 to 91 ms; two other load frames rose about 30 ms without running that code
+([HQ doors](d14-hq-doors.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `17a14ff8ab1e687f0735809c3b8e79f3d925256b`
-- `toontown3ds.3dsx` SHA-256: `602c536428a28bc77eafc459d653ab2b4afe311e4bf58ecefba499e0c0a4bc13`
-- `toontown3ds.cia` SHA-256: `33b58c2cbd2cf34cfdcb826d3e5f8ab10293fa0859095a3072d00898204fca4b`
-- Previous product: `a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7` (3DSX `80b39e48`, CIA `c900ab9b`)
+- Product: `085ed01c39dd105ed58783bc60a3003ea83f3997`
+- `toontown3ds.3dsx` SHA-256: `c4c39c8b17c0c0c2015bc817e1666981d30bba0de80dc54af5d9e233b2a7475d`
+- `toontown3ds.cia` SHA-256: `78238b12aed1b8742a97cd91cf58296f72689afa5e565309226d5b3131cc3a70`
+- Previous product: `17a14ff8ab1e687f0735809c3b8e79f3d925256b` (3DSX `602c5364`, CIA `33b58c2c`)
+- Earlier product: `a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7` (3DSX `80b39e48`, CIA `c900ab9b`)
 - Earlier product: `2eceee5be0287e8be279f5e5a44b0321003c9d86` (3DSX `d0df7744`, CIA `69bb0822`)
 - Earlier product: `a6c4f6859737937ebe0abfb49b69d08f6f1c3ea4` (3DSX `2fbe4d89`, CIA `17e4be60`)
 - Earlier product: `61e41e2877c29981eaef849d4482b45cdeb5b689` (3DSX `0d448a05`, CIA `1366b40c`)
@@ -387,3 +393,6 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 18. Walk into a door or tunnel you have not used yet this session, then the
    same one again: neither should stutter as the walk-in starts. After each
    arrival the Map tab must show the new place's map at once.
+19. Walk into both doors of a Toon HQ from the street and walk out of each:
+   the HQ's own door leaves must swing open on every door with the right
+   leaf on each side, and the walk-in must not pause.

@@ -2805,3 +2805,12 @@ first triggers unchanged. Four-Cog movies rewardDone with no hitch line;
 front end with Toontorial and skip pass; CIA boots (cia_profile 268 MHz /
 no L2 / Legacy 64 MB). 0 panics. Linear free low 10.7 MiB in travel
 (streaming order on Loopy Lane; other steps equal). Console timing owed.
+
+`r9d13-hq*`, Old 3DS Azahar, 2026-12-14, `085ed01` (Toon HQ door leaves
+read behind the card), 3DSX `c4c39c8b`, CIA `78238b12`. Offline travel
+passes; HQ walk-in frame 110 to 67 ms, card-drop after leaving the HQ 122
+to 91 ms, Loopy Lane card-drop 91 to 118 ms and HQ interior load 642 to
+676 ms (no HQ door code in those frames). Four-Cog movies rewardDone with
+no hitch line; front end with Toontorial and skip pass; CIA boots
+(cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. HQ leaf swing not
+captured. Console timing owed.

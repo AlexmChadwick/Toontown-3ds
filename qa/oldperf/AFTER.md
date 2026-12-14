@@ -448,3 +448,12 @@ trigger frames (66.8 and 32.8 ms) are gone, hitch lines 31 to 26; a first
 trigger to a new zone still pays its stat (33 to 41 ms in the emulator).
 Travel, four-Cog movies, front end with Toontorial and skip pass, CIA boots,
 0 panics. See [d14-trigger-map.txt](d14-trigger-map.txt).
+
+Toon HQ door leaves read ahead (Dec 13 round 9, product `085ed01`, 3DSX
+`c4c39c8b`, CIA `78238b12`): each place's HQ door models are read at boot or
+on its load frame behind the card instead of on the walk-in frame. Old Azahar
+offline travel: HQ walk-in frame 110 to 67 ms, card-drop after leaving the HQ
+122 to 91 ms; the Loopy Lane card-drop (91 to 118 ms) and HQ interior load
+(642 to 676 ms) rose without running that code, likely SD order. Travel,
+four-Cog movies, front end with Toontorial and skip pass, CIA boots, 0 panics.
+See [d14-hq-doors.txt](d14-hq-doors.txt).
