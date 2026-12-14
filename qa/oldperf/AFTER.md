@@ -438,3 +438,13 @@ the departure movie. Old Azahar offline travel: the card's first frame was
 ahead, 0 ms'); travel, four-Cog movies and front end pass, 0 panics. The
 Toontorial entry card still reads them (no departure movie). See
 [d13-card-ahead.txt](d13-card-ahead.txt).
+
+Installed-zone memo and minimap on a card frame (Dec 13 round 9, product
+`17a14ff`, 3DSX `602c5364`, CIA `33b58c2c`): door and tunnel triggers no
+longer stat the SD card for a zone already asked, and the destination
+minimap is read on a loading card frame instead of the first fade-in frame.
+Old Azahar offline travel: the three 40 to 41 ms map frames and the repeat
+trigger frames (66.8 and 32.8 ms) are gone, hitch lines 31 to 26; a first
+trigger to a new zone still pays its stat (33 to 41 ms in the emulator).
+Travel, four-Cog movies, front end with Toontorial and skip pass, CIA boots,
+0 panics. See [d14-trigger-map.txt](d14-trigger-map.txt).

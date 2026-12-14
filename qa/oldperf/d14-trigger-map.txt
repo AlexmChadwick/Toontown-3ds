@@ -1,0 +1,53 @@
+17a14ff8ab1e687f0735809c3b8e79f3d925256b
+
+Installed-zone memo and minimap read on a card frame, Old 3DS Azahar, 2026-12-13 (Dec 13 loop round 9)
+Product 17a14ff, 3DSX 602c5364, CIA 33b58c2c. Emulator timing is not cycle accurate, and
+Azahar finishes SD file opens on vblank boundaries, so the SD stat costs below are likely
+much larger than on a console.
+
+Cause 1: Place::available (asked on the frame a door or tunnel trigger fires, and every frame
+while a boss controller waits for its boss state) stats up to three SD files each time.
+Change: remember the answers per zone (32 entries, main thread). The installed set cannot
+change while the app runs.
+
+Cause 2: the destination minimap (.tmap) was read on the first fade-in frame after the card.
+Change: read it on a loading card frame (after the frame fence; the card's bottom screen
+never draws the map). Interiors keep their street map from the play path.
+
+Play-frame hitch lines, offline travel route (no shot frames):
+  before r8d13-travel (a7840ec)                       after r9d13-travel (17a14ff)
+  approach tunnel 2226   place 40.89 (first stat)     place 40.89 (first time, unchanged)
+  Loopy Lane fade-in     ui 41.50 (map read)          none
+  approach HQ door 0     place 109.63                 place 109.96 (unchanged, not a stat)
+  approach door_origin_1 place 32.72 (first stat)     place 32.80 (first time, unchanged)
+  approach HQ door 1     place 66.82 (repeat stat)    none
+  approach door_origin_0 place 32.82 (repeat stat)    none
+  Playground touch       ui 40.09 (map read)          none
+  approach tunnel 2301   place 40.63 (first stat)     place 40.63 (first time, unchanged)
+  Playground pad         ui 40.20 (map read)          none
+Card frames grew by about 33 to 42 ms each where the map read moved (Loopy Lane 743.5 to
+776.9 ms, Playground 1386.9 to 1428.8 ms); those frames show the static loading card.
+Hitch lines in the travel log: 31 to 26.
+
+A first trigger to a zone not yet asked still pays its SD stat. Scanning the zones and
+interiors directories at boot (2,158 interior files) was not done: it trades a one-time
+stat per new door for a longer boot, and console SD stat cost is unknown.
+
+Travel check (tools/perf_test/travel.py --titles):
+  Completed zones: 2226 2742 2200 2742 2200 2000 2301 2000
+  Four door endpoints, both Playground actions, no extra zone load
+  Both interior Map titles match the street
+  emulator panics: 0; median fps 29.9 (low samples are load frames)
+  Bottom map after every arrival reviewed: /workspace/shots/codex-3ds-oldperf/r9d13-map-bottoms.png
+  (Loopy Lane on the street and inside the HQ, TTC, Punchline Place)
+Linear free: every step equals r8d13 except Loopy Lane's steady state, 11233K to 10721K.
+The shifted card timing staged one chunk in a different order (31 vs 32 stages); draws and
+triangles on screen are the same (103 / 8093).
+
+Regressions on the same code (3DSX 602c5364):
+  four-Cog movies (r9d13-movies): rewardDone, 0 hitch lines, 0 panics
+  front end with Toontorial (r9d13-fe): reaches 20502, same hitch lines as r8d13-fe
+  skip path (r9d13-skip): skipTutorialResponse 1, TTC reached, autotest finished
+  CIA (r9d13-cia): cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP, VRAM RO; boots Old 3DS,
+  autotest finishes (ndspInit fails without dspfirm.cdc in the emulator, as before)
+  static size 3,988,652 bytes (budget 4 MB), no C++ warnings

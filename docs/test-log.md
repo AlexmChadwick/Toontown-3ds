@@ -2796,3 +2796,12 @@ travel: 8 of 8 cards read ahead, card first frame 127 ms to under 100 ms
 rewardDone with no hitch line; front end with Toontorial and skip pass;
 CIA boots (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Linear
 free low 11.2 MiB in travel. Console timing owed.
+
+`r9d13-*`, Old 3DS Azahar, 2026-12-13, `17a14ff` (installed-zone memo,
+minimap read on a card frame), 3DSX `602c5364`, CIA `33b58c2c`. Offline
+travel passes (titles, maps after every arrival reviewed); map fade-in
+frames (41 ms ui) and repeat-trigger frames (66.8 / 32.8 ms place) gone,
+first triggers unchanged. Four-Cog movies rewardDone with no hitch line;
+front end with Toontorial and skip pass; CIA boots (cia_profile 268 MHz /
+no L2 / Legacy 64 MB). 0 panics. Linear free low 10.7 MiB in travel
+(streaming order on Loopy Lane; other steps equal). Console timing owed.

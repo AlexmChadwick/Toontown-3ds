@@ -1,4 +1,4 @@
-a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7
+17a14ff8ab1e687f0735809c3b8e79f3d925256b
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -83,12 +83,18 @@ Every transition's loading card read its three RomFS models on its first
 frame, which froze that frame about 127 ms in Old Azahar. They are now read
 on the loader during the departure movie: 8 of 8 travel cards show with no
 read and no frame over 100 ms on the card ([card read-ahead](d13-card-ahead.txt)).
+Door and tunnel triggers asked the SD card whether the destination is installed
+every time, and the minimap was read on the first fade-in frame. The answers are
+now remembered and the map is read on a card frame: in Old Azahar travel the
+three 41 ms map frames and the repeat-trigger frames (67 and 33 ms) are gone; a
+first trigger to a new zone still pays its stat ([trigger and map](d14-trigger-map.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7`
-- `toontown3ds.3dsx` SHA-256: `80b39e4806058ea73188d76e0a83912b70746d497f15d51aa88e9ea619317616`
-- `toontown3ds.cia` SHA-256: `c900ab9b49244fa4e49f4f91b13f3c452f33d9f1c9f195a64918b67366da5f2d`
-- Previous product: `2eceee5be0287e8be279f5e5a44b0321003c9d86` (3DSX `d0df7744`, CIA `69bb0822`)
+- Product: `17a14ff8ab1e687f0735809c3b8e79f3d925256b`
+- `toontown3ds.3dsx` SHA-256: `602c536428a28bc77eafc459d653ab2b4afe311e4bf58ecefba499e0c0a4bc13`
+- `toontown3ds.cia` SHA-256: `33b58c2cbd2cf34cfdcb826d3e5f8ab10293fa0859095a3072d00898204fca4b`
+- Previous product: `a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7` (3DSX `80b39e48`, CIA `c900ab9b`)
+- Earlier product: `2eceee5be0287e8be279f5e5a44b0321003c9d86` (3DSX `d0df7744`, CIA `69bb0822`)
 - Earlier product: `a6c4f6859737937ebe0abfb49b69d08f6f1c3ea4` (3DSX `2fbe4d89`, CIA `17e4be60`)
 - Earlier product: `61e41e2877c29981eaef849d4482b45cdeb5b689` (3DSX `0d448a05`, CIA `1366b40c`)
 - Earlier product: `2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4` (3DSX `6a3c01be`, CIA `060ea5ca`)
@@ -378,3 +384,6 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 17. Walk through a few doors and tunnels and time the loading card: it
    should appear without a pause after the fade, and the card's logo, scroll
    and tip text must be complete on its first frame.
+18. Walk into a door or tunnel you have not used yet this session, then the
+   same one again: neither should stutter as the walk-in starts. After each
+   arrival the Map tab must show the new place's map at once.
