@@ -2633,11 +2633,11 @@ int main() {
 
         // Streets stream per visgroup; crossing into another server cell changes interest.
         // The draw cap follows this camera, so chunks behind the toon do not spend it.
-        // In an Old 3DS battle four Cogs, Toons, props and shadows add about 70 draws to the zone's
-        // 130 / 150 (197 draws and 16.3k triangles at peak); leave them part of the frame envelope.
+        // In an Old 3DS battle four Cogs, Toons, props, shadows and nametags add 50 to 71 draws to the
+        // zone's 130 / 150 (197 draws and 16.3k triangles at peak); leave them part of the frame envelope.
         {
             const bool reserve = battle.inBattle() && !tt::render::activeQuality().new3ds;
-            place.zone().setFrameReserve(reserve ? 50u : 0u, reserve ? 3000u : 0u);
+            place.zone().setFrameReserve(reserve ? 70u : 0u, reserve ? 3000u : 0u);
         }
         place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
         place.update(player.x(), player.y(), player.z(), onStreetCell, nullptr);
