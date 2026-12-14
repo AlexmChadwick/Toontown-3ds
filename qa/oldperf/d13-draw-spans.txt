@@ -1,0 +1,46 @@
+Untinted drawModel spans, Dec 13 round 6, product 2eceee5be0287e8be279f5e5a44b0321003c9d86
+
+Change: Renderer::drawModel without tints or slot textures goes through
+drawModelCached, the recorded command span path zone chunks already used.
+Cog heads, battle and Cog attack props, interiors, the Make-a-Toon room
+and other untinted models copy their recorded citro3d batch words on
+later frames. Tinted draws, the sky pass, single-batch draws (explosion
+frames), base-tinted draws (drop shadows) and models with relative
+indices still draw batch by batch (drawModelDirect).
+
+Build: 3DSX d0df7744c9533aa7758ccb697e03527cfb60f889ddad1d4062a2454276803ae9
+(reproduced from the commit), CIA 69bb0822f140390de9416e2dae6e6d832bc1a7e61794722256728e015e35b12d,
+cia_profile: 268 MHz, no L2, Legacy, 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff,
+RO 1f000000..1f5fffff. No C++ warnings. Static 3.99 MB (unchanged).
+Previous product a6c4f68 (3DSX 2fbe4d89).
+
+Old Azahar (emulated, not cycle accurate), four-Cog movies with shots on
+the loopback fixture, both builds, mean of 9 battle profiler windows:
+
+| section | a6c4f68 | 2eceee5 |
+|---------|---------|---------|
+| dact (Cogs, heads, props) | 0.371 ms | 0.270 ms |
+| dplace | 0.470 | 0.474 |
+| dtoons | 0.162 | 0.162 |
+| dshadow | 0.071 | 0.071 |
+| draws per frame (45 stats lines) | 159.4 | 158.4 |
+
+rewardDone on both, 0 panics, 0 span refusals. Battle frames differ only
+by animation phase; heads, props and the periscope cycle reviewed side by
+side (/workspace/shots/codex-3ds-oldperf/r6d13-heads-pairs.png).
+
+Mono view: shots: 18 of 20 captures byte-identical to a6c4f68; the
+zone_load pair differs in the random Toon Tip only.
+Stereo view: shots (slider max): 26 of 29 captures byte-identical to the
+r9 baseline (80668a2); the 3 loading-card captures differ in the tip;
+right eye replay never refused.
+Offline travel: 8 arrivals, four door endpoints, both Playground actions,
+titles match, 0 panics (sheet /workspace/shots/codex-3ds-oldperf/r6d13-travel-sheet.png).
+Front end with Toontorial (fake server): reaches zone 20502, rooms and
+props look right, 0 panics (/workspace/shots/codex-3ds-oldperf/r6d13-fe-pairs.png,
+new build only; the round 5 front-end PNGs had been removed).
+
+Not proven: console CPU per draw, GPU time (the GPU receives the same
+commands). The box was loaded (load average about 8) during the runs.
+Runs r6d13-old-movies, r6d13-new-movies, r6d13-{old,new}-views,
+r6d13-new-sviews, r6d13-new-travel, r6d13-new-fe.

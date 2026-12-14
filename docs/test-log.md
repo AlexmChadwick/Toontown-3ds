@@ -2780,3 +2780,11 @@ fps. Four-Cog movies with shots match frame for frame apart from animation
 phase; stereo movies finish on the rerun (first run hit the Azahar pause);
 offline travel and front end with Toontorial pass. 0 panics. Heap and
 linear as before (linfree 11.1 MiB). Console timing owed.
+
+`r6d13-*`, Old 3DS Azahar, 2026-12-13, `2eceee5` (untinted drawModel spans),
+3DSX `d0df7744`. Four-Cog movies vs a6c4f68: Cog drawing 0.37 to 0.27 ms,
+same draws (about 158), rewardDone. Mono view captures 18 of 20 and
+stereo 26 of 29 byte-identical (the rest are loading tips), replay never
+refused. Offline travel and front end with Toontorial pass. 0 panics.
+Heap and linear as before (linfree about 10.4 MiB in battle). Console
+timing owed.

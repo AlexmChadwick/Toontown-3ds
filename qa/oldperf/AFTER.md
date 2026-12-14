@@ -424,3 +424,9 @@ stress Toons 3.72 to 2.63, 16 stress Toons 5.48 to 3.46 (Toon drawing
 3.77 to 1.80). Four-Cog movies: Cog drawing 0.31 to 0.20 ms. Same draws
 and triangles; movies, stereo movies, travel and front end pass, 0 panics.
 See [d13-morph-spans.txt](d13-morph-spans.txt).
+
+Untinted drawModel spans (Dec 13 round 6, product `2eceee5`, 3DSX `d0df7744`,
+CIA `69bb0822`): Cog heads, battle props, interiors and other untinted
+models copy recorded batch commands. Old Azahar four-Cog Cog drawing 0.37
+to 0.27 ms, same draws; view captures byte-identical apart from loading
+tips; travel and front end pass, 0 panics. See [d13-draw-spans.txt](d13-draw-spans.txt).
