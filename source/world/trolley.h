@@ -33,6 +33,7 @@ public:
     void draw2D(const net::Client& client, const C3D_Mtx& proj, const C3D_Mtx& view, u32 nowMs);
     void shutdown() {
         car_.unload();
+        carHood_ = 0;
         if (clockBuf_) C2D_TextBufDelete(clockBuf_);
         clockBuf_ = nullptr;
         clockShown_ = -1;
@@ -92,6 +93,7 @@ private:
     bool mgPending_ = false;
     const char* message_ = nullptr;
     render::Model car_;
+    u32 carHood_ = 0; // hood whose car is resident (0 = none)
     float carX_ = 15.751f, carY_ = 14.1588f, carZ_ = -0.984615f; // last drawn (seats ride with it)
 };
 

@@ -44,12 +44,20 @@ void TrolleyRide::setZone(u32 zoneId) {
         px_ = s.x, py_ = s.y, pz_ = s.z, ph_ = s.h;
         sphereY_ = s.hood == 5000 ? 13.88f : 14.88f;
     }
-    ::tt::gpu::frameSync();
-    car_.unload();
-    if (has_) {
+    // The car (196 KB linear) stays resident through its hood's streets and interiors, so coming
+    // back to the playground reads nothing (95 ms of the TTC load frame in Old Azahar). Another
+    // hood, a Cog HQ or the Toontorial frees it.
+    const u32 hood = zoneId < 10000 ? zoneId - zoneId % 1000 : 0;
+    if (carHood_ && carHood_ != hood) {
+        ::tt::gpu::frameSync();
+        car_.unload();
+        carHood_ = 0;
+    }
+    if (has_ && !carHood_) {
         char path[80];
         snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu_trolley.ttm", static_cast<unsigned long>(hood_));
         car_.load(path); // absent on older SD sets: the car stays baked into the zone then
+        carHood_ = hood_;
     }
 }
 
