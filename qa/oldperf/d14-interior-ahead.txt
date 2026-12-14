@@ -1,4 +1,4 @@
-d297e2999364c58f383ec9dba519c1bcc262073a
+f0dcb75df2244e9d98eb171a7afd72556ac182b3
 
 Interior model read ahead, Old 3DS Azahar, 2026-12-14 (Dec 14 loop round 18)
 Products c906ed0 (code) and d297e2999364c58f383ec9dba519c1bcc262073a (AGENTS.md note), 3DSX ef98a853, CIA a2bbfc09.
@@ -28,3 +28,20 @@ Pack build (cia-r18): full rebuild of d297e2999364c58f383ec9dba519c1bcc262073a, 
 no C++ warnings, static 3.99 MB; CIA a2bbfc09, cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP,
 RW 1ff00000..1ff7ffff, RO 1f000000..1f5fffff; boots Old 3DS and finishes its autotest with a 180 s
 window (r18d14-cia, run frame reviewed), 0 panics. Console timing owed.
+
+Departure pause (f0dcb75): the first entry's card frame still spent about 150 ms in the street
+Zone::unload joining its chunk loader mid warm-ring read. From the first departure frame
+Zone::pauseReads drops queued chunk reads and queues only cover for a chunk in view with nothing
+shown (no hole if the departure camera turns); the read in progress finishes during the movie;
+a cancelled transition resumes. (A first try that queued nothing drew 42 instead of 64 draws in the
+window holding the TTC tunnel departure; with the cover exception it is 50: far meshes stay up to
+the card instead of upgrading.)
+r18d14-pr (3DSX 439859df): HQ interior card frame 342 / 225 -> 192 / 192 ms, playable 375 / 257 ->
+224 / 224 ms; Loopy Lane 660, street walk-out 384, TTC 276, Punchline Place 459 ms (unchanged).
+Interior shots byte-identical, others differ only at clouds, the siren and Toon phase. Travel check
+passes; skip (r18d14-prskip) reaches TTC (skipTutorialResponse 1, frame reviewed). 0 panics.
+Over this round: HQ interior card frame 509 / 425 -> 192 / 192 ms.
+Pack build (cia2-r18): full rebuild of f0dcb75df2244e9d98eb171a7afd72556ac182b3, 3DSX 439859df (byte-identical
+to the travel build), no C++ warnings, static 3.99 MB; CIA a9575138, cia_profile 268 MHz, no L2,
+Legacy 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff, RO 1f000000..1f5fffff; boots Old 3DS and finishes
+its autotest (r18d14-cia2, 180 s window, run frame reviewed), 0 panics. Console timing owed.

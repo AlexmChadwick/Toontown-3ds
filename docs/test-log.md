@@ -2862,3 +2862,9 @@ model read ahead during the door movie), 3DSX `ef98a853`, CIA `a2bbfc09`.
 Travel: HQ interior load frame 509 / 425 to 342 / 225 ms, other arrivals
 unchanged, frames reviewed; skip reaches TTC; CIA boots with a 180 s window
 (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r18d14-pr*`, `r18d14-cia2`, Old 3DS Azahar, 2026-12-14, `f0dcb75` (street
+chunk reads paused during the departure movie), 3DSX `439859df`, CIA
+`a9575138`. Travel: HQ interior load frame 342 / 225 to 192 / 192 ms, other
+arrivals unchanged, frames reviewed; skip reaches TTC; CIA boots (cia_profile
+268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.

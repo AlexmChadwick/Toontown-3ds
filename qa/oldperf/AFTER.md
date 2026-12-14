@@ -519,3 +519,10 @@ read on the shared loader during the door movie. Old Azahar HQ interior load
 frame 509 / 425 to 342 / 225 ms (playable 541 / 458 to 375 / 257 ms). Travel
 and front-end skip pass, CIA boots, 0 panics. See
 [d14-interior-ahead.txt](d14-interior-ahead.txt).
+
+Departure pause (round 18, product `f0dcb75`, 3DSX `439859df`, CIA
+`a9575138`): the street stops queuing chunk reads once the departure movie
+starts (an uncovered chunk in view still reads), so the card frame's unload
+does not wait on the loader. Old Azahar HQ interior load frame 342 / 225 to
+192 / 192 ms (509 / 425 at the round start). See
+[d14-interior-ahead.txt](d14-interior-ahead.txt).

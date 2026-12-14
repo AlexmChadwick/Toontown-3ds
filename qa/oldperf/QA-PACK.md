@@ -1,4 +1,4 @@
-d297e2999364c58f383ec9dba519c1bcc262073a
+f0dcb75df2244e9d98eb171a7afd72556ac182b3
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -117,13 +117,17 @@ after the HQ 635 to 384 ms, TTC 438 to 366 ms, Punchline Place 626 to 459 ms
 ([zone sync](d14-zone-sync.txt)). The trolley car now stays resident through its
 hood instead of being read again on every playground arrival: TTC 366 to 269 ms.
 An interior's model is read on the loader during the door movie instead of on
-the card frame: HQ interior 509 / 425 to 342 / 225 ms ([interior read ahead](d14-interior-ahead.txt)).
+the card frame, and the street stops queuing chunk reads once the departure
+movie starts (only an uncovered chunk in view still reads), so the card frame's
+unload does not wait on one: HQ interior 509 / 425 to 192 / 192 ms
+([interior read ahead](d14-interior-ahead.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `d297e2999364c58f383ec9dba519c1bcc262073a`
-- `toontown3ds.3dsx` SHA-256: `ef98a853f69b1cd3d6a48d0fe908ba864a4759335c418e55bb0ba0e0a8ea98f8`
-- `toontown3ds.cia` SHA-256: `a2bbfc09bcb96dfdded0d5cc65aa2e419694679809414dc31ac9e1deda910a0e`
-- Previous product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
+- Product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3`
+- `toontown3ds.3dsx` SHA-256: `439859df1c68fb4fffde4f3154dbab02e6178915dd8bbbc176d3d5bdc2b4deb2`
+- `toontown3ds.cia` SHA-256: `a95751389ebce205af14ec6f3b09ee0e8b538237a60aeba291ebc4ce7df873a6`
+- Previous product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
+- Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
 - Earlier product: `817493a1bf070b89be971281318e4cbadf98693c` (3DSX `750e300c`, CIA `e97be4f9`)
 - Earlier product: `a9beab3a23e6a1b237ce9b4d486afa5b017dd544` (3DSX `1a3f72ad`, CIA `d6de28b9`)
@@ -453,4 +457,5 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 25. Walk into the Loopy Lane Toon HQ and other Toon buildings right after
    arriving on the street and again after standing a while: the interior must
    appear complete when its card drops, and its card should be shorter than
-   the street's. Time both.
+   the street's. Time both. Leave by a tunnel and a door while turning the
+   camera: no hole may open in the street during the departure movie.
