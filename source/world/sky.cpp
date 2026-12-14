@@ -45,9 +45,18 @@ void Sky::setZone(u32 zoneId, bool indoors) {
         for (const HoodSky& s : kCogSkies)
             if (s.hood == zoneId) want = &s;
     }
-    if (want ? dome_.loaded() && !strcmp(name_, want->name) : !dome_.loaded()) return;
+    if (indoors) {
+        // Keep the last hood's models (at most 221 KB, cog_sky) for the walk back out.
+        hidden_ = true;
+        return;
+    }
+    if (!want) {
+        shutdown();
+        return;
+    }
+    hidden_ = false;
+    if (dome_.loaded() && !strcmp(name_, want->name)) return;
     shutdown();
-    if (!want) return;
     snprintf(name_, sizeof(name_), "%s", want->name);
     world_ = want->world;
     for (int i = 0; i < 3; i++) horizon_[i] = want->horizon[i] / 255.0f;
@@ -62,7 +71,7 @@ void Sky::setZone(u32 zoneId, bool indoors) {
 }
 
 void Sky::draw(render::Renderer& renderer, const C3D_FVec& eye, bool fogged) {
-    if (!dome_.loaded()) return;
+    if (!dome_.loaded() || hidden_) return;
     // Drawn without depth, so a uniform scale about the eye only changes how far away the sky is,
     // not how it looks: keep every corner inside the far plane (cog_sky reaches 610 units and the
     // Cog HQ boxes over 1,500, past Old 3DS's 520), or the PICA clips them to the clear colour.
@@ -104,7 +113,8 @@ void Sky::shutdown() {
     cloud1_.unload();
     cloud2_.unload();
     name_[0] = 0;
-    horizon_[0] = 0x6A / 255.0f, horizon_[1] = 0xB0 / 255.0f, horizon_[2] = 0xD9 / 255.0f; // no sky: the old clear
+    hidden_ = false;
+    for (int i = 0; i < 3; i++) horizon_[i] = kNoSkyClear[i]; // no sky: the old clear
 }
 
 } // namespace tt::world
