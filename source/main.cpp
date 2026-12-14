@@ -4456,6 +4456,14 @@ int main() {
         } else {
             const bool tutorialCard = tutorialCardZone != 0;
             const float prog = tutorialCard || zonePhase == ZonePhase::Cover ? 0.12f : place.streamProgress();
+            // The card's bottom screen never draws the minimap, and this is after the frame's
+            // fence: read the new exterior's map here, not on the first fade-in frame (a 41 ms
+            // ui section in Old Azahar). Interiors keep their street map from the play path.
+            if (zonePhase == ZonePhase::Streaming && !tutorialCard && place.zoneId() == zoneDest) {
+                const tt::world::PlaceKind kind = tt::world::placeKind(zoneDest);
+                if (kind == tt::world::PlaceKind::Street) ui.setMapZone(zoneDest - zoneDest % 100);
+                else if (kind == tt::world::PlaceKind::Playground) ui.setMapZone(zoneDest);
+            }
             C2D_Prepare();
             zoneLoad.drawUi(renderer, bottom, stereoActive,
                             tutorialCard ? net.tutorialZones().toCanonical(tutorialCardZone) : zoneDest, prog);

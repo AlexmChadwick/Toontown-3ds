@@ -115,10 +115,23 @@ bool tzPath(u32 zoneId, char* out, size_t outSize) {
 } // namespace
 
 bool Place::available(u32 zoneId) {
+    // Each answer costs up to three SD stats (about a vblank each in Azahar), and it is asked on
+    // the frame a door or tunnel trigger fires and every frame of a boss controller's lobby. The
+    // installed set cannot change while the app runs, so remember the answers (main thread only;
+    // a full table just asks the SD card again).
+    static struct {
+        u32 zone;
+        bool yes;
+    } memo[32];
+    static u32 memoCount = 0;
+    for (u32 i = 0; i < memoCount; ++i)
+        if (memo[i].zone == zoneId) return memo[i].yes;
     Place probe;
     char path[96];
-    if (tzPath(zoneId, path, sizeof(path))) return true;
-    return probe.resolve(zoneId, "ttm", path, sizeof(path)) && probe.resolve(zoneId, "ttc", path, sizeof(path));
+    const bool yes = tzPath(zoneId, path, sizeof(path)) ||
+                     (probe.resolve(zoneId, "ttm", path, sizeof(path)) && probe.resolve(zoneId, "ttc", path, sizeof(path)));
+    if (memoCount < sizeof(memo) / sizeof(memo[0])) memo[memoCount++] = {zoneId, yes};
+    return yes;
 }
 
 void Place::setCamera(const C3D_FVec& eye, const C3D_FVec& target, float fovYDeg) {
