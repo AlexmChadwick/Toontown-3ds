@@ -246,6 +246,8 @@ struct Zone::Impl {
     float halfFovV = render::kTopFovYDeg * 0.5f * 3.14159265f / 180.0f; // setCamera's lens, vertical half angle (radians)
     float planHalfFovV = halfFovV;
     float planDist = 0.0f; // draw distance of the last plan (render::setPlaceFar may change it)
+    // setFrameReserve: draws / triangles the camera-capped frame leaves for actors (battle).
+    uint32_t reserveDraws = 0, reserveTris = 0, planReserveDraws = 0, planReserveTris = 0;
     int cell = -1;
     uint32_t geom = 0, tex = 0, tris = 0, draws = 0;
     // Far meshes of visible-set chunks outside the cone (coverMesh). They sit outside
@@ -263,6 +265,7 @@ struct Zone::Impl {
         bool haveCamera;
         Vec3 camEye, camTarget;
         float halfFovV, drawDistance;
+        uint32_t reserveDraws, reserveTris;
     };
     RecountKey recountKey{};
     bool recountValid = false;
@@ -674,8 +677,9 @@ static float screenRank(const Chunk& c, const Vec3& eye) {
 // Both caps apply to every chunk the frame submits. A chunk that does not fit is
 // left resident (its replacement may still be uploading) but it is not counted.
 constexpr uint32_t kSubmitDrawCap = 150;
-bool admitFrame(uint32_t& draws, uint32_t& tris, uint32_t addD, uint32_t addT) {
-    if (draws + addD > kSubmitDrawCap || tris + addT > Zone::kTriangleBudget) return false;
+bool admitFrame(uint32_t& draws, uint32_t& tris, uint32_t addD, uint32_t addT, uint32_t drawCap = kSubmitDrawCap,
+                uint32_t triCap = Zone::kTriangleBudget) {
+    if (draws + addD > drawCap || tris + addT > triCap) return false;
     draws += addD;
     tris += addT;
     return true;
@@ -701,7 +705,8 @@ bool sameRecount(const Zone::Impl& z, float drawDistance) {
     auto same3 = [](const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
     return z.recountValid && k.numOrder == z.numOrder && k.cell == z.cell && k.haveCamera == z.haveCamera &&
            same3(k.camEye, z.camEye) && same3(k.camTarget, z.camTarget) && k.halfFovV == z.halfFovV &&
-           k.drawDistance == drawDistance && !memcmp(k.resident, z.resident, n) && !memcmp(k.desired, z.desired, n) &&
+           k.drawDistance == drawDistance && k.reserveDraws == z.reserveDraws && k.reserveTris == z.reserveTris &&
+           !memcmp(k.resident, z.resident, n) && !memcmp(k.desired, z.desired, n) &&
            !memcmp(k.inCone, z.inCone, n) && !memcmp(k.parked, z.parked, n) && !memcmp(k.lod, z.lod, n) &&
            !memcmp(k.choice, z.choice, n) && !memcmp(k.order, z.order, z.numOrder * sizeof(z.order[0]));
 }
@@ -722,6 +727,8 @@ void keepRecount(Zone::Impl& z, float drawDistance) {
     k.camTarget = z.camTarget;
     k.halfFovV = z.halfFovV;
     k.drawDistance = drawDistance;
+    k.reserveDraws = z.reserveDraws;
+    k.reserveTris = z.reserveTris;
     z.recountValid = true;
 }
 void recountZone(Zone::Impl& z) {
@@ -768,6 +775,9 @@ void recountZone(Zone::Impl& z) {
     cameraBasis(z.camEye, z.camTarget, fwd, right, up);
     const float dist = tt::render::activeQuality().drawDistance;
     uint32_t nearDraws = 0, nearTris = 0, farDraws = 0, farTris = 0;
+    const bool reserve = z.h.version >= 2; // the same caps the plan used (setFrameReserve)
+    const uint32_t subCap = kSubmitDrawCap - (reserve ? z.reserveDraws : 0u);
+    const uint32_t triCap = Zone::kTriangleBudget - (reserve ? z.reserveTris : 0u);
     bool seen[Zone::kMaxChunks] = {};
     auto viewedChunk=[&](uint32_t i) -> bool {
         if (i >= z.h.chunks || !z.resident[i] || z.parked[i]) return false;
@@ -786,10 +796,10 @@ void recountZone(Zone::Impl& z) {
         const Chunk mesh = modelInfo(z.chunks[i], z.lod[i]);
         if (z.lod[i] == 0) {
             uint32_t dr = nearDraws, tr = nearTris;
-            if (admitFrame(dr, tr, mesh.draws, mesh.tris)) { nearDraws = dr; nearTris = tr; }
+            if (admitFrame(dr, tr, mesh.draws, mesh.tris, subCap, triCap)) { nearDraws = dr; nearTris = tr; }
         } else {
             uint32_t dr = nearDraws + farDraws, tr = nearTris + farTris;
-            if (admitFrame(dr, tr, mesh.draws, mesh.tris)) { farDraws += mesh.draws; farTris += mesh.tris; }
+            if (admitFrame(dr, tr, mesh.draws, mesh.tris, subCap, triCap)) { farDraws += mesh.draws; farTris += mesh.tris; }
         }
     };
     for (uint32_t j = 0; j < z.numOrder; ++j) {
@@ -873,6 +883,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     if (next>=0 && !replan && z.haveCamera && !z.plannedCam) replan=true;
     // A place far set after the first plan (Cog HQ hoods) must add the chunks past the PVS.
     if (next>=0 && !replan && z.planDist!=tt::render::activeQuality().drawDistance) replan=true;
+    if (next>=0 && !replan && (z.planReserveDraws!=z.reserveDraws || z.planReserveTris!=z.reserveTris)) replan=true;
     if (next>=0 && !replan && z.haveCamera && z.plannedCam) {
         const float dx=z.camEye.x-z.planEye.x, dy=z.camEye.y-z.planEye.y, dz=z.camEye.z-z.planEye.z;
         const float facing=fwd.x*z.planFwd.x+fwd.y*z.planFwd.y+fwd.z*z.planFwd.z;
@@ -915,6 +926,10 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // The draw and triangle caps count only chunks this frame will submit.
         // Memory caps still cover the cell.
         const bool viewCap = z.haveCamera && z.h.version>=2;
+        // Camera caps less the actor reserve (setFrameReserve); the no-camera cell keeps 130 / 150 / 15k.
+        const uint32_t upCap = kDrawBudget - (viewCap ? z.reserveDraws : 0u);
+        const uint32_t subCap = kSubmitDrawCap - (viewCap ? z.reserveDraws : 0u);
+        const uint32_t triCap = kTriangleBudget - (viewCap ? z.reserveTris : 0u);
         uint8_t seenView[kMaxChunks] = {};
         float rankDot[kMaxChunks] = {};
         if (viewCap) {
@@ -1046,7 +1061,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             // loses to the far sign whose batches are the letters.
             const uint64_t geomCap = z.retainGeom < kGeometryBudget ? z.retainGeom : kGeometryBudget;
             const uint64_t texCap = z.retainTex < kTextureBudget ? z.retainTex : kTextureBudget;
-            const uint32_t drawCap = viewCap ? kDrawBudget : 150u;
+            const uint32_t drawCap = viewCap ? upCap : 150u;
             int signPick[2] = {-1, -1};
             float signScore[2] = {-1.0f, -1.0f};
             auto markNear=[&](uint16_t id) {
@@ -1122,7 +1137,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             auto overCapDemote=[&](uint32_t upTo, uint16_t id, const Chunk& low) {
                 if (!viewCap || !seenView[id]) return false;
                 auto over=[&]() {
-                    return viewTris+low.tris>kTriangleBudget || viewDraws+low.draws>kSubmitDrawCap;
+                    return viewTris+low.tris>triCap || viewDraws+low.draws>subCap;
                 };
                 if (!over()) return false;
                 const uint16_t cellId=static_cast<uint16_t>(next);
@@ -1175,15 +1190,15 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 const uint64_t tr=viewTris+high.tris, dr=viewDraws+high.draws;
                 const bool memOk=g<=geomCap && t<=texCap;
                 const uint64_t trR=tr+restTris, drR=dr+restDraws;
-                const bool restOk=trR<=kTriangleBudget && drR<=kSubmitDrawCap;
+                const bool restOk=trR<=triCap && drR<=subCap;
                 const bool countOk=restOk && dr<=drawCap;
-                const bool fits=memOk && restOk && dr<=kDrawBudget;
+                const bool fits=memOk && restOk && dr<=upCap;
                 // lodMust may stay near only when BOTH the 150-draw file cap and
                 // the 15k triangle cap still have room (Toon Hall). Draws alone
                 // used to keep the near ring and a street settled at 154 draws
                 // or 18k triangles. Everything else, including lodKeep, stops at 130.
-                const bool underSubmit=mustNear ? tr<=kTriangleBudget && dr<=kSubmitDrawCap
-                                                : trR<=kTriangleBudget && drR<=kSubmitDrawCap;
+                const bool underSubmit=mustNear ? tr<=triCap && dr<=subCap
+                                                : trR<=triCap && drR<=subCap;
                 const bool keepNear=nearResident && within && memOk && underSubmit &&
                                     (viewCap ? mustNear : countOk);
                 if (keepNear || (fits && (within || nearResident || signNear))) {
@@ -1195,7 +1210,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 } else if (overCapDemote(j, id, low)) {
                     viewTris+=low.tris; viewDraws+=low.draws;
                     addLive(low);
-                } else if (viewTris+low.tris>kTriangleBudget || viewDraws+low.draws>kSubmitDrawCap) {
+                } else if (viewTris+low.tris>triCap || viewDraws+low.draws>subCap) {
                     // The planned total is over the cap. A mesh that is already
                     // published still fits in the live total: keep it in the cone
                     // until its replacement is the one on screen. makeRoom drops
@@ -1205,8 +1220,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                     const uint8_t shown=z.resident[id] ? z.lod[id] : uint8_t{0};
                     const Chunk mesh=modelInfo(high, shown);
                     const bool shownFits=haveMesh && onScreen &&
-                                         liveTris+mesh.tris<=kTriangleBudget &&
-                                         liveDraws+mesh.draws<=kSubmitDrawCap;
+                                         liveTris+mesh.tris<=triCap &&
+                                         liveDraws+mesh.draws<=subCap;
                     if (shownFits) {
                         z.desired[id]=true;
                         z.inCone[id]=true;
@@ -1258,7 +1273,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                     const uint64_t t=tex>=low.tex ? tex-low.tex+high.tex : high.tex;
                     const uint64_t tr=viewTris>=low.tris ? viewTris-low.tris+high.tris : high.tris;
                     const uint64_t dr=viewDraws>=low.draws ? viewDraws-low.draws+high.draws : high.draws;
-                    return g<=geomCap && t<=texCap && tr<=kTriangleBudget && dr<=kDrawBudget;
+                    return g<=geomCap && t<=texCap && tr<=triCap && dr<=upCap;
                 };
                 while (!signFits()) {
                     int victim=-1;
@@ -1294,6 +1309,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             z.turnTicks=6;
         z.lastPlan=feet;
         z.planDist=quality.drawDistance;
+        z.planReserveDraws=z.reserveDraws;
+        z.planReserveTris=z.reserveTris;
         z.plannedCam=z.haveCamera;
         if (z.haveCamera) { z.planEye=z.camEye; z.planFwd=fwd; z.planHalfFovV=z.halfFovV; }
         z.planned=true;
@@ -1829,6 +1846,12 @@ void Zone::finishLoading(const Vec3& feet,CellChanged callback,void* user) {
 #endif
     }
 }
+void Zone::setFrameReserve(uint32_t draws,uint32_t tris) {
+    if (!impl_) return;
+    // Keep at least 50 draws / 5k triangles for the zone itself.
+    impl_->reserveDraws=draws<kDrawBudget-50u ? draws : kDrawBudget-50u;
+    impl_->reserveTris=tris<kTriangleBudget-5000u ? tris : kTriangleBudget-5000u;
+}
 void Zone::setRetainBudget(uint32_t geomBytes,uint32_t texBytes) {
     if (!impl_ || !geomBytes || !texBytes) return;
     impl_->retainGeom=geomBytes;
@@ -1937,6 +1960,9 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
     Vec3 fwd{}, right{}, up{};
     const bool cap=z.haveCamera;
     if (cap) cameraBasis(eye, z.camTarget, fwd, right, up);
+    const bool reserve=cap && z.h.version>=2; // the same caps the plan used (setFrameReserve)
+    const uint32_t subCap=kSubmitDrawCap-(reserve ? z.reserveDraws : 0u);
+    const uint32_t triCap=kTriangleBudget-(reserve ? z.reserveTris : 0u);
     bool seen[kMaxChunks]={};
     uint32_t usedDraws=0, usedTris=0;
     auto viewedDraw=[&](uint32_t i) -> bool {
@@ -1961,7 +1987,7 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
         if (seen[i] || !viewedDraw(i)) return;
         seen[i]=true;
         const Chunk mesh=modelInfo(z.chunks[i], z.lod[i]);
-        if (!admitFrame(usedDraws, usedTris, mesh.draws, mesh.tris)) return;
+        if (!admitFrame(usedDraws, usedTris, mesh.draws, mesh.tris, subCap, triCap)) return;
         z.drawnLast[i]=true;
 #ifdef __3DS__
         z.submitted[i]=true;

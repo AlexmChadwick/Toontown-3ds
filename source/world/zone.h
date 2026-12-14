@@ -79,6 +79,12 @@ public:
     // not count against that fit. The cap counts the mesh on screen, so a
     // published far stays until its near replacement is published.
     void setRetainBudget(uint32_t geomBytes, uint32_t texBytes);
+    // Draws and triangles the camera-capped frame leaves for actors drawn after the zone
+    // (an Old 3DS battle: four Cogs, Toons, props and shadows add about 70 draws to the
+    // zone's 130 / 150). Upgrades, the submitted set and the 15k triangle cap all shrink
+    // by it; a change replans. 0 / 0 restores the plain caps. Clamped so the zone keeps
+    // at least 50 draws and 5k triangles. Host tests and no-camera plans ignore it.
+    void setFrameReserve(uint32_t draws, uint32_t tris);
     // Queue chunks inside `radius` that the draw plan did not take, nearest first,
     // only while they fit in the retain budget and the 12 MiB headroom. Loaded on
     // the existing loader thread. `warming()` stays true until that set is resident
