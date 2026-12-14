@@ -1,4 +1,4 @@
-a9beab3a23e6a1b237ce9b4d486afa5b017dd544
+817493a1bf070b89be971281318e4cbadf98693c
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -104,12 +104,18 @@ The connecting scroll, Pick-a-Toon's art and Make-a-Toon's buttons were read on
 the main thread on their screens' first frames (43, 57 and 60 ms in Old Azahar),
 and the scroll again on the Create! frame (59 ms); they are now read on the
 loader ahead of those screens ([front-end art](d14-frontend-art.txt)).
+Each place load read the TTC butterflies (about 700 ms), the street and
+playground animated props (290 to 420 ms) and, after any interior, the sky
+(134 ms) on the main thread while the card was frozen; they are now read on the
+loader or kept resident. Old Azahar TTC load frame 1428 to 438 ms, Loopy Lane
+after the HQ 1212 to 635 ms ([load frames](d14-load-frame.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `a9beab3a23e6a1b237ce9b4d486afa5b017dd544`
-- `toontown3ds.3dsx` SHA-256: `1a3f72adfd4dc23264557d603c3fd6c95baaf08668ed151c7b8e67c389fe319b`
-- `toontown3ds.cia` SHA-256: `d6de28b960ebe32c1791889bc11d4722595de4fe4fce57d0d83399bd58e01ac2`
-- Previous product: `62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af` (3DSX `b7426353`, CIA `237132f4`)
+- Product: `817493a1bf070b89be971281318e4cbadf98693c`
+- `toontown3ds.3dsx` SHA-256: `750e300c292051bf32baad7f1f2e56326b3286ec820ad11f5cd87acbc68b55c3`
+- `toontown3ds.cia` SHA-256: `e97be4f9d3d059331a18de031aa0f1096c9d6f02955cc75d744de9a2cbce02a4`
+- Previous product: `a9beab3a23e6a1b237ce9b4d486afa5b017dd544` (3DSX `1a3f72ad`, CIA `d6de28b9`)
+- Earlier product: `62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af` (3DSX `b7426353`, CIA `237132f4`)
 - Earlier product: `e3ee1932fe5d9c612518c17a6f9905a691d9cd3f` (3DSX `7e0dfc23`, CIA `e935ff1c`)
 - Earlier product: `085ed01c39dd105ed58783bc60a3003ea83f3997` (3DSX `c4c39c8b`, CIA `78238b12`)
 - Earlier product: `17a14ff8ab1e687f0735809c3b8e79f3d925256b` (3DSX `602c5364`, CIA `33b58c2c`)
@@ -422,3 +428,8 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    Make-a-Toon arrow buttons must each appear complete on their first frame
    with no pause. Record any `hitch total` line from `[fe: play online]` to
    `[fe: make a toon]`.
+23. Walk from Toontown Central into Loopy Lane, into the Toon HQ and back
+   out: time each loading card from its first frame to the street, and check
+   that the sky and clouds are back outside, the hydrants, mailboxes and trash
+   cans wiggle, and the HQ periscope and butterflies appear within about a
+   second of arrival with no pop of missing geometry after that.

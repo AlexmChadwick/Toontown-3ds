@@ -484,3 +484,13 @@ reports `read ahead, 0 ms`, and no front-end frame outside screenshots and
 the Toontorial place load (behind the card) logs a hitch. Front end with
 Toontorial and skip pass, CIA boots, 0 panics. See
 [d14-frontend-art.txt](d14-frontend-art.txt).
+
+Place load frames (Dec 14 rounds 15 and 16, products `ee40158`, `c0201fc` and
+`817493a`, 3DSX `750e300c`, CIA `e97be4f9`): the TTC butterflies (about 700 ms),
+the street and playground animated props (290 to 420 ms) and, after any
+interior, the sky (134 ms) were read on the main thread while the loading card
+was frozen. Butterflies and props now load on the shared loader and land
+before the zone is playable; the sky stays resident indoors. Old Azahar TTC
+load frame 1428 to 438 ms (playable 2413 to 1427 ms), Loopy Lane after the HQ
+1212 to 635 ms (playable 2398 to 1946 ms). Travel and front-end skip pass, CIA
+boots, 0 panics. See [d14-load-frame.txt](d14-load-frame.txt).

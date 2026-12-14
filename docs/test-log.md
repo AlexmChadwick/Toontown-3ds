@@ -2837,3 +2837,9 @@ the first world fence), 3DSX `1a3f72ad`, CIA `d6de28b9`. Front end: 43, 57, 60 a
 59 ms frames gone (each `read ahead, 0 ms`); Toontorial reaches 20502, skip
 reaches TTC; frames reviewed; CIA boots (cia_profile 268 MHz / no L2 / Legacy
 64 MB). 0 panics. Console timing owed.
+
+`r16d14-*`, Old 3DS Azahar, 2026-12-14, `817493a` (butterflies and animated
+props read on the shared loader, sky kept resident indoors), 3DSX `750e300c`,
+CIA `e97be4f9`. Travel: TTC load frame 1428 to 438 ms, Loopy Lane after the HQ
+1212 to 635 ms; frames reviewed; skip reaches TTC; CIA boots (cia_profile
+268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.

@@ -1,0 +1,33 @@
+817493a1bf070b89be971281318e4cbadf98693c
+
+Place load frames, Old 3DS Azahar, 2026-12-14 (Dec 14 loop rounds 15 and 16)
+Products ee40158, c0201fc and 817493a, 3DSX 750e300c, CIA e97be4f9. Emulator timing is not cycle
+accurate; Azahar finishes SD opens on vblank boundaries, so file times here overstate a console.
+
+Cause: each place load frame (the loading card is frozen during it) read on the main thread:
+  TTC       six butterfly wing sets, 18 SD files              about 700 ms
+  TTC       three animated prop kinds (HQ telescope and periscope, pet shop fish)  about 290 ms
+  streets   three animated prop kinds (hydrant, mailbox, trash can)               about 420 ms
+  streets   TT_sky's three RomFS models again after any interior (the sky was freed indoors)  134 ms
+Change: ee40158 queues the wing sets on the shared AssetLoader (three in flight); c0201fc queues
+each animated prop kind's model and clip there (two kinds in flight), bounding spheres computed
+when the clip lands, a kind draws once both are in; 817493a hides the sky indoors instead of
+freeing it (at most 221 KB linear, cog_sky), so walking back out reads nothing.
+
+Offline travel route (8 arrivals), load frame and playable time:
+  before: TTC load frame 1428 ms, playable 2413 ms (r10d14-lp, e3ee193 build 7e0dfc23)
+     Loopy Lane (2200) after leaving the HQ: load frame 1212 ms, playable 2398 ms (r15d14-bf)
+  r15d14-bf (ee40158 build 50c1bb1b): TTC 727 ms, playable 1711 ms; streets unchanged
+  after r16d14-ap (817493a build 750e300c):
+     TTC 438 ms (both arrivals), playable 1427 ms
+     Loopy Lane after the HQ 635 ms (both walk-outs), playable 1946 ms
+     first Loopy Lane arrival 777 to 794 ms (props of 2226 come from 2200's file set; unchanged)
+  Wing sets land in 678 ms, prop kinds in 410 to 444 ms, both before the zone is playable.
+Frames reviewed: /workspace/shots/codex-3ds-oldperf/r16d14-ap-sheet.png (two street walk-outs and
+two TTC arrivals, before and after: sky and clouds back after the interior, periscope drawn);
+interior frames show no sky (inside1 byte-identical to r15, inside0 differs only at the Toon).
+Front end skip reaches TTC (skipTutorialResponse 1), read-aheads 0 ms. 0 emulator panics.
+Pack build (cia-r16): full rebuild of 817493a reproduced 3DSX 750e300c, no C++ warnings, static
+3.99 MB; CIA e97be4f9, cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff,
+RO 1f000000..1f5fffff; boots Old 3DS and finishes its autotest (r16d14-cia, run frame reviewed),
+0 panics. Console timing owed.
