@@ -88,6 +88,7 @@ public:
 
 private:
     bool resolve(u32 zoneId, const char* ext, char* out, size_t outSize) const;
+    static void pathFor(u32 zoneId, const char* ext, char* out, size_t outSize);
     void loadPoints();
 
     u32 zoneId_ = 0;

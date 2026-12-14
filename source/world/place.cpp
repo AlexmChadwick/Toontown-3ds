@@ -90,10 +90,10 @@ u32 safeZoneOf(u32 zoneId) {
     }
 }
 
-bool Place::resolve(u32 zoneId, const char* ext, char* out, size_t outSize) const {
+void Place::pathFor(u32 zoneId, const char* ext, char* out, size_t outSize) {
     if (zoneId == kTtcPlayground) {
         snprintf(out, outSize, "romfs:/baked/ttc_sz.%s", ext);
-        return exists(out);
+        return;
     }
     const PlaceKind kind = placeKind(zoneId);
     const char* dir = kind == PlaceKind::Interior ? "interiors" : "zones";
@@ -101,6 +101,10 @@ bool Place::resolve(u32 zoneId, const char* ext, char* out, size_t outSize) cons
     // (2101..2199) are server zones inside it.
     const u32 fileZone = kind == PlaceKind::Street ? zoneId - zoneId % 100 : zoneId;
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/%s/%lu.%s", dir, static_cast<unsigned long>(fileZone), ext);
+}
+
+bool Place::resolve(u32 zoneId, const char* ext, char* out, size_t outSize) const {
+    pathFor(zoneId, ext, out, outSize);
     return exists(out);
 }
 
@@ -127,10 +131,11 @@ bool Place::available(u32 zoneId) {
     static u32 memoCount = 0;
     for (u32 i = 0; i < memoCount; ++i)
         if (memo[i].zone == zoneId) return memo[i].yes;
+    // An interior is baked as a .ttm / .ttc pair, so one stat answers for both (the door trigger
+    // frame paid two); Place::load still fails cleanly if the .ttc were missing.
     Place probe;
     char path[96];
-    const bool yes = tzPath(zoneId, path, sizeof(path)) ||
-                     (probe.resolve(zoneId, "ttm", path, sizeof(path)) && probe.resolve(zoneId, "ttc", path, sizeof(path)));
+    const bool yes = tzPath(zoneId, path, sizeof(path)) || probe.resolve(zoneId, "ttm", path, sizeof(path));
     if (memoCount < sizeof(memo) / sizeof(memo[0])) memo[memoCount++] = {zoneId, yes};
     return yes;
 }
@@ -292,11 +297,11 @@ void Place::dropPrefetch() {
 void Place::loadPoints() {
     numPoints_ = 0;
     pointsPath_[0] = '\0';
-    if (!resolve(zoneId_, "pts", pointsPath_, sizeof(pointsPath_))) {
-        pointsPath_[0] = '\0';
-        return;
-    }
-    if (FILE* f = fopen(pointsPath_, "r")) {
+    // No stat first: a missing file is just a failed open (each one costs about a vblank in Azahar).
+    pathFor(zoneId_, "pts", pointsPath_, sizeof(pointsPath_));
+    FILE* f = fopen(pointsPath_, "r");
+    if (!f) pointsPath_[0] = '\0';
+    if (f) {
         char line[128];
         while (numPoints_ < kMaxPoints && fgets(line, sizeof(line), f)) {
             Point& p = points_[numPoints_];
