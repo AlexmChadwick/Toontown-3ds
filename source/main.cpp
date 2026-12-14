@@ -434,7 +434,7 @@ int main() {
     // NPCs and treasures of the playground (anchors from the zone's .pts sidecar).
     tt::boot::stage("Waking up the neighbors", 0.75f);
     static tt::world::ZoneActors zoneActors;
-    zoneActors.init(&toonCache, place.pointsPath());
+    zoneActors.init(&toonCache, place);
     // Mickey and friends (DistributedCCharBase), walking their playground's graph.
     static tt::world::CCharActors cchars;
     static tt::world::BoatActor boat; // Donald's Dock ship (DistributedBoat) with Donald aboard
@@ -584,7 +584,7 @@ int main() {
     tt::world::BattleView battleView;
     tt::world::TutorialReward tutorialReward; // ---- tutorial ---- Movie.playTutorialReward
     bool tutorialRewardTom = false;
-    fishing.setZone(kStartZone, place.pointsPath());
+    fishing.setZone(kStartZone, place);
     // The per-zone systems follow whatever place is loaded. Transitions sync them on load; the
     // boss / cogdo / level exits load their return place directly (a sad Toon leaving the VP
     // reached Daisy Gardens with Sellbot's walk graphs: Daisy stood at 0,0,0).
@@ -592,21 +592,45 @@ int main() {
     auto syncZoneSystems = [&]() {
         const u32 zone = place.zoneId();
         systemsZone = zone;
-        zoneActors.loadPoints(place.pointsPath());
+        // Each step's main-thread time, logged as one line: these run inside the load frame.
+        char times[160];
+        int used = 0;
+        u64 last = svcGetSystemTick();
+        auto lap = [&](const char* name) {
+            const u64 now = svcGetSystemTick();
+            const unsigned ms = static_cast<unsigned>((now - last) / CPU_TICKS_PER_MSEC);
+            last = now;
+            if (ms && used < static_cast<int>(sizeof(times)) - 1) {
+                const int n = std::snprintf(times + used, sizeof(times) - used, " %s %u", name, ms);
+                if (n > 0) used += n;
+            }
+        };
+        times[0] = '\0';
+        zoneActors.loadPoints(place);
+        lap("pts");
         cchars.setZone(zone);
-        fishing.setZone(zone, place.pointsPath());
+        lap("cchars");
+        fishing.setZone(zone, place);
+        lap("fishing");
         trolley.setZone(zone);
         waterfall.setZone(zone);
+        lap("trolley+falls");
         animProps.setZone(zone);
+        lap("animprops");
         gsBlimp.setZone(zone);
         gsBoards.setZone(zone);
         cashbotTrains.setZone(zone);
         brSnow.setZone(zone);
         butterflies.setZone(zone);
         dgFlower.setZone(zone);
+        lap("hoodprops");
         cogBuildings.setZone(zone);
+        lap("cogbldg");
         cogBuildings.syncAnchors(place);
+        lap("anchors");
         suits.setZone(zone);
+        lap("suits");
+        TT_LOG("zone sync %lu ms:%s", static_cast<unsigned long>(zone), times);
     };
     // ---- tutorial ----
     // Network zone of a Toontorial place waiting to load. The loading card is presented for one
@@ -621,9 +645,9 @@ int main() {
             TT_LOG("tutorial: missing bake for canonical zone %lu", static_cast<unsigned long>(canonical));
             return;
         }
-        zoneActors.loadPoints(place.pointsPath());
+        zoneActors.loadPoints(place);
         cchars.setZone(canonical);
-        fishing.setZone(canonical, place.pointsPath());
+        fishing.setZone(canonical, place);
         suits.setZone(canonical);
         systemsZone = canonical; // the tutorial keeps its own subset
         float x, y, z, h;
@@ -3395,7 +3419,12 @@ int main() {
         cchars.update(dt, tt::net::plat::nowMs(), &place.collision());
         suits.update(dt, tt::net::plat::nowMs(), &place.collision());
         // [interior life]
-        if (place.zoneId() != interiorLife.zone()) interiorLife.setZone(place.zoneId());
+        if (place.zoneId() != interiorLife.zone()) {
+            const u64 t0 = svcGetSystemTick();
+            interiorLife.setZone(place.zoneId());
+            TT_LOG("zone sync %lu ms: interior life %lu", static_cast<unsigned long>(place.zoneId()),
+                   static_cast<unsigned long>((svcGetSystemTick() - t0) / CPU_TICKS_PER_MSEC));
+        }
         {
             float o[4] = {};
             const bool found = tt::world::placeKind(place.zoneId()) == tt::world::PlaceKind::Interior &&

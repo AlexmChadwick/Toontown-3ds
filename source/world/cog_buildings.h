@@ -95,6 +95,7 @@ private:
     // and its door in that space (points.bin).
     render::Model cogdoShell_;
     float cogdoDoor_[3] = {15.463f, 0, 0};
+    bool cogdoPointsRead_ = false;
     // ---- Cog HQ elevators (tools/pipeline/bake_hq_elevators.py) ----
     // Upstream's setupElevator loads these at run time (the zone bake holds only the HQ
     // model): <zone>.thq places them, data/cogbldg/hqelev_<type>_* are frame and doors.

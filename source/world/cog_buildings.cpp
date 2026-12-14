@@ -29,28 +29,43 @@ void CogBuildings::setZone(uint32_t zone) {
     // Cog buildings and field offices only stand on streets. The Cog landmark, sign and
     // flats load when a building of that department is first seen (ensureModels).
     const bool street = placeKind(zone) == PlaceKind::Street;
+    const u64 t0 = svcGetSystemTick();
     unloadExterior();
     if (street) loadExterior(zone);
-    // ---- cogdo exterior: load geometry and door anchor once per street ----
-    cogdoShell_.unload();
-    if (street) cogdoShell_.load("sdmc:/3ds/toontown3ds/data/cogdo/shell.ttm");
-    FILE* cogdoPoints = fopen("sdmc:/3ds/toontown3ds/data/cogdo/points.bin", "rb");
-    if (cogdoPoints) {
-        char magic[4] = {};
-        uint16_t version = 0, count = 0;
-        float point[3] = {};
-        const bool valid = fread(magic, 1, 4, cogdoPoints) == 4 && !memcmp(magic, "CGP1", 4) &&
-            fread(&version, 2, 1, cogdoPoints) == 1 && version == 1 &&
-            fread(&count, 2, 1, cogdoPoints) == 1 && count == 5 && fread(point, sizeof(point), 1, cogdoPoints) == 1;
-        if (valid && std::isfinite(point[0]) && std::isfinite(point[1]) && std::isfinite(point[2])) {
-            memcpy(cogdoDoor_, point, sizeof(point));
+    const u64 t1 = svcGetSystemTick();
+    // ---- cogdo exterior: geometry and door anchor ----
+    // The shell (51 KB linear) is read on the first street and kept through playgrounds and
+    // interiors, so walking back out reads nothing (each SD open was 33 to 50 ms of the load
+    // frame in Old Azahar). A Cog HQ hood frees it; it draws only on a street's Cog blocks.
+    if (zone >= 10000) cogdoShell_.unload();
+    else if (street && !cogdoShell_.loaded()) cogdoShell_.load("sdmc:/3ds/toontown3ds/data/cogdo/shell.ttm");
+    const u64 t2 = svcGetSystemTick();
+    // The door anchor is the same for every field office: read it once.
+    if (!cogdoPointsRead_) {
+        cogdoPointsRead_ = true;
+        FILE* cogdoPoints = fopen("sdmc:/3ds/toontown3ds/data/cogdo/points.bin", "rb");
+        if (cogdoPoints) {
+            char magic[4] = {};
+            uint16_t version = 0, count = 0;
+            float point[3] = {};
+            const bool valid = fread(magic, 1, 4, cogdoPoints) == 4 && !memcmp(magic, "CGP1", 4) &&
+                fread(&version, 2, 1, cogdoPoints) == 1 && version == 1 &&
+                fread(&count, 2, 1, cogdoPoints) == 1 && count == 5 && fread(point, sizeof(point), 1, cogdoPoints) == 1;
+            if (valid && std::isfinite(point[0]) && std::isfinite(point[1]) && std::isfinite(point[2])) {
+                memcpy(cogdoDoor_, point, sizeof(point));
+            }
+            fclose(cogdoPoints);
         }
-        fclose(cogdoPoints);
     }
     // ---- end cogdo exterior ----
     kart_.unload();
     if (zone == 10000) kart_.load("sdmc:/3ds/toontown3ds/data/cogbldg/cog_kart.ttm"); // Bossbot HQ
+    const u64 t3 = svcGetSystemTick();
     loadHqElevators(zone);
+    TT_LOG("cog buildings: zone %lu tsb %lu shell %lu points %lu thq %lu ms", static_cast<unsigned long>(zone),
+           static_cast<unsigned long>((t1 - t0) / CPU_TICKS_PER_MSEC), static_cast<unsigned long>((t2 - t1) / CPU_TICKS_PER_MSEC),
+           static_cast<unsigned long>((t3 - t2) / CPU_TICKS_PER_MSEC),
+           static_cast<unsigned long>((svcGetSystemTick() - t3) / CPU_TICKS_PER_MSEC));
 }
 
 // DistributedCogKart.announceGenerate: it drives up from 10 below its spot as the doors "open"
@@ -377,47 +392,62 @@ void CogBuildings::loadExterior(uint32_t zone) {
         TT_LOG("cog buildings: no %s (Cog buildings keep the Toon look)", path);
         return;
     }
+    // One read of the whole file (about 85 KB for Loopy Lane), then parse from memory: about 5,000
+    // small buffered reads plus a rewind had made this 116 ms of the street load frame in Old Azahar.
+    setvbuf(f, nullptr, _IONBF, 0);
+    long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    uint8_t* data = size > 0 && fseek(f, 0, SEEK_SET) == 0 ? static_cast<uint8_t*>(malloc(size_t(size))) : nullptr;
+    bool ok = data && fread(data, 1, size_t(size), f) == size_t(size);
+    fclose(f);
+    size_t at = 0;
+    auto take = [&](void* dst, size_t n) {
+        if (!ok || at + n > size_t(size)) return ok = false;
+        memcpy(dst, data + at, n);
+        at += n;
+        return true;
+    };
     char magic[4];
     uint16_t version = 0, count = 0;
-    bool ok = readAll(f, magic, 4) && !memcmp(magic, "TSB1", 4) && readAll(f, &version, 2) && version == 2 &&
-              readAll(f, &count, 2) && count <= kMaxAnchors;
+    ok = ok && take(magic, 4) && !memcmp(magic, "TSB1", 4) && take(&version, 2) && version == 2 &&
+         take(&count, 2) && count <= kMaxAnchors;
     // u16 offsets index flats_ / boxes_.
     // Two passes: count flats and boxes, then read into exact-size arrays.
-    long start = ftell(f);
+    const size_t start = at;
     int flats = 0, boxes = 0;
     for (int i = 0; ok && i < count; ++i) {
         uint16_t head[6];
-        ok = readAll(f, head, 12);
-        if (!ok) break;
+        if (!take(head, 12)) break;
         flats += head[2];
         boxes += head[3] + head[4];
-        ok = fseek(f, 72 + head[2] * 52 + (head[3] + head[4]) * 72, SEEK_CUR) == 0;
+        const size_t skip = 72 + size_t(head[2]) * 52 + size_t(head[3] + head[4]) * 72;
+        ok = at + skip <= size_t(size);
+        at += skip;
     }
     if (ok) {
         blocks_ = static_cast<Block*>(calloc(count ? count : 1, sizeof(Block)));
         flats_ = static_cast<Flat*>(calloc(flats ? flats : 1, sizeof(Flat)));
         boxes_ = static_cast<Box*>(calloc(boxes ? boxes : 1, sizeof(Box)));
-        ok = blocks_ && flats_ && boxes_ && fseek(f, start, SEEK_SET) == 0;
+        ok = blocks_ && flats_ && boxes_;
+        at = start;
     }
     int nf = 0, nb = 0;
     for (int i = 0; ok && i < count; ++i) {
         Block& b = blocks_[i];
         uint16_t pad;
-        ok = readAll(f, &b.block, 2) && readAll(f, &b.signBatch, 2) && readAll(f, &b.numFlats, 2) &&
-             readAll(f, &b.numHide, 2) && readAll(f, &b.numKeep, 2) && readAll(f, &pad, 2) &&
-             readAll(f, b.landmark, 48) && readAll(f, b.lo, 12) && readAll(f, b.hi, 12);
+        ok = take(&b.block, 2) && take(&b.signBatch, 2) && take(&b.numFlats, 2) && take(&b.numHide, 2) &&
+             take(&b.numKeep, 2) && take(&pad, 2) && take(b.landmark, 48) && take(b.lo, 12) && take(b.hi, 12);
         b.firstFlat = static_cast<uint16_t>(nf);
         b.firstBox = static_cast<uint16_t>(nb);
         for (int k = 0; ok && k < b.numFlats; ++k, ++nf) {
-            uint8_t tail[4];
-            ok = readAll(f, flats_[nf].rows, 48) && readAll(f, tail, 4) && tail[0] < kWalls;
+            uint8_t tail[4] = {};
+            ok = take(flats_[nf].rows, 48) && take(tail, 4) && tail[0] < kWalls;
             flats_[nf].wall = tail[0];
             flats_[nf].door = tail[1];
         }
         for (int k = 0; ok && k < b.numHide + b.numKeep; ++k, ++nb)
-            ok = readAll(f, boxes_[nb].rows, 48) && readAll(f, boxes_[nb].lo, 12) && readAll(f, boxes_[nb].hi, 12);
+            ok = take(boxes_[nb].rows, 48) && take(boxes_[nb].lo, 12) && take(boxes_[nb].hi, 12);
     }
-    fclose(f);
+    free(data);
     if (!ok) {
         TT_LOG("cog buildings: %s is corrupt, ignored", path);
         unloadExterior();
@@ -667,7 +697,9 @@ void CogBuildings::loadHqElevators(uint32_t zone) {
     }
     hqSigns_.unload();
     numHq_ = 0;
-    if (zone == 0) return;
+    // Only Cog HQ hoods have runtime elevators (bake_hq_elevators.py): a failed open of a
+    // missing .thq still cost 16 ms of every Toon hood load frame in Old Azahar.
+    if (zone < 10000) return;
     char path[112];
     snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu.thq", static_cast<unsigned long>(zone));
     FILE* f = fopen(path, "rb");

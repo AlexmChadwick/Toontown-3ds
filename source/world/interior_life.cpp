@@ -152,9 +152,15 @@ void InteriorLife::loadKnockSpheres(uint32_t zoneId) {
     // Spheres are per street (branch zone); interiors and playgrounds have none.
     const uint32_t local = zoneId % 1000;
     if (zoneId >= 10000 || local < 100 || local >= 500) return;
+    const uint32_t branch = zoneId - zoneId % 100;
+    if (branch == sphereBranch_) {
+        numSpheres_ = branchSpheres_;
+        return;
+    }
+    sphereBranch_ = branch;
+    branchSpheres_ = 0;
     char path[96];
-    std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%u.kkd",
-                  static_cast<unsigned>(zoneId - zoneId % 100));
+    std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%u.kkd", static_cast<unsigned>(branch));
     FILE* f = std::fopen(path, "r");
     if (!f) {
         TT_LOG("interior_life: no knock-knock spheres (%s)", path);
@@ -175,6 +181,7 @@ void InteriorLife::loadKnockSpheres(uint32_t zoneId) {
         }
     }
     std::fclose(f);
+    branchSpheres_ = numSpheres_;
     TT_LOG("interior_life: zone %u has %d knock-knock doors", static_cast<unsigned>(zoneId), numSpheres_);
 }
 

@@ -15,15 +15,18 @@
 
 namespace tt::world {
 
+class Place;
+
 class ZoneActors {
 public:
     static constexpr int kMaxPoints = 256; // streets: every door and tunnel anchor (up to 177 so far)
 
-    bool init(ToonCache* cache, const char* pointsPath);
+    bool init(ToonCache* cache, const Place& place);
     // A hood's treasure model by hood id (DistributedCashbotBossTreasure.Models); TT otherwise.
     render::Model& hoodTreasure(uint16_t hoodId);
     // New zone: reload anchor points (NPCs of the old zone are dropped by the client).
-    void loadPoints(const char* pointsPath);
+    // Copies the anchors Place already parsed from the zone's .pts (no SD read).
+    void loadPoints(const Place& place);
     void shutdown();
     void handleEvent(const net::Event& ev, const net::Client& client);
     void update(float dt);

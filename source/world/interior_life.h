@@ -103,6 +103,10 @@ private:
     static constexpr int kMaxKnockSpheres = 64; // largest street: 42 (bake_knock_doors.py)
     KnockSphere spheres_[kMaxKnockSpheres] = {};
     int numSpheres_ = 0;
+    // spheres_ holds this branch zone's file (0 = none read); an interior of the same street keeps
+    // it, so walking back out reads nothing.
+    uint32_t sphereBranch_ = 0;
+    int branchSpheres_ = 0;
     int insideSphere_ = -1;          // the sphere our toon is in (one request per entry)
     bool requestPending_ = false;    // inside a sphere, requestInteract not yet sent
     uint32_t requestedDoId_ = 0;

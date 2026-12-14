@@ -8,6 +8,7 @@
 
 #include "core/log.h"
 #include "net/net_platform.h"
+#include "world/place.h"
 
 namespace tt::world {
 
@@ -135,7 +136,7 @@ void Fishing::unloadAssets() {
     }
 }
 
-void Fishing::setZone(u32 zoneId, const char* pointsPath) {
+void Fishing::setZone(u32 zoneId, const Place& place) {
     zoneId_ = zoneId;
     numAnchors_ = 0;
     numSpots_ = 0;
@@ -143,16 +144,15 @@ void Fishing::setZone(u32 zoneId, const char* pointsPath) {
         state_ = State::Idle;
         bobVisible_ = false;
     }
-    if (FILE* f = pointsPath && pointsPath[0] ? fopen(pointsPath, "r") : nullptr) {
-        char line[128], name[40];
-        while (numAnchors_ < kMaxSpots && fgets(line, sizeof(line), f)) {
-            Spot s;
-            if (sscanf(line, "%39s %f %f %f %f", name, &s.x, &s.y, &s.z, &s.h) == 5 &&
-                !strncmp(name, "fishing_spot", 12)) {
-                anchors_[numAnchors_++] = s;
-            }
-        }
-        fclose(f);
+    for (int i = 0; i < place.numPoints() && numAnchors_ < kMaxSpots; i++) {
+        const Place::Point& p = place.pointAt(i);
+        if (strncmp(p.name, "fishing_spot", 12)) continue;
+        Spot s;
+        s.x = p.x;
+        s.y = p.y;
+        s.z = p.z;
+        s.h = p.h;
+        anchors_[numAnchors_++] = s;
     }
     TT_LOG("fishing: zone %lu has %d local spot anchors", static_cast<unsigned long>(zoneId), numAnchors_);
 }
