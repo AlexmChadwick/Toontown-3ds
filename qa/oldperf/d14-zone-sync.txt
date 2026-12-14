@@ -1,7 +1,7 @@
-3c877bc751fd289f66660bb1d7f2e7ee354c9567
+c76a11f47cb63251310deafebd8670218906e8b9
 
 Zone sync reads, Old 3DS Azahar, 2026-12-14 (Dec 14 loop round 17)
-Product 3c877bc751fd289f66660bb1d7f2e7ee354c9567, 3DSX bb3b7741, CIA 84e1b661. Emulator timing is not cycle accurate; Azahar finishes SD
+Products 3c877bc (3DSX bb3b7741, CIA 84e1b661) and c76a11f (3DSX 988a672f, CIA cede453d). Emulator timing is not cycle accurate; Azahar finishes SD
 opens on vblank boundaries (16 to 50 ms each here), so these times overstate a console.
 
 Cause: after a place streams in, the per-zone systems ran on the load frame (loading card frozen)
@@ -37,3 +37,21 @@ Pack build (cia-r17): full rebuild of 3c877bc751fd289f66660bb1d7f2e7ee354c9567, 
 CIA 84e1b661, cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff,
 RO 1f000000..1f5fffff; boots Old 3DS and finishes its autotest (r17d14-cia, run frame reviewed),
 0 panics. Console timing owed.
+
+Trolley (c76a11f): every playground arrival waited for the GPU and read the trolley car (196 KB
+linear) again, even back from one of the hood's own streets (trolley 95 ms of the TTC load frame);
+every zone change paid the GPU wait. The car now stays resident through its hood's streets and
+interiors and is freed (with the wait) only for another hood, a Cog HQ or the Toontorial.
+r17d14-tr (3DSX 988a672f, byte-identical to the pack build): travel passes, TTC load frame 366 / 376
+to 276 / 269 ms, playable 1360 to 1260 ms; other arrivals unchanged; TTC draw and triangle counts
+identical to r17d14-rd at every step; frames differ only in the cloud and periscope band.
+Overall TTC load frame this lane: 1428 (r10d14-lp) to 269 ms; Loopy Lane after the HQ 1212 to 384 ms.
+Front end skip (r17d14-trskip2, 300 s window) reaches TTC (skipTutorialResponse 1, TTC with the
+fake server's two Toons reviewed); the host was loaded, the window took about 18 min of wall time and
+the fake server ejected (345) after the skip. An earlier skip attempt (trskip) starved at Make-a-Toon
+(29 emulated s in 180 s), before any changed code ran. 0 emulator panics.
+Pack build (ciab-r17): full rebuild of c76a11f47cb63251310deafebd8670218906e8b9, 3DSX 988a672f, no C++ warnings,
+static 3.99 MB; CIA cede453d, cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP, RW
+1ff00000..1ff7ffff, RO 1f000000..1f5fffff; boots Old 3DS and finishes its autotest with a 180 s window
+(r17d14-ciab, run frame reviewed; the 60 s window did not reach boot on the loaded host), 0 panics.
+Console timing owed.

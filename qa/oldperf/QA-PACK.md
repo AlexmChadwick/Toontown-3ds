@@ -1,4 +1,4 @@
-3c877bc751fd289f66660bb1d7f2e7ee354c9567
+c76a11f47cb63251310deafebd8670218906e8b9
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -114,13 +114,15 @@ already had (the zone's points twice, the Cog building data in about 5,000
 small reads, the field office shell and anchor, a missing HQ elevator file,
 the knock-knock doors); each is now read once or kept. Old Azahar Loopy Lane
 after the HQ 635 to 384 ms, TTC 438 to 366 ms, Punchline Place 626 to 459 ms
-([zone sync](d14-zone-sync.txt)).
+([zone sync](d14-zone-sync.txt)). The trolley car now stays resident through its
+hood instead of being read again on every playground arrival: TTC 366 to 269 ms.
 
 - Branch: `perf/old-3ds`
-- Product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567`
-- `toontown3ds.3dsx` SHA-256: `bb3b7741395567eb969d7233d5b9b9a37987f03faf7bc3fbce0ee23f2e1f8ca3`
-- `toontown3ds.cia` SHA-256: `84e1b661bc236bd07488bb7d9537d12a0a55386bd728da7ef95e8963ccf3566a`
-- Previous product: `817493a1bf070b89be971281318e4cbadf98693c` (3DSX `750e300c`, CIA `e97be4f9`)
+- Product: `c76a11f47cb63251310deafebd8670218906e8b9`
+- `toontown3ds.3dsx` SHA-256: `988a672fa2363be18739ecbc806aa24b6f14994bb1cc80ee110bd71d8ba50ebb`
+- `toontown3ds.cia` SHA-256: `cede453db0560307aa7b06ccd85c291e5e6aae1ba91318477f1323b71d7909b1`
+- Previous product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
+- Earlier product: `817493a1bf070b89be971281318e4cbadf98693c` (3DSX `750e300c`, CIA `e97be4f9`)
 - Earlier product: `a9beab3a23e6a1b237ce9b4d486afa5b017dd544` (3DSX `1a3f72ad`, CIA `d6de28b9`)
 - Earlier product: `62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af` (3DSX `b7426353`, CIA `237132f4`)
 - Earlier product: `e3ee1932fe5d9c612518c17a6f9905a691d9cd3f` (3DSX `7e0dfc23`, CIA `e935ff1c`)
@@ -443,5 +445,5 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 24. On a street with a Cog building or field office, walk into a Toon
    building and back out, then out to the playground and back: the Cog
    building and field office must look the same each time, knock-knock doors
-   must still answer, and fishing spots must still work in the playground.
-   Time each loading card.
+   must still answer, fishing spots must still work and the trolley must
+   stand at its station in the playground. Time each loading card.

@@ -505,3 +505,10 @@ Old Azahar load frames: Loopy Lane after the HQ 635 to 384 ms (playable 1946 to
 1713 ms), TTC 438 to 366 ms, Punchline Place 626 to 459 ms, HQ interior 626 /
 542 to 509 / 425 ms. Travel and front-end skip pass, CIA boots, 0 panics. See
 [d14-zone-sync.txt](d14-zone-sync.txt).
+
+Trolley (round 17, product `c76a11f`, 3DSX `988a672f`, CIA `cede453d`): the
+car was read again (with a GPU wait) on every playground arrival; it now stays
+resident through its hood. Old Azahar TTC load frame 366 to 269 ms (playable
+1360 to 1260 ms); over this lane the TTC load frame went 1428 to 269 ms. Travel
+and front-end skip pass, CIA boots, 0 panics. See
+[d14-zone-sync.txt](d14-zone-sync.txt).

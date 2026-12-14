@@ -2850,3 +2850,9 @@ knock-knock doors), 3DSX `bb3b7741`, CIA `84e1b661`. Travel: Loopy Lane after
 the HQ 635 to 384 ms, TTC 438 to 366 ms, Punchline Place 626 to 459 ms; frames
 reviewed; skip reaches TTC; CIA boots (cia_profile 268 MHz / no L2 / Legacy
 64 MB). 0 panics. Console timing owed.
+
+`r17d14-tr*`, `r17d14-ciab`, Old 3DS Azahar, 2026-12-14, `c76a11f` (trolley car
+kept resident through its hood), 3DSX `988a672f`, CIA `cede453d`. Travel: TTC
+load frame 366 to 269 ms, other arrivals unchanged; skip reaches TTC (host
+loaded, ejected after the skip); CIA boots with a 180 s window (cia_profile
+268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
