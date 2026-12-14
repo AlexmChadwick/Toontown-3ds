@@ -2875,3 +2875,10 @@ arrivals unchanged, frames reviewed; skip reaches TTC; CIA boots (cia_profile
 interior card 191.5 to 158.1 ms, frames reviewed. Four-Cog movies: draws mean
 150.4 to 134.6, peak 197 to 174 (over 150), fps 21.4 (host loaded). CIA boots
 (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r20d14-pl`, `r20d14-rv`, `r20d14-cs*`, `r20d14-cia2`, Old 3DS Azahar,
+2026-12-14, `8e81664` (place / actor draw split, Old battle reserve 70,
+streaming Cogs held), 3DSX `91d1d546`, CIA `d6f62d9a`. Four-Cog movies:
+draws peak 157 (over 150 in 5 of 62 windows), no placeholder boxes at the
+start, frames reviewed; travel passes; CIA boots (cia_profile 268 MHz / no L2
+/ Legacy 64 MB). 0 panics. Console timing owed.

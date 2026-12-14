@@ -30,3 +30,19 @@ camera cut phase; no missing scenery
 (/workspace/shots/codex-3ds-oldperf/r19d14-br-sheet.png).
 Still open: peak battle frames reach 174 draws, over the 150 envelope; the
 rest is Cogs, Toons, props and shadows, not zone chunks.
+
+Round 20 follow-up, products 2d8640d (stats split), de42d8f (reserve 70),
+8e81664 (streaming Cogs held). 3DSX 91d1d546, CIA d6f62d9a.
+Autotest stats lines now print 'place <draws>/<tris>' (sky + place). With
+the 50 draw reserve (r20d14-pl): place 81 to 99 draws, actors 50 to 71.
+Four-Cog movie rounds, 62 windows each:
+  reserve  draws mean  peak  windows >150  place mean  tris peak
+  50       135.1       170   16            94.8        14,263
+  70       124.3       157   5             84.0        14,252
+Battle shots keep the same far scenery; differences are movie phase
+(/workspace/shots/codex-3ds-oldperf/r20d14-rv-cmp.png, r20d14-rv-wide.png).
+Battle start: Cogs showed as coloured placeholder boxes for about 0.5 s and
+then one headless frame while their parts streamed. Now a streaming Cog draws
+nothing and its head is queued with the body; the Cogs appear complete on the
+same frame as before (/workspace/shots/codex-3ds-oldperf/r20d14-cs-start.png).
+Travel passes, 0 panics. Peak battle frames still reach 157 draws.

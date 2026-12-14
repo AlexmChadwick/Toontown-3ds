@@ -534,3 +534,9 @@ Door stat trim and battle reserve (round 19 to 20, product `44842f7`, 3DSX
 for actors: four-Cog movie rounds draws mean 150.4 to 134.6, peak 197 to 174
 (still over 150), triangles peak 16,264 to 15,141. See
 [d14-door-battle.txt](d14-door-battle.txt).
+
+Battle reserve 70 and streaming Cogs held (round 20, product `8e81664`, 3DSX
+`91d1d546`, CIA `d6f62d9a`): actors measure 50 to 71 draws, so the Old battle
+reserve is 70. Four-Cog movie rounds: draws mean 134.6 to 124.3, peak 174 to
+157, windows over 150 from 16 to 5 of 62. Cogs no longer show as coloured
+boxes or headless at battle start. See [d14-door-battle.txt](d14-door-battle.txt).
