@@ -377,6 +377,12 @@ void Renderer::setModelView(const C3D_Mtx& world, const float* posScale, const f
 }
 
 void Renderer::drawModel(Model& model, const C3D_Mtx& world, const Tints* tints, const C3D_Tex* const* slotTex) {
+    if (!tints && !slotTex) drawModelCached(model, world);
+    else drawModelDirect(model, world, tints, slotTex);
+}
+
+void Renderer::drawModelDirect(Model& model, const C3D_Mtx& world, const Tints* tints,
+                               const C3D_Tex* const* slotTex) {
     if (!model.loaded()) return;
     if (!beginDraw(model.boundsMin(), model.boundsMax(), world)) return;
     bindMode(kModeStatic);
@@ -501,7 +507,7 @@ void Renderer::recordSpan(Model& model) {
             static u32 logged = 0;
             if (logged != stats_.spanRefused) {
                 logged = stats_.spanRefused;
-                TT_LOG("renderer: chunk span refused %lx (%lu draws, %lu words)", (unsigned long)logged,
+                TT_LOG("renderer: model span refused %lx (%lu draws, %lu words)", (unsigned long)logged,
                        (unsigned long)span.draws, (unsigned long)words);
             }
         }
@@ -530,7 +536,7 @@ void Renderer::drawModelCached(Model& model, const C3D_Mtx& world) {
     if (!model.loaded()) return;
     if (!model.absoluteIndices() || skyPass_ || onlyBatch_ >= 0 || baseTint_[0] != 1.0f || baseTint_[1] != 1.0f ||
         baseTint_[2] != 1.0f || baseTint_[3] != 1.0f) {
-        drawModel(model, world);
+        drawModelDirect(model, world, nullptr, nullptr);
         return;
     }
     if (!beginDraw(model.boundsMin(), model.boundsMax(), world)) return;

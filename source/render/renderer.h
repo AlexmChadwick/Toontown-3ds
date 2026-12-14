@@ -24,8 +24,8 @@ struct FrameStats {
     u32 replayWords = 0;   // command words the right eye copied from the left (replayLeftEye)
     u32 replayRefused = 0; // why it drew instead: 1 span split or not open, 2 alignment, 3 buffer
                            // full, 4 overlap, 0x10000 | register for a refused command
-    u32 spanCopies = 0;    // zone chunk passes copied from a recorded span (drawModelCached)
-    u32 spanRecords = 0;   // zone chunk passes recorded
+    u32 spanCopies = 0;    // static model passes copied from a recorded span (drawModelCached)
+    u32 spanRecords = 0;   // static model passes recorded
     u32 spanRefused = 0;   // last refused recording (SpanCheck::refusedReg), sticky in a frame
     u32 morphCopies = 0;   // morph part passes copied from a recorded span (drawMorph)
     u32 morphRecords = 0;  // morph part passes recorded
@@ -56,9 +56,11 @@ public:
     bool replayLeftEye();
     // slotTex (optional, kTexSlotCount entries): per-draw textures for batches whose
     // texSlot is non-zero (toon clothing). A null entry keeps the batch's own texture.
+    // Without tints or slot textures this is drawModelCached (Cog heads, battle props,
+    // shadows and other untinted models copy their recorded batch commands too).
     void drawModel(Model& model, const C3D_Mtx& world, const Tints* tints = nullptr,
                    const C3D_Tex* const* slotTex = nullptr);
-    // Static zone chunks: drawModel without tints, slot textures or a base tint, whose batch
+    // Zone chunks and every untinted drawModel: drawModel without tints, slot textures or a base tint, whose batch
     // commands are recorded the first time and copied on later frames (render/cmd_span.h) while
     // the model's revision, the blend pass and the fog mode stay the same.
     void drawModelCached(Model& model, const C3D_Mtx& world);
@@ -154,6 +156,8 @@ private:
     bool sphereVisible(const C3D_FVec& center, float radius) const;
     // beginWorld's pipeline state: fog, depth, blend, cull, depth map and the static program.
     void applyWorldState();
+    // drawModel batch by batch (tints, slot textures, or a model a span cannot cover).
+    void drawModelDirect(Model& model, const C3D_Mtx& world, const Tints* tints, const C3D_Tex* const* slotTex);
     // Ends the left eye's recorded span (stereo): canonical state, flushed, then the offset.
     void closeRecording();
     // drawModelCached's recorded spans: words in one heap arena, entries keyed by model address,

@@ -378,7 +378,10 @@ Key decisions:
      unit 0, texenv 0, the C3Di_EffectBind group, buffers, draw) and uniform data only into
      the tint; a refused span draws batch by batch (`stats:` prints `spans <copied>+<recorded>
      refused <reg>`). After a copy the renderer forgets its batch state, so the next ordinary
-     draw sets every group again. Old Azahar TTC dplace 1.88 to 0.48 ms.
+     draw sets every group again. Old Azahar TTC dplace 1.88 to 0.48 ms. Every `drawModel` call
+     without tints or slot textures takes the same path (Cog heads, battle props, interiors, sky
+     falls back while `skyPass_`); tinted calls draw batch by batch (`drawModelDirect`). Old Azahar
+     four-Cog dact 0.37 to 0.27 ms.
    - `Renderer::drawMorph` (Toon, Cog and animated prop parts) records its batch words the same way
      in a separate 64 KiB arena and table (reset on its own, so actor churn never drops zone spans).
      The key is model address, revision, blend pass, fog and a 64-bit hash of the tints and of every
