@@ -779,6 +779,8 @@ server.
     The Toontorial entry has no departure movie, so the front end reads the card from the
     Make-a-Toon name step, TutorialChoice and Entering, and the world keeps it until the
     Toontorial place loads (its first card frame was 175 ms in Old Azahar).
+    An interior's `.ttm` is read on the same loader during the door movie (`Place::prefetch`,
+    taken by `Place::load` with no extra SD stats); it was about 200 ms of the card frame.
 - ✅ **Cog bosses** (`world/boss_*`, `docs/design/bosses.md`): VP, CFO, CJ and CEO.
   - In Azahar the VP and CFO board and reach their first Cog rounds, and the VP reached
     `BattleTwo` once.
