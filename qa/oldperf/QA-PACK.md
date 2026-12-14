@@ -1,4 +1,4 @@
-2eceee5be0287e8be279f5e5a44b0321003c9d86
+a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -79,12 +79,17 @@ Every other untinted model draw (Cog heads, battle props, interiors) now
 copies recorded batch commands the same way. Old Azahar four-Cog Cog
 drawing 0.37 to 0.27 ms, same draws; view captures byte-identical
 ([draw spans](d13-draw-spans.txt)).
+Every transition's loading card read its three RomFS models on its first
+frame, which froze that frame about 127 ms in Old Azahar. They are now read
+on the loader during the departure movie: 8 of 8 travel cards show with no
+read and no frame over 100 ms on the card ([card read-ahead](d13-card-ahead.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `2eceee5be0287e8be279f5e5a44b0321003c9d86`
-- `toontown3ds.3dsx` SHA-256: `d0df7744c9533aa7758ccb697e03527cfb60f889ddad1d4062a2454276803ae9`
-- `toontown3ds.cia` SHA-256: `69bb0822f140390de9416e2dae6e6d832bc1a7e61794722256728e015e35b12d`
-- Previous product: `a6c4f6859737937ebe0abfb49b69d08f6f1c3ea4` (3DSX `2fbe4d89`, CIA `17e4be60`)
+- Product: `a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7`
+- `toontown3ds.3dsx` SHA-256: `80b39e4806058ea73188d76e0a83912b70746d497f15d51aa88e9ea619317616`
+- `toontown3ds.cia` SHA-256: `c900ab9b49244fa4e49f4f91b13f3c452f33d9f1c9f195a64918b67366da5f2d`
+- Previous product: `2eceee5be0287e8be279f5e5a44b0321003c9d86` (3DSX `d0df7744`, CIA `69bb0822`)
+- Earlier product: `a6c4f6859737937ebe0abfb49b69d08f6f1c3ea4` (3DSX `2fbe4d89`, CIA `17e4be60`)
 - Earlier product: `61e41e2877c29981eaef849d4482b45cdeb5b689` (3DSX `0d448a05`, CIA `1366b40c`)
 - Earlier product: `2a1a0438e0a8bab11f1f7d7a6a224eb7cc0334b4` (3DSX `6a3c01be`, CIA `060ea5ca`)
 - Earlier product: `7ce0b7cfb1e231745579cba0079745551977a7c5` (3DSX `101225c6`, CIA `b8be2a0b`)
@@ -370,3 +375,6 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 16. During a four-Cog battle and inside a building, watch for any Cog head,
    gag prop or interior piece that is missing, flickers or shows the wrong
    texture compared with the previous build.
+17. Walk through a few doors and tunnels and time the loading card: it
+   should appear without a pause after the fade, and the card's logo, scroll
+   and tip text must be complete on its first frame.

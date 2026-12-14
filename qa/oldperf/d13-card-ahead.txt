@@ -1,0 +1,42 @@
+a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7
+
+Loading card read-ahead, Old 3DS Azahar, 2026-12-13 (Dec 13 loop round 8)
+Product a7840ec, 3DSX 80b39e48, CIA c900ab9b. Emulator timing is not cycle accurate.
+
+Before (r6d13-new-travel, 2eceee5): first frame of every transition's loading card:
+  [travel: Loopy Lane] hitch total 159.42 busy 127.75 ms largest fend 127.12
+  [travel: inside front] hitch total 159.33 busy 127.71 ms largest fend 127.06
+  [travel: outside back] hitch total 159.28 busy 127.47 ms largest fend 127.04
+  [travel: inside back] hitch total 158.88 busy 127.79 ms largest fend 127.11
+  [travel: outside front] hitch total 159.32 busy 127.52 ms largest fend 127.08
+  [travel: Playground touch] hitch total 159.48 busy 127.72 ms largest fend 127.15
+  [travel: Punchline Place] hitch total 159.41 busy 128.09 ms largest fend 127.21
+  [travel: Playground pad] hitch total 159.48 busy 127.63 ms largest fend 127.09
+
+After (r8d13-travel, a7840ec): card lines and any fend hitch:
+  loadscreen: card read ahead, 0 ms
+  loadscreen: card read ahead, 0 ms
+  loadscreen: card read ahead, 0 ms
+  loadscreen: card read ahead, 0 ms
+  loadscreen: card read ahead, 0 ms
+  loadscreen: card read ahead, 0 ms
+  loadscreen: card read ahead, 0 ms
+  loadscreen: card read ahead, 0 ms
+  fend hitch lines: 0
+
+Travel check (tools/perf_test/travel.py --titles):
+  Completed zones: 2226 2742 2200 2742 2200 2000 2301 2000
+  Four door endpoints, both Playground actions, no extra zone load
+  Both interior Map titles match the street
+  emulator panics: 0; linear free low 11233K; median fps 29.9 (the low samples are load frames)
+
+Regressions on the same code (3DSX 80b39e48):
+  four-Cog movies (r8d13-movies): rewardDone, 0 hitch lines, 0 panics
+  front end with Toontorial (r8d13-fe): reaches 20502; its card frame still reads the
+  models (fend 127 ms, no departure movie to hide them; followed by the 818 ms interior load)
+  CIA (r8d13-cia): cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP, VRAM RO; boots Old 3DS,
+  autotest finishes (ndspInit fails without dspfirm.cdc in the emulator, as before)
+
+Tried and reverted: reading the card ahead while a new Toon waits for enterTutorial.
+Against fake_server create, play avatar and enterTutorial land within one or two frames,
+so nothing was read ahead (r8d13-tut, 3DSX 65114e7c).

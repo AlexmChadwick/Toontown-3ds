@@ -2788,3 +2788,11 @@ stereo 26 of 29 byte-identical (the rest are loading tips), replay never
 refused. Offline travel and front end with Toontorial pass. 0 panics.
 Heap and linear as before (linfree about 10.4 MiB in battle). Console
 timing owed.
+
+`r8d13-*`, Old 3DS Azahar, 2026-12-13, `a7840ec` (loading card read ahead
+during the departure movie), 3DSX `80b39e48`, CIA `c900ab9b`. Offline
+travel: 8 of 8 cards read ahead, card first frame 127 ms to under 100 ms
+(no hitch line), travel check passes, card frames match. Four-Cog movies
+rewardDone with no hitch line; front end with Toontorial and skip pass;
+CIA boots (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Linear
+free low 11.2 MiB in travel. Console timing owed.

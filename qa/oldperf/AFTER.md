@@ -430,3 +430,11 @@ CIA `69bb0822`): Cog heads, battle props, interiors and other untinted
 models copy recorded batch commands. Old Azahar four-Cog Cog drawing 0.37
 to 0.27 ms, same draws; view captures byte-identical apart from loading
 tips; travel and front end pass, 0 panics. See [d13-draw-spans.txt](d13-draw-spans.txt).
+
+Loading card read-ahead (Dec 13 round 8, product `a7840ec`, 3DSX `80b39e48`,
+CIA `c900ab9b`): the card's three RomFS models are read on the loader during
+the departure movie. Old Azahar offline travel: the card's first frame was
+127 ms on all 8 transitions, now no frame over 100 ms on the card ('read
+ahead, 0 ms'); travel, four-Cog movies and front end pass, 0 panics. The
+Toontorial entry card still reads them (no departure movie). See
+[d13-card-ahead.txt](d13-card-ahead.txt).
