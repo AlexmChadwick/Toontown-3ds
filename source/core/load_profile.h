@@ -1,5 +1,5 @@
-// Where a zone load spends its time. The 3DS build writes the same text to
-// sdmc:/3ds/toontown3ds/load_profile.txt; host tools can call report() too.
+// Where a zone load spends its time. The 3DS build logs report() with each "load: zone"
+// line in log.txt (no separate file: that write was a frame); host tools can call it too.
 #pragma once
 
 #include <cstdint>
@@ -83,18 +83,6 @@ inline const char* report(char* out, uint32_t cap) {
                   static_cast<unsigned>(c.texUs), static_cast<unsigned>(c.metaUs),
                   static_cast<unsigned>(c.streamMs), static_cast<unsigned>(c.playableMs));
     return out;
-}
-
-inline bool dump(const char* path) {
-    char text[640];
-    report(text, sizeof(text));
-    if (!path) return false;
-    FILE* f = std::fopen(path, "wb");
-    if (!f) return false;
-    const size_t n = std::strlen(text);
-    const bool ok = std::fwrite(text, 1, n, f) == n;
-    std::fclose(f);
-    return ok;
 }
 
 } // namespace tt::loadprof

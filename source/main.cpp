@@ -2777,11 +2777,12 @@ int main() {
                 TT_LOG("load: zone %lu stream %u ms, playable %u ms\n%s", static_cast<unsigned long>(zoneDest),
                        static_cast<unsigned>(streamMs), static_cast<unsigned>(playable),
                        tt::loadprof::report(profile, sizeof(profile)));
-                if (!tt::loadprof::dump("sdmc:/3ds/toontown3ds/load_profile.txt"))
-                    TT_LOG("load: could not write load_profile.txt");
+                // The report above is the whole load profile. It used to be written to
+                // load_profile.txt here too: that open and write on the first fade-in frame
+                // was 51 of its 91 ms in Old Azahar (the log writer thread keeps the report).
                 // The card was on the previous frame. Free its textures after the next
                 // FrameBegin fence instead of a frameSync here: the sync, the music and
-                // ambient loads and the load profile write made one 100 ms card-drop frame.
+                // ambient loads made one 100 ms card-drop frame.
                 releaseZoneCard = true;
                 zonePhase = ZonePhase::Idle;
                 // The continue below skips the lap at the bottom of the frame, and the
