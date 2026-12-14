@@ -2151,6 +2151,7 @@ int main() {
         // Facility doors, buttons, lifts; Donald's Dock's pier ramps; Daisy Gardens' flower;
         // Cashbot HQ's trains; nullptr elsewhere.
         if (netStarted) dgFlower.update(net, player.x(), player.y(), player.z(), tt::net::plat::nowMs());
+        butterflies.pump(); // wing sets arrive on the shared loader after the place load
         const bool trainSquish =
             netStarted && cashbotTrains.update(net, player.x(), player.y(), player.z(), tt::net::plat::nowMs());
         player.setDynamic(level.solids()      ? level.solids()

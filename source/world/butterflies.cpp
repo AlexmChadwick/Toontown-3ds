@@ -43,20 +43,61 @@ void Butterflies::setZone(uint32_t zoneId) {
     if (want == loaded_) return;
     shutdown();
     if (!want) return;
-    char path[96];
-    for (int w = 0; w < kWings; ++w) {
-        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/butterfly/wing_%d.ttm", w);
-        bool ok = model_[w].load(path);
-        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/butterfly/wing_%d_flutter.tta", w);
-        ok = flutter_[w].load(path) && ok;
-        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/butterfly/wing_%d_land.tta", w);
-        ok = land_[w].load(path) && ok;
-        if (!ok) TT_LOG("butterflies: wing set %d missing", w);
-    }
+    next_ = 0;
+    queuedMs_ = osGetTime();
     loaded_ = true;
+    pump();
+}
+
+namespace {
+void filePath(int file, char* out, size_t size) {
+    static const char* const kSuffix[3] = {".ttm", "_flutter.tta", "_land.tta"};
+    snprintf(out, size, "sdmc:/3ds/toontown3ds/data/butterfly/wing_%d%s", file / 3, kSuffix[file % 3]);
+}
+} // namespace
+
+void Butterflies::pump() {
+    if (!loaded_) return;
+    int inFlight = 0;
+    for (int f = 0; f < kFiles; ++f) {
+        if (ticket_[f] == kNoTicket) continue;
+        const LoadStatus st = AssetLoader::poll(ticket_[f]);
+        if (st == LoadStatus::Pending) {
+            ++inFlight;
+            continue;
+        }
+        const int w = f / 3;
+        bool ok = st == LoadStatus::Ready;
+        if (ok) {
+            ok = f % 3 == 0 ? AssetLoader::takeModel(ticket_[f], model_[w])
+                            : AssetLoader::takeAnim(ticket_[f], f % 3 == 1 ? flutter_[w] : land_[w]);
+        }
+        if (!ok) {
+            AssetLoader::cancel(ticket_[f]);
+            TT_LOG("butterflies: wing set %d missing", w);
+        }
+        ticket_[f] = kNoTicket;
+    }
+    if (next_ == kFiles && inFlight == 0 && queuedMs_ != 0) {
+        TT_LOG("butterflies: wing sets read on the loader in %u ms", unsigned(osGetTime() - queuedMs_));
+        queuedMs_ = 0;
+    }
+    char path[96];
+    while (next_ < kFiles && inFlight < kInFlight) {
+        filePath(next_, path, sizeof(path));
+        const LoadTicket t = next_ % 3 == 0 ? AssetLoader::requestModel(path) : AssetLoader::requestAnim(path);
+        if (t == kNoTicket) break; // every slot busy: try again next frame
+        ticket_[next_++] = t;
+        ++inFlight;
+    }
 }
 
 void Butterflies::shutdown() {
+    for (int f = 0; f < kFiles; ++f) {
+        if (ticket_[f] != kNoTicket) AssetLoader::cancel(ticket_[f]);
+        ticket_[f] = kNoTicket;
+    }
+    next_ = kFiles;
     for (int w = 0; w < kWings; ++w) {
         model_[w].unload();
         flutter_[w].unload();
