@@ -474,3 +474,13 @@ Azahar). The front end now reads them on the loader from the Make-a-Toon name
 step; that frame logs no hitch and the card reports `read ahead, 0 ms`.
 Front end with Toontorial and skip pass, CIA boots, 0 panics. See
 [d14-tutorial-card.txt](d14-tutorial-card.txt).
+
+Front-end art read ahead (Dec 14 rounds 13 and 14, products `bf4e4f8` and
+`a9beab3`, 3DSX `1a3f72ad`, CIA `d6de28b9`): the connecting scroll, Pick-a-Toon's
+art and Make-a-Toon's buttons were read on the main thread on their first
+frames (43, 57 and 60 ms, Old Azahar), and the scroll again on the Create!
+frame (59 ms). They are now read on the loader ahead of those screens, each
+reports `read ahead, 0 ms`, and no front-end frame outside screenshots and
+the Toontorial place load (behind the card) logs a hitch. Front end with
+Toontorial and skip pass, CIA boots, 0 panics. See
+[d14-frontend-art.txt](d14-frontend-art.txt).

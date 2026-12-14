@@ -1,4 +1,4 @@
-62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af
+a9beab3a23e6a1b237ce9b4d486afa5b017dd544
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -100,12 +100,17 @@ arrival on the travel route now logs a 50 ms frame ([fade-in file](d14-fade-file
 The Toontorial entry's loading card read its three models on its first frame
 (174.6 ms in Old Azahar); they are now read on the loader from the Make-a-Toon
 name step, and that frame no longer logs a hitch ([Toontorial card](d14-tutorial-card.txt)).
+The connecting scroll, Pick-a-Toon's art and Make-a-Toon's buttons were read on
+the main thread on their screens' first frames (43, 57 and 60 ms in Old Azahar),
+and the scroll again on the Create! frame (59 ms); they are now read on the
+loader ahead of those screens ([front-end art](d14-frontend-art.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af`
-- `toontown3ds.3dsx` SHA-256: `b74263538711d97041af42f6a7c7a78d192843195946d6a52627b2d063906f06`
-- `toontown3ds.cia` SHA-256: `237132f44eaf6172078980c1d4eb7bf1b635459cef2174a5d2a8cefe59ba45b3`
-- Previous product: `e3ee1932fe5d9c612518c17a6f9905a691d9cd3f` (3DSX `7e0dfc23`, CIA `e935ff1c`)
+- Product: `a9beab3a23e6a1b237ce9b4d486afa5b017dd544`
+- `toontown3ds.3dsx` SHA-256: `1a3f72adfd4dc23264557d603c3fd6c95baaf08668ed151c7b8e67c389fe319b`
+- `toontown3ds.cia` SHA-256: `d6de28b960ebe32c1791889bc11d4722595de4fe4fce57d0d83399bd58e01ac2`
+- Previous product: `62edaa4ccc52c96b7e6ce9e8a1b61ad61c4919af` (3DSX `b7426353`, CIA `237132f4`)
+- Earlier product: `e3ee1932fe5d9c612518c17a6f9905a691d9cd3f` (3DSX `7e0dfc23`, CIA `e935ff1c`)
 - Earlier product: `085ed01c39dd105ed58783bc60a3003ea83f3997` (3DSX `c4c39c8b`, CIA `78238b12`)
 - Earlier product: `17a14ff8ab1e687f0735809c3b8e79f3d925256b` (3DSX `602c5364`, CIA `33b58c2c`)
 - Earlier product: `a7840ec6c3d094c8245dd19d40f4fa355ba2a8c7` (3DSX `80b39e48`, CIA `c900ab9b`)
@@ -412,3 +417,8 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 21. Create a new Toon online and choose the Toontorial: after Create! the
    loading card must appear complete (logo, scroll, tip, bar) without a
    pause before it. Record any `hitch total` line around `[fe: create]`.
+22. From the title, press Play online and go through Pick-a-Toon into
+   Make-a-Toon: the Connecting scroll, the Pick-a-Toon squares and the
+   Make-a-Toon arrow buttons must each appear complete on their first frame
+   with no pause. Record any `hitch total` line from `[fe: play online]` to
+   `[fe: make a toon]`.

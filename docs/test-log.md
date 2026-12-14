@@ -2830,3 +2830,10 @@ Front end with Toontorial: card first frame 174.6 ms to no hitch line
 ("card read ahead, 0 ms"), Toontorial place load frame 829 to 827 ms; card
 and Tom's shop reviewed; skip reaches TTC; CIA boots (cia_profile 268 MHz /
 no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r14d14-*`, Old 3DS Azahar, 2026-12-14, `a9beab3` (front-end scroll, Pick-a-Toon
+art and Make-a-Toon buttons read ahead on the loader; front-end art released at
+the first world fence), 3DSX `1a3f72ad`, CIA `d6de28b9`. Front end: 43, 57, 60 and
+59 ms frames gone (each `read ahead, 0 ms`); Toontorial reaches 20502, skip
+reaches TTC; frames reviewed; CIA boots (cia_profile 268 MHz / no L2 / Legacy
+64 MB). 0 panics. Console timing owed.

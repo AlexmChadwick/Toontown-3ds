@@ -1,0 +1,32 @@
+a9beab3a23e6a1b237ce9b4d486afa5b017dd544
+
+Front-end art read ahead, Old 3DS Azahar, 2026-12-14 (Dec 14 loop rounds 13 and 14)
+Products bf4e4f8 and a9beab3, 3DSX 1a3f72ad, CIA d6de28b9. Emulator timing is not cycle accurate;
+Azahar finishes RomFS opens on vblank boundaries, so file times here overstate a console.
+
+Cause: four front-end screens read their RomFS art on the main thread on their first frame:
+  Connecting  loading_gui.ttm    43 ms fedraw (r12d14-tcfe "[fe: play online]")
+  Pick-a-Toon pick_a_toon.ttm    57 ms ui     (r13d14-faskip; earlier runs hid it in a shot frame)
+  Make-a-Toon mat_gui.ttm        60 ms fedraw (r12d14-tcfe "[fe: make a toon]")
+  Create!     loading_gui.ttm    59 ms fedraw (r12d14-tcfe "[fe: create]"): FrontEnd::releaseArt ran
+              at the EnterWorld frame's fence, before that frame's front-end draw, which read the
+              scroll again and kept it for the whole session.
+Change: bf4e4f8 reads loading_gui on the shared loader while the title waits and mat_gui from
+Pick-a-Toon with an empty square (AssetLoader::finishModel takes the read, waits up to 2 s for one
+in flight, else reads on the main thread as before), and moves releaseArt to the first world
+frame's fence. a9beab3 reads pick_a_toon while the title and Connecting screens are up.
+
+Front end against tools/nettest/fake_server.py, hitch lines that are not screenshot frames:
+  before r12d14-tcfe / r12d14-tcskip (62edaa4): 43, 60, 59 ms (above), Toontorial load 827 ms
+  r13d14-fafe / r13d14-faskip (bf4e4f8 build 0b3ff378): Toontorial run none before the load
+     (826.7 ms, behind the card); skip run 57 ms pick_a_toon frame, 57 ms create frame (2100.tsp)
+  after r14d14-pkfe / r14d14-pkskip (a9beab3 build 1a3f72ad): Toontorial run only the place load
+     (843.6 ms, behind the card); skip run only the 57 ms create frame (net 36.9, 2100.tsp read)
+  Logs: "loading_gui read ahead, 0 ms", "pick_a_toon read ahead, 0 ms", "mat_gui read ahead, 0 ms".
+Frames reviewed: /workspace/shots/codex-3ds-oldperf/r13d14-fa-sheet.png (title, scroll, Pick-a-Toon,
+Make-a-Toon arrows, Toontorial shop) and r14d14-pick-sheet.png (Connecting, Pick-a-Toon squares).
+Toontorial reaches 20502; skip reaches TTC (skipTutorialResponse 1). 0 emulator panics.
+Pack build (cia-r14): full rebuild of a9beab3 reproduced 3DSX 1a3f72ad, no C++ warnings, static
+3.99 MB; CIA d6de28b9, cia_profile 268 MHz, no L2, Legacy 64 MB, dsp::DSP, RW 1ff00000..1ff7ffff,
+RO 1f000000..1f5fffff; boots Old 3DS and finishes its autotest (r14d14-cia, run frame reviewed),
+0 panics. Console timing owed.
