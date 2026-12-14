@@ -294,6 +294,14 @@ class StageGame(unittest.TestCase):
             with self.subTest(room=room, size=len(replacement)):
                 self.expect_reject(level / f"{room}.tmz", replacement)
 
+    def test_reject_hint_count(self):
+        """A 168-byte Battle00 descriptor with all seven hints but a count of 8 at byte 80."""
+        room = "BossbotCountryClubMazeRoom_Battle00"
+        data = bytearray(tmz(room))
+        self.assertEqual((len(data), struct.unpack_from("<H", data, 80)), (168, (7,)))
+        struct.pack_into("<H", data, 80, 8)
+        self.expect_reject(self.data / "level" / f"{room}.tmz", bytes(data))
+
     def test_reject_duplicate_hedge(self):
         """HedgeBlock_0_2 written over HedgeBlock_0_1 must not hide the missing 0_1 model."""
         level = self.data / "level"
