@@ -828,7 +828,15 @@ def sample_value(t, depth=0):
                 return "'c'"
             div = s.getDivisor()
             base = 3 + depth
-            return str(base / div) if div != 1 else str(base)
+            # DCPacker does not accept exponent notation for the small
+            # coordinates in golf. Keep ordinary nonzero samples where
+            # allowed, and let Panda validate restricted values such as
+            # toonPromoted(uint8(0-1)) and setHead(int8(-1-1)).
+            value = f'{base / div:.12f}'.rstrip('0').rstrip('.') if div != 1 else str(base)
+            for candidate in (value, '1', '0'):
+                if s.parseString(candidate):
+                    return candidate
+            sys.exit(f'no legal numeric sample for {s}')
         if k in (ST['string'], ST['blob'], ST['blob32']):
             n = fixed_string_len(str(s))
             if k == ST['string']:
