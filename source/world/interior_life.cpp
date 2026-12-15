@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "core/log.h"
@@ -135,6 +136,23 @@ void InteriorLife::setPetshopResident(bool resident) {
     }
 }
 
+namespace {
+// A knock-knock sound, read ahead with the street's .kkd during the departure movie when there
+// was one (two synchronous loads were part of the first street arrival's load frame).
+audio::SfxId loadSound(const char* path) {
+    if (!audio::available()) return audio::kInvalidSfx;
+    uint8_t* data = nullptr;
+    size_t size = 0;
+    if (!file_ahead::readAll(path, data, size)) {
+        TT_LOG("interior_life: no sound %s", path);
+        return audio::kInvalidSfx;
+    }
+    const audio::SfxId id = audio::loadSfxMemory(data, size, path);
+    free(data);
+    return id;
+}
+} // namespace
+
 void InteriorLife::setZone(uint32_t zoneId) {
     zoneId_ = zoneId;
     joke_ = Joke{};
@@ -143,8 +161,8 @@ void InteriorLife::setZone(uint32_t zoneId) {
     requestedDoId_ = 0;
     loadKnockSpheres(zoneId);
     if (numSpheres_ > 0 && sfxKnock_ == audio::kInvalidSfx) {
-        sfxKnock_ = audio::loadSfx(kSfxKnock);
-        sfxRimshot_ = audio::loadSfx(kSfxRimshot);
+        sfxKnock_ = loadSound(kSfxKnock);
+        sfxRimshot_ = loadSound(kSfxRimshot);
     }
 }
 
@@ -167,6 +185,10 @@ void InteriorLife::prefetch(uint32_t zoneId) const {
     char path[96];
     kkdPath(path, sizeof(path), branch);
     file_ahead::request(path);
+    if (sfxKnock_ == audio::kInvalidSfx && audio::available()) { // first street of the session
+        file_ahead::request(kSfxKnock);
+        file_ahead::request(kSfxRimshot);
+    }
 }
 
 void InteriorLife::loadKnockSpheres(uint32_t zoneId) {
