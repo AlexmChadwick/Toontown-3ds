@@ -14,6 +14,7 @@ struct C3D_FogLut {};
 struct C3D_RenderTarget {};
 struct shaderProgram_s {};
 struct DVLB_s {};
+u64 osGetTime();
 void Mtx_Identity(C3D_Mtx*);
 void Mtx_Translate(C3D_Mtx*, float, float, float, bool);
 void Mtx_RotateZ(C3D_Mtx*, float, bool);
@@ -30,7 +31,12 @@ void C2D_DrawText(const C2D_Text*, int, float, float, float, float, float, u32);
 #include "core/read_snapshot.h"
 #undef private
 #include "model_host.h"
+#include "world/asset_loader.h"
 #include "world/cog_buildings.cpp"
+
+void tt::world::AssetLoader::cancel(tt::world::LoadTicket) {
+    assert(false && "geometry replay has no queued asset tickets");
+}
 
 using tt::render::Model;
 using tt::render::ModelStaging;
@@ -183,6 +189,6 @@ static void street(std::string path) {
 int main(int argc, char** argv) {
     assert(argc > 1);
     for (int i = 1; i < argc; ++i) street(argv[i]);
-    printf("%d streets, %u near + %u far models, %u cases, %llu triangles, %llu collapsed\n",
+    printf("%d street files, %u near + %u far models, %u cases, %llu triangles, %llu collapsed\n",
            argc - 1, nearModels, farModels, cases, triangles, collapsed);
 }
