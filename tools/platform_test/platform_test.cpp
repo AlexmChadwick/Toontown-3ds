@@ -131,12 +131,32 @@ static void pending() {
     CHECK(!b.queued() && !b.watched(ids, 3));
 }
 
+static void collidingIds() {
+    PlatformBook b;
+    constexpr uint32_t a = 19, other = a + PlatformBook::kSlots;
+    uint32_t ids[2];
+    CHECK(b.note(a, 0, 10) && b.note(other, 0, 11));
+    CHECK(b.take(ids, 2) == 2 && ids[0] == a && ids[1] == other);
+    CHECK(b.set(a, kPlatformWeb, 12) && b.set(other, kPlatformVr, 12));
+    CHECK(b.get(a) == kPlatformWeb && b.get(other) == kPlatformVr);
+    b.forget(a);
+    CHECK(b.get(a) == kPlatformUnknown && b.get(other) == kPlatformVr);
+    CHECK(!b.note(other, 0, 13) && b.size() == 1);
+    CHECK(b.note(a, 0, 14) && b.get(a) == kPlatformUnknown && b.get(other) == kPlatformVr);
+    CHECK(b.set(other, kPlatformLinux, 15) && b.get(other) == kPlatformLinux);
+    CHECK(b.take(ids, 2) == 1 && ids[0] == a);
+    CHECK(b.set(a, kPlatformAndroid, 16) && b.get(a) == kPlatformAndroid);
+    b.forget(other);
+    CHECK(b.get(other) == kPlatformUnknown && b.get(a) == kPlatformAndroid);
+}
+
 int main() {
     enumMapping();
     shouldShow();
     batching();
     bounded();
     pending();
+    collidingIds();
     printf("platform_test: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

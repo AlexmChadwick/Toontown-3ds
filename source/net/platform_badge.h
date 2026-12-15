@@ -69,7 +69,7 @@ private:
     };
     Slot* find(uint32_t avId);
     const Slot* find(uint32_t avId) const;
-    Slot* alloc();
+    Slot* alloc(uint32_t avId);
 
     Slot slots_[kSlots] = {};
     uint16_t used_ = 0;

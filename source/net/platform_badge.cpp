@@ -64,12 +64,21 @@ PlatformBook::Slot* PlatformBook::find(uint32_t avId) {
 }
 
 const PlatformBook::Slot* PlatformBook::find(uint32_t avId) const {
+    // Projected nametags read this every frame. A collision or a vacated
+    // preferred slot still needs the full search for the original resident.
+    const Slot& preferred = slots_[avId % kSlots];
+    if (preferred.state != kFree && preferred.avId == avId) return &preferred;
     for (const Slot& s : slots_)
         if (s.state != kFree && s.avId == avId) return &s;
     return nullptr;
 }
 
-PlatformBook::Slot* PlatformBook::alloc() {
+PlatformBook::Slot* PlatformBook::alloc(uint32_t avId) {
+    Slot& preferred = slots_[avId % kSlots];
+    if (preferred.state == kFree) {
+        ++used_;
+        return &preferred;
+    }
     Slot* victim = nullptr;
     for (Slot& s : slots_) {
         if (s.state == kFree) {
@@ -88,7 +97,7 @@ bool PlatformBook::note(uint32_t avId, uint32_t ownAvId, uint32_t tick) {
         s->tick = tick;
         return false;
     }
-    Slot* s = alloc();
+    Slot* s = alloc(avId);
     if (!s) return false;
     *s = Slot{avId, seq_++, tick, kQueued, kPlatformUnknown};
     ++queued_;
@@ -130,7 +139,7 @@ bool PlatformBook::set(uint32_t avId, uint8_t platform, uint32_t tick) {
     if (avId == 0) return false;
     Slot* s = find(avId);
     if (!s) {
-        s = alloc();
+        s = alloc(avId);
         if (!s) return false;
         *s = Slot{avId, seq_++, tick, kSent, kPlatformUnknown};
     }
