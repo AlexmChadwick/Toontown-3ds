@@ -641,3 +641,9 @@ battle zone left a fixed 70 draws for the sky, Cogs, Toons, props and shadows, a
 to 155. The reserve now follows the last frame's draws outside the zone (70 to 80). Old Azahar
 four-Cog movies: sampled peak draws 155 to 148, zone 84 to 77 at peak, no hitch lines, same scenery
 in same-camera frames. See [d15-battle-reserve.txt](d15-battle-reserve.txt).
+
+Frame peaks (round 34, product `94b6bd3`, 3DSX `08bbc0bc`, CIA `b3bfc40f`): autotest stats print the
+largest left-eye frame since the last line and the frames past 150 draws / 15k triangles; no
+rendering change. Old Azahar four-Cog movies: two single frames at 153 / 154 draws, the rest at or
+under 148. Travel: the TTC playground arrival view draws 139 draws / 15,368 triangles every frame
+(zone 118 / 14,539). See [d15-peaks.txt](d15-peaks.txt).

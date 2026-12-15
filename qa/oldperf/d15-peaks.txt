@@ -1,0 +1,17 @@
+Product: 94b6bd35913a255d2f8a9496c03f5fcd9af84c65 (autotest stats print the largest frame and frames past 150 draws / 15k tris).
+Old Azahar 100 percent, CIA with audio on (DSPFIRM stand-in). Not cycle accurate; Azahar charges
+no GPU time. Console GPU time is owed.
+
+pk (3DSX 08bbc0bc, no C++ warnings), stats lines once a second, 'peak draws/tris over frames':
+Four-Cog movies (loopback four_cogs.py --movies), 54 lines, pass, no hitch lines:
+  battle: sound  sampled 148 / 13147  peak 153 / 13147  over 1
+  battle: drop   sampled 148 / 13147  peak 154 / 13328  over 1
+  every other line: peak at or under 150 draws and 15k tris
+Travel (8 arrivals, four door endpoints, both Playground actions, titles), pass:
+  TTC playground arrival view (Playground touch / pad): 139 draws, 15368 tris every frame
+  (zone 118 / 14539, sky and Toon 21 / 829), 2.5 percent over 15k; nothing else over.
+Prof (Old Azahar): frame busy 1.7 to 5.4 ms in travel, 1.9 to 2.6 ms in battle, of 33.3 ms.
+Judged too small to trim scenery for: the battle overshoot lasts one frame (the reserve
+rises the next), and the playground excess has no reserve outside battle.
+Pack CIA b3bfc40f: cia_profile 268 MHz / no L2 / Legacy 64 MB / DSP / VRAM RO, boots Old 3DS,
+finishes its autotest (r34d15-cia, run frame reviewed).
