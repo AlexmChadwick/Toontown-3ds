@@ -5,6 +5,7 @@
 //   nettest client [options]              run the real Client/Connection
 //       --host H --port P --token T --seconds S
 //       --expect-zone        fail unless we reached InZone and saw a moving toon
+//       --fake-server        check the Walker emote and timing from fake_server.py
 //       --expect-reconnect   fail unless we got back InZone after a drop
 //       --estate             exercise Go Home and EstateManager removal on loopback
 //       --social-peer ID     local Groups server only, join the named peer's test group
@@ -178,12 +179,32 @@ struct Options {
     const char* token = "nettest";
     int seconds = 15;
     bool expectZone = false;
+    bool fakeServer = false;
     bool expectReconnect = false;
     bool dynamicHop = false; // after entering, move into dynamic zone 61000 (a facility floor)
     bool estate = false;
     uint32_t socialPeer = 0;
     bool trio = false;
 };
+
+// The first real Toon in a fresh district may have the same ID as Walker.
+// Only fake_server.py scripts that Toon's emote and local delivery time.
+bool validEmote(bool fakeServer, uint32_t id, int emote, int32_t ageMs) {
+    if (emote < 0 || emote >= 25) return false;
+    if (!fakeServer) return true;
+    return (id != 100000001 || emote == 24) && ageMs >= -20 && ageMs < 500;
+}
+
+void testEmoteChecks() {
+    CHECK(validEmote(false, 100000001, 0, 750));
+    CHECK(!validEmote(false, 100000001, -1, 0));
+    CHECK(!validEmote(false, 100000001, 25, 0));
+    CHECK(!validEmote(true, 100000001, 0, 0));
+    CHECK(validEmote(true, 100000001, 24, -20));
+    CHECK(validEmote(true, 100000002, 0, 499));
+    CHECK(!validEmote(true, 100000001, 24, -21));
+    CHECK(!validEmote(true, 100000001, 24, 500));
+}
 
 // Drive the real badge and Groups clients. The peer flips WEB -> VR -> WEB,
 // creates a building group, then leaves the handheld as leader.
@@ -313,10 +334,11 @@ int runClient(const Options& o) {
                 }
                 break;
             case EventType::Emote:
-                CHECK(t && t->emoteId>=0 && t->emoteId<25);
-                if(t && t->doId==100000001) CHECK(t->emoteId==24);
-                if(t) {
-                    CHECK(int32_t(now-t->emoteMs)>=-20 && int32_t(now-t->emoteMs)<500);
+                CHECK(t);
+                if (t) {
+                    const int32_t ageMs = int32_t(now - t->emoteMs);
+                    CHECK(validEmote(o.fakeServer, t->doId, t->emoteId, ageMs));
+                    TT_LOG("test: emote %u id %d age %d ms", unsigned(t->doId), int(t->emoteId), int(ageMs));
                     ++emotes;
                 }
                 break;
@@ -402,7 +424,7 @@ int runClient(const Options& o) {
            client.droppedEvents(), maxUpdateUs, client.lastError());
     client.stop();
     plat::sleepMs(100);
-    if(o.expectZone && o.seconds>=6) CHECK(emotes>0);
+    if (o.fakeServer && o.expectZone && o.seconds >= 6) CHECK(emotes > 0);
     conn.shutdown();
 
     int rc = 0;
@@ -431,6 +453,7 @@ int main(int argc, char** argv) {
         testDatagram();
         testTables();
         testClock();
+        testEmoteChecks();
         testVectors(argv[2]);
         printf("unit tests: %s (%d failures)\n", gFailures ? "FAIL" : "PASS", gFailures);
         return gFailures ? 1 : 0;
@@ -443,6 +466,7 @@ int main(int argc, char** argv) {
             else if (!strcmp(argv[i], "--token") && i + 1 < argc) o.token = argv[++i];
             else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) o.seconds = atoi(argv[++i]);
             else if (!strcmp(argv[i], "--expect-zone")) o.expectZone = true;
+            else if (!strcmp(argv[i], "--fake-server")) o.fakeServer = true;
             else if (!strcmp(argv[i], "--expect-reconnect")) o.expectReconnect = true;
             else if (!strcmp(argv[i], "--dynamic-hop")) o.dynamicHop = true;
             else if (!strcmp(argv[i], "--estate")) o.estate = true;
@@ -456,6 +480,7 @@ int main(int argc, char** argv) {
             }
         }
         if (o.trio && !o.socialPeer) return 2;
+        if (o.fakeServer && (strcmp(o.host, "127.0.0.1") || o.socialPeer)) return 2;
         if (o.socialPeer && (strcmp(o.host, "127.0.0.1") || o.estate || o.dynamicHop || o.expectReconnect || o.expectZone))
             return 2;
         if (o.estate && (strcmp(o.host, "127.0.0.1") || o.dynamicHop || o.expectReconnect || o.expectZone)) return 2;
@@ -464,6 +489,6 @@ int main(int argc, char** argv) {
         return rc;
     }
     printf("usage: nettest unit <dc_vectors.bin> | nettest client [--host H] [--port P] [--token T] "
-           "[--seconds S] [--expect-zone] [--expect-reconnect] [--estate] [--social-peer ID [--social-trio]]\n");
+           "[--seconds S] [--expect-zone] [--expect-reconnect] [--fake-server] [--estate] [--social-peer ID [--social-trio]]\n");
     return 2;
 }
