@@ -7,6 +7,93 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-15, five local clients and covered butterfly loads
+
+Compared the installer from 0d1c482 with 963a972 on the same Mac in
+Azahar. Each muted, hidden launch used an isolated SD, data bundled
+in the title and working DSP. The harness closed its app and restored
+settings after every run. These are emulator results. No hardware or
+public district was used.
+
+A compiled handheld, the browser and three protocol peers advertising
+Mac, iOS and Android met in Central. The browser changed to VR and back.
+Each run checked badges, two trips out and back, and cleanup on departure.
+Loopy Lane (2226) used Playground by touch. Punchline Place (2301) used
+the pad. Both returned to 2000. To reproduce the timing check, use
+`python3 tools/perf_test/frame_report.py --check-streets-60 log.txt`
+on a capture of both crossings. The original New stereo run fails this
+check. Each candidate run passes it.
+
+All six runs targeted 60 fps. For each run the first reporting window
+had two late starts during startup. FPS and late starts in this table
+use the following 58 reporting windows, including both returns.
+Memory columns are peak sampled heap, minimum free linear and minimum
+free VRAM in KiB across the whole run. Stereo means slider 1.00.
+
+| Build | Azahar | Mean fps | Min fps | Late/starts | Heap | Linear | VRAM | Peak command % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 0d1c482 | Old 2D | 59.89 | 59.6 | 0/3481 | 9978 | 10030 | 4194 | 8 |
+| 0d1c482 | Old stereo | 59.88 | 59.7 | 0/3483 | 9977 | 10454 | 4194 | 15 |
+| 0d1c482 | New stereo | 59.85 | 59.0 | 2/3480 | 9124 | 8254 | 4194 | 19 |
+| 963a972 | Old 2D | 59.89 | 59.7 | 0/3481 | 9978 | 10030 | 4194 | 8 |
+| 963a972 | Old stereo | 59.89 | 59.7 | 0/3482 | 9978 | 10454 | 4194 | 15 |
+| 963a972 | New stereo | 59.89 | 59.7 | 0/3485 | 9118 | 8205 | 4194 | 19 |
+
+Before the change, loading all six wing models together coincided with
+20.78 and 20.84 ms frames under the loading card on New 3DS. At 60 Hz
+both models now use the existing staged loader. The host test checks
+finishing after each partial prefix of zero through five wing models.
+Both New returns were playable at 1008 ms versus 1008 and 1009 ms before.
+The New profile still requested CPU speedup and L2, used draw distance
+740 and kept full Cogs. Old kept draw distance 320. No sampled commands
+were skipped. No changes to formats, network messages or game clocks.
+
+Both installers passed the same 8362-file RomFS comparison, including
+the TMD, NCCH and IVFC checks. The 963a972 package retains the legacy
+64 MiB profile. The build emitted no source warnings. The toolchain
+linker warned about the missing GNU stack note in crtn.o.
+
+| File | SHA-256 |
+|---|---|
+| Previous CIA | `e0fae2153060eab46cb66c95a0c5bd1f11cb8df0e36644311f7aab9f2871e341` |
+| 963a972 CIA | `46993ccf02433a64756de0e951428b104991cd4e66f32a58d065abdcc7ebfc2d` |
+| Tested NCCH from 963a972 | `6c4d444691004659eb7943d05db52dc325477822afc4787165c0b7adb16d3b87` |
+| 963a972 3DSX | `7134fc49806db3b21ffecd212f000a0ceeb137710552cbdee38f1208f4424ff4` |
+
+**Old 3DS capacity checks at 963a972.** An isolated loopback fixture
+supplied 48 moving peers in Central, two appearances, one 5 Hz position
+stream per avatar. It filled the remote table on all three Central
+visits and cleared the crowd for each street. The live draw path picks
+the nearest eight. These are simulated messages, not 48 human players.
+The separate stress script draws every model directly and bypasses
+that selection. Timings below exclude the first reporting window.
+
+| Route | Target | Mean fps | Minimum | Late/starts | Heap | Linear | VRAM | Peak command % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Stress to 64, stereo | 60 | 52.40 | 29.8 | 232/1632 | 7396 | 11188 | 4194 | 71 |
+| 48 peers plus HQ, stereo | 60 | 59.76 | 54.5 | 5/5094 | 9150 | 10857 | 4194 | 24 |
+| 48 peers, stereo | 60 | 59.89 | 59.6 | 0/3484 | 9974 | 10857 | 4194 | 24 |
+| 48 peers, 2D | 60 | 59.88 | 59.7 | 0/3481 | 9977 | 10857 | 4194 | 12 |
+| 48 peers, stereo | 30 | 29.98 | 29.8 | 0/1746 | 9116 | 9169 | 4194 | 28 |
+
+The first sample recorded two late starts at 60 and one at 30.
+The 30 fps path still uses the original non-staged butterfly setup.
+
+The first capacity script exceeded the 191-character filter. Its final
+prefix matched extra steps and the expected four-zone route assertion
+failed. A separate check verified all eight crossings including four
+Loopy Lane HQ door transitions. All five late starts occurred around
+those doors. One occurred before cover as the HQ leaves loaded.
+The longest gap was five refreshes entering 2742. Interior work still
+needs attention. The first two loopback senders also reported writes
+during emulator shutdown. The later sender stops at test completion.
+
+A shorter filter restored the original street route. The stand-alone
+stress run stayed on time through the windows ending at 16 Toons.
+From the window ending at 32 it fell behind, reaching about 30 fps
+with 64, then recovered after the stress actors were removed.
+The 60 fps setting is a target, with no universal lock demonstrated.
+
 ### 2026-12-12, Old 60 street returns and crossplay
 
 Compared the full install at d3cf6c0 with df90f53, 71707bf, 3672f28 and 5d48d22. All
