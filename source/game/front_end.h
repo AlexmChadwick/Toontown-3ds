@@ -15,6 +15,7 @@
 #include "render/model.h"
 #include "render/renderer.h"
 #include "world/asset_loader.h"
+#include "world/sfx_cache.h"
 #include "world/toon_avatar.h"
 #include "world/toon_cache.h"
 #include "world/toon_dna.h"
@@ -173,7 +174,9 @@ private:
     int nextWaitFrames_ = 0; // frames a step has waited on the read-ahead
     world::LoadTicket smokeTickets_[6] = {};
     bool smokeRequested_ = false;
-    int crashSfx_[5] = {-1, -1, -1, -1, -1}; // tt::audio::SfxId, loaded with the first drop
+    // MakeAToon's crash sounds, read on the shared loader from Pick-a-Toon (empty square) on.
+    world::SfxCache crash_;
+    void prefetchCrash();
     bool crashTried_ = false;
     float makeTurn_ = 0.0f;     // L / R: MakeAToon's rotate buttons, degrees added to the shop's heading
     MakeStep turnStep_ = MakeStep::Count; // the step makeTurn_ belongs to (reset on a new step)

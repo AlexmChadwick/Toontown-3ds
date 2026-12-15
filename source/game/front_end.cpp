@@ -172,10 +172,7 @@ void FrontEnd::shutdown() {
 
 void FrontEnd::releaseArt() {
     releaseRoom();
-    for (int& id : crashSfx_) {
-        if (id >= 0) audio::freeSfx(id);
-        id = -1;
-    }
+    crash_.clear();
     crashTried_ = false;
     world::AssetLoader::cancel(loadingGuiTicket_);
     loadingGuiTicket_ = world::kNoTicket;
@@ -884,10 +881,8 @@ namespace {
 constexpr const char* kRoomShops[] = {"gender", "body", "color", "clothes", "name"};
 constexpr int kRoomGender = 0, kRoomBody = 1, kRoomColor = 2, kRoomClothes = 3, kRoomName = 4;
 constexpr float kRoomAnimSecs = ui::kMatRoomFrames / ui::kMatRoomFps; // 21 frames at 24 fps
-constexpr const char* kCrashSfx[5] = {
-    "sdmc:/3ds/toontown3ds/data/audio/mat_crash_boing.tsnd", "sdmc:/3ds/toontown3ds/data/audio/mat_crash_glass_boing.tsnd",
-    "sdmc:/3ds/toontown3ds/data/audio/mat_crash_wood.tsnd", "sdmc:/3ds/toontown3ds/data/audio/mat_crash_wood_boing.tsnd",
-    "sdmc:/3ds/toontown3ds/data/audio/mat_crash_wood_glass.tsnd"};
+constexpr const char* kCrashSfx[5] = {"mat_crash_boing", "mat_crash_glass_boing", "mat_crash_wood",
+                                      "mat_crash_wood_boing", "mat_crash_wood_glass"};
 
 // A joint track at time t (linear between its 24 fps frames, held at the last one).
 ui::MatRoomKey roomKey(const ui::MatRoomKey* track, float t) {
@@ -932,13 +927,20 @@ void FrontEnd::releaseRoom() {
 }
 
 // MakeAToon.playRandomCrashSound, as each dropRoom starts.
-void FrontEnd::playRoomCrash() {
+// Loading the five (86 ms of SD opens in an audio-on Old Azahar run) at the first drop made a
+// 210 ms frame; they are requested once ahead and installed as they arrive.
+void FrontEnd::prefetchCrash() {
+    const uint32_t now = static_cast<uint32_t>(osGetTime());
     if (!crashTried_) {
         crashTried_ = true;
-        for (int i = 0; i < 5; i++) crashSfx_[i] = audio::loadSfx(kCrashSfx[i]);
+        for (const char* name : kCrashSfx) crash_.prefetch(name, now);
     }
-    const int id = crashSfx_[osGetTime() % 5];
-    if (id >= 0) audio::playSfx(id);
+    crash_.pump(now);
+}
+
+void FrontEnd::playRoomCrash() {
+    prefetchCrash();
+    crash_.play(kCrashSfx[osGetTime() % 5], 1.0f, static_cast<uint32_t>(osGetTime()));
 }
 
 int FrontEnd::shopForStep(MakeStep s) const {
@@ -1040,6 +1042,7 @@ void FrontEnd::readAheadFirstShop() {
         return;
     }
     ui::prefetchMatArt(); // Make-A-Toon's buttons
+    prefetchCrash();
     if (!roomCommon_.loaded() && commonTicket_ == world::kNoTicket)
         commonTicket_ = world::AssetLoader::requestModel("romfs:/baked/mat_room/mat_room_common.ttm");
     pumpCommon();
@@ -1058,6 +1061,7 @@ bool FrontEnd::ensureRoom() {
             other.shop = -1;
         }
         pumpSmoke();
+        prefetchCrash();
         // Read the next shop ahead once the old one is gone: at most the shop on screen, the one
         // squishing away and the read-ahead are resident.
         if (roomAnimT_ >= kRoomAnimSecs && other.shop < 0 && step_ < MakeStep::Name) {
