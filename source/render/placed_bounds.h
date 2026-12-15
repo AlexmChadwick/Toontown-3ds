@@ -26,4 +26,16 @@ inline BatchBounds emptyBounds() {
     return {{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
 }
 
+// Use forward depth, never radial distance. A piece near the edge of
+// the display can still be in front of the fog despite its longer ray.
+// The normalized near plane faces into the scene and is shared by both
+// eyes. Measuring from the plane leaves one extra near distance of slack.
+template<class Plane>
+inline bool beyondDetail(const BatchBounds& box, const Plane& near, float distance) {
+    const float x = near.x < 0 ? box.hi[0] : box.lo[0];
+    const float y = near.y < 0 ? box.hi[1] : box.lo[1];
+    const float z = near.z < 0 ? box.hi[2] : box.lo[2];
+    return near.x*x + near.y*y + near.z*z + near.w > distance + 0.5f;
+}
+
 } // namespace tt::render

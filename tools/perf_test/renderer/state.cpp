@@ -312,6 +312,37 @@ static void checkZone(Renderer& r, Model& m) {
          "empty passes, placement and command limit checked");
 }
 
+static void checkDetailRange(Renderer& r) {
+    // Right-handed Mtx_PerspTilt uses reverse depth. Near is z=-w, far
+    // is z=0. An identity projection would never catch swapping them.
+    const BatchBounds close{{-2,-2,-15}, {2,2,-5}};
+    const BatchBounds crosses{{-2,-2,-380}, {2,2,-319}};
+    const BatchBounds far{{-2,-2,-401}, {2,2,-399}};
+    for (bool isNew : {false,true}) for (bool high : {false,true}) {
+        setActiveQuality(isNew, high);
+        const auto& q = activeQuality();
+        const float n = 1, f = q.farPlane;
+        Mtx_Identity(&testView);
+        testProjection.r[0] = FVec4_New(0, 2.75f, 0, 0);
+        testProjection.r[1] = FVec4_New(-1.65f, 0, 0, 0);
+        testProjection.r[2] = FVec4_New(0, 0, n/(n-f), n*f/(n-f));
+        testProjection.r[3] = FVec4_New(0, 0, -1, 0);
+        r.setFog(.6f, .7f, .8f, q.fogStart, q.fogEnd);
+        for (int sign : {-1,0,1}) {
+            r.beginWorld(r.topLeft(), {}, {}, 1, sign);
+            assert(r.inView(close) && r.inView(crosses) && r.inView(far));
+            assert(r.inDetailRange(close) && r.inDetailRange(crosses));
+            assert(r.inDetailRange(far) == !q.fast);
+            r.endWorld();
+        }
+        r.clearFog();
+        eye(r, 0);
+        assert(r.inDetailRange(far));
+        r.endWorld();
+    }
+    puts("Street elevator detail: reverse depth, mono, both eyes, fog and four quality profiles passed");
+}
+
 int main(int argc, char** argv) {
     Mtx_Identity(&testView);
     Mtx_Identity(&testProjection);
@@ -382,5 +413,6 @@ int main(int argc, char** argv) {
     checkTints(r,m,a);
     checkMorphBuffers(r);
     checkZone(r, m);
+    checkDetailRange(r);
     r.shutdown();
 }

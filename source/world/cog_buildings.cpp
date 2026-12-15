@@ -760,12 +760,18 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
         float cab[12];
         elevatorMatrix(block, dept, cab);
         cabPlacement_[slot] = toMtx(cab);
-        add(landmark, cab_, cab);
-        add(landmark, icons_[dept], cab);
+        auto& bounds = cabBounds_[slot];
+        bounds = render::emptyBounds();
+        add(bounds, cab_, cab);
+        add(bounds, icons_[dept], cab);
         // The normalized cab axes move either door at most 3.5 units.
-        add(landmark, leftDoor_, cab, 3.5f);
-        add(landmark, rightDoor_, cab, 3.5f);
-        for (const auto& light : lights_) add(landmark, light, cab);
+        add(bounds, leftDoor_, cab, 3.5f);
+        add(bounds, rightDoor_, cab, 3.5f);
+        for (const auto& light : lights_) add(bounds, light, cab);
+        for (int k = 0; k < 3; ++k) {
+            if (bounds.lo[k] < landmark.lo[k]) landmark.lo[k] = bounds.lo[k];
+            if (bounds.hi[k] > landmark.hi[k]) landmark.hi[k] = bounds.hi[k];
+        }
     }
     auto sheet = [&](int bit, const render::Model& model) {
         const uint32_t mask = 1u << bit;
@@ -832,6 +838,10 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     }
     // loadElevator: the cab with the department icon and one grey light per floor; the
     // doors follow the exterior elevator's state.
+    // Keep the silhouette and signs above. Only drop the inset elevator
+    // when the whole assembly is clipped or beyond Old 60's fogged range.
+    const auto& bounds = cabBounds_[slot];
+    if (!renderer.inView(bounds) || !renderer.inDetailRange(bounds)) return;
     const C3D_Mtx& cab = cabPlacement_[slot];
     draw(cab_, cab);
     draw(icons_[dept], cab);

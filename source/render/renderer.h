@@ -7,6 +7,7 @@
 
 #include "render/anim.h"
 #include "render/batch_visibility.h"
+#include "render/placed_bounds.h"
 #include "render/hot_paths.h"
 #include "render/model.h"
 #include "render/quality.h"
@@ -47,6 +48,11 @@ public:
     // The current frame's view frustum test (world-space sphere).
     bool inView(const C3D_FVec& center, float radius) const { return sphereVisible(center, radius); }
     bool inView(const BatchBounds& world) const { return batchVisible(world, frustum_); }
+    bool inDetailRange(const BatchBounds& world) const {
+        const auto& q = activeQuality();
+        return !q.fast || !fogOn_ || !(fogEnd_ <= q.drawDistance) ||
+               !beyondDetail(world, frustum_[kNearPlane], q.drawDistance);
+    }
     // Vertex-animated part: blends anim frames a and b (weight `blend` on b).
     // sharedPose hints that other actors may reuse this exact buffer triple.
     void drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB, float blend, const C3D_Mtx& world,
@@ -171,6 +177,7 @@ private:
     C3D_Mtx projection_{};
     C3D_Mtx modelBasis_{}; // view, or projection * view with the fast shaders
     C3D_FVec eye_{};
+    static constexpr int kNearPlane = 5;
     C3D_FVec frustum_[6]{}; // world-space planes (xyz normal, w distance), inside >= 0
     FrameStats stats_{};
     BatchState batchState_{};

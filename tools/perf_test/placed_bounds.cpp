@@ -18,6 +18,10 @@ float value(float scale) {
 int main() {
     using namespace tt::render;
     unsigned checks = 0;
+    const Plane north{0, 1, 0, -1};
+    assert(!beyondDetail({{400, 310, 0}, {420, 350, 10}}, north, 320));
+    assert(!beyondDetail({{-3, 321.5f, 0}, {3, 330, 8}}, north, 320));
+    assert(beyondDetail({{-3, 322, 0}, {3, 330, 8}}, north, 320));
     for (int test = 0; test < 10000; ++test) {
         BatchBounds box = emptyBounds();
         Plane planes[6] = {{1,0,0,100}, {-1,0,0,100}, {0,1,0,80}, {0,-1,0,80}, {0,0,1,40}, {0,0,-1,40}};
@@ -55,5 +59,28 @@ int main() {
             }
         }
     }
+    unsigned beyond = 0;
+    for (int i = 0; i < 50000; ++i) {
+        const float angle = value(3.14f);
+        Plane near{0.8f * std::cos(angle), 0.8f * std::sin(angle), 0.6f, value(1500)};
+        BatchBounds box{};
+        for (int k = 0; k < 3; ++k) {
+            box.lo[k] = value(1500);
+            box.hi[k] = box.lo[k] + std::fabs(value(40));
+        }
+        bool outside = true;
+        for (int bits = 0; bits < 8; ++bits) {
+            const double x = (bits & 1) ? box.hi[0] : box.lo[0];
+            const double y = (bits & 2) ? box.hi[1] : box.lo[1];
+            const double z = (bits & 4) ? box.hi[2] : box.lo[2];
+            const double depth = x*near.x + y*near.y + z*near.z + near.w;
+            if (depth <= 320) assert(!beyondDetail(box, near, 320));
+            if (depth <= 321) outside = false;
+        }
+        if (outside) assert(beyondDetail(box, near, 320));
+        beyond += outside;
+    }
+    assert(beyond > 10000);
     std::printf("Placed bounds: %u transformed corners, thick and thin walls, mirrors and sliding doors passed\n", checks);
+    std::printf("Street distance: 50000 boxes checked against all corners, including %u fully distant\n", beyond);
 }

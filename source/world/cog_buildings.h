@@ -104,6 +104,7 @@ private:
     uint8_t hiddenDept_[kMaxHidden] = {};
     render::BatchBounds landmarkBounds_[kMaxHidden];
     C3D_Mtx cabPlacement_[kMaxHidden];
+    render::BatchBounds cabBounds_[kMaxHidden];
     // The largest shipped street has 401 flats. Additional flats in other
     // bakes still draw via the ordinary per-model frustum path.
     static constexpr int kMeasuredFlats = 416;

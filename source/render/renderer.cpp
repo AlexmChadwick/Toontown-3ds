@@ -221,8 +221,8 @@ void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C
     frustum_[1] = normalizePlane(FVec4_Subtract(r3, r0));
     frustum_[2] = normalizePlane(FVec4_Add(r3, r1));
     frustum_[3] = normalizePlane(FVec4_Subtract(r3, r1));
-    frustum_[4] = normalizePlane(FVec4_Negate(r2)); // z <= 0
-    frustum_[5] = normalizePlane(FVec4_Add(r3, r2)); // z >= -w
+    frustum_[4] = normalizePlane(FVec4_Negate(r2)); // reversed depth, far at z = 0
+    frustum_[kNearPlane] = normalizePlane(FVec4_Add(r3, r2)); // near at z = -w
 }
 
 void Renderer::setFarPlane(float far) {
