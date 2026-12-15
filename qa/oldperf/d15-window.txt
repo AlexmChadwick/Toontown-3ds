@@ -1,0 +1,24 @@
+Product: this commit (window log line). Old Azahar 100 percent, CIA with audio on (DSPFIRM stand-in), offline.
+Not cycle accurate; Azahar charges almost no GPU time, so fps here is not a console number.
+
+Change: world play (autotest or not) logs one 'window:' line every 10 s to log.txt:
+  zone, 3D enabled, fps over the window, lowest 1 s fps, frames >= 50 ms, longest frame,
+  cpu / gpu ms, draws / tris of the last frame, largest left-eye frame, frames past 150 draws
+  or 15k tris, remote Toons, heap used, lowest linear free, VRAM free.
+A plain hardware session (no autotest file) logs them as 'window: [play]', so log.txt alone
+gives fps and stutter per 10 s without a script or video.
+
+pw CIA, 3DSX 336fc66f, no C++ warnings. Travel passes (8 arrivals, four door endpoints, both
+Playground actions, titles); four-Cog movies pass with no hitch line; hitch lines in travel are
+autotest screenshots only (largest shot 64 to 109 ms). Shots match earlier rounds (reviewed).
+
+Sample lines (r37-trv-pw, r37-bat-pw):
+window: [travel: Loopy Lane] zone 2226 3d 1 fps 30.0 min 28.9 slow 1 max 98 ms cpu 1.71 gpu 0.50 draws 107 tris 10109 peak 111/12289 over 0 remote 0 heap 3328K linmin 10627K vramfree 3938K
+window: [travel: Playground touch] zone 2000 3d 1 fps 29.9 min 27.5 slow 1 max 142 ms cpu 1.87 gpu 0.50 draws 139 tris 15368 peak 139/15368 over 74 remote 0 heap 3233K linmin 11212K vramfree 3938K
+window: [play] zone 2000 3d 1 fps 30.0 min 29.9 slow 0 max 35 ms cpu 1.95 gpu 0.54 draws 139 tris 15368 peak 139/15368 over 300 remote 0 heap 3249K linmin 11212K vramfree 3938K
+window: [battle: sound] zone 2000 3d 1 fps 30.0 min 29.9 slow 0 max 35 ms cpu 2.29 gpu 0.50 draws 99 tris 12335 peak 153/13688 over 1 remote 0 heap 4185K linmin 10822K vramfree 3298K
+window: [fight: rounds] zone 2000 3d 1 fps 30.0 min 29.9 slow 0 max 35 ms cpu 2.43 gpu 0.50 draws 137 tris 12152 peak 154/13328 over 1 remote 0 heap 4191K linmin 9930K vramfree 3298K
+
+Reading them: 'slow' counts frames of 50 ms or more (HOME / sleep gaps over 2 s are left out);
+the window that holds a loading card or an autotest screenshot shows it in 'slow' and 'max'.
+'over' counts every frame past 150 draws or 15k tris (TTC arrival view 15,368 tris: 300 a window).

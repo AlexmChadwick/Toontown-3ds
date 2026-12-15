@@ -624,3 +624,8 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    eight): note fps and stutter against standing alone at the same spot.
    Old Azahar draws about 246 draws / 19.4k triangles there, past the
    150 / 15k envelope; if it drops below 30 fps, say so.
+40. For every console session above, send `log.txt`: world play now logs a
+   `window: [play]` line every 10 s (fps, lowest 1 s fps, frames of 50 ms
+   or more, longest frame, draws, triangles, lowest linear free). These are
+   the console numbers the emulator cannot give
+   ([window lines](d15-window.txt)).

@@ -2973,3 +2973,8 @@ CIA boots (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing
 - Four-Cog movies: sampled peak draws 155 to 148, zone 84 to 77 at peak, reserve 70 to 80, 29.9 fps, no hitch lines.
 - Travel passes. Battle scenery matches base in same-camera frames. Evidence qa/oldperf/d15-battle-reserve.txt.
 - Emulator only; console GPU time and fps owed.
+
+## 2026-12-15 Window log line every 10 s in world play (Old Azahar, CIA, audio on)
+- 3DSX `336fc66f`, no C++ warnings. Travel passes; four-Cog movies pass with no hitch line; travel hitches are autotest shots only.
+- Window lines read 29.8 to 30.0 fps, lowest 1 s 26.8 to 29.9, heap 2.9 to 4.2 MB, lowest linear free 8.4 to 12.5 MB, VRAM free 3.3 to 3.9 MB. Evidence qa/oldperf/d15-window.txt.
+- Emulator only; console fps owed (HARDWARE-OWED 40).

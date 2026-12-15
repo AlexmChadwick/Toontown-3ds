@@ -748,6 +748,13 @@ int main() {
     u32 lastEyeDraws = 0, lastEyeTris = 0, lastZoneDraws = 0, lastZoneTris = 0;
     // Autotest stats: the largest left-eye frame since the last line, and frames past 150 draws / 15k tris.
     u32 peakEyeDraws = 0, peakEyeTris = 0, overEyeFrames = 0;
+    // World play logs one window line every 10 s (autotest or not), so a hardware session's
+    // log.txt carries fps, slow frames, draws and memory without a script.
+    u32 playPeakDraws = 0, playPeakTris = 0, playOver = 0;
+    int playSeconds = 0, playFrames = 0, playSlowFrames = 0;
+    float playMinFps = 0.0f, playMaxFrameMs = 0.0f;
+    u32 playLinMinK = 0;
+    bool playStarted = false; // windows start on a whole second
     u32 battleReserveDraws = 70, battleReserveTris = 3000;
     int battleReserveLow = 0;
     float lastCmdBufUsage = 0.0f;
@@ -776,6 +783,7 @@ int main() {
         const u64 now = svcGetSystemTick();
         float dt = static_cast<float>(now - lastTick) / SYSCLOCK_ARM11;
         lastTick = now;
+        const float rawDtMs = dt * 1000.0f;
         if (dt > 0.1f) dt = 0.1f; // after HOME menu / sleep
         fpsFrames++;
         bool secondElapsed = false;
@@ -830,6 +838,34 @@ int main() {
                    static_cast<unsigned long>(allocNow.other - allocMark.other),
                    logStats.mainUs, logStats.mainMaxUs, logStats.mainLines, logStats.queued);
             allocMark = allocNow;
+        }
+        if (!inFrontEnd && !playStarted && secondElapsed) playStarted = true;
+        else if (!inFrontEnd && playStarted) {
+            playFrames++;
+            if (rawDtMs >= 50.0f && rawDtMs < 2000.0f) playSlowFrames++; // not HOME / sleep
+            if (rawDtMs < 2000.0f && rawDtMs > playMaxFrameMs) playMaxFrameMs = rawDtMs;
+            if (secondElapsed) {
+                const u32 linK = static_cast<u32>(linearSpaceFree() / 1024);
+                if (playSeconds == 0 || fps < playMinFps) playMinFps = fps;
+                if (playSeconds == 0 || linK < playLinMinK) playLinMinK = linK;
+                if (++playSeconds >= 10) {
+                    TT_LOG("window: [%s] zone %lu 3d %d fps %.1f min %.1f slow %d max %.0f ms cpu %.2f gpu %.2f draws %lu tris %lu peak %lu/%lu over %lu remote %d heap %uK linmin %luK vramfree %luK",
+                           autotest.active() ? autotest.label() : "play",
+                           static_cast<unsigned long>(place.zoneId()), gfxIs3D() ? 1 : 0,
+                           playFrames / static_cast<float>(playSeconds), playMinFps, playSlowFrames,
+                           playMaxFrameMs, frameCpuMs(), C3D_GetDrawingTime(),
+                           static_cast<unsigned long>(lastStats.drawCalls),
+                           static_cast<unsigned long>(lastStats.triangles),
+                           static_cast<unsigned long>(playPeakDraws), static_cast<unsigned long>(playPeakTris),
+                           static_cast<unsigned long>(playOver), remoteToons.count(),
+                           static_cast<unsigned>(mallinfo().uordblks / 1024),
+                           static_cast<unsigned long>(playLinMinK),
+                           static_cast<unsigned long>(vramSpaceFree() / 1024));
+                    playPeakDraws = playPeakTris = playOver = 0;
+                    playSeconds = playFrames = playSlowFrames = 0;
+                    playMaxFrameMs = 0.0f;
+                }
+            }
         }
         tt::prof::lap(tt::prof::kInput);
         if (inFrontEnd) {
@@ -4177,6 +4213,9 @@ int main() {
                 if (lastEyeDraws > peakEyeDraws) peakEyeDraws = lastEyeDraws;
                 if (lastEyeTris > peakEyeTris) peakEyeTris = lastEyeTris;
                 if (lastEyeDraws > 150 || lastEyeTris > 15000) overEyeFrames++;
+                if (lastEyeDraws > playPeakDraws) playPeakDraws = lastEyeDraws;
+                if (lastEyeTris > playPeakTris) playPeakTris = lastEyeTris;
+                if (lastEyeDraws > 150 || lastEyeTris > 15000) playOver++;
             }
         }
         renderer.endWorld();

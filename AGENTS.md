@@ -518,6 +518,9 @@ Lessons recorded for agents:
   or at 4 KiB queued. Boot and exit stay synchronous, and `log::flush` (watchdog, APT hook,
   panic) drains the queue. A full queue drops lines and says so. Autotest `stats:` lines print
   the main thread's time inside `log::write` (`log <us>/<max us>`).
+  World play, with or without autotest, logs a `window: [<label>|play]` line every 10 s
+  (fps, lowest 1 s fps, frames of 50 ms or more, longest frame, draws, triangles, peak,
+  lowest linear free, VRAM free) so a plain hardware session's log.txt carries numbers.
 - **Main-thread stack.** It is 256 KB (`__stacksize__` in `main.cpp`). `main()` keeps a 16 KB
   frame of subsystems; the 32 KB default crashed at startup (PC 0).
 - **CPU faults** on the main thread are logged by `core/crash.*` (type, pc, fault address,
@@ -584,10 +587,6 @@ Lessons recorded for agents:
 - A Cog whose body, neutral clip or head is still streaming draws nothing (no shadow or
   nametag); the head is queued with the body. `suit_placeholder.ttm` boxes are only for
   parts that failed to load (they showed for about 0.5 s at a four-Cog battle start).
-- Attack and reaction clips share eight LRU slots across all six Cog bodies, keyed
-  by body and clip name. Neutral, walk and defeat clips stay with the body. On
-  replacement, check the batch destination rather than waiting for a draw to see
-  an unloaded model: a head or clip can be offscreen for the whole replacement.
 - Attack and reaction clips share eight LRU slots across all six Cog bodies, keyed
   by body and clip name. Neutral, walk and defeat clips stay with the body. On
   replacement, check the batch destination rather than waiting for a draw to see
