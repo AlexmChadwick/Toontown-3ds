@@ -4011,3 +4011,50 @@ baked-zone checks passed. The shop client first timed out in a district
 without a tutorial manager. Explicit fixture skip passed stock and offers.
 The separate device-pairing contract needs Node with Argon2 support. Node
 22 lacked it. The pinned Node 24.24.0 passed the offline contract.
+
+### 2026-12-14 Old 3DS street geometry and install compatibility
+
+Same Azahar version, muted and closed after each replay. Full content CIA
+verified and title content extracted for each executable. The two streets
+use 28 and 21 simultaneously occupied blocks on local loopback. Each also
+returns to TTC, once with touch and once with the pad. For CPU comparisons
+below, take the mean of the last two one-second samples in each named street
+before the teleport control. Capture runs are separate.
+
+| Old 60, mono | Loopy draws | CPU ms | Punchline draws | CPU ms | Whole route late / starts after startup |
+|---|---:|---:|---:|---:|---:|
+| 8817bf9 | 637 | 12.06 | 516 | 10.14 | 11/2447 |
+| e97248b | 595 | 11.30 | 502 | 9.76 | 12/2448 |
+| f18148c | 515 | 9.94 | 422 | 8.40 | 12/2449 |
+
+No sampled model skips. The last two builds peaked at 28% and 24% of the
+command buffer respectively. Inspected the two street shots and both
+return controls. Both street bottom screens matched exactly. The top
+screens show the same building shapes, windows and doors, with differences
+in the moving Flunky, Toon and sky. These numbers describe emulation only.
+The separate e97248b seven-step Old 60 movement test passed the strict gate
+on 780 starts after startup. Adding 8 to 64 synthetic Toons and the stride
+steps gave 7/1854 late starts. Stereo with 64 synthetic Toons still dips
+to about 30 fps. With full depth and all street blocks occupied, Loopy
+used 21.21 ms then 18.54 ms and Punchline used 18.13 ms then 15.45 ms
+on e97248b and f18148c respectively.
+
+The signed vertex bound test checked 720,000 transformed corners including
+moving doors. A separate winding test rejected 60,245 of 120,000 random
+placements and checked the sign of each rejected face for both shifted
+eyes. Older, two-sided, bent and mixed-winding assets take the full path.
+The sanitized mask replay matched 42,208 cases, 34,657,645 triangles and
+1,635,302 collapses over the 660 near and 660 far meshes on 17 streets.
+
+At b612539, the bundled Old 60 build loaded the same trolley once during
+both returns. All six TTC prop files were staged on each return and the
+maps loaded before reveal. Removing suit_wall_0.ttm from a separate copy
+of the SD data left both Punchline replacements intact on the bundled title.
+The same revision's 3DSX retained the original building for block 37 and
+replaced block 3. Restoring the file brought back both replacements. All
+three replays completed both trips. The bundled run had 8/2452 late starts
+after startup. The SD-only path still showed longer I/O stalls.
+
+The full network fixture rebuilt 1628 vectors with zero mismatches.
+Missing and truncated fixtures were rejected. All six local client checks
+passed, including reconnect from a dynamic zone. No DC or server changes.
