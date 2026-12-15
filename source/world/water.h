@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "audio/audio.h"
+#include "world/asset_loader.h"
 
 namespace tt::render {
 class Renderer;
@@ -32,6 +33,7 @@ public:
 
 private:
     void unloadSounds();
+    void pumpSounds(); // installs sounds read on the shared loader
     void applyFog(render::Renderer& renderer) const;
 
     uint32_t zoneId_ = 0;
@@ -46,6 +48,10 @@ private:
     audio::SfxId sfxStroke_ = audio::kInvalidSfx;
     audio::SfxId sfxUnderwater_ = audio::kInvalidSfx;
     audio::SfxId sfxSubmerge_ = audio::kInvalidSfx;
+    // Read on the shared AssetLoader from setZone (stroke, underwater, submerge): three
+    // synchronous loads were a 172 ms frame on arrival in Old Azahar with audio on.
+    LoadTicket sfxTickets_[3] = {kNoTicket, kNoTicket, kNoTicket};
+    bool sfxWanted_ = false;
     audio::VoiceHandle strokeVoice_ = audio::kNoVoice;
     audio::VoiceHandle underwaterVoice_ = audio::kNoVoice;
 };

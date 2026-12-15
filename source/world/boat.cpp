@@ -2,6 +2,7 @@
 #include "world/boat.h"
 
 #include <cmath>
+#include <cstdlib>
 
 #include "core/log.h"
 #include "world/boat_paths.h"
@@ -111,7 +112,9 @@ void BoatActor::handleEvent(const net::Event& ev, const net::Client& client) {
     if (!b || b->doId != ev.doId) return;
     if (!active_) {
         wantModel_ = true; // requested on the loader thread from update()
-        if (!deck_.load(kDeckPath)) TT_LOG("boat: no deck collision %s; the toon cannot ride", kDeckPath);
+        // Read on the shared loader (update() installs it): the toon can ride once it is in,
+        // long before the boat reaches a pier.
+        if (deckTicket_ == kNoTicket) deckTicket_ = AssetLoader::requestBytes(kDeckPath);
         sfxLoaded_ = 0;
         fired_ = 0;
         active_ = true;
@@ -159,7 +162,8 @@ void BoatActor::setZone(u32 zone) {
     }
     for (int i = 0; i < kPiers; i++) {
         Pier& p = piers_[i];
-        if (!p.collision.load(kPierSpecs[i].collision)) TT_LOG("boat: no pier collision %s", kPierSpecs[i].collision);
+        p.collTicket = AssetLoader::requestBytes(kPierSpecs[i].collision);
+        p.collDone = false;
         p.ticket = AssetLoader::requestModel(kPierSpecs[i].model);
         p.pitch = 1e9f; // placed on the next update
     }
@@ -175,6 +179,8 @@ void BoatActor::unloadPiers() {
     for (Pier& p : piers_) {
         if (p.ticket != kNoTicket) AssetLoader::cancel(p.ticket);
         p.ticket = kNoTicket;
+        if (p.collTicket != kNoTicket) AssetLoader::cancel(p.collTicket);
+        p.collTicket = kNoTicket;
         if (p.model.loaded()) {
             if (!synced) ::tt::gpu::frameSync(), synced = true;
             p.model.unload();
@@ -219,6 +225,26 @@ void BoatActor::placePier(int i, float pitch) {
 void BoatActor::updatePiers(u32 nowMs) {
     if (!piersWanted_) return;
     bool ready = true;
+    for (int i = 0; i < kPiers; i++) {
+        Pier& p = piers_[i];
+        if (p.collDone) continue;
+        if (p.collTicket == kNoTicket) p.collTicket = AssetLoader::requestBytes(kPierSpecs[i].collision); // queue was full
+        const LoadStatus cs = p.collTicket != kNoTicket ? AssetLoader::poll(p.collTicket) : LoadStatus::Pending;
+        if (cs == LoadStatus::Pending) {
+            ready = false;
+        } else {
+            uint8_t* data = nullptr;
+            u32 size = 0;
+            const bool got = cs == LoadStatus::Ready && AssetLoader::takeBytes(p.collTicket, data, size) && data;
+            if (!(got && p.collision.loadFromMemory(data, size, kPierSpecs[i].collision)))
+                TT_LOG("boat: no pier collision %s", kPierSpecs[i].collision);
+            free(data);
+            AssetLoader::cancel(p.collTicket);
+            p.collTicket = kNoTicket;
+            p.collDone = true;
+            p.pitch = 1e9f; // re-place with the triangles
+        }
+    }
     for (Pier& p : piers_) {
         if (p.ticket == kNoTicket) continue;
         const LoadStatus st = AssetLoader::poll(p.ticket);
@@ -320,6 +346,21 @@ void BoatActor::update(u32 nowMs) {
             wantModel_ = false;
         }
     }
+    if (active_ && !deck_.loaded() && !deckFailed_) {
+        if (deckTicket_ == kNoTicket) deckTicket_ = AssetLoader::requestBytes(kDeckPath); // queue was full
+        const LoadStatus st = deckTicket_ != kNoTicket ? AssetLoader::poll(deckTicket_) : LoadStatus::Pending;
+        if (st != LoadStatus::Pending) {
+            uint8_t* data = nullptr;
+            u32 size = 0;
+            const bool got = st == LoadStatus::Ready && AssetLoader::takeBytes(deckTicket_, data, size) && data;
+            if (!(got && deck_.loadFromMemory(data, size, kDeckPath)))
+                TT_LOG("boat: no deck collision %s; the toon cannot ride", kDeckPath);
+            free(data);
+            AssetLoader::cancel(deckTicket_);
+            deckTicket_ = kNoTicket;
+            deckFailed_ = !deck_.loaded();
+        }
+    }
     if (active()) pose(nowMs);
     updatePiers(nowMs);
     if (!active()) return;
@@ -351,10 +392,20 @@ void BoatActor::playAt(int sfx, float x, float y) {
 // DistributedBoat tracks: bell at the start of a sail, foghorn end-aligned, the dock creak of
 // the pier tilting away at t = 0 (departure side) and of the other pier rising at the end.
 void BoatActor::updateSounds() {
-    if (sfxLoaded_ < kSfxCount && audio::available()) { // one file per frame: no hitch
-        sfx_[sfxLoaded_] = audio::loadSfx(kSfxPaths[sfxLoaded_]);
-        if (sfx_[sfxLoaded_] == audio::kInvalidSfx) TT_LOG("boat: no sound %s", kSfxPaths[sfxLoaded_]);
-        sfxLoaded_++;
+    if (sfxLoaded_ < kSfxCount && audio::available()) { // read on the shared loader, one at a time
+        if (sfxTicket_ == kNoTicket) sfxTicket_ = AssetLoader::requestBytes(kSfxPaths[sfxLoaded_]);
+        const LoadStatus st = sfxTicket_ != kNoTicket ? AssetLoader::poll(sfxTicket_) : LoadStatus::Pending;
+        if (st != LoadStatus::Pending) {
+            uint8_t* data = nullptr;
+            u32 size = 0;
+            if (st == LoadStatus::Ready && AssetLoader::takeBytes(sfxTicket_, data, size) && data)
+                sfx_[sfxLoaded_] = audio::loadSfxMemory(data, size, kSfxPaths[sfxLoaded_]);
+            free(data);
+            AssetLoader::cancel(sfxTicket_);
+            sfxTicket_ = kNoTicket;
+            if (sfx_[sfxLoaded_] == audio::kInvalidSfx) TT_LOG("boat: no sound %s", kSfxPaths[sfxLoaded_]);
+            sfxLoaded_++;
+        }
     }
     setRider(rider_); // restarts the loop if its voice was stolen
     const bool west = state_ == net::BoatState::SailingWest;
@@ -399,6 +450,8 @@ void BoatActor::stopSounds() {
         id = audio::kInvalidSfx;
     }
     sfxLoaded_ = 0;
+    if (sfxTicket_ != kNoTicket) AssetLoader::cancel(sfxTicket_);
+    sfxTicket_ = kNoTicket;
 }
 
 void BoatActor::draw(render::Renderer& renderer) {
@@ -420,6 +473,9 @@ void BoatActor::shutdown() {
         model_.unload();
     }
     deck_.unload();
+    if (deckTicket_ != kNoTicket) AssetLoader::cancel(deckTicket_);
+    deckTicket_ = kNoTicket;
+    deckFailed_ = false;
     active_ = false;
     state_ = net::BoatState::Off;
 }

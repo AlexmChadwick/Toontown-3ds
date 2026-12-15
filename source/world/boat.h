@@ -64,6 +64,8 @@ private:
     struct Pier {
         render::Model model;
         LoadTicket ticket = kNoTicket;
+        LoadTicket collTicket = kNoTicket; // the .ttc, read on the shared loader too
+        bool collDone = false;              // installed, or reported missing
         CollisionWorld collision;
         float pitch = 0.0f;        // degrees; the world transform is T(pivot) * Rz(heading) * Rx(pitch)
         C3D_Mtx matrix;
@@ -89,7 +91,10 @@ private:
     bool wantModel_ = false;
     CollisionWorld deck_;
     audio::SfxId sfx_[kSfxCount] = {audio::kInvalidSfx, audio::kInvalidSfx, audio::kInvalidSfx, audio::kInvalidSfx};
-    int sfxLoaded_ = 0; // next sound to load (one per frame)
+    int sfxLoaded_ = 0; // next sound to read (one at a time on the shared loader)
+    LoadTicket sfxTicket_ = kNoTicket;
+    LoadTicket deckTicket_ = kNoTicket; // 1000_boat.ttc, read on the loader at spawn
+    bool deckFailed_ = false;
     audio::VoiceHandle lapVoice_ = audio::kNoVoice;
     bool rider_ = false;
     u8 fired_ = 0; // sail sound events already played in this state
