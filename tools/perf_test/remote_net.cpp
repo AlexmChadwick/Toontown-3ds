@@ -1,5 +1,7 @@
 // Decode real remote toon messages in memory, without a socket.
 #include <cassert>
+#include <chrono>
+#include <cstdio>
 #define private public
 #include "net/client.h"
 #undef private
@@ -9,6 +11,81 @@
 using namespace tt::net;
 namespace smooth = tt::dc::DistributedSmoothNode;
 constexpr uint32_t remoteId = 456;
+
+// Replay one full visibility pool through the real message dispatcher. Build
+// with -DTT_POSE_BENCH to time a longer run without the transport or renderer.
+static void crowd() {
+    static Client c;
+    c.timeSynced_ = true;
+    c.now_ = 144550;
+    c.numToons_ = kMaxRemoteToons;
+    uint8_t input[kMaxRemoteToons][32]{};
+    uint32_t lengths[kMaxRemoteToons]{};
+    const uint16_t fields[] = {smooth::k_setSmXYH, smooth::k_setSmH, smooth::k_setSmXYZH,
+                               smooth::k_setSmPosHpr, smooth::k_setSmStop, smooth::k_setComponentT};
+    for (int i = 0; i < kMaxRemoteToons; ++i) {
+        auto& t = c.toons_[i];
+        t.active = true;
+        t.doId = 8000 + i;
+        const auto field = fields[i % 6];
+        DatagramWriter w(input[i], sizeof(input[i]));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(t.doId);
+        w.u16(field);
+        const auto* desc = findField(field);
+        assert(desc && desc->fixedSize >= 2 && desc->fixedSize < 24);
+        for (int j = 2; j < desc->fixedSize; j += 2) w.i16(int16_t((i + 1) * 10));
+        w.i16(c.networkTime(c.now_ - 30));
+        assert(w.ok());
+        lengths[i] = w.size();
+    }
+#ifdef TT_POSE_BENCH
+    constexpr int repeats = 20000;
+#else
+    constexpr int repeats = 2;
+#endif
+    const auto start = std::chrono::steady_clock::now();
+    for (int pass = 0; pass < repeats; ++pass) {
+        for (int i = 0; i < kMaxRemoteToons; ++i) {
+            DatagramReader reader(input[i], lengths[i]);
+            c.handleMessage(reader);
+            assert(reader.ok() && !reader.remaining());
+        }
+        Event event;
+        for (int i = 0; i < kMaxRemoteToons; ++i) {
+            const auto& t = c.toons_[i];
+            assert(t.sampleMs == (i % 6 == 5 ? c.now_ : c.now_ - 30));
+            if (i % 6 == 4) continue; // no movement before stop
+            if (i % 6 == 5) {
+                assert(c.pollEvent(event) && event.type == EventType::ClearSmoothing && event.doId == t.doId);
+            } else {
+                assert(t.h == i + 1);
+            }
+            assert(c.pollEvent(event) && event.type == EventType::Pose && event.doId == t.doId);
+        }
+        assert(!c.pollEvent(event) && !c.droppedEvents());
+    }
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    if (repeats > 2) std::printf("crowd replay %.2f ns/message\n",
+        std::chrono::duration<double, std::nano>(elapsed).count() / (repeats * kMaxRemoteToons));
+
+    // While the pool is full a kart can still send the same pose fields.
+    auto& vehicle = c.racingVehicles_[0];
+    vehicle.active = true;
+    vehicle.doId = 9000;
+    DatagramWriter kart(input[0], sizeof(input[0]));
+    kart.u16(msg::CLIENT_OBJECT_SET_FIELD);
+    kart.u32(vehicle.doId);
+    kart.u16(smooth::k_setSmH);
+    kart.i16(1230);
+    kart.i16(c.networkTime(c.now_ - 20));
+    DatagramReader message(input[0], kart.size());
+    c.handleMessage(message);
+    assert(message.ok() && !message.remaining() && vehicle.h == 123 && vehicle.poseMs == c.now_ - 20);
+    Event ev;
+    assert(c.pollEvent(ev) && ev.type == EventType::RacingVehicleState && ev.doId == vehicle.doId);
+    assert(!c.pollEvent(ev));
+}
 
 // Transport closed with a final batch of poses waiting in the receive ring.
 struct Closed : Transport {
@@ -38,6 +115,7 @@ struct Closed : Transport {
 };
 
 int main() {
+    crowd();
     static Client c;
     c.now_ = 655360;
     c.timeSynced_ = true;
