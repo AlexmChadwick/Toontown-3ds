@@ -41,6 +41,7 @@ public:
     static void preview(u32 zoneId);
     static void shutdownPreview();
     bool load(u32 zoneId, data::SnapshotBytes* exterior = nullptr);
+    data::SnapshotBytes& mapPreview() { return mapPreview_; }
     void unload();
     u32 zoneId() const { return zoneId_; }
     PlaceKind kind() const { return placeKind(zoneId_); }
@@ -96,6 +97,7 @@ private:
     Zone zone_;
     char pointsPath_[96] = {};
     PlacePoints anchors_;
+    data::SnapshotBytes mapPreview_;
 };
 
 } // namespace tt::world

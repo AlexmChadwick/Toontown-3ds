@@ -1,6 +1,7 @@
 #include "render/ui_font.h"
 #include "ui/panel_geometry.h" // qafix: bounded map content
 #include "core/nearest.h"
+#include "core/read_snapshot.h"
 #include "render/ui.h"
 
 #include "ui/gag_data.h"
@@ -677,14 +678,15 @@ void Ui::unloadMap() {
 }
 
 // .tmap v1, see tools/pipeline/bake_minimap.py.
-void Ui::setMapZone(unsigned fileZone) {
+void Ui::setMapZone(unsigned fileZone, data::SnapshotBytes* preview) {
     if (fileZone == mapZone_) return;
     mapZone_ = fileZone;
     unloadMap();
     if (!fileZone) return;
     char path[80];
     snprintf(path, sizeof path, "sdmc:/3ds/toontown3ds/data/zones/%u.tmap", fileZone);
-    FILE* f = fopen(path, "rb");
+    data::ReadSnapshot map(path, preview, data::ReadSnapshot::OnMiss::Stream);
+    FILE* f = map.get();
     if (!f) {
         TT_LOG("map: no %s (errno %d): markers only", path, errno);
         return;
@@ -716,7 +718,6 @@ void Ui::setMapZone(unsigned fileZone) {
         snprintf(e.name, sizeof e.name, "minimap %u", fileZone);
         ok = render::loadTexture(f, e, &mapTex_);
     }
-    fclose(f);
     if (!ok) {
         TT_LOG("map: bad or unreadable %s", path);
         mapTex_ = C3D_Tex{};

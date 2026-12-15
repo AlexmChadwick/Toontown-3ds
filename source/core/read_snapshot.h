@@ -13,7 +13,14 @@ public:
     SnapshotBytes() = default;
     SnapshotBytes(const SnapshotBytes&) = delete;
     SnapshotBytes& operator=(const SnapshotBytes&) = delete;
-    ~SnapshotBytes() { std::free(bytes_); }
+    ~SnapshotBytes() { reset(); }
+
+    void reset() {
+        std::free(bytes_);
+        bytes_ = nullptr;
+        path_[0] = 0;
+        size_ = 0;
+    }
 
     bool read(const char* path) {
         if (bytes_ || std::strlen(path) >= sizeof(path_)) return false;
@@ -56,9 +63,11 @@ private:
 // before its backing bytes are released, including on a parser failure.
 class ReadSnapshot {
 public:
-    explicit ReadSnapshot(const char* path, SnapshotBytes* staged = nullptr) {
+    enum class OnMiss { Snapshot, Stream };
+    explicit ReadSnapshot(const char* path, SnapshotBytes* staged = nullptr, OnMiss miss = OnMiss::Snapshot) {
         const bool hit = staged && !std::strcmp(path, staged->path_) && storage_.take(*staged);
-        if (hit || storage_.read(path)) stream_ = fmemopen(storage_.bytes_, storage_.size_, "rb");
+        if (hit || (miss == OnMiss::Snapshot && storage_.read(path)))
+            stream_ = fmemopen(storage_.bytes_, storage_.size_, "rb");
         // Keep the ordinary file path for a missing preview, unsupported
         // seeks, low memory, oversized file or short read.
         if (!stream_) stream_ = std::fopen(path, "rb");

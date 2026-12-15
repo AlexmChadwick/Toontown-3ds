@@ -23,6 +23,7 @@
 #include "ui/laff_meter.h"
 #include "ui/toontown_timer.h"
 
+namespace tt::data { class SnapshotBytes; }
 namespace tt::ui {
 
 enum Tab : int { kTabMap = 0, kTabChat, kTabToon, kTabGags, kTabBook, kTabDebug, kTabCount };
@@ -179,7 +180,7 @@ public:
     // id) with the zone *file* id (street cells collapse to the branch, 2101 -> 2100; 0 or an
     // interior = none). Loads sdmc:/3ds/toontown3ds/data/zones/<id>.tmap (bake_minimap.py);
     // if absent the Map tab keeps its marker-only view. Main thread only (allocates linear).
-    void setMapZone(unsigned fileZone);
+    void setMapZone(unsigned fileZone, data::SnapshotBytes* preview = nullptr);
     // The last drawn bottom screen showed our laff meter (the tab bar's pocket or the battle
     // panel's Toon cards), so the top HUD leaves it off the world.
     bool laffShown() const { return hudLaff_ && (lastOwner_ == PanelOwner::Tabs || lastOwner_ == PanelOwner::Battle); }

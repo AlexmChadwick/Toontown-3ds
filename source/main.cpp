@@ -3802,7 +3802,8 @@ int main() {
         // maps still depend on the last exterior and are handled below.
         if (bundled && zonePhase == ZonePhase::Streaming && place.zoneId() == zoneDest &&
             place.kind() != tt::world::PlaceKind::Interior && osGetTime() - zoneStreamT0 >= 100) {
-            ui.setMapZone(place.kind() == tt::world::PlaceKind::Street ? zoneDest - zoneDest % 100 : zoneDest);
+            ui.setMapZone(place.kind() == tt::world::PlaceKind::Street ? zoneDest - zoneDest % 100 : zoneDest,
+                          &place.mapPreview());
         }
         if (releaseZoneCard) { // the card's last frame is complete
             if (zonePhase == ZonePhase::Idle) zoneLoad.release();
@@ -4486,7 +4487,7 @@ int main() {
             const u32 z = place.zoneId();
             const tt::world::PlaceKind kind = tt::world::placeKind(z);
             ui.setMapZone(kind == tt::world::PlaceKind::Interior ? mapIndoorsFile
-                          : kind == tt::world::PlaceKind::Street ? z - z % 100 : z);
+                          : kind == tt::world::PlaceKind::Street ? z - z % 100 : z, &place.mapPreview());
         }
         ctx.fishing = fishing.view();
         if (netStarted && net.inZone()) {

@@ -18,6 +18,12 @@ static void test(size_t size) {
     tt::data::SnapshotBytes staging, handoff;
     const bool fits = size && size <= 256 * 1024;
     assert(staging.read(path) == fits);
+    staging.reset();
+    assert(!handoff.take(staging));
+    using Input = tt::data::ReadSnapshot;
+    Input direct(path, &staging, Input::OnMiss::Stream);
+    assert(direct.get() && fileno(direct.get()) >= 0);
+    assert(staging.read(path) == fits);
     assert(handoff.take(staging) == fits);
     assert(!handoff.take(staging));
     tt::data::ReadSnapshot input(path);
@@ -26,8 +32,8 @@ static void test(size_t size) {
     assert(!tt::data::ReadSnapshot(path).get());
     char missing[64];
     std::snprintf(missing, sizeof(missing), "%s.other", path);
-    assert(!tt::data::ReadSnapshot(missing, &handoff).get());
-    tt::data::ReadSnapshot staged(path, &handoff);
+    assert(!Input(missing, &handoff, Input::OnMiss::Stream).get());
+    Input staged(path, &handoff, Input::OnMiss::Stream);
     assert(bool(staged.get()) == fits);
     assert(!tt::data::ReadSnapshot(path, &handoff).get());
     assert(ftell(f) == 0);
@@ -50,6 +56,8 @@ static void test(size_t size) {
 int main() {
     test(0);
     test(13);
+    test(16512); // 256 x 128 minimap
+    test(32896); // 256 x 256 minimap
     test(85192);
     test(256 * 1024);
     test(256 * 1024 + 1);

@@ -128,6 +128,7 @@ struct Preview {
     PlacePoints anchors{};
     bool pointsReady = false;
     data::SnapshotBytes exterior;
+    data::SnapshotBytes minimap;
     Zone::Metadata metadata;
     tt::crash::WorkerStack stack;
     Thread worker = nullptr;
@@ -148,9 +149,18 @@ void previewWorker(void* arg) {
             fclose(f);
         }
     }
-    if (placeKind(job.zoneId) == PlaceKind::Street) {
+    const auto kind = placeKind(job.zoneId);
+    if (kind == PlaceKind::Street) {
         char path[96];
         if (resolve(job.zoneId, "tsb", path, sizeof(path))) job.exterior.read(path);
+    }
+    // Leave texture creation to the main thread after FrameBegin. The
+    // renderer resolves interior maps from the previous exterior.
+    if (kind != PlaceKind::Interior) {
+        const u32 branch = kind == PlaceKind::Street ? job.zoneId - job.zoneId % 100 : job.zoneId;
+        char path[80];
+        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%u.tmap", unsigned(branch));
+        job.minimap.read(path);
     }
 }
 
@@ -261,6 +271,7 @@ void Place::draw(render::Renderer& renderer, const C3D_FVec& eye) {
 }
 
 void Place::unload() {
+    mapPreview_.reset();
     zone_.unload();
     model_.unload();
     collision_.unload();
@@ -286,6 +297,8 @@ bool Place::load(u32 zoneId, data::SnapshotBytes* exterior) {
         }
         if (ok && prepared && exterior && pending->zoneId == zoneId && exterior->take(pending->exterior))
             TT_LOG("place: prepared street exterior for zone %lu", static_cast<unsigned long>(zoneId));
+        if (ok && prepared && pending->zoneId == zoneId && mapPreview_.take(pending->minimap))
+            TT_LOG("place: prepared map for zone %lu", static_cast<unsigned long>(zoneId));
         preview(0); // Release the joined job only after copying its points.
         if (!ok) {
             TT_LOG("place: %s", zone_.error());
