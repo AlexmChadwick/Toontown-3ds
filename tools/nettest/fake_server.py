@@ -51,6 +51,8 @@ STANDER_ID = 100000002
 JUNK_ID = 200000010
 PLANNER_ID = 200000020
 SUIT_ID = 200000021
+BOAT_ID = 200000030
+DD = 1000
 VERSION = 'sv1.0.47.38'
 
 dc = DCFile()
@@ -508,6 +510,12 @@ class ClientConn:
             for c in world.clients:
                 if c is not self and c.avatar and (c.avatar.parent, c.avatar.zone) == (parent, zone):
                     self.send(enter_avatar(c.avatar))
+        elif (parent, zone) == (DISTRICT_ID, DD) and 'DistributedBoat' in CLS:
+            # Donald's boat, sailing west from now (DistributedBoatAI.b_setState).
+            boat = CLS['DistributedBoat']
+            self.send(msg(CLIENT_ENTER_OBJECT_REQUIRED, struct.pack('<IIIH', BOAT_ID, DISTRICT_ID, DD,
+                                                                     boat.getNumber()) +
+                          required_blob(boat, False, {'setState': f'("SailingWest", {net_time16()})'})))
         if self.clerks and (parent, zone) == (DISTRICT_ID, TTC):
             self.clerks.enter()
         self.send(msg(CLIENT_DONE_INTEREST_RESP, struct.pack('<IH', ctx, handle)))
