@@ -118,3 +118,29 @@ The randomized 468,104-request comparison also matched the original
 tests for changes to individual timing fields in a single request.
 ARM11 compilation passed with warnings treated as errors. This counts
 sampling work on the host. Device frame-time improvement is unmeasured.
+
+## Material tint checks
+
+Repeated base colours now reuse the renderer's known tint until a setter,
+palette draw, additive draw or shader switch changes that state. Mutable
+actor palettes still compare all four component bit patterns as needed.
+The ARM11 draw loop no longer calls libc `memcmp` for this check.
+
+The new recording test passed against both e268ff6 and the candidate.
+It covers 65,536 word changes including signed zeroes and NaN payloads,
+same-address palette changes, shader switches and interleaved additive
+draws in both eyes. The renderer suite and ARM11 compile also passed in
+a temporary merge with the stereo and command-space changes.
+
+A separate temporary recording run counted comparisons and uploads for
+the 37-zone replay and actual legs, torso and head batch tables from the
+default dog. Both actor traces varied palette colours by actor and slot.
+The count is the number of full RGBA comparisons attempted. Uniform
+uploads matched the original, including when a repeated setter wrote the
+same value.
+
+| Trace | Comparisons before | Comparisons after | Tint uploads in both builds |
+| --- | ---: | ---: | ---: |
+| 12,441 zone draws | 12,367 | 0 | 74 |
+| 8 Toons, 224 stereo draws | 222 | 174 | 160 |
+| 64 Toons, 1,792 stereo draws | 1,790 | 1,406 | 1,280 |

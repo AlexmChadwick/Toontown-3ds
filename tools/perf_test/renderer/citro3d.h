@@ -78,7 +78,10 @@ inline void GPUCMD_GetBuffer(u32**, u32* size, u32* offset) {
 inline float C3D_AngleFromDegrees(float d) { return d; }
 inline float FogLut_CalcZ(...) { return 1; }
 inline DVLB_s* DVLB_ParseFile(...) { static DVLB_s d{}; return &d; }
-inline int shaderInstanceGetUniformLocation(int, const char* name) { return !std::strcmp(name, "blend"); }
+inline int shaderInstanceGetUniformLocation(int, const char* name) {
+    if (!std::strcmp(name, "tint")) return 2;
+    return !std::strcmp(name, "blend");
+}
 inline C3D_RenderTarget* C3D_RenderTargetCreate(...) { static C3D_RenderTarget t; return &t; }
 inline int activeAttributes, builtAttributes;
 inline void C3D_SetAttrInfo(C3D_AttrInfo* layout) { activeAttributes = layout->count; }
@@ -128,7 +131,13 @@ inline void C3D_TexEnvFunc(C3D_TexEnv* p, int mask, int op) {
     if (mask != C3D_Alpha) p->rgbOp = op;
     if (mask != C3D_RGB) p->alphaOp = op;
 }
-inline void C3D_FVUnifSet(int, int loc, float v, float, float, float) {
+inline float lastTint[4];
+inline unsigned tintWrites;
+inline void C3D_FVUnifSet(int, int loc, float v, float g, float b, float a) {
     if (loc == 1) { ++blendWrites; blend = v; }
+    if (loc == 2) {
+        ++tintWrites;
+        lastTint[0] = v; lastTint[1] = g; lastTint[2] = b; lastTint[3] = a;
+    }
 }
 void C3D_DrawElements(int, u32 count, int, const u16* indices);

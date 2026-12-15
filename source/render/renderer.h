@@ -66,6 +66,7 @@ public:
     // Colour multiplier for batches without a tint slot (default white). Used e.g. to draw
     // the drop shadow card black and translucent.
     void setBaseTint(float r, float g, float b, float a) {
+        batchState_.baseTintActive = false;
         baseTint_[0] = r;
         baseTint_[1] = g;
         baseTint_[2] = b;

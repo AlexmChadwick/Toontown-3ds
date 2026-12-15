@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <cstring>
 namespace tt::render {
 // Citro3D rows are stored w,z,y,x. This is world * dequantize, with no
@@ -50,6 +51,7 @@ struct BatchState {
         return true;
     }
     bool tintValid = false;
+    bool baseTintActive = false;
     float tint[4] = {};
     int blend = -1;
     int layer = -1;
@@ -61,8 +63,21 @@ struct BatchState {
         textureValid = true;
         return true;
     }
-    bool uploadTint(const float* next) {
-        if (tintValid && !std::memcmp(tint, next, sizeof(tint)))
+    bool uploadTint(const float* next, bool base = false) {
+        // Only Renderer owns the base colour and invalidates this hint
+        // on every write. Actor palettes can change at the same address.
+        if (base && tintValid && baseTintActive) return false;
+        baseTintActive = base;
+        // Four exact words avoid a libc memcmp in every material batch.
+        // memcpy of one word inlines without float aliasing or conversion.
+        const auto bits = [](const float& value) {
+            std::uint32_t word;
+            static_assert(sizeof(word) == sizeof(value));
+            std::memcpy(&word, &value, sizeof(word));
+            return word;
+        };
+        if (tintValid && bits(tint[0]) == bits(next[0]) && bits(tint[1]) == bits(next[1]) &&
+            bits(tint[2]) == bits(next[2]) && bits(tint[3]) == bits(next[3]))
             return false;
         std::memcpy(tint, next, sizeof(tint));
         tintValid = true;

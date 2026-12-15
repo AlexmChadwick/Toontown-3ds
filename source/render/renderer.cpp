@@ -550,8 +550,9 @@ void Renderer::drawBatches(Model& model, BatchRange range, const Tints* tints, c
                 return;
             }
         }
-        const float *color = tints && b.tint ? tints->rgba[b.tint] : baseTint_;
-        if (batchState_.uploadTint(color)) {
+        const bool base = !tints || !b.tint;
+        const float* color = base ? baseTint_ : tints->rgba[b.tint];
+        if (batchState_.uploadTint(color, base)) {
             ++stats_.uniformUploads;
             C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, color[0], color[1], color[2], color[3]);
         }

@@ -70,6 +70,7 @@ bool Model::load(const char*) {
         b.firstIndex = 3 * i;
         b.numIndices = 3;
         b.blend = i % 3;
+        b.tint = kTintShirt;
         b.texSlot = 1;
     }
     return true;
@@ -121,6 +122,63 @@ static void eye(Renderer& r, int sign) {
     bound = nullptr;
     blend = -1;
     r.beginWorld(r.topLeft(), {}, {}, 0, sign);
+}
+
+static void checkTints(Renderer& r, Model& m, Anim& a) {
+    // Mutate one component at the same address. The exact word comparison
+    // must agree with memcmp, including signed zeroes and NaN payloads.
+    BatchState state;
+    u32 bits[4]{};
+    float color[4];
+    for (unsigned i=0;i<65536;++i) {
+        const unsigned p = i % 4;
+        bits[p] = i < 4 ? 0x80000000u : i < 8 ? 0 : i < 4096 ? 0x7fc00000u+i : i*2654435761u;
+        std::memcpy(color, bits, sizeof(bits));
+        const bool changed = !state.tintValid || std::memcmp(state.tint,color,sizeof(color));
+        assert(state.uploadTint(color) == changed);
+        assert(!state.uploadTint(color));
+        assert(!std::memcmp(state.tint, color, sizeof(color)));
+    }
+    Tints palette{};
+    float* shirt = palette.rgba[kTintShirt];
+    const float white[4] = {1,1,1,1}, shadow[4] = {-0.f,0,0,.5f};
+    for (int sign : {-1,1}) {
+        eye(r, sign);
+        r.setBlendPass(0);
+        r.setOnlyBatch(0);
+        auto draw = [&](bool morph, bool base, const float* tint, bool write) {
+            const auto before = tintWrites;
+            expected.push_back({m.texture(0), m.indices(), 3});
+            const auto* t = base ? nullptr : &palette;
+            if (morph) r.drawMorph(m,a,0,1,.5f,{},t);
+            else r.drawModel(m,{},t);
+            assert(tintWrites == before+write && !std::memcmp(lastTint,tint,sizeof(lastTint)));
+        };
+        r.setBaseTint(1,1,1,1);
+        draw(false,true,white,true);
+        draw(false,true,white,false);
+        r.setBaseTint(-0.f,0,0,.5f);
+        draw(false,true,shadow,true);
+        r.setBaseTint(-0.f,0,0,.5f);
+        draw(false,true,shadow,false);
+        draw(true,true,shadow,true);
+        std::memcpy(shirt,shadow,sizeof(shadow));
+        draw(true,false,shirt,false);
+        shirt[0]=0;
+        draw(true,false,shirt,true);
+        draw(true,true,shadow,true);
+        draw(false,true,shadow,true);
+        const float xyz[3][3] = {};
+        const u8 rgba[3][4] = {};
+        const u16 indices[] = {0, 1, 2};
+        expected.push_back({nullptr, nullptr, 3});
+        assert(r.drawAdditive({}, xyz, rgba, 3, indices, 3, false));
+        draw(false,true,shadow,true);
+        assert(seen == expected.size());
+        r.endWorld();
+    }
+    r.setBaseTint(1,1,1,1);
+    puts("Tint: 65536 bitwise material changes, stereo base, palette and additive transitions checked");
 }
 
 static void checkMorphBuffers(Renderer& r) {
@@ -321,6 +379,7 @@ int main(int argc, char** argv) {
     if (argc > 1)
         printf("%d zones: %u ordered draws, combiners %u -> %u, setups %u -> %u\n",
                argc - 1, r.stats().drawCalls, referenceWrites, envWrites, referenceSetups, r.stats().modelsDrawn);
+    checkTints(r,m,a);
     checkMorphBuffers(r);
     checkZone(r, m);
     r.shutdown();
