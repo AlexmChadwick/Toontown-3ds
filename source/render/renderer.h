@@ -6,6 +6,7 @@
 #include <citro3d.h>
 
 #include "render/anim.h"
+#include "render/batch_visibility.h"
 #include "render/hot_paths.h"
 #include "render/model.h"
 #include "render/quality.h"
@@ -45,6 +46,7 @@ public:
                    const C3D_Tex* const* slotTex = nullptr, const BatchBounds* bounds = nullptr);
     // The current frame's view frustum test (world-space sphere).
     bool inView(const C3D_FVec& center, float radius) const { return sphereVisible(center, radius); }
+    bool inView(const BatchBounds& world) const { return batchVisible(world, frustum_); }
     // Vertex-animated part: blends anim frames a and b (weight `blend` on b).
     // sharedPose hints that other actors may reuse this exact buffer triple.
     void drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB, float blend, const C3D_Mtx& world,

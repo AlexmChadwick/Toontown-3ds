@@ -20,6 +20,8 @@ clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/sfx_stage.cpp -o "$OUT/
 "$OUT/sfx_stage" romfs/baked/audio/*.tsnd
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" -Itools/anim_test/stubs tools/perf_test/batch_bounds.cpp -o "$OUT/batch_bounds"
 "$OUT/batch_bounds"
+clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/placed_bounds.cpp -o "$OUT/placed_bounds"
+"$OUT/placed_bounds"
 bash tools/perf_test/renderer/run.sh
 for NAME in prefill sfx_prefix hot_paths text nearest quality; do
     clang++ "${FLAGS[@]}" tools/perf_test/$NAME.cpp -o "$OUT/$NAME"

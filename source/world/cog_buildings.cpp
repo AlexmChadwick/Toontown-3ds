@@ -11,6 +11,7 @@
 #include "core/read_snapshot.h"
 #include "net/net_platform.h"
 #include "render/ui_font.h"
+#include "render/placed_bounds.h"
 #include "ui/balloons.h"
 #include "world/elevator_text.h"
 #include "world/place.h"
@@ -152,8 +153,10 @@ void CogBuildings::pumpAssets(const net::Client& client) {
         }
         // Only validate new facades. A failed or incomplete SD bake must
         // never punch holes in the street by hiding the original flats.
-        if ((visible >= numHidden_ || owned[i] != hidden_[visible] || dept != hiddenDept_[visible]) &&
-            !hasExterior(dept, *owned[i])) continue;
+        if (visible >= numHidden_ || owned[i] != hidden_[visible] || dept != hiddenDept_[visible]) {
+            if (!hasExterior(dept, *owned[i])) continue;
+            measureExterior(visible, dept, *owned[i]);
+        }
         owned[visible] = owned[i];
         ownedDept[visible] = dept;
         visibleSlots_[visible++] = visibleSlots_[i];
@@ -328,9 +331,13 @@ void CogBuildings::draw(render::Renderer& renderer, const net::Client& client) c
         renderer.drawModel(const_cast<render::Model&>(kart_), m);
     }
     for (int i = 0; i < numHidden_; ++i) {
-        const net::CogBuilding& b = client.cogBuildingSlot(visibleSlots_[i]);
-        if (hiddenDept_[i] == kFieldOffice) drawCogdo(renderer, *hidden_[i]);
-        else drawSuit(renderer, client, b, *hidden_[i], hiddenDept_[i]);
+        const bool office = hiddenDept_[i] == kFieldOffice;
+        if (renderer.inView(landmarkBounds_[i])) {
+            if (office) drawCogdo(renderer, *hidden_[i]);
+            else drawSuit(renderer, client, client.cogBuildingSlot(visibleSlots_[i]), *hidden_[i], hiddenDept_[i]);
+        }
+        // A neighboring wall can remain visible past the edge of the landmark.
+        drawFlats(renderer, *hidden_[i], office);
     }
 }
 
@@ -729,6 +736,64 @@ bool CogBuildings::hideTest(void* user, const float* a, const float* b, const fl
     return false;
 }
 
+namespace {
+void flatDoor(const float* rows, float* door) {
+    memcpy(door, rows, 12 * sizeof(float));
+    for (int j = 0; j < 3; ++j) door[9 + j] += 0.5f * rows[j];
+    normalizeAxes(door);
+}
+} // namespace
+
+void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
+    // Every model here is immutable until unloadExterior. Calculate once
+    // per ownership change, not once per model for every frame and eye.
+    auto add = [](render::BatchBounds& box, const render::Model& model, const float* rows, float travel = 0.0f) {
+        if (model.loaded()) render::includePlaced(box, rows, model.posOffset(), model.posScale(), travel);
+    };
+    auto& landmark = landmarkBounds_[slot];
+    landmark = render::emptyBounds();
+    const bool office = dept == kFieldOffice;
+    add(landmark, office ? cogdoShell_ : landmarks_[dept], block.landmark);
+    add(landmark, signs_, block.landmark);
+    if (!office) {
+        float cab[12];
+        elevatorMatrix(block, dept, cab);
+        add(landmark, cab_, cab);
+        add(landmark, icons_[dept], cab);
+        // The normalized cab axes move either door at most 3.5 units.
+        add(landmark, leftDoor_, cab, 3.5f);
+        add(landmark, rightDoor_, cab, 3.5f);
+        for (const auto& light : lights_) add(landmark, light, cab);
+    }
+    for (int j = block.firstFlat; j < block.firstFlat + block.numFlats && j < kMeasuredFlats; ++j) {
+        const auto& flat = flats_[j];
+        auto& bounds = flatBounds_[j];
+        bounds = render::emptyBounds();
+        add(bounds, (office ? cogdoWalls_ : walls_)[flat.wall], flat.rows);
+        if (flat.door) {
+            float door[12];
+            flatDoor(flat.rows, door);
+            add(bounds, suitDoor_, door);
+        }
+    }
+}
+
+void CogBuildings::drawFlats(render::Renderer& renderer, const Block& block, bool office) const {
+    if (office) renderer.setBaseTint(0.6f, 0.6f, 0.6f, 1.0f);
+    for (int j = block.firstFlat; j < block.firstFlat + block.numFlats; ++j) {
+        if (j < kMeasuredFlats && !renderer.inView(flatBounds_[j])) continue;
+        const Flat& flat = flats_[j];
+        const auto& wall = (office ? cogdoWalls_ : walls_)[flat.wall];
+        renderer.drawModel(const_cast<render::Model&>(wall), toMtx(flat.rows));
+        if (flat.door) {
+            float door[12];
+            flatDoor(flat.rows, door);
+            renderer.drawModel(const_cast<render::Model&>(suitDoor_), toMtx(door));
+        }
+    }
+    if (office) renderer.setBaseTint(1, 1, 1, 1);
+}
+
 void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& client, const net::CogBuilding& b,
                             const Block& bk, int dept) const {
     auto draw = [&](const render::Model& m, const C3D_Mtx& mtx) {
@@ -770,17 +835,6 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     renderer.setBaseTint(0.5f, 0.5f, 0.5f, 1.0f); // ElevatorConstants.LIGHT_OFF_COLOR
     for (int i = 0; i < 5 && i < b.numFloors; ++i) draw(lights_[i], cab);
     renderer.setBaseTint(1, 1, 1, 1);
-    // libtoontown setup_suit_flat_building: a suit wall per Toon flat, suit_door if it had one.
-    for (int k = 0; k < bk.numFlats; ++k) {
-        const Flat& fl = flats_[bk.firstFlat + k];
-        draw(walls_[fl.wall], toMtx(fl.rows));
-        if (!fl.door) continue;
-        float d[12];
-        memcpy(d, fl.rows, sizeof(d));
-        for (int j = 0; j < 3; ++j) d[9 + j] += 0.5f * fl.rows[j];
-        normalizeAxes(d);
-        draw(suitDoor_, toMtx(d));
-    }
 }
 // setupCogdo: the field office (with elevatorB on its door) 15.463 along the suit origin and its
 // "<title> Field Office" sign; libtoontown setup_cogdo_flat_building: a cogdo wall per Toon
@@ -799,18 +853,6 @@ void CogBuildings::drawCogdo(render::Renderer& renderer, const Block& bk) const 
         }
         renderer.setOnlyBatch(-1);
     }
-    renderer.setBaseTint(0.6f, 0.6f, 0.6f, 1.0f);
-    for (int k = 0; k < bk.numFlats; ++k) {
-        const Flat& fl = flats_[bk.firstFlat + k];
-        draw(cogdoWalls_[fl.wall], toMtx(fl.rows));
-        if (!fl.door) continue;
-        float d[12];
-        memcpy(d, fl.rows, sizeof(d));
-        for (int j = 0; j < 3; ++j) d[9 + j] += 0.5f * fl.rows[j];
-        normalizeAxes(d);
-        draw(suitDoor_, toMtx(d));
-    }
-    renderer.setBaseTint(1, 1, 1, 1);
 }
 // ---- end street look ----
 

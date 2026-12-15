@@ -76,6 +76,8 @@ private:
     void elevatorMatrix(const Block& b, int dept, float out[12]) const;
     void ensureModels(int dept, const Block& b);
     bool hasExterior(int dept, const Block& block) const;
+    void measureExterior(int slot, int dept, const Block& block);
+    void drawFlats(render::Renderer& renderer, const Block& block, bool office) const;
     void drawSuit(render::Renderer& renderer, const net::Client& client, const net::CogBuilding& b,
                   const Block& bk, int dept) const;
     void drawCogdo(render::Renderer& renderer, const Block& bk) const;
@@ -100,6 +102,11 @@ private:
     const Block* hidden_[kMaxHidden] = {};
     uint8_t visibleSlots_[kMaxHidden] = {};
     uint8_t hiddenDept_[kMaxHidden] = {};
+    render::BatchBounds landmarkBounds_[kMaxHidden];
+    // The largest shipped street has 401 flats. Additional flats in other
+    // bakes still draw via the ordinary per-model frustum path.
+    static constexpr int kMeasuredFlats = 416;
+    render::BatchBounds flatBounds_[kMeasuredFlats];
     int numHidden_ = 0;
     uint32_t hideRevision_ = 0;
     float hideLo_[3] = {}, hideHi_[3] = {};
