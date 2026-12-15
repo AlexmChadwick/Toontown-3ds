@@ -580,3 +580,12 @@ file. Old Azahar travel: HQ interior card 141 to 75 ms, street walk-out 167
 to 83 ms, Loopy Lane tunnel 302 to 226 ms (80 to 100 ms of it is the autotest
 card screenshot), Punchline Place 217 to 150 ms, Toontown Central return 150
 to 100 / 117 ms. See [d15-place-ahead.txt](d15-place-ahead.txt).
+
+Exit probe and card wait (round 26, product `c7f9a83`, 3DSX `d09ab522`, CIA
+`cabd5eec`): door and tunnel targets within 14 units are checked for
+installation on the shared loader before the trigger fires, and Zone::unload
+skips its GPU wait when no mesh was submitted since the last frame fence.
+Old Azahar travel: first HQ door and 2301 tunnel trigger frames 50.1 / 50.0
+ms to under the 50 ms hitch line, HQ interior card 75 to 58 ms, Punchline
+Place 150 to 134 ms, Toontown Central return 117 / 100 to 100 / 100 ms. See
+[d15-exit-probe.txt](d15-exit-probe.txt).

@@ -2920,3 +2920,11 @@ ahead, same anchor and collision counts: HQ interior card 141 to 75 ms, street
 walk-out 167 to 83 ms, Loopy Lane tunnel 302 to 226 ms, Punchline Place 217 to
 150 ms, frames reviewed. CIA boots (cia_profile 268 MHz / no L2 / Legacy
 64 MB). 0 panics. Console timing owed.
+
+`r26d15-ex`, `r26d15-zu`, `r26d15-cia`, Old 3DS Azahar, 2026-12-15, `c7f9a83`
+(door / tunnel targets checked ahead on the loader, no card-frame GPU wait
+without a submitted mesh), 3DSX `d09ab522`, CIA `cabd5eec`. Travel passes,
+2226 / 2742 / 2301 checked ahead: first HQ door and tunnel trigger frames no
+longer hitch (50.1 / 50.0 ms before), HQ interior card 75 to 58 ms, Punchline
+Place 150 to 134 ms, TTC return 117 to 100 ms, frames reviewed. CIA boots
+(cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.

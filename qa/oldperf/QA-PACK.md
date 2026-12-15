@@ -1,4 +1,4 @@
-cda3e7510a14ce87944ccbac63a3aecc3191d193
+c7f9a8312bc1fa9197727db358f69991aea3c610
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -147,18 +147,25 @@ Each place's anchor points and an interior's collision are read the same way,
 and the .tz existence answer is kept per file: HQ interior card 141 to 75 ms,
 street walk-out 167 to 83 ms, Loopy Lane tunnel 302 to 226 ms, Punchline
 Place 217 to 150 ms ([place ahead](d15-place-ahead.txt)).
+Door and tunnel targets near the Toon are checked on the loader before the
+trigger fires (the first HQ door and the Punchline tunnel trigger frames no
+longer pass 50 ms), and the loading card's first frame no longer waits for
+the GPU when nothing drew the zone since the last fence: HQ interior card
+75 to 58 ms, Punchline Place 150 to 134 ms, Toontown Central return 117 to
+100 ms ([exit probe](d15-exit-probe.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `cda3e7510a14ce87944ccbac63a3aecc3191d193`
-- Previous product: `e6e6730e23d99fc6db4cb4fcb72280133e10838d` (3DSX `4a6e970f`, CIA `84e86da6`)
+- Product: `c7f9a8312bc1fa9197727db358f69991aea3c610`
+- Previous product: `cda3e7510a14ce87944ccbac63a3aecc3191d193` (3DSX `973df331`, CIA `f0cf9f3b`)
+- Earlier product: `e6e6730e23d99fc6db4cb4fcb72280133e10838d` (3DSX `4a6e970f`, CIA `84e86da6`)
 - Earlier product: `d1fd717afb56c5bf7548a3055ba208c8d3b9b301` (3DSX `91fca381`, CIA `bc14f96d`)
 - Earlier product: `ba6b443e10c2224fd6bfeca9597512661e09e8e9` (3DSX `52840cc0`, CIA `9f75aae6`)
 - Earlier product: `3823673dbfa1a36dfd9e8a1ee935519b648e55ee` (3DSX `22311788`, CIA `bad9a468`)
 - Earlier product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
 - Earlier product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
 - Earlier product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
-- `toontown3ds.3dsx` SHA-256: `973df331a04f15df92083def25ceffc1bf331b253167c314f6414fe3ff2562e0`
-- `toontown3ds.cia` SHA-256: `f0cf9f3b1c6c5307cad59725b722754918452aeb1da5dc4248ec332f568f2985`
+- `toontown3ds.3dsx` SHA-256: `d09ab522532dd613df505c06a25282fee42a7abb78e06ffca8daeda2dc21551d`
+- `toontown3ds.cia` SHA-256: `cabd5eec4379749c8d8bf44a79dc84090451061b05d10800001712edc7da6db9`
 - Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
@@ -523,3 +530,9 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    loading card and watch for a freeze when it appears. Inside, the door
    back out, the walls (no walking through them) and the HQ clerks must
    work; outside, the Toon must stand at the HQ front door as before.
+32. Walk up to a Toon HQ door and a tunnel you have not used yet this
+   session and go through: the step into the trigger must not stutter.
+   Then watch each loading card as it appears (HQ in and out, a tunnel,
+   Playground) for flicker or garbage geometry on its first frame (the
+   GPU wait there is now skipped when nothing drew the old zone since the
+   last frame).

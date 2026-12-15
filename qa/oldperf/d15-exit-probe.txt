@@ -1,0 +1,44 @@
+Door / tunnel targets checked ahead and no card-frame GPU wait, 2026-12-15
+Old 3DS Azahar (Linux, Xvfb, software GL). Emulator timing is not cycle
+accurate; console timing is owed (HARDWARE-OWED 32).
+
+Product: c7f9a83 (83d5021 plus c7f9a83). Before: cda3e75 (r25d15-tm).
+
+83d5021: the first door or tunnel into a new zone stat'ed the target's .tz
+or interior .ttm on the trigger frame (33 to 41 ms, a 50 ms frame).
+AssetLoader gains an existence-check job (requestExists / takeExists).
+Place::probeExitsNear runs from the main loop while no transition plays:
+every 8th frame it looks for door / tunnel triggers within 14 units of the
+Toon and checks the first unanswered target on the loader, one at a time;
+available() then finds the answer kept.
+c7f9a83: Zone::unload waited one frameSync (15 ms) on every loading card's
+first frame. It now waits only when a mesh was submitted since the main
+place's last frameFence (FrameBegin SYNCDRAW already waited for earlier
+frames; the same rule the retire list uses). Zones that never get a fence
+(boss, cogdo, level zones) always wait.
+
+Offline travel (TT_OFFLINE, AUTOTEST_ONLY=travel:, 240 s), hitch lines, ms
+  frame                          cda3e75   83d5021   c7f9a83
+  HQ door trigger (2742, first)  50.1      none      none
+  2301 tunnel trigger            50.0      none      none
+  HQ interior card front/back    74.6/74.6 74.5/74.5 58.0/58.0
+  street walk-out back/front     83/83     83/83     83/83
+  TTC return touch/pad           117/100   117/117   100/100
+  Punchline Place tunnel         150.3     150.3     133.5
+  Loopy Lane tunnel (place sec.) 143.2     143.1     126.4
+"none" means the frame stayed under the 50 ms hitch line. The Loopy Lane
+frame itself stays about 226 ms: 80 to 100 ms of it is the autotest card
+screenshot (shot_zone_load, SD writes), not present on device.
+Log (r26d15-ex, r26d15-zu): "place: exit 2226 / 2742 / 2301 installed
+(checked ahead)" before each first trigger; no "sync" on any card hitch
+line. travel.py: zones 2226 2742 2200 2742 2200 2000 2301 2000, four door
+endpoints, both Playground actions, both interior Map titles, 0 panics.
+Frames match apart from Toon pose, periscope phase and the loading tip
+(/workspace/shots/codex-3ds-oldperf/r26d15-ex-sheet.png, r26d15-zu-cmp.png,
+reviewed).
+Not shown by the emulator: a GPU read of a freed mesh (Azahar does not
+model GPU timing), so the skipped wait is owed on console. Not exercised:
+a trigger reached before its check returns (available() then stats as
+before), a target that is not installed.
+Left on the interior card frame: the interior music open and ring prefill
+(12 ms open, synchronous Start).
