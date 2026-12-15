@@ -611,6 +611,17 @@ Lessons recorded for agents:
   The CIA needs both `dsp::DSP` and the read/write 1ff00000..1ff7ffff
   mapping. Verify the packaged exheader with `tools/perf_test/cia_profile.py`.
   Audio logs mapping, ndsp initialization and first playing channels separately.
+  - Azahar runs are silent unless audio is set up: a 3DSX has no DSP mapping, and a CIA
+    needs `sdmc:/3ds/dspfirm.cdc`. `DSPFIRM=<file>` in `azahar_test.sh` /
+    `azahar_cia_test.sh` copies a stand-in (the HLE DSP does not execute it), and
+    `four_cogs.py` takes a `.cia`. Measure audio paths on a CIA with it: silent runs hid
+    50 to 210 ms music and SFX frames.
+  - The main thread never reads a sound file. `playMusic` / `playMusicFirst` (fallback
+    candidates in order) hand the open, header check and ring prefill to the stream
+    thread. Battle cues, Cog attack sounds and Make-a-Toon's crashes go through
+    `world/sfx_cache.*` (AssetLoader bytes, `audio::loadSfxMemory`, played when they
+    arrive within 400 ms); request a cue ahead (`prefetch`) wherever its name is known
+    before it plays.
 - Open:
   - M2.5 baked minimap image (the map shows markers only).
   - Per-visgroup chunking and atlasing of zones (TTC is one 157-batch model).
