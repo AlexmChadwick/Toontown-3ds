@@ -695,7 +695,7 @@ server.
   (a battle camera cut evicting the last view's chunks cost a 67 ms frame
   per sync). Retired bytes count as free linear memory; a full list falls
   back to one frameSync. A mesh neither eye has submitted since the last
-  fence is freed at once. Track both eyes, not just `drawnLast`. Profiler
+  fence is freed at once. Track both eyes, not just `drawnLast`. `Zone::unload` skips its frameSync on the same rule (no mesh submitted since the main place's last fence); a zone that never had a fence always waits. Profiler
   hitch lines name any frameSync in the frame (`sync <ms> x<n> at <pc>`;
   resolve the pc with `arm-none-eabi-addr2line -f -e toontown3ds.elf`). Pump uncovered chunks before upgrades. During playground
   turns, delay distant near upgrades over a real far substitute until six

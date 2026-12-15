@@ -494,7 +494,14 @@ void Zone::unload() {
             return;
         }
     }
-    ::tt::gpu::frameSync();
+    // The GPU may still read a mesh submitted since the last frameFence (the frame now being
+    // built). Otherwise frameFence's FrameBegin already waited for every earlier frame, so the
+    // wait (a vblank, 15 ms of the loading card's first frame) is skipped. A zone that never saw
+    // a frameFence (boss, cogdo, level zones) always waits.
+    bool gpuMayRead=!impl_->deferRetirement;
+    for (uint32_t i=0;i<kMaxChunks && !gpuMayRead;++i) gpuMayRead=impl_->submitted[i];
+    if (gpuMayRead) ::tt::gpu::frameSync();
+    while (impl_->retiredCount) impl_->retired[--impl_->retiredCount].unload();
     delete[] impl_->parkedModels;
     delete[] impl_->models;
 #endif
