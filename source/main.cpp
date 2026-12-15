@@ -3888,7 +3888,7 @@ int main() {
                 } else if (tt::render::fogDisabled(q)) renderer.clearFog();
                 else renderer.setFog(hz[0], hz[1], hz[2], q.fogStart, q.fogEnd); // no-op when unchanged
             }
-            renderer.beginWorld(target, player.cameraEye(), player.cameraTarget(), slider / 3.0f, eyeSign);
+            renderer.beginWorld(target, player.cameraEye(), player.cameraTarget(), slider, eyeSign);
             eyeRows[e] = renderer.horizontalProjection();
             if (zonePhase != ZonePhase::Idle) {
                 zoneLoad.drawCard(renderer, player.cameraEye(), player.cameraTarget());

@@ -1,6 +1,7 @@
 #include "render/renderer.h"
 
 #include "render/quality.h"
+#include "render/stereo.h"
 #include "render/batch_visibility.h"
 
 #include <cmath>
@@ -167,7 +168,7 @@ void Renderer::bindMode(Mode mode) {
     }
 }
 
-void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C3D_FVec& lookAt, float iod,
+void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C3D_FVec& lookAt, float slider,
                           int eyeSign) {
     batchState_ = BatchState{};
     texEnv_ = TexEnv::Unknown;
@@ -192,11 +193,8 @@ void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C
     C3D_DepthMap(true, -1.0f, 0.0f);
 
     const float fovy = C3D_AngleFromDegrees(fovYDeg_);
-    if (eyeSign == 0) {
-        Mtx_PerspTilt(&projection_, fovy, C3D_AspectRatioTop, kNear, farPlane_, false);
-    } else {
-        Mtx_PerspStereoTilt(&projection_, fovy, C3D_AspectRatioTop, kNear, farPlane_, eyeSign * iod, 2.0f, false);
-    }
+    Mtx_PerspTilt(&projection_, fovy, C3D_AspectRatioTop, kNear, farPlane_, false);
+    applyStereo(projection_, slider, eyeSign, kNear);
     // citro2d rebinds its own shader/attributes/texenv every frame, so rebind ours.
     combined_ = activeQuality().fast && programs_[kModeCount + kModeStatic].dvlb &&
                 programs_[kModeCount + kModeMorph].dvlb;

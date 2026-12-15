@@ -22,6 +22,8 @@ typedef union {
 } C3D_Mtx;
 
 #define TT_HOST_TEST 1
+#include "render/quality.h"
+#include "render/stereo.h"
 #include "ui/projection.h"
 
 namespace {
@@ -131,7 +133,7 @@ bool near(float a, float b, float eps = 0.05f) { return fabsf(a - b) <= eps; }
 int main() {
     using tt::ui::projectToScreen;
     const float kPi = 3.14159265f;
-    const float fovy = 55.0f * 2.0f * kPi / 360.0f; // Renderer::kFovYDeg
+    const float fovy = tt::render::kTopFovYDeg * kPi / 180.0f;
     const float aspect = 400.0f / 240.0f;          // C3D_AspectRatioTop
     C3D_Mtx tilt, flat, ortho, view;
     Mtx_PerspTilt(&tilt, fovy, aspect, 1.0f, 300.0f, false);
@@ -197,6 +199,40 @@ int main() {
         check(near(mx + tt::ui::stereoShift(right.r[1], depth), rx, 0.01f), "right nametag");
     }
     check(tt::ui::stereoShift(left.r[1], 0.0f) == 0.0f, "screen overlays stay flat");
+
+    // The tighter camera lenses must not increase binocular separation.
+    // Compare independent clip coordinates against the world's label shift.
+    const float lenses[] = {18, 30, tt::render::kTopFovYDeg, 55, 80};
+    const float depths[] = {1, 1.001f, 1.5f, 2, 3, 6, 10, 24, 100, 300, 760};
+    for (float lens : lenses) {
+        Mtx_PerspTilt(&tilt, lens * kPi / 180, aspect, 1.0f, 760.0f, false);
+        for (int step = 0; step <= 100; ++step) {
+            const float slider = step / 100.0f;
+            left = right = tilt;
+            tt::render::applyStereo(left, slider, -1, 1.0f);
+            tt::render::applyStereo(right, slider, 1, 1.0f);
+            if (!step) check(!memcmp(&left, &tilt, sizeof(tilt)) && !memcmp(&right, &tilt, sizeof(tilt)),
+                             "slider zero preserves mono projection");
+            float previous = -13;
+            for (float distance : depths) {
+                float l[4], r[4], m[4];
+                const float point[4] = {0.1f, 0.1f, -distance, 1};
+                mulVec(left, point, l);
+                mulVec(right, point, r);
+                mulVec(tilt, point, m);
+                const float delta = (l[1] - r[1]) * 200.0f / m[3];
+                check(fabsf(delta) <= slider * 12.0f + 1e-4f, "bounded horizontal separation", delta, lens);
+                check(delta >= previous - 1e-4f, "depth ordering", delta, previous);
+                previous = delta;
+                if (distance == 2) check(near(delta, 0), "screen plane");
+                check(near((l[1] + r[1]) * 0.5f, m[1], 1e-5f), "centred view");
+                check(l[0] == r[0] && l[0] == m[0] && l[2] == r[2] && l[2] == m[2] &&
+                      l[3] == r[3] && l[3] == m[3], "same vertical projection and depth");
+                check(near(tt::ui::stereoShift(right.r[1], distance), delta * 0.5f, 1e-4f), "label follows speaker");
+            }
+            check(near(previous, 12 * slider, 0.04f), "slider tracks distant depth", previous, slider);
+        }
+    }
 
     printf("%s: %d grid points, %d failures\n", failures ? "FAILED" : "OK", n, failures);
     return failures ? 1 : 0;

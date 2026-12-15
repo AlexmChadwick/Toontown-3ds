@@ -34,8 +34,8 @@ public:
     C3D_RenderTarget* topRight() const { return topRight_; }
 
     // Clears and binds a top-screen target and the world pipeline. eye: 0 = mono,
-    // -1/+1 = left/right eye with interocular distance `iod` (stereo is opt-in).
-    void beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C3D_FVec& lookAt, float iod,
+    // -1/+1 = left/right eye with the console's depth slider in [0, 1].
+    void beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C3D_FVec& lookAt, float slider,
                     int eyeSign);
     const C3D_FVec& eye() const { return eye_; } // camera position of the current world pass (billboards)
     // slotTex (optional, kTexSlotCount entries): per-draw textures for batches whose
@@ -98,7 +98,7 @@ public:
     // plane, and w near 0 blows up perspective-correct depth. Do not lower this.
     // Raising it clips the toon (hidden only inside 2.5 units) unless the follow
     // camera's clearance grows with it. Both stereo eyes use this same distance
-    // (Mtx_PerspStereoTilt); the eye shift is a projection skew, not a second near.
+    // with a horizontal projection shift (render/stereo.h).
     static constexpr float kNear = 1.0f;
     static constexpr float kFar = 300.0f;
     // kTopFovYDeg (render/quality.h); the wider top screen shows a little more at the sides
