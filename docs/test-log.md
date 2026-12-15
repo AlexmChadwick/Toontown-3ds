@@ -2968,3 +2968,8 @@ in one pass), 3DSX `c481ba6b`, CIA `980759e7`, audio on, offline. Travel passes,
 7 to 9 ms to 0, no non-screenshot frame over 50 ms, shots match; four-Cog movies pass with no hitch.
 CIA boots (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
 
+
+## 2026-12-15 Old battle frame reserve follows draws outside the zone (Old Azahar, CIA, audio on)
+- Four-Cog movies: sampled peak draws 155 to 148, zone 84 to 77 at peak, reserve 70 to 80, 29.9 fps, no hitch lines.
+- Travel passes. Battle scenery matches base in same-camera frames. Evidence qa/oldperf/d15-battle-reserve.txt.
+- Emulator only; console GPU time and fps owed.

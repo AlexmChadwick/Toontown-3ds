@@ -1,0 +1,17 @@
+Product: Old battle frame reserve follows the draws outside the zone (this commit).
+Old Azahar 100 percent, CIA with audio on (DSPFIRM stand-in), loopback four_cogs.py --movies.
+Not cycle accurate; Azahar charges no GPU time. Console GPU time is owed.
+
+Base scratch/r32/ba.cia (ee64c07) vs rs (3DSX 3c4de510, no C++ warnings).
+Four-Cog movies, 54 stats samples each, both pass, no hitch lines.
+  sampled peak draws  155 (drop)  ->  148 (drop / sound)
+  peak triangles      13693       ->  13147
+  zone draws at peak  84          ->  77
+Reserve log: 70 -> 75 (outside the zone 73 / 3215) -> 80 (77 / 3219, 79 / 3063).
+Travel (rs): 8 arrivals, four door endpoints, both Playground actions, titles; no hitch
+outside autotest screenshots.
+Shots: 221 top frames per build with --shots; scenery matches in same-camera frames,
+differences are movie phase and actor timing
+(/workspace/shots/codex-3ds-oldperf/r33d15-rs-cmp.png, r33d15-rs-drop.png, reviewed).
+Stats lines are sampled once a second, so a single frame may still pass 150 on the
+frame where a new prop appears (the reserve rises the next frame).

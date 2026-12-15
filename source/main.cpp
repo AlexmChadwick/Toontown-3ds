@@ -744,6 +744,10 @@ int main() {
     // Draws / triangles the sky and place (zone chunks, street props) submitted last frame;
     // the rest of lastStats is actors, battle props, shadows and nametags.
     u32 lastPlaceDraws = 0, lastPlaceTris = 0;
+    // The left eye's whole world pass and its zone chunks alone, for the Old battle reserve.
+    u32 lastEyeDraws = 0, lastEyeTris = 0, lastZoneDraws = 0, lastZoneTris = 0;
+    u32 battleReserveDraws = 70, battleReserveTris = 3000;
+    int battleReserveLow = 0;
     float lastCmdBufUsage = 0.0f;
 
     TT_LOG("boot: heap %u KB used, linear %lu KB free, vram %lu KB free",
@@ -2646,9 +2650,37 @@ int main() {
         // The draw cap follows this camera, so chunks behind the toon do not spend it.
         // In an Old 3DS battle four Cogs, Toons, props, shadows and nametags add 50 to 71 draws to the
         // zone's 130 / 150 (197 draws and 16.3k triangles at peak); leave them part of the frame envelope.
+        // At least 70 draws / 3000 triangles; when the last frame's sky, actors and props outside the
+        // zone needed more (a drop movie reached 157 draws with 70), the reserve rises at once (zone.cpp
+        // caps it at 80) and falls back only after 2 s lower, so the plan does not churn every frame.
         {
             const bool reserve = battle.inBattle() && !tt::render::activeQuality().new3ds;
-            place.zone().setFrameReserve(reserve ? 70u : 0u, reserve ? 3000u : 0u);
+            if (!reserve) {
+                battleReserveDraws = 70;
+                battleReserveTris = 3000;
+                battleReserveLow = 0;
+            } else if (lastZoneDraws && lastEyeDraws >= lastZoneDraws && lastEyeTris >= lastZoneTris) {
+                const u32 otherDraws = lastEyeDraws - lastZoneDraws, otherTris = lastEyeTris - lastZoneTris;
+                const u32 wantDraws = otherDraws > 70 ? (otherDraws + 4) / 5 * 5 : 70;
+                const u32 wantTris = otherTris > 3000 ? (otherTris + 499) / 500 * 500 : 3000;
+                if (wantDraws > battleReserveDraws || wantTris > battleReserveTris) {
+                    battleReserveDraws = wantDraws > battleReserveDraws ? wantDraws : battleReserveDraws;
+                    battleReserveTris = wantTris > battleReserveTris ? wantTris : battleReserveTris;
+                    battleReserveLow = 0;
+                    TT_LOG("battle: frame reserve %lu draws %lu tris (outside the zone %lu / %lu)",
+                           static_cast<unsigned long>(battleReserveDraws), static_cast<unsigned long>(battleReserveTris),
+                           static_cast<unsigned long>(otherDraws), static_cast<unsigned long>(otherTris));
+                } else if (wantDraws < battleReserveDraws || wantTris < battleReserveTris) {
+                    if (++battleReserveLow >= 60) {
+                        battleReserveDraws = wantDraws;
+                        battleReserveTris = wantTris;
+                        battleReserveLow = 0;
+                    }
+                } else {
+                    battleReserveLow = 0;
+                }
+            }
+            place.zone().setFrameReserve(reserve ? battleReserveDraws : 0u, reserve ? battleReserveTris : 0u);
         }
         place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
         place.update(player.x(), player.y(), player.z(), onStreetCell, nullptr);
@@ -3869,6 +3901,7 @@ int main() {
         }
         renderer.resetStats();
         lastPlaceDraws = lastPlaceTris = 0;
+        lastEyeDraws = lastEyeTris = lastZoneDraws = lastZoneTris = 0;
         C3D_Mtx m;
         const int eyes = stereoActive ? 2 : 1;
         C3D_FVec eyeRows[2];
@@ -3966,7 +3999,10 @@ int main() {
                 // Donald's Dock's white / underwater fog (world/water.cpp) covers its sky too.
                 const tt::render::FrameStats before = renderer.stats();
                 sky.draw(renderer, player.cameraEye(), water.fogActive());
+                const tt::render::FrameStats beforeZone = renderer.stats();
                 place.draw(renderer, player.cameraEye());
+                lastZoneDraws = renderer.stats().drawCalls - beforeZone.drawCalls;
+                lastZoneTris = renderer.stats().triangles - beforeZone.triangles;
                 lastPlaceDraws = renderer.stats().drawCalls - before.drawCalls;
                 lastPlaceTris = renderer.stats().triangles - before.triangles;
             }
@@ -4130,6 +4166,10 @@ int main() {
             }
             tt::prof::lap(tt::prof::kDrawToons);
             transition.drawWorld(renderer);
+            if (e == 0) {
+                lastEyeDraws = renderer.stats().drawCalls;
+                lastEyeTris = renderer.stats().triangles;
+            }
         }
         renderer.endWorld();
         if (zonePhase == ZonePhase::Idle && tutorialCardZone == 0) {

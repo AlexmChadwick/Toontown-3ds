@@ -135,9 +135,11 @@ per frame on the top screen. When a camera is set, world chunks spend the
 130-draw and 15k-triangle caps (`Zone::kDrawBudget`) on what that frame submits,
 in view and nearer first (`Quality::lodMust` is that near band: 48 Old / 64 New),
 so a chunk behind the toon cannot take Toon Hall's budget. In an Old 3DS battle
-`Zone::setFrameReserve` takes 70 draws and 3000 triangles off those caps for Cogs,
-Toons, props, shadows and nametags (battle frames had reached 197 draws / 16.3k triangles;
-those actors measure 50 to 71 draws). Memory caps still
+`Zone::setFrameReserve` takes at least 70 draws and 3000 triangles off those caps for the sky,
+Cogs, Toons, props, shadows and nametags (battle frames had reached 197 draws / 16.3k triangles;
+sky and actors measure 50 to 79 draws). main.cpp raises it at once to what the last frame drew
+outside the zone (steps of 5 / 500, at most 80 draws) and lowers it only after 2 s, since a
+reserve change replans. Memory caps still
 cover the whole cell. With no camera the same caps cover the cell (host tests).
 The playground and Cog HQ baker raises the grid until the far view fits 130 draws.
 - **CPU per frame:** ≤ 6 ms for animation and skinning, ≤ 3 ms for networking.
