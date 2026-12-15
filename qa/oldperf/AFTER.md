@@ -617,3 +617,7 @@ with audio on: a 172.5 ms frame and four 50 to 84 ms frames. They now load on
 the shared loader. Old Azahar DD steps against the fake server: 5 frames over
 50 ms after the card to 0; travel and four-Cog regressions unchanged. See
 [d15-boat.txt](d15-boat.txt).
+
+Knock-knock sounds (round 30, product `7c71fef`, 3DSX `1cc2b1e4`, CIA `e1ffdb6e`): read ahead
+with the street's .kkd during the departure movie instead of two synchronous loads in the first
+street arrival frame. Old Azahar Loopy Lane tunnel arrival frame 284.5 to 225.7 ms (audio on).

@@ -1,4 +1,4 @@
-1487379fafe6e3faaa5cf074bec2eb16e80bbf24
+7c71fefc8be21a14fc0eaed3d8a73d0853018ced
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -171,10 +171,14 @@ Arriving in Donald's Dock read the boat sounds (one per frame), the boat
 deck, both pier collision files and the swim sounds on the main thread: a
 172 ms frame and four 50 to 84 ms frames. They now load on the shared
 loader: 5 such frames to 0 ([boat](d15-boat.txt)).
+The knock-knock door sounds loaded synchronously in the first street's
+arrival frame; they are now read ahead with the street's .kkd during the
+departure movie (Loopy Lane tunnel frame 284.5 to 225.7 ms, [boat](d15-boat.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `1487379fafe6e3faaa5cf074bec2eb16e80bbf24`
-- Previous product: `f048c4e227d8c97b9317c1081f236aa02b4cd576` (3DSX `229c24bd`, CIA `5ef188c9`)
+- Product: `7c71fefc8be21a14fc0eaed3d8a73d0853018ced`
+- Previous product: `1487379fafe6e3faaa5cf074bec2eb16e80bbf24` (3DSX `a1962f08`, CIA `b42117d5`)
+- Earlier product: `f048c4e227d8c97b9317c1081f236aa02b4cd576` (3DSX `229c24bd`, CIA `5ef188c9`)
 - Earlier product: `214a2c68afd6ac0a288a922bcf6bee4b45a3921d` (3DSX `b7e0c8c9`, CIA `ca37b9ed`)
 - Earlier product: `c7f9a8312bc1fa9197727db358f69991aea3c610` (3DSX `d09ab522`, CIA `cabd5eec`)
 - Earlier product: `cda3e7510a14ce87944ccbac63a3aecc3191d193` (3DSX `973df331`, CIA `f0cf9f3b`)
@@ -185,8 +189,8 @@ loader: 5 such frames to 0 ([boat](d15-boat.txt)).
 - Earlier product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
 - Earlier product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
 - Earlier product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
-- `toontown3ds.3dsx` SHA-256: `a1962f0868f757ca56b5d7280e84ca9a00313834d4151c4acb5b4bb225133707`
-- `toontown3ds.cia` SHA-256: `b42117d5ea09bd6dce205b6a01b22cbcf1263696187247d10dc5fac8606e730e`
+- `toontown3ds.3dsx` SHA-256: `1cc2b1e45d7f234069a3b131dcbcd96e44767b76635791010c8911bd0d5887bf`
+- `toontown3ds.cia` SHA-256: `e1ffdb6ea9acfd30275d1a4213fff7f7a8ab3b7035195bb97213e3508313e4ad`
 - Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)

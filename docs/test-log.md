@@ -2952,3 +2952,8 @@ boat). DD frames over 50 ms after the card 5 (max 172.5 ms) to 0; ride frame mat
 passes (card frames as before), four-Cog movies pass (only the fixture .tsp frame). CIA boots
 (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing and sound owed.
 
+`r30-trv-kk`, `r30-bat-kk`, `r30d15-cia2`, Old 3DS Azahar, 2026-12-15, `7c71fef` (knock-knock
+sounds read ahead with the .kkd), 3DSX `1cc2b1e4`, CIA `e1ffdb6e`, audio on, offline. Travel passes,
+Loopy Lane tunnel arrival frame 284.5 to 225.7 ms, shots match; four-Cog movies pass. CIA boots
+(cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+

@@ -4,7 +4,7 @@ DSPFIRM stand-in, against tools/nettest/fake_server.py on loopback (not a
 stock server). Emulator timing is not cycle accurate; console timing is owed
 (HARDWARE-OWED 35).
 
-Product: 1487379. Before: f048c4e (round 29 CIA, run r30-boat-base).
+Product: 1487379, then 7c71fef. Before: f048c4e (round 29 CIA, run r30-boat-base).
 
 Fixture (4120e32): fake_server.py generates a DistributedBoat sailing west
 when the client opens interest in zone 1000, so the boat path can be timed
@@ -42,9 +42,21 @@ Pack build: full rebuild of 1487379, 3DSX a1962f08, CIA b42117d5,
 cia_profile 268 MHz / no L2 / Legacy 64 MB / DSP / VRAM RO; boots Old 3DS and
 finishes its autotest (r30d15-cia, run frame reviewed).
 
-Not changed here: knock-knock, level and level-game sounds still load on the
+Knock-knock sounds (7c71fef): gui_knock and tell_joke were two synchronous
+loadSfx calls in the first street arrival frame of a session. They are read
+ahead with the street's .kkd during the departure movie (log 'file ahead:
+.../gui_knock.tsnd read ahead'). Travel run r30-trv-kk: Loopy Lane tunnel
+arrival frame 284.5 to 225.7 ms, other frames unchanged, shots match apart
+from the HQ periscope phase (r30d15-kk-pad-cmp.png, reviewed); four-Cog
+movies pass (fixture .tsp frame only).
+
+Pack build: full rebuild of 7c71fef, 3DSX 1cc2b1e4, CIA e1ffdb6e, same
+cia_profile; boots Old 3DS and finishes its autotest (r30d15-cia2, run frame
+reviewed).
+
+Not changed here: level and level-game sounds still load on the
 main thread behind loading cards; the boat itself was not seen sailing past
 a pier in these runs.
 
 Logs kept: r30-boat-base, r30-boat-af, r30-boat-ag, r30-trv-ag, r30-bat-ag,
-r30d15-cia (lane directory, not in the repo).
+r30d15-cia, r30-trv-kk, r30-bat-kk, r30d15-cia2 (lane directory, not in the repo).
