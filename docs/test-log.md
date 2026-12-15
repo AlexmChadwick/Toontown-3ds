@@ -4058,3 +4058,57 @@ after startup. The SD-only path still showed longer I/O stalls.
 The full network fixture rebuilt 1628 vectors with zero mismatches.
 Missing and truncated fixtures were rejected. All six local client checks
 passed, including reconnect from a dynamic zone. No DC or server changes.
+
+### 2026-12-14 Old 3DS street pacing and five-client checks
+
+The packaged game at 0d1c482 passed the content and profile checks against
+8,362 files. Ran the extracted NCCH on a separate Azahar card with the
+Old 3DS profile. Timing runs use shots off. Mean FPS includes startup.
+Late and total starts exclude the first reporting window. A late start
+at 60 spans more than one emulated refresh. Hardware needs a separate check.
+
+| Route at 60 | Mean FPS | Late / measured | Longest gap in refreshes | Peak sampled command use |
+|---|---:|---:|---:|---:|
+| Offline movement, seven steps | 59.76 | 0 / 780 | 1 | 4% |
+| Two streets, three occupied blocks | 59.88 | 0 / 2460 | 1 | 7% |
+| Two streets, all 49 occupied | 59.88 | 0 / 2462 | 1 | 18% |
+| All 49 occupied, full slider | 59.84 | 2 / 2460 | 2 | 35% |
+| Five clients, movement then both streets | 59.87 | 0 / 3480 | 1 | 8% |
+
+Both street routes enter Loopy Lane and Punchline Place through tunnels.
+Each returns to TTC once by touch and once by pad. All four arrivals
+staged the map and the opening music blocks in each route. Each TTC
+return staged all six prop files. No sampled skips. Both full-slider
+misses occurred in the first 300 ms after the Loopy Lane tunnel exit.
+The trace reported 17.09 and 16.71 ms busy. This is a failing case for
+the street pacing check. Plain and fully occupied mono passes succeeded.
+
+At full occupancy, the same settled samples as the preceding table gave
+385 draws and 7.80 ms CPU on Loopy Lane, 352 and 7.23 ms on Punchline
+Place. At full stereo those were 772 and 14.14 ms, 704 and 13.12 ms.
+The ASan and UBSan replay completed 42,208 cases on 660 near and 660 far
+models from 17 street files. It covered 34,657,645 triangles and 1,635,302
+collapses. This replay checks geometry changes independently of timing.
+
+The mixed run used the ARM title, a browser and three Python protocol
+peers for desktop, iOS and Android on a local district. All three saw
+the browser, handheld and both VR badge changes. The browser saw both
+departures and returns, then removed the departing handheld and peers.
+The combined run's idle sample overlapped startup. Check its street
+times with --check-streets-60 and use the separate seven-step log for
+--check-60. No physical phones, headset or console in that test.
+
+The separate Options and display checks passed on the same CIA. The pad
+changed 30 to 60 and touch restored 30. After enabling 60 by touch and
+relaunching, SELECT showed 59.8/60 and 0/60 late. Both TTC HQ entrances
+had textured teal panels and windows in each eye at full depth. Switching
+back to 30 and relaunching gave 0/390 late starts on the same movement
+route. All 18 host suites passed at 0d1c482.
+
+A guest finished the tutorial before the final cache changes, at 53c7071.
+At 0d1c482 the first exterior exit reached the last cloud at 34 ms from
+cover instead of 107 ms. Playable time stayed at 238 ms. Make-A-Toon still
+stalled for up to 492 ms when switching rooms. The client entered HQ after
+the battle reward. Under severe host load the local server reported two
+heartbeat timeouts. Reconnect restarted the tutorial, so that attempt
+did not complete. The test used the normal server heartbeat settings.
