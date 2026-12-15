@@ -3,8 +3,46 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdint>
+#include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
 
-int main() {
+// Compare the staged lead and the remaining stream with a regular read,
+// including the first refill at the inherited descriptor position.
+static void checkTrack(const char* path) {
+    using namespace tt::audio;
+    int fd = open(path, O_RDONLY);
+    assert(fd >= 0);
+    unsigned char prefix[kMusicPrefix];
+    size_t n = 0;
+    while (n < sizeof(prefix)) {
+        auto got = read(fd, prefix + n, sizeof(prefix) - n);
+        assert(got > 0);
+        n += size_t(got);
+    }
+    FILE* view = fmemopen(prefix, n, "rb");
+    FILE* staged = fdopen(fd, "rb");
+    FILE* regular = fopen(path, "rb");
+    assert(view && staged && regular);
+    setvbuf(staged, nullptr, _IONBF, 0);
+    TsndHeader h;
+    assert(fread(&h, sizeof(h), 1, view) == 1 && !memcmp(h.magic, kTsndMagic, 4));
+    assert(!fclose(view) && h.blockStride);
+    const auto start = musicStartup(h, true, 7, 128 * 1024);
+    assert(matchesPrefix(h, start, n) && !matchesPrefix(h, start, n - 1));
+    unsigned char a[kMusicPrefix], b[kMusicPrefix];
+    assert(fseek(regular, long(h.dataOffset), SEEK_SET) == 0);
+    assert(fread(a, 1, start.bytes, regular) == start.bytes && !memcmp(a, prefix + h.dataOffset, start.bytes));
+    for (;;) {
+        const size_t count = fread(a, 1, sizeof(a), regular);
+        assert(fread(b, 1, sizeof(b), staged) == count && !memcmp(a, b, count));
+        if (count < sizeof(a)) break;
+    }
+    assert(feof(regular) && feof(staged) && !ferror(regular) && !ferror(staged));
+    assert(!fclose(regular) && !fclose(staged));
+}
+
+int main(int argc, char** argv) {
     using tt::audio::prefillBytes;
     constexpr size_t ring = 128 * 1024;
     constexpr size_t stride = 16416;
@@ -35,4 +73,25 @@ int main() {
         assert(next == 0);
     }
     std::puts("Contiguous music prefill and short loop fallback checked");
+    using namespace tt::audio;
+    TsndHeader h{};
+    h.blockSamples = 14336;
+    h.sampleRate = 32000;
+    h.numBlocks = 9;
+    h.loopEnd = h.numSamples = h.numBlocks * h.blockSamples;
+    h.blockStride = stride;
+    h.channels = 2;
+    h.dataOffset = 160;
+    auto lead = musicStartup(h, true, 7, ring);
+    assert(lead.slots == 3 && lead.bytes == 3 * stride && matchesPrefix(h, lead, kMusicPrefix));
+    assert(!matchesPrefix(h, lead, kMusicPrefix + 1));
+    h.loopEnd = 2048;
+    assert(!matchesPrefix(h, musicStartup(h, true, 7, ring), kMusicPrefix));
+    assert(matchesPrefix(h, musicStartup(h, false, 7, ring), kMusicPrefix));
+    h.dataOffset = 0;
+    assert(!matchesPrefix(h, lead, lead.bytes));
+    h.dataOffset = UINT32_MAX;
+    assert(!matchesPrefix(h, lead, kMusicPrefix));
+    for (int i = 1; i < argc; ++i) checkTrack(argv[i]);
+    printf("Compared %d complete music streams\n", argc - 1);
 }

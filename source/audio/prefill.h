@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "audio/tsnd.h"
 
 namespace tt::audio {
 
@@ -19,6 +20,26 @@ constexpr size_t prefillBytes(uint32_t end, uint32_t samples, uint32_t blocks, s
 // A short loop or unusual format keeps its original complete prefill.
 constexpr int startupSlots(int slots, uint32_t samples, uint32_t rate, size_t fullBytes) {
     return fullBytes && slots > 3 && rate && uint64_t(samples) * 12 >= uint64_t(rate) * 5 ? 3 : slots;
+}
+
+struct Startup {
+    int slots;
+    size_t bytes;
+};
+
+constexpr Startup musicStartup(const TsndHeader& h, bool loop, int slots, size_t capacity) {
+    const size_t full = prefillBytes(loop ? h.loopEnd : h.numSamples, h.blockSamples, h.numBlocks,
+                                    h.blockStride, slots, capacity);
+    const int initial = startupSlots(slots, h.blockSamples, h.sampleRate, full);
+    return {initial, full ? size_t(initial) * h.blockStride : 0};
+}
+
+// The standard stereo bake starts with three contiguous blocks. Only a
+// complete match can reuse a reader positioned just after this prefix.
+constexpr size_t kMusicPrefix = sizeof(TsndHeader) + 2 * sizeof(TsndChannel) + 3 * (kBlockHeaderBytes + 2 * 8192);
+constexpr bool matchesPrefix(const TsndHeader& h, Startup start, size_t size) {
+    return start.bytes && h.dataOffset >= sizeof(TsndHeader) + h.channels * sizeof(TsndChannel) &&
+           h.dataOffset <= size && start.bytes == size - h.dataOffset;
 }
 
 } // namespace tt::audio

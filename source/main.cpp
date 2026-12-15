@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "audio/audio.h"
+#include "audio/music_preview.h"
 #include "core/autotest.h"
 #include "core/boot_screen.h"
 #include "core/crash.h"
@@ -318,14 +319,24 @@ int main() {
     tt::audio::init();
     // Playground music per hood (toontown/safezone/*SafeZoneLoader.py musicFile): TTC is in
     // RomFS, the others on the SD set (tools/pipeline/bake_hoods.py).
-    auto playHoodMusic = [](u32 zone) {
-        const u32 hood = tt::world::hoodOf(zone);
-        char path[80];
-        if (hood == 2000) {
+    auto musicPath = [](char (&path)[80], u32 zone, tt::world::PlaceKind kind) {
+        const unsigned long hood = tt::world::hoodOf(zone);
+        if (kind != tt::world::PlaceKind::Playground) {
+            snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s_%lu.tsnd",
+                     kind == tt::world::PlaceKind::Interior ? "in" : "st", hood);
+        } else if (hood == 2000) {
             snprintf(path, sizeof(path), "romfs:/baked/audio/ttc_nbrhood.tsnd");
         } else {
-            snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%lu.tsnd", static_cast<unsigned long>(hood));
+            snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%lu.tsnd", hood);
         }
+    };
+    auto changesTrack = [](u32 from, u32 to) {
+        return tt::world::hoodOf(from) != tt::world::hoodOf(to) ||
+               tt::world::placeKind(from) != tt::world::placeKind(to);
+    };
+    auto playHoodMusic = [&](u32 zone) {
+        char path[80];
+        musicPath(path, zone, tt::world::PlaceKind::Playground);
         tt::audio::stopMusic(300);
         tt::audio::playMusic(path, true, 300);
     };
@@ -337,20 +348,20 @@ int main() {
             playHoodMusic(zone);
             return;
         }
-        const unsigned long hood = tt::world::hoodOf(zone);
         char path[80];
-        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s_%lu.tsnd",
-                 kind == tt::world::PlaceKind::Interior ? "in" : "st", hood);
-        FILE* f = fopen(path, "rb");
-        if (!f && kind == tt::world::PlaceKind::Interior) { // DG's interiors share the street track
-            snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/st_%lu.tsnd", hood);
-            f = fopen(path, "rb");
+        musicPath(path, zone, kind);
+        if (!tt::audio::musicPrepared(path)) {
+            FILE* f = fopen(path, "rb");
+            if (!f && kind == tt::world::PlaceKind::Interior) { // DG's interiors share the street track
+                musicPath(path, zone, tt::world::PlaceKind::Street);
+                f = fopen(path, "rb");
+            }
+            if (!f) {
+                playHoodMusic(zone);
+                return;
+            }
+            fclose(f);
         }
-        if (!f) {
-            playHoodMusic(zone);
-            return;
-        }
-        fclose(f);
         tt::audio::stopMusic(300);
         tt::audio::playMusic(path, true, 300);
     };
@@ -682,6 +693,7 @@ int main() {
     // loading card drops can cost several vblanks.
     static char latestLoadProfile[640]{};
     u32 zoneDest = 0, zoneFrom = 0;
+    u32 musicDestination = 0;
     u64 zoneT0 = 0, zoneStreamT0 = 0;
     float zoneAx = 0, zoneAy = 0, zoneAz = 0, zoneAh = 0;
     bool zoneShotArmed = false;
@@ -2809,8 +2821,19 @@ int main() {
         uiState.teleportFromMap = false;
 
         transition.update(dt, player, place, netStarted ? &net : nullptr);
-        if (bundled && heapRep.heap >= tt::mem::kHeapBudget && !transition.readyToLoad())
-            tt::world::Place::preview(transition.departing() ? transition.targetZone() : 0);
+        if (bundled && heapRep.heap >= tt::mem::kHeapBudget && !transition.readyToLoad()) {
+            const u32 destination = transition.departing() ? transition.targetZone() : 0;
+            tt::world::Place::preview(destination);
+            if (musicDestination != destination) {
+                tt::audio::cancelPreparedMusic();
+                musicDestination = destination;
+                if (destination && changesTrack(place.zoneId(), destination)) {
+                    char path[80];
+                    musicPath(path, destination, tt::world::placeKind(destination));
+                    tt::audio::prepareMusic(path);
+                }
+            }
+        }
         const char* doorReject = nullptr;
         if (transition.takeDoorReject(&doorReject) && doorReject) {
             toast = doorReject;
@@ -2834,10 +2857,9 @@ int main() {
             auto finishZoneStream = [&]() {
                 const tt::world::Exit arrivalExit = place.exitAt(zoneAx, zoneAy, zoneAz);
                 lastExitZone = arrivalExit.kind != tt::world::Exit::None ? arrivalExit.targetZone : zoneFrom;
-                if (tt::world::hoodOf(zoneDest) != tt::world::hoodOf(zoneFrom) ||
-                    tt::world::placeKind(zoneDest) != tt::world::placeKind(zoneFrom)) {
-                    playPlaceMusic(zoneDest);
-                }
+                if (changesTrack(zoneFrom, zoneDest)) playPlaceMusic(zoneDest);
+                tt::audio::cancelPreparedMusic();
+                musicDestination = 0;
                 loadAmbient(zoneDest);
                 transition.notifyLoaded(zoneDest, place, player, netStarted ? &net : nullptr);
                 const u32 playable = static_cast<u32>(osGetTime() - zoneT0);
@@ -2914,6 +2936,8 @@ int main() {
                     toast = "Could not load the destination.";
                     toastAge = 0.0f;
                     TT_LOG("load: failed zone %u, restored %u", unsigned(zoneDest), unsigned(place.zoneId()));
+                    tt::audio::cancelPreparedMusic();
+                    musicDestination = 0;
                     transition.reset();
                     ::tt::gpu::frameSync();
                     zoneLoad.release();
@@ -4616,6 +4640,7 @@ int main() {
     clerkKartPreview.shutdown();
     // ---- end clerks ----
     tt::audio::cancelPreparedSfx(); // release the optional SD open before the loader stops
+    tt::audio::cancelPreparedMusic();
     animProps.shutdown();
     cogBuildings.shutdown();
     tt::world::AssetLoader::shutdown();

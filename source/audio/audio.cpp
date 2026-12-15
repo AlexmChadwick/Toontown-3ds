@@ -2,6 +2,7 @@
 #include "audio/audio.h"
 #include "render/quality.h"
 #include "audio/prefill.h"
+#include "audio/music_preview.h"
 #include "audio/sfx_stage.h"
 #include "world/asset_loader.h"
 
@@ -105,6 +106,8 @@ struct Music {
     int nextSlot = 0;
     uint32_t cursor = 0;
     long filePos = -1;
+    Startup lead{};
+    bool primed = false;
     bool eof = false;
 
     // Thread state.
@@ -126,6 +129,9 @@ struct Music {
 };
 
 Music gMusic;
+static_assert(kMusicPrefix <= world::AssetLoader::kMaxPrefixBytes);
+world::LoadTicket gMusicTicket = world::kNoTicket;
+char gMusicPath[80] = {};
 
 void applyMusicGain() {
     float g = gMusic.volume * gMusic.fade;
@@ -250,14 +256,13 @@ void streamThread(void*) {
             if (cmd == Cmd::Start) {
                 // Main waits for this acknowledgement. Queue a safe lead for
                 // both channels, then fill the rest on the stream thread.
-                const size_t fullBytes = prefillBytes(m.loop ? m.hdr.loopEnd : m.hdr.numSamples,
-                    m.hdr.blockSamples, m.hdr.numBlocks, m.hdr.blockStride, m.numSlots, kMusicRingBytes);
-                const int initial = startupSlots(m.numSlots, m.hdr.blockSamples, m.hdr.sampleRate, fullBytes);
-                const size_t bytes = fullBytes ? size_t(initial) * m.hdr.blockStride : 0;
+                const int initial = m.lead.slots;
+                const size_t bytes = m.lead.bytes;
                 bool ok = true;
                 if (bytes) {
-                    ok = fseek(m.file, long(m.hdr.dataOffset), SEEK_SET) == 0 &&
-                         fread(m.ring, 1, bytes, m.file) == bytes;
+                    if (!m.primed)
+                        ok = fseek(m.file, long(m.hdr.dataOffset), SEEK_SET) == 0 &&
+                             fread(m.ring, 1, bytes, m.file) == bytes;
                     if (ok) {
                         m.filePos = long(m.hdr.dataOffset) + long(bytes);
                         DSP_FlushDataCache(m.ring, bytes);
@@ -458,18 +463,59 @@ void shutdown() {
 
 bool available() { return gOk; }
 
+void cancelPreparedMusic() {
+    if (gMusicTicket) world::AssetLoader::cancel(gMusicTicket);
+    gMusicTicket = world::kNoTicket;
+    gMusicPath[0] = 0;
+}
+
+void prepareMusic(const char* path) {
+    if (!gOk || !gMusic.thread || !strcmp(gMusicPath, path)) return;
+    cancelPreparedMusic();
+    if (strlen(path) >= sizeof(gMusicPath)) return;
+    strcpy(gMusicPath, path);
+    gMusicTicket = world::AssetLoader::requestPrefix(path, kMusicPrefix);
+}
+
+bool musicPrepared(const char* path) {
+    return gMusicTicket && !strcmp(gMusicPath, path) &&
+           world::AssetLoader::poll(gMusicTicket) == world::LoadStatus::Ready;
+}
+
 bool playMusic(const char* path, bool loop, int fadeInMs) {
     if (!gOk || !gMusic.thread) return false;
     stopMusicNow();
 
-    FILE* f = fopen(path, "rb");
+    world::AssetLoader::FileBytes prefix;
+    FILE* f = nullptr;
+    FILE* header = nullptr;
+    if (musicPrepared(path)) {
+        const int fd = world::AssetLoader::takePrefix(gMusicTicket, prefix);
+        if (fd >= 0) {
+            gMusicTicket = world::kNoTicket;
+            gMusicPath[0] = 0;
+            f = fdopen(fd, "rb");
+            if (!f) close(fd);
+            else {
+                header = fmemopen(prefix.data.get(), prefix.size, "rb");
+                if (!header) {
+                    fclose(f);
+                    f = nullptr;
+                }
+            }
+        }
+    }
+    if (!f) f = fopen(path, "rb");
     if (!f) {
         TT_LOG("audio: cannot open %s", path);
         return false;
     }
     setvbuf(f, nullptr, _IONBF, 0); // fread straight into linear memory, no stdio buffer
     Music& m = gMusic;
-    if (!readHeader(f, path, m.hdr, m.ch)) {
+    const bool fromPreview = header != nullptr;
+    const bool valid = readHeader(header ? header : f, path, m.hdr, m.ch);
+    if (header) fclose(header);
+    if (!valid) {
         fclose(f);
         return false;
     }
@@ -485,6 +531,14 @@ bool playMusic(const char* path, bool loop, int fadeInMs) {
     m.filePos = -1;
     m.numSlots = slots;
     m.loop = loop && (m.hdr.flags & kFlagLoop);
+    m.lead = musicStartup(m.hdr, m.loop, slots, kMusicRingBytes);
+    m.primed = fromPreview && matchesPrefix(m.hdr, m.lead, prefix.size);
+    // Stop was acknowledged before this copy. The stream thread retains
+    // the normal flush, queue, channel start and acknowledgement order.
+    if (m.primed) {
+        memcpy(m.ring, prefix.data.get() + m.hdr.dataOffset, m.lead.bytes);
+        TT_LOG("audio: staged %u opening music bytes", unsigned(m.lead.bytes));
+    }
     m.cursor = 0;
     m.eof = false;
     m.nextSlot = 0;
