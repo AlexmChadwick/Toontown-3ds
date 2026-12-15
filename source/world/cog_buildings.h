@@ -5,6 +5,7 @@
 
 #include "net/client.h"
 #include "render/model.h"
+#include "render/flat_facing.h"
 #include "render/renderer.h"
 #include "world/asset_batch.h"
 
@@ -107,6 +108,9 @@ private:
     // bakes still draw via the ordinary per-model frustum path.
     static constexpr int kMeasuredFlats = 416;
     render::BatchBounds flatBounds_[kMeasuredFlats];
+    render::FlatFacing facing_[kMeasuredFlats];
+    static_assert(2 * kWalls + 1 <= 32);
+    uint32_t testedSheets_ = 0, frontSheets_ = 0;
     int numHidden_ = 0;
     uint32_t hideRevision_ = 0;
     float hideLo_[3] = {}, hideHi_[3] = {};

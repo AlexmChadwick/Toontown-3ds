@@ -504,6 +504,7 @@ void CogBuildings::unloadExterior() {
     for (render::Model& m : walls_) m.unload();
     for (render::Model& m : cogdoWalls_) m.unload();
     cogdoTried_ = 0;
+    testedSheets_ = frontSheets_ = 0;
     for (render::Model& m : lights_) m.unload();
     suitDoor_.unload();
     signs_.unload();
@@ -765,11 +766,23 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
         add(landmark, rightDoor_, cab, 3.5f);
         for (const auto& light : lights_) add(landmark, light, cab);
     }
+    auto sheet = [&](int bit, const render::Model& model) {
+        const uint32_t mask = 1u << bit;
+        if (!(testedSheets_ & mask)) {
+            testedSheets_ |= mask;
+            if (render::isFrontSheet(model)) frontSheets_ |= mask;
+        }
+        return (frontSheets_ & mask) != 0;
+    };
     for (int j = block.firstFlat; j < block.firstFlat + block.numFlats && j < kMeasuredFlats; ++j) {
         const auto& flat = flats_[j];
         auto& bounds = flatBounds_[j];
         bounds = render::emptyBounds();
-        add(bounds, (office ? cogdoWalls_ : walls_)[flat.wall], flat.rows);
+        const auto& wall = (office ? cogdoWalls_ : walls_)[flat.wall];
+        const bool oneSided = sheet((office ? kWalls : 0) + flat.wall, wall) &&
+                              (!flat.door || sheet(2 * kWalls, suitDoor_));
+        facing_[j] = oneSided ? render::FlatFacing::fromRows(flat.rows) : render::FlatFacing{};
+        add(bounds, wall, flat.rows);
         if (flat.door) {
             float door[12];
             flatDoor(flat.rows, door);
@@ -781,7 +794,8 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
 void CogBuildings::drawFlats(render::Renderer& renderer, const Block& block, bool office) const {
     if (office) renderer.setBaseTint(0.6f, 0.6f, 0.6f, 1.0f);
     for (int j = block.firstFlat; j < block.firstFlat + block.numFlats; ++j) {
-        if (j < kMeasuredFlats && !renderer.inView(flatBounds_[j])) continue;
+        const auto& eye = renderer.eye();
+        if (j < kMeasuredFlats && (facing_[j].behind(eye.x, eye.y, eye.z) || !renderer.inView(flatBounds_[j]))) continue;
         const Flat& flat = flats_[j];
         const auto& wall = (office ? cogdoWalls_ : walls_)[flat.wall];
         renderer.drawModel(const_cast<render::Model&>(wall), toMtx(flat.rows));
