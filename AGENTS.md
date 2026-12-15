@@ -370,7 +370,8 @@ Key decisions:
    floor's rooms, and so its maze, come from the pinned CountryClubLayout
    table in stage_game.py, never from the floor file. A floor's pieces, door
    frames, floor triangles and collision must lie in that order inside the
-   file, and each room id must equal the table's (QA-20261119-622).
+   file, and each room id must equal the table's (QA-20261119-622). A floor
+   may have at most 32 door frames, level.h kMaxDoorFrames (QA-20261119-671).
    `VERSION` is the client release version. The executable carries
    `TT3DS-BUILD <version> <commit>` (`core/build_info.*`), and the single
    installer script refuses a dirty tree or an ELF from another commit.
