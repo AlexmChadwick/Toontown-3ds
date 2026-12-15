@@ -35,11 +35,38 @@ public:
     // Preallocated two-frame window. IO only writes the inactive window on the loader.
     bool reserveWindow(u32 maxVertices);
     bool readWindow(FILE* file, float time, bool loop, u32 vertices, float period=0);
-    bool readMemory(const AnimSource& source, float time, bool loop, float period=0);
-    bool windowMatches(float time, bool loop, float* blend) const;
+    // Resolve one actor's requested time once for equal part timings.
+    // A query never owns or identifies a particular animation window.
+    class WindowQuery {
+    public:
+        WindowQuery(float time, bool loop) : time_(time), loop_(loop) {}
+    private:
+        friend class Anim;
+        void resolve(float fps, u32 frames, float period);
+        const float time_;
+        const bool loop_;
+        u32 frames_ = 0;
+        float fps_, period_;
+        u32 a, b;
+        float blend;
+    };
+    bool readMemory(const AnimSource& source, WindowQuery& query, float period=0);
+    bool windowMatches(WindowQuery& query, float* blend) const;
     // During a late fetch, stop at the common edge of adjacent key pairs.
     // Only use for the same clip. Keep windowMatches for request scheduling.
-    bool windowBlend(float time, bool loop, float* blend) const;
+    bool windowBlend(WindowQuery& query, float* blend) const;
+    bool readMemory(const AnimSource& source, float time, bool loop, float period=0) {
+        WindowQuery query(time,loop);
+        return readMemory(source,query,period);
+    }
+    bool windowMatches(float time, bool loop, float* blend) const {
+        WindowQuery query(time,loop);
+        return windowMatches(query,blend);
+    }
+    bool windowBlend(float time, bool loop, float* blend) const {
+        WindowQuery query(time,loop);
+        return windowBlend(query,blend);
+    }
     void clearWindow() { numFrames_ = 0; attachEnabled_ = false; }
     u32 windowBytes() const { return capacity_ * 16; }
     bool loaded() const { return frames_ != nullptr && numFrames_ != 0; }
@@ -62,7 +89,7 @@ public:
 
 private:
     template<bool Validated, class Read>
-    bool fillWindow(const AnimHeader& h, float time, bool loop, float period, Read read);
+    bool fillWindow(const AnimHeader& h, WindowQuery& query, float period, Read read);
 
     u32 numVertices_ = 0;
     u32 numFrames_ = 0;

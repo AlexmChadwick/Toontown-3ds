@@ -55,6 +55,29 @@ static void checkEdges() {
     assert(window.windowBlend(3.25f,false,&t) && t==1);
     assert(window.readMemory(source,3.5f,false));
     assert(window.windowBlend(2.75f,false,&t) && t==0);
+    // A Toon can mix part timings. One request must resolve again when
+    // any of fps, source key count or source period changes, even after
+    // a failed match. Never reuse a prior window's key identity.
+    Anim::WindowQuery query(1.75f,true);
+    assert(!window.windowMatches(query,&t));
+    auto checkTiming = [&](uint16_t count, float fps, float period) {
+        source.clear();
+        put<u16>(data+12,count);
+        put<float>(data+16,fps);
+        assert(source.bind(data,size,2));
+        const auto expected=tt::world::clipSample(1.75f,fps,count,true,period);
+        assert(window.readMemory(source,query,period));
+        assert(*static_cast<const u8*>(window.frame(0))==expected.a);
+        assert(*static_cast<const u8*>(window.frame(1))==expected.b);
+        assert(window.windowMatches(query,&t) && t==expected.blend);
+        assert(window.windowBlend(query,&t) && t==expected.blend);
+    };
+    checkTiming(4,1,4);
+    checkTiming(2,1,4);
+    checkTiming(2,1,1.5f);
+    checkTiming(2,2,1.5f);
+    checkTiming(4,2,1.5f);
+    checkTiming(4,1,0);
     source.clear();
     put<u16>(data+12,2);
     assert(source.bind(data,size,2) && window.readMemory(source,0,true));

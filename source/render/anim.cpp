@@ -154,6 +154,15 @@ bool AnimSource::bind(const void* data, size_t bytes, u32 vertices) {
     return true;
 }
 
+void Anim::WindowQuery::resolve(float fps, u32 frames, float period) {
+    // All validated clips have at least one frame. Before the first
+    // resolve, frames_ == 0 and the remaining fields are unused.
+    if (frames_ && frames_==frames && fps_==fps && period_==period) return;
+    const auto sample=world::clipSample(time_,fps,frames,loop_,period);
+    frames_=frames; fps_=fps; period_=period;
+    a=sample.a; b=sample.b; blend=sample.blend;
+}
+
 bool Anim::readWindow(FILE* file, float time, bool loop, u32 vertices, float period) {
     clearWindow();
     AnimHeader h;
@@ -161,26 +170,27 @@ bool Anim::readWindow(FILE* file, float time, bool loop, u32 vertices, float per
         fseek(file,0,SEEK_END)!=0) return false;
     const long size=ftell(file);
     if (size<0 || !validWindow(h,static_cast<size_t>(size),vertices)) return false;
-    return fillWindow<false>(h,time,loop,period,[file](u32 offset,void* dst,u32 n) {
+    WindowQuery query(time,loop);
+    return fillWindow<false>(h,query,period,[file](u32 offset,void* dst,u32 n) {
         return readAt(file,offset,dst,n);
     });
 }
 
-bool Anim::readMemory(const AnimSource& source, float time, bool loop, float period) {
+bool Anim::readMemory(const AnimSource& source, WindowQuery& query, float period) {
     clearWindow();
     if (!source.ready()) return false;
     AnimHeader h;
     memcpy(&h,source.data_,sizeof(h));
     if (h.numVertices>capacity_) return false;
-    return fillWindow<true>(h,time,loop,period,[&source](u32 offset,void* dst,u32 n) {
+    return fillWindow<true>(h,query,period,[&source](u32 offset,void* dst,u32 n) {
         memcpy(dst,source.data_+offset,n);
         return true;
     });
 }
 
 template<bool Validated, class Read>
-bool Anim::fillWindow(const AnimHeader& h, float time, bool loop, float period, Read read) {
-    const auto sample=world::clipSample(time,h.fps,h.numFrames,loop,period);
+bool Anim::fillWindow(const AnimHeader& h, WindowQuery& sample, float period, Read read) {
+    sample.resolve(h.fps,h.numFrames,period);
     // Adjacent keys are contiguous on SD. Only a loop boundary needs a second seek.
     auto readPair = [&](u32 offset, u32 stride, void* dst) {
         const u32 first = offset + sample.a * stride;
@@ -207,17 +217,17 @@ bool Anim::fillWindow(const AnimHeader& h, float time, bool loop, float period, 
     return true;
 }
 
-bool Anim::windowMatches(float time, bool loop, float* blend) const {
+bool Anim::windowMatches(WindowQuery& sample, float* blend) const {
     if (!loaded() || !sourceFrames_) return false;
-    const auto sample=world::clipSample(time,fps_,sourceFrames_,loop,sourcePeriod_);
+    sample.resolve(fps_,sourceFrames_,sourcePeriod_);
     if (sample.a!=sourceA_ || sample.b!=sourceB_) return false;
     if (blend) *blend=sample.blend;
     return true;
 }
 
-bool Anim::windowBlend(float time, bool loop, float* blend) const {
+bool Anim::windowBlend(WindowQuery& sample, float* blend) const {
     if (!loaded() || !sourceFrames_ || !blend) return false;
-    const auto sample=world::clipSample(time,fps_,sourceFrames_,loop,sourcePeriod_);
+    sample.resolve(fps_,sourceFrames_,sourcePeriod_);
     if (sample.a==sourceA_ && sample.b==sourceB_) *blend=sample.blend;
     else if (sample.a==sourceB_ && sample.b==sourceA_) *blend=1.0f-sample.blend;
     else if (sample.a==sourceB_) *blend=1.0f;

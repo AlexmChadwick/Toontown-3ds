@@ -89,3 +89,32 @@ are unchanged.
   product in an emulator. Real hardware speed and whole-game frame times
   cannot be inferred. The script rebuilt the tested binary byte for byte,
   SHA-256 `14183689f248c32a55b4044b45c39eb37692deb397a08ff5d42ae1bcacc40fca`.
+
+## Timing shared by a Toon's parts
+
+A stack-local query now carries the sample time and loop flag through
+pose lookup, resident motion reads and blend selection. It reuses source
+indices and a blend only for identical frame count, fps and source period.
+Each part still checks its actual published pair. No query survives a
+request, crosses actors or transfers a blend between stereo eyes.
+
+A temporary host counter compared calls to the unchanged `clipSample`
+function with 8202420. It used 300 frames at 60 Hz, both eyes, the real
+default dog animation files and resident local motion. Each run included
+the local walker. Staggered peers differed by 0.17 seconds. Counts of
+accepted requests and digests of both source vertices and exact blend
+bits matched for every trace.
+
+| Additional peers | Before | After |
+| --- | ---: | ---: |
+| None | 2,039 | 600 |
+| Eight running together | 16,678 | 5,400 |
+| Eight running at different phases | 26,325 | 5,400 |
+| Eight staggered, neutral, walk and run | 21,599 | 5,400 |
+| 64 distinct clips | 27,313 | 9,119 |
+
+The randomized 468,104-request comparison also matched the original
+4232e5f results. The full animation sanitizer suite passed, including new
+tests for changes to individual timing fields in a single request.
+ARM11 compilation passed with warnings treated as errors. This counts
+sampling work on the host. Device frame-time improvement is unmeasured.

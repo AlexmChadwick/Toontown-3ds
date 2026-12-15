@@ -595,9 +595,10 @@ void ToonCache::pump() {
             for (int p=0;p<3;p++) { s.active[p].swap(s.staging[p]); s.activeFallback[p]=s.stagedFallback[p]; }
             s.valid=true;
             s.holdingStride=false;
+            render::Anim::WindowQuery query(s.time,s.loop);
             for (int p=0;p<3;++p) {
                 s.shownBlend[p]=0;
-                s.active[p].windowMatches(s.time,s.loop,&s.shownBlend[p]);
+                s.active[p].windowMatches(query,&s.shownBlend[p]);
             }
             s.state=StreamState::Idle;
         } else s.state=s.owner?StreamState::Queued:StreamState::Idle;
@@ -623,6 +624,7 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
     // Publication/reuse is fenced by pump(), so another owner cannot overwrite it
     // during this GPU frame. Different blends can still share the same two keys.
     const ToonPart* parts[3]={look.legs,look.torso,look.head};
+    render::Anim::WindowQuery query(time,loop);
     // A clip indexes possible shares, never eligibility. Visit in the
     // original stream order and check queued, stale and forgotten slots.
     const bool local=owner==localOwner_;
@@ -643,7 +645,7 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
             if (shared.activeFallback[p] && (clip==kAnimWalk || clip==kAnimRun) &&
                 frame_>=shared.retryFrame) match=false;
             if(shared.animated[p] && !shared.activeFallback[p])
-                match=match && shared.active[p].windowMatches(time,loop,&blend[p]);
+                match=match && shared.active[p].windowMatches(query,&blend[p]);
         }
         if(!match) continue;
         shared.usedFrame=frame_;
@@ -702,7 +704,7 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
         for (int p=0;p<3 && ready;++p) {
             s.staging[p].clearWindow();
             if (s.animated[p]) {
-                ready=s.staging[p].readMemory(*parts[p]->motion[clip],time,loop,
+                ready=s.staging[p].readMemory(*parts[p]->motion[clip],query,
                                               toonDuration(static_cast<ToonAnim>(clip),s.key[p]));
             }
         }
@@ -725,7 +727,7 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
         // Do not rewind to the time at which the loader first requested
         // this pair. Advance to the shared edge, or hold the last drawn pose.
         if (!s.holdingStride && !s.activeFallback[p])
-            s.active[p].windowBlend(time,loop,&s.shownBlend[p]);
+            s.active[p].windowBlend(query,&s.shownBlend[p]);
         pose->blend[p]=s.activeFallback[p] ? 0 : s.shownBlend[p];
     }
     return true;
