@@ -13,6 +13,8 @@ template<class Model>
 bool frontPlanes(const Model& model, unsigned first, unsigned layers, int& lo, int& hi) {
     if (!model.loaded() || !model.absoluteIndices() || !layers || first >= model.numBatches() ||
         layers > model.numBatches() - first || !(model.posScale()[0] > 0 && model.posScale()[2] > 0)) return false;
+    for (int i = 0; i < 3; ++i)
+        if (!std::isfinite(model.posScale()[i]) || !std::isfinite(model.posOffset()[i])) return false;
     lo = INT16_MAX;
     hi = INT16_MIN;
     for (unsigned i = first; i < first + layers; ++i) {
@@ -55,25 +57,55 @@ struct FlatFacing {
         const float y = rows[2]*rows[6] - rows[0]*rows[8];
         const float z = rows[0]*rows[7] - rows[1]*rows[6];
         const float len = std::sqrt(x*x + y*y + z*z);
-        if (!(len > 0.001f)) return {};
-        return {x, y, z, x*rows[9] + y*rows[10] + z*rows[11] - 2.0f*len};
+        if (!(len > 0.001f) || !std::isfinite(len)) return {};
+        const float cutoff = x*rows[9] + y*rows[10] + z*rows[11] - 2.0f*len;
+        if (!std::isfinite(cutoff)) return {};
+        return {x, y, z, cutoff};
     }
 
     bool behind(float ex, float ey, float ez) const { return x*ex + y*ey + z*ez < cutoff; }
 
+    float yStep(const float* rows) const { return x*rows[3] + y*rows[4] + z*rows[5]; }
+
+    // Project both Y extremes onto the placed normal. The smaller dot
+    // product is the rear plane even for a reflected placement.
     template<class Model>
-    static FlatFacing sign(const Model& model, unsigned first, const float* rows) {
+    static bool rearOffset(const Model& model, unsigned first, unsigned layers, float step, float& rear) {
         int lo, hi;
-        if (!frontPlanes(model, first, 2, lo, hi)) return {};
-        FlatFacing plane = fromRows(rows);
-        // Reject both layers only from behind the rearmost one. Moving
-        // along local Y reverses the sign for a mirrored placement.
-        const float step = plane.x*rows[3] + plane.y*rows[4] + plane.z*rows[5];
+        if (!frontPlanes(model, first, layers, lo, hi)) return false;
         const float offset = model.posOffset()[1], scale = model.posScale()[1];
         const float a = step * (offset + scale * lo);
         const float b = step * (offset + scale * hi);
-        if (!std::isfinite(a) || !std::isfinite(b)) return {};
-        plane.cutoff += a < b ? a : b;
+        if (!std::isfinite(a) || !std::isfinite(b)) return false;
+        rear = a < b ? a : b;
+        return true;
+    }
+
+    template<class Model>
+    static FlatFacing sign(const Model& model, unsigned first, const float* rows) {
+        FlatFacing plane = fromRows(rows);
+        float rear;
+        if (!rearOffset(model, first, 2, plane.yStep(rows), rear)) return {};
+        plane.cutoff += rear;
+        if (!std::isfinite(plane.cutoff)) return {};
+        return plane;
+    }
+
+    // All six models use the same cab transform but have their own TTM
+    // quantization. Include every floor so a floor count change stays safe.
+    template<class Model>
+    static FlatFacing cabDecals(const Model& icon, const Model (&lights)[5], const float* rows) {
+        FlatFacing plane = fromRows(rows);
+        const float step = plane.yStep(rows);
+        float rear;
+        if (!rearOffset(icon, 0, icon.numBatches(), step, rear)) return {};
+        for (const auto& light : lights) {
+            float next;
+            if (!rearOffset(light, 0, light.numBatches(), step, next)) return {};
+            if (next < rear) rear = next;
+        }
+        plane.cutoff += rear;
+        if (!std::isfinite(plane.cutoff)) return {};
         return plane;
     }
 };

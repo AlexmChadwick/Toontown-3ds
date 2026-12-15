@@ -761,6 +761,7 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
         float cab[12];
         elevatorMatrix(block, dept, cab);
         cabPlacement_[slot] = toMtx(cab);
+        cabDecalFacing_[slot] = render::FlatFacing::cabDecals(icons_[dept], lights_, cab);
         auto& bounds = cabBounds_[slot];
         bounds = render::emptyBounds();
         add(bounds, cab_, cab);
@@ -851,7 +852,9 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     if (!renderer.inView(bounds) || !renderer.inDetailRange(bounds)) return;
     const C3D_Mtx& cab = cabPlacement_[slot];
     draw(cab_, cab);
-    draw(icons_[dept], cab);
+    const auto& eye = renderer.eye();
+    const bool showDecals = !cabDecalFacing_[slot].behind(eye.x, eye.y, eye.z);
+    if (showDecals) draw(icons_[dept], cab);
     float open = 0.0f;
     for (int n = 0; n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
@@ -868,8 +871,10 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
         Mtx_Translate(&door, (side ? -1.0f : 1.0f) * 3.5f * (1.0f - open), 0, 0, true);
         draw(side ? rightDoor_ : leftDoor_, door);
     }
-    renderer.setBaseTint(0.5f, 0.5f, 0.5f, 1.0f); // ElevatorConstants.LIGHT_OFF_COLOR
-    for (int i = 0; i < 5 && i < b.numFloors; ++i) draw(lights_[i], cab);
+    if (showDecals) {
+        renderer.setBaseTint(0.5f, 0.5f, 0.5f, 1.0f); // ElevatorConstants.LIGHT_OFF_COLOR
+        for (int i = 0; i < 5 && i < b.numFloors; ++i) draw(lights_[i], cab);
+    }
     renderer.setBaseTint(1, 1, 1, 1);
 }
 // setupCogdo: the field office (with elevatorB on its door) 15.463 along the suit origin and its

@@ -11,8 +11,8 @@ struct Model {
     float scale[3] = {1, 1, 1}, offset[3] = {};
     int16_t points[3][8] = {{-32768, 0, -32768}, {32767, 0, -32768}, {0, 0, 32767}};
     uint16_t idx[3] = {0,1,2};
-    bool absolute = true;
-    bool loaded() const { return true; }
+    bool absolute = true, present = true;
+    bool loaded() const { return present; }
     unsigned numVertices() const { return 3; }
     unsigned numTriangles() const { return 1; }
     unsigned numBatches() const { return 1; }
@@ -76,22 +76,61 @@ int main() {
     sign.scale[1] = -2;
     assert(!check(1).behind(10,19,10) && check(1).behind(10,20,10));
     sign.scale[1] = 1;
+    Model icon, lights[5];
+    icon.offset[1] = 6;
+    for (int i = 0; i < 5; ++i) {
+        lights[i].offset[1] = -1;
+        lights[i].scale[1] = 0.5f;
+        for (auto& point : lights[i].points) point[1] = i - 2;
+    }
+    const auto cab = [&]() { return FlatFacing::cabDecals(icon, lights, standard); };
+    // Lamps at world Y 8..10, icon at 16. Keep the two-unit stereo margin.
+    assert(!cab().behind(10,14,10) && !cab().behind(10,18,10) && cab().behind(10,19,10));
+    lights[4].scale[1] = -2; // last lamp moves to 5
+    assert(cab().behind(10,19,10));
+    lights[4].scale[1] = 5; // last lamp moves to 19, beyond the icon
+    assert(!cab().behind(10,21,10) && cab().behind(10,22,10));
+    lights[4].scale[1] = 0.5f;
+    const auto disabled = [&]() { assert(!cab().behind(10,100,10)); };
+    icon.present = false; disabled(); icon.present = true;
+    icon.absolute = false; disabled(); icon.absolute = true;
+    for (auto& light : lights) {
+        const auto original = light;
+        light.present = false; disabled(); light = original;
+        light.b.flags = 1; disabled(); light = original;
+        light.b.firstIndex = ~0u; disabled(); light = original;
+        light.points[0][1]++; disabled(); light = original;
+        std::swap(light.idx[1], light.idx[2]); disabled(); light = original;
+        light.offset[1] = INFINITY; disabled(); light = original;
+        light.scale[0] = NAN; disabled(); light = original;
+    }
+    // A legacy lamp may have several batches. Its last batch alone can
+    // set the cutoff or disable the fast path for the entire group.
+    Sign multiIcon, multiLights[5];
+    multiIcon.layers[0].flags = 0;
+    for (auto& light : multiLights) light.layers[0].flags = 0;
+    multiLights[4].offset[1] = 8;
+    const auto multi = [&]() { return FlatFacing::cabDecals(multiIcon, multiLights, standard); };
+    assert(!multi().behind(10,24,10) && multi().behind(10,25,10));
+    multiLights[4].layers[2].flags = 1;
+    assert(!multi().behind(10,100,10));
     auto plane = FlatFacing::fromRows(standard);
     assert(plane.behind(10,13,10) && !plane.behind(10,12,10) && !plane.behind(10,-99,10));
     standard[0] = -1;
+    assert(!cab().behind(10,6,10) && cab().behind(10,5,10));
     assert(!check(1).behind(10,6,10) && check(1).behind(10,5,10));
     assert(FlatFacing::fromRows(standard).behind(10,-99,10));
     standard[0] = 0;
+    assert(!cab().behind(10,-99,10) && !cab().behind(10,99,10));
     assert(!FlatFacing::fromRows(standard).behind(10,-99,10));
-    unsigned rejected = 0, rejectedSigns = 0;
+    unsigned rejected = 0, rejectedSigns = 0, rejectedCabs = 0;
     for (int i = 0; i < 120000; ++i) {
         float r[12];
         for (int j = 0; j < 12; ++j) r[j] = rnd(j < 9 ? 30 : 1500);
         auto f = FlatFacing::fromRows(r);
         const float x = rnd(1500), y = rnd(1500), z = rnd(1500);
-        if (FlatFacing::sign(sign, 1, r).behind(x,y,z)) {
-            ++rejectedSigns;
-            for (double eye : {-1.0, 1.0}) for (double layer : {-2.0, 5.0}) {
+        auto checkLayer = [&](double layer) {
+            for (double eye : {-1.0, 1.0}) {
                 const double cam[] = {x + eye*0.3, y - eye*0.3, z + eye*0.3};
                 double a[3], b[3], c[3];
                 for (int j = 0; j < 3; ++j) {
@@ -103,24 +142,26 @@ int main() {
                                    a[2]*(b[0]*c[1]-b[1]*c[0]);
                 assert(det > 0);
             }
+        };
+        if (FlatFacing::sign(sign, 1, r).behind(x,y,z)) {
+            ++rejectedSigns;
+            checkLayer(-2);
+            checkLayer(5);
         }
-        if (!f.behind(x,y,z)) continue;
-        ++rejected;
-        for (double eye : {-1.0, 1.0}) {
-            double a[3], b[3], c[3];
-            const double cam[3] = {x + eye*0.3, y - eye*0.3, z + eye*0.3};
-            for (int j = 0; j < 3; ++j) {
-                a[j] = r[j+9] - cam[j];
-                b[j] = a[j] + r[j];
-                c[j] = a[j] + r[j+6];
-            }
-            const double det = a[0]*(b[1]*c[2]-b[2]*c[1]) + a[1]*(b[2]*c[0]-b[0]*c[2]) +
-                               a[2]*(b[0]*c[1]-b[1]*c[0]);
-            assert(det > 0);
+        if (FlatFacing::cabDecals(icon, lights, r).behind(x,y,z)) {
+            ++rejectedCabs;
+            checkLayer(6);
+            for (int j = 0; j < 5; ++j) checkLayer(-2 + j*0.5);
+        }
+        if (f.behind(x,y,z)) {
+            ++rejected;
+            checkLayer(0);
         }
     }
     assert(rejected > 50000 && rejected < 70000);
     assert(rejectedSigns > 50000 && rejectedSigns < 70000);
+    assert(rejectedCabs > 50000 && rejectedCabs < 70000);
+    printf("cab decals: %u rejected groups checked across six planes in both eyes\n", rejectedCabs);
     printf("sign facing: %u pairs behind both eyes on both planes\n", rejectedSigns);
     printf("flat facing: %u rejected placements checked in both eyes, fallback cases passed\n", rejected);
 }
