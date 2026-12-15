@@ -96,6 +96,14 @@ uint32_t frontSizer(const uint8_t* head, uint32_t fileSize) {
     memcpy(&h, head, sizeof(h));
     return frontEnd(h, fileSize);
 }
+// A file whose block is kept from an earlier open needs only the header and chunk table.
+uint32_t tableSizer(const uint8_t* head, uint32_t fileSize) {
+    Header h;
+    memcpy(&h, head, sizeof(h));
+    if (memcmp(h.magic,"TZ01",4) || h.version<1 || h.version>3 || h.chunks>Zone::kMaxChunks) return 0;
+    const uint64_t end=h.chunkOff+uint64_t(h.chunks)*(h.version>=2 ? 104 : 80);
+    return end<=fileSize ? static_cast<uint32_t>(end) : 0;
+}
 // The read-ahead front of `path` (waiting up to 500 ms for a read in flight); false when it was
 // not asked for, is absent or failed. Drops any other read-ahead.
 bool takeFront(const char* path, uint8_t*& data, uint32_t& size, uint32_t& fileSize) {
@@ -579,10 +587,11 @@ void Zone::prefetch(const char* path) {
     if (!path || strlen(path)>=sizeof(gFront.path)) return;
     if (!strcmp(gFront.path,path) && gFront.ticket!=kNoTicket) return;
     const uint64_t pathKey=fnv64(14695981039346656037ull,path,strlen(path));
-    for (const ValidEntry& e:gValid) if (e.used && e.block && e.pathKey==pathKey) return; // kept from the last open
+    bool kept=false; // block kept from an earlier open: the header and chunk table are enough
+    for (const ValidEntry& e:gValid) kept=kept || (e.used && e.block && e.pathKey==pathKey);
     if (gFront.ticket!=kNoTicket) AssetLoader::cancel(gFront.ticket);
     snprintf(gFront.path,sizeof(gFront.path),"%s",path);
-    gFront.ticket=AssetLoader::requestHead(path, sizeof(Header), frontSizer); // busy: asked again next frame
+    gFront.ticket=AssetLoader::requestHead(path, sizeof(Header), kept ? tableSizer : frontSizer); // busy: next frame
 #else
     (void)path;
 #endif
@@ -691,7 +700,7 @@ bool Zone::load(const char* path) {
         if (readBlock && !readMeta(0,readBlock,blockEnd)) { free(readBlock); readBlock=nullptr; ok=false; }
         block=readBlock;
     }
-    free(front); // a kept block was used instead, or the sizes disagree
+    free(front); // a kept block was used instead (the front held the chunk table), or the sizes disagree
     front=nullptr;
     const bool blockKnown=block && !readBlock;
     auto getAt=[&](uint32_t off, void* dst, uint32_t bytes) {
