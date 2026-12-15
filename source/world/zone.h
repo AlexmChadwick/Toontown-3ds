@@ -73,6 +73,9 @@ public:
 #ifdef __3DS__
     // After FrameBegin, free the main place's retired meshes from swaps and evictions.
     void frameFence();
+    // Only between frameFence and the first eye. Spread street masks
+    // across arrival frames without depending on them for correctness.
+    void prepareStreetMask(uint32_t revision);
 #endif
     // One line for logs: the cell, then each in-cone or drawn chunk as id:LOD/choice
     // with '*' when the last draw() submitted it ('-' resident only).

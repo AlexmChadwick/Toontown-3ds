@@ -46,6 +46,7 @@ public:
     bool idle() const { return phase_ == TransitionPhase::Idle; }
     bool active() const { return phase_ != TransitionPhase::Idle; }
     bool departing() const { return phase_ == TransitionPhase::Departing; }
+    bool arriving() const { return phase_ == TransitionPhase::Arriving; }
     bool readyToLoad() const { return phase_ == TransitionPhase::BlackFrame; }
     float fade() const { return fadeAlpha_; }
     // DistributedDoor.rejectEnter: the AI refused our requestEnter, the door movie was cancelled and

@@ -146,7 +146,47 @@ static void coverOrder(bool newer, bool turning) {
     assert(z.jobs[0].chunk == (turning && !newer ? 2 : 1));
 }
 
+static void prepareMasks() {
+    Zone zone;
+    zone.prepareStreetMask(1);
+    auto& z = plan(zone, 5);
+    for (int i = 0; i < 4; ++i) resident(z, i, i == 1);
+    struct Probe { unsigned revision, visits; } probe{17, 0};
+    zone.setDrawHook([](void* data, tt::render::Model& m, bool far) {
+        auto& p = *static_cast<Probe*>(data);
+        assert(m.submitted < tt::render::epoch && far == (m.bytes == 28));
+        ++p.visits;
+        m.revision = p.revision;
+    }, &probe);
+    z.parked[2] = true;
+    z.desired[3] = false;
+    zone.prepareStreetMask(0);
+    assert(!probe.visits);
+    zone.prepareStreetMask(probe.revision);
+    assert(probe.visits == 1 && z.models[0].revision == 17 && !z.models[1].revision);
+    zone.prepareStreetMask(probe.revision);
+    zone.prepareStreetMask(probe.revision);
+    assert(probe.visits == 2 && z.models[1].revision == 17);
+    z.models[1].unload();
+    resident(z, 1, false);
+    zone.prepareStreetMask(probe.revision);
+    assert(probe.visits == 3 && z.models[1].revision == 17);
+    z.submitted[0] = true;
+    z.models[0].submitted = tt::render::epoch;
+    ++probe.revision;
+    zone.prepareStreetMask(probe.revision);
+    assert(probe.visits == 4 && z.models[0].revision == 17 && z.models[1].revision == 18);
+    ++tt::render::epoch;
+    zone.frameFence();
+    zone.prepareStreetMask(probe.revision);
+    assert(probe.visits == 5 && z.models[0].revision == 18);
+    assert(!z.models[2].revision && !z.models[3].revision);
+    z.parked[2] = false;
+    std::puts("Arrival masks: one eligible mesh per frame, GPU fence, parking, replacement and owner change PASS");
+}
+
 int main() {
+    prepareMasks();
     replacement(false);
     replacement(true);
     saturation(true);

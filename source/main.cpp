@@ -3829,6 +3829,10 @@ int main() {
         }
         level.pumpAssets();
         cogBuildings.pumpAssets(net);
+        // The tunnel camera points away from the street for most of the
+        // approach. Prepare one resident mesh per frame before it turns.
+        if (transition.arriving() && place.kind() == tt::world::PlaceKind::Street)
+            place.zone().prepareStreetMask(cogBuildings.streetMaskRevision());
         pets.pumpAssets();
         cogInterior.pumpAssets();
         minigame.pumpAssets();

@@ -900,6 +900,20 @@ void Zone::frameFence() {
     impl_->replacedGeom = impl_->replacedTex = 0;
     impl_->deferRetirement = true;
 }
+
+void Zone::prepareStreetMask(uint32_t revision) {
+    if (!revision || !impl_ || !drawHook_) return;
+    Impl& z = *impl_;
+    for (uint32_t i = 0; i < z.h.chunks; ++i) {
+        if (!z.resident[i] || z.parked[i] || !z.desired[i] || z.submitted[i]) continue;
+        auto& model = z.models[i];
+        if (!model.loaded() || model.hiddenRevision() == revision) continue;
+        // The draw hook checks the revision again at submission. A
+        // replacement mesh or a late owner change cannot reuse this mask.
+        drawHook_(drawHookUser_, model, z.lod[i] == 1);
+        return;
+    }
+}
 #endif
 
 bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) {

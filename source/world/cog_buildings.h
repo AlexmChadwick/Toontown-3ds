@@ -24,6 +24,7 @@ public:
     // Main thread after frameBegin, before either eye sees the street.
     void pumpAssets(const net::Client& client);
     bool loading() const { return exteriorModels_.loading(); }
+    uint32_t streetMaskRevision() const { return hideRevision_; }
     void draw(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const;
     // DistributedElevator.startCountdownClock: the grey sign-font seconds left inside each
     // waiting elevator (elevator-model (0, 2, 7.5), scale 2), over the top screen like the

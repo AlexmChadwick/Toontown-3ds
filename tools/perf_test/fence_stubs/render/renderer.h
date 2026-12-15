@@ -13,6 +13,8 @@ inline unsigned epoch = 1, allocated = 0;
 class Model {
 public:
     unsigned bytes = 0, submitted = 0;
+    unsigned revision = 0;
+    unsigned hiddenRevision() const { return revision; }
     ~Model() { unload(); }
     bool loaded() const { return bytes != 0; }
     unsigned linearBytes() const { return bytes; }
@@ -24,11 +26,12 @@ public:
     void unload() {
         assert(submitted < epoch && bytes <= allocated);
         allocated -= bytes;
-        submitted = bytes = 0;
+        submitted = bytes = revision = 0;
     }
     void swap(Model& other) {
         std::swap(bytes, other.bytes);
         std::swap(submitted, other.submitted);
+        std::swap(revision, other.revision);
     }
     const void* batchBounds() const { return nullptr; }
     void setSignLodBias(float) {}
