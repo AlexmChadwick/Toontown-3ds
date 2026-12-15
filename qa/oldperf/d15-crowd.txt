@@ -22,3 +22,11 @@ zone drops in-cone chunks instead of stepping them to far, which breaks the 3DS 
 Shots: /workspace/shots/codex-3ds-oldperf/r35d15-stress-cmp.png (base 64, cr 64, cr 8).
 If console fps in a crowd is low, the next lever is cheaper Toons (fewer batches per Toon),
 not less scenery. HARDWARE-OWED item 39.
+
+Where a Toon's draws come from (RomFS default dog, LOD 500, 611 tris): head 6 batches
+(two palette pages, muzzle, an untextured two-sided batch, pupils, eyes), torso 6 (sleeve,
+shirt, neck, shorts, palette, hands), legs 2 (two palette pages, same tint). Each batch has its
+own texture or DNA clothing slot and its own tint uniform, so merging them needs atlased palettes
+and clothing plus a per-vertex tint index in the morph shader: a bake and shader change. Not
+started without console timings showing crowd frames are slow; morph spans already make the
+repeat draws cheap on the CPU (Azahar CPU 3.3 ms with 8 Toons).
