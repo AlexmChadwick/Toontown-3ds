@@ -20,7 +20,7 @@ struct Entry {
     char path[64];
     size_t offset, size;
 };
-Entry travel[40];
+Entry travel[42];
 unsigned entries = 0;
 unsigned char* bytes = nullptr;
 size_t used = 0;
@@ -96,6 +96,9 @@ size_t tt::data::preloadTravel() {
         add(path);
         if (zone == 2000) continue;
         std::snprintf(path, sizeof(path), "romfs:/data/zones/%u.kkd", zone);
+        add(path);
+        // The path planner requires these tiny graphs at street entry.
+        std::snprintf(path, sizeof(path), "romfs:/data/zones/%u.tsp", zone);
         add(path);
     }
     if (!used) {
