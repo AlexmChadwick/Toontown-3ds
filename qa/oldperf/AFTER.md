@@ -572,3 +572,11 @@ tunnel load frame 576.4 to 302.1 ms (about 100 ms of it is the autotest card
 screenshot), Punchline Place 359.0 to 217.0 ms, Toontown Central return 199.3
 to 150.4 ms, interior and walk-out frames unchanged. See
 [d15-file-ahead.txt](d15-file-ahead.txt).
+
+Place files read ahead (round 25, product `cda3e75`, 3DSX `973df331`, CIA
+`f0cf9f3b`): each place's .pts and an interior's .ttc are read on the shared
+loader during the departure movie, and the .tz existence answer is kept per
+file. Old Azahar travel: HQ interior card 141 to 75 ms, street walk-out 167
+to 83 ms, Loopy Lane tunnel 302 to 226 ms (80 to 100 ms of it is the autotest
+card screenshot), Punchline Place 217 to 150 ms, Toontown Central return 150
+to 100 / 117 ms. See [d15-place-ahead.txt](d15-place-ahead.txt).

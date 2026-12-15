@@ -1,0 +1,39 @@
+Anchor points and interior collision read during the departure movie, 2026-12-15
+Old 3DS Azahar (Linux, Xvfb, software GL). Emulator timing is not cycle
+accurate; console timing is owed (HARDWARE-OWED 31).
+
+Product: cda3e75 (4488a09 plus cda3e75). Before: e6e6730 (r24d15-ah).
+
+4488a09: the HQ interior card frame still read the interior's .ttc and .pts
+on the main thread (46 ms of SD opens) and every street or playground
+arrival read its .pts there. Place::prefetch (called on every departure
+frame) now asks world/file_ahead for the target's .pts and, for an
+interior, its .ttc; Place::load takes them (collision through
+CollisionWorld::loadFromMemory, points through AheadFile) or reads as
+before. file_ahead holds 12 paths (was 8).
+cda3e75: available() on the trigger frame and every Place::load stat'ed the
+same .tz (15 to 33 ms each in Azahar). The answer is kept per branch file
+(the installed set cannot change while the app runs).
+
+Offline travel (TT_OFFLINE, AUTOTEST_ONLY=travel:, 240 s), hitch lines, ms
+  frame                          e6e6730   4488a09   cda3e75
+  Loopy Lane tunnel arrival      302.1     275.9     225.8
+  HQ interior card front/back    141/141   75/75     75/75
+  street walk-out back/front     167/167   117/117   83/83
+  TTC return touch/pad           150/150   150/150   117/100
+  Punchline Place tunnel         217.0     183.7     150.3
+About 80 to 100 ms of the Loopy Lane frame is the autotest card screenshot
+(shot_zone_load, SD writes), not present on device. Playable: interior
+175 to 108 ms, street walk-out 1512 to 1412 ms, Loopy Lane 1027 to 943 ms,
+Punchline 692 to 658 ms, TTC 1159 to 1110 / 1126 ms.
+Log (r25d15-pa, r25d15-tm): every .pts and .ttc "read ahead"; anchor and
+collision counts equal e6e6730 (2742: 10 points, 94 tris, 2 triggers; 2200:
+97 points; 2300: 76; TTC 34). travel.py: zones 2226 2742 2200 2742 2200
+2000 2301 2000, four door endpoints, both Playground actions, both interior
+Map titles, 0 panics. Frames match apart from Toon pose, periscope phase
+and the loading tip (/workspace/shots/codex-3ds-oldperf/r25d15-pa-sheet.png,
+r25d15-tm-sheet.png, r25d15-tm-diff.png, reviewed).
+Left on the interior card frame: a 15 ms GPU sync in Zone::unload (the
+street's meshes) and the interior music open (12 ms).
+Not exercised: a .pts / .ttc read still in flight at the load frame (the
+500 ms wait, then the main-thread fallback).

@@ -1,4 +1,4 @@
-e6e6730e23d99fc6db4cb4fcb72280133e10838d
+cda3e7510a14ce87944ccbac63a3aecc3191d193
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -143,17 +143,22 @@ The small per-zone files a street arrival reads (.tsb, .tsp, .kkd, .tap,
 .tmap, the cogdo shell) are now read on the loader during the departure
 movie: Loopy Lane tunnel load frame 576 to 302 ms, Punchline Place 359 to
 217 ms, Toontown Central return 199 to 150 ms ([file ahead](d15-file-ahead.txt)).
+Each place's anchor points and an interior's collision are read the same way,
+and the .tz existence answer is kept per file: HQ interior card 141 to 75 ms,
+street walk-out 167 to 83 ms, Loopy Lane tunnel 302 to 226 ms, Punchline
+Place 217 to 150 ms ([place ahead](d15-place-ahead.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `e6e6730e23d99fc6db4cb4fcb72280133e10838d`
-- Previous product: `d1fd717afb56c5bf7548a3055ba208c8d3b9b301` (3DSX `91fca381`, CIA `bc14f96d`)
+- Product: `cda3e7510a14ce87944ccbac63a3aecc3191d193`
+- Previous product: `e6e6730e23d99fc6db4cb4fcb72280133e10838d` (3DSX `4a6e970f`, CIA `84e86da6`)
+- Earlier product: `d1fd717afb56c5bf7548a3055ba208c8d3b9b301` (3DSX `91fca381`, CIA `bc14f96d`)
 - Earlier product: `ba6b443e10c2224fd6bfeca9597512661e09e8e9` (3DSX `52840cc0`, CIA `9f75aae6`)
 - Earlier product: `3823673dbfa1a36dfd9e8a1ee935519b648e55ee` (3DSX `22311788`, CIA `bad9a468`)
 - Earlier product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
 - Earlier product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
 - Earlier product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
-- `toontown3ds.3dsx` SHA-256: `4a6e970fa6da0c12420db81f9c80c0fcbb57ebd4b3944306b26967d77cd5fdb6`
-- `toontown3ds.cia` SHA-256: `84e86da6bda0698b16b31518fa4f92c542dc96da7f8f14b820b3c8386f57cddb`
+- `toontown3ds.3dsx` SHA-256: `973df331a04f15df92083def25ceffc1bf331b253167c314f6414fe3ff2562e0`
+- `toontown3ds.cia` SHA-256: `f0cf9f3b1c6c5307cad59725b722754918452aeb1da5dc4248ec332f568f2985`
 - Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
@@ -514,3 +519,7 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    watch for a freeze when it appears. On each street the minimap, the
    animated hydrants / mailboxes / trash cans, the Cogs walking their paths
    and the knock-knock doors must all work as before.
+31. Walk into a Toon HQ from a street and back out twice: time each
+   loading card and watch for a freeze when it appears. Inside, the door
+   back out, the walls (no walking through them) and the HQ clerks must
+   work; outside, the Toon must stand at the HQ front door as before.

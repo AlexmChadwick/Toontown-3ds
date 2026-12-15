@@ -2912,3 +2912,11 @@ Travel passes, every queued file taken read ahead: Loopy Lane tunnel load
 frame 576.4 to 302.1 ms, Punchline Place 359.0 to 217.0 ms, TTC return 199.3
 to 150.4 ms, frames reviewed. CIA boots (cia_profile 268 MHz / no L2 /
 Legacy 64 MB). 0 panics. Console timing owed.
+
+`r25d15-pa`, `r25d15-tm`, `r25d15-cia`, Old 3DS Azahar, 2026-12-15, `cda3e75`
+(.pts / interior .ttc read during the departure movie, .tz existence kept),
+3DSX `973df331`, CIA `f0cf9f3b`. Travel passes, every .pts / .ttc taken read
+ahead, same anchor and collision counts: HQ interior card 141 to 75 ms, street
+walk-out 167 to 83 ms, Loopy Lane tunnel 302 to 226 ms, Punchline Place 217 to
+150 ms, frames reviewed. CIA boots (cia_profile 268 MHz / no L2 / Legacy
+64 MB). 0 panics. Console timing owed.
