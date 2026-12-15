@@ -10,9 +10,14 @@ for MODE in stock offers; do
     .venv/bin/python -I -B tools/nettest/fake_server.py --port "$PORT" --clerks "$MODE" > "$OUT/server-$MODE.log" 2>&1 &
     SERVER=$!
     for _ in {1..80}; do
+        if ! kill -0 "$SERVER" 2>/dev/null; then
+            echo "Clerk fixture failed to start. See $OUT/server-$MODE.log" >&2
+            exit 1
+        fi
         if rg -q listening "$OUT/server-$MODE.log"; then break; fi
         sleep .1
     done
+    rg -q listening "$OUT/server-$MODE.log" || { echo 'Clerk fixture not ready' >&2; exit 1; }
     "$OUT/online" "$PORT" "$MODE" > "$OUT/client-$MODE.log" 2>&1
     kill "$SERVER"
     wait "$SERVER" 2>/dev/null || true
