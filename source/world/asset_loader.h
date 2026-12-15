@@ -56,6 +56,14 @@ public:
     static LoadTicket requestRead(const char* path);
     static bool takeRead(LoadTicket t, FileBytes& out);
 
+    // Optional stream lookahead at the same priority. On success the caller
+    // owns both the exact count-byte buffer and the descriptor positioned
+    // immediately after it. On -1, out is unchanged and the ticket can
+    // still be cancelled. A short file fails the request.
+    static constexpr size_t kMaxPrefixBytes = 64 * 1024;
+    static LoadTicket requestPrefix(const char* path, size_t count);
+    static int takePrefix(LoadTicket t, FileBytes& out);
+
     static LoadStatus poll(LoadTicket t);
     // Ready -> moves the staged data into `dst` and frees the ticket. `dst` must be empty:
     // its old contents would land in the freed slot (and only be released by that slot's

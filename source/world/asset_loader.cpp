@@ -30,6 +30,7 @@ struct Slot {
     render::Anim anim;
     int fd = -1;
     AssetLoader::FileBytes bytes;
+    size_t prefixBytes = 0; // nonzero keeps the descriptor after this exact read
 
     void discard() {
         model.unload();
@@ -83,17 +84,20 @@ bool step() {
         ok = job->fd >= 0;
         if (ok && job->bytes.data) {
             auto& b = job->bytes;
-            // Never treat a truncated oversize read as complete. The caller
-            // can still use the normal cue path on failure.
-            while (b.size < b.capacity) {
-                const auto n = read(job->fd, b.data.get() + b.size, b.capacity - b.size);
+            const size_t limit = job->prefixBytes ? job->prefixBytes : b.capacity;
+            while (b.size < limit) {
+                const auto n = read(job->fd, b.data.get() + b.size, limit - b.size);
                 if (n < 0) ok = false;
                 if (n <= 0) break;
                 b.size += size_t(n);
             }
-            ok = ok && b.size && b.size < b.capacity;
-            close(job->fd);
-            job->fd = -1;
+            // A whole file needs EOF before capacity. A prefix must stop
+            // exactly at the requested byte without probing the next one.
+            ok = ok && (job->prefixBytes ? b.size == limit : b.size && b.size < limit);
+            if (!ok || !job->prefixBytes) {
+                close(job->fd);
+                job->fd = -1;
+            }
         }
     } else {
         ok = job->kind == Kind::Model ? job->model.load(job->path) : job->anim.load(job->path);
@@ -119,7 +123,7 @@ void loaderMain(void*) {
     }
 }
 
-LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {}) {
+LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {}, size_t prefixBytes = 0) {
     if (!gInit) AssetLoader::init();
     LoadTicket t = kNoTicket;
     LightLock_Lock(&gLock);
@@ -128,6 +132,7 @@ LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {
         if (s.state != SlotState::Free) continue;
         s.kind = kind;
         s.bytes = std::move(bytes);
+        s.prefixBytes = prefixBytes;
         snprintf(s.path, sizeof(s.path), "%s", path);
         s.seq = ++gSeq;
         s.state = SlotState::Queued;
@@ -189,13 +194,36 @@ LoadTicket AssetLoader::requestRead(const char* path) {
 bool AssetLoader::takeRead(LoadTicket t, FileBytes& out) {
     LightLock_Lock(&gLock);
     Slot* s = slotFor(t);
-    const bool ok = s && s->kind == Kind::Open && s->state == SlotState::Ready && s->bytes.data;
+    const bool ok = s && s->kind == Kind::Open && s->state == SlotState::Ready && s->bytes.data && !s->prefixBytes;
     if (ok) {
         out = std::move(s->bytes);
         freeSlot(*s);
     }
     LightLock_Unlock(&gLock);
     return ok;
+}
+
+LoadTicket AssetLoader::requestPrefix(const char* path, size_t count) {
+    if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path) ||
+        !count || count > kMaxPrefixBytes) return kNoTicket;
+    FileBytes bytes;
+    bytes.data.reset(new(std::nothrow) u8[count]);
+    if (!bytes.data) return kNoTicket;
+    return request(Kind::Open, path, std::move(bytes), count);
+}
+
+int AssetLoader::takePrefix(LoadTicket t, FileBytes& out) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    int fd = -1;
+    if (s && s->kind == Kind::Open && s->state == SlotState::Ready && s->prefixBytes && s->fd >= 0) {
+        fd = s->fd;
+        s->fd = -1;
+        out = std::move(s->bytes);
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return fd;
 }
 
 int AssetLoader::takeOpen(LoadTicket t) {

@@ -1,5 +1,5 @@
-// Drive the real worker one job at a time. Intercept open only to observe
-// descriptor ownership and exercise cancellation before the worker publishes.
+// Drive the real worker one job at a time. Observe descriptor ownership,
+// short reads and cancellation before the worker publishes.
 #include "world/asset_loader.h"
 #include "audio/sfx_stage.h"
 #include <vector>
@@ -15,6 +15,8 @@ using Loader = AssetLoader;
 static int observed = -1;
 static bool redirected = false;
 static LoadTicket cancelDuringOpen = kNoTicket;
+static size_t readLimit = 0;
+static bool failRead = false;
 
 static int observedOpen(const char* name, int flags) {
     assert(flags == O_RDONLY);
@@ -28,8 +30,15 @@ static int observedOpen(const char* name, int flags) {
     return observed;
 }
 
+static ssize_t limitedRead(int fd, void* data, size_t count) {
+    if (failRead) { errno = EIO; return -1; }
+    return read(fd, data, readLimit && count > readLimit ? readLimit : count);
+}
+
 #define open observedOpen
+#define read limitedRead
 #include "world/asset_loader.cpp"
+#undef read
 #undef open
 
 void tt::crash::installForThisThread() {}
@@ -37,6 +46,60 @@ void tt::log::write(const char*, ...) {}
 
 static void checkClosed() {
     assert(observed >= 0 && fcntl(observed, F_GETFD) == -1 && errno == EBADF);
+}
+
+static void checkPrefix(const char* path) {
+    constexpr size_t count = 160 + 3 * 16416;
+    std::vector<u8> data(Loader::kMaxPrefixBytes);
+    for (size_t i = 0; i < data.size(); ++i) data[i] = u8(i * 11 + 7);
+    const int file = open(path, O_WRONLY | O_TRUNC);
+    assert(file >= 0 && write(file, data.data(), data.size()) == ssize_t(data.size()) && close(file) == 0);
+    assert(!Loader::requestPrefix(path, 0) && !Loader::requestPrefix(path, data.size() + 1));
+    Loader::FileBytes out;
+    auto ticket = Loader::requestPrefix(path, count);
+    auto cue = Loader::requestRead(path);
+    auto model = Loader::requestModel("model.ttm");
+    assert(ticket && cue && model && Loader::takePrefix(ticket, out) == -1);
+    assert(step() && Loader::poll(model) == LoadStatus::Ready);
+    Loader::cancel(model);
+    readLimit = 257;
+    assert(step() && Loader::poll(ticket) == LoadStatus::Ready && Loader::poll(cue) == LoadStatus::Pending);
+    readLimit = 0;
+    assert(!Loader::takeRead(ticket, out) && Loader::takeOpen(ticket) == -1);
+    int fd = Loader::takePrefix(ticket, out);
+    assert(fd >= 0 && fd == observed && out.size == count && !memcmp(data.data(), out.data.get(), count));
+    assert(lseek(fd, 0, SEEK_CUR) == off_t(count));
+    assert(step() && Loader::takePrefix(cue, out) == -1);
+    Loader::cancel(cue);
+    auto exact = Loader::requestPrefix(path, data.size());
+    assert(exact && step() && Loader::poll(exact) == LoadStatus::Ready);
+    Loader::cancel(ticket);
+    assert(Loader::takePrefix(ticket, out) == -1 && Loader::poll(exact) == LoadStatus::Ready);
+    Loader::cancel(exact);
+    checkClosed();
+    u8 next;
+    assert(read(fd, &next, 1) == 1 && next == data[count] && close(fd) == 0);
+    assert(out.size == count && !memcmp(data.data(), out.data.get(), count));
+
+    auto queued = Loader::requestPrefix(path, count);
+    Loader::cancel(queued);
+    assert(!step() && Loader::takePrefix(queued, out) == -1);
+    cancelDuringOpen = Loader::requestPrefix(path, count);
+    assert(step() && Loader::poll(cancelDuringOpen) == LoadStatus::Invalid);
+    checkClosed();
+    cancelDuringOpen = kNoTicket;
+    auto error = Loader::requestPrefix(path, count);
+    failRead = true;
+    assert(step() && Loader::poll(error) == LoadStatus::Failed && Loader::takePrefix(error, out) == -1);
+    failRead = false;
+    checkClosed();
+    Loader::cancel(error);
+    assert(truncate(path, count - 1) == 0);
+    auto shortFile = Loader::requestPrefix(path, count);
+    assert(step() && Loader::poll(shortFile) == LoadStatus::Failed && Loader::takePrefix(shortFile, out) == -1);
+    checkClosed();
+    Loader::cancel(shortFile);
+    assert(Loader::poll(shortFile) == LoadStatus::Invalid && out.size == count);
 }
 
 // Read real short effects through the worker, close the descriptor,
@@ -80,6 +143,7 @@ int main(int argc, char** argv) {
     int file = mkstemp(path);
     assert(file >= 0 && write(file, "x", 1) == 1 && close(file) == 0);
     assert(!Loader::requestOpen(path)); // no worker
+    assert(!Loader::requestPrefix(path, 1));
     Loader::init();
     tt::data::bundled = true;
     auto missingAudio = Loader::requestOpen("sdmc:/3ds/toontown3ds/data/audio/missing.tsnd");
@@ -90,6 +154,7 @@ int main(int argc, char** argv) {
     memset(longName, 'x', sizeof(longName) - 1);
     longName[112] = 0;
     assert(!Loader::requestOpen(nullptr) && !Loader::requestOpen("") && !Loader::requestOpen(longName));
+    assert(!Loader::requestPrefix(nullptr, 1) && !Loader::requestPrefix("", 1) && !Loader::requestPrefix(longName, 1));
 
     auto first = Loader::requestOpen(path);
     auto model = Loader::requestModel("model.ttm");
@@ -140,7 +205,7 @@ int main(int argc, char** argv) {
     Loader::cancel(readNext);
     assert(fileBytes.size == 1 && fileBytes.data[0] == 'x');
     auto onlyOpen = Loader::requestOpen(path);
-    assert(step() && !Loader::takeRead(onlyOpen,fileBytes));
+    assert(step() && !Loader::takeRead(onlyOpen,fileBytes) && Loader::takePrefix(onlyOpen,fileBytes) == -1);
     Loader::cancel(onlyOpen);
     checkClosed();
     char other[] = "/tmp/asset-read.XXXXXX";
@@ -153,20 +218,27 @@ int main(int argc, char** argv) {
         checkClosed();
         Loader::cancel(large);
     }
-    assert(close(empty) == 0 && unlink(other) == 0);
+    assert(close(empty) == 0);
+    checkPrefix(other);
+    assert(unlink(other) == 0);
 
     LoadTicket full[Loader::kSlots];
     for (auto& t : full) { t = Loader::requestModel("busy"); assert(t); }
-    assert(!Loader::requestOpen(path) && !Loader::requestRead(path));
+    assert(!Loader::requestOpen(path) && !Loader::requestRead(path) && !Loader::requestPrefix(path, 1));
     for (auto t : full) Loader::cancel(t);
     auto last = Loader::requestOpen(path);
     assert(step() && Loader::poll(last) == LoadStatus::Ready);
+    int lastOpen = observed;
+    auto lastPrefix = Loader::requestPrefix(path, 1);
+    assert(step() && Loader::poll(lastPrefix) == LoadStatus::Ready);
     assert(unlink(path) == 0);
     Loader::shutdown();
     checkClosed();
+    assert(fcntl(lastOpen, F_GETFD) == -1 && errno == EBADF);
     char byte;
     assert(read(owned, &byte, 1) == 1 && byte == 'x' && close(owned) == 0);
     Loader::init();
+    assert(Loader::takePrefix(lastPrefix, fileBytes) == -1);
     auto missing = Loader::requestOpen(path);
     Loader::cancel(last);
     assert(missing != last && Loader::poll(last) == LoadStatus::Invalid);
