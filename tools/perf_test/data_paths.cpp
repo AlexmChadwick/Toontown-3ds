@@ -10,6 +10,14 @@ static bool warm;
 static char sample[] = {'a', 0, 'z', '!'};
 constexpr char bird[] = "romfs:/baked/audio/amb_tt_bird1.tsnd";
 constexpr char wing[] = "romfs:/data/butterfly/wing_1.ttm";
+constexpr char joke[] = "romfs:/data/audio/tell_joke.tsnd";
+constexpr char knock[] = "romfs:/data/audio/gui_knock.tsnd";
+constexpr char text[] = "romfs:/data/zones/2300.kkd";
+constexpr char props[] = "romfs:/data/zones/2000.tap";
+static bool cached(const char* p) {
+    return !strcmp(p, bird) || !strcmp(p, wing) || !strcmp(p, joke) || !strcmp(p, knock) ||
+           !strcmp(p, text) || !strcmp(p, props);
+}
 constexpr char clipped[] = "romfs:/baked/title_logo.ttm";
 constexpr char tooBig[] = "romfs:/baked/loading_bg.ttm";
 static int reads;
@@ -21,14 +29,14 @@ static bool lookup(const char* p) {
     return last == "romfs:/data/zones/2000.tz" || last.compare(0, 6, "sdmc:/") == 0;
 }
 extern "C" FILE* __real_fopen(const char* p, const char*) {
-    if (warm && (!strcmp(p, bird) || !strcmp(p, wing) || !strcmp(p, clipped)))
+    if (warm && (cached(p) || !strcmp(p, clipped)))
         return fmemopen(sample, sizeof(sample), "rb");
     return lookup(p) ? stdin : nullptr;
 }
 extern "C" int __real_stat(const char* p, struct stat* st) {
     if (warm) {
         st->st_size = !strcmp(p, tooBig) ? 2 * 1024 * 1024 : sizeof(sample) + (!strcmp(p, clipped) ? 1 : 0);
-        if (!strcmp(p, bird) || !strcmp(p, wing) || !strcmp(p, clipped) || !strcmp(p, tooBig)) return 0;
+        if (cached(p) || !strcmp(p, clipped) || !strcmp(p, tooBig)) return 0;
     }
     return lookup(p) ? 0 : -1;
 }
@@ -61,9 +69,14 @@ int main() {
         if (full) assert(errno == ENAMETOOLONG);
     }
     warm = true;
-    assert(tt::data::preloadTravel() == 2 * sizeof(sample));
+    assert(tt::data::preloadTravel() == 6 * sizeof(sample));
     warm = false;
-    assert(tt::data::preloadTravel() == 2 * sizeof(sample));
+    assert(tt::data::preloadTravel() == 6 * sizeof(sample));
+    for (const char* path : {joke, knock, text, props}) {
+        FILE* f = __wrap_fopen(path, path == text || path == props ? "r" : "rb");
+        assert(f && fgetc(f) == 'a' && fgetc(f) == 0 && !fclose(f));
+        assert(!__wrap_fopen(path, "r+"));
+    }
     const char* mapped = "sdmc:/3ds/toontown3ds/data/butterfly/wing_1.ttm";
     FILE* a = __wrap_fopen(mapped, "rb");
     FILE* b = __wrap_fopen(mapped, "rb");

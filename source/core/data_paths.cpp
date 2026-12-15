@@ -20,7 +20,7 @@ struct Entry {
     char path[64];
     size_t offset, size;
 };
-Entry travel[32];
+Entry travel[40];
 unsigned entries = 0;
 unsigned char* bytes = nullptr;
 size_t used = 0;
@@ -46,7 +46,7 @@ void add(const char* path) {
 
 FILE* openRead(const char* path, const char* mode) {
     if (tt::data::bundled && entries && path && !std::strncmp(path, "romfs:/", 7) &&
-        !std::strcmp(mode, "rb")) {
+        (!std::strcmp(mode, "rb") || !std::strcmp(mode, "r"))) {
         for (unsigned i = 0; i < entries; ++i) {
             const Entry& entry = travel[i];
             if (std::strcmp(path, entry.path)) continue;
@@ -81,11 +81,23 @@ size_t tt::data::preloadTravel() {
     for (const char* prop : props) {
         std::snprintf(path, sizeof(path), "romfs:/data/animprops/%s.ttm", prop);
         add(path);
+        // The clip already streams with the prop on return. Use its
+        // cache space for the two synchronous first-street sounds.
+        if (!std::strcmp(prop, "hq_periscope")) continue;
         std::snprintf(path, sizeof(path), "romfs:/data/animprops/%s.tta", prop);
         add(path);
     }
     add("romfs:/data/zones/2000_trolley.ttm");
     add("romfs:/data/cogdo/shell.ttm");
+    add("romfs:/data/audio/gui_knock.tsnd");
+    add("romfs:/data/audio/tell_joke.tsnd");
+    for (unsigned zone = 2000; zone <= 2300; zone += 100) {
+        std::snprintf(path, sizeof(path), "romfs:/data/zones/%u.tap", zone);
+        add(path);
+        if (zone == 2000) continue;
+        std::snprintf(path, sizeof(path), "romfs:/data/zones/%u.kkd", zone);
+        add(path);
+    }
     if (!used) {
         std::free(bytes);
         bytes = nullptr;
