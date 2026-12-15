@@ -84,6 +84,9 @@ public:
     // A building's DNA root ("tb<block>:<node>" on streets, "sz<block>:<node>" in playgrounds),
     // or a plain "tb<block>" / "sz<block>" anchor; nullptr if neither exists.
     const Point* buildingPoint(u32 block) const;
+    // buildingPoint(block) for every block below `count`, in one pass over the points (out[block],
+    // nullptr where none). Calling buildingPoint 128 times was 7 to 9 ms of a street arrival frame.
+    void buildingPoints(const Point** out, u32 count) const;
     // A Toon HQ's outside door <door> (door_0 / door_1) of that block, or nullptr.
     const Point* buildingDoorPoint(u32 block, int door) const;
     int numPoints() const { return numPoints_; }

@@ -307,7 +307,10 @@ bool Place::load(u32 zoneId) {
     char tz[96];
     if (tzPath(zoneId, tz, sizeof(tz))) {
         dropPrefetch();
+        const u64 tu = svcGetSystemTick();
         unload();
+        const unsigned unloadMs = static_cast<unsigned>((svcGetSystemTick() - tu) / (SYSCLOCK_ARM11 / 1000));
+        if (unloadMs) TT_LOG("place: previous place unloaded in %u ms", unloadMs);
         const u64 t0 = svcGetSystemTick();
         if (!zone_.load(tz)) {
             TT_LOG("place: %s", zone_.error());
@@ -464,6 +467,40 @@ const Place::Point* Place::buildingPoint(u32 block) const {
         }
     }
     return nullptr;
+}
+
+void Place::buildingPoints(const Point** out, u32 count) const {
+    // Same choice as buildingPoint: "tb<n>", then the first "tb<n>:<root>" (no "door" after the
+    // colon), then the same two for "sz". Rank 0..3 in that order; the first point of a rank wins.
+    uint8_t rank[256];
+    if (count > sizeof(rank)) count = sizeof(rank);
+    for (u32 b = 0; b < count; ++b) {
+        out[b] = nullptr;
+        rank[b] = 4;
+    }
+    for (int i = 0; i < numPoints_; i++) {
+        const char* name = points_[i].name;
+        int prefix;
+        if (name[0] == 't' && name[1] == 'b') prefix = 0;
+        else if (name[0] == 's' && name[1] == 'z') prefix = 1;
+        else continue;
+        const char* d = name + 2;
+        if (*d < '0' || *d > '9' || (d[0] == '0' && d[1] >= '0' && d[1] <= '9')) continue; // as %lu prints
+        u32 block = 0;
+        for (; *d >= '0' && *d <= '9'; ++d) {
+            block = block * 10 + static_cast<u32>(*d - '0');
+            if (block >= count) break;
+        }
+        if (block >= count) continue;
+        int r;
+        if (*d == '\0') r = prefix * 2;
+        else if (*d == ':' && !strstr(d + 1, "door")) r = prefix * 2 + 1;
+        else continue;
+        if (r < rank[block]) {
+            rank[block] = static_cast<uint8_t>(r);
+            out[block] = &points_[i];
+        }
+    }
 }
 
 const Place::Point* Place::buildingDoorPoint(u32 block, int door) const {

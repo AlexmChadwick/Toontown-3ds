@@ -555,6 +555,7 @@ bool Zone::fail(const char* message) {
 void Zone::unload() {
     if (!impl_) return;
 #ifdef __3DS__
+    const u64 t0=svcGetSystemTick();
     if (impl_->thread) {
         impl_->quit = true;
         LightEvent_Signal(&impl_->wake);
@@ -569,10 +570,16 @@ void Zone::unload() {
     // a frameFence (boss, cogdo, level zones) always waits.
     bool gpuMayRead=!impl_->deferRetirement;
     for (uint32_t i=0;i<kMaxChunks && !gpuMayRead;++i) gpuMayRead=impl_->submitted[i];
+    const u64 t1=svcGetSystemTick();
     if (gpuMayRead) ::tt::gpu::frameSync();
+    const u64 t2=svcGetSystemTick();
     while (impl_->retiredCount) impl_->retired[--impl_->retiredCount].unload();
     delete[] impl_->parkedModels;
     delete[] impl_->models;
+    const u64 t3=svcGetSystemTick();
+    const u64 perMs=SYSCLOCK_ARM11/1000;
+    if (t3-t0>=perMs) TT_LOG("zone unload: join %lu sync %lu free %lu ms", static_cast<unsigned long>((t1-t0)/perMs),
+                             static_cast<unsigned long>((t2-t1)/perMs), static_cast<unsigned long>((t3-t2)/perMs));
 #endif
     collision_.unload();
     if (impl_->meta) fclose(impl_->meta); // the loader never started, or stopped first
