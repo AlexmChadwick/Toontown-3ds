@@ -1,4 +1,4 @@
-Product: Old battle frame reserve follows the draws outside the zone (this commit).
+Product: bf1adcd (Old battle frame reserve follows the draws outside the zone).
 Old Azahar 100 percent, CIA with audio on (DSPFIRM stand-in), loopback four_cogs.py --movies.
 Not cycle accurate; Azahar charges no GPU time. Console GPU time is owed.
 

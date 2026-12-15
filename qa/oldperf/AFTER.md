@@ -635,3 +635,9 @@ arrival formatted and scanned anchor names for 128 block numbers (7 to 9 ms). On
 points gives the same anchors (identical on all 577 baked .pts files). Old Azahar: zone sync anchors
 7 to 9 ms to 0, the Punchline Place arrival frame 50.1 ms to under 50. See
 [d15-anchors.txt](d15-anchors.txt).
+
+Battle frame reserve (round 33, product `bf1adcd`, 3DSX `3c4de510`, CIA `08e9a93b`): the Old
+battle zone left a fixed 70 draws for the sky, Cogs, Toons, props and shadows, and drop movies drew up
+to 155. The reserve now follows the last frame's draws outside the zone (70 to 80). Old Azahar
+four-Cog movies: sampled peak draws 155 to 148, zone 84 to 77 at peak, no hitch lines, same scenery
+in same-camera frames. See [d15-battle-reserve.txt](d15-battle-reserve.txt).

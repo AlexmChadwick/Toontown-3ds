@@ -1,4 +1,4 @@
-ee64c074b1246955b5074a81eb83029a9acf933d
+bf1adcdb9495cbc006accea725660f2cddcad27f
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -184,10 +184,15 @@ Every street arrival matched building anchors by formatting and scanning
 names for 128 block numbers (7 to 9 ms); one pass over the points now
 gives the same anchors in under 1 ms, and the Punchline Place arrival
 frame no longer hitches ([anchors](d15-anchors.txt)).
+In an Old 3DS battle the zone left a fixed 70 draws for everything else,
+and drop movies reached 155 draws. The reserve now follows what the last
+frame drew outside the zone (up to 80): four-Cog peak 155 to 148 draws,
+same scenery in same-camera frames ([battle reserve](d15-battle-reserve.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `ee64c074b1246955b5074a81eb83029a9acf933d`
-- Previous product: `165157c2b9e9418592d493ea798e589e6f716105` (3DSX `fe36611f`, CIA `3cc6b5d9`)
+- Product: `bf1adcdb9495cbc006accea725660f2cddcad27f`
+- Previous product: `ee64c074b1246955b5074a81eb83029a9acf933d` (3DSX `c481ba6b`, CIA `980759e7`)
+- Earlier product: `165157c2b9e9418592d493ea798e589e6f716105` (3DSX `fe36611f`, CIA `3cc6b5d9`)
 - Earlier product: `7c71fefc8be21a14fc0eaed3d8a73d0853018ced` (3DSX `1cc2b1e4`, CIA `e1ffdb6e`)
 - Earlier product: `1487379fafe6e3faaa5cf074bec2eb16e80bbf24` (3DSX `a1962f08`, CIA `b42117d5`)
 - Earlier product: `f048c4e227d8c97b9317c1081f236aa02b4cd576` (3DSX `229c24bd`, CIA `5ef188c9`)
@@ -201,8 +206,8 @@ frame no longer hitches ([anchors](d15-anchors.txt)).
 - Earlier product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
 - Earlier product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
 - Earlier product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
-- `toontown3ds.3dsx` SHA-256: `c481ba6bcda54971834c2e6c51eb7e6d015dfae3789a43705b39d75e10bc3ebd`
-- `toontown3ds.cia` SHA-256: `980759e72df313c2f5db52f8238d88dcca22ef47e0a1a9d07fc85cc6a937524a`
+- `toontown3ds.3dsx` SHA-256: `3c4de510e6922e97091c0490a05d1ba751d4d4c84046d7b7f423ec77de26e027`
+- `toontown3ds.cia` SHA-256: `08e9a93b60173ba259fb2e83ef7f2d2ef3ac9162da2be9818ecafa7783f7d4ef`
 - Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
@@ -601,3 +606,6 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    and from a Toon HQ: no stutter on the arrival frame, each Cog building
    shows its Cog look (suit walls, door, elevator) at its own block, and a
    Cog building's elevator can be boarded as before.
+38. In a four-Cog street or playground battle, watch the drop and sound
+   movies: no stutter when a prop drops in, and the playground buildings,
+   trees and fences behind the Cogs stay drawn as before.
