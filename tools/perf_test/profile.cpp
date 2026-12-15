@@ -61,5 +61,35 @@ int main() {
     ticks += 268112;
     frameBegin();
     logWindow("after sync");
+    // Reconstruct work across a successful present, a continue and
+    // the next simulation. The first begin and ordinary play stay quiet.
+    init();
+    frameBegin();
+    logWindow("trace", true);
+    noteLate(10);
+    lap(kWait);
+    ticks += 2681119;
+    lap(kDrawPlace);
+    ticks += 268112;
+    frameBegin();
+    ticks += 536224;
+    lap(kLoads);
+    frameBegin();
+    ticks += 1340559;
+    lap(kPlace);
+    ticks += 4021678;
+    noteLate(2);
+    lap(kWait);
+    for (int j = 0; j < 10; ++j) {
+        ticks += 536224;
+        lap(kNet);
+        noteLate(3);
+        lap(kWait);
+    }
+    ticks += 268111856;
+    frameBegin();
+    logWindow("no trace", false);
+    noteLate(7);
+    lap(kWait);
     std::puts("Exclusive profiler, early-owner tail, names and busy/wait accounting PASS");
 }

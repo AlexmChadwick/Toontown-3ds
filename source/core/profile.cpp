@@ -50,6 +50,12 @@ int append(char* buf, size_t cap, int n, const char* fmt, const char* a, double 
 }
 
 struct State {
+    // A refresh interval starts *after* the previous GPU wait. It
+    // includes the previous draw and the current simulation, even when
+    // a place transition ran an extra main-loop iteration in between.
+    uint64_t interval[kCount] = {};
+    uint32_t lateSpan = 0, lateReports = 0;
+    bool detailed = false, haveInterval = false;
     bool hitchPending = false;
     float hitchTotal = 0, hitchBusy = 0, hitchLargest = 0, hitchWait = 0;
     Section hitchSection = kOther;
@@ -102,6 +108,7 @@ void frameBegin() {
     if (s.open) {
         // Uninstrumented tails stay visible; never mislabel an early owner as audio.
         s.frameAcc[kOther] += now - s.lastLap;
+        if (s.detailed) s.interval[kOther] += now - s.lastLap;
         // A five-second log cadence must not miss a bad intervening frame.
         constexpr float kHitchMs = 50.0f; // post-card frames should stay under this
         const uint64_t total = now - s.frameStart;
@@ -138,6 +145,7 @@ void frameBegin() {
     if (s.windowStart == 0)
         s.windowStart = now;
     if (now - s.windowStart >= static_cast<uint64_t>(kTickHz) && s.frames > 0) {
+        s.lateReports = 0;
         const double inv = 1.0 / s.frames;
         for (int i = 0; i < kCount; i++) {
             s.avg[i] = ticksToMs(static_cast<uint64_t>(static_cast<double>(s.sum[i]) * inv));
@@ -169,10 +177,43 @@ void noteSync(uint64_t ticks, uintptr_t caller) {
     }
 }
 
+void noteLate(uint32_t span) {
+    if (gS.detailed) gS.lateSpan = span;
+}
+
+static void finishInterval(State& s, uint64_t wait) {
+    // Bound the diagnostics in overload. The pacing counters continue
+    // to count every miss even when this sample limit is reached.
+    if (s.haveInterval && s.lateSpan && s.lateReports < 3) {
+        ++s.lateReports;
+        int first = 0, second = 1;
+        if (s.interval[1] > s.interval[0]) first = 1, second = 0;
+        uint64_t busy = s.interval[0] + s.interval[1];
+        for (int i = 2; i < kCount; ++i) {
+            busy += s.interval[i];
+            if (s.interval[i] > s.interval[first]) {
+                second = first;
+                first = i;
+            } else if (s.interval[i] > s.interval[second]) second = i;
+        }
+        log::write("prof: late %lu vblanks busy %.2f ms wait %.2f largest %s %.2f next %s %.2f",
+                   static_cast<unsigned long>(s.lateSpan), double(ticksToMs(busy)), double(ticksToMs(wait)),
+                   name(Section(first)), double(ticksToMs(s.interval[first])),
+                   name(Section(second)), double(ticksToMs(s.interval[second])));
+    }
+    for (auto& t : s.interval) t = 0;
+    s.lateSpan = 0;
+    s.haveInterval = true;
+}
+
 void lap(Section sec) {
     State& s = gS;
     const uint64_t now = gClock();
     s.frameAcc[sec] += now - s.lastLap;
+    if (s.detailed) {
+        if (sec == kWait) finishInterval(s, now - s.lastLap);
+        else s.interval[sec] += now - s.lastLap;
+    }
     s.lastLap = now;
 }
 
@@ -194,6 +235,11 @@ int windowFrames() {
 
 void logWindow(const char* label, bool detailed) {
     State& s = gS;
+    if (s.detailed != detailed) {
+        s.detailed = detailed;
+        s.haveInterval = false;
+        s.lateSpan = 0;
+    }
     if (s.hitchPending) {
         if (s.hitchSyncs)
             log::write("prof: [%s] hitch total %.2f busy %.2f ms largest %s %.2f wait %.2f sync %.2f x%u at %08lx",

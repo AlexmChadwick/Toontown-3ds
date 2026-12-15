@@ -47,7 +47,10 @@ bool frameBegin() {
     if (gHaveBegin) {
         const u32 span = current - gLastBegin;
         ++gPacing.intervals;
-        if (span > (gHighFrameRate ? 1u : 2u)) ++gPacing.missed;
+        if (span > (gHighFrameRate ? 1u : 2u)) {
+            ++gPacing.missed;
+            prof::noteLate(span);
+        }
         if (span > gPacing.longest) gPacing.longest = span;
     }
     gLastBegin = current;

@@ -14,6 +14,7 @@ void tt::log::write(const char*, ...) {}
 void tt::log::flush() {}
 #if TT_PROFILE
 void tt::prof::noteSync(uint64_t, uintptr_t) {}
+void tt::prof::noteLate(uint32_t) {}
 #endif
 u64 svcGetSystemTick() { return tick; }
 u32 C3D_FrameCounter(int screen) { assert(screen == 0); return tick; }

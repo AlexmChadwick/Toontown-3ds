@@ -11,6 +11,8 @@ python3 -I -B tools/perf_test/ttc_doors.py --runtime "$OUT/ttc_mask" romfs/baked
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/profile.cpp source/core/profile.cpp tools/nettest/log_host.cpp -o "$OUT/profile"
 "$OUT/profile" | tee "$OUT/profile.log"
 rg -q "test hitch.*hitch total 125" "$OUT/profile.log"
+rg -q 'prof: late 2 vblanks busy 18.00 ms wait 15.00 largest dplace 10.00 next place 5.00' "$OUT/profile.log"
+test "$(grep -c 'prof: late ' "$OUT/profile.log")" = 3
 rg -q "sync hitch.*hitch total 78.00 busy 48.00 ms largest place 38.00 wait 30.00 sync 28.00 x1 at 00123456" "$OUT/profile.log"
 rg -q "second wait.*hitch total 65.00 busy 30.00 ms largest loads 30.00 wait 35.00" "$OUT/profile.log"
 rg -q 'compact.*peak ui 3.00' "$OUT/profile.log"

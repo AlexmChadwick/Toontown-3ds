@@ -86,6 +86,8 @@ void logWindow(const char* label, bool detailed = true);
 // A GPU frame sync inside a section: `ticks` waited, called from `caller`.
 // A hitch line adds the frame's sync total, count and the longest caller.
 void noteSync(uint64_t ticks, uintptr_t caller);
+// Late successful GPU begins, before lap(kWait). Detailed autotests only.
+void noteLate(uint32_t span);
 
 // Ticks to milliseconds, exposed for tests.
 float ticksToMs(uint64_t ticks);
@@ -104,6 +106,7 @@ inline float busyAvgMs() { return 0.0f; }
 inline int windowFrames() { return 0; }
 inline void logWindow(const char*, bool = true) {}
 inline void noteSync(uint64_t, uintptr_t) {}
+inline void noteLate(uint32_t) {}
 #endif
 
 } // namespace tt::prof
