@@ -386,7 +386,8 @@ void CogBuildings::loadExterior(uint32_t zone) {
         }
         if (!exteriorOk_) TT_LOG("cog buildings: %s missing or bad", path);
     }
-    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu.tsb", static_cast<unsigned long>(zone));
+    // Baked per street branch: a tunnel arrives in a cell (2226) and had missed 2200.tsb.
+    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu.tsb", static_cast<unsigned long>(fileZoneOf(zone)));
     FILE* f = fopen(path, "rb");
     if (!f) {
         TT_LOG("cog buildings: no %s (Cog buildings keep the Toon look)", path);
@@ -521,7 +522,8 @@ void CogBuildings::ensureModels(int dept, const Block& b) {
     }
     if (!(triedModels_ & (1u << 8))) {
         triedModels_ |= 1u << 8;
-        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu_cogsign.ttm", static_cast<unsigned long>(zone_));
+        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu_cogsign.ttm",
+                 static_cast<unsigned long>(fileZoneOf(zone_)));
         if (!signs_.load(path)) TT_LOG("cog buildings: cannot load %s", path);
     }
     once(1u << 17, suitDoor_, "suit_door");

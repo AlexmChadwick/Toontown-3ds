@@ -23,6 +23,9 @@ namespace tt::world {
 
 enum class PlaceKind : u8 { Playground, Street, Interior };
 PlaceKind placeKind(u32 zoneId);
+// The zone a place's baked files are named by: a street cell (2226) reads its branch's
+// files (2200.tz, .tap, .tsb, _cogsign.ttm); any other zone is its own.
+inline u32 fileZoneOf(u32 zoneId) { return placeKind(zoneId) == PlaceKind::Street ? zoneId - zoneId % 100 : zoneId; }
 // ZoneUtil.getSafeZoneId: the hood, with a Cog HQ mapped to its neighbour (HQToSafezone).
 u32 safeZoneOf(u32 zoneId);
 // Upstream camera far of a Cog HQ hood (ToontownGlobals *HQCameraFar), 0 elsewhere.

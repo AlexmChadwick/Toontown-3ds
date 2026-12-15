@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "render/quality.h"
 #include "render/renderer.h"
+#include "world/place.h"
 
 namespace tt::world {
 
@@ -85,6 +86,9 @@ void AnimProps::holdTime(float seconds) {
 void AnimProps::releaseTime() { hold_ = false; }
 
 void AnimProps::setZone(uint32_t zoneId) {
+    // A street's props are baked for the whole branch: a tunnel into cell 2226 had looked for
+    // 2226.tap and left Loopy Lane without its animated hydrants, mailboxes and trash cans.
+    zoneId = fileZoneOf(zoneId);
     if (zoneId == zone_) return;
     shutdown();
     zone_ = zoneId;

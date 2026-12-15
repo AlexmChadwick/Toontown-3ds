@@ -99,7 +99,7 @@ void Place::pathFor(u32 zoneId, const char* ext, char* out, size_t outSize) {
     const char* dir = kind == PlaceKind::Interior ? "interiors" : "zones";
     // A street is one file for the whole branch (2100 = Silly Street); its cells
     // (2101..2199) are server zones inside it.
-    const u32 fileZone = kind == PlaceKind::Street ? zoneId - zoneId % 100 : zoneId;
+    const u32 fileZone = fileZoneOf(zoneId);
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/%s/%lu.%s", dir, static_cast<unsigned long>(fileZone), ext);
 }
 
@@ -112,7 +112,7 @@ namespace {
 
 bool tzPath(u32 zoneId, char* out, size_t outSize) {
     if (placeKind(zoneId) == PlaceKind::Interior) return false;
-    const u32 fileZone = placeKind(zoneId) == PlaceKind::Street ? zoneId - zoneId % 100 : zoneId;
+    const u32 fileZone = fileZoneOf(zoneId);
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/zones/%lu.tz", static_cast<unsigned long>(fileZone));
     return exists(out);
 }
