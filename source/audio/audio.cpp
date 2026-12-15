@@ -153,6 +153,14 @@ struct Music {
     // Set by main before it posts Start; the stream thread clears it once the
     // prefill has run (or a Stop overtook the Start). Main does not wait for that.
     volatile bool starting = false;
+    // Start request, written by main only while the stream thread is idle (after a
+    // Stop ack): candidate paths in order, the first that opens and checks plays.
+    char req[kMaxMusicCandidates][96]{};
+    int reqCount = 0;
+    bool reqLoop = false;
+    // Main thread: a track was requested and not stopped (the file itself belongs to
+    // the stream thread from Start to Stop).
+    bool active = false;
     volatile bool ioError = false;
     volatile uint32_t underruns = 0;
 
@@ -266,6 +274,45 @@ void stopMusicChannels() {
     ndspChnReset(kMusicChannelR);
 }
 
+// Stream thread: open the first requested candidate that checks out and set its
+// channels up paused. The SD open and header read used to stall the main thread
+// 12 to 36 ms on every arrival (Old Azahar).
+bool openRequested() {
+    Music& m = gMusic;
+    for (int i = 0; i < m.reqCount; ++i) {
+        const char* path = m.req[i];
+        FILE* f = fopen(path, "rb");
+        if (!f) continue;
+        setvbuf(f, nullptr, _IONBF, 0); // fread straight into linear memory, no stdio buffer
+        if (!readHeader(f, path, m.hdr, m.ch)) {
+            fclose(f);
+            continue;
+        }
+        int slots = int(kMusicRingBytes / m.hdr.blockStride);
+        if (slots > kMaxSlots) slots = kMaxSlots;
+        if (slots < 3) {
+            TT_LOG("audio: %s: block %lu B too big for the %u KB ring", path,
+                   (unsigned long)m.hdr.blockStride, unsigned(kMusicRingBytes / 1024));
+            fclose(f);
+            continue;
+        }
+        m.file = f;
+        m.filePos = -1;
+        m.numSlots = slots;
+        m.loop = m.reqLoop && (m.hdr.flags & kFlagLoop);
+        m.cursor = 0;
+        m.eof = false;
+        m.nextSlot = 0;
+        memset(m.wb, 0, sizeof(m.wb));
+        setupMusicChannels();
+        TT_LOG("audio: music %s (%lu Hz, %u ch, %d slots)", path, (unsigned long)m.hdr.sampleRate,
+               unsigned(m.hdr.channels), slots);
+        return true;
+    }
+    TT_LOG("audio: no music among %d candidate(s), first %s", m.reqCount, m.reqCount ? m.req[0] : "-");
+    return false;
+}
+
 void streamThread(void*) {
     tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
     Music& m = gMusic;
@@ -282,11 +329,18 @@ void streamThread(void*) {
                 if (m.streaming || m.starting) stopMusicChannels();
                 m.streaming = false;
                 m.starting = false;
+                if (m.file) fclose(m.file);
+                m.file = nullptr;
+                m.eof = false;
                 LightEvent_Signal(&m.ack);
                 if (cmd == Cmd::Quit) break;
                 continue;
             }
             if (cmd == Cmd::Start) {
+                if (!openRequested()) {
+                    m.starting = false;
+                    continue;
+                }
                 // Prefill every slot while paused, then start L and R together.
                 bool ok = true;
                 for (int s = 0; s < m.numSlots && ok && !m.eof; ++s) {
@@ -342,12 +396,10 @@ void sendCmd(Cmd c) {
 
 void stopMusicNow() {
     if (!gOk) return;
-    sendCmd(Cmd::Stop);
-    if (gMusic.file) fclose(gMusic.file);
-    gMusic.file = nullptr;
+    sendCmd(Cmd::Stop); // the stream thread closes the file
+    gMusic.active = false;
     gMusic.fadePerMs = 0.0f;
     gMusic.fadeInPerMs = 0.0f;
-    gMusic.eof = false;
 }
 
 // ------------------------------------------------------------------ sfx ----
@@ -481,55 +533,32 @@ void shutdown() {
 
 bool available() { return gOk; }
 
-bool playMusic(const char* path, bool loop, int fadeInMs, bool quietMissing) {
-    if (!gOk || !gMusic.thread) return false;
-    stopMusicNow();
-
-    FILE* f = fopen(path, "rb");
-    if (!f) {
-        if (!quietMissing) TT_LOG("audio: cannot open %s", path);
-        return false;
-    }
-    setvbuf(f, nullptr, _IONBF, 0); // fread straight into linear memory, no stdio buffer
+bool playMusicFirst(const char* const* paths, int count, bool loop, int fadeInMs) {
+    if (!gOk || !gMusic.thread || count <= 0) return false;
+    stopMusicNow(); // after the ack the stream thread is idle and owns nothing
     Music& m = gMusic;
-    if (!readHeader(f, path, m.hdr, m.ch)) {
-        fclose(f);
-        return false;
-    }
-    int slots = int(kMusicRingBytes / m.hdr.blockStride);
-    if (slots > kMaxSlots) slots = kMaxSlots;
-    if (slots < 3) {
-        TT_LOG("audio: %s: block %lu B too big for the %u KB ring", path,
-               (unsigned long)m.hdr.blockStride, unsigned(kMusicRingBytes / 1024));
-        fclose(f);
-        return false;
-    }
-    m.file = f;
-    m.filePos = -1;
-    m.numSlots = slots;
-    m.loop = loop && (m.hdr.flags & kFlagLoop);
-    m.cursor = 0;
-    m.eof = false;
-    m.nextSlot = 0;
+    if (count > kMaxMusicCandidates) count = kMaxMusicCandidates;
+    for (int i = 0; i < count; ++i) snprintf(m.req[i], sizeof(m.req[i]), "%s", paths[i]);
+    m.reqCount = count;
+    m.reqLoop = loop;
     m.ioError = false;
-    memset(m.wb, 0, sizeof(m.wb));
     m.fade = fadeInMs > 0 ? 0.0f : 1.0f;
     m.fadePerMs = 0.0f;
     m.fadeInPerMs = fadeInMs > 0 ? 1.0f / float(fadeInMs) : 0.0f;
     m.lastTick = osGetTime();
-    setupMusicChannels();
-    // The stream thread prefills the ring and unpauses; a read error there shows up
-    // as ioError in update(), which then releases the file.
+    m.active = true;
+    // The stream thread opens, checks, prefills and unpauses; nothing here waits for
+    // the SD card. A failure shows up as !starting && !streaming in update().
     m.starting = true;
     m.cmd = Cmd::Start;
     LightEvent_Signal(&m.wake);
-    TT_LOG("audio: music %s (%lu Hz, %u ch, %d slots)", path, (unsigned long)m.hdr.sampleRate,
-           unsigned(m.hdr.channels), slots);
     return true;
 }
 
+bool playMusic(const char* path, bool loop, int fadeInMs) { return playMusicFirst(&path, 1, loop, fadeInMs); }
+
 void stopMusic(int fadeMs) {
-    if (!gOk || !gMusic.file) return;
+    if (!gOk || !gMusic.active) return;
     if (fadeMs <= 0) {
         stopMusicNow();
         return;
@@ -543,7 +572,7 @@ bool musicPlaying() { return gOk && (gMusic.streaming || gMusic.starting); }
 
 void setMusicVolume(float v) {
     gMusic.volume = clamp01(v);
-    if (gOk && gMusic.file) applyMusicGain();
+    if (gOk && gMusic.active) applyMusicGain();
 }
 
 SfxId loadSfx(const char* path) {
@@ -706,7 +735,7 @@ void update() {
     Music& m = gMusic;
     // Once per session, distinguish a request from DSP-confirmed playback.
     static bool heardMusic = false, heardSfx = false;
-    if (!heardMusic && m.file && ndspChnIsPlaying(kMusicChannelL)) {
+    if (!heardMusic && m.streaming && ndspChnIsPlaying(kMusicChannelL)) {
         TT_LOG("audio: DSP music playing");
         heardMusic = true;
     }
@@ -722,7 +751,7 @@ void update() {
         m.ioError = false;
         TT_LOG("audio: music read error, stream stopped");
     }
-    if (m.file && m.fadeInPerMs > 0.0f) {
+    if (m.active && m.fadeInPerMs > 0.0f) {
         u64 now = osGetTime();
         float dt = float(now - m.lastTick);
         m.lastTick = now;
@@ -733,7 +762,7 @@ void update() {
         }
         applyMusicGain();
     }
-    if (m.file && m.fadePerMs > 0.0f) {
+    if (m.active && m.fadePerMs > 0.0f) {
         u64 now = osGetTime();
         float dt = float(now - m.lastTick);
         m.lastTick = now;
@@ -745,8 +774,8 @@ void update() {
         }
         applyMusicGain();
     }
-    // A finished non-looping track: release the file on the main thread.
-    if (m.file && !m.streaming && !m.starting) {
+    // A finished non-looping track, or no candidate opened: release the request.
+    if (m.active && !m.streaming && !m.starting) {
         stopMusicNow();
     }
 }

@@ -57,9 +57,12 @@ bool available();
 // track immediately. Returns false on a missing/invalid file (logged).
 // fadeInMs > 0 ramps the volume up from silence over that time (zone-change crossfade:
 // the old track is faded out with stopMusic(fadeMs) first, there is one music stream).
-// The file is opened and its header checked here; the ring prefill runs on the stream
-// thread. quietMissing: a missing file is not logged (callers that fall back).
-bool playMusic(const char* path, bool loop = true, int fadeInMs = 0, bool quietMissing = false);
+// Asynchronous: the stream thread opens, checks and prefills the file, so the call
+// never waits for the SD card. Returns false only when audio is off.
+bool playMusic(const char* path, bool loop = true, int fadeInMs = 0);
+// The first of `count` candidates that opens and checks out plays (fallback tracks).
+constexpr int kMaxMusicCandidates = 4;
+bool playMusicFirst(const char* const* paths, int count, bool loop = true, int fadeInMs = 0);
 // fadeMs = 0 stops now; otherwise fades out linearly, then stops.
 void stopMusic(int fadeMs = 0);
 bool musicPlaying();

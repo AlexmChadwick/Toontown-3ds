@@ -304,38 +304,39 @@ int main() {
     tt::audio::init();
     // Playground music per hood (toontown/safezone/*SafeZoneLoader.py musicFile): TTC is in
     // RomFS, the others on the SD set (tools/pipeline/bake_hoods.py).
-    auto playHoodMusic = [](u32 zone) {
+    auto hoodMusicPath = [](u32 zone, char* path, size_t size) {
         const u32 hood = tt::world::hoodOf(zone);
+        if (hood == 2000)
+            snprintf(path, size, "romfs:/baked/audio/ttc_nbrhood.tsnd");
+        else
+            snprintf(path, size, "sdmc:/3ds/toontown3ds/data/audio/%lu.tsnd", static_cast<unsigned long>(hood));
+    };
+    auto playHoodMusic = [&](u32 zone) {
         char path[80];
-        if (hood == 2000) {
-            snprintf(path, sizeof(path), "romfs:/baked/audio/ttc_nbrhood.tsnd");
-        } else {
-            snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%lu.tsnd", static_cast<unsigned long>(hood));
-        }
-        tt::audio::stopMusic(300);
+        hoodMusicPath(zone, path, sizeof(path));
         tt::audio::playMusic(path, true, 300);
     };
     // Streets play the hood's town music (TownLoader.musicFile), interiors its activity
     // music (activityMusicFile); docs/design/audio.md. Falls back to the playground track.
-    auto playPlaceMusic = [&](u32 zone) {
-        // Silent mode: no SD probe at all (it was a 12 ms open on every interior card frame).
+    // Candidates in order; `first` (e.g. the battle track) goes ahead of them. The stream
+    // thread opens the first one present, so the main thread never probes the SD card.
+    auto playPlaceMusic = [&](u32 zone, const char* first = nullptr, int fadeInMs = 300) {
         if (!tt::audio::available()) return;
+        char paths[tt::audio::kMaxMusicCandidates][80];
+        const char* list[tt::audio::kMaxMusicCandidates];
+        int n = 0;
+        if (first) snprintf(paths[n++], sizeof(paths[0]), "%s", first);
         const tt::world::PlaceKind kind = tt::world::placeKind(zone);
-        if (kind == tt::world::PlaceKind::Playground) {
-            playHoodMusic(zone);
-            return;
-        }
         const unsigned long hood = tt::world::hoodOf(zone);
-        char path[80];
-        // playMusic opens the file once; a missing track falls through (no separate probe open).
-        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s_%lu.tsnd",
-                 kind == tt::world::PlaceKind::Interior ? "in" : "st", hood);
-        if (tt::audio::playMusic(path, true, 300, true)) return;
-        if (kind == tt::world::PlaceKind::Interior) { // DG's interiors share the street track
-            snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/st_%lu.tsnd", hood);
-            if (tt::audio::playMusic(path, true, 300, true)) return;
+        if (kind != tt::world::PlaceKind::Playground) {
+            snprintf(paths[n++], sizeof(paths[0]), "sdmc:/3ds/toontown3ds/data/audio/%s_%lu.tsnd",
+                     kind == tt::world::PlaceKind::Interior ? "in" : "st", hood);
+            if (kind == tt::world::PlaceKind::Interior) // DG's interiors share the street track
+                snprintf(paths[n++], sizeof(paths[0]), "sdmc:/3ds/toontown3ds/data/audio/st_%lu.tsnd", hood);
         }
-        playHoodMusic(zone);
+        hoodMusicPath(zone, paths[n++], sizeof(paths[0]));
+        for (int i = 0; i < n; ++i) list[i] = paths[i];
+        tt::audio::playMusicFirst(list, n, true, fadeInMs);
     };
     // Playground ambience: random one-shots (birds, gulls, wind) from *SafeZoneLoader.
     tt::audio::SfxId ambient[4] = {tt::audio::kInvalidSfx, tt::audio::kInvalidSfx, tt::audio::kInvalidSfx,
@@ -727,11 +728,10 @@ int main() {
     auto playFrontEndMusic = [&](int which) {
         if (frontEndMusic == which) return;
         frontEndMusic = which;
-        tt::audio::stopMusic(300);
-        if (!tt::audio::playMusic(which == 2 ? "sdmc:/3ds/toontown3ds/data/audio/fe_create.tsnd"
-                                             : "sdmc:/3ds/toontown3ds/data/audio/fe_theme.tsnd",
-                                  true, 300))
-            playHoodMusic(2000);
+        const char* list[2] = {which == 2 ? "sdmc:/3ds/toontown3ds/data/audio/fe_create.tsnd"
+                                          : "sdmc:/3ds/toontown3ds/data/audio/fe_theme.tsnd",
+                               "romfs:/baked/audio/ttc_nbrhood.tsnd"};
+        tt::audio::playMusicFirst(list, 2, true, 300);
     };
     if (inFrontEnd) playFrontEndMusic(1);
     else playHoodMusic(2000);
@@ -3727,9 +3727,10 @@ int main() {
                 if (inBattle != battle.active()) {
                     inBattle = battle.active();
                     if (tt::audio::available()) {
-                        const char* path = "sdmc:/3ds/toontown3ds/data/audio/encntr_general_bg.tsnd";
-                        if (!inBattle || !tt::audio::playMusic(path, true, 200))
-                            playPlaceMusic(place.zoneId());
+                        // Battle track first, the place's own as fallback (and on leaving).
+                        playPlaceMusic(place.zoneId(),
+                                       inBattle ? "sdmc:/3ds/toontown3ds/data/audio/encntr_general_bg.tsnd" : nullptr,
+                                       inBattle ? 200 : 300);
                     }
                 }
             }
