@@ -109,11 +109,34 @@ static void bounded() {
     CHECK(b.note(2, 0, 602)); // evicted id is requested again when seen
 }
 
+static void pending() {
+    PlatformBook b;
+    uint32_t ids[3] = {};
+    CHECK(b.note(1, 0, 10) && b.note(2, 0, 10) && b.note(3, 0, 10));
+    CHECK(b.queued() == 3);
+    b.forget(2);
+    b.forget(2);
+    CHECK(b.queued() == 2 && b.watched(ids, 3) == 0);
+    CHECK(b.take(ids, 1) == 1 && ids[0] == 1 && b.queued() == 1);
+    CHECK(b.watched(ids, 3) == 1 && ids[0] == 1);
+    b.retry(ids, 1);
+    b.retry(ids, 1);
+    CHECK(b.queued() == 2 && b.watched(ids, 3) == 0);
+    CHECK(b.take(ids, 2) == 2 && ids[0] == 1 && ids[1] == 3);
+    CHECK(!b.queued() && b.watched(ids, 1) == 1 && b.watched(ids, 3) == 2);
+    b.forget(3);
+    b.retry(ids, 2); // the forgotten id stays absent
+    CHECK(b.size() == 1 && b.queued() == 1);
+    b.reset();
+    CHECK(!b.queued() && !b.watched(ids, 3));
+}
+
 int main() {
     enumMapping();
     shouldShow();
     batching();
     bounded();
+    pending();
     printf("platform_test: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

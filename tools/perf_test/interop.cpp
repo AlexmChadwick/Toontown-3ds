@@ -277,6 +277,51 @@ static void badges(Client& c, Wire& wire) {
     requested(3, 789);
     send();
     assert(wire.count == 4);
+
+    // The server keeps only 256 watches per viewer. Other players leave
+    // interest without logging out, while a stationary peer stays visible.
+    enter(c, wire, 2000);
+    c.cfg_.badges = true;
+    send();
+    spawn(c, 456);
+    send();
+    answer(456, kPlatformWeb);
+    for (uint32_t id = 1000; id < 1255; ++id) {
+        wire.count = 0;
+        spawn(c, id);
+        send();
+        requested(0, id);
+        c.handleLeaving(id);
+    }
+    wire.count = 0;
+    // Rollover is demand driven. Fill the remaining 47 Toon slots. If
+    // the write fails, only the new ids should reject pushes until retry.
+    send();
+    assert(!wire.count);
+    for (int i = 1; i < kMaxRemoteToons; ++i) spawn(c, 2000 + i);
+    wire.reject = true;
+    send();
+    wire.reject = false;
+    assert(!wire.count);
+    answer(456, kPlatformVr);
+    answer(2001, kPlatformMac);
+    assert(c.badgePlatformFor(456) == kPlatformVr && !c.badgePlatformFor(2001));
+    c.platformUpdate();
+    assert(!wire.count); // rejected requests still observe the throttle
+    send();
+    auto r = wire.field(0, kPlatformManagerId, manager::k_requestPlatforms);
+    assert(r.u16() == kMaxRemoteToons * 4 && r.u32() == 456);
+    for (int i = 1; i < kMaxRemoteToons; ++i) assert(r.u32() == 2000u + i);
+    assert(r.ok() && !r.remaining());
+    answer(456, kPlatformWeb);
+    answer(2001, kPlatformMac);
+    assert(c.badgePlatformFor(456) == kPlatformWeb && c.badgePlatformFor(2001) == kPlatformMac);
+    send();
+    assert(wire.count == 1);
+    c.handleLeaving(2001);
+    spawn(c, 2001);
+    send();
+    requested(1, 2001);
 }
 
 static void board(Client& c, Wire& wire) {

@@ -53,6 +53,7 @@ const char* platformName(uint8_t p) { return kNames[clampPlatform(p)]; }
 void PlatformBook::reset() {
     memset(slots_, 0, sizeof(slots_));
     used_ = 0;
+    queued_ = 0;
     seq_ = 0;
 }
 
@@ -90,29 +91,36 @@ bool PlatformBook::note(uint32_t avId, uint32_t ownAvId, uint32_t tick) {
     Slot* s = alloc();
     if (!s) return false;
     *s = Slot{avId, seq_++, tick, kQueued, kPlatformUnknown};
+    ++queued_;
     return true;
 }
 
 void PlatformBook::forget(uint32_t avId) {
     if (Slot* s = find(avId)) {
+        if (s->state == kQueued) --queued_;
         s->state = kFree;
         --used_;
     }
 }
 
 void PlatformBook::retry(const uint32_t* ids, int count) {
-    for (int i = 0; i < count; ++i)
-        if (Slot* s = find(ids[i])) s->state = kQueued;
+    for (int i = 0; i < count; ++i) {
+        Slot* s = find(ids[i]);
+        if (!s || s->state != kSent) continue;
+        s->state = kQueued;
+        ++queued_;
+    }
 }
 
 int PlatformBook::take(uint32_t* out, int max) {
     int n = 0;
-    while (n < max) {
+    while (queued_ && n < max) {
         Slot* first = nullptr;
         for (Slot& s : slots_)
             if (s.state == kQueued && (!first || int32_t(s.seq - first->seq) < 0)) first = &s;
         if (!first) break;
         first->state = kSent;
+        --queued_;
         out[n++] = first->avId;
     }
     return n;
@@ -139,9 +147,10 @@ uint8_t PlatformBook::get(uint32_t avId) const {
     return s ? s->platform : uint8_t(kPlatformUnknown);
 }
 
-int PlatformBook::queued() const {
+int PlatformBook::watched(uint32_t* out, int max) const {
     int n = 0;
-    for (const Slot& s : slots_) n += s.state == kQueued;
+    for (const Slot& s : slots_)
+        if (s.state == kSent && n < max) out[n++] = s.avId;
     return n;
 }
 

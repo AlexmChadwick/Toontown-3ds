@@ -2,8 +2,8 @@
 //
 // The global TTPlatformManager (doId 4721, platform.dc read after toon.dc) is an uberdog: it is
 // never generated to us. Once our toon is in a zone we send setMyPlatform(own), then batch the
-// avIds of toons we see into requestPlatforms (at most 50 every 250 ms, each id once per
-// session). setPlatforms answers and later pushes (registration, VR enter/leave, logout = 0)
+// avIds of toons we see into requestPlatforms (at most 50 every 250 ms).
+// setPlatforms answers and later pushes (registration, VR enter/leave, logout = 0)
 // fill a fixed PlatformBook. CLIENT_HELLO keeps the stock hash (dc::kHash = 547155168).
 //
 // A server without the manager ejects us (117 / 118 naming doId 4721) on the first send. That
@@ -57,6 +57,7 @@ void Client::platformReset() {
     platform_.sentThisSession = false;
     platform_.lastFlushMs = 0;
     platform_.answers = 0;
+    platform_.lookups = 0;
 }
 
 void Client::platformNoteToon(uint32_t avId) {
@@ -79,14 +80,27 @@ void Client::platformUpdate() {
     if (now_ - platform_.lastFlushMs < kPlatformFlushMs || platform_.book.queued() == 0) return;
     platform_.lastFlushMs = now_;
     uint32_t ids[kMaxPlatformIdsPerRequest];
-    const int n = platform_.book.take(ids, kMaxPlatformIdsPerRequest);
+    // Leaving interest does not unsubscribe on the server. TTPlatformManagerUD
+    // evicts its oldest watch at 256, so renew stationary peers before a new
+    // visitor can displace one. Counting repeats is conservative and avoids
+    // retaining departed IDs. All visible peers fit in a single request.
+    static_assert(kMaxRemoteToons <= kMaxPlatformIdsPerRequest);
+    constexpr int kWatchLimit = 256;
+    const int pending = platform_.book.queued();
+    const bool refresh = platform_.lookups + pending > kWatchLimit;
+    const int kept = refresh ? platform_.book.watched(ids, kMaxPlatformIdsPerRequest - pending) : 0;
+    const int n = kept + platform_.book.take(ids + kept, kMaxPlatformIdsPerRequest - kept);
     if (n == 0) return;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, kPlatformManagerId, TTPlatformManager, requestPlatforms);
     w.u16(uint16_t(n * 4));
     for (int i = 0; i < n; i++) w.u32(ids[i]);
-    if (finish(w)) TT_LOG("platform: requested %d ids (first %u)", n, unsigned(ids[0]));
-    else platform_.book.retry(ids, n);
+    if (finish(w)) {
+        platform_.lookups = refresh ? n : platform_.lookups + n;
+        TT_LOG("platform: requested %d ids (first %u)", n, unsigned(ids[0]));
+    } else {
+        platform_.book.retry(ids + kept, n - kept);
+    }
 }
 
 bool Client::platformHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) {

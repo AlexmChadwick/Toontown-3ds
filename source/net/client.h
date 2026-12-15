@@ -2281,6 +2281,7 @@ private:
         bool unsupported = false;     // the server ejected us for using it (kept across sessions)
         uint32_t lastFlushMs = 0;
         uint32_t answers = 0;         // setPlatforms received this session
+        uint16_t lookups = 0;        // ids sent since the last full watch refresh
     };
     PlatformState platform_;
     // Handles queued messages; false once one ended the session (eject, fatal error).
