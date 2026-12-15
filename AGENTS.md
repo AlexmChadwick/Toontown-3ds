@@ -1183,3 +1183,21 @@ wire, layout and host checks. See docs/design/groups.md.
 stock development login, saved settings, logs, screenshots and reconnect path.
 Require verified account and game transports before any device integration.
 See `docs/design/device_pairing.md` and `bash tools/device_pairing_test/run.sh`.
+
+
+### Street replacements and stereo, December 14
+
+The network controls ownership, boarding and rewards. Keep exterior presentation
+in `CogBuildings::pumpAssets` after the frame fence. The fixed 38 paths cover
+all departments and walls, with four in flight. Publish a new facade only after
+the batch settles. Reuse the old facade across a live department change.
+A missing wall must retain the original building. Clear the batch before
+unloading its destination models. Check all these cases with
+`tools/perf_test/loopy.py` using separate `--occupied`, `--turnover` and
+`--packed` runs. The last route tests all 49 takeable Toon blocks across
+two streets. The masks must cover up to the full network slot count.
+
+The tilted world projection uses `render/stereo.h` for a maximum full-slider
+separation of 12 logical pixels, independent of the camera lens. Keep the
+same near plane and project the name and speech text using the corresponding
+eye row. Check both eye captures and include the zero-slider case.

@@ -3936,3 +3936,78 @@ and XYH packet produced (1, -2), 30 degrees and neutral on the next frame.
 The truncated reset emitted no event. ARMv6K -O2 compilation of the
 remote unit passed with warnings as errors. No console, emulator, live
 crossplay, FPS, heap, linear or VRAM measurement in this pass.
+
+
+### 2026-12-14 Occupied streets, stereo and animation, Azahar
+
+Packaged titles on isolated test storage. The starting point checks used
+the previous local one-install package. Each new title passed the 268 MHz,
+64 MiB profile and content verification against all 8,362 files. Old and New
+are emulator modes. Hardware frame pacing, stereo comfort, HOME resume and
+actual DSP output need hardware checks. The table records completion of the
+script, including negative controls. A completed route can fail an assertion.
+
+Mean and minimum FPS include startup. Late starts and longest gap in refreshes exclude the first sample. Memory is sampled peak heap and minimum free linear and VRAM in KiB. Cmd shows peak sampled command use in percent. Screenshots include capture time.
+
+| Test | Device and target | Mean | Min | Late/starts | Gap | Heap | Linear | VRAM | Cmd | Skipped | Shots | Complete |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 4232e5f occupied-before | Old 60 | 59.00 | 40.9 | 11/2423 | 19 | 9148 | 11731 | 4194 | 11 | 0 | 0 | yes |
+| 4232e5f occupied-new-before | New 60 | 58.85 | 37.4 | 12/2417 | 22 | 9114 | 9927 | 4194 | 12 | 0 | 0 | yes |
+| 4232e5f stereo-before | Old 60 3D 1.00 | 55.19 | 29.9 | 115/1328 | 2 | 6309 | 11444 | 4194 | 81 | 0 | 0 | PANIC: |
+| 5b5e2e7 stereo-fix-old | Old 60 3D 1.00 | 52.23 | 29.7 | 243/1619 | 2 | 7396 | 11188 | 4194 | 70 | 0 | 0 | yes |
+| 5b5e2e7 stereo-fix-new | New 60 3D 1.00 | 51.28 | 28.2 | 268/1590 | 3 | 6478 | 8786 | 4194 | 74 | 0 | 0 | yes |
+| 5b5e2e7 stereo-fix-old30 | Old 30 3D 1.00 | 29.68 | 28.3 | 7/478 | 3 | 6361 | 10378 | 4194 | 74 | 0 | 0 | yes |
+| 5b5e2e7 stereo-capture | Old 60 3D 1.00 | 43.90 | 29.4 | 269/691 | 3 | 6314 | 11188 | 4194 | 72 | 0 | 5 | yes |
+| fe3df25 occupied-after | Old 60 | 59.72 | 57.9 | 6/2453 | 3 | 9148 | 11481 | 4194 | 7 | 0 | 0 | yes |
+| fe3df25 occupied-new-after | New 60 | 59.55 | 57.9 | 11/2447 | 3 | 9113 | 9875 | 4194 | 8 | 0 | 0 | yes |
+| fe3df25 occupied-default | Old 30 | 29.97 | 29.5 | 3/1230 | 3 | 9115 | 9936 | 4194 | 8 | 0 | 0 | yes |
+| fe3df25 turnover-after | Old 60 | 59.63 | 56.9 | 9/2449 | 4 | 9148 | 11055 | 4194 | 7 | 0 | 0 | yes |
+| 3ddef21 depth-max | Old 60 3D 1.00 | 43.52 | 26.2 | 267/688 | 3 | 6310 | 11188 | 4194 | 72 | 0 | 5 | yes |
+| 3ddef21 depth-half | Old 60 3D 0.50 | 43.52 | 24.6 | 267/689 | 3 | 6314 | 11188 | 4194 | 72 | 0 | 5 | yes |
+| 3ddef21 depth-mono | Old 60 | 59.08 | 54.8 | 11/949 | 2 | 6310 | 11188 | 4194 | 36 | 0 | 4 | yes |
+| 3ddef21 depth-new | New 60 3D 1.00 | 43.55 | 27.0 | 267/689 | 3 | 6478 | 10294 | 4194 | 76 | 0 | 5 | yes |
+| 3ddef21 packed-before | Old 60 | 59.58 | 56.9 | 10/2449 | 4 | 9022 | 11252 | 4194 | 20 | 0 | 0 | yes |
+| 8817bf9 packed-all | Old 60 | 59.53 | 56.3 | 11/2447 | 4 | 9148 | 11295 | 4194 | 29 | 0 | 0 | yes |
+| 8817bf9 turnover-fix | Old 60 | 59.64 | 56.9 | 9/2449 | 4 | 9148 | 11055 | 4194 | 7 | 0 | 0 | yes |
+| 8817bf9 i1-motion | Old 60 | 59.56 | 55.7 | 7/1854 | 2 | 6314 | 11188 | 4194 | 36 | 0 | 0 | yes |
+
+The initial full-slider 48 to 64 Toon transition hit svcBreak at 0026f818.
+The matching ELF resolves the call at 0026f814 to GPUCMD_AddInternal.
+The frame statistic still reported 81% at 48 actors. With a 768 KiB buffer
+and live space checks, Old 60 submitted 1,902 draws in the two views at 64
+actors. New 60 submitted 2,042. Both finished with no sampled skips. At
+64 actors the stereo rate settled near 30. This is an artificial load far
+beyond the eight visible remote players. It does not demonstrate a 60 lock.
+The 8817bf9 motion run missed seven starts including stress and did not pass
+the strict gate. A subsequent launch failed the hidden-window check and was
+closed. No performance data from that launch.
+
+Before adjusting depth, horizontal translation measured 49 pixels on the
+player and 54 on distant scenery in the 64-actor captures. Full slider now
+gives 10 and 12 on Old and New. Half slider gives 5 and 6. At zero the right
+eye is omitted. Five lenses, 101 slider settings, 11 distances and 405
+ordinary grid points passed the host projection test. Captures include SD
+write time. They are for visual comparison only.
+
+Loopback `loopy.py --occupied` starts at 27/42 Laff. It delivers a Field
+Office at 2200 block 41 and two Sales buildings at 2300 blocks 3 and 37.
+Both playground returns completed by touch and D-pad. Before staging, Old
+showed 150.42 and 317.60 ms frames on those loading cards. New showed
+167.15 and 367.67 ms. No such hitches were logged after staging on either
+60 run. Old time to playable changed from 484/467 to 497/482 ms and New
+from 474/566 to 466/466 ms. The 30 run had a separate 54 ms frame as the
+Punchline view opened. All required model reads preceded the card drop.
+
+The old `--turnover` trace restored a Toon storefront during a transfer
+between Cog owners. The corrected test requires one direct change, a true
+release and a takeover on each street. Block 37 stays occupied throughout.
+The packed negative control failed the expected-count check at 16 on both
+streets. The new trace showed 28 and 21 replacements before reveal in 833
+and 696 ms. Loopy Lane logged 57.69 and 70.16 ms hitches with all blocks
+occupied. The mask change and further rendering work follow this comparison.
+
+Host performance, projection, player rate, map navigation, fence and real
+baked-zone checks passed. The shop client first timed out in a district
+without a tutorial manager. Explicit fixture skip passed stock and offers.
+The separate device-pairing contract needs Node with Argon2 support. Node
+22 lacked it. The pinned Node 24.24.0 passed the offline contract.
