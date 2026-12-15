@@ -2905,3 +2905,10 @@ Loopy Lane tunnel arrival now loads 5 animated props and 28 Cog building
 blocks (the trash can is back), street walk-out load frame 250 to 167 ms,
 HQ interior 158 to 141 ms, frames reviewed. CIA boots (cia_profile 268 MHz /
 no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r24d15-ah`, `r24d15-cia`, Old 3DS Azahar, 2026-12-15, `e6e6730` (small zone
+files read during the departure movie), 3DSX `4a6e970f`, CIA `84e86da6`.
+Travel passes, every queued file taken read ahead: Loopy Lane tunnel load
+frame 576.4 to 302.1 ms, Punchline Place 359.0 to 217.0 ms, TTC return 199.3
+to 150.4 ms, frames reviewed. CIA boots (cia_profile 268 MHz / no L2 /
+Legacy 64 MB). 0 panics. Console timing owed.

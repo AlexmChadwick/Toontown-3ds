@@ -563,3 +563,12 @@ data were missing after a tunnel; fixed with `world::fileZoneOf`. The parsed
 travel: street walk-out load frame 250 to 167 ms, HQ interior 158 to 141 ms,
 Loopy Lane tunnel 509.6 to 576.4 ms (it now reads the correct data). See
 [d14-street-branch.txt](d14-street-branch.txt).
+
+Small zone files read ahead (round 24, product `e6e6730`, 3DSX `4a6e970f`,
+CIA `84e86da6`): the .tsb, suit_exterior.bin, .tsp, .kkd, .tap, .tmap and the
+cogdo shell a street arrival needs are read on the shared loader during the
+departure movie instead of on the load frame. Old Azahar travel: Loopy Lane
+tunnel load frame 576.4 to 302.1 ms (about 100 ms of it is the autotest card
+screenshot), Punchline Place 359.0 to 217.0 ms, Toontown Central return 199.3
+to 150.4 ms, interior and walk-out frames unchanged. See
+[d15-file-ahead.txt](d15-file-ahead.txt).
