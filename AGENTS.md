@@ -736,7 +736,12 @@ server.
   (same path, header and chunk table) skips its per-mesh header reads, and the two most
   recently opened keep their front block (chunk table to collision, 245 to 500 KB, cap 1 MiB)
   in heap, so a re-entry reads only the header and chunk table. Do not read that block
-  through the 128 KiB buffered handle: in Old Azahar that was slower than the separate reads. The loader thread reads a chunk's
+  through the 128 KiB buffered handle: in Old Azahar that was slower than the separate reads.
+  On a first open the per-mesh header checks (one small read each, about 100 ms of a street's
+  arrival frame) run on the zone loader thread before its first chunk read; `update` plans
+  nothing, `cardPending` / `loading` stay true and `warmAround` waits for the first plan
+  until they finish (sign letters feed the plan). A mesh that fails is dropped (its LOD
+  empty, logged) instead of failing the place; host builds still check inside `load`. The loader thread reads a chunk's
   vertex, index and inline-texture span in one shot (`ModelStaging::read`).
   Keep that span inside the chunk: TZ3 pool pages live in the same file
   beyond unrelated chunks. Read adjacent pages straight into staging and

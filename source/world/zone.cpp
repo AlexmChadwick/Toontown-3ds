@@ -53,9 +53,12 @@ bool readAt(FILE* f, uint32_t off, void* dst, size_t bytes) {
 // budget), which are read on each open anyway; structural checks still run every time and
 // collision is parsed again from the kept block. Up to four files keep their model results,
 // the two most recently opened also keep their block (at most 2 MiB of heap).
+// modelsKnown: the mesh checks finished with every mesh valid (on the device they run on
+// the zone loader thread after load() returns, so an entry may hold only the block).
 struct ValidEntry {
     uint64_t key; uint32_t chunks; uint32_t used;
     uint8_t* block; uint32_t blockEnd;
+    bool modelsKnown;
     bool letters[Zone::kMaxChunks]; uint16_t batches[Zone::kMaxChunks];
 };
 constexpr int kValidEntries = 4;
@@ -257,6 +260,20 @@ struct Zone::Impl {
     bool card[kMaxChunks] = {};   // in-cone prefix the loading card waits on
     bool letters[kMaxChunks] = {}; // near or far mesh has a MickeyFont sign decal
     uint16_t letterBatches[kMaxChunks] = {}; // letter decals on the richer of the two meshes
+    // First open of a file on the device: the per-mesh header checks (one small SD read
+    // each, about 70 per street, 100 ms of the arrival frame in Old Azahar) run on the
+    // loader thread before any chunk read. Nothing is planned, and the card stays up,
+    // until they finish (letters feed the sign picks). A mesh that fails is dropped: its
+    // LOD becomes empty, as if the bake had none. The host checks inside load().
+    bool modelsPending = false;
+    bool modelsDone = false;          // set by the loader thread under lock
+    uint8_t badMesh[kMaxChunks] = {}; // bit0 near mesh, bit1 far mesh
+    uint32_t modelsUs = 0;
+    FILE* meta = nullptr;             // unbuffered handle the checks read through
+    uint64_t validKey = 0;
+    bool warmDeferred = false;        // warmAround before the first plan
+    Vec3 warmFeet{};
+    float warmRadius = 0;
     uint8_t choice[kMaxChunks] = {};
     bool failed[kMaxChunks] = {}; // load failed for this plan; retried on the next one
     int retryCountdown = 0;       // updates until failed loads are retried anyway
@@ -356,11 +373,49 @@ struct Zone::Impl {
 #endif
 };
 
+namespace {
+// Header and record checks of every chunk mesh; fills letters, letterBatches and badMesh.
+// Returns false when any mesh failed. quit (loader thread) stops early on unload.
+bool checkModels(Zone::Impl& z, FILE* meta, const volatile bool* quit) {
+    bool all=true;
+    for (uint32_t i=0;i<z.h.chunks;++i) {
+        if (quit && *quit) return false;
+        const Chunk& c=z.chunks[i];
+        bool letters=false;
+        uint16_t batches=0;
+        for (uint8_t lod=0;lod<(z.h.version>=2 ? 2 : 1);++lod) {
+            const Chunk mesh=modelInfo(c,lod);
+            if (!mesh.size) continue;
+            uint16_t n=0;
+            if (!validModel(meta, mesh, z.h.poolOff, z.h.poolSize, &letters, &n)) {
+                z.badMesh[i]|=static_cast<uint8_t>(1u<<lod);
+                all=false;
+                continue;
+            }
+            if (n>batches) batches=n;
+        }
+        z.letters[i]=letters;
+        z.letterBatches[i]=batches;
+    }
+    return all;
+}
+} // namespace
+
 #ifdef __3DS__
 namespace {
 void loaderMain(void* arg) {
     tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
     Zone::Impl& z = *static_cast<Zone::Impl*>(arg);
+    if (z.meta) {
+        const uint64_t t0 = tt::loadprof::nowUs();
+        checkModels(z, z.meta, &z.quit);
+        fclose(z.meta);
+        z.meta = nullptr;
+        z.modelsUs = static_cast<uint32_t>(tt::loadprof::nowUs() - t0);
+        LightLock_Lock(&z.lock);
+        z.modelsDone = true;
+        LightLock_Unlock(&z.lock);
+    }
     while (!z.quit) {
         Zone::Impl::Job* job = nullptr;
         LightLock_Lock(&z.lock);
@@ -444,6 +499,7 @@ void Zone::unload() {
     delete[] impl_->models;
 #endif
     collision_.unload();
+    if (impl_->meta) fclose(impl_->meta); // the loader never started, or stopped first
     if (impl_->file) fclose(impl_->file);
     free(impl_->chunks); free(impl_->vis); free(impl_->floors); free(impl_->triggers);
     free(impl_->grid.start); free(impl_->grid.items);
@@ -492,11 +548,13 @@ bool Zone::load(const char* path) {
         ok=readAt(meta,h.chunkOff+i*stride,&z.chunks[i],stride);
     }
     uint64_t validKey=0;
-    ValidEntry* cached=nullptr;
+    ValidEntry* cached=nullptr; // this file's entry: its block, and its models when modelsKnown
     if (ok) {
         validKey=fnv64(fnv64(fnv64(14695981039346656037ull,path,strlen(path)),&h,sizeof(h)),z.chunks,h.chunks*sizeof(Chunk));
-        for (ValidEntry& e:gValid) if (e.key==validKey && e.chunks==h.chunks) cached=&e;
+        for (ValidEntry& e:gValid) if (e.used && e.key==validKey && e.chunks==h.chunks) cached=&e;
     }
+    const bool modelsKnown=cached && cached->modelsKnown;
+    z.validKey=validKey;
     // The front block: kept from an earlier open, else read whole (one read, not five).
     // Sections are validated above, so their ends cannot wrap.
     uint32_t blockEnd=0;
@@ -535,24 +593,17 @@ bool Zone::load(const char* path) {
             const Floor& f=z.floors[c.firstFloor+j];
             ok=f.cell==i && f.zone==c.zone;
         }
-        bool letters=false;
-        uint16_t letterBatches=0;
-        auto acceptModel=[&](const Chunk& mesh) {
-            if (cached) return true;
-            uint16_t batches=0;
-            if (!validModel(meta, mesh, h.poolOff, h.poolSize, &letters, &batches)) return false;
-            if (batches>letterBatches) letterBatches=batches;
-            return true;
-        };
-        if (c.size) ok=ok && section(c.offset,c.size,1,h.size) && acceptModel(c);
+        if (c.size) ok=ok && section(c.offset,c.size,1,h.size);
         else ok=ok && !(c.offset || c.geom || c.tex || c.draws || c.tris);
         if (h.version>=2) {
             const Chunk low=modelInfo(c,1);
-            if (low.size) ok=ok && section(low.offset,low.size,1,h.size) && acceptModel(low);
+            if (low.size) ok=ok && section(low.offset,low.size,1,h.size);
             else ok=ok && !(low.offset || low.geom || low.tex || low.draws || low.tris);
         }
-        z.letters[i]=cached ? cached->letters[i] : letters;
-        z.letterBatches[i]=cached ? cached->batches[i] : letterBatches;
+        if (modelsKnown) {
+            z.letters[i]=cached->letters[i];
+            z.letterBatches[i]=cached->batches[i];
+        }
     }
     // Sections must be disjoint, including blobs (prevents aliasing metadata).
     uint32_t starts[kMaxChunks*2+6], ends[kMaxChunks*2+6];
@@ -589,11 +640,20 @@ bool Zone::load(const char* path) {
         }
         ok=geom<=kGeometryBudget && tex<=kTextureBudget && draws<=150 && (h.version==1 || tris<=kTriangleBudget);
     }
+    // Mesh headers last, once every section and blob range is known to be sane.
+    if (ok && !modelsKnown) {
+#ifdef __3DS__
+        z.modelsPending=true; // the loader thread checks them through this handle
+#else
+        ok=checkModels(z, meta, nullptr);
+#endif
+    }
     const uint64_t validT1 = tt::loadprof::nowUs();
     const uint32_t validReads = gReadCount;
     if (ok && block) ok=collision_.loadFromMemory(block+h.collisionOff,h.collisionSize,"tz collision");
     else if (ok) ok=collision_.loadFrom(meta,h.collisionOff,h.collisionSize,"tz collision");
-    if (meta) fclose(meta);
+    if (meta && ok && z.modelsPending) z.meta=meta; // unload() closes it if the thread never runs
+    else if (meta) fclose(meta);
     if (ok) {
         ValidEntry* e=cached;
         if (!e) { // least recently opened slot
@@ -603,8 +663,12 @@ bool Zone::load(const char* path) {
             e->block=nullptr;
             e->key=validKey;
             e->chunks=h.chunks;
+            e->modelsKnown=false;
+        }
+        if (!e->modelsKnown && !z.modelsPending) { // checked just now (host)
             memcpy(e->letters,z.letters,sizeof(e->letters));
             memcpy(e->batches,z.letterBatches,sizeof(e->batches));
+            e->modelsKnown=true;
         }
         e->used=++gValidUse;
         if (readBlock) {
@@ -628,7 +692,9 @@ bool Zone::load(const char* path) {
     free(readBlock);
     TT_LOG("zone open: validate %lu ms (%lu reads%s), collision %lu ms",
            static_cast<unsigned long>((validT1 - metaT0) / 1000), static_cast<unsigned long>(validReads),
-           cached ? (blockKnown ? ", models and block known" : ", models known") : "",
+           modelsKnown ? (blockKnown ? ", models and block known" : ", models known")
+                       : (z.modelsPending ? (blockKnown ? ", block known, models on loader" : ", models on loader")
+                                          : (blockKnown ? ", block known" : "")),
            static_cast<unsigned long>((tt::loadprof::nowUs() - validT1) / 1000));
 #ifdef __3DS__
     if (ok) {
@@ -942,6 +1008,36 @@ void Zone::frameFence() {
 bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) {
     if (!impl_) return fail("zone: update before load");
     Impl& z=*impl_;
+#ifdef __3DS__
+    if (z.modelsPending) {
+        LightLock_Lock(&z.lock);
+        const bool done=z.modelsDone;
+        LightLock_Unlock(&z.lock);
+        if (!done) return true; // the loader thread is still checking mesh headers
+        z.modelsPending=false;
+        uint32_t bad=0;
+        for (uint32_t i=0;i<z.h.chunks;++i) {
+            if (!z.badMesh[i]) continue;
+            Chunk& c=z.chunks[i];
+            if (z.badMesh[i]&1) { c.offset=0; c.size=0; c.geom=0; c.tex=0; c.draws=0; c.tris=0; ++bad; }
+            if (z.badMesh[i]&2) { c.lowOffset=0; c.lowSize=0; c.lowGeom=0; c.lowTex=0; c.lowDraws=0; c.lowTris=0; ++bad; }
+            TT_LOG("zone: chunk %lu %s: bad %s mesh dropped", static_cast<unsigned long>(i), c.name,
+                   (z.badMesh[i]&3)==3 ? "near and far" : (z.badMesh[i]&1) ? "near" : "far");
+        }
+        if (!bad) // remembered for the next open of the same file
+            for (ValidEntry& e:gValid) if (e.used && e.key==z.validKey && e.chunks==z.h.chunks) {
+                memcpy(e.letters,z.letters,sizeof(e.letters));
+                memcpy(e.batches,z.letterBatches,sizeof(e.batches));
+                e.modelsKnown=true;
+            }
+        TT_LOG("zone open: models checked on loader in %lu ms (%lu bad)",
+               static_cast<unsigned long>(z.modelsUs/1000), static_cast<unsigned long>(bad));
+    }
+#endif
+    if (z.warmDeferred && z.planned) { // asked for while the meshes were being checked
+        z.warmDeferred=false;
+        warmAround(z.warmFeet,z.warmRadius);
+    }
     int next=cellAt(feet,reach);
     // No tagged floor underfoot (a tunnel mouth on arrival, a prop top, a slope the
     // floor tags miss): use the cell whose bounds contain the toon, else the nearest
@@ -1894,6 +1990,7 @@ void Zone::pauseReads(bool on) {
 }
 
 bool Zone::loading() const {
+    if (impl_ && impl_->modelsPending) return true;
     if (!impl_ || !impl_->planned) return false;
     for (uint32_t j=0;j<impl_->numOrder;++j) {
         const uint16_t i=impl_->order[j];
@@ -1907,6 +2004,7 @@ bool Zone::cardPending() const {
     // (the far one, or the near one if it was already resident). The tail of the
     // cone, and every near upgrade, stays in loading() and streams after
     // Place::streamReady. v1 has one mesh, so the card set is the whole cone.
+    if (impl_ && impl_->modelsPending) return true;
     if (!impl_ || !impl_->planned) return false;
     for (uint32_t j=0;j<impl_->numOrder;++j) {
         const uint16_t i=impl_->order[j];
@@ -1949,6 +2047,12 @@ void Zone::setRetainBudget(uint32_t geomBytes,uint32_t texBytes) {
     impl_->retainTex=texBytes;
 }
 void Zone::warmAround(const Vec3& feet,float radius) {
+    if (impl_ && impl_->modelsPending && radius>0) { // update() applies it after the first plan
+        impl_->warmDeferred=true;
+        impl_->warmFeet=feet;
+        impl_->warmRadius=radius;
+        return;
+    }
     if (!impl_ || !impl_->planned || !(radius>0)) return;
     Impl& z=*impl_;
     z.numWarm=0;
