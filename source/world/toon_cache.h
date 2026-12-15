@@ -145,7 +145,13 @@ private:
 
     enum class StreamState : u8 { Idle, Queued, Loading, Staged };
     struct Stream {
+        // Keep the fields inspected for every peer together, ahead of the
+        // much larger animation windows and storage metadata.
         const void* owner = nullptr;
+        int clip = 0;
+        u32 usedFrame = 0;
+        StreamState state = StreamState::Idle;
+        bool valid = false;
         char key[3][24] = {};
         u32 vertices[3] = {};
         bool animated[3] = {}, activeFallback[3] = {}, stagedFallback[3] = {};
@@ -154,13 +160,14 @@ private:
         char fileNames[3][72] = {};
         u32 retryFrame = 0;
         float time = 0, shownBlend[3] = {};
-        bool loop = true, valid = false;
+        bool loop = true;
         bool holdingStride = false; // previous local gait, never shared as the new clip
-        int clip = 0;
-        u32 generation = 0, loadedGeneration = 0, usedFrame = 0;
-        StreamState state = StreamState::Idle;
+        u32 generation = 0, loadedGeneration = 0;
     };
     Stream streams_[kStreamGroups];
+    static_assert(kStreamGroups<=16);
+    u16 clipSlots_[kToonAnimCount] = {}; // includes queued and invalid slots
+    bool peersFull_ = false;
     const void* localOwner_ = nullptr;
     u32 frame_ = 1, streamBytes_ = 0;
     ToonPart parts_[kMaxParts];

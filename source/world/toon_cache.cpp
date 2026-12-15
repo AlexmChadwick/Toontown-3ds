@@ -589,6 +589,7 @@ void ToonCache::pump() {
     {
     Lock lock(lock_);
     ++frame_;
+    peersFull_=false;
     for (auto& s : streams_) if (s.state==StreamState::Staged) {
         if (s.loadedGeneration==s.generation) {
             for (int p=0;p<3;p++) { s.active[p].swap(s.staging[p]); s.activeFallback[p]=s.stagedFallback[p]; }
@@ -609,6 +610,7 @@ void ToonCache::pump() {
 void ToonCache::forget(const void* owner) {
     Lock lock(lock_);
     for (auto& s : streams_) if (s.owner==owner) {
+        peersFull_=false;
         s.owner=nullptr; ++s.generation; s.valid=false; s.holdingStride=false;
         if(s.state!=StreamState::Loading) s.state=StreamState::Idle;
     }
@@ -620,10 +622,15 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
     // Reuse an already published sample for equal part keys and source frames.
     // Publication/reuse is fenced by pump(), so another owner cannot overwrite it
     // during this GPU frame. Different blends can still share the same two keys.
-    const ToonPart* requested[3]={look.legs,look.torso,look.head};
-    for (auto& shared:streams_) if (shared.valid && shared.clip==clip) {
-        if (owner==localOwner_ && shared.owner!=owner) continue;
-        if (shared.owner==localOwner_ && owner!=localOwner_) continue;
+    const ToonPart* parts[3]={look.legs,look.torso,look.head};
+    // A clip indexes possible shares, never eligibility. Visit in the
+    // original stream order and check queued, stale and forgotten slots.
+    const bool local=owner==localOwner_;
+    for (unsigned mask=clipSlots_[clip];mask;mask&=mask-1) {
+        auto& shared=streams_[__builtin_ctz(mask)];
+        if (!shared.valid || shared.clip!=clip) continue;
+        if (local && shared.owner!=owner) continue;
+        if (shared.owner==localOwner_ && !local) continue;
         // Let a moving owner refresh its own pair before a trailing peer
         // can pin last frame's pair. Already drawn poses can still be shared.
         if (motion_ && clip<=kAnimRun && shared.owner!=owner && shared.usedFrame!=frame_) continue;
@@ -632,7 +639,7 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
         float blend[3] = {};
         bool match=true;
         for(int p=0;p<3 && match;p++) {
-            match=!strcmp(shared.key[p],requested[p]->key);
+            match=!strcmp(shared.key[p],parts[p]->key);
             if (shared.activeFallback[p] && (clip==kAnimWalk || clip==kAnimRun) &&
                 frame_>=shared.retryFrame) match=false;
             if(shared.animated[p] && !shared.activeFallback[p])
@@ -641,20 +648,28 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
         if(!match) continue;
         shared.usedFrame=frame_;
         for(int p=0;p<3;p++) {
-            pose->parts[p]=shared.activeFallback[p] ? &requested[p]->neutral :
+            pose->parts[p]=shared.activeFallback[p] ? &parts[p]->neutral :
                            shared.active[p].loaded()?&shared.active[p]:nullptr;
             pose->blend[p]=blend[p];
             if (shared.owner==owner) shared.shownBlend[p]=blend[p];
         }
         return true;
     }
-    Stream* slot=owner==localOwner_ ? &streams_[0] : nullptr;
+    Stream* slot=local ? &streams_[0] : nullptr;
     for (auto& s : streams_) if (s.owner==owner) { slot=&s; break; }
-    if (!slot) for (auto& s : streams_) if (&s!=&streams_[0] && s.state==StreamState::Idle &&
-        (!s.owner || s.usedFrame+2<frame_) && (!slot || s.usedFrame<slot->usedFrame)) slot=&s;
-    if (!slot) return false;
+    if (!slot) {
+        // Only pump() publishes staged windows or advances the reuse
+        // fence. Between pumps, only forget() can free another peer slot.
+        if (peersFull_) return false;
+        for (auto& s : streams_) if (&s!=&streams_[0] && s.state==StreamState::Idle &&
+            (!s.owner || s.usedFrame+2<frame_) && (!slot || s.usedFrame<slot->usedFrame)) slot=&s;
+        if (!slot) {
+            // Keep the original scan near the reuse fence's u32 wrap.
+            peersFull_=(frame_+2>=frame_);
+            return false;
+        }
+    }
     auto& s=*slot;
-    const ToonPart* parts[3]={look.legs,look.torso,look.head};
     bool sameLook=s.owner==owner;
     for (int p=0;p<3;p++) sameLook=sameLook && !strcmp(s.key[p],parts[p]->key);
     const bool changed=!sameLook || s.clip!=clip;
@@ -663,8 +678,11 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
         // while it streams makes a moving Toon appear to slide. Draw the
         // published stride at its old time until the new generation arrives.
         const auto stride=[](int id) { return id==kAnimWalk || id==kAnimRun; };
-        s.holdingStride=owner==localOwner_ && sameLook && stride(clip) && stride(s.clip) &&
+        s.holdingStride=local && sameLook && stride(clip) && stride(s.clip) &&
                         (s.valid || s.holdingStride);
+        const u16 bit=1u<<(slot-streams_);
+        clipSlots_[s.clip]&=~bit;
+        clipSlots_[clip]|=bit;
         ++s.generation; s.valid=false; s.owner=owner; s.clip=clip; s.time=time; s.loop=loop;
         for (int p=0;p<3;p++) { snprintf(s.key[p],sizeof(s.key[p]),"%s",parts[p]->key); s.vertices[p]=parts[p]->model.numVertices(); s.animated[p]=parts[p]->animated; }
     }
@@ -672,12 +690,10 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
     // this window. Never rotate it twice within a submission.
     const bool writable = s.usedFrame != frame_ && s.state == StreamState::Idle;
     s.usedFrame=frame_;
-    bool matches=s.valid;
-    for (int p=0;p<3;p++) if (s.animated[p]) {
-        if (!s.activeFallback[p]) matches=matches && s.active[p].windowMatches(time,loop,nullptr);
-        else if ((clip==kAnimWalk || clip==kAnimRun) && frame_>=s.retryFrame) matches=false;
-    }
-    if (!matches && writable && clip <= kAnimRun && motion_) {
+    // This owner's valid, unchanged matching pair would have returned
+    // in the share scan above. Avoid repeating the sampling math on a miss.
+    bool matches=false;
+    if (writable && clip <= kAnimRun && motion_) {
         // All three parts must be available. A missing clip uses the
         // ordinary streaming and retry path, including neutral attachments.
         bool ready = true;

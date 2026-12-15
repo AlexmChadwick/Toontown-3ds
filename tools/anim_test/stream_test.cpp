@@ -164,7 +164,72 @@ static void checkMotion() {
     std::printf("PASS %u cached local and offset peer poses at 30/60 Hz in both eyes\n", checks);
 }
 
+static void checkCrowd(bool motion) {
+    using namespace tt::world;
+    constexpr int count = 64, peers = ToonCache::kStreamGroups - 1;
+    static_assert(kAnimCount >= count);
+    int owner[count] = {}, local = 0;
+    ToonCache cache;
+    assert(cache.init(motion) && cache.initFallback());
+    cache.reserveLocalStream(&local);
+    const auto& look = cache.fallback();
+    const size_t initial = allocations;
+    ToonCache::Pose left[peers], mine;
+    auto equal = [](const ToonCache::Pose& a,const ToonCache::Pose& b) {
+        for (int p=0;p<3;++p) assert(a.parts[p]==b.parts[p] && a.blend[p]==b.blend[p]);
+    };
+    // Exhaust the peer slots before drawing the local Toon. Both eyes
+    // must agree during queuing, publication, sharing and a full-pool miss.
+    for (int frame=0;frame<6;++frame) {
+        hostFrame(cache);
+        for (int eye=0;eye<2;++eye) {
+            ToonCache::Pose pose;
+            for (int i=0;i<count;++i) {
+                const bool ok = cache.sample(&owner[i],look,i,.125f,true,&pose);
+                assert(ok==(i<peers && (frame>=2 || (motion && i<=kAnimRun))));
+                if (!ok) continue;
+                if (eye) equal(pose,left[i]);
+                else left[i]=pose;
+            }
+            assert(cache.sample(&local,look,kAnimWalk,.125f,true,&pose)==(frame>=2 || motion));
+            if (frame<2) continue;
+            assert(pose.parts[0]!=left[kAnimWalk].parts[0]);
+            if (eye) equal(pose,mine);
+            else mine=pose;
+            // A valid owner earlier in the table must not hide a later
+            // shareable pair. The owner's original pair remains intact.
+            assert(cache.sample(&owner[0],look,kAnimThrow,.125f,true,&pose));
+            equal(pose,left[kAnimThrow]);
+            assert(cache.sample(&owner[0],look,kAnimNeutral,.125f,true,&pose));
+            equal(pose,left[0]);
+        }
+    }
+    // Free just one slot, reassign it, then age it out while keeping
+    // the remaining slots pinned. Recycling is allowed after two full frames.
+    cache.forget(&owner[0]);
+    ToonCache::Pose pose;
+    assert(!cache.sample(&owner[peers],look,peers,.125f,true,&pose));
+    for (int i=0;i<2;++i) hostFrame(cache);
+    assert(cache.sample(&owner[peers],look,peers,.125f,true,&pose));
+    for (int frame=1;frame<=3;++frame) {
+        hostFrame(cache);
+        for (int i=1;i<peers;++i)
+            assert(cache.sample(&owner[i],look,i,.125f,true,&pose));
+        assert(!cache.sample(&owner[peers+1],look,peers+1,.125f,true,&pose));
+    }
+    hostFrame(cache);
+    assert(!cache.sample(&owner[peers+1],look,peers+1,.125f,true,&pose));
+    hostFrame(cache);
+    assert(cache.sample(&owner[peers+1],look,peers+1,.125f,true,&pose));
+    assert(allocations==initial);
+    cache.shutdown();
+    assert(!live);
+    std::printf("PASS 64 distinct peer clips plus local, stereo sharing and recycling, motion=%d\n",motion);
+}
+
 int main() {
+    checkCrowd(false);
+    checkCrowd(true);
     checkMotion();
     checkLegacyEyeSlots();
     checkResidentClip();
