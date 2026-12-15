@@ -393,7 +393,7 @@ class StageGame(unittest.TestCase):
         self.expect_reject(path, bytes(bad))
 
     def test_reject_floor_records(self):
-        """Level::loadFloor reads every door frame (52 bytes) and floor triangle (40 bytes)."""
+        """Door frames (52 bytes) and floor triangles (40 bytes) stay inside their sections."""
         key, path = club_floor("club_10500_0_0")
         path = self.data / "level" / path
         rooms = game.club_rooms(0, 0)
@@ -427,7 +427,15 @@ class StageGame(unittest.TestCase):
         write(self.data / "level" / path, tlf(key, game.club_rooms(0, 0), doors=0, tris=0))
         key, path = club_floor("club_10500_0_1")
         write(self.data / "level" / path, tlf(key, game.club_rooms(0, 1), doors=3, tris=5))
+        key, path = club_floor("club_10500_0_2")
+        write(self.data / "level" / path, tlf(key, game.club_rooms(0, 2), doors=32, tris=5))
         self.stage()
+
+    def test_reject_floor_doors_over_client_limit(self):
+        """level.h keeps 32 door frames; a complete 33-door floor would lose one."""
+        self.assertIn("kMaxDoorFrames = 32;", (ROOT / "source/world/level.h").read_text())
+        key, path = club_floor("club_10500_0_0")
+        self.expect_reject(self.data / "level" / path, tlf(key, game.club_rooms(0, 0), doors=33, tris=5))
 
     def test_runtime_and_bake_names_agree(self):
         golf = (ROOT / "source/world/golf.cpp").read_text()

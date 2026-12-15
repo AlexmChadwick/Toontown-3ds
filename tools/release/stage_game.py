@@ -62,6 +62,8 @@ TLF = struct.Struct("<4sHHIHHHHIIIIIII")
 TLF_PIECE = struct.Struct("<48sHBBhH12f3f3f")
 TLF_DOOR = struct.Struct("<HH12f")
 TLF_TRI = struct.Struct("<HH9f")
+# level.h kMaxDoorFrames: Level::loadFloor keeps at most this many door frames.
+TLF_MAX_DOORS = 32
 TMZ = struct.Struct("<4sHBB")
 TMZ_SECTION = struct.Struct("<12f")
 TMZ_BLOCK = struct.Struct("<16s12f")
@@ -194,8 +196,8 @@ def tlf_rooms(name, data, key):
     if (magic, version, kind, facility, layout, floor) != (b"TLF1", 1, 2, *key) or size != len(data):
         raise ValueError(f"invalid floor {name}")
     # bake_facility_floors.py writes pieces, door frames, floor triangles and collision in that
-    # order; Level::loadFloor reads every record of each, so no array may run into the next.
-    if not (TLF.size <= pieces_off and pieces_off + pieces * TLF_PIECE.size <= doors_off
+    # order, so no array may run into the next.
+    if not (doors <= TLF_MAX_DOORS and TLF.size <= pieces_off and pieces_off + pieces * TLF_PIECE.size <= doors_off
             and doors_off + doors * TLF_DOOR.size <= tris_off
             and tris_off + tris * TLF_TRI.size <= coll_off and coll_off + coll_size <= size):
         raise ValueError(f"invalid floor {name}")
