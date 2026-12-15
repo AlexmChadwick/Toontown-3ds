@@ -523,6 +523,11 @@ Lessons recorded for agents:
 - **Street interest includes the branch zone** (`Street.doEnterZone`): the cell, its vis list
   and `zone - zone % 100`, which holds every `DistributedBuilding`. Without it, buildings,
   doors and field offices vanish on the first cell change.
+- **Street files are named by branch.** A tunnel arrives in a cell (2226), but `.tz`, `.tap`, `.tsb`
+  and `_cogsign.ttm` are baked per branch (2200): build their paths with `world::fileZoneOf`. The
+  cell id once left Loopy Lane without animated props or Cog building data after a tunnel. The
+  parsed `.tsb` and the animated prop set stay through the street's interiors (interiors have no
+  `.tap`), so walking back out reads neither.
 - **No teleports while busy.** Teleports are refused on the trolley, in a minigame or its gag
   purchase, and in battle (the book is disabled there upstream). Leaving mid-purchase stranded
   the session for the rest of the game.

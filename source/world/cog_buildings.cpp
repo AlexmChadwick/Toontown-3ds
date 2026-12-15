@@ -30,8 +30,18 @@ void CogBuildings::setZone(uint32_t zone) {
     // flats load when a building of that department is first seen (ensureModels).
     const bool street = placeKind(zone) == PlaceKind::Street;
     const u64 t0 = svcGetSystemTick();
-    unloadExterior();
-    if (street) loadExterior(zone);
+    // The parsed .tsb stays through the street's interiors and its playground, so walking back
+    // out reads nothing (it was 50 to 59 ms of each street re-entry frame in Old Azahar). Another
+    // street, hood or a Cog HQ frees it. Models and the hidden set are per place as before.
+    const uint32_t branch = street ? fileZoneOf(zone) : 0;
+    const bool keep = street ? branch == exteriorZone_
+                             : zone < 10000 && exteriorZone_ && exteriorZone_ / 1000 == zone / 1000;
+    unloadExteriorModels();
+    if (!keep) {
+        freeExteriorData();
+        exteriorZone_ = branch;
+        if (street) loadExterior(zone);
+    }
     const u64 t1 = svcGetSystemTick();
     // ---- cogdo exterior: geometry and door anchor ----
     // The shell (51 KB linear) is read on the first street and kept through playgrounds and
@@ -451,7 +461,7 @@ void CogBuildings::loadExterior(uint32_t zone) {
     free(data);
     if (!ok) {
         TT_LOG("cog buildings: %s is corrupt, ignored", path);
-        unloadExterior();
+        freeExteriorData();
         return;
     }
     numBlocks_ = count;
@@ -459,6 +469,12 @@ void CogBuildings::loadExterior(uint32_t zone) {
 }
 
 void CogBuildings::unloadExterior() {
+    unloadExteriorModels();
+    freeExteriorData();
+    exteriorZone_ = 0;
+}
+
+void CogBuildings::freeExteriorData() {
     free(blocks_);
     free(flats_);
     free(boxes_);
@@ -466,6 +482,9 @@ void CogBuildings::unloadExterior() {
     flats_ = nullptr;
     boxes_ = nullptr;
     numBlocks_ = 0;
+}
+
+void CogBuildings::unloadExteriorModels() {
     numHidden_ = 0;
     hideRevision_ = 0;
     for (render::Model& m : landmarks_) m.unload();
@@ -483,7 +502,8 @@ void CogBuildings::unloadExterior() {
 }
 
 const CogBuildings::Block* CogBuildings::findBlock(uint32_t block) const {
-    if (!exteriorOk_) return nullptr;
+    // The kept .tsb of a street is not this place's while we are in its interiors or playground.
+    if (!exteriorOk_ || exteriorZone_ != fileZoneOf(zone_)) return nullptr;
     for (int i = 0; i < numBlocks_; ++i)
         if (blocks_[i].block == block) return &blocks_[i];
     return nullptr;

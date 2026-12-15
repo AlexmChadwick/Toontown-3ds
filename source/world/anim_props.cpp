@@ -72,6 +72,7 @@ void AnimProps::shutdown() {
     queuedMs_ = 0;
     numKinds_ = count_ = 0;
     zone_ = 0;
+    parked_ = false;
     hold_ = false;
     holdSeconds_ = 0.0f;
 }
@@ -89,8 +90,18 @@ void AnimProps::setZone(uint32_t zoneId) {
     // A street's props are baked for the whole branch: a tunnel into cell 2226 had looked for
     // 2226.tap and left Loopy Lane without its animated hydrants, mailboxes and trash cans.
     zoneId = fileZoneOf(zoneId);
+    // Interiors have no .tap (anim_props.py runs from bake_street.py only). Inside one of the
+    // same hood the street's or playground's set is parked, not freed: walking back out read the
+    // .tap again and re-queued every kind (28 to 33 ms of the load frame in Old Azahar), and the
+    // interior's own probe was a failed SD open (16 ms).
+    if (placeKind(zoneId) == PlaceKind::Interior && zone_ && zoneId / 1000 == zone_ / 1000) {
+        parked_ = true;
+        return;
+    }
+    parked_ = false;
     if (zoneId == zone_) return;
     shutdown();
+    if (placeKind(zoneId) == PlaceKind::Interior) return;
     zone_ = zoneId;
     char path[96];
     snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu.tap", static_cast<unsigned long>(zoneId));
@@ -216,7 +227,7 @@ void AnimProps::pump() {
 }
 
 void AnimProps::draw(render::Renderer& renderer, float eyeX, float eyeY, uint32_t nowMs) {
-    if (!count_) return;
+    if (!count_ || parked_) return;
     const float maxDist = render::activeQuality().drawDistance;
     // Nearest first, kMaxDrawn at most: a long Dreamland street holds 22 trash cans.
     int order[kMaxDrawn];

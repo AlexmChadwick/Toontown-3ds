@@ -67,7 +67,8 @@ private:
     int numKinds_ = 0;
     Instance instances_[kMaxInstances];
     int count_ = 0;
-    uint32_t zone_ = 0;
+    uint32_t zone_ = 0;  // file zone of the loaded set (a street branch or playground)
+    bool parked_ = false; // inside an interior of zone_'s hood: kept, not drawn
     uint64_t queuedMs_ = 0;
     bool hold_ = false;
     float holdSeconds_ = 0.0f;

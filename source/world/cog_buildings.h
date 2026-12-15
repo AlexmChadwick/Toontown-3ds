@@ -63,7 +63,9 @@ private:
     static constexpr int kWalls = 10;  // storage_town.dna suit_wall codes
     static constexpr int kMaxHidden = 16;
     void loadExterior(uint32_t zone);
-    void unloadExterior();
+    void unloadExterior();        // models and the parsed .tsb
+    void unloadExteriorModels();  // per place: Cog pieces and the hidden set
+    void freeExteriorData();      // the parsed .tsb (blocks, flats, boxes)
     const Block* findBlock(uint32_t block) const;
     void elevatorMatrix(const Block& b, int dept, float out[12]) const;
     void ensureModels(int dept, const Block& b);
@@ -77,6 +79,7 @@ private:
     Flat* flats_ = nullptr;
     Box* boxes_ = nullptr;
     int numBlocks_ = 0;
+    uint32_t exteriorZone_ = 0;          // street branch whose .tsb was read (0 = none)
     bool exteriorOk_ = false;            // suit_exterior.bin read
     float signOrigin_[kDepts][12] = {};
     float doorOrigin_[kDepts][12] = {};
