@@ -1,4 +1,4 @@
-214a2c68afd6ac0a288a922bcf6bee4b45a3921d
+f048c4e227d8c97b9317c1081f236aa02b4cd576
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -162,10 +162,16 @@ thread without the main thread waiting, and battle, Cog attack and
 Make-a-Toon sounds load on the shared loader (read ahead where the name is
 known): no music or sound frame passes 50 ms in those runs, battle fps
 window minimum 26.9 to 29.9 ([audio](d15-audio.txt)).
+Fishing read its rod, bob, line, ripples, splash sounds, panel art, pole
+hand tracks and fish photos on the main thread: a 303 ms frame when the
+Toon sat down, 58 to 75 ms frames at each new pole clip and 93 ms at the
+catch. They now load on the shared loader, read ahead as the Toon nears a
+spot: 8 such frames to 0 in the fishing steps ([fishing](d15-fishing.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `214a2c68afd6ac0a288a922bcf6bee4b45a3921d`
-- Previous product: `c7f9a8312bc1fa9197727db358f69991aea3c610` (3DSX `d09ab522`, CIA `cabd5eec`)
+- Product: `f048c4e227d8c97b9317c1081f236aa02b4cd576`
+- Previous product: `214a2c68afd6ac0a288a922bcf6bee4b45a3921d` (3DSX `b7e0c8c9`, CIA `ca37b9ed`)
+- Earlier product: `c7f9a8312bc1fa9197727db358f69991aea3c610` (3DSX `d09ab522`, CIA `cabd5eec`)
 - Earlier product: `cda3e7510a14ce87944ccbac63a3aecc3191d193` (3DSX `973df331`, CIA `f0cf9f3b`)
 - Earlier product: `e6e6730e23d99fc6db4cb4fcb72280133e10838d` (3DSX `4a6e970f`, CIA `84e86da6`)
 - Earlier product: `d1fd717afb56c5bf7548a3055ba208c8d3b9b301` (3DSX `91fca381`, CIA `bc14f96d`)
@@ -174,8 +180,8 @@ window minimum 26.9 to 29.9 ([audio](d15-audio.txt)).
 - Earlier product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
 - Earlier product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
 - Earlier product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
-- `toontown3ds.3dsx` SHA-256: `b7e0c8c9503e6753c764eddd7583ec13aa9e7c60a7fce55639d11a8e94c14979`
-- `toontown3ds.cia` SHA-256: `ca37b9ede5cc2a91047377af150b9663b26255958dce3ecf3bae82ba3ae376d8`
+- `toontown3ds.3dsx` SHA-256: `229c24bd206edfe4470921da0d359124b6c9e589b81e0ce22a64ad0ff46fce0c`
+- `toontown3ds.cia` SHA-256: `5ef188c94aad4c1257b945a1be454a12a28e73cab4e26c6b782754159e12d550`
 - Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
@@ -554,3 +560,8 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    first gag sound of a session may come about a frame or two late, it is
    read on the loader now). In Make-a-Toon, each room drop must make its
    crash sound with no stutter.
+34. Walk up to a fishing spot in Toontown Central and sit down: no stutter
+   as the Toon sits, the rod must appear in the hand (not floating at the
+   dock edge for more than a moment), and the bottom screen must show the
+   fishing panel art. Cast until a catch: the splash must sound when the
+   bob lands, and the catch panel must show the fish photo with no stutter.

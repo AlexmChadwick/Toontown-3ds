@@ -1,0 +1,46 @@
+Fishing with no SD read on the main thread, 2026-12-15
+Old 3DS Azahar (Linux, Xvfb, software GL), CIA runs, audio on through the
+DSPFIRM stand-in, offline (TT_OFFLINE=1). Emulator timing is not cycle
+accurate; console timing is owed (HARDWARE-OWED 34).
+
+Product: f048c4e. Before: 214a2c6 (round 27 CIA, run r28-fish-base).
+
+Change (f048c4e): rod, bob, line, ripples, both splash sounds and the
+fishingGui art are requested on the shared AssetLoader once the Toon is
+within 40 units of a fishing spot (and again on sit-down) and installed as
+they arrive; drawing skips a model until then. The pole hand tracks
+(torso_<key>_<clip>.jnt) load on the loader; until one arrives the rod sits
+at the spot's fixed hand point (it is still scaling in from 0.01). The fish
+photo atlas (512 KB RomFS) is read from the first cast and taken by the first
+photo drawn; a read nobody drew is dropped when the Toon is idle.
+
+Fishing steps (AUTOTEST_ONLY="go fishing,pad: fish,fish:"), frames >= 50 ms
+that are not screenshot frames, ms
+  frame                                   214a2c6   f048c4e
+  sit-down ('go fishing', 8 SD reads)     302.9     none
+  pole / cast / reel .jnt reads (5)       58 to 75  none
+  catch photo (fish_photos.ttm)           92.8      none
+  total non-shot hitch frames             8         0
+Screenshot frames (about 142 ms, the dump itself) are the same in both.
+The 'go fishing' step teleports onto the spot, so it sees no read-ahead: the
+models arrive a few frames after sitting down. Walking up, they are resident
+before the spot triggers.
+
+Frames: every fishing shot matches the round 27 build apart from animation
+phase (rod in the hand, panel art, bob and line drawn):
+/workspace/shots/codex-3ds-oldperf/r29d15-fish-cmp.png (reviewed).
+
+Regression on the same CIA (audio on, offline): travel check passes (8
+arrivals, four door endpoints, both Playground actions, titles); only
+loading card frames pass 50 ms (66 to 117 ms, as round 27); four-Cog movies
+pass with 0 hitch frames.
+
+Not changed here: boat sounds and deck collision still read on the main
+thread at a boat spawn (a loader version is written but no boat exists
+without a real server, so it was not run). The 50.1 ms battle-start .tsp
+read seen in the four-Cog fixture is a fixture artifact (it sends a 2100
+suit planner while the Toon is in 2000); street arrival reads it behind the
+loading card.
+
+Logs kept: r28-fish-base, r29-fish-fc, r29-trv-fc, r29-bat-fc, r29d15-cia
+(lane directory, not in the repo).

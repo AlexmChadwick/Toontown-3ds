@@ -601,3 +601,12 @@ its hood, and battle, Cog attack and Make-a-Toon sounds load on the shared
 loader (world/sfx_cache). Old Azahar audio-on: arrival music 0 ms, no
 music or sound frame over 50 ms, four-Cog battle fps window minimum 26.9
 to 29.9, busy unchanged. See [d15-audio.txt](d15-audio.txt).
+
+Fishing (round 29, product `f048c4e`, 3DSX `229c24bd`, CIA `5ef188c9`):
+the round 27 build read every fishing asset on the main thread, with audio
+on: a 302.9 ms frame at sit-down, 58 to 75 ms frames at each new pole clip
+and 92.8 ms at the catch photo. Fishing models, sounds, panel art, hand
+tracks and photos now load on the shared loader, read ahead near a spot.
+Old Azahar fishing steps: 8 non-screenshot frames over 50 ms to 0; travel
+and four-Cog regressions unchanged. See [d15-fishing.txt](d15-fishing.txt).
+

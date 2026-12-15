@@ -2938,3 +2938,10 @@ before, TTC return 188 / 192 ms before); four-Cog movies pass, hitches 9 (max 13
 Make-a-Toon crash-sound stall (209.7 ms before). Frames reviewed. CIA boots (cia_profile 268 MHz
 / no L2 / Legacy 64 MB). 0 panics. Console timing and sound owed.
 
+`r28-fish-base`, `r29-fish-fc`, `r29-trv-fc`, `r29-bat-fc`, `r29d15-cia`, Old 3DS Azahar,
+2026-12-15, `f048c4e` (fishing assets on the shared loader, read ahead near a spot), 3DSX
+`229c24bd`, CIA `5ef188c9`, audio on, offline. Fishing steps: non-screenshot hitch frames 8
+(302.9 ms sit-down, 58 to 75 ms pole tracks, 92.8 ms catch photo) to 0; shots match. Travel
+passes (card frames as before), four-Cog movies pass with 0 hitches. CIA boots (cia_profile
+268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
