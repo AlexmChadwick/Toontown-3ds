@@ -20,7 +20,7 @@ struct Entry {
     char path[64];
     size_t offset, size;
 };
-Entry travel[42];
+Entry travel[44];
 unsigned entries = 0;
 unsigned char* bytes = nullptr;
 size_t used = 0;
@@ -81,12 +81,12 @@ size_t tt::data::preloadTravel() {
     for (const char* prop : props) {
         std::snprintf(path, sizeof(path), "romfs:/data/animprops/%s.ttm", prop);
         add(path);
-        // The clip already streams with the prop on return. Use its
-        // cache space for the two synchronous first-street sounds.
-        if (!std::strcmp(prop, "hq_periscope")) continue;
-        std::snprintf(path, sizeof(path), "romfs:/data/animprops/%s.tta", prop);
-        add(path);
     }
+    // The worker streams all three prop clips on the way home. Use
+    // those bytes for the synchronous sky loads after leaving buildings.
+    add("romfs:/baked/sky/tt.ttm");
+    add("romfs:/baked/sky/tt_cloud1.ttm");
+    add("romfs:/baked/sky/tt_cloud2.ttm");
     add("romfs:/data/zones/2000_trolley.ttm");
     add("romfs:/data/cogdo/shell.ttm");
     add("romfs:/data/cogbldg/suit_exterior.bin");
