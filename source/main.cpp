@@ -746,6 +746,8 @@ int main() {
     u32 lastPlaceDraws = 0, lastPlaceTris = 0;
     // The left eye's whole world pass and its zone chunks alone, for the Old battle reserve.
     u32 lastEyeDraws = 0, lastEyeTris = 0, lastZoneDraws = 0, lastZoneTris = 0;
+    // Autotest stats: the largest left-eye frame since the last line, and frames past 150 draws / 15k tris.
+    u32 peakEyeDraws = 0, peakEyeTris = 0, overEyeFrames = 0;
     u32 battleReserveDraws = 70, battleReserveTris = 3000;
     int battleReserveLow = 0;
     float lastCmdBufUsage = 0.0f;
@@ -799,7 +801,7 @@ int main() {
         touchPosition touch;
         hidTouchRead(&touch);
         if (autotest.active() && secondElapsed) {
-            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu replay %lu refused %lx spans %lu+%lu refused %lx morph %lu+%lu place %lu/%lu",
+            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu replay %lu refused %lx spans %lu+%lu refused %lx morph %lu+%lu place %lu/%lu peak %lu/%lu over %lu",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
                    static_cast<unsigned long>(lastStats.modelsSkipped),
                    static_cast<unsigned long>(lastStats.drawCalls), static_cast<unsigned long>(lastStats.triangles),
@@ -813,7 +815,10 @@ int main() {
                    static_cast<unsigned long>(lastStats.spanRefused),
                    static_cast<unsigned long>(lastStats.morphCopies),
                    static_cast<unsigned long>(lastStats.morphRecords),
-                   static_cast<unsigned long>(lastPlaceDraws), static_cast<unsigned long>(lastPlaceTris));
+                   static_cast<unsigned long>(lastPlaceDraws), static_cast<unsigned long>(lastPlaceTris),
+                   static_cast<unsigned long>(peakEyeDraws), static_cast<unsigned long>(peakEyeTris),
+                   static_cast<unsigned long>(overEyeFrames));
+            peakEyeDraws = peakEyeTris = overEyeFrames = 0;
             const tt::alloc::Counts allocNow = tt::alloc::counts();
             const tt::log::Stats logStats = tt::log::takeStats();
             TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f allocs %lu+%lu log %lu/%lu us %lu lines %lu queued",
@@ -4169,6 +4174,9 @@ int main() {
             if (e == 0) {
                 lastEyeDraws = renderer.stats().drawCalls;
                 lastEyeTris = renderer.stats().triangles;
+                if (lastEyeDraws > peakEyeDraws) peakEyeDraws = lastEyeDraws;
+                if (lastEyeTris > peakEyeTris) peakEyeTris = lastEyeTris;
+                if (lastEyeDraws > 150 || lastEyeTris > 15000) overEyeFrames++;
             }
         }
         renderer.endWorld();
