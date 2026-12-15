@@ -39,6 +39,9 @@ void frameEnd();
 // Repeated calls share that fence. Assets already referenced in a frame
 // being assembled must still be retired after its submission.
 void frameSync();
+// After the loading card was submitted, the old zone can retire as soon
+// as GX is finished. The next frameBegin still paces the card animation.
+void fenceForZoneLoad();
 #else
 inline void frameSync() {
     if (vblankLive()) C3D_FrameSync();

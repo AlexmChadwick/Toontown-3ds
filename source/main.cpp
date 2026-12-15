@@ -2873,6 +2873,10 @@ int main() {
                 zonePhase = ZonePhase::Cover;
                 TT_LOG("load: cover zone %lu", static_cast<unsigned long>(zoneDest));
             } else if (zonePhase == ZonePhase::Cover) {
+                // Retire all old geometry behind one completed queue. At
+                // 60 Hz waiting for a refresh here would also charge the
+                // next FrameBegin for a second refresh on the same card.
+                tt::gpu::fenceForZoneLoad();
                 remoteToons.clear();
                 const u32 previous = place.zoneId();
                 tt::data::SnapshotBytes exterior;

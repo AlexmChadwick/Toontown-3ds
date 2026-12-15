@@ -63,17 +63,25 @@ void frameEnd() {
     gSubmitted = true;
 }
 
-__attribute__((noinline)) void frameSync() {
+static inline void finishSubmission(bool waitForRefresh, [[maybe_unused]] uintptr_t caller) {
     if (!vblankLive() || !gSubmitted) return;
 #if TT_PROFILE
     const uint64_t t0 = svcGetSystemTick();
 #endif
     C3Di_RenderQueueWaitDone();
     gSubmitted = false;
-    if (vblankLive()) C3D_FrameSync();
+    if (waitForRefresh && vblankLive()) C3D_FrameSync();
 #if TT_PROFILE
-    prof::noteSync(svcGetSystemTick() - t0, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
+    prof::noteSync(svcGetSystemTick() - t0, caller);
 #endif
+}
+
+__attribute__((noinline)) void frameSync() {
+    finishSubmission(true, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
+}
+
+__attribute__((noinline)) void fenceForZoneLoad() {
+    finishSubmission(!gHighFrameRate, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
 }
 
 bool allWorkersJoined() { return !gLeftWorker; }

@@ -108,9 +108,23 @@ int main() {
     gpu::frameSync();
     assert(fences == 3 && vblanks == 3 && !pending);
     assert(gpu::frameBegin());
+    gpu::fenceForZoneLoad(); // No queue clear during recording.
+    assert(fences == 3 && vblanks == 3);
+    const u32 card = tick;
+    gpu::frameEnd();
+    gpu::setVblankLive(false);
+    gpu::fenceForZoneLoad();
+    assert(pending && fences == 3 && vblanks == 3);
+    gpu::setVblankLive(true);
+    gpu::fenceForZoneLoad();
+    gpu::frameSync(); // Old zone unloading shares this fence.
+    assert(!pending && fences == 4 && vblanks == 3 && tick == card);
+    assert(gpu::frameBegin() && tick - card == 1);
     gpu::frameEnd();
     const u32 back = tick;
     gpu::setHighFrameRate(false);
+    gpu::fenceForZoneLoad();
+    assert(!pending && fences == 5 && vblanks == 4);
     assert(gpu::frameBegin() && tick - back == 2);
     gpu::frameEnd();
     assert(gpu::joinBounded(&tick, "finished") && gpu::allWorkersJoined());
