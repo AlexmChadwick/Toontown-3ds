@@ -23,6 +23,7 @@
 #include "world/battle_movies.h"
 // [cog attacks]
 #include "world/cog_attacks.h"
+#include "world/sfx_cache.h"
 #endif
 
 namespace tt::world {
@@ -249,15 +250,8 @@ private:
     JntTrack* getJnt(const char* path);
     void prefetchHeldJnt(uint32_t actorId, int track, int level);
 
-    // SFX pool (bounded cache per Rule 8)
-    struct SfxSlot {
-        char name[32] = {};
-        audio::SfxId id = audio::kInvalidSfx;
-        audio::VoiceHandle voice = audio::kNoVoice;
-        uint32_t lastUsed = 0;
-    };
-    static constexpr int kMaxSfxSlots = 6;
-    SfxSlot sfxSlots_[kMaxSfxSlots] = {};
+    // SFX pool (bounded cache per Rule 8); loads on the shared loader, never on this thread.
+    SfxCache sfx_;
 
     uint32_t nowMs_ = 0;
     bool modelsLoaded_ = false;

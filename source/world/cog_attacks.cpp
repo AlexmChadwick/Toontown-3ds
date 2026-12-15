@@ -38,13 +38,7 @@ void CogAttacks::shutdown() {
             propSlots_[i].loaded = false;
         }
     }
-    for (int i = 0; i < kMaxSfx; ++i) {
-        if (sfx_[i].id != audio::kInvalidSfx) {
-            audio::freeSfx(sfx_[i].id);
-            sfx_[i].id = audio::kInvalidSfx;
-        }
-        sfx_[i].name[0] = '\0';
-    }
+    sfx_.clear();
 }
 
 void CogAttacks::reset() {
@@ -171,6 +165,9 @@ void CogAttacks::onAttack(uint32_t attackerId, uint32_t targetId, int attackIdx,
     if (info && info->soundName && info->soundName[0] != '\0') {
         snprintf(atk.soundName, sizeof(atk.soundName), "%s", info->soundName);
         atk.soundAtMs = startMs + info->soundDelayMs;
+        char baseName[32]; // read it now; it plays soundDelayMs later
+        stripOggExtension(atk.soundName, baseName, sizeof(baseName));
+        sfx_.prefetch(baseName, nowMs_);
     }
 
     // Attacker hand location (x0, y0, z0)
@@ -206,6 +203,7 @@ void CogAttacks::update(float dt, uint32_t nowMs, const Battle* battle) {
     (void)dt;
     (void)battle;
     nowMs_ = nowMs;
+    sfx_.pump(nowMs);
 
     for (int i = 0; i < kMaxAttacks; ++i) {
         ActiveAttack& atk = attacks_[i];
@@ -327,41 +325,9 @@ void CogAttacks::draw(render::Renderer& renderer, const Battle* battle) {
 
 void CogAttacks::playSound(const char* soundFile) {
     if (!soundFile || soundFile[0] == '\0') return;
-
     char baseName[32];
     stripOggExtension(soundFile, baseName, sizeof(baseName));
-
-    // Check if loaded in sfx cache
-    for (int i = 0; i < kMaxSfx; ++i) {
-        if (sfx_[i].id != audio::kInvalidSfx && !strcmp(sfx_[i].name, baseName)) {
-            audio::playSfx(sfx_[i].id);
-            return;
-        }
-    }
-
-    // Find free slot
-    int freeIdx = -1;
-    for (int i = 0; i < kMaxSfx; ++i) {
-        if (sfx_[i].id == audio::kInvalidSfx) {
-            freeIdx = i;
-            break;
-        }
-    }
-    if (freeIdx < 0) freeIdx = 0; // replace oldest
-
-    if (sfx_[freeIdx].id != audio::kInvalidSfx) {
-        audio::freeSfx(sfx_[freeIdx].id);
-        sfx_[freeIdx].id = audio::kInvalidSfx;
-    }
-
-    char tsndPath[96];
-    snprintf(tsndPath, sizeof(tsndPath), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", baseName);
-    const audio::SfxId id = audio::loadSfx(tsndPath);
-    if (id != audio::kInvalidSfx) {
-        snprintf(sfx_[freeIdx].name, sizeof(sfx_[freeIdx].name), "%s", baseName);
-        sfx_[freeIdx].id = id;
-        audio::playSfx(id);
-    }
+    sfx_.play(baseName, 1.0f, nowMs_);
 }
 
 } // namespace tt::world

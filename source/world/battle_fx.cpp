@@ -371,12 +371,7 @@ void BattleFx::shutdown() {
         slot.track.unload();
         slot = JntSlot{};
     }
-    for (int i = 0; i < kMaxSfxSlots; ++i) {
-        if (sfxSlots_[i].id != audio::kInvalidSfx) {
-            audio::freeSfx(sfxSlots_[i].id);
-            sfxSlots_[i].id = audio::kInvalidSfx;
-        }
-    }
+    sfx_.clear();
     GagAtlas::instance().shutdown();
     modelsLoaded_ = false;
 }
@@ -464,40 +459,7 @@ void BattleFx::prefetchHeldJnt(uint32_t actorId, int track, int level) {
     getJnt(path);
 }
 
-void BattleFx::playCue(const char* name, float volume) {
-    int best = -1;
-    for (int i = 0; i < kMaxSfxSlots; ++i) {
-        if (sfxSlots_[i].id != audio::kInvalidSfx && !strcmp(sfxSlots_[i].name, name)) {
-            sfxSlots_[i].lastUsed = nowMs_;
-            sfxSlots_[i].voice = audio::playSfx(sfxSlots_[i].id, volume);
-            return;
-        }
-        if (best == -1) {
-            best = i;
-        } else if (sfxSlots_[i].id == audio::kInvalidSfx && sfxSlots_[best].id != audio::kInvalidSfx) {
-            best = i;
-        } else if (!audio::voicePlaying(sfxSlots_[i].voice) && audio::voicePlaying(sfxSlots_[best].voice)) {
-            best = i;
-        } else if (sfxSlots_[i].lastUsed < sfxSlots_[best].lastUsed) {
-            best = i;
-        }
-    }
-
-    if (best >= 0) {
-        if (sfxSlots_[best].id != audio::kInvalidSfx) {
-            audio::freeSfx(sfxSlots_[best].id);
-            sfxSlots_[best].id = audio::kInvalidSfx;
-        }
-        char path[80];
-        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", name);
-        sfxSlots_[best].id = audio::loadSfx(path);
-        if (sfxSlots_[best].id != audio::kInvalidSfx) {
-            strncpy(sfxSlots_[best].name, name, sizeof(sfxSlots_[best].name) - 1);
-            sfxSlots_[best].lastUsed = nowMs_;
-            sfxSlots_[best].voice = audio::playSfx(sfxSlots_[best].id, volume);
-        }
-    }
-}
+void BattleFx::playCue(const char* name, float volume) { sfx_.play(name, volume, nowMs_); }
 
 void BattleFx::onAttack(uint32_t attackerId, uint32_t targetId, int track, int level,
                         uint32_t startMs, uint32_t durMs, uint32_t hitMs, const Battle* battle) {
@@ -512,6 +474,10 @@ void BattleFx::onAttack(uint32_t attackerId, uint32_t targetId, int track, int l
     const MovieTiming timing = getMovieTiming(track, level);
 
     prefetchHeldJnt(attackerId, track, level);
+    // Hit and defeat cues that follow most gag attacks: read them while the attack plays.
+    sfx_.prefetch("toon_hit", nowMs_);
+    sfx_.prefetch("Cog_Death", nowMs_);
+    sfx_.prefetch("ENC_cogfall_apart", nowMs_);
 
     // Spawn held prop for the attacker
     for (int i = 0; i < kMaxProps; ++i) {
@@ -633,6 +599,7 @@ void BattleFx::update(float dt, uint32_t nowMs, const Battle* battle, const Toon
     (void)dt;
     (void)localLook;
     nowMs_ = nowMs;
+    sfx_.pump(nowMs);
 
     if (battle) {
         movies_.update(dt, nowMs, *battle, *this);

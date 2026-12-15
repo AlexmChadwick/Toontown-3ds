@@ -575,8 +575,13 @@ void setMusicVolume(float v) {
     if (gOk && gMusic.active) applyMusicGain();
 }
 
-SfxId loadSfx(const char* path) {
-    if (!gOk) return kInvalidSfx;
+namespace {
+// Parses a single-block mono .tsnd from f into linear memory; closes f.
+SfxId loadSfxFrom(FILE* f, const char* path) {
+    if (!gOk) {
+        fclose(f);
+        return kInvalidSfx;
+    }
     SfxId id = kInvalidSfx;
     for (SfxId i = 0; i < kMaxSfx; ++i)
         if (!gSfx[i].data) {
@@ -585,14 +590,9 @@ SfxId loadSfx(const char* path) {
         }
     if (id == kInvalidSfx) {
         TT_LOG("audio: sfx table full (%d)", kMaxSfx);
+        fclose(f);
         return kInvalidSfx;
     }
-    FILE* f = fopen(path, "rb");
-    if (!f) {
-        TT_LOG("audio: cannot open %s", path);
-        return kInvalidSfx;
-    }
-    setvbuf(f, nullptr, _IONBF, 0);
     TsndHeader h;
     TsndChannel ch[2];
     if (!readHeader(f, path, h, ch)) {
@@ -637,6 +637,25 @@ SfxId loadSfx(const char* path) {
     s.ctx = ctx;
     gLinearUsed += bytes;
     return id;
+}
+} // namespace
+
+SfxId loadSfx(const char* path) {
+    if (!gOk) return kInvalidSfx;
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        TT_LOG("audio: cannot open %s", path);
+        return kInvalidSfx;
+    }
+    setvbuf(f, nullptr, _IONBF, 0);
+    return loadSfxFrom(f, path);
+}
+
+SfxId loadSfxMemory(const uint8_t* data, size_t size, const char* path) {
+    if (!gOk || !data || !size) return kInvalidSfx;
+    FILE* f = fmemopen(const_cast<uint8_t*>(data), size, "rb");
+    if (!f) return kInvalidSfx;
+    return loadSfxFrom(f, path);
 }
 
 void freeSfx(SfxId id) {

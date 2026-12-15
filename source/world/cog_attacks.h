@@ -12,6 +12,7 @@
 #include "render/model.h"
 #include "render/renderer.h"
 #include "world/asset_batch.h"
+#include "world/sfx_cache.h"
 #endif
 
 namespace tt::world {
@@ -87,14 +88,8 @@ private:
 
     uint32_t nowMs_ = 0;
 
-    // SFX bounded cache
-    struct SfxSlot {
-        char name[32] = {};
-        audio::SfxId id = audio::kInvalidSfx;
-        audio::VoiceHandle voice = audio::kNoVoice;
-    };
-    static constexpr int kMaxSfx = 8;
-    SfxSlot sfx_[kMaxSfx] = {};
+    // SFX bounded cache; loads on the shared loader (world/sfx_cache.h).
+    SfxCache sfx_;
     void playSound(const char* soundFile);
 };
 
