@@ -153,6 +153,8 @@ void onStreetCell(void*, uint16_t cell, const uint16_t* zones, int count) {
 // APT lifecycle (HOME menu, sleep): keep the log on the SD card and remember that the
 // console slept, because sockets do not survive sleep on hardware.
 volatile bool gWokeFromSleep = false;
+// Set on SUSPEND / SLEEP, taken by the main loop: the next frame's gap is not frame time.
+volatile bool gAptPaused = false;
 aptHookCookie gAptCookie;
 // citro3d stops counting VBlanks on SUSPEND and resumes only on RESTORE; HOME -> Close goes
 // SUSPEND -> EXIT with no RESTORE, so every C3D_FrameSync after that would hang (see
@@ -166,6 +168,7 @@ void onApt(APT_HookType hook, void*) {
     }
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT) tt::log::flush();
     if (hook == APTHOOK_ONWAKEUP) gWokeFromSleep = true;
+    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP) gAptPaused = true;
 }
 
 struct Prop {
@@ -785,6 +788,18 @@ int main() {
         lastTick = now;
         const float rawDtMs = dt * 1000.0f;
         if (dt > 0.1f) dt = 0.1f; // after HOME menu / sleep
+        if (gAptPaused) {
+            // Back from HOME / sleep: the suspension is not a slow second. Restart the fps
+            // second and the play window so neither reports the gap as frame rate.
+            gAptPaused = false;
+            TT_LOG("window: resumed after %.0f ms", rawDtMs);
+            fpsFrames = 0;
+            fpsTick = now;
+            playStarted = false;
+            playPeakDraws = playPeakTris = playOver = 0;
+            playSeconds = playFrames = playSlowFrames = 0;
+            playMaxFrameMs = 0.0f;
+        }
         fpsFrames++;
         bool secondElapsed = false;
         if (now - fpsTick >= SYSCLOCK_ARM11) {
@@ -839,11 +854,17 @@ int main() {
                    logStats.mainUs, logStats.mainMaxUs, logStats.mainLines, logStats.queued);
             allocMark = allocNow;
         }
+        if (inFrontEnd && playStarted) { // logged out: the next world session starts a fresh window
+            playStarted = false;
+            playPeakDraws = playPeakTris = playOver = 0;
+            playSeconds = playFrames = playSlowFrames = 0;
+            playMaxFrameMs = 0.0f;
+        }
         if (!inFrontEnd && !playStarted && secondElapsed) playStarted = true;
         else if (!inFrontEnd && playStarted) {
             playFrames++;
-            if (rawDtMs >= 50.0f && rawDtMs < 2000.0f) playSlowFrames++; // not HOME / sleep
-            if (rawDtMs < 2000.0f && rawDtMs > playMaxFrameMs) playMaxFrameMs = rawDtMs;
+            if (rawDtMs >= 50.0f) playSlowFrames++;
+            if (rawDtMs > playMaxFrameMs) playMaxFrameMs = rawDtMs;
             if (secondElapsed) {
                 const u32 linK = static_cast<u32>(linearSpaceFree() / 1024);
                 if (playSeconds == 0 || fps < playMinFps) playMinFps = fps;

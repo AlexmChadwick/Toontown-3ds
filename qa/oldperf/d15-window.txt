@@ -19,6 +19,16 @@ window: [play] zone 2000 3d 1 fps 30.0 min 29.9 slow 0 max 35 ms cpu 1.95 gpu 0.
 window: [battle: sound] zone 2000 3d 1 fps 30.0 min 29.9 slow 0 max 35 ms cpu 2.29 gpu 0.50 draws 99 tris 12335 peak 153/13688 over 1 remote 0 heap 4185K linmin 10822K vramfree 3298K
 window: [fight: rounds] zone 2000 3d 1 fps 30.0 min 29.9 slow 0 max 35 ms cpu 2.43 gpu 0.50 draws 137 tris 12152 peak 154/13328 over 1 remote 0 heap 4191K linmin 9930K vramfree 3298K
 
-Reading them: 'slow' counts frames of 50 ms or more (HOME / sleep gaps over 2 s are left out);
+Reading them: 'slow' counts frames of 50 ms or more;
 the window that holds a loading card or an autotest screenshot shows it in 'slow' and 'max'.
 'over' counts every frame past 150 draws or 15k tris (TTC arrival view 15,368 tris: 300 a window).
+
+Round 38 (ap-r38, 3DSX 69f7c331): HOME / sleep no longer lands in a window. Before, the first
+fps second after a resume spanned the whole suspension, so 'min' read near 0 and the window
+covered minutes. Now an APT flag set on SUSPEND / SLEEP makes the next frame log
+'window: resumed after N ms' and restart the fps second and the play window; a return to the
+front end restarts it too. A frame of 2 s or more that is not a suspension now counts in
+'slow' and 'max'. Old Azahar, audio on: travel passes (8 arrivals, four door endpoints, both
+Playground actions, titles), four-Cog movies pass (only the known fixture 2100.tsp frame);
+21 / 14 window lines, no 'resumed' line (the emulator run never suspends). The resume path
+itself is console-owed (HARDWARE-OWED 41).

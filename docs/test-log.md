@@ -2978,3 +2978,8 @@ CIA boots (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing
 - 3DSX `336fc66f`, no C++ warnings. Travel passes; four-Cog movies pass with no hitch line; travel hitches are autotest shots only.
 - Window lines read 29.8 to 30.0 fps, lowest 1 s 26.8 to 29.9, heap 2.9 to 4.2 MB, lowest linear free 8.4 to 12.5 MB, VRAM free 3.3 to 3.9 MB. Evidence qa/oldperf/d15-window.txt.
 - Emulator only; console fps owed (HARDWARE-OWED 40).
+
+## 2026-12-15 Window line restarts after HOME / sleep (Old Azahar, CIA, audio on)
+- 3DSX `69f7c331`, no C++ warnings. Travel passes (8 arrivals, four door endpoints, both Playground actions, titles); four-Cog movies pass, only the known fixture 2100.tsp frame (51.2 ms).
+- 21 / 14 window lines, no `resumed` line (the run never suspends); TTC pad shot normal.
+- The resume path itself is console-owed (HARDWARE-OWED 41).

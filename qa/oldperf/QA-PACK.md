@@ -633,3 +633,7 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    or more, longest frame, draws, triangles, lowest linear free). These are
    the console numbers the emulator cannot give
    ([window lines](d15-window.txt)).
+41. Press HOME during world play, wait about 30 s, return; then close the lid
+   for about 30 s and open it. log.txt should show `window: resumed after`
+   about 30000 ms each time, and the next `window:` line should read near
+   30 fps with no slow frame from the gap. Say if either is missing.
