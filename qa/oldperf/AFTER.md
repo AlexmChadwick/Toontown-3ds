@@ -629,3 +629,9 @@ two main-thread opens. The front block is now read on the shared loader during t
 on: Loopy Lane first arrival validate 93 to 1 ms and its frame 225.7 to 126.7 ms (76 ms of that is
 the autotest card shot), re-entry validate 11 to 27 to 1 ms, the street walk-out and TTC return
 frames 67 to 83 ms to under 50. See [d15-zone-front.txt](d15-zone-front.txt).
+
+Building anchors (round 32, product `ee64c07`, 3DSX `c481ba6b`, CIA `980759e7`): every street
+arrival formatted and scanned anchor names for 128 block numbers (7 to 9 ms). One pass over the
+points gives the same anchors (identical on all 577 baked .pts files). Old Azahar: zone sync anchors
+7 to 9 ms to 0, the Punchline Place arrival frame 50.1 ms to under 50. See
+[d15-anchors.txt](d15-anchors.txt).

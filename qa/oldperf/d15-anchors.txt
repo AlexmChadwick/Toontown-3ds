@@ -1,0 +1,43 @@
+Building anchors in one pass, 2026-12-15
+Old 3DS Azahar (Linux, Xvfb, software GL), CIA runs, audio on through the
+DSPFIRM stand-in, offline travel route and four_cogs.py --movies. Emulator
+timing is not cycle accurate; console timing is owed (HARDWARE-OWED 37).
+
+Product: ee64c07. Before: 165157c (run r31-trv-fs).
+
+Cause: every street / playground arrival frame ran
+CogBuildings::syncAnchors, which called Place::buildingPoint for each of 128
+DNA block numbers. Each call formatted four names ("tb<n>", "tb<n>:",
+"sz<n>", "sz<n>:") and scanned every anchor point (about 100 on a street),
+roughly 50k string compares per arrival.
+
+Change: Place::buildingPoints fills every block in one pass over the points
+with the same choice as buildingPoint (rank tb<n>, tb<n>:<root> without
+"door" after the colon, sz<n>, sz<n>:<root>; the first point of a rank wins;
+numbers as %lu prints them). Host check (one-off harness of the old and new
+code): identical result for every block on all 577 baked .pts files (37 zone,
+539 interior, ttc_sz) plus hand-made edge cases (leading zero, 4-digit block,
+door names, rank order).
+
+Travel route (r31-trv-fs = 165157c, r32-trv-ba = ee64c07)
+  'zone sync <zone> ms: anchors'      7 to 9 ms     0 (not printed)
+  Punchline Place arrival frame       50.1 ms       under 50 (no hitch)
+  frames >= 50 ms that are not autotest screenshots   1   0
+
+New log lines: "place: previous place unloaded in N ms" (11 to 23 ms on
+street / playground loads) and "zone unload: join / sync / free" when that
+part is over 1 ms (it never was). The rest of the unload is after the model
+frees, most likely the fclose of the 128 KiB-buffered chunk handle; an SD
+call costs about a vblank in Azahar, so it is left alone pending console
+numbers.
+
+Checks: travel passes (8 arrivals 2226 2742 2200 2742 2200 2000 2301 2000,
+four door endpoints, both Playground actions, interior map titles);
+four-Cog movies pass with no frame over 50 ms; 0 panics. Frames match
+165157c apart from periscope phase and Toon pose
+(/workspace/shots/codex-3ds-oldperf/r32d15-ba-sheet.png, reviewed).
+
+Pack build (r32d15-cia2): full rebuild of ee64c07 reproduced 3DSX c481ba6b
+(no C++ warnings, static 4.03 MB), CIA 980759e7, cia_profile 268 MHz / no
+L2 / Legacy 64 MB / DSP / VRAM RO; the CIA boots as Old 3DS and finishes its
+autotest (run frame reviewed).

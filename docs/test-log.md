@@ -2963,3 +2963,8 @@ Loopy Lane tunnel arrival frame 284.5 to 225.7 ms, shots match; four-Cog movies 
 re-entry validate 11 to 27 to 1 ms, walk-out and TTC return frames under 50 ms, shots match; four-Cog
 movies pass. CIA boots (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
 
+`r32-trv-ba`, `r32-bat-ba`, `r32d15-cia2`, Old 3DS Azahar, 2026-12-15, `ee64c07` (building anchors
+in one pass), 3DSX `c481ba6b`, CIA `980759e7`, audio on, offline. Travel passes, zone sync anchors
+7 to 9 ms to 0, no non-screenshot frame over 50 ms, shots match; four-Cog movies pass with no hitch.
+CIA boots (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
