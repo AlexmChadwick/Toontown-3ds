@@ -651,3 +651,8 @@ under 148. Travel: the TTC playground arrival view draws 139 draws / 15,368 tria
 Crowds (round 35, product unchanged `94b6bd3`): Old Azahar TTC with 8 stress Toons draws 246 / 19,377
 (zone 113 / 13,660), 16 Toons 358 / 24,265. An Old frame reserve outside battle brought 8 Toons to 199 /
 14,907 but dropped visible scenery, so it was not adopted. See [d15-crowd.txt](d15-crowd.txt).
+
+Window lines (round 37, product `1a6bda0`, 3DSX `336fc66f`, CIA `678b2524`): world play logs a
+`window:` line every 10 s, with or without autotest; no rendering change. Old Azahar travel and
+four-Cog movies: 29.8 to 30.0 fps per window, lowest second 26.8 to 29.9 (card and screenshot
+windows), lowest linear free 8.4 MB (four-Cog rounds). See [d15-window.txt](d15-window.txt).

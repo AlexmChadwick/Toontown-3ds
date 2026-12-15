@@ -1,4 +1,4 @@
-94b6bd35913a255d2f8a9496c03f5fcd9af84c65
+1a6bda0a9b26288b88e0e27062d204d8659f281e
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -198,10 +198,14 @@ With 8 Toons in view in TTC the Old frame is about 246 draws / 19.4k
 triangles. Letting the zone leave room for them outside battle dropped
 visible scenery (sky through the hills, ground holes with more Toons), so
 it was not adopted ([crowd](d15-crowd.txt)).
+World play now logs a `window:` line every 10 s (fps, slowest second,
+frames of 50 ms or more, draws, memory), so a plain console session's
+log.txt holds its own numbers ([window lines](d15-window.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `94b6bd35913a255d2f8a9496c03f5fcd9af84c65`
-- Previous product: `bf1adcdb9495cbc006accea725660f2cddcad27f` (3DSX `3c4de510`, CIA `08e9a93b`)
+- Product: `1a6bda0a9b26288b88e0e27062d204d8659f281e` (3DSX `336fc66f`, CIA `678b2524`)
+- Previous product: `94b6bd35913a255d2f8a9496c03f5fcd9af84c65` (3DSX `08bbc0bc`, CIA `b3bfc40f`)
+- Earlier product: `bf1adcdb9495cbc006accea725660f2cddcad27f` (3DSX `3c4de510`, CIA `08e9a93b`)
 - Earlier product: `ee64c074b1246955b5074a81eb83029a9acf933d` (3DSX `c481ba6b`, CIA `980759e7`)
 - Earlier product: `165157c2b9e9418592d493ea798e589e6f716105` (3DSX `fe36611f`, CIA `3cc6b5d9`)
 - Earlier product: `7c71fefc8be21a14fc0eaed3d8a73d0853018ced` (3DSX `1cc2b1e4`, CIA `e1ffdb6e`)

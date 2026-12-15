@@ -1,4 +1,4 @@
-Product: this commit (window log line). Old Azahar 100 percent, CIA with audio on (DSPFIRM stand-in), offline.
+Product: 1a6bda0a9b26288b88e0e27062d204d8659f281e (3DSX 336fc66f, CIA 678b2524; CIA boots, r37d15-cia). Old Azahar 100 percent, CIA with audio on (DSPFIRM stand-in), offline.
 Not cycle accurate; Azahar charges almost no GPU time, so fps here is not a console number.
 
 Change: world play (autotest or not) logs one 'window:' line every 10 s to log.txt:
