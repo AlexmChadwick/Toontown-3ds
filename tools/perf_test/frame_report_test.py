@@ -51,3 +51,30 @@ for bad in (log, motion + motion, motion.replace(finish, ''), motion.replace(win
         continue
     raise AssertionError('classified a late or incomplete run as on time')
 print('60 fps motion check passed coverage, late, screenshot and incomplete run cases')
+
+check_streets = module['check_streets']
+streets = startup
+for cell, name, control in ((2226, 'Loopy Lane', 'touch'), (2301, 'Punchline Place', 'pad')):
+    streets += (f'net: now in zone {cell}\ntransition: tunnel in complete in zone {cell}\n'
+                + window('travel: ' + name) + f"autotest: step 1 'travel: Playground {control}'\n")
+    if control == 'pad':
+        streets += 'padnav: tab_map activate 100\n'
+    streets += (f'map: playground from {cell} -> 2000\nnet: now in zone 2000\n'
+                'transition: teleport in complete in zone 2000\n' + window('travel: Playground ' + control))
+streets += finish
+assert check_streets(streets) == 240
+assert check_streets(motion.replace(finish, streets[len(startup):])) == 660
+for bad in (motion, streets.replace('2226', '2301'), streets.replace('padnav:', 'missing:'),
+            streets.replace('net: now in zone 2000', 'reconnect wait', 1),
+            streets.replace('transition: teleport in complete in zone 2000', '', 1),
+            streets.replace(window('travel: Playground pad'), ''),
+            streets.replace(" 'travel: Playground touch'", ''),
+            streets.replace('-> 2000', '-> 3000'), 'PANIC:\n' + streets,
+            streets.replace(finish, 'shot: path ok\n' + finish),
+            streets.replace('starts 60 late 0 longest 1', 'starts 58 late 2 longest 2', 1)):
+    try:
+        check_streets(bad)
+    except ValueError:
+        continue
+    raise AssertionError('accepted a late, disconnected or incomplete street test')
+print('60 fps street check passed timing, coverage, controls and live return cases')

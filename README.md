@@ -293,6 +293,20 @@ start in those windows or additional steps fails the check. Keep crowd
 stress in a separate run to measure it independently. This tests the
 frame starts recorded in the log. Only a console run measures the device.
 
+To check both street returns in an online test district, start in Toontown
+Central with the world autotest file below. Use a test guest.
+
+```text
+only travel: map,travel: approach linktunnel_tt_,travel: Loopy Lane,travel: Playground,travel: Punchline Place,travel: focus
+shots off
+```
+
+Run `python3 tools/perf_test/frame_report.py --check-streets-60 path/to/log.txt`.
+The check requires a tunnel arrival on Loopy Lane, a touch return, a tunnel
+arrival on Punchline Place and a pad return, in order. It rejects disconnects,
+missing steps and any measured late start after the startup sample. Keep the
+log from each run separate and remove the autotest file before regular play.
+
 ## Layout
 
 | Path | Purpose |

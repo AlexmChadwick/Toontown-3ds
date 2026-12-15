@@ -10,6 +10,8 @@ RATE = re.compile(r'stats: \[(.*?)\] fps (\d+\.\d+) ')
 TARGET = re.compile(r'display: (30|60) fps target')
 MOTION = ('idle', 'run forward', 'run + turn right', 'running jump',
           'walk (B)', 'camera orbit (L)', 'reverse')
+STREETS = ('travel: Loopy Lane', 'travel: Playground touch',
+           'travel: Punchline Place', 'travel: Playground pad')
 
 
 def samples(log):
@@ -40,7 +42,7 @@ def samples(log):
         raise ValueError('unterminated pacing window')
 
 
-def check_motion(log):
+def check_timing(log, required):
     """Check every measured window after boot, including any extra stress steps."""
     if TARGET.findall(log) != ['60']:
         raise ValueError('expected a single 60 fps target with no switches')
@@ -57,9 +59,34 @@ def check_motion(log):
             raise ValueError(f'{label} missed {late} of {starts} frame starts, worst gap {longest} VBlanks')
         measured.add(label)
         count += starts
-    missing = [label for label in MOTION if label not in measured]
+    missing = [label for label in required if label not in measured]
     if missing:
-        raise ValueError('missing post-startup motion samples for ' + ', '.join(missing))
+        raise ValueError('missing post-startup samples for ' + ', '.join(missing))
+    return count
+
+
+def check_motion(log):
+    return check_timing(log, MOTION)
+
+
+def check_streets(log):
+    """Require both live journeys, including arrival and both return controls."""
+    for error in ('PANIC:', 'load: failed', 'net: PARSE', 'net: ejected', 'reconnect wait'):
+        if error in log:
+            raise ValueError(error)
+    count = check_timing(log, STREETS)
+    markers = []
+    for cell, control in ((2226, 'touch'), (2301, 'pad')):
+        markers.extend((f'net: now in zone {cell}', f'transition: tunnel in complete in zone {cell}',
+                        f" 'travel: Playground {control}'"))
+        if control == 'pad':
+            markers.append('padnav: tab_map activate 100')
+        markers.extend((f'map: playground from {cell} -> 2000', 'net: now in zone 2000',
+                        'transition: teleport in complete in zone 2000'))
+    for marker in [*markers, 'autotest: finished']:
+        _, found, log = log.partition(marker)
+        if not found:
+            raise ValueError('missing or out of order: ' + marker)
     return count
 
 
@@ -82,11 +109,15 @@ if __name__ == '__main__':
     parser.add_argument('log', type=Path)
     parser.add_argument('--check-60', action='store_true',
                         help='require the full 60 fps motion test and zero late starts after startup')
+    parser.add_argument('--check-streets-60', action='store_true',
+                        help='require both street round trips and zero late starts after startup')
     args = parser.parse_args()
     try:
         log = args.log.read_text(errors='replace')
         report(log)
         if args.check_60:
             print(f'{check_motion(log)} measured frame starts on time after startup')
+        if args.check_streets_60:
+            print(f'{check_streets(log)} measured frame starts on time after startup with both returns')
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
