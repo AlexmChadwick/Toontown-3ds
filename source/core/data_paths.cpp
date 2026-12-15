@@ -89,6 +89,7 @@ size_t tt::data::preloadTravel() {
     }
     add("romfs:/data/zones/2000_trolley.ttm");
     add("romfs:/data/cogdo/shell.ttm");
+    add("romfs:/data/cogbldg/suit_exterior.bin");
     add("romfs:/data/audio/gui_knock.tsnd");
     add("romfs:/data/audio/tell_joke.tsnd");
     for (unsigned zone = 2000; zone <= 2300; zone += 100) {

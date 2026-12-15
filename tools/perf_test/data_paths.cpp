@@ -15,9 +15,10 @@ constexpr char knock[] = "romfs:/data/audio/gui_knock.tsnd";
 constexpr char text[] = "romfs:/data/zones/2300.kkd";
 constexpr char props[] = "romfs:/data/zones/2000.tap";
 constexpr char graph[] = "romfs:/data/zones/2300.tsp";
+constexpr char exterior[] = "romfs:/data/cogbldg/suit_exterior.bin";
 static bool cached(const char* p) {
     return !strcmp(p, bird) || !strcmp(p, wing) || !strcmp(p, joke) || !strcmp(p, knock) ||
-           !strcmp(p, text) || !strcmp(p, props) || !strcmp(p, graph);
+           !strcmp(p, text) || !strcmp(p, props) || !strcmp(p, graph) || !strcmp(p, exterior);
 }
 constexpr char clipped[] = "romfs:/baked/title_logo.ttm";
 constexpr char tooBig[] = "romfs:/baked/loading_bg.ttm";
@@ -70,10 +71,10 @@ int main() {
         if (full) assert(errno == ENAMETOOLONG);
     }
     warm = true;
-    assert(tt::data::preloadTravel() == 7 * sizeof(sample));
+    assert(tt::data::preloadTravel() == 8 * sizeof(sample));
     warm = false;
-    assert(tt::data::preloadTravel() == 7 * sizeof(sample));
-    for (const char* path : {joke, knock, text, props, graph}) {
+    assert(tt::data::preloadTravel() == 8 * sizeof(sample));
+    for (const char* path : {joke, knock, text, props, graph, exterior}) {
         FILE* f = __wrap_fopen(path, path == text || path == props ? "r" : "rb");
         assert(f && fgetc(f) == 'a' && fgetc(f) == 0 && !fclose(f));
         assert(!__wrap_fopen(path, "r+"));
