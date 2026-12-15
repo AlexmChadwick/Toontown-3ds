@@ -171,7 +171,9 @@ async def run(args):
                    if args.movies else
                    'battle hold 60' + ('' if args.capture else ';shots off'))
         proc = await asyncio.create_subprocess_exec(
-            'bash', 'tools/dev/azahar_test.sh', str(args.app.resolve()), str(args.seconds),
+            # A .cia runs installed (DSP mapped; with DSPFIRM set, audio on).
+            'bash', 'tools/dev/azahar_cia_test.sh' if args.app.suffix == '.cia' else 'tools/dev/azahar_test.sh',
+            str(args.app.resolve()), str(args.seconds),
             str(args.out.resolve()), cwd=ROOT, env=env)
         if await proc.wait():
             raise SystemExit('Azahar runner failed')

@@ -117,7 +117,7 @@ if [ -n "${PER_RUN:-}" ] && [ -z "${CLEAN_SD:-}" ]; then # the baked data set, r
     ln -sfn "${TT_DATA:-$PWD/sdmc-out/3ds/toontown3ds/data}" "$SD/data"
     # TT_OFFLINE=1: no network at all (never touches another agent's server). TT_PORT/TT_TOKEN:
     # a private server on its own port and account.
-    {   echo "port=${TT_PORT:-7198}"; echo "token=${TT_TOKEN:-perf-$$}"
+    {   [ -n "${TT_HOST:-}" ] && echo "host=$TT_HOST"; echo "port=${TT_PORT:-7198}"; echo "token=${TT_TOKEN:-perf-$$}"
         [ -n "${TT_OFFLINE:-}" ] && echo "online=0"; } > "$SD/server.txt"
 fi
 # CLEAN_SD=1 CLEAN_TOKEN=name: still no data on the card, only a server.txt with a throwaway
