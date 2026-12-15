@@ -1,4 +1,4 @@
-"""Loopback Old Azahar check: partial laff and a walker only in a neighbouring cell.
+"""Loopback Azahar check: partial laff and a walker only in a neighbouring cell.
 
 Use the same lock, TT_DATA, TT_ETC and TMPDIR as four_cogs.py. This is not stock AI.
 """
@@ -25,11 +25,23 @@ class Toon(fake.Avatar):
 
 class Fixture(fake.ClientConn):
     sent = False
+    occupied = False
+    last_branch = 0
+
+    def takeover(self, branch, block, state):
+        cls = fake.CLS['DistributedBuilding']
+        obj = 300000000 + branch + block
+        header = struct.pack('<IIIH', obj, fake.DISTRICT_ID, branch, cls.getNumber())
+        required = fake.required_blob(cls, False, {
+            'setBlock': f'({block}, {branch + 500 + block})', 'setSuitData': f'({ord("s")}, 1, 1)'})
+        other = fake.other_blob(cls, [('setState', f'("{state}", {fake.net_time16()})')])
+        self.send(fake.msg(fake.CLIENT_ENTER_OBJECT_REQUIRED_OTHER, header + required + other))
 
     async def add_interest(self, ctx, handle, parent, zone):
         if (parent, zone) != (fake.DISTRICT_ID, fake.TTC):
             return await super().add_interest(ctx, handle, parent, zone)
         # Empty playground, so no prior planner or suit can satisfy this test.
+        self.last_branch = 0
         self.interests[handle] = (parent, zone)
         self.send(fake.msg(fake.CLIENT_DONE_INTEREST_RESP, struct.pack('<IH', ctx, handle)))
 
@@ -47,6 +59,15 @@ class Fixture(fake.ClientConn):
         if parent != fake.DISTRICT_ID or not self.avatar:
             return await self.eject(113, 'unexpected Loopy interest')
         self.interests[handle] = (parent, zones)
+        # Same block mix observed on a local district. Send it once at
+        # street entry, before the next cell widens the interest.
+        if self.occupied and zones and zones[0] != self.last_branch:
+            self.last_branch = zones[0]
+            if zones[0] == 2200:
+                self.takeover(2200, 41, 'cogdo')
+            elif zones[0] == 2300:
+                for block in (3, 37):
+                    self.takeover(2300, block, 'suit')
         if not self.sent and 2200 in zones and 2225 in zones:
             self.sent = True
             self.generate('DistributedSuitPlanner', fake.PLANNER_ID, 2200, setZoneId='(2200)')
@@ -58,12 +79,12 @@ class Fixture(fake.ClientConn):
         self.send(fake.msg(fake.CLIENT_DONE_INTEREST_RESP, struct.pack('<IH', ctx, handle)))
 
 
-def check_playground(log):
+def check_playground(log, hardware="Old"):
     # A disconnected or offline trip never exercises sendAnimState on the cover frame.
     for error in ('PANIC:', 'load: failed', 'net: PARSE', 'net: ejected', 'reconnect wait'):
         if error in log:
             raise ValueError(error)
-    markers = ['boot: Old 3DS', 'laff 27/42', 'net: in zone 2000 of district']
+    markers = [f'boot: {hardware} 3DS,', 'laff 27/42', 'net: in zone 2000 of district']
     for cell, action in ((2226, 'touch'), (2301, 'pad')):
         markers.extend((f'net: now in zone {cell}', f'transition: tunnel in complete in zone {cell}',
                         f'travel: Playground {action}'))
@@ -78,18 +99,49 @@ def check_playground(log):
         _, found, log = log.partition(marker)
         if not found:
             raise ValueError(f'missing or out of order: {marker}')
-    print('Old 3DS loopback passed both street returns to TTC using touch and pad')
+    print(f'{hardware} 3DS loopback passed both street returns to TTC using touch and pad')
 
 
-async def run(out, playground=False):
+def check_occupied(log):
+    full_log = log
+    # Every required piece exactly once per street, before the loading card drops.
+    # Checking names anywhere in the full log would also accept late publication.
+    for zone, cell, count in ((2200, 2226, 1), (2300, 2301, 2)):
+        _, start, street = log.partition(f'load: cover zone {cell}')
+        street, end, log = street.partition(f'load: zone {cell} stream')
+        if not start or not end:
+            raise ValueError(f'missing loading interval for {cell}')
+        pieces = ['suit_door', f'{zone}_cogsign']
+        if zone == 2200:
+            pieces.extend(f'cogdo_wall_{w}' for w in (0, 3, 4, 7, 8, 9))
+        else:
+            pieces.extend(('suit_landmark_s', 'cog_icon_s', 'elevator_cab',
+                           'elevator_left-door', 'elevator_right-door'))
+            pieces.extend(f'elevator_floor_light_{i}' for i in range(1, 6))
+            pieces.extend(f'suit_wall_{w}' for w in range(10))
+        for piece in pieces:
+            if street.count(f'/{piece}.ttm:') != 1:
+                raise ValueError(f'{cell} did not load {piece} once before reveal')
+        if f'{count} Cog-owned blocks hidden on zone {zone}' not in street:
+            raise ValueError(f'{cell} did not replace the expected buildings')
+    for error in ('cog buildings: cannot load', 'assets: batch failed', 'model: failed to load'):
+        if error in full_log:
+            raise ValueError(error)
+    print('Occupied street models loaded for both street types')
+
+
+async def run(out, playground=False, occupied=False):
     fake.world.accounts[TOKEN] = [Toon(100000100, 'Test Toon', fake.WALKER_DNA)]
 
     async def connect(reader, writer):
-        await Fixture(reader, writer, argparse.Namespace(clerks='', estate=False)).run()
+        client = Fixture(reader, writer, argparse.Namespace(clerks='', estate=False))
+        client.occupied = occupied
+        await client.run()
 
+    new = playground and os.environ.get('NEW3DS')
     async with await asyncio.start_server(connect, '127.0.0.1', 0) as server:
         env = dict(os.environ, TT_HOST='127.0.0.1', TT_PORT=str(server.sockets[0].getsockname()[1]),
-                   TT_TOKEN=TOKEN, TT_OFFLINE='', NEW3DS='', STEREO='', AUTOTEST_ONLY='travel:',
+                   TT_TOKEN=TOKEN, TT_OFFLINE='', NEW3DS='1' if new else '', STEREO='', AUTOTEST_ONLY='travel:',
                    AUTOTEST_FROM='travel: map', AUTOTEST_UNTIL='travel: approach tb42', AUTOTEST_EXTRA='')
         if playground:
             env.update(AUTOTEST_ONLY='travel: map,travel: approach linktunnel_tt_,travel: Loopy Lane,'
@@ -101,8 +153,10 @@ async def run(out, playground=False):
         if await proc.wait():
             raise SystemExit('Azahar runner failed')
     log = (out / 'log.txt').read_text()
+    if occupied:
+        check_occupied(log)
     if playground:
-        return check_playground(log)
+        return check_playground(log, 'New' if new else 'Old')
     for marker in ('boot: Old 3DS', 'laff 27/42', 'transition: tunnel in complete in zone 2226',
                    'net: street cell 2226 (9 zones in interest)', 'suitC_low.ttm:', 'head_f.ttm:',
                    'suits: street 2200 graph:', f'suits: cog {fake.SUIT_ID}: path 351 -> 358:',
@@ -117,5 +171,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('out', type=Path)
     parser.add_argument('--playground', action='store_true', help='return online from both streets by touch and pad')
+    parser.add_argument('--occupied', action='store_true', help='include a Field Office and two Cog buildings on the return route')
     args = parser.parse_args()
-    asyncio.run(run(args.out.resolve(), args.playground))
+    asyncio.run(run(args.out.resolve(), args.playground or args.occupied, args.occupied))
