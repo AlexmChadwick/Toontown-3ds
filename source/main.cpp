@@ -341,11 +341,24 @@ int main() {
     tt::audio::SfxId ambient[4] = {tt::audio::kInvalidSfx, tt::audio::kInvalidSfx, tt::audio::kInvalidSfx,
                                    tt::audio::kInvalidSfx};
     int numAmbient = 0;
+    u32 ambientZone = 0;    // playground whose set is loaded (0: none)
+    bool ambientOn = false; // plays only in that playground
     float ambientTimer = 6.0f;
     auto loadAmbient = [&](u32 zone) {
+        const bool playground = tt::world::placeKind(zone) == tt::world::PlaceKind::Playground;
+        // The set (at most about 140 KB) stays through the hood's streets and interiors,
+        // so walking back into the playground reads nothing on its arrival frame.
+        if (playground ? zone == ambientZone : tt::world::hoodOf(zone) == ambientZone) {
+            ambientOn = playground;
+            return;
+        }
         for (int i = 0; i < numAmbient; i++) tt::audio::freeSfx(ambient[i]);
         numAmbient = 0;
-        if (tt::world::placeKind(zone) != tt::world::PlaceKind::Playground) return;
+        ambientZone = 0;
+        ambientOn = false;
+        if (!playground || !tt::audio::available()) return;
+        ambientZone = zone;
+        ambientOn = true;
         static const char* const kTt[] = {"romfs:/baked/audio/amb_tt_bird1.tsnd", "romfs:/baked/audio/amb_tt_bird2.tsnd",
                                           "romfs:/baked/audio/amb_tt_bird3.tsnd"};
         static const char* const kDd[] = {"sdmc:/3ds/toontown3ds/data/audio/amb_dd_seagull.tsnd"};
@@ -2047,7 +2060,7 @@ int main() {
             // Like the playgrounds' random ambient loops: a one-shot every 8-20 s, quietly,
             // only when voices are free so footsteps and UI clicks win.
             ambientTimer = 8.0f + static_cast<float>(rand() % 1200) / 100.0f;
-            if (numAmbient > 0 && tt::audio::freeVoices() >= 3) {
+            if (ambientOn && numAmbient > 0 && tt::audio::freeVoices() >= 3) {
                 tt::audio::playSfx(ambient[rand() % numAmbient], 0.5f, static_cast<float>(rand() % 100 - 50) / 100.0f);
             }
         }
@@ -2830,11 +2843,16 @@ int main() {
             auto finishZoneStream = [&]() {
                 const tt::world::Exit arrivalExit = place.exitAt(zoneAx, zoneAy, zoneAz);
                 lastExitZone = arrivalExit.kind != tt::world::Exit::None ? arrivalExit.targetZone : zoneFrom;
+                const u64 audioT0 = osGetTime();
                 if (tt::world::hoodOf(zoneDest) != tt::world::hoodOf(zoneFrom) ||
                     tt::world::placeKind(zoneDest) != tt::world::placeKind(zoneFrom)) {
                     playPlaceMusic(zoneDest);
                 }
+                const u64 audioT1 = osGetTime();
                 loadAmbient(zoneDest);
+                if (tt::audio::available())
+                    TT_LOG("audio: arrival music %lu ms, ambient %lu ms", static_cast<unsigned long>(audioT1 - audioT0),
+                           static_cast<unsigned long>(osGetTime() - audioT1));
                 transition.notifyLoaded(zoneDest, place, player, netStarted ? &net : nullptr);
                 const u32 playable = static_cast<u32>(osGetTime() - zoneT0);
                 const u32 streamMs = static_cast<u32>(osGetTime() - zoneStreamT0);
