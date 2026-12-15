@@ -25,6 +25,25 @@ public:
     bool loading() const {
         return remaining_ > 0;
     }
+    // At a frame fence only. If the worker is unavailable or starved, keep
+    // completed work and resolve the remaining destinations from disk. A
+    // cancelled in-flight read owns independent staging until it returns.
+    void finishNow() {
+        for (int i = 0; i < count_; ++i) {
+            Job &job = jobs_[i];
+            if (job.done)
+                continue;
+            if (!job.ticket || AssetLoader::poll(job.ticket) != LoadStatus::Ready || !take(job)) {
+                if (job.ticket)
+                    AssetLoader::cancel(job.ticket);
+                if (!(job.model ? job.model->load(job.path) : job.anim->load(job.path)))
+                    TT_LOG("assets: batch failed %s", job.path);
+            }
+            job.ticket = 0;
+            job.done = true;
+        }
+        remaining_ = 0;
+    }
     // A replacement destination can still contain its previous data until
     // pump admits it at the GPU fence. loaded() alone cannot identify it.
     bool pending(const void *destination) const {
@@ -50,10 +69,7 @@ public:
                 ++active;
                 continue;
             }
-            const bool ready =
-                status == LoadStatus::Ready && (job.model ? AssetLoader::takeModel(job.ticket, *job.model)
-                                                          : AssetLoader::takeAnim(job.ticket, *job.anim));
-            if (!ready) {
+            if (status != LoadStatus::Ready || !take(job)) {
                 AssetLoader::cancel(job.ticket);
                 TT_LOG("assets: batch failed %s", job.path);
             }
@@ -87,6 +103,10 @@ private:
         bool done = false;
         char path[112] = {};
     };
+    static bool take(Job &job) {
+        return job.model ? AssetLoader::takeModel(job.ticket, *job.model)
+                         : AssetLoader::takeAnim(job.ticket, *job.anim);
+    }
     bool add(render::Model *model, render::Anim *anim, const char *path) {
         for (int i = 0; i < count_; ++i) {
             Job &previous = jobs_[i];

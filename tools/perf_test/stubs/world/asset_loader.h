@@ -1,8 +1,13 @@
 #pragma once
 #include <cstdint>
 namespace tt::render {
+inline int directLoads = 0;
 struct Model {
     bool ready = false;
+    bool load(const char *path) {
+        ++directLoads;
+        return ready = path[0] != '!';
+    }
     bool loaded() const {
         return ready;
     }
@@ -12,6 +17,10 @@ struct Model {
 };
 struct Anim {
     bool ready = false;
+    bool load(const char *path) {
+        ++directLoads;
+        return ready = path[0] != '!';
+    }
     bool loaded() const {
         return ready;
     }
