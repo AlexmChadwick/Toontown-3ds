@@ -1,0 +1,40 @@
+Zone first open: mesh header checks on the loader thread, 2026-12-14
+Old 3DS Azahar (Linux, Xvfb, software GL). Emulator timing is not cycle
+accurate; console timing is owed (HARDWARE-OWED 28).
+
+Product: ba6b443. On the first open of a .tz in a session, Zone::load no
+longer reads each near / far mesh header (one small SD read per mesh, 67 for
+2200.tz) on the main thread. The zone loader thread runs the same checks
+before its first chunk read. Until they finish, update() plans nothing,
+cardPending() and loading() stay true and warmAround() is applied after the
+first plan (sign letter counts feed the plan). A mesh that fails is dropped
+(its LOD empty, logged 'bad ... mesh dropped') instead of failing the place;
+host builds still check inside load(). Re-opens use the remembered results as
+before. Build 3DSX 52840cc0 (no C++ warnings). Before: 3823673 (r21d14-kb).
+
+'zone open' log line, ms (Old Azahar)
+  open                    before (r21d14-kb)     after (r22d14-ma)
+  TTC first (boot)        94 (39 reads) +22      64 (3 reads) +2, loader 47
+  Loopy Lane first        136 (67 reads) +13     76 (3 reads) +4, loader 68
+  Punchline Place first   151 (77 reads) +15     88 (3 reads) +4, loader 88
+  re-opens                36 (2 reads)           36 (2 reads)
+
+Offline travel (TT_OFFLINE, AUTOTEST_ONLY=travel:, 240 s), hitch lines, ms
+  frame                          before    after
+  Loopy Lane first arrival       626.6     509.6
+  Punchline Place                425.9     325.7
+  street walk-out, back/front    250.6     250.5 / 250.5
+  TTC (touch / pad)              208.7     199.2
+  HQ interior card               158.2     158.1
+Playable after arrival: Loopy Lane 1177 to 1059 ms, Punchline Place 742
+unchanged, re-entries unchanged.
+travel.py: zones 2226 2742 2200 2742 2200 2000 2301 2000, four door
+endpoints, both Playground actions, both interior Map titles. 0 panics,
+0 bad meshes. Frames match the before run apart from Toon pose and the
+periscope; signs and scenery intact
+(/workspace/shots/codex-3ds-oldperf/r22d14-ma-sheet.png, reviewed).
+
+Host check (ASan, host zone.cpp + collision.cpp): first open checks every
+mesh (67 reads for 2200), re-open 2 reads, a copy with a corrupted mesh
+magic is rejected. Not exercised on the device: the bad mesh drop path (the
+shared SD data set is read-only to this lane).

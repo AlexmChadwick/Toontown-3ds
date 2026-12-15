@@ -1,4 +1,4 @@
-3823673dbfa1a36dfd9e8a1ee935519b648e55ee
+ba6b443e10c2224fd6bfeca9597512661e09e8e9
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -131,14 +131,18 @@ placeholder boxes ([door and battle](d14-door-battle.txt)). Reopening a street o
 the playground skips the per-mesh header reads and reuses the kept metadata
 block (two zones, at most 2 MiB of heap): street re-entry load frame 351 / 368
 to 251 / 251 ms, TTC re-entry 276 to 209 ms ([zone reopen](d14-zone-reopen.txt)).
+On a street's first arrival the mesh header checks now run on the zone loader
+thread: Loopy Lane load frame 626.6 to 509.6 ms, Punchline Place 425.9 to
+325.7 ms ([mesh checks](d14-zone-models-loader.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `3823673dbfa1a36dfd9e8a1ee935519b648e55ee`
-- Previous product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
+- Product: `ba6b443e10c2224fd6bfeca9597512661e09e8e9`
+- Previous product: `3823673dbfa1a36dfd9e8a1ee935519b648e55ee` (3DSX `22311788`, CIA `bad9a468`)
+- Earlier product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
 - Earlier product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
 - Earlier product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
-- `toontown3ds.3dsx` SHA-256: `223117880e11cf04ac760b39435f0e19cfddf25b8953db8b7d382cd8d20bedb6`
-- `toontown3ds.cia` SHA-256: `bad9a46881ffaace145fd3b21dca32ef03edb69ae01248f4951f95744b0f64cb`
+- `toontown3ds.3dsx` SHA-256: `52840cc02bb3fcda9fdc282c0deea83853fcf9daa63164f45d63b3d790340613`
+- `toontown3ds.cia` SHA-256: `9f75aae6e9f4d4b52125b56b65da88223832f68b00e40d4b675088b64679d107`
 - Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
@@ -484,3 +488,7 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    the street and in the playground should hold the loading card for less
    time than the first; time both. Check heap on the debug overlay stays near
    4.5 MB, and that walls, floors and doors still collide after re-entry.
+28. Walk from Toontown Central into a street you have not visited this
+   session (Loopy Lane, then Punchline Place). Time the loading card and
+   watch for a freeze when it appears; after it drops, every street sign
+   should show its letters and no building or chunk may be missing.

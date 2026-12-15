@@ -547,3 +547,10 @@ keep their metadata block (245 to 500 KB each) in heap. Old Azahar travel:
 street re-entry load frame 351 / 368 to 251 / 251 ms, TTC re-entry 276 to
 209 ms, first arrivals unchanged, peak heap 3.9 to 4.4 MB. See
 [d14-zone-reopen.txt](d14-zone-reopen.txt).
+
+Mesh checks on the loader (round 22, product `ba6b443`, 3DSX `52840cc0`, CIA
+`9f75aae6`): on a first open the per-mesh header checks run on the zone loader
+thread before its first chunk read. Old Azahar travel: Loopy Lane first
+arrival load frame 626.6 to 509.6 ms (playable 1177 to 1059 ms), Punchline
+Place 425.9 to 325.7 ms, re-entries unchanged. See
+[d14-zone-models-loader.txt](d14-zone-models-loader.txt).

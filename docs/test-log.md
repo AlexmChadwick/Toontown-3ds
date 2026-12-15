@@ -2890,3 +2890,10 @@ start, frames reviewed; travel passes; CIA boots (cia_profile 268 MHz / no L2
 unchanged, peak heap 3.9 to 4.4 MB, frames reviewed. A buffered one-read
 variant (`r21d14-mb`) was slower and dropped. CIA boots (cia_profile 268 MHz /
 no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r22d14-ma`, `r22d14-cia`, Old 3DS Azahar, 2026-12-14, `ba6b443` (zone mesh
+header checks on the loader thread on first open), 3DSX `52840cc0`, CIA
+`9f75aae6`. Travel passes: Loopy Lane first arrival load frame 626.6 to
+509.6 ms, Punchline Place 425.9 to 325.7 ms, re-entries unchanged, 0 bad
+meshes, frames reviewed. CIA boots (cia_profile 268 MHz / no L2 / Legacy
+64 MB). 0 panics. Console timing owed.
