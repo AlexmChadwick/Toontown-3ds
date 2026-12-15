@@ -1,4 +1,4 @@
-1a6bda0a9b26288b88e0e27062d204d8659f281e
+05da06815c6adc3c42a28a7021252afd3b57d153
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -200,11 +200,13 @@ visible scenery (sky through the hills, ground holes with more Toons), so
 it was not adopted ([crowd](d15-crowd.txt)).
 World play now logs a `window:` line every 10 s (fps, slowest second,
 frames of 50 ms or more, draws, memory), so a plain console session's
-log.txt holds its own numbers ([window lines](d15-window.txt)).
+log.txt holds its own numbers ([window lines](d15-window.txt)); a HOME
+or sleep gap starts a fresh window instead of reading as a slow second.
 
 - Branch: `perf/old-3ds`
-- Product: `1a6bda0a9b26288b88e0e27062d204d8659f281e` (3DSX `336fc66f`, CIA `678b2524`)
-- Previous product: `94b6bd35913a255d2f8a9496c03f5fcd9af84c65` (3DSX `08bbc0bc`, CIA `b3bfc40f`)
+- Product: `05da06815c6adc3c42a28a7021252afd3b57d153` (3DSX `69f7c331`, CIA `8bb3ea10`)
+- Previous product: `1a6bda0a9b26288b88e0e27062d204d8659f281e` (3DSX `336fc66f`, CIA `678b2524`)
+- Earlier product: `94b6bd35913a255d2f8a9496c03f5fcd9af84c65` (3DSX `08bbc0bc`, CIA `b3bfc40f`)
 - Earlier product: `bf1adcdb9495cbc006accea725660f2cddcad27f` (3DSX `3c4de510`, CIA `08e9a93b`)
 - Earlier product: `ee64c074b1246955b5074a81eb83029a9acf933d` (3DSX `c481ba6b`, CIA `980759e7`)
 - Earlier product: `165157c2b9e9418592d493ea798e589e6f716105` (3DSX `fe36611f`, CIA `3cc6b5d9`)

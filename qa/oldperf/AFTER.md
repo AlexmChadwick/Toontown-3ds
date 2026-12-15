@@ -1,4 +1,4 @@
-ccb89c20d2515c04c629782ba9211b7bfbb6377f
+05da06815c6adc3c42a28a7021252afd3b57d153
 
 # Old 3DS after changes, 2026-12-12
 
@@ -656,3 +656,9 @@ Window lines (round 37, product `1a6bda0`, 3DSX `336fc66f`, CIA `678b2524`): wor
 `window:` line every 10 s, with or without autotest; no rendering change. Old Azahar travel and
 four-Cog movies: 29.8 to 30.0 fps per window, lowest second 26.8 to 29.9 (card and screenshot
 windows), lowest linear free 8.4 MB (four-Cog rounds). See [d15-window.txt](d15-window.txt).
+
+Window line after HOME / sleep (round 38, product `05da068`, 3DSX `69f7c331`, CIA `8bb3ea10`):
+an APT flag restarts the fps second and the play window after a suspension and logs
+'window: resumed after N ms'; no rendering change. Old Azahar travel and four-Cog movies pass;
+the CIA boots Old 3DS (268 MHz, no L2, Legacy 64 MB) and finishes its autotest. The resume path
+is console-owed (HARDWARE-OWED 41). See [d15-window.txt](d15-window.txt).
