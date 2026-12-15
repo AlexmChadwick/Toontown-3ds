@@ -26,6 +26,7 @@ class Toon(fake.Avatar):
 class Fixture(fake.ClientConn):
     sent = False
     occupied = False
+    turnover = False
     last_branch = 0
 
     def takeover(self, branch, block, state):
@@ -36,6 +37,12 @@ class Fixture(fake.ClientConn):
             'setBlock': f'({block}, {branch + 500 + block})', 'setSuitData': f'({ord("s")}, 1, 1)'})
         other = fake.other_blob(cls, [('setState', f'("{state}", {fake.net_time16()})')])
         self.send(fake.msg(fake.CLIENT_ENTER_OBJECT_REQUIRED_OTHER, header + required + other))
+
+    def change_owner(self, branch, block, state):
+        if self.closed or self.last_branch != branch:
+            return
+        self.send(fake.set_field(300000000 + branch + block, fake.CLS['DistributedBuilding'],
+                                 'setState', f'("{state}", {fake.net_time16()})'))
 
     async def add_interest(self, ctx, handle, parent, zone):
         if (parent, zone) != (fake.DISTRICT_ID, fake.TTC):
@@ -68,6 +75,16 @@ class Fixture(fake.ClientConn):
             elif zones[0] == 2300:
                 for block in (3, 37):
                     self.takeover(2300, block, 'suit')
+            if self.turnover and zones[0] in (2200, 2300):
+                # After the initial reveal, change one owner, revert to Toon,
+                # then restore the original owner. Block 37 stays occupied.
+                # Run at normal emulation speed, without fast-forward.
+                loopy = zones[0] == 2200
+                block = 41 if loopy else 3
+                loop = asyncio.get_running_loop()
+                for delay, state in ((5, 'suit' if loopy else 'cogdo'), (6.5, 'toon'),
+                                     (7.5, 'cogdo' if loopy else 'suit')):
+                    loop.call_later(delay, self.change_owner, zones[0], block, state)
         if not self.sent and 2200 in zones and 2225 in zones:
             self.sent = True
             self.generate('DistributedSuitPlanner', fake.PLANNER_ID, 2200, setZoneId='(2200)')
@@ -130,12 +147,29 @@ def check_occupied(log):
     print('Occupied street models loaded for both street types')
 
 
-async def run(out, playground=False, occupied=False):
+def check_turnover(log):
+    for zone, cell, block, other, piece in ((2200, 2226, 41, 0, 'suit_landmark_s'), (2300, 2301, 3, 1, 'cogdo_wall_')):
+        _, start, street = log.partition(f'load: zone {cell} stream')
+        street, end, log = street.partition('load: cover zone 2000')
+        if not start or not end:
+            raise ValueError(f'missing live interval for {cell}')
+        counts = [int(line.split('cog buildings: ')[1].split()[0]) for line in street.splitlines()
+                  if f'Cog-owned blocks hidden on zone {zone}' in line]
+        if counts != [other, other + 1]:
+            raise ValueError(f'unexpected ownership changes on {cell}: {counts}')
+        changed = f'cog buildings: replaced exterior on block {block} without changing mask'
+        if changed not in street or f'/{piece}' not in street.partition(changed)[0] or 'finishing delayed models' in street:
+            raise ValueError(f'failed live building swap on {cell}')
+    print('Both streets restored their original owners after live takeovers')
+
+
+async def run(out, playground=False, occupied=False, turnover=False):
     fake.world.accounts[TOKEN] = [Toon(100000100, 'Test Toon', fake.WALKER_DNA)]
 
     async def connect(reader, writer):
         client = Fixture(reader, writer, argparse.Namespace(clerks='', estate=False))
         client.occupied = occupied
+        client.turnover = turnover
         await client.run()
 
     new = playground and os.environ.get('NEW3DS')
@@ -155,6 +189,8 @@ async def run(out, playground=False, occupied=False):
     log = (out / 'log.txt').read_text()
     if occupied:
         check_occupied(log)
+    if turnover:
+        check_turnover(log)
     if playground:
         return check_playground(log, 'New' if new else 'Old')
     for marker in ('boot: Old 3DS', 'laff 27/42', 'transition: tunnel in complete in zone 2226',
@@ -172,5 +208,7 @@ if __name__ == '__main__':
     parser.add_argument('out', type=Path)
     parser.add_argument('--playground', action='store_true', help='return online from both streets by touch and pad')
     parser.add_argument('--occupied', action='store_true', help='include a Field Office and two Cog buildings on the return route')
+    parser.add_argument('--turnover', action='store_true', help='also swap building owners while on each street')
     args = parser.parse_args()
-    asyncio.run(run(args.out.resolve(), args.playground or args.occupied, args.occupied))
+    occupied = args.occupied or args.turnover
+    asyncio.run(run(args.out.resolve(), args.playground or occupied, occupied, args.turnover))

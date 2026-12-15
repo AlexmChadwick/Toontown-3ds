@@ -141,11 +141,14 @@ void CogBuildings::pumpAssets(const net::Client& client) {
     // vacated blocks immediately even if an unrelated takeover is pending.
     int visible = 0;
     for (int i = 0; i < numOwned; ++i) {
-        const int dept = ownedDept[i];
+        int dept = ownedDept[i];
         if (loading()) {
             int j = 0;
-            while (j < numHidden_ && (hidden_[j] != owned[i] || hiddenDept_[j] != dept)) ++j;
+            while (j < numHidden_ && hidden_[j] != owned[i]) ++j;
             if (j == numHidden_) continue;
+            // A transfer between two Cog owners must never flash the
+            // underlying Toon storefront while the new skin is in flight.
+            dept = hiddenDept_[j];
         }
         if (!(dept == kFieldOffice ? cogdoShell_ : landmarks_[dept]).loaded()) continue;
         owned[visible] = owned[i];
@@ -154,27 +157,34 @@ void CogBuildings::pumpAssets(const net::Client& client) {
     }
     numOwned = visible;
     bool changed = numOwned != numHidden_;
-    for (int i = 0; !changed && i < numOwned; ++i) changed = owned[i] != hidden_[i] || ownedDept[i] != hiddenDept_[i];
-    if (changed) {
-        static uint32_t revisions = 0;
-        numHidden_ = numOwned;
+    for (int i = 0; !changed && i < numOwned; ++i) changed = owned[i] != hidden_[i];
+    if (!changed) {
+        // A new department on the same block uses the same triangle mask.
         for (int i = 0; i < numOwned; ++i) {
-            hidden_[i] = owned[i];
+            if (ownedDept[i] == hiddenDept_[i]) continue;
             hiddenDept_[i] = ownedDept[i];
+            TT_LOG("cog buildings: replaced exterior on block %u without changing mask", unsigned(owned[i]->block));
         }
-        hideRevision_ = numOwned ? ++revisions : 0;
-        if (hideRevision_ == 0 && numOwned) hideRevision_ = ++revisions;
-        for (int k = 0; k < 3; ++k) {
-            hideLo_[k] = 1e30f;
-            hideHi_[k] = -1e30f;
-        }
-        for (int i = 0; i < numOwned; ++i)
-            for (int k = 0; k < 3; ++k) {
-                if (owned[i]->lo[k] < hideLo_[k]) hideLo_[k] = owned[i]->lo[k];
-                if (owned[i]->hi[k] > hideHi_[k]) hideHi_[k] = owned[i]->hi[k];
-            }
-        TT_LOG("cog buildings: %d Cog-owned blocks hidden on zone %lu", numOwned, static_cast<unsigned long>(zone_));
+        return;
     }
+    static uint32_t revisions = 0;
+    numHidden_ = numOwned;
+    for (int i = 0; i < numOwned; ++i) {
+        hidden_[i] = owned[i];
+        hiddenDept_[i] = ownedDept[i];
+    }
+    hideRevision_ = numOwned ? ++revisions : 0;
+    if (hideRevision_ == 0 && numOwned) hideRevision_ = ++revisions;
+    for (int k = 0; k < 3; ++k) {
+        hideLo_[k] = 1e30f;
+        hideHi_[k] = -1e30f;
+    }
+    for (int i = 0; i < numOwned; ++i)
+        for (int k = 0; k < 3; ++k) {
+            if (owned[i]->lo[k] < hideLo_[k]) hideLo_[k] = owned[i]->lo[k];
+            if (owned[i]->hi[k] > hideHi_[k]) hideHi_[k] = owned[i]->hi[k];
+        }
+    TT_LOG("cog buildings: %d Cog-owned blocks hidden on zone %lu", numOwned, static_cast<unsigned long>(zone_));
 }
 
 void CogBuildings::update(net::Client& client, float x, float y, float z, uint32_t nowMs) {
@@ -317,7 +327,7 @@ void CogBuildings::draw(render::Renderer& renderer, const net::Client& client) c
     for (int i = 0; i < numHidden_; ++i) {
         const net::CogBuilding& b = client.cogBuildingSlot(visibleSlots_[i]);
         if (hiddenDept_[i] == kFieldOffice) drawCogdo(renderer, *hidden_[i]);
-        else drawSuit(renderer, client, b, *hidden_[i]);
+        else drawSuit(renderer, client, b, *hidden_[i], hiddenDept_[i]);
     }
 }
 
@@ -621,8 +631,7 @@ bool CogBuildings::hideTest(void* user, const float* a, const float* b, const fl
 }
 
 void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& client, const net::CogBuilding& b,
-                            const Block& bk) const {
-    const int dept = deptIndex(b.track);
+                            const Block& bk, int dept) const {
     auto draw = [&](const render::Model& m, const C3D_Mtx& mtx) {
         if (m.loaded()) renderer.drawModel(const_cast<render::Model&>(m), mtx);
     };

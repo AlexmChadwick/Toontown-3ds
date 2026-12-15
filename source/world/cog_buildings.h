@@ -74,7 +74,7 @@ private:
     void elevatorMatrix(const Block& b, int dept, float out[12]) const;
     void ensureModels(int dept, const Block& b);
     void drawSuit(render::Renderer& renderer, const net::Client& client, const net::CogBuilding& b,
-                  const Block& bk) const;
+                  const Block& bk, int dept) const;
     void drawCogdo(render::Renderer& renderer, const Block& bk) const;
     static int deptIndex(int8_t track);
     static void zoneDrawHook(void* user, render::Model& model, bool far);
