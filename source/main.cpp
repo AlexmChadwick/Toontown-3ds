@@ -2829,6 +2829,7 @@ int main() {
             } else if (!transition.active() && !tutorialAhead) {
                 zoneLoad.dropPrefetch();
                 place.dropPrefetch();
+                tt::world::Zone::dropPrefetch();
                 place.zone().pauseReads(false);
                 cogBuildings.dropPrefetch();
                 tt::world::file_ahead::dropAll();

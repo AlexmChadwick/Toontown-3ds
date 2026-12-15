@@ -34,6 +34,13 @@ public:
     // from the open .tz (Model::loadFrom / CollisionWorld::loadFrom); every linear
     // allocation goes through tt::mem::LinearGuard, so it is safe next to the toon loader.
     bool load(const char* path);
+    // Main thread, during a departure movie: reads the file's front block (header, chunk
+    // table, vis, floors, triggers, collision) on the shared AssetLoader, so the next load()
+    // of the same path opens and reads nothing on the arrival frame. Ask every frame (a busy
+    // loader is retried); a file whose block is still kept from an earlier open is skipped.
+    static void prefetch(const char* path);
+    // Frees a front block nobody took (a cancelled transition).
+    static void dropPrefetch();
     void unload();
     bool loaded() const { return impl_ != nullptr; }
     const char* error() const { return error_; }

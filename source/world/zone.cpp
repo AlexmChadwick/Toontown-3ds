@@ -13,6 +13,7 @@
 #ifdef __3DS__
 #include "core/gpu_sync.h"
 #include "render/renderer.h"
+#include "world/asset_loader.h"
 #endif
 
 namespace tt::world {
@@ -57,6 +58,7 @@ bool readAt(FILE* f, uint32_t off, void* dst, size_t bytes) {
 // the zone loader thread after load() returns, so an entry may hold only the block).
 struct ValidEntry {
     uint64_t key; uint32_t chunks; uint32_t used;
+    uint64_t pathKey; // fnv64 of the path alone (Zone::prefetch skips a kept block)
     uint8_t* block; uint32_t blockEnd;
     bool modelsKnown;
     bool letters[Zone::kMaxChunks]; uint16_t batches[Zone::kMaxChunks];
@@ -71,6 +73,53 @@ uint64_t fnv64(uint64_t h, const void* data, size_t bytes) {
     for (size_t i = 0; i < bytes; ++i) h = (h ^ p[i]) * 1099511628211ull;
     return h;
 }
+#ifdef __3DS__
+// The front block of a TZ: chunk table, vis, floors, triggers and collision. 0 when the header
+// is not a TZ or the block would pass the cap (load() checks every section again).
+uint32_t frontEnd(const Header& h, uint64_t fileSize) {
+    if (memcmp(h.magic,"TZ01",4) || h.version<1 || h.version>3 || h.chunks>Zone::kMaxChunks) return 0;
+    const uint64_t stride=h.version>=2 ? 104 : 80;
+    const uint64_t ends[]={h.chunkOff+h.chunks*stride, h.visOff+uint64_t(h.vis)*2, h.floorOff+uint64_t(h.floors)*40,
+                           h.triggerOff+uint64_t(h.triggers)*156, uint64_t(h.collisionOff)+h.collisionSize};
+    uint64_t end=0;
+    for (uint64_t e:ends) end=std::max(end,e);
+    return end<=fileSize && end<=kMetaBlockCap ? static_cast<uint32_t>(end) : 0;
+}
+// Zone::prefetch: one front block read ahead on the shared AssetLoader (main thread only).
+struct FrontAhead {
+    char path[128];
+    LoadTicket ticket;
+};
+FrontAhead gFront{};
+uint32_t frontSizer(const uint8_t* head, uint32_t fileSize) {
+    Header h;
+    memcpy(&h, head, sizeof(h));
+    return frontEnd(h, fileSize);
+}
+// The read-ahead front of `path` (waiting up to 500 ms for a read in flight); false when it was
+// not asked for, is absent or failed. Drops any other read-ahead.
+bool takeFront(const char* path, uint8_t*& data, uint32_t& size, uint32_t& fileSize) {
+    data=nullptr; size=0; fileSize=0;
+    if (gFront.ticket==kNoTicket) return false;
+    bool ok=false;
+    uint32_t waited=0;
+    if (!strcmp(gFront.path,path)) {
+        LoadStatus st=AssetLoader::poll(gFront.ticket);
+        for (;st==LoadStatus::Pending && waited<500;waited+=2) {
+            svcSleepThread(2000000LL);
+            st=AssetLoader::poll(gFront.ticket);
+        }
+        ok=st==LoadStatus::Ready && AssetLoader::takeHead(gFront.ticket,data,size,fileSize);
+        if (ok) gFront.ticket=kNoTicket;
+        if (ok && !data) ok=false; // absent: load() fails on its own open as before
+        TT_LOG("zone open: front %s (%lu KB)%s", ok ? "read ahead" : "not ready",
+               static_cast<unsigned long>(size/1024), waited ? " after a wait" : "");
+    }
+    if (gFront.ticket!=kNoTicket) AssetLoader::cancel(gFront.ticket);
+    gFront=FrontAhead{};
+    return ok;
+}
+#endif
 bool bounds(const float* lo, const float* hi) {
     for (int i = 0; i < 3; ++i)
         if (!std::isfinite(lo[i]) || !std::isfinite(hi[i]) || lo[i] > hi[i]) return false;
@@ -243,7 +292,8 @@ inline void testFloor(const Floor& f,const Vec3& feet,float reach,float* best,in
 // like ToonCache) into staging models; the main thread swaps them in from update().
 // The open .tz is only read by that thread once load() has returned.
 struct Zone::Impl {
-    FILE* file = nullptr;
+    FILE* file = nullptr; // chunk reads; on the device the loader thread opens it
+    char path[128] = {};
     bool paused = false; // pauseReads: queue nothing new
     Header h{};
     Chunk* chunks = nullptr;
@@ -269,7 +319,7 @@ struct Zone::Impl {
     bool modelsDone = false;          // set by the loader thread under lock
     uint8_t badMesh[kMaxChunks] = {}; // bit0 near mesh, bit1 far mesh
     uint32_t modelsUs = 0;
-    FILE* meta = nullptr;             // unbuffered handle the checks read through
+    FILE* meta = nullptr;             // unbuffered handle the checks read through (or the loader opens one)
     uint64_t validKey = 0;
     bool warmDeferred = false;        // warmAround before the first plan
     Vec3 warmFeet{};
@@ -406,10 +456,21 @@ namespace {
 void loaderMain(void* arg) {
     tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
     Zone::Impl& z = *static_cast<Zone::Impl*>(arg);
-    if (z.meta) {
+    // Both handles are opened here, not on the arrival frame (an SD open each, about a vblank
+    // in Old Azahar). A failed open fails every chunk read, as a missing file did in load().
+    if (!z.file) {
+        z.file = fopen(z.path, "rb");
+        if (z.file) setvbuf(z.file, nullptr, _IOFBF, 128 * 1024);
+    }
+    if (z.modelsPending) {
         const uint64_t t0 = tt::loadprof::nowUs();
-        checkModels(z, z.meta, &z.quit);
-        fclose(z.meta);
+        if (!z.meta) {
+            z.meta = fopen(z.path, "rb");
+            if (z.meta) setvbuf(z.meta, nullptr, _IONBF, 0);
+        }
+        if (z.meta) checkModels(z, z.meta, &z.quit);
+        else memset(z.badMesh, 3, sizeof(z.badMesh));
+        if (z.meta) fclose(z.meta);
         z.meta = nullptr;
         z.modelsUs = static_cast<uint32_t>(tt::loadprof::nowUs() - t0);
         LightLock_Lock(&z.lock);
@@ -513,6 +574,25 @@ void Zone::unload() {
     delete impl_;
     impl_ = nullptr;
 }
+void Zone::prefetch(const char* path) {
+#ifdef __3DS__
+    if (!path || strlen(path)>=sizeof(gFront.path)) return;
+    if (!strcmp(gFront.path,path) && gFront.ticket!=kNoTicket) return;
+    const uint64_t pathKey=fnv64(14695981039346656037ull,path,strlen(path));
+    for (const ValidEntry& e:gValid) if (e.used && e.block && e.pathKey==pathKey) return; // kept from the last open
+    if (gFront.ticket!=kNoTicket) AssetLoader::cancel(gFront.ticket);
+    snprintf(gFront.path,sizeof(gFront.path),"%s",path);
+    gFront.ticket=AssetLoader::requestHead(path, sizeof(Header), frontSizer); // busy: asked again next frame
+#else
+    (void)path;
+#endif
+}
+void Zone::dropPrefetch() {
+#ifdef __3DS__
+    if (gFront.ticket!=kNoTicket) AssetLoader::cancel(gFront.ticket);
+    gFront=FrontAhead{};
+#endif
+}
 bool Zone::load(const char* path) {
     const uint64_t metaT0 = tt::loadprof::nowUs();
     unload();
@@ -522,14 +602,40 @@ bool Zone::load(const char* path) {
     if (!impl_) return fail("zone: out of heap");
     Impl& z=*impl_;
     gReadCount=0;
+    if (strlen(path)>=sizeof(z.path)) { unload(); return fail("zone: path too long"); }
+    snprintf(z.path,sizeof(z.path),"%s",path);
+#ifndef __3DS__
     z.file=fopen(path,"rb");
-    if (z.file) setvbuf(z.file, nullptr, _IOFBF, 128 * 1024);
+    if (!z.file) { unload(); return fail("zone: cannot open"); }
+    setvbuf(z.file, nullptr, _IOFBF, 128 * 1024);
+#endif
     // Metadata is many small reads scattered over the file. Through the loader's 128 KiB
     // buffer each seek refilled a whole block (about 4 MiB of SD reads to open 2200.tz),
-    // so validation reads exact sizes through its own unbuffered handle.
-    FILE* meta=z.file ? fopen(path,"rb") : nullptr;
-    if (meta) setvbuf(meta, nullptr, _IONBF, 0);
-    bool ok=meta && readAt(meta,0,&z.h,sizeof(z.h));
+    // so validation reads exact sizes through its own unbuffered handle, opened only when
+    // something is not already in memory: the front block read ahead during the departure
+    // movie (Zone::prefetch) holds the header, chunk table and every metadata section.
+    FILE* meta=nullptr;
+    bool metaTried=false;
+    auto openMeta=[&]() -> FILE* {
+        if (!metaTried) {
+            metaTried=true;
+            meta=fopen(path,"rb");
+            if (meta) setvbuf(meta, nullptr, _IONBF, 0);
+        }
+        return meta;
+    };
+    uint8_t* front=nullptr;
+    uint32_t frontSize=0, frontFile=0;
+#ifdef __3DS__
+    takeFront(path, front, frontSize, frontFile);
+#endif
+    const bool frontAhead=front!=nullptr;
+    auto readMeta=[&](uint32_t off, void* dst, uint32_t bytes) {
+        if (front && off<=frontSize && bytes<=frontSize-off) { memcpy(dst, front+off, bytes); return true; }
+        FILE* m=openMeta();
+        return m && readAt(m,off,dst,bytes);
+    };
+    bool ok=readMeta(0,&z.h,sizeof(z.h));
     Header& h=z.h;
     ok=ok && !memcmp(h.magic,"TZ01",4) && h.version>=1 && h.version<=3 && !h.flags &&
        (h.version==3 || (!h.poolOff && !h.poolSize)) &&
@@ -537,7 +643,10 @@ bool Zone::load(const char* path) {
        h.vis<=kMaxChunks*kMaxChunks && h.floors<=100000 && h.triggers<=4096 && h.size<=128u*1024*1024;
     const uint32_t stride=h.version>=2 ? 104 : 80;
     if (ok) {
-        ok=fseek(meta,0,SEEK_END)==0 && ftell(meta)==static_cast<long>(h.size) &&
+        long fileSize=-1;
+        if (front) fileSize=static_cast<long>(frontFile);
+        else if (FILE* m=openMeta()) fileSize=fseek(m,0,SEEK_END)==0 ? ftell(m) : -1;
+        ok=fileSize==static_cast<long>(h.size) &&
            section(h.chunkOff,h.chunks,stride,h.size) && section(h.visOff,h.vis,2,h.size) &&
            section(h.floorOff,h.floors,40,h.size) && section(h.triggerOff,h.triggers,156,h.size) &&
            h.collisionSize>=96 && h.collisionSize<=8u*1024*1024 && section(h.collisionOff,h.collisionSize,1,h.size) &&
@@ -550,15 +659,16 @@ bool Zone::load(const char* path) {
         z.triggers=static_cast<Trigger*>(calloc(h.triggers ? h.triggers : 1,156));
         ok=z.chunks && z.vis && z.floors && z.triggers;
     }
-    if (ok && stride==sizeof(Chunk)) ok=readAt(meta,h.chunkOff,z.chunks,h.chunks*stride); // v2+: one read
+    if (ok && stride==sizeof(Chunk)) ok=readMeta(h.chunkOff,z.chunks,h.chunks*stride); // v2+: one read
     else for (uint32_t i=0;ok && i<h.chunks;++i) {
-        ok=readAt(meta,h.chunkOff+i*stride,&z.chunks[i],stride);
+        ok=readMeta(h.chunkOff+i*stride,&z.chunks[i],stride);
     }
     uint64_t validKey=0;
     ValidEntry* cached=nullptr; // this file's entry: its block, and its models when modelsKnown
     if (ok) {
         validKey=fnv64(fnv64(fnv64(14695981039346656037ull,path,strlen(path)),&h,sizeof(h)),z.chunks,h.chunks*sizeof(Chunk));
         for (ValidEntry& e:gValid) if (e.used && e.key==validKey && e.chunks==h.chunks) cached=&e;
+        if (cached) cached->pathKey=fnv64(14695981039346656037ull,path,strlen(path));
     }
     const bool modelsKnown=cached && cached->modelsKnown;
     z.validKey=validKey;
@@ -572,15 +682,21 @@ bool Zone::load(const char* path) {
     }
     const uint8_t* block=cached && cached->block && cached->blockEnd==blockEnd ? cached->block : nullptr;
     uint8_t* readBlock=nullptr;
-    if (ok && !block && blockEnd<=kMetaBlockCap) {
+    if (ok && !block && front && frontSize==blockEnd) { // read ahead: the buffer becomes the block
+        readBlock=front;
+        front=nullptr;
+        block=readBlock;
+    } else if (ok && !block && blockEnd<=kMetaBlockCap) {
         readBlock=static_cast<uint8_t*>(malloc(blockEnd));
-        if (readBlock && !readAt(meta,0,readBlock,blockEnd)) { free(readBlock); readBlock=nullptr; ok=false; }
+        if (readBlock && !readMeta(0,readBlock,blockEnd)) { free(readBlock); readBlock=nullptr; ok=false; }
         block=readBlock;
     }
+    free(front); // a kept block was used instead, or the sizes disagree
+    front=nullptr;
     const bool blockKnown=block && !readBlock;
     auto getAt=[&](uint32_t off, void* dst, uint32_t bytes) {
         if (block) { memcpy(dst, block+off, bytes); return true; }
-        return readAt(meta, off, dst, bytes); // larger than the cap, or no heap for it
+        return readMeta(off, dst, bytes); // larger than the cap, or no heap for it
     };
     ok=ok && getAt(h.visOff,z.vis,h.vis*2) &&
        getAt(h.floorOff,z.floors,h.floors*40) && getAt(h.triggerOff,z.triggers,h.triggers*156);
@@ -652,14 +768,15 @@ bool Zone::load(const char* path) {
 #ifdef __3DS__
         z.modelsPending=true; // the loader thread checks them through this handle
 #else
-        ok=checkModels(z, meta, nullptr);
+        ok=openMeta() && checkModels(z, meta, nullptr);
 #endif
     }
     const uint64_t validT1 = tt::loadprof::nowUs();
     const uint32_t validReads = gReadCount;
     if (ok && block) ok=collision_.loadFromMemory(block+h.collisionOff,h.collisionSize,"tz collision");
-    else if (ok) ok=collision_.loadFrom(meta,h.collisionOff,h.collisionSize,"tz collision");
+    else if (ok) ok=openMeta() && collision_.loadFrom(meta,h.collisionOff,h.collisionSize,"tz collision");
     if (meta && ok && z.modelsPending) z.meta=meta; // unload() closes it if the thread never runs
+    // (with no handle open here, the loader thread opens its own)
     else if (meta) fclose(meta);
     if (ok) {
         ValidEntry* e=cached;
@@ -669,6 +786,7 @@ bool Zone::load(const char* path) {
             free(e->block);
             e->block=nullptr;
             e->key=validKey;
+            e->pathKey=fnv64(14695981039346656037ull,path,strlen(path));
             e->chunks=h.chunks;
             e->modelsKnown=false;
         }
@@ -697,8 +815,9 @@ bool Zone::load(const char* path) {
         }
     }
     free(readBlock);
-    TT_LOG("zone open: validate %lu ms (%lu reads%s), collision %lu ms",
+    TT_LOG("zone open: validate %lu ms (%lu reads%s%s), collision %lu ms",
            static_cast<unsigned long>((validT1 - metaT0) / 1000), static_cast<unsigned long>(validReads),
+           frontAhead ? ", front read ahead" : "",
            modelsKnown ? (blockKnown ? ", models and block known" : ", models known")
                        : (z.modelsPending ? (blockKnown ? ", block known, models on loader" : ", models on loader")
                                           : (blockKnown ? ", block known" : "")),

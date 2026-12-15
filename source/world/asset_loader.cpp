@@ -15,7 +15,7 @@ namespace tt::world {
 namespace {
 
 enum class SlotState : u8 { Free, Queued, Loading, Ready, Failed, Cancelled };
-enum class Kind : u8 { Model, Anim, Jnt, Bytes, Stat };
+enum class Kind : u8 { Model, Anim, Jnt, Bytes, Stat, Head };
 
 struct Slot {
     SlotState state = SlotState::Free;
@@ -28,6 +28,9 @@ struct Slot {
     JntTrack jnt; // heap only (JntTrack::load mallocs); no linear guard needed
     uint8_t* bytes = nullptr; // Kind::Bytes: the whole file (malloc), nullptr when it is absent
     u32 size = 0;
+    u32 total = 0;                         // Kind::Head: the file's size
+    u32 headBytes = 0;                     // Kind::Head
+    AssetLoader::HeadSizer sizer = nullptr; // Kind::Head
 };
 
 constexpr long kMaxBytes = 1 << 20;
@@ -51,6 +54,37 @@ bool readBytes(Slot& s) {
     }
     s.bytes = data;
     s.size = u32(size);
+    return true;
+}
+
+// Kind::Head: the head, then the prefix the sizer asks for, in at most two unbuffered reads.
+bool readHead(Slot& s) {
+    s.bytes = nullptr;
+    s.size = 0;
+    s.total = 0;
+    FILE* f = fopen(s.path, "rb");
+    if (!f) return true;
+    setvbuf(f, nullptr, _IONBF, 0);
+    const long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    uint8_t head[128];
+    bool ok = s.headBytes && s.headBytes <= sizeof(head) && size >= long(s.headBytes) && size <= 0x7FFFFFFF &&
+              fseek(f, 0, SEEK_SET) == 0 && fread(head, 1, s.headBytes, f) == s.headBytes;
+    u32 n = ok ? s.sizer(head, u32(size)) : 0;
+    if (n < s.headBytes || n > u32(size) || n > u32(kMaxBytes)) n = s.headBytes;
+    uint8_t* data = ok ? static_cast<uint8_t*>(malloc(n)) : nullptr;
+    ok = data != nullptr;
+    if (ok) {
+        memcpy(data, head, s.headBytes);
+        ok = n == s.headBytes || fread(data + s.headBytes, 1, n - s.headBytes, f) == n - s.headBytes;
+    }
+    fclose(f);
+    if (!ok) {
+        free(data);
+        return false;
+    }
+    s.bytes = data;
+    s.size = n;
+    s.total = u32(size);
     return true;
 }
 
@@ -106,6 +140,7 @@ bool step() {
                   : job->kind == Kind::Anim  ? job->anim.load(job->path)
                   : job->kind == Kind::Jnt   ? job->jnt.load(job->path)
                   : job->kind == Kind::Stat  ? statFile(*job)
+                  : job->kind == Kind::Head  ? readHead(*job)
                                              : readBytes(*job);
 
     LightLock_Lock(&gLock);
@@ -131,7 +166,7 @@ void loaderMain(void*) {
     }
 }
 
-LoadTicket request(Kind kind, const char* path) {
+LoadTicket request(Kind kind, const char* path, u32 headBytes = 0, AssetLoader::HeadSizer sizer = nullptr) {
     if (!gInit) AssetLoader::init();
     LoadTicket t = kNoTicket;
     LightLock_Lock(&gLock);
@@ -139,6 +174,8 @@ LoadTicket request(Kind kind, const char* path) {
         Slot& s = gSlots[i];
         if (s.state != SlotState::Free) continue;
         s.kind = kind;
+        s.headBytes = headBytes;
+        s.sizer = sizer;
         snprintf(s.path, sizeof(s.path), "%s", path);
         s.seq = ++gSeq;
         s.state = SlotState::Queued;
@@ -187,6 +224,25 @@ LoadTicket AssetLoader::requestAnim(const char* path) { return request(Kind::Ani
 LoadTicket AssetLoader::requestJnt(const char* path) { return request(Kind::Jnt, path); }
 LoadTicket AssetLoader::requestBytes(const char* path) { return request(Kind::Bytes, path); }
 LoadTicket AssetLoader::requestExists(const char* path) { return request(Kind::Stat, path); }
+LoadTicket AssetLoader::requestHead(const char* path, u32 headBytes, HeadSizer sizer) {
+    return sizer ? request(Kind::Head, path, headBytes, sizer) : kNoTicket;
+}
+
+bool AssetLoader::takeHead(LoadTicket t, uint8_t*& data, u32& size, u32& fileSize) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    const bool ok = s && s->kind == Kind::Head && s->state == SlotState::Ready;
+    if (ok) {
+        data = s->bytes;
+        size = s->size;
+        fileSize = s->total;
+        s->bytes = nullptr;
+        s->size = 0;
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return ok;
+}
 
 bool AssetLoader::takeExists(LoadTicket t, bool& exists) {
     LightLock_Lock(&gLock);

@@ -42,6 +42,10 @@ public:
     static LoadTicket requestJnt(const char* path);
     // A whole file (at most 1 MiB) into a heap buffer; see world/file_ahead.h.
     static LoadTicket requestBytes(const char* path);
+    // The front of a file: `headBytes` (at most 128) first, then `sizer(head, fileSize)` more
+    // bytes in total (0: just the head). At most 1 MiB. See Zone::prefetch.
+    using HeadSizer = u32 (*)(const uint8_t* head, u32 fileSize);
+    static LoadTicket requestHead(const char* path, u32 headBytes, HeadSizer sizer);
     // Whether a file exists (one SD stat on the loader thread); see Place::probeExitsNear.
     static LoadTicket requestExists(const char* path);
 
@@ -54,6 +58,9 @@ public:
     static bool takeJnt(LoadTicket t, JntTrack& dst);
     // Ready -> the caller owns `data` (free()); nullptr with size 0 when the file is absent.
     static bool takeBytes(LoadTicket t, uint8_t*& data, u32& size);
+    // Ready -> the caller owns `data` (free()), `size` bytes from the start of a `fileSize`
+    // byte file; nullptr with size 0 when the file is absent.
+    static bool takeHead(LoadTicket t, uint8_t*& data, u32& size, u32& fileSize);
     static bool takeExists(LoadTicket t, bool& exists);
     // Frees the ticket; a load in flight is discarded by the loader thread.
     static void cancel(LoadTicket t);

@@ -375,6 +375,13 @@ void Place::prefetch(u32 zoneId) {
     // each departure frame only retries a busy loader.
     if (zoneId != zoneId_) {
         char path[96];
+        // A playground or street .tz's front block (header, chunk table, vis, floors, triggers,
+        // collision: 245 to 500 KB), so load() opens and reads nothing on the card frame. No
+        // stat: a missing file is just an absent result.
+        if (placeKind(zoneId) != PlaceKind::Interior && fileZoneOf(zoneId) != fileZoneOf(zoneId_)) {
+            tzFile(fileZoneOf(zoneId), path, sizeof(path));
+            Zone::prefetch(path);
+        }
         pathFor(zoneId, "pts", path, sizeof(path));
         file_ahead::request(path);
         if (placeKind(zoneId) == PlaceKind::Interior) {
