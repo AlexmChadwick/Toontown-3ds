@@ -30,3 +30,12 @@ own texture or DNA clothing slot and its own tint uniform, so merging them needs
 and clothing plus a per-vertex tint index in the morph shader: a bake and shader change. Not
 started without console timings showing crowd frames are slow; morph spans already make the
 repeat draws cheap on the CPU (Azahar CPU 3.3 ms with 8 Toons).
+
+What is already cheap (round 36 read of the code and the r35 stress log, no product change):
+RemoteToons::draw shows only the nearest 8 network Toons (RemoteToons::kMax); every part is
+sphere culled against both eyes in Renderer::beginDraw, so a Toon behind the camera submits
+nothing; repeat part draws are copied morph spans (stress 8 Toons 'morph 29+0', 16 Toons
+'morph 53+0', nothing re-recorded), and dtoons is 1.82 ms for 16 Toons (about 0.11 ms each).
+So in real play the crowd worst case is the 8 Toon row above (246 draws / 19,377 tris, Azahar CPU
+3.3 ms). Remote LOD 250 stays past 120 units: the 45 unit switch was a hardware bug fix
+(b648898, the pink low-detail body read as wrong nearby), so it is not a lever here.
