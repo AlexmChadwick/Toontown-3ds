@@ -105,6 +105,7 @@ private:
     uint8_t visibleSlots_[kMaxHidden] = {};
     uint8_t hiddenDept_[kMaxHidden] = {};
     render::BatchBounds landmarkBounds_[kMaxHidden];
+    render::FlatFacing signFacing_[kMaxHidden];
     C3D_Mtx cabPlacement_[kMaxHidden];
     render::BatchBounds cabBounds_[kMaxHidden];
     // The largest shipped street has 401 flats. Additional flats in other

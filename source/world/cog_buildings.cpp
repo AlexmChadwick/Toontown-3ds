@@ -756,6 +756,7 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
     const bool office = dept == kFieldOffice;
     add(landmark, office ? cogdoShell_ : landmarks_[dept], block.landmark);
     add(landmark, signs_, block.landmark);
+    signFacing_[slot] = render::FlatFacing::sign(signs_, block.signBatch + 2u * dept, block.landmark);
     if (!office) {
         float cab[12];
         elevatorMatrix(block, dept, cab);
@@ -822,6 +823,8 @@ void CogBuildings::drawFlats(render::Renderer& renderer, const Block& block, boo
 void CogBuildings::drawSign(render::Renderer& renderer, int slot, const C3D_Mtx& landmark) const {
     const unsigned first = hidden_[slot]->signBatch + 2u * hiddenDept_[slot];
     if (!signs_.loaded() || first + 1 >= signs_.numBatches()) return;
+    const auto& eye = renderer.eye();
+    if (signFacing_[slot].behind(eye.x, eye.y, eye.z)) return;
     // Both layers share the same placement, quantization and geometry.
     // Keep the baked order and the per-batch command reserve check.
     renderer.setOnlyBatch(first, 2);
