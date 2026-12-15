@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #define private public
 #include "net/client.h"
 #undef private
@@ -12,6 +13,39 @@
 using namespace tt::net;
 namespace smooth = tt::dc::DistributedSmoothNode;
 constexpr uint32_t remoteId = 456;
+
+static void fieldBoundaries(Client& c) {
+    // Stored components and live poses may be followed immediately by
+    // another field. Consume exactly the DC layout or keep the old sample.
+    uint8_t input[32]{};
+    RemoteToon before{};
+    before.x = before.y = before.z = 5;
+    before.h = before.p = before.r = 15;
+    before.sampleMs = before.lastUpdateTick = 50;
+    before.hp = 42;
+    before.maxHp = 50;
+    before.active = true;
+    for (uint16_t id = tt::dc::DistributedNode::k_setX; id <= smooth::k_setSmPosHprL; ++id) {
+        const auto* desc = findField(id);
+        assert(desc && desc->fixedSize && desc->fixedSize < sizeof(input));
+        RemoteToon t = before;
+        DatagramReader partial(input, desc->fixedSize - 1);
+        assert(!c.applyToonField(t, partial, id) && !partial.ok());
+        assert(t.x == 5 && t.y == 5 && t.z == 5 && t.h == 15 && t.p == 15 && t.r == 15);
+        assert(t.sampleMs == 50 && t.lastUpdateTick == 50 && !t.moving);
+        t.active = false;
+        DatagramReader full(input, sizeof(input));
+        assert(c.applyToonField(t, full, id) && full.ok() && full.pos() == desc->fixedSize);
+        assert(t.lastUpdateTick == c.now_);
+    }
+    for (uint16_t id : {tt::dc::DistributedToon::k_setHp, tt::dc::DistributedToon::k_setMaxHp}) {
+        DatagramReader partial(input, 1);
+        assert(!c.applyToonField(before, partial, id) && !partial.ok());
+        assert(before.hp == 42 && before.maxHp == 50);
+    }
+    Event ev;
+    assert(!c.pollEvent(ev));
+}
 
 // Replay one full visibility pool through the real message dispatcher. Build
 // with -DTT_POSE_BENCH to time a longer run without the transport or renderer.
@@ -156,6 +190,7 @@ int main() {
     static Client c;
     c.now_ = 655360;
     c.timeSynced_ = true;
+    fieldBoundaries(c);
     uint8_t bytes[8192] = {}, blank[1024] = {};
     DatagramWriter enter(bytes, sizeof(bytes));
     enter.u16(msg::CLIENT_ENTER_OBJECT_REQUIRED_OTHER);

@@ -315,11 +315,34 @@ constexpr bool allPoseSigsOk() {
 }
 static_assert(allPoseSigsOk(), "a DistributedNode/SmoothNode pose field changed layout");
 
-const PoseField* findPoseField(uint16_t id) {
-    for (const PoseField& f : kPoseFields) {
-        if (f.id == id) return &f;
+// The DC places these fields consecutively. Keep the signatures above for
+// compile-time verification, but index only the components and width at run time.
+constexpr uint16_t kFirstPose = dc::DistributedNode::k_setX;
+constexpr unsigned kPoseCount = sizeof(kPoseFields) / sizeof(kPoseFields[0]);
+struct PoseLayout {
+    const char* comps;
+    uint8_t bytes;
+};
+struct PoseTable {
+    PoseLayout layout[kPoseCount]{};
+    constexpr PoseTable() {
+        for (const PoseField& f : kPoseFields) {
+            auto& item = layout[f.id - kFirstPose];
+            item.comps = f.comps;
+            for (const char* c = f.comps; *c; ++c) item.bytes += *c == 'L' ? 8 : 2;
+        }
     }
-    return nullptr;
+    constexpr bool complete() const {
+        for (const auto& item : layout) if (!item.bytes) return false;
+        return true;
+    }
+};
+constexpr PoseTable kPoseTable;
+static_assert(kPoseTable.complete(), "pose IDs must form one contiguous range");
+
+const PoseLayout* findPoseField(uint16_t id) {
+    const unsigned index = unsigned(id) - kFirstPose;
+    return index < kPoseCount ? &kPoseTable.layout[index] : nullptr;
 }
 
 int16_t packFixed(float v, float scale) {
@@ -2829,7 +2852,13 @@ bool Client::applyDistrictField(District& d, DatagramReader& r, uint16_t fieldId
 
 bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) {
     static const dc::ClassDesc* toonClass = findClass(dc::DistributedToon::kClassId);
-    if (const PoseField* pf = findPoseField(fieldId)) {
+    if (const PoseLayout* pf = findPoseField(fieldId)) {
+        // A partial update must not seed the next heading-only packet with
+        // coordinates from an incomplete sample.
+        if (r.remaining() < pf->bytes) {
+            r.fail();
+            return false;
+        }
         bool timed = false;
         for (const char* c = pf->comps; *c; ++c) {
             switch (*c) {
@@ -2984,11 +3013,13 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
         break;
     // friends detail panel: laff is broadcast
     case dc::DistributedToon::k_setHp:
-        t.hp = r.i16();
+    case dc::DistributedToon::k_setMaxHp: {
+        const int16_t value = r.i16();
+        if (!r.ok()) return false;
+        if (fieldId == dc::DistributedToon::k_setHp) t.hp = value;
+        else t.maxHp = value;
         break;
-    case dc::DistributedToon::k_setMaxHp:
-        t.maxHp = r.i16();
-        break;
+    }
     case dc::DistributedToon::k_setCogIndex:
         static_assert(dc::sigEq(dc::DistributedToon::sig_setCogIndex, "i8"), "setCogIndex layout changed");
         t.cogIndex = r.i8();
