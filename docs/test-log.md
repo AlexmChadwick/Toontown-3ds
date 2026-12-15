@@ -2945,3 +2945,10 @@ Make-a-Toon crash-sound stall (209.7 ms before). Frames reviewed. CIA boots (cia
 passes (card frames as before), four-Cog movies pass with 0 hitches. CIA boots (cia_profile
 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
 
+`r30-boat-base`, `r30-boat-af`, `r30-boat-ag`, `r30-trv-ag`, `r30-bat-ag`, `r30d15-cia`, Old 3DS
+Azahar, 2026-12-15, `1487379` (boat, pier, deck and swim sounds / collision on the shared
+loader), 3DSX `a1962f08`, CIA `b42117d5`, audio on, DD steps against fake_server (now with a
+boat). DD frames over 50 ms after the card 5 (max 172.5 ms) to 0; ride frame matches. Travel
+passes (card frames as before), four-Cog movies pass (only the fixture .tsp frame). CIA boots
+(cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing and sound owed.
+

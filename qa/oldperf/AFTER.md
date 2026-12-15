@@ -610,3 +610,10 @@ tracks and photos now load on the shared loader, read ahead near a spot.
 Old Azahar fishing steps: 8 non-screenshot frames over 50 ms to 0; travel
 and four-Cog regressions unchanged. See [d15-fishing.txt](d15-fishing.txt).
 
+Donald's Dock (round 30, product `1487379`, 3DSX `a1962f08`, CIA `b42117d5`):
+the round 29 build read the boat sounds one per frame, the boat deck and pier
+collision and the swim sounds on the main thread after the DD loading card,
+with audio on: a 172.5 ms frame and four 50 to 84 ms frames. They now load on
+the shared loader. Old Azahar DD steps against the fake server: 5 frames over
+50 ms after the card to 0; travel and four-Cog regressions unchanged. See
+[d15-boat.txt](d15-boat.txt).

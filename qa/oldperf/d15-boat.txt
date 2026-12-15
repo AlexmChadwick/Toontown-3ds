@@ -1,0 +1,50 @@
+Donald's Dock boat and water with no SD read on the main thread, 2026-12-15
+Old 3DS Azahar (Linux, Xvfb, software GL), CIA runs, audio on through the
+DSPFIRM stand-in, against tools/nettest/fake_server.py on loopback (not a
+stock server). Emulator timing is not cycle accurate; console timing is owed
+(HARDWARE-OWED 35).
+
+Product: 1487379. Before: f048c4e (round 29 CIA, run r30-boat-base).
+
+Fixture (4120e32): fake_server.py generates a DistributedBoat sailing west
+when the client opens interest in zone 1000, so the boat path can be timed
+without a real server.
+
+Change (1487379): the four boat sounds (bell, foghorn, creak, lap), the boat
+deck collision (1000_boat.ttc), both pier collision files and the three swim
+sounds (stroke, underwater, submerge) are requested on the shared AssetLoader
+and installed as they arrive. Before, the boat sounds loaded one per frame,
+the deck and piers loaded synchronously and Water::setZone loaded the swim
+sounds in one frame. A pier is placed again once its triangles arrive; the
+underwater loop starts if its sound lands after the camera went under.
+
+DD steps (AUTOTEST_ONLY="tab: map (teleport),move: teleport,see boat,
+swim: harbor,ride boat"), frames >= 50 ms after the DD loading card, ms
+  frame                                   f048c4e   1487379
+  swim sounds (Water::setZone)            172.5     none
+  boat sounds, one per frame              50.1, 50.1, 66.9, 83.6   none
+  pier collision (af-r30 only)            -         50.9 in af, none in ag
+  total                                   5         0
+The DD loading card frame (296 to 321 ms, includes the card screenshot) is
+the same in both.
+
+Frames: the ride frame matches the round 29 build (Toon on the deck, 29 px
+differ): /workspace/shots/codex-3ds-oldperf/r30d15-boat-cmp.png,
+r30d15-boat-ag-cmp.png (reviewed). The 'see boat' shot lands in an interior
+in both builds (fake server teleport artifact), so it shows no boat.
+
+Regression on the ag CIA (audio on, offline): travel check passes (8
+arrivals, four door endpoints, both Playground actions, titles); only loading
+card frames pass 50 ms (as round 29); four-Cog movies pass, only the known
+fixture 2100.tsp frame (50.1 ms).
+
+Pack build: full rebuild of 1487379, 3DSX a1962f08, CIA b42117d5,
+cia_profile 268 MHz / no L2 / Legacy 64 MB / DSP / VRAM RO; boots Old 3DS and
+finishes its autotest (r30d15-cia, run frame reviewed).
+
+Not changed here: knock-knock, level and level-game sounds still load on the
+main thread behind loading cards; the boat itself was not seen sailing past
+a pier in these runs.
+
+Logs kept: r30-boat-base, r30-boat-af, r30-boat-ag, r30-trv-ag, r30-bat-ag,
+r30d15-cia (lane directory, not in the repo).
