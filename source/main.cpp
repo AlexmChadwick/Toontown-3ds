@@ -640,7 +640,9 @@ int main() {
         gsBoards.setZone(zone);
         cashbotTrains.setZone(zone);
         brSnow.setZone(zone);
-        butterflies.setZone(zone, streamProps && tt::render::baseQuality().fast);
+        // At 60 Hz, loading all six wing sets can exceed one frame even on New 3DS.
+        // Spread the work under the card and finish any remainder before reveal.
+        butterflies.setZone(zone, streamProps && tt::gpu::highFrameRate());
         dgFlower.setZone(zone);
         cogBuildings.setZone(assets, exterior);
         cogBuildings.syncAnchors(place);

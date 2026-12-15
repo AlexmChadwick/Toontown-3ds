@@ -76,6 +76,21 @@ int main() {
     assert(!wings.finishLoading());
     wings.setZone(5000);
     assert(wings.finishLoading() && models == 13);
+    // Scenery can be ready on any loading frame. The reveal must finish
+    // only the remaining wings and expose both clips on the first draw.
+    for (unsigned staged = 0; staged < 6; ++staged) {
+        wings.setZone(1000);
+        models = clips = 0;
+        wings.setZone(2000, true);
+        for (unsigned i = 0; i < staged; ++i) assert(!wings.finishLoading());
+        assert(models == staged);
+        assert(wings.finishLoading(true));
+        assert(models == 6 && clips == 2);
+        tt::render::Renderer first;
+        wings.draw(first, client, 84, -116, 0);
+        wings.draw(first, client, 84, -116, 5001);
+        assert(first.flights == 1 && first.landings == 1);
+    }
     installed = false;
     check(12, 12, 0, 0);
 }
