@@ -24,7 +24,7 @@ public:
     // Main thread after frameBegin, before either eye sees the street.
     void pumpAssets(const net::Client& client);
     bool loading() const { return exteriorModels_.loading(); }
-    void draw(render::Renderer& renderer, const net::Client& client) const;
+    void draw(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const;
     // DistributedElevator.startCountdownClock: the grey sign-font seconds left inside each
     // waiting elevator (elevator-model (0, 2, 7.5), scale 2), over the top screen like the
     // trolley clock; eye is the camera position (the text is one-sided).
@@ -79,8 +79,7 @@ private:
     bool hasExterior(int dept, const Block& block) const;
     void measureExterior(int slot, int dept, const Block& block);
     void drawFlats(render::Renderer& renderer, const Block& block, bool office) const;
-    void drawSuit(render::Renderer& renderer, const net::Client& client, const net::CogBuilding& b,
-                  const Block& bk, int dept) const;
+    void drawSuit(render::Renderer& renderer, const net::Client& client, int slot, uint32_t drawMs) const;
     void drawCogdo(render::Renderer& renderer, const Block& bk) const;
     static int deptIndex(int8_t track);
     static void zoneDrawHook(void* user, render::Model& model, bool far);
@@ -104,11 +103,13 @@ private:
     uint8_t visibleSlots_[kMaxHidden] = {};
     uint8_t hiddenDept_[kMaxHidden] = {};
     render::BatchBounds landmarkBounds_[kMaxHidden];
+    C3D_Mtx cabPlacement_[kMaxHidden];
     // The largest shipped street has 401 flats. Additional flats in other
     // bakes still draw via the ordinary per-model frustum path.
     static constexpr int kMeasuredFlats = 416;
     render::BatchBounds flatBounds_[kMeasuredFlats];
     render::FlatFacing facing_[kMeasuredFlats];
+    bool measuredOffice_[kMeasuredFlats];
     static_assert(2 * kWalls + 1 <= 32);
     uint32_t testedSheets_ = 0, frontSheets_ = 0;
     int numHidden_ = 0;
@@ -134,7 +135,7 @@ private:
     void loadHqElevators(uint32_t zone);
     const HqElevator* hqFor(const net::CogElevator& e) const;
     bool elevatorRows(const net::Client& client, const net::CogElevator& e, uint32_t nowMs, float rows[12]) const;
-    void drawHqElevators(render::Renderer& renderer, const net::Client& client) const;
+    void drawHqElevators(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const;
     HqElevator hq_[kMaxHq] = {};
     int numHq_ = 0;
     render::Model hqFrame_[kHqTypes], hqLeft_[kHqTypes], hqRight_[kHqTypes], hqSigns_;

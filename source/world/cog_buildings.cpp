@@ -318,12 +318,12 @@ bool CogBuildings::blockPoint(uint32_t block, float* x, float* y, float* z, floa
     return false;
 }
 
-void CogBuildings::draw(render::Renderer& renderer, const net::Client& client) const {
-    drawHqElevators(renderer, client);
+void CogBuildings::draw(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const {
+    drawHqElevators(renderer, client, drawMs);
     for (int n = 0; kart_.loaded() && n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
         float kx, ky, kz;
-        if (!e.active || !e.hasPose || !kartPose(e, net::plat::nowMs(), &kx, &ky, &kz)) continue;
+        if (!e.active || !e.hasPose || !kartPose(e, drawMs, &kx, &ky, &kz)) continue;
         C3D_Mtx m;
         Mtx_Identity(&m);
         Mtx_Translate(&m, kx, ky, kz, true);
@@ -334,7 +334,7 @@ void CogBuildings::draw(render::Renderer& renderer, const net::Client& client) c
         const bool office = hiddenDept_[i] == kFieldOffice;
         if (renderer.inView(landmarkBounds_[i])) {
             if (office) drawCogdo(renderer, *hidden_[i]);
-            else drawSuit(renderer, client, client.cogBuildingSlot(visibleSlots_[i]), *hidden_[i], hiddenDept_[i]);
+            else drawSuit(renderer, client, i, drawMs);
         }
         // A neighboring wall can remain visible past the edge of the landmark.
         drawFlats(renderer, *hidden_[i], office);
@@ -759,6 +759,7 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
     if (!office) {
         float cab[12];
         elevatorMatrix(block, dept, cab);
+        cabPlacement_[slot] = toMtx(cab);
         add(landmark, cab_, cab);
         add(landmark, icons_[dept], cab);
         // The normalized cab axes move either door at most 3.5 units.
@@ -781,6 +782,7 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
         const auto& wall = (office ? cogdoWalls_ : walls_)[flat.wall];
         const bool oneSided = sheet((office ? kWalls : 0) + flat.wall, wall) &&
                               (!flat.door || sheet(2 * kWalls, suitDoor_));
+        measuredOffice_[j] = office;
         facing_[j] = oneSided ? render::FlatFacing::fromRows(flat.rows) : render::FlatFacing{};
         add(bounds, wall, flat.rows);
         if (flat.door) {
@@ -795,7 +797,10 @@ void CogBuildings::drawFlats(render::Renderer& renderer, const Block& block, boo
     if (office) renderer.setBaseTint(0.6f, 0.6f, 0.6f, 1.0f);
     for (int j = block.firstFlat; j < block.firstFlat + block.numFlats; ++j) {
         const auto& eye = renderer.eye();
-        if (j < kMeasuredFlats && (facing_[j].behind(eye.x, eye.y, eye.z) || !renderer.inView(flatBounds_[j]))) continue;
+        // Two distributed objects can briefly refer to one block during
+        // a handover. Only use bounds measured for the skin being drawn.
+        if (j < kMeasuredFlats && measuredOffice_[j] == office &&
+            (facing_[j].behind(eye.x, eye.y, eye.z) || !renderer.inView(flatBounds_[j]))) continue;
         const Flat& flat = flats_[j];
         const auto& wall = (office ? cogdoWalls_ : walls_)[flat.wall];
         renderer.drawModel(const_cast<render::Model&>(wall), toMtx(flat.rows));
@@ -808,8 +813,10 @@ void CogBuildings::drawFlats(render::Renderer& renderer, const Block& block, boo
     if (office) renderer.setBaseTint(1, 1, 1, 1);
 }
 
-void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& client, const net::CogBuilding& b,
-                            const Block& bk, int dept) const {
+void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& client, int slot, uint32_t drawMs) const {
+    const auto& b = client.cogBuildingSlot(visibleSlots_[slot]);
+    const Block& bk = *hidden_[slot];
+    const int dept = hiddenDept_[slot];
     auto draw = [&](const render::Model& m, const C3D_Mtx& mtx) {
         if (m.loaded()) renderer.drawModel(const_cast<render::Model&>(m), mtx);
     };
@@ -825,16 +832,14 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     }
     // loadElevator: the cab with the department icon and one grey light per floor; the
     // doors follow the exterior elevator's state.
-    float rows[12];
-    elevatorMatrix(bk, dept, rows);
-    const C3D_Mtx cab = toMtx(rows);
+    const C3D_Mtx& cab = cabPlacement_[slot];
     draw(cab_, cab);
     draw(icons_[dept], cab);
     float open = 0.0f;
     for (int n = 0; n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
         if (!e.active || e.buildingDoId != b.doId) continue;
-        const float age = int32_t(net::plat::nowMs() - e.stateStartMs) / 1000.0f;
+        const float age = int32_t(drawMs - e.stateStartMs) / 1000.0f;
         const float t = age < 0 ? 0 : age > 1 ? 1 : age;
         if (!strcmp(e.state, "opening")) open = t;
         else if (!strcmp(e.state, "waitEmpty") || !strcmp(e.state, "waitCountdown")) open = 1.0f;
@@ -1029,7 +1034,7 @@ void CogBuildings::draw2D(const net::Client& client, const C3D_Mtx& proj, const 
 
 // An HQ elevator model exists while its DistributedElevator does (setupElevator / delete):
 // the facility elevators by entrance / mint origin, a lobby's boss elevator by class.
-void CogBuildings::drawHqElevators(render::Renderer& renderer, const net::Client& client) const {
+void CogBuildings::drawHqElevators(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const {
     for (int i = 0; i < numHq_; ++i) {
         const HqElevator& h = hq_[i];
         const net::CogElevator* found = nullptr;
@@ -1040,7 +1045,7 @@ void CogBuildings::drawHqElevators(render::Renderer& renderer, const net::Client
         if (!found) continue;
         // ElevatorUtils: doors at (0, 0, 0) open, (+-width, 0, 0) closed; waitEmpty forces
         // them open, opening / closing slide over ElevatorData's open / close time.
-        const float age = int32_t(net::plat::nowMs() - found->stateStartMs) / 1000.0f;
+        const float age = int32_t(drawMs - found->stateStartMs) / 1000.0f;
         float open = 0.0f;
         if (!strcmp(found->state, "opening")) open = age / h.openTime;
         else if (!strcmp(found->state, "waitEmpty") || !strcmp(found->state, "waitCountdown")) open = 1.0f;

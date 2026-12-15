@@ -33,6 +33,7 @@ const Station kStations[] = {
 } // namespace
 
 void TrolleyRide::setZone(u32 zoneId) {
+    const u32 previousHood = hood_;
     has_ = false;
     seat_ = -1;
     inSphere_ = requested_ = false;
@@ -44,6 +45,9 @@ void TrolleyRide::setZone(u32 zoneId) {
         px_ = s.x, py_ = s.y, pz_ = s.z, ph_ = s.h;
         sphereY_ = s.hood == 5000 ? 13.88f : 14.88f;
     }
+    // A trip down a street leaves the car resident. Reset interaction and
+    // station state above on every visit, but keep the same immutable mesh.
+    if (has_ && previousHood == hood_ && car_.loaded()) return;
     ::tt::gpu::frameSync();
     car_.unload();
     if (has_) {

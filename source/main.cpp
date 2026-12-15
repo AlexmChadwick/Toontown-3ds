@@ -622,7 +622,9 @@ int main() {
         fishing.setZone(place);
         trolley.setZone(zone);
         waterfall.setZone(zone);
-        animProps.setZone(assets, streamProps && place.kind() == tt::world::PlaceKind::Street);
+        // TTC has three prop/clip pairs. Stage them while the returning
+        // player is covered, using the same reveal gate as the streets.
+        animProps.setZone(assets, streamProps && (zone == 2000 || place.kind() == tt::world::PlaceKind::Street));
         gsBlimp.setZone(zone);
         gsBoards.setZone(zone);
         cashbotTrains.setZone(zone);
@@ -3791,6 +3793,13 @@ int main() {
         if (!::tt::gpu::frameBegin()) continue;
         tt::prof::lap(tt::prof::kWait);
         place.zone().frameFence();
+        // Read the exterior minimap under the loading card, after the
+        // previous frame and before the first interactive frame. Interior
+        // maps still depend on the last exterior and are handled below.
+        if (bundled && zonePhase == ZonePhase::Streaming && place.zoneId() == zoneDest &&
+            place.kind() != tt::world::PlaceKind::Interior && osGetTime() - zoneStreamT0 >= 100) {
+            ui.setMapZone(place.kind() == tt::world::PlaceKind::Street ? zoneDest - zoneDest % 100 : zoneDest);
+        }
         if (releaseZoneCard) { // the card's last frame is complete
             if (zonePhase == ZonePhase::Idle) zoneLoad.release();
             releaseZoneCard = false;
@@ -3845,6 +3854,9 @@ int main() {
         }
         renderer.resetStats();
         C3D_Mtx m;
+        // A single clock sample keeps moving props, doors and riders
+        // aligned between eyes, even at the end of a busy stereo pass.
+        const uint32_t drawMs = tt::net::plat::nowMs();
         const int eyes = stereoActive ? 2 : 1;
         C3D_FVec eyeRows[2];
         tt::world::RemoteToons::Visible visibleRemotes{};
@@ -3908,7 +3920,7 @@ int main() {
                 {
                     // The other participants a game places from its own state (Race, Pattern).
                     tt::game::MinigamePlayer placed[tt::net::kMinigamePlayers];
-                    const int numPlaced = minigame.placedPlayers(net, tt::net::plat::nowMs(), placed, tt::net::kMinigamePlayers);
+                    const int numPlaced = minigame.placedPlayers(net, drawMs, placed, tt::net::kMinigamePlayers);
                     for (int i = 0; i < numPlaced; ++i)
                         remoteToons.placeExternal(placed[i].doId, placed[i].x, placed[i].y, placed[i].z, placed[i].h);
                     if (numPlaced > 0) {
@@ -3950,7 +3962,7 @@ int main() {
             // ---- clerks: preview the selected body/equipped accessory components ----
             if (clerkKartPreview.active())
                 clerkKartPreview.draw(renderer, player.x() + 5, player.y() + 6, player.z(),
-                                      float(tt::net::plat::nowMs() % 12000) * .03f);
+                                      float(drawMs % 12000) * .03f);
             // ---- end clerks ----
             pets.draw(renderer, net);
             tt::prof::lap(tt::prof::kDrawPlace);
@@ -4005,7 +4017,7 @@ int main() {
                 // The throw's spins: geomNode H turns inside rotNode, whose P turns about half height.
                 using LG = tt::world::LevelGames;
                 const LG::MoleFlight& fl = level.games().moleFlight();
-                float u = (int32_t(tt::net::plat::nowMs() - fl.startMs) / 1000.0f - LG::kMoleFlightWait) /
+                float u = (int32_t(drawMs - fl.startMs) / 1000.0f - LG::kMoleFlightWait) /
                           LG::kMoleFlightDur;
                 u = u < 0.0f ? 0.0f : (u > 1.0f ? 1.0f : u);
                 const float half = player.cameraHeight() * 0.5f; // about toon.getHeight() / 2
@@ -4071,14 +4083,14 @@ int main() {
             // ---- end tutorial ----
             // The car stands parked with no DistributedTrolley too (offline), as the playground shows it.
             if (placeShown) {
-                if (!golf.active()) trolley.draw(renderer, net, tt::net::plat::nowMs());
-                waterfall.draw(renderer, tt::net::plat::nowMs());
-                animProps.draw(renderer, player.cameraEye().x, player.cameraEye().y, tt::net::plat::nowMs());
-                gsBlimp.draw(renderer, tt::net::plat::nowMs());
+                if (!golf.active()) trolley.draw(renderer, net, drawMs);
+                waterfall.draw(renderer, drawMs);
+                animProps.draw(renderer, player.cameraEye().x, player.cameraEye().y, drawMs);
+                gsBlimp.draw(renderer, drawMs);
                 cashbotTrains.draw(renderer);
-                brSnow.draw(renderer, player.cameraEye(), tt::net::plat::nowMs());
-                if (netStarted) butterflies.draw(renderer, net, player.cameraEye().x, player.cameraEye().y, tt::net::plat::nowMs());
-                dgFlower.draw(renderer, tt::net::plat::nowMs());
+                brSnow.draw(renderer, player.cameraEye(), drawMs);
+                if (netStarted) butterflies.draw(renderer, net, player.cameraEye().x, player.cameraEye().y, drawMs);
+                dgFlower.draw(renderer, drawMs);
             }
             if (netStarted && !golf.active()) golf.drawKart(renderer, net);
             fishing.draw(renderer);
@@ -4086,7 +4098,7 @@ int main() {
             if (battle.active()) {
                 battleFx.draw(renderer, &battle, localLook.valid() ? &localLook : nullptr);
             }
-            if (netStarted) cogBuildings.draw(renderer, net);
+            if (netStarted) cogBuildings.draw(renderer, net, drawMs);
             if (autotest.active() && !strncmp(autotest.label(), "cog showcase", 12)) {
                 // Test-only: four real Cogs in front of the toon: one per department, or for
                 // "cog showcase N" (1..8) the Nth four of SuitDNA.suitHeadTypes.
@@ -4102,8 +4114,8 @@ int main() {
                     const float side = (i - 1.5f) * 4.0f, ahead = 12.0f;
                     suits.drawShowcase(renderer, kShow[i], player.x() - sinf(hh) * ahead + cosf(hh) * side,
                                        player.y() + cosf(hh) * ahead + sinf(hh) * side, player.z(),
-                                       player.headingDeg() + 180.0f, i % 2 == 1, static_cast<float>(tt::net::plat::nowMs() % 100000) / 1000.0f);
-                    if (set >= 1 && (tt::net::plat::nowMs() / 1500) % 2) {
+                                       player.headingDeg() + 180.0f, i % 2 == 1, static_cast<float>(drawMs % 100000) / 1000.0f);
+                    if (set >= 1 && (drawMs / 1500) % 2) {
                         // Every other 1.5 s, the battle hit splats over the Cogs: squirt splash,
                         // then each pie splat (the Cogs show clean in between).
                         static const int kSplat[4][2] = {{5, 0}, {4, 0}, {4, 1}, {4, 2}};
