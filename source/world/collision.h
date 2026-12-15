@@ -131,8 +131,10 @@ public:
 
 private:
     friend class Zone;
-    // Takes ownership of the malloc buffer even on validation failure.
-    bool adopt(uint8_t* blob, uint32_t usize, const char* path);
+    // Pure validation can run on a preview's private byte buffer. Only
+    // the main thread may adopt that exact allocation and build queries.
+    static bool validate(const uint8_t* blob, uint32_t size);
+    bool adoptValidated(uint8_t* blob, uint32_t size, const char* path);
     struct CellLists { // pointers into cell data for one cell
         const uint16_t* counts; // floorT, floorC, wallT, wallC, camT, camC
         const uint16_t* idx;

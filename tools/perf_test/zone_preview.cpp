@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <thread>
+#include <initializer_list>
 
 namespace tt::log { void write(const char*, ...) {} }
 
@@ -37,9 +38,16 @@ int main(int argc, char** argv) {
         for (int t = 0; t < world.numTriggers(); ++t)
             assert(!std::memcmp(world.trigger(t), reference.trigger(t), sizeof(Zone::Trigger)));
         for (int y = -200; y <= 200; y += 20)
-            for (int x = -200; x <= 200; x += 20)
+            for (int x = -200; x <= 200; x += 20) {
                 assert(world.cellAt({float(x), float(y), 4.0f}) ==
                        reference.cellAt({float(x), float(y), 4.0f}));
+                for (float z : {-5.0f, 4.0f, 150.0f}) {
+                    bool a = false, b = false;
+                    const auto first = world.collision().groundHeight(x, y, z, &a);
+                    const auto second = reference.collision().groundHeight(x, y, z, &b);
+                    assert(a == b && first == second);
+                }
+            }
     }
     std::printf("Zone metadata handoff: %d zones and 441 floor samples per zone passed\n", argc - 1);
 }

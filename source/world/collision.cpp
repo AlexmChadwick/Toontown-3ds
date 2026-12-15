@@ -303,15 +303,16 @@ bool CollisionWorld::loadFrom(FILE* f, uint32_t base, uint32_t sizeBytes, const 
         TT_LOG("collision: cannot read %s", path);
         return false;
     }
-    return adopt(blob, sizeBytes, path);
-}
-
-bool CollisionWorld::adopt(uint8_t* blob, uint32_t usize, const char* path) {
-    unload();
-    if (!blob || usize < kHeaderSize) {
+    if (!validate(blob, sizeBytes)) {
         free(blob);
+        TT_LOG("collision: invalid TTC1 header, cells or triggers in %s", path);
         return false;
     }
+    return adoptValidated(blob, sizeBytes, path);
+}
+
+bool CollisionWorld::validate(const uint8_t* blob, uint32_t usize) {
+    if (!blob || usize < kHeaderSize) return false;
     Header h;
     memcpy(&h, blob, sizeof(h));
     uint32_t magic;
@@ -327,24 +328,20 @@ bool CollisionWorld::adopt(uint8_t* blob, uint32_t usize, const char* path) {
               sectionOk(h.cellTableOffset, uint64_t(h.gridW) * h.gridH * 4) &&
               sectionOk(h.cellDataOffset, uint64_t(h.cellDataCount) * 2) &&
               sectionOk(h.triggerOffset, uint64_t(h.numTriggers) * sizeof(CollTrigger));
-    if (!ok) {
-        free(blob);
-        TT_LOG("collision: bad header in %s (want TTC1 v%u)", path, kVersion);
-        return false;
-    }
+    if (!ok) return false;
     const uint32_t* table = reinterpret_cast<const uint32_t*>(blob + h.cellTableOffset);
     const uint16_t* data = reinterpret_cast<const uint16_t*>(blob + h.cellDataOffset);
     // Validate every cell once so queries can trust the indices.
     for (uint32_t c = 0; ok && c < uint32_t(h.gridW) * h.gridH; ++c) {
         uint32_t off = table[c];
-        if (off + 6 > h.cellDataCount) {
+        if (off > h.cellDataCount || h.cellDataCount - off < 6) {
             ok = false;
             break;
         }
         const uint16_t* cnt = data + off;
         uint32_t total = 0;
         for (int k = 0; k < 6; ++k) total += cnt[k];
-        if (off + 6 + total > h.cellDataCount) {
+        if (total > h.cellDataCount - off - 6) {
             ok = false;
             break;
         }
@@ -361,14 +358,17 @@ bool CollisionWorld::adopt(uint8_t* blob, uint32_t usize, const char* path) {
         uint32_t lim = trig[i].kind ? h.numTris : h.numCaps;
         if (trig[i].kind > 1 || trig[i].first + trig[i].count > lim) ok = false;
     }
-    uint32_t* stamps = nullptr;
-    if (ok) {
-        stamps = static_cast<uint32_t*>(calloc(h.numTris + h.numCaps + 1, sizeof(uint32_t)));
-        ok = stamps != nullptr;
-    }
-    if (!ok) {
+    return ok;
+}
+
+bool CollisionWorld::adoptValidated(uint8_t* blob, uint32_t usize, const char* path) {
+    unload();
+    Header h;
+    memcpy(&h, blob, sizeof(h));
+    auto* stamps = static_cast<uint32_t*>(calloc(h.numTris + h.numCaps + 1, sizeof(uint32_t)));
+    if (!stamps) {
         free(blob);
-        TT_LOG("collision: corrupt cell/trigger data in %s", path);
+        TT_LOG("collision: no scratch memory for %s", path);
         return false;
     }
 
@@ -389,10 +389,10 @@ bool CollisionWorld::adopt(uint8_t* blob, uint32_t usize, const char* path) {
     tris_ = reinterpret_cast<const CollTri*>(blob + h.triOffset);
     caps_ = reinterpret_cast<const CollCap*>(blob + h.capOffset);
     planes_ = reinterpret_cast<const CollPlane*>(blob + h.planeOffset);
-    cellTable_ = table;
-    cellData_ = data;
+    cellTable_ = reinterpret_cast<const uint32_t*>(blob + h.cellTableOffset);
+    cellData_ = reinterpret_cast<const uint16_t*>(blob + h.cellDataOffset);
     cellDataCount_ = h.cellDataCount;
-    triggers_ = trig;
+    triggers_ = reinterpret_cast<const CollTrigger*>(blob + h.triggerOffset);
     TT_LOG("collision: %s: %lu tris, %lu caps, %lu triggers, %dx%d grid, %lu KB heap", path,
            (unsigned long)numTris_, (unsigned long)numCaps_, (unsigned long)numTriggers_, gridW_, gridH_,
            (unsigned long)(heapBytes_ / 1024));

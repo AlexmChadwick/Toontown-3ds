@@ -562,11 +562,12 @@ bool Zone::Metadata::prepare(const char* path) {
     if (!z) return false;
     FILE* meta = std::fopen(path, "rb");
     const bool ok = meta && validateMetadata(*z, meta, true);
-    // Read only immutable bytes here. Validation and all collision state
-    // remain on the main thread, using the same parser as a cold load.
+    // Validate the preview's private allocation before publishing it.
+    // No live collision pointers or query state cross threads.
     if (ok && z->h.collisionSize <= 512u * 1024) {
         collisionBytes_ = static_cast<uint8_t*>(std::malloc(z->h.collisionSize));
-        if (collisionBytes_ && !readAt(meta, z->h.collisionOff, collisionBytes_, z->h.collisionSize)) {
+        if (collisionBytes_ && (!readAt(meta, z->h.collisionOff, collisionBytes_, z->h.collisionSize) ||
+                                !CollisionWorld::validate(collisionBytes_, z->h.collisionSize))) {
             std::free(collisionBytes_);
             collisionBytes_ = nullptr;
         }
@@ -600,7 +601,7 @@ bool Zone::load(const char* path, Metadata* prepared) {
     if (z.file) setvbuf(z.file, nullptr, _IOFBF, 128 * 1024);
     bool ok = false;
     if (z.file && ready && prepared->collisionBytes_) {
-        ok = collision_.adopt(prepared->collisionBytes_, h.collisionSize, "tz collision");
+        ok = collision_.adoptValidated(prepared->collisionBytes_, h.collisionSize, "tz collision");
         prepared->collisionBytes_ = nullptr;
     } else if (z.file) {
         FILE* meta = fopen(path, "rb");
