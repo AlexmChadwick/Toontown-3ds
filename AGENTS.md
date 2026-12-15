@@ -521,7 +521,11 @@ Lessons recorded for agents:
   pull-in and keeps its own look-at.
 - **Command buffer.** The citro3d command buffer overflows into an svcBreak PANIC.
   Keep per-draw state changes minimal: one `BufInfo` per model (indices are rebased to
-  absolute at load), and `C3D_GetCmdBufUsage()` guards each model.
+  absolute at load). Keep 768 KiB for both eyes. A 512 KiB buffer overflowed on
+  the jump from 48 to 64 synthetic Toons at full stereo. Use `GPUCMD_GetBuffer`
+  in words for the current segment, with space for the HUD and frame end, both
+  at model entry and during long batch runs. `C3D_GetCmdBufUsage()` is only a
+  frame statistic. The previous sample was still 81% when the crash occurred.
 - **State leaks into citro2d.** `C2D_Prepare()` does not reset alpha test or the depth
   map. Call `Renderer::endWorld()` before any citro2d drawing.
 - **Text is expensive.** Parsing citro2d text costs milliseconds of CPU; cache

@@ -22,8 +22,15 @@ constexpr u32 kMorphStride = 8; // tta frame vertex: s16 x, y, z, pad
 // Depth bias per "draw in front" layer (eyes over face, pupils over eyes).
 // Positive = nearer, because citro3d's perspective + GPU_GREATER is reversed-Z.
 constexpr float kLayerDepthBias = 0.00005f;
-// Leave headroom in the command buffer: citro3d panics on overflow.
-constexpr float kCmdBufLimit = 0.9f;
+// C3D_GetCmdBufUsage is a completed-frame statistic. On a sudden increase
+// in stereo draws it can still report the previous, much smaller scene.
+// Read the current segment in words and leave room for the HUD and frame end.
+inline bool hasCommandSpace() {
+    constexpr u32 reserve = 80 * 1024 / sizeof(u32);
+    u32 size, used;
+    GPUCMD_GetBuffer(nullptr, &size, &used);
+    return used < size && size - used > reserve;
+}
 // drawAdditive's per-frame ring: a laser field of nine numbers is about 1,100 vertices.
 constexpr u32 kScratchBytes = 64 * 1024;
 
@@ -289,7 +296,7 @@ bool Renderer::beginDraw(const float* lo, const float* hi, const C3D_Mtx* world)
         stats_.modelsCulled++;
         return false;
     }
-    if (C3D_GetCmdBufUsage() > kCmdBufLimit) {
+    if (!hasCommandSpace()) {
         stats_.modelsSkipped++;
         return false;
     }
@@ -516,6 +523,11 @@ void Renderer::drawBatches(Model& model, BatchRange range, const Tints* tints, c
         if (i != range.first) {
             if (!inBlendPass(b, blendPass_)) continue;
             if (range.bounds && !batchVisible(range.bounds[i], frustum_)) continue;
+            // One large zone model can span hundreds of batches.
+            if (!hasCommandSpace()) {
+                ++stats_.modelsSkipped;
+                return;
+            }
         }
         const float *color = tints && b.tint ? tints->rgba[b.tint] : baseTint_;
         if (batchState_.uploadTint(color)) {

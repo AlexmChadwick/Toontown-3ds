@@ -275,7 +275,8 @@ int main() {
     }
     TT_LOG("boot: %s, romfs %08lx", isNew3ds ? "New 3DS" : "Old 3DS", static_cast<unsigned long>(romfsRc));
 
-    if (!C3D_Init(2 * C3D_DEFAULT_CMDBUF_SIZE)) { // 512 KB; stress tests overflowed 256 KB at ~700 draws
+    // 64 Toons can submit over 1,900 draws in stereo, exceeding 512 KiB.
+    if (!C3D_Init(3 * C3D_DEFAULT_CMDBUF_SIZE)) {
         tt::crash::panic("Graphics could not start (C3D_Init)", "Not enough graphics memory.", nullptr);
     }
     C3D_FrameRate(60.0f); // The GPU wrapper selects one or two vblanks per frame.

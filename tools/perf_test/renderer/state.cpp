@@ -78,6 +78,7 @@ struct Draw { C3D_Tex* tex; const u16* indices; u32 count; };
 static std::vector<Draw> expected;
 static unsigned seen, referenceWrites, referenceSetups;
 void C3D_DrawElements(int, u32 count, int, const u16* indices) {
+    usedWords += wordsPerDraw;
     const Draw& d = expected.at(seen++);
     const bool rgb = d.tex && d.tex->fmt != GPU_A8;
     assert(!d.tex || d.tex == bound);
@@ -186,10 +187,23 @@ static void checkZone(Renderer& r, Model& m) {
         r.drawModel(m, placed);
         assert(seen == 4 && !std::memcmp(placedView.m, uploadedMatrix.m, sizeof(placedView.m)));
         boxes[0] = {};
-        cmdUsage = .95f;
+        usedWords = commandWords - 1;
         r.drawModel(m, identity, nullptr, nullptr, boxes);
-        cmdUsage = 0;
         assert(seen == 4 && r.stats().modelsSkipped == 1);
+        // A single model crosses the reserve in its first batch. Stop
+        // before its second draw, then resume on the very next frame.
+        r.setOnlyBatch(-1);
+        r.setBlendPass(0);
+        usedWords = commandWords - 80 * 1024 / 4 - 1;
+        wordsPerDraw = 1;
+        expected.push_back({m.texture(0), m.indices(), 3});
+        r.drawModel(m, identity);
+        assert(seen == 5 && r.stats().modelsSkipped == 2);
+        usedWords = wordsPerDraw = 0;
+        r.setOnlyBatch(0);
+        expected.push_back({m.texture(0), m.indices(), 3});
+        r.drawModel(m, identity);
+        assert(seen == 6 && r.stats().modelsSkipped == 2);
         r.endWorld();
     }
     puts("Zone: 768 bit-identical matrices, no general products on staged identity path, "

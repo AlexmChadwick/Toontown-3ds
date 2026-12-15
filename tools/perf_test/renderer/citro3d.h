@@ -70,8 +70,11 @@ inline void Mtx_PerspTilt(C3D_Mtx* m, ...) { *m = testProjection; }
 inline void Mtx_PerspStereoTilt(C3D_Mtx* m, ...) { *m = testProjection; }
 inline void Mtx_LookAt(C3D_Mtx* m, ...) { *m = testView; }
 inline void C3D_FVUnifMtx4x4(int, int, const C3D_Mtx* m) { uploadedMatrix = *m; }
-inline float cmdUsage;
-inline float C3D_GetCmdBufUsage() { return cmdUsage; }
+inline u32 commandWords = 768 * 1024 / 4, usedWords, wordsPerDraw;
+inline void GPUCMD_GetBuffer(u32**, u32* size, u32* offset) {
+    *size = commandWords;
+    *offset = usedWords;
+}
 inline float C3D_AngleFromDegrees(float d) { return d; }
 inline float FogLut_CalcZ(...) { return 1; }
 inline DVLB_s* DVLB_ParseFile(...) { static DVLB_s d{}; return &d; }
