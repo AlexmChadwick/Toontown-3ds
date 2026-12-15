@@ -540,3 +540,10 @@ Battle reserve 70 and streaming Cogs held (round 20, product `8e81664`, 3DSX
 reserve is 70. Four-Cog movie rounds: draws mean 134.6 to 124.3, peak 174 to
 157, windows over 150 from 16 to 5 of 62. Cogs no longer show as coloured
 boxes or headless at battle start. See [d14-door-battle.txt](d14-door-battle.txt).
+
+Zone reopen (round 21, product `3823673`, 3DSX `22311788`, CIA `bad9a468`): a
+reopened `.tz` skips its per-mesh header reads, and the two most recent zones
+keep their metadata block (245 to 500 KB each) in heap. Old Azahar travel:
+street re-entry load frame 351 / 368 to 251 / 251 ms, TTC re-entry 276 to
+209 ms, first arrivals unchanged, peak heap 3.9 to 4.4 MB. See
+[d14-zone-reopen.txt](d14-zone-reopen.txt).

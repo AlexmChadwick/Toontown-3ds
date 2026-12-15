@@ -2882,3 +2882,11 @@ streaming Cogs held), 3DSX `91d1d546`, CIA `d6f62d9a`. Four-Cog movies:
 draws peak 157 (over 150 in 5 of 62 windows), no placeholder boxes at the
 start, frames reviewed; travel passes; CIA boots (cia_profile 268 MHz / no L2
 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r21d14-zo`, `r21d14-zv`, `r21d14-mb`, `r21d14-kb`, `r21d14-cia`, Old 3DS Azahar,
+2026-12-14, `3823673` (zone reopen: validated models and metadata block kept),
+3DSX `22311788`, CIA `bad9a468`. Travel passes: street re-entry load frame
+351 / 368 to 251 / 251 ms, TTC re-entry 276 to 209 ms, first arrivals
+unchanged, peak heap 3.9 to 4.4 MB, frames reviewed. A buffered one-read
+variant (`r21d14-mb`) was slower and dropped. CIA boots (cia_profile 268 MHz /
+no L2 / Legacy 64 MB). 0 panics. Console timing owed.

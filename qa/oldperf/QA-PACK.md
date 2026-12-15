@@ -1,4 +1,4 @@
-8e8166488e5f90e242e7913ac2613392642024f6
+3823673dbfa1a36dfd9e8a1ee935519b648e55ee
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -127,14 +127,18 @@ triangles of its caps for Cogs, Toons, props, shadows and nametags (measured
 50 to 71 draws): four-Cog movie rounds 150.4 to 124.3 draws mean, peak 197 to
 157 (still over 150 in 5 of 62 windows), triangles peak 16,264 to 14,252.
 Cogs whose parts are still streaming are held instead of drawn as coloured
-placeholder boxes ([door and battle](d14-door-battle.txt)).
+placeholder boxes ([door and battle](d14-door-battle.txt)). Reopening a street or
+the playground skips the per-mesh header reads and reuses the kept metadata
+block (two zones, at most 2 MiB of heap): street re-entry load frame 351 / 368
+to 251 / 251 ms, TTC re-entry 276 to 209 ms ([zone reopen](d14-zone-reopen.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `8e8166488e5f90e242e7913ac2613392642024f6`
-- Previous product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
+- Product: `3823673dbfa1a36dfd9e8a1ee935519b648e55ee`
+- Previous product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
+- Earlier product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
 - Earlier product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
-- `toontown3ds.3dsx` SHA-256: `91d1d5460f6bc9ea98af339fb3a79b4ef0dc1c2376f6622d0fe285fd9267694d`
-- `toontown3ds.cia` SHA-256: `d6f62d9a3e8da4a153fb1d730dbf69cb95ef275330a74e338a9c553ff59b5b1c`
+- `toontown3ds.3dsx` SHA-256: `223117880e11cf04ac760b39435f0e19cfddf25b8953db8b7d382cd8d20bedb6`
+- `toontown3ds.cia` SHA-256: `bad9a46881ffaace145fd3b21dca32ef03edb69ae01248f4951f95744b0f64cb`
 - Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
@@ -475,3 +479,8 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    building may vanish or turn into a coarse far mesh near the battle, and
    the frame rate should hold. Walk into a Toon building door: the step onto
    the door should not pause before the door movie starts.
+27. Walk from Toontown Central into Loopy Lane, into a Toon building and back
+   out, then back to the playground, twice. The second and later arrivals on
+   the street and in the playground should hold the loading card for less
+   time than the first; time both. Check heap on the debug overlay stays near
+   4.5 MB, and that walls, floors and doors still collide after re-entry.

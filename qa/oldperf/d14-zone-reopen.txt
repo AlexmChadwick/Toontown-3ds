@@ -1,0 +1,43 @@
+Zone reopen: validated models and the metadata block kept, 2026-12-14
+Old 3DS Azahar (Linux, Xvfb, software GL). Emulator timing is not cycle
+accurate; console timing is owed (HARDWARE-OWED 27).
+
+Products: 6cb4611 (Zone::load remembers the last four validated .tz files,
+keyed by FNV-64 of path, header and chunk table, and skips the per-mesh
+header reads on a match) and 3823673 (the front block, chunk table to
+collision, 245 to 500 KB, cap 1 MiB, is read in one unbuffered read and kept
+in heap for the two most recently opened zones; collision is parsed from it
+with CollisionWorld::loadFromMemory). Build 3DSX 223117880e (no C++
+warnings). Before: 8e81664 (timing build zo-r21, same code plus the log line).
+
+'zone open' log line, ms (Old Azahar)
+  open                        before (r21d14-zo)          after (r21d14-kb)
+  TTC first (boot)            validate 74 (41 reads) +42  94 (39 reads) +22
+  Loopy Lane first            100 (69 reads) +50          136 (67 reads) +13
+  Loopy Lane reopen           99 (69 reads) +50           36 (2 reads) +13
+  TTC reopen                  74 (41 reads) +42           36 / 28 (2 reads) +14 / +22
+  Punchline Place first       109 (79 reads) +58          151 (77 reads) +15
+(first opens read the block in one read; validate + collision is about the
+same as before, it moved between the two columns)
+
+Offline travel (TT_OFFLINE, AUTOTEST_ONLY=travel:, 240 s), hitch lines, ms
+  frame                          before (r21d14-zo)  after (r21d14-kb)
+  street walk-out, back/front    350.8 / 367.5       250.6 / 250.5
+  TTC (touch / pad)              275.6 / 275.6       208.7 / 208.8
+  Loopy Lane first arrival       626.6               626.6
+  Punchline Place                425.9               425.9
+  HQ interior card               158.2               158.2
+Playable after arrival: street 1696 to 1579 / 1595 ms, TTC 1260 to 1193 ms.
+Peak heap on the route 3.9 MB to 4.4 MB (of the 24 MB pool).
+travel.py: zones 2226 2742 2200 2742 2200 2000 2301 2000, four door
+endpoints, both Playground actions, both interior Map titles. 0 panics.
+Frames match the before run apart from periscope, clouds and Toon pose phase
+(/workspace/shots/codex-3ds-oldperf/r21d14-kb-sheet.png, reviewed).
+
+Rejected: reading the block through the loader's 128 KiB buffered handle
+(r21d14-mb) made the reopen validate 45 to 113 ms; Azahar read cost follows
+bytes and buffered refills, so merging reads alone does not help.
+
+Host check (ASan + UBSan, -Werror): 2000, 2200, 9100, 1000, 12000 load,
+reopen (2 reads), cycle through the four slots, a copy with a corrupt model
+magic is rejected, and the over-cap fallback (cap forced to 1 KB) passes.
