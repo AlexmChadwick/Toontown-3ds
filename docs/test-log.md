@@ -2928,3 +2928,13 @@ without a submitted mesh), 3DSX `d09ab522`, CIA `cabd5eec`. Travel passes,
 longer hitch (50.1 / 50.0 ms before), HQ interior card 75 to 58 ms, Punchline
 Place 150 to 134 ms, TTC return 117 to 100 ms, frames reviewed. CIA boots
 (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+
+`r27-base`, `r27-trv-nw`, `r27-trv-nw2`, `r27-bat-nw`, `r27-fe-nw`, `r27d15-cia`, Old 3DS Azahar,
+2026-12-15, `214a2c6` (audio on through a stand-in dspfirm.cdc; music opened and prefilled on
+the stream thread, battle / Cog / Make-a-Toon sounds loaded on the shared loader), 3DSX
+`b7e0c8c9`, CIA `ca37b9ed`. Audio-on travel passes, arrival music 0 ms (77 to 86 ms frames
+before, TTC return 188 / 192 ms before); four-Cog movies pass, hitches 9 (max 133.8 ms) to 1
+(50.1 ms battle-start .tsp read), fps window min 26.9 to 29.9; front end finishes with no
+Make-a-Toon crash-sound stall (209.7 ms before). Frames reviewed. CIA boots (cia_profile 268 MHz
+/ no L2 / Legacy 64 MB). 0 panics. Console timing and sound owed.
+

@@ -589,3 +589,15 @@ Old Azahar travel: first HQ door and 2301 tunnel trigger frames 50.1 / 50.0
 ms to under the 50 ms hitch line, HQ interior card 75 to 58 ms, Punchline
 Place 150 to 134 ms, Toontown Central return 117 / 100 to 100 / 100 ms. See
 [d15-exit-probe.txt](d15-exit-probe.txt).
+
+Audio on (round 27, product `214a2c6`, 3DSX `b7e0c8c9`, CIA `ca37b9ed`):
+earlier Azahar runs were all silent; DSPFIRM supplies a stand-in DSP
+firmware so audio runs in Azahar. With audio on, the round 26 build had a
+77 to 86 ms frame at every street / interior music start, 188 / 192 ms on
+Toontown Central returns, 9 battle hitches up to 133.8 ms and a 209.7 ms
+Make-a-Toon frame. Music now opens, checks and prefills on its stream
+thread with no main-thread wait, the playground ambience stays loaded in
+its hood, and battle, Cog attack and Make-a-Toon sounds load on the shared
+loader (world/sfx_cache). Old Azahar audio-on: arrival music 0 ms, no
+music or sound frame over 50 ms, four-Cog battle fps window minimum 26.9
+to 29.9, busy unchanged. See [d15-audio.txt](d15-audio.txt).

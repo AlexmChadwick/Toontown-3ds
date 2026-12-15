@@ -1,0 +1,67 @@
+Audio on in Azahar, and no sound file read on the main thread, 2026-12-15
+Old 3DS Azahar (Linux, Xvfb, software GL), CIA runs. Emulator timing is not
+cycle accurate; console timing and the sound itself are owed (HARDWARE-OWED
+33).
+
+Product: 214a2c6 (854c2dd, 1073d04, d0711be, 63fef23, 2788623, 77319ae,
+214a2c6). Before: c7f9a83 (round 26 CIA).
+
+Every earlier Azahar number was taken with audio silent: a 3DSX has no DSP
+mapping under Azahar, and the CIA runs had no sdmc:/3ds/dspfirm.cdc.
+DSPFIRM=<file> (azahar_test.sh, azahar_cia_test.sh) copies a 1 KB stand-in;
+Azahar's HLE DSP does not execute it, ndspInit passes, music and SFX play
+("audio: DSP music playing", "DSP SFX playing"). Idle busy is unchanged
+(1.8 ms). With audio on, the c7f9a83 build had music and SFX stalls that no
+silent run showed.
+
+854c2dd: no probe open before playMusic; ring prefill on the stream thread.
+1073d04: playground ambient set kept through the hood's streets / interiors.
+d0711be: playMusicFirst: open and header check on the stream thread, with
+         fallback candidates (place, front end, battle).
+2788623: world/sfx_cache: battle cues and Cog attack sounds load on the
+         shared AssetLoader (audio::loadSfxMemory) and play when they
+         arrive (within 400 ms); Cog attack sounds requested at attack
+         start, toon_hit / Cog_Death / ENC_cogfall_apart at each gag attack.
+77319ae: Make-a-Toon's five crash sounds read ahead from Pick-a-Toon.
+214a2c6: music Stop / Start posted without waiting (last command wins).
+
+Offline travel, audio on (AUTOTEST_ONLY=travel:, 240 s), ms
+  frame                          c7f9a83   214a2c6
+  street / interior music start  77 to 86  none (arrival music 0 ms)
+  TTC return touch / pad         192/188   none / none
+  arrival music (main thread)    12 to 36* 0
+  (*measured on 854c2dd / 1073d04; c7f9a83 itself spent 77 to 86 ms)
+"none" means no frame over the 50 ms hitch line. Card frames are unchanged
+(they are zone reads and the autotest card screenshot). One fin run had a
+TTC card at 183.8 ms; the repeat run gave 66.8 / 83.5 ms as every other run.
+
+Four-Cog movies (four_cogs.py --movies, CIA, audio on), 54 windows each
+  build      hitches  max hitch  fps mean  fps window min  busy mean
+  c7f9a83    9        133.8      29.75     26.9            2.38
+  d0711be    5        66.9       29.83     28.9            2.36
+  2788623    0        -          29.91     29.9            2.38
+  214a2c6    1        50.1**     -         -               -
+  (** the battle-start .tsp read, also in c7f9a83 at 50.95 ms)
+SFX in the 2788623 / 214a2c6 runs: sound_whistle played 102 ms after its
+request (first gag sound; before, the load froze a 50 ms frame first);
+toon_hit, Cog_Death, ENC_cogfall_apart, SA_hangup, SA_rubber_stamp were
+resident before they played ("sfx cache: ... (kept)").
+
+Front end (fake_server, skip, CIA, audio on): the first room drop loaded
+mat_crash_* on the main thread, a 209.7 ms frame. After 77319ae all five are
+resident before the first drop and no frame passes 50 ms apart from the
+autotest screenshot frames and one 74 ms frame at Create (net plus the
+2100.tsp read). fe_theme, fe_create and the TTC track all start.
+
+Logs: r27-base, r27-mu, r27-am, r27-as, r27-trv, r27-trv-nw, r27-trv-nw2,
+r27-bat-base, r27-bat-as, r27-bat-sc3, r27-bat-nw, r27-fe, r27-fe-fec,
+r27-fe-nw (lane dir). travel.py passes on every travel run (zones 2226 2742
+2200 2742 2200 2000 2301 2000, four door endpoints, both Playground actions,
+both interior Map titles), 0 panics. Frames reviewed
+(/workspace/shots/codex-3ds-oldperf/r27d15-mu-cmp.png, r27d15-as-cmp.png,
+r27d15-fe-cmp.png): only Toon pose, prop phase, periscope, loading tip and
+fixture timing differ.
+Not exercised: a sound file that is missing (logged once, not asked again),
+a cue requested while all eight cache slots are loading (dropped), the
+stream thread failing mid-prefill. What the sound is like on console (late
+cues, gaps) is owed.
