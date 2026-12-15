@@ -595,8 +595,41 @@ bool CogBuildings::hasExterior(int dept, const Block& block) const {
     return true;
 }
 
+namespace {
+// Temporary selection for one revision. Unmeasurable geometry or more
+// candidates than fit falls back to the complete test.
+struct HideCandidates {
+    // Preserve ownership order. Each span has hide boxes followed by keep
+    // boxes, in their original order within the block.
+    struct Span { u16 block, begin, split, end; };
+    CogBuildings* owner;
+    Span* spans;
+    int count = -1;
+    static constexpr int kCapacity = 256;
+    u16 ids[kCapacity];
+};
+
+// Extremes of the same affine projection as inBox(). The padded batch
+// bound includes every original corner and every far-triangle centroid.
+bool overlapsBox(const render::BatchBounds& bounds, const float* rows, const float* lo, const float* hi) {
+    for (int j = 0; j < 3; ++j) {
+        const float x = rows[j], y = rows[3 + j], z = rows[6 + j], t = rows[9 + j];
+        const float a = (x < 0 ? bounds.hi : bounds.lo)[0] * x +
+                        (y < 0 ? bounds.hi : bounds.lo)[1] * y +
+                        (z < 0 ? bounds.hi : bounds.lo)[2] * z + t;
+        if (a > hi[j]) return false;
+        const float b = (x < 0 ? bounds.lo : bounds.hi)[0] * x +
+                        (y < 0 ? bounds.lo : bounds.hi)[1] * y +
+                        (z < 0 ? bounds.lo : bounds.hi)[2] * z + t;
+        if (b < lo[j]) return false;
+    }
+    return true;
+}
+} // namespace
+
 void CogBuildings::zoneDrawHook(void* user, render::Model& model, bool far) {
     CogBuildings& self = *static_cast<CogBuildings*>(user);
+    if (model.hiddenRevision() == self.hideRevision_) return;
     if (!self.numHidden_) {
         model.setHidden(0, nullptr, nullptr);
         return;
@@ -605,28 +638,76 @@ void CogBuildings::zoneDrawHook(void* user, render::Model& model, bool far) {
     const float* hi = model.boundsMax();
     bool overlap = true;
     for (int k = 0; k < 3; ++k) overlap = overlap && lo[k] <= self.hideHi_[k] + 0.1f && self.hideLo_[k] - 0.1f <= hi[k];
+    if (!overlap) {
+        model.setHidden(self.hideRevision_, nullptr, nullptr);
+        return;
+    }
+    auto prepare = [](void* user, const render::BatchBounds* region) {
+        auto& test = *static_cast<HideCandidates*>(user);
+        if (!region) { test.count = -1; return true; }
+        const auto& bounds = *region;
+        const CogBuildings& self = *test.owner;
+        int n = 0;
+        test.count = 0;
+        for (int h = 0; h < self.numHidden_; ++h) {
+            const Block& bk = *self.hidden_[h];
+            bool near = true;
+            for (int k = 0; k < 3; ++k)
+                near = near && bounds.lo[k] <= bk.hi[k] + 0.1f && bk.lo[k] - 0.1f <= bounds.hi[k];
+            if (!near) continue;
+            const int begin = n;
+            int split = n;
+            for (int x = 0; x < bk.numHide + bk.numKeep; ++x) {
+                if (x == bk.numHide) {
+                    if (n == begin) break;
+                    split = n;
+                }
+                const Box& box = self.boxes_[bk.firstBox + x];
+                if (!overlapsBox(bounds, box.rows, box.lo, box.hi)) continue;
+                if (n == HideCandidates::kCapacity) {
+                    test.count = -1;
+                    return true;
+                }
+                test.ids[n++] = u16(bk.firstBox + x);
+            }
+            if (n == begin) continue;
+            if (!bk.numKeep) split = n;
+            test.spans[test.count++] = {u16(h), u16(begin), u16(split), u16(n)};
+        }
+        return test.count != 0;
+    };
+    HideCandidates::Span spans[kMaxHidden];
+    HideCandidates test;
+    test.owner = &self;
+    test.spans = spans;
     self.hideFar_ = far;
-    model.setHidden(self.hideRevision_, overlap ? &CogBuildings::hideTest : nullptr, &self);
+    model.setHidden(self.hideRevision_, &CogBuildings::hideTest, &test, prepare);
 }
 
 // bake_cog_exterior.py: three corners in one hide box, not all within 0.4 of the building's
 // base (its local z 0; some landmarks reach below the street, so not the box floor) and not all in one keep box. Far meshes cluster their
 // corners, so they test the centroid.
 bool CogBuildings::hideTest(void* user, const float* a, const float* b, const float* c) {
-    const CogBuildings& self = *static_cast<const CogBuildings*>(user);
+    const auto& test = *static_cast<const HideCandidates*>(user);
+    const CogBuildings& self = *test.owner;
     const float centre[3] = {(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3};
     const float* pts[3] = {a, b, c};
     const int numPts = self.hideFar_ ? 1 : 3;
     if (self.hideFar_) pts[0] = centre;
-    for (int h = 0; h < self.numHidden_; ++h) {
-        const Block& bk = *self.hidden_[h];
+    const int count = test.count < 0 ? self.numHidden_ : test.count;
+    for (int h = 0; h < count; ++h) {
+        const auto* span = test.count < 0 ? nullptr : &test.spans[h];
+        const Block& bk = *self.hidden_[span ? span->block : h];
         bool near = true;
         for (int i = 0; i < numPts && near; ++i)
             for (int k = 0; k < 3; ++k) near = near && pts[i][k] >= bk.lo[k] - 0.1f && pts[i][k] <= bk.hi[k] + 0.1f;
         if (!near) continue;
         bool hide = false;
-        for (int x = 0; x < bk.numHide && !hide; ++x) {
-            const Box& box = self.boxes_[bk.firstBox + x];
+        const int first = span ? span->begin : bk.firstBox;
+        const int split = span ? span->split : first + bk.numHide;
+        const int end = span ? span->end : split + bk.numKeep;
+        for (int x = first; x < split && !hide; ++x) {
+            const Box& box = self.boxes_[span ? test.ids[x] : x];
             float top = -1e30f;
             bool all = true;
             for (int i = 0; i < numPts && all; ++i) {
@@ -637,8 +718,8 @@ bool CogBuildings::hideTest(void* user, const float* a, const float* b, const fl
             hide = all && top > 0.4f; // local z 0 is the building's base: the street there stays
         }
         if (!hide) continue;
-        for (int x = 0; x < bk.numKeep; ++x) {
-            const Box& box = self.boxes_[bk.firstBox + bk.numHide + x];
+        for (int x = split; x < end; ++x) {
+            const Box& box = self.boxes_[span ? test.ids[x] : x];
             bool all = true;
             for (int i = 0; i < numPts && all; ++i) all = inBox(box.rows, box.lo, box.hi, pts[i], nullptr);
             if (all) return false;

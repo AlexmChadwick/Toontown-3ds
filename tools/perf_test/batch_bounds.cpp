@@ -1,27 +1,8 @@
 // c++ -std=c++17 -Itools/anim_test/stubs -Isource tools/perf_test/batch_bounds.cpp
 // Exercise the actual staging and publication code without a GPU or game files.
-#include <citro3d.h>
 #include <cassert>
 #include <limits>
-
-using s16 = int16_t;
-using GPU_TEXCOLOR = int;
-using GPU_TEXTURE_WRAP_PARAM = int;
-constexpr int GPU_ETC1 = 12, GPU_REPEAT = 2, GPU_LINEAR = 1, GPU_TEX_2D = 0;
-struct C3D_TexInitParams { int width, height, maxLevel, format, type; bool onVram; };
-bool C3D_TexInitWithParams(C3D_Tex*, void*, C3D_TexInitParams) { return false; }
-void C3D_TexDelete(C3D_Tex*) {}
-void C3D_TexFlush(C3D_Tex*) {}
-void C3D_TexSetFilter(C3D_Tex*, int, int) {}
-void C3D_TexSetFilterMipmap(C3D_Tex*, int) {}
-void C3D_TexSetWrap(C3D_Tex*, int, int) {}
-void* linearAlloc(size_t n) { return malloc(n); }
-void linearFree(void* ptr) { free(ptr); }
-
-#include "render/model.cpp"
-void tt::mem::linearLock() {}
-void tt::mem::linearUnlock() {}
-void tt::log::write(const char*, ...) {}
+#include "model_host.h"
 
 using namespace tt::render;
 using Result = ModelStaging::Result;
@@ -49,6 +30,28 @@ struct Fixture {
         fclose(f);
     }
 };
+
+static void checkLegacyHide(Model& model, bool finite) {
+    struct Probe { int batches = 0, triangles = 0; bool finite; };
+    Probe probe{0, 0, finite};
+    auto prepare = [](void* p, const BatchBounds* bounds) {
+        auto& probe = *static_cast<Probe*>(p);
+        ++probe.batches;
+        assert(bool(bounds) == probe.finite);
+        return !bounds || bounds->lo[0] > 12;
+    };
+    auto hide = [](void* p, const float*, const float*, const float*) {
+        ++static_cast<Probe*>(p)->triangles;
+        return true;
+    };
+    model.setHidden(1, hide, &probe, prepare);
+    model.setHidden(1, hide, &probe, prepare); // second eye and subsequent frames
+    assert(probe.batches == 2 && probe.triangles == (finite ? 1 : 2));
+    assert(model.indices()[4] == 6 && model.indices()[5] == 6);
+    model.setHidden(0, nullptr, nullptr);
+    assert(model.indices()[1] == 1 && model.indices()[2] == 2);
+    assert(model.indices()[4] == 4 && model.indices()[5] == 5);
+}
 
 int main() {
     ModelStaging job;
@@ -81,11 +84,13 @@ int main() {
     mesh.stage(job, false); // Reuse a pending worker without publishing its previous table.
     assert(job.pump(model, 1000) == Result::Pending);
     assert(job.pump(model, 1000) == Result::Complete && !model.batchBounds());
+    checkLegacyHide(model, true);
     model.unload();
     mesh.h.posScale[0] = std::numeric_limits<float>::infinity();
     mesh.stage(job);
     assert(job.pump(model, 1000) == Result::Pending);
     assert(job.pump(model, 1000) == Result::Complete && !model.batchBounds());
+    checkLegacyHide(model, false);
     model.unload();
     for (int kind = 0; kind < 4; ++kind) {
         Fixture bad;

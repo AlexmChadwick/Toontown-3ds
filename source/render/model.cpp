@@ -53,9 +53,35 @@ bool readAt(FILE* f, u32 offset, void* dst, u32 size) {
     return fseek(f, offset, SEEK_SET) == 0 && fread(dst, 1, size, f) == size;
 }
 
-// Run once on the worker, before relative indices are rebased. Work in
-// quantized units until the final six extrema. Unused vertices never enlarge
-// a box, and later hiding/restoring triangles cannot escape the original box.
+// Project just the referenced vertices. The worker uses the complete batch.
+// A large street batch can also be narrowed to a run of nearby triangles
+// when applying a new Cog building ownership revision.
+bool measureRange(BatchBounds& out, const s16* vertices, const u16* indices, u32 count,
+                  u32 indexBase, u32 numVertices, const float* scale, const float* offset) {
+    int lo[3] = {32767, 32767, 32767}, hi[3] = {-32768, -32768, -32768};
+    for (u32 j = 0; j < count; ++j) {
+        const u32 local = u32(indices[j]) - indexBase;
+        if (local >= numVertices) return false;
+        const auto* q = vertices + local * (kVertexSize / sizeof(s16));
+        for (int k = 0; k < 3; ++k) {
+            if (q[k] < lo[k]) lo[k] = q[k];
+            if (q[k] > hi[k]) hi[k] = q[k];
+        }
+    }
+    for (int k = 0; k < 3; ++k) {
+        const float s = scale[k], t = offset[k];
+        if (!(s > 0)) return false;
+        // Leave room for rounding the folded model-view on the PICA.
+        const float pad = (1.0f + std::fabs(t) + 32768.0f * s) * 0.0001f;
+        out.lo[k] = t + lo[k] * s - pad;
+        out.hi[k] = t + hi[k] * s + pad;
+        if (!std::isfinite(out.lo[k]) || !std::isfinite(out.hi[k])) return false;
+    }
+    return true;
+}
+
+// Run once on the worker before relative indices are rebased. Hiding and
+// restoring triangles cannot escape the original box.
 bool measureBatches(const Header& h, Batch* batches, const u8* vertices, const u16* indices) {
     static_assert(sizeof(Batch) % alignof(BatchBounds) == 0);
     auto* boxes = reinterpret_cast<BatchBounds*>(batches + h.numBatches);
@@ -69,27 +95,9 @@ bool measureBatches(const Header& h, Batch* batches, const u8* vertices, const u
             b.numIndices > h.numIndices - b.firstIndex || b.firstVertex > h.numVertices ||
             b.numVertices > h.numVertices - b.firstVertex) return false;
         end = b.firstIndex + b.numIndices;
-        int lo[3] = {32767, 32767, 32767}, hi[3] = {-32768, -32768, -32768};
-        const u32 base = absolute ? b.firstVertex : 0;
         const auto* first = reinterpret_cast<const s16*>(vertices + b.firstVertex * kVertexSize);
-        for (u32 j = b.firstIndex; j < end; ++j) {
-            const u32 local = u32(indices[j]) - base;
-            if (local >= b.numVertices) return false;
-            const auto* q = first + local * (kVertexSize / sizeof(s16));
-            for (int k = 0; k < 3; ++k) {
-                if (q[k] < lo[k]) lo[k] = q[k];
-                if (q[k] > hi[k]) hi[k] = q[k];
-            }
-        }
-        for (int k = 0; k < 3; ++k) {
-            const float s = h.posScale[k], t = h.posOffset[k];
-            if (!(s > 0)) return false;
-            // Leave room for rounding the folded model-view on the PICA.
-            const float pad = (1.0f + std::fabs(t) + 32768.0f * s) * 0.0001f;
-            boxes[i].lo[k] = t + lo[k] * s - pad;
-            boxes[i].hi[k] = t + hi[k] * s + pad;
-            if (!std::isfinite(boxes[i].lo[k]) || !std::isfinite(boxes[i].hi[k])) return false;
-        }
+        if (!measureRange(boxes[i], first, indices + b.firstIndex, b.numIndices,
+                          absolute ? b.firstVertex : 0, b.numVertices, h.posScale, h.posOffset)) return false;
     }
     return true;
 }
@@ -230,7 +238,7 @@ void Model::swap(Model& o) {
     std::swap(hideCapacity_, o.hideCapacity_);
 }
 
-void Model::setHidden(u32 revision, HideTest hide, void* user) {
+void Model::setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare) {
     if (revision == hideRevision_ || !indices_) return;
     for (u32 k = 0; k < hideCount_; ++k) {
         const u32 at = hideSaved_[2 * k];
@@ -242,29 +250,46 @@ void Model::setHidden(u32 revision, HideTest hide, void* user) {
     hideRevision_ = revision;
     if (hide) {
         const s16* v = static_cast<const s16*>(vertices_);
+        const auto* bounds = boundsData();
         for (u16 b = 0; b < numBatches_; ++b) {
             const Batch& bt = batches_[b];
+            if (bounds && prepare && !prepare(user, &bounds[b])) continue;
             const u32 base = absoluteIndices_ ? 0 : bt.firstVertex;
-            for (u32 i = bt.firstIndex; i + 2 < bt.firstIndex + bt.numIndices; i += 3) {
-                float p[3][3];
-                bool ok = true;
-                for (int c = 0; c < 3; ++c) {
-                    const u32 vi = base + indices_[i + c];
-                    if (vi >= numVertices_) { ok = false; break; }
-                    for (int k = 0; k < 3; ++k) p[c][k] = v[vi * 8 + k] * posScale_[k] + posOffset_[k];
+            const u32 end = bt.firstIndex + bt.numIndices;
+            // Street atlases can combine thousands of faces in one box.
+            // The original triangle order still groups nearby faces.
+            constexpr u32 kRun = 3 * 48;
+            const bool split = prepare && bt.numIndices > 3 * 320;
+            for (u32 first = bt.firstIndex, limit; first < end; first = limit) {
+                limit = split && end - first > kRun ? first + kRun : end;
+                if (prepare && (split || !bounds)) {
+                    BatchBounds local;
+                    const bool valid = bt.firstVertex <= numVertices_ && bt.numVertices <= numVertices_ - bt.firstVertex &&
+                        measureRange(local, v + bt.firstVertex * 8, indices_ + first, limit - first,
+                                     absoluteIndices_ ? bt.firstVertex : 0, bt.numVertices, posScale_, posOffset_);
+                    if (!prepare(user, valid ? &local : nullptr)) continue;
                 }
-                if (!ok || !hide(user, p[0], p[1], p[2])) continue;
-                if (hideCount_ == hideCapacity_) {
-                    const u32 cap = hideCapacity_ ? hideCapacity_ * 2 : 256;
-                    u32* grown = static_cast<u32*>(realloc(hideSaved_, cap * 2 * sizeof(u32)));
-                    if (!grown) break;
-                    hideSaved_ = grown;
-                    hideCapacity_ = cap;
+                for (u32 i = first; i + 2 < limit; i += 3) {
+                    float p[3][3];
+                    bool ok = true;
+                    for (int c = 0; c < 3; ++c) {
+                        const u32 vi = base + indices_[i + c];
+                        if (vi >= numVertices_) { ok = false; break; }
+                        for (int k = 0; k < 3; ++k) p[c][k] = v[vi * 8 + k] * posScale_[k] + posOffset_[k];
+                    }
+                    if (!ok || !hide(user, p[0], p[1], p[2])) continue;
+                    if (hideCount_ == hideCapacity_) {
+                        const u32 cap = hideCapacity_ ? hideCapacity_ * 2 : 256;
+                        u32* grown = static_cast<u32*>(realloc(hideSaved_, cap * 2 * sizeof(u32)));
+                        if (!grown) { limit = end; break; }
+                        hideSaved_ = grown;
+                        hideCapacity_ = cap;
+                    }
+                    hideSaved_[2 * hideCount_] = i;
+                    hideSaved_[2 * hideCount_ + 1] = u32(indices_[i + 1]) | u32(indices_[i + 2]) << 16;
+                    ++hideCount_;
+                    indices_[i + 1] = indices_[i + 2] = indices_[i];
                 }
-                hideSaved_[2 * hideCount_] = i;
-                hideSaved_[2 * hideCount_ + 1] = u32(indices_[i + 1]) | u32(indices_[i + 2]) << 16;
-                ++hideCount_;
-                indices_[i + 1] = indices_[i + 2] = indices_[i];
             }
         }
     }

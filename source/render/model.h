@@ -142,7 +142,10 @@ public:
     // does nothing; revision 0 with no test restores the model. Main thread only, before
     // the frame's draws of this model are submitted. The originals are kept on the heap.
     using HideTest = bool (*)(void* user, const float* a, const float* b, const float* c);
-    void setHidden(u32 revision, HideTest hide, void* user);
+    // Optional broad phase for a batch or subrange. A null bound means
+    // use the complete test. Skip only when the callback returns false.
+    using HideBatch = bool (*)(void* user, const BatchBounds* bounds);
+    void setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare = nullptr);
     u32 hiddenRevision() const { return hideRevision_; }
 
 private:
