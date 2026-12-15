@@ -2957,3 +2957,9 @@ sounds read ahead with the .kkd), 3DSX `1cc2b1e4`, CIA `e1ffdb6e`, audio on, off
 Loopy Lane tunnel arrival frame 284.5 to 225.7 ms, shots match; four-Cog movies pass. CIA boots
 (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
 
+`r31-trv-fr`, `r31-trv-fs`, `r31-bat-fs`, `r32d15-cia`, Old 3DS Azahar, 2026-12-15, `902d372` and
+`165157c` (zone front block read ahead; kept-block re-entries read only the header and chunk table),
+3DSX `fe36611f`, CIA `3cc6b5d9`, audio on, offline. Travel passes, first arrival validate 93 to 1 ms,
+re-entry validate 11 to 27 to 1 ms, walk-out and TTC return frames under 50 ms, shots match; four-Cog
+movies pass. CIA boots (cia_profile 268 MHz / no L2 / Legacy 64 MB). 0 panics. Console timing owed.
+

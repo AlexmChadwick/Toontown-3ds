@@ -621,3 +621,11 @@ the shared loader. Old Azahar DD steps against the fake server: 5 frames over
 Knock-knock sounds (round 30, product `7c71fef`, 3DSX `1cc2b1e4`, CIA `e1ffdb6e`): read ahead
 with the street's .kkd during the departure movie instead of two synchronous loads in the first
 street arrival frame. Old Azahar Loopy Lane tunnel arrival frame 284.5 to 225.7 ms (audio on).
+
+Zone front block (rounds 31 and 32, products `902d372` and `165157c`, 3DSX `fe36611f`, CIA
+`3cc6b5d9`): a street or playground arrival read the .tz header, chunk table and metadata through
+two main-thread opens. The front block is now read on the shared loader during the departure movie
+(only the header and chunk table when the block is kept from an earlier visit). Old Azahar, audio
+on: Loopy Lane first arrival validate 93 to 1 ms and its frame 225.7 to 126.7 ms (76 ms of that is
+the autotest card shot), re-entry validate 11 to 27 to 1 ms, the street walk-out and TTC return
+frames 67 to 83 ms to under 50. See [d15-zone-front.txt](d15-zone-front.txt).

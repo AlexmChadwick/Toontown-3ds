@@ -1,0 +1,44 @@
+Zone front block read ahead, and kept-block re-entries, 2026-12-15
+Old 3DS Azahar (Linux, Xvfb, software GL), CIA runs, audio on through the
+DSPFIRM stand-in, offline travel route and four_cogs.py --movies. Emulator
+timing is not cycle accurate (an SD open costs about one vblank in Azahar);
+console timing is owed (HARDWARE-OWED 36).
+
+Products: 902d372, then 165157c. Before: 7c71fef (run r30-trv-kk).
+
+Change (902d372): the street / playground .tz front block (header, chunk
+table, vis, floors, triggers, collision) is read on the shared AssetLoader
+during the departure movie (Zone::prefetch, AssetLoader head read), and the
+zone loader thread opens its own chunk and mesh-check handles. A first
+arrival opens the .tz zero times on the main thread instead of twice.
+
+Change (165157c): when the file's block is still kept from an earlier open,
+only the header and chunk table are read ahead (1 to 3 KB), so a re-entry
+also opens the .tz zero times on the arrival frame.
+
+Travel route (r30-trv-kk, r31-trv-fr = 902d372, r31-trv-fs = 165157c)
+  zone open                             7c71fef     902d372      165157c
+  Loopy Lane first arrival validate     93 ms       1 ms         1 ms
+  Loopy Lane place load                 102 ms      10 ms        10 ms
+  Loopy Lane arrival frame              225.7 ms    150.9 ms     126.7 ms
+  re-entry validate (2200, 2000)        11 to 27    11 to 27     1 ms
+                                        (2 reads)   (2 reads)    (0 reads)
+  street walk-out frame                 83 ms       66.7 ms      under 50
+  TTC return frames                     67 to 83    66.8, 66.9   under 50
+  Punchline Place arrival frame         116.9 ms    under 50     50.1 ms
+The Loopy Lane arrival frame includes 76 to 92 ms of the autotest loading
+card screenshot, which does not happen on a console. Frames >= 50 ms that
+are only autotest screenshots (shot 108.8 ms) are left out above.
+
+Checks: travel passes in both runs (8 arrivals 2226 2742 2200 2742 2200
+2000 2301 2000, four door endpoints, both Playground actions, interior map
+titles); four-Cog movies pass (only frame over 50 ms is the fixture's
+2100.tsp read, 50.2 ms, as before); 0 panics. Travel frames match between
+builds apart from Toon pose, periscope phase and clouds
+(/workspace/shots/codex-3ds-oldperf/r31d15-front-cmp.png,
+r32d15-fs-sheet.png, both reviewed).
+
+Pack build (r32d15-cia): full rebuild of 165157c reproduced 3DSX fe36611f
+(no C++ warnings, static 4.02 MB), CIA 3cc6b5d9, cia_profile 268 MHz / no
+L2 / Legacy 64 MB / DSP / VRAM RO; the CIA boots as Old 3DS and finishes its
+autotest (run frame reviewed).

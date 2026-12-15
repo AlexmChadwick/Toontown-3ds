@@ -1,4 +1,4 @@
-7c71fefc8be21a14fc0eaed3d8a73d0853018ced
+165157c2b9e9418592d493ea798e589e6f716105
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -174,10 +174,17 @@ loader: 5 such frames to 0 ([boat](d15-boat.txt)).
 The knock-knock door sounds loaded synchronously in the first street's
 arrival frame; they are now read ahead with the street's .kkd during the
 departure movie (Loopy Lane tunnel frame 284.5 to 225.7 ms, [boat](d15-boat.txt)).
+A street or playground arrival opened its .tz twice on the main thread to
+read the header, chunk table and metadata. That front block is now read on
+the shared loader during the departure movie (only the header and chunk
+table on a re-entry whose block is kept), so the arrival frame opens it zero
+times: Loopy Lane validate 93 to 1 ms, re-entries 11 to 27 to 1 ms, the
+walk-out and TTC return frames under 50 ms ([zone front](d15-zone-front.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `7c71fefc8be21a14fc0eaed3d8a73d0853018ced`
-- Previous product: `1487379fafe6e3faaa5cf074bec2eb16e80bbf24` (3DSX `a1962f08`, CIA `b42117d5`)
+- Product: `165157c2b9e9418592d493ea798e589e6f716105`
+- Previous product: `7c71fefc8be21a14fc0eaed3d8a73d0853018ced` (3DSX `1cc2b1e4`, CIA `e1ffdb6e`)
+- Earlier product: `1487379fafe6e3faaa5cf074bec2eb16e80bbf24` (3DSX `a1962f08`, CIA `b42117d5`)
 - Earlier product: `f048c4e227d8c97b9317c1081f236aa02b4cd576` (3DSX `229c24bd`, CIA `5ef188c9`)
 - Earlier product: `214a2c68afd6ac0a288a922bcf6bee4b45a3921d` (3DSX `b7e0c8c9`, CIA `ca37b9ed`)
 - Earlier product: `c7f9a8312bc1fa9197727db358f69991aea3c610` (3DSX `d09ab522`, CIA `cabd5eec`)
@@ -189,8 +196,8 @@ departure movie (Loopy Lane tunnel frame 284.5 to 225.7 ms, [boat](d15-boat.txt)
 - Earlier product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
 - Earlier product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
 - Earlier product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
-- `toontown3ds.3dsx` SHA-256: `1cc2b1e45d7f234069a3b131dcbcd96e44767b76635791010c8911bd0d5887bf`
-- `toontown3ds.cia` SHA-256: `e1ffdb6ea9acfd30275d1a4213fff7f7a8ab3b7035195bb97213e3508313e4ad`
+- `toontown3ds.3dsx` SHA-256: `fe36611f34b21d9168fb523ac5f5099278de924fae22d67951ca0547fe81f594`
+- `toontown3ds.cia` SHA-256: `3cc6b5d9e173479654bbe1acca898eaa54b1359381fa082fc6a9847775f86b6c`
 - Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
@@ -579,3 +586,9 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    sounds must play, both pier ramps must tilt and be walkable, and the Toon
    must be able to stand on the boat deck. Jump into the water: the splash,
    stroke and underwater sounds must play with no stutter.
+36. Go Toontown Central to Loopy Lane by tunnel, into the Toon HQ and back
+   out, then press Playground, and repeat once: time each loading card and
+   watch for a freeze as it appears and as it goes away. On arrival the
+   street and playground must be whole (no missing chunks, walls and floors
+   solid, Toon on the ground), and a second visit must look the same as the
+   first.
