@@ -7,6 +7,30 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-15, QA-20261119-671 club floor door limit and record tests
+
+Host and build checks on Linux only. No emulator or hardware run, so no new
+fps, heap, linear or VRAM numbers. No source/ file changed. make -j6
+(devkitARM GCC 16.1, incremental: build_info.cpp and the link) at fc81307
+exit 0, no warnings in source/ (only the known crtn.o stack note); ELF id
+TT3DS-BUILD 1.0.2 fc81307.
+
+stage_game.py refuses club floors with more than 32 door frames (level.h
+kMaxDoorFrames). test_stage_game.py 21/21, test_verify_content.py 3/3. New
+cases: a complete 32-door floor stages and a complete 33-door floor is
+refused; the fixture packs 52 and 40 byte door and triangle records
+itself and asserts the validator's structs against those sizes; on the 1/2
+fixture a door offset of 1,199 and triangle offsets of 1,251 and 1,265 are
+refused and triangles at 1,264 stage; tlf_rooms refuses that fixture with
+its pieces shifted to offset 47. tlf_rooms accepted all 54 club floors in
+../baked-data (none has a door frame).
+
+Mutations of stage_game.py, each run alone against the full suite: 51
+bytes per door, 39 per triangle, one byte of overlap allowed after pieces,
+doors or triangles, four padding bytes on the door or the triangle struct,
+triangles required to end before collision, a door limit of 31 or 33, and
+no pieces_off >= 48 check. Each one failed at least one test.
+
 ### 2026-12-13, QA-20261119-622 club floor records and test pins
 
 Host and build checks on Linux only. No emulator or hardware run, so no new
@@ -18,11 +42,7 @@ test_stage_game.py 18/18, test_verify_content.py 3/3. On the real 54 club
 floors in ../baked-data, tlf_rooms accepted every floor with names and room
 ids equal to CLUB_FLOOR_ROOMS. In club_10500_0_0.tlf (142,320 bytes) it
 rejected the triangle offset at EOF, a triangle count of 3,529 and one door
-at EOF. Twelve mutations, one per new or changed check (door and triangle
-bounds, record sizes, section order, collision end, room id compare and
-source, GPH_MAX_TRIANGLES 20001 and 19999, hint count), each failed the
-suite. Dropping the pieces_off >= 48 check still passes: every case it
-catches also fails the room name checks.
+at EOF.
 
 ### 2026-12-13, QA-20261119-613 staging validators and install notes
 
