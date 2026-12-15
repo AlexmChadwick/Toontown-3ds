@@ -2897,3 +2897,11 @@ header checks on the loader thread on first open), 3DSX `52840cc0`, CIA
 509.6 ms, Punchline Place 425.9 to 325.7 ms, re-entries unchanged, 0 bad
 meshes, frames reviewed. CIA boots (cia_profile 268 MHz / no L2 / Legacy
 64 MB). 0 panics. Console timing owed.
+
+`r23d14-fz`, `r23d14-ke`, `r23d14-cia`, Old 3DS Azahar, 2026-12-14, `0c0d074`
+(street cells read branch .tap / .tsb / cogsign) and `d1fd717` (street data
+kept through interiors), 3DSX `91fca381`, CIA `bc14f96d`. Travel passes: the
+Loopy Lane tunnel arrival now loads 5 animated props and 28 Cog building
+blocks (the trash can is back), street walk-out load frame 250 to 167 ms,
+HQ interior 158 to 141 ms, frames reviewed. CIA boots (cia_profile 268 MHz /
+no L2 / Legacy 64 MB). 0 panics. Console timing owed.

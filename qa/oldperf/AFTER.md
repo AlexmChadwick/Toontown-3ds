@@ -554,3 +554,12 @@ thread before its first chunk read. Old Azahar travel: Loopy Lane first
 arrival load frame 626.6 to 509.6 ms (playable 1177 to 1059 ms), Punchline
 Place 425.9 to 325.7 ms, re-entries unchanged. See
 [d14-zone-models-loader.txt](d14-zone-models-loader.txt).
+
+Street branch files (round 23, products `0c0d074` and `d1fd717`, 3DSX
+`91fca381`, CIA `bc14f96d`): a tunnel into a street cell (2226, 2301) had
+probed cell-named files, so the street's animated props and Cog building
+data were missing after a tunnel; fixed with `world::fileZoneOf`. The parsed
+.tsb and the prop set now stay through the street's interiors. Old Azahar
+travel: street walk-out load frame 250 to 167 ms, HQ interior 158 to 141 ms,
+Loopy Lane tunnel 509.6 to 576.4 ms (it now reads the correct data). See
+[d14-street-branch.txt](d14-street-branch.txt).

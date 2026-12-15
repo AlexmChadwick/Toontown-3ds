@@ -1,0 +1,45 @@
+Street cells read branch files; street data kept through interiors, 2026-12-14
+Old 3DS Azahar (Linux, Xvfb, software GL). Emulator timing is not cycle
+accurate; console timing is owed (HARDWARE-OWED 29).
+
+Products: 0c0d074 (fix), d1fd717 (keep). Before: ba6b443 (r22d14-ma).
+
+1. Bug (0c0d074). A tunnel arrives in a street cell (2226 Loopy Lane, 2301
+Punchline Place). AnimProps::setZone and CogBuildings built their file
+paths from the cell id: they probed 2226.tap / 2226.tsb / 2226_cogsign.ttm,
+which the bake never writes (it writes 2200.tap, 2200.tsb). So after a
+tunnel Loopy Lane had no animated hydrants, mailboxes or trash cans (they
+are cut from the chunks) and no Cog building exterior data (a Cog-owned
+block would keep the Toon look). Walking out of a door (zone 2200) was fine.
+world::fileZoneOf(zone) now gives the branch for a street cell; Place's own
+path helpers use it too.
+  log, Loopy Lane tunnel arrival      before                 after (r23d14-fz)
+  animprops                           (no 2226.tap, none)    zone 2200, 5 props of 3 kinds
+  cog buildings                       no 2226.tsb            2200.tsb: 28 blocks, 218 flats, 993 boxes
+  Punchline Place                     no 2301.tsb            2300.tsb: 21 blocks, 283 flats, 723 boxes
+Frame: the trash can by the Loopy Lane HQ, missing after the tunnel, draws
+again (/workspace/shots/codex-3ds-oldperf/r23d14-fz-loopy-zoom.png,
+r23d14-fz-sheet.png, reviewed). The correct data costs time on those
+frames: Loopy Lane load frame 509.6 to 576.5 ms, Punchline 325.7 to 359.0.
+
+2. Keep (d1fd717). Walking out of a street interior read the street's .tsb
+again (50 to 59 ms) and its .tap (28 to 33 ms, every prop kind re-queued on
+the loader), and each interior entry probed for a .tap that interiors never
+have (16 ms; anim_props.py runs from bake_street.py only). The parsed .tsb
+now stays until another street, hood or Cog HQ (findBlock answers only on
+its own street), and AnimProps parks its set inside same-hood interiors.
+
+Offline travel (TT_OFFLINE, AUTOTEST_ONLY=travel:, 240 s), hitch lines, ms
+  frame                          ba6b443   0c0d074   d1fd717
+  Loopy Lane first arrival       509.6     576.5     576.4
+  HQ interior card front/back    158/158   150/158   141/141
+  street walk-out back/front     250/250   250/250   167/167
+  TTC (touch / pad)              199/199   199/199   199/199
+  Punchline Place                325.7     359.0     359.0
+Playable after walk-out 1596 to 1512 ms, interior 183 / 191 to 175 / 174.
+travel.py (both builds): zones 2226 2742 2200 2742 2200 2000 2301 2000,
+four door endpoints, both Playground actions, both interior Map titles,
+0 panics. d1fd717 frames match 0c0d074 apart from Toon pose, prop phase and
+the periscope; no props drawn in the interior
+(/workspace/shots/codex-3ds-oldperf/r23d14-ke-sheet.png, reviewed).
+Not exercised offline: Cog-owned blocks (no server Cog buildings offline).

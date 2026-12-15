@@ -1,4 +1,4 @@
-ba6b443e10c2224fd6bfeca9597512661e09e8e9
+d1fd717afb56c5bf7548a3055ba208c8d3b9b301
 
 # Old 3DS performance evidence, 2026-12-12
 
@@ -134,15 +134,21 @@ to 251 / 251 ms, TTC re-entry 276 to 209 ms ([zone reopen](d14-zone-reopen.txt))
 On a street's first arrival the mesh header checks now run on the zone loader
 thread: Loopy Lane load frame 626.6 to 509.6 ms, Punchline Place 425.9 to
 325.7 ms ([mesh checks](d14-zone-models-loader.txt)).
+A tunnel into a street cell now reads the street's own animated props and Cog
+building data (they were missing after a tunnel, the Loopy Lane trash can
+showed again), and both stay through the street's interiors: street walk-out
+load frame 250 to 167 ms, HQ interior 158 to 141 ms
+([street branch](d14-street-branch.txt)).
 
 - Branch: `perf/old-3ds`
-- Product: `ba6b443e10c2224fd6bfeca9597512661e09e8e9`
-- Previous product: `3823673dbfa1a36dfd9e8a1ee935519b648e55ee` (3DSX `22311788`, CIA `bad9a468`)
+- Product: `d1fd717afb56c5bf7548a3055ba208c8d3b9b301`
+- Previous product: `ba6b443e10c2224fd6bfeca9597512661e09e8e9` (3DSX `52840cc0`, CIA `9f75aae6`)
+- Earlier product: `3823673dbfa1a36dfd9e8a1ee935519b648e55ee` (3DSX `22311788`, CIA `bad9a468`)
 - Earlier product: `8e8166488e5f90e242e7913ac2613392642024f6` (3DSX `91d1d546`, CIA `d6f62d9a`)
 - Earlier product: `44842f76745a3f45480ab8edd743aae7fe1e44d9` (3DSX `b91cddc7`, CIA `d5a4bb12`)
 - Earlier product: `f0dcb75df2244e9d98eb171a7afd72556ac182b3` (3DSX `439859df`, CIA `a9575138`)
-- `toontown3ds.3dsx` SHA-256: `52840cc02bb3fcda9fdc282c0deea83853fcf9daa63164f45d63b3d790340613`
-- `toontown3ds.cia` SHA-256: `9f75aae6e9f4d4b52125b56b65da88223832f68b00e40d4b675088b64679d107`
+- `toontown3ds.3dsx` SHA-256: `91fca3810700681adf0cb8502897a0ed25ef4c0d862d0817a7eaa708d1630732`
+- `toontown3ds.cia` SHA-256: `bc14f96dfb1bf5b1d0932de615dd43ce38330af261b92ad37255374acb054932`
 - Earlier product: `d297e2999364c58f383ec9dba519c1bcc262073a` (3DSX `ef98a853`, CIA `a2bbfc09`)
 - Earlier product: `c76a11f47cb63251310deafebd8670218906e8b9` (3DSX `988a672f`, CIA `cede453d`)
 - Earlier product: `3c877bc751fd289f66660bb1d7f2e7ee354c9567` (3DSX `bb3b7741`, CIA `84e1b661`)
@@ -492,3 +498,9 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
    session (Loopy Lane, then Punchline Place). Time the loading card and
    watch for a freeze when it appears; after it drops, every street sign
    should show its letters and no building or chunk may be missing.
+29. Walk from Toontown Central through the tunnel to Loopy Lane: the trash
+   cans, hydrants and mailboxes along the street should animate. If a Cog
+   building stands on the street, it must show the Cog look (not the Toon
+   building) after the tunnel too. Then go into the Toon HQ and back out:
+   time the loading card both ways; the props and Cog buildings must still
+   be there after walking out.
