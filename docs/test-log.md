@@ -4112,3 +4112,13 @@ stalled for up to 492 ms when switching rooms. The client entered HQ after
 the battle reward. Under severe host load the local server reported two
 heartbeat timeouts. Reconnect restarted the tutorial, so that attempt
 did not complete. The test used the normal server heartbeat settings.
+
+A fresh guest on the same packaged code and normal heartbeat timeout
+then completed character creation, both quest scripts, the Flunky reward,
+HQ exit, SpeedChat, allDone, HUD restoration and arrival in zone 2000.
+No reconnect on this retry. Cover to the final cloud measured 35 ms
+on both exits. The complete run averaged 59.13 fps with 24/9750 late
+starts after startup, including character creation and script changes.
+The first full-slider movement check had zero misses but only recorded
+idle in the startup sample. An independent repeat passed --check-60
+with all seven steps represented and 0/780 late starts.
