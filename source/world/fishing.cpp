@@ -1,8 +1,10 @@
 #include "core/gpu_sync.h"
 #include "world/fishing.h"
 #include "world/toon_avatar.h"
+#include "ui/fish_photo.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 
@@ -20,6 +22,9 @@ constexpr const char* kDataDir = "sdmc:/3ds/toontown3ds/data/fishing/";
 // DistributedFishingSpot.getSphereRadius() = 1.5, plus the toon's own radius.
 constexpr float kEnterRadius = 2.0f;
 constexpr float kRearmRadius = 3.2f;
+// Closer than this to a spot, its rod, bob, line, ripples and splash sounds are read ahead on
+// the shared loader (about 6 s of running), so sitting down reads nothing on the main thread.
+constexpr float kPrefetchRadius = 40.0f;
 constexpr float kEnterZRange = 4.0f;
 constexpr float kRequestTimeoutSec = 3.0f;
 constexpr float kEnterSec = 40/24.0f;      // sit-down movie (upstream: run to the spot + 'pole' clip)
@@ -94,42 +99,86 @@ void Fishing::shutdown() {
 
 void Fishing::loadAssets(int rod) {
     char path[96];
-    if (!linesLoaded_) {
-        snprintf(path, sizeof(path), "%sbob.ttm", kDataDir);
-        bob_.load(path);
-        snprintf(path, sizeof(path), "%sline.ttm", kDataDir);
-        line_.load(path);
-        snprintf(path, sizeof(path), "%sripples.ttm", kDataDir);
-        if (!ripples_.load(path)) TT_LOG("fishing: no ripples.ttm (tools/pipeline/bake_fishing_ripples.py)");
-        linesLoaded_ = true;
+    auto ask = [&](int k, bool resident, bool bytes) {
+        if (resident || tickets_[k] != kNoTicket || (failed_ & (1u << k))) return;
+        tickets_[k] = bytes ? AssetLoader::requestBytes(path) : AssetLoader::requestModel(path);
+    };
+    snprintf(path, sizeof(path), "%sbob.ttm", kDataDir);
+    ask(kTkBob, bob_.loaded(), false);
+    snprintf(path, sizeof(path), "%sline.ttm", kDataDir);
+    ask(kTkLine, line_.loaded(), false);
+    snprintf(path, sizeof(path), "%sripples.ttm", kDataDir);
+    ask(kTkRipples, ripples_.loaded(), false);
+    if (ticketRod_ != rod) { // a different rod: drop a read for the old one
+        if (tickets_[kTkRod] != kNoTicket) AssetLoader::cancel(tickets_[kTkRod]);
+        tickets_[kTkRod] = kNoTicket;
+        failed_ &= static_cast<u8>(~(1u << kTkRod));
+        ticketRod_ = rod;
     }
-    if (loadedRod_ != rod) {
-        if (rod_.loaded()) {
-            ::tt::gpu::frameSync();
-            rod_.unload();
+    snprintf(path, sizeof(path), "%srod_%d.ttm", kDataDir, rod);
+    ask(kTkRod, loadedRod_ == rod && rod_.loaded(), false);
+    for (int i = 0; i < 2; i++) {
+        snprintf(path, sizeof(path), "%ssplash%d.tsnd", kDataDir, i + 1);
+        ask(kTkSplash1 + i, splash_[i] != audio::kInvalidSfx, true);
+    }
+    ui::FishingPanel::prefetchArt();
+}
+
+void Fishing::pumpAssets() {
+    for (int k = 0; k < kTkCount; k++) {
+        LoadTicket& t = tickets_[k];
+        if (t == kNoTicket) continue;
+        const LoadStatus st = AssetLoader::poll(t);
+        if (st == LoadStatus::Pending) continue;
+        bool ok = false;
+        if (st == LoadStatus::Ready) {
+            if (k >= kTkSplash1) {
+                uint8_t* data = nullptr;
+                u32 size = 0;
+                char path[96];
+                snprintf(path, sizeof(path), "%ssplash%d.tsnd", kDataDir, k - kTkSplash1 + 1);
+                if (AssetLoader::takeBytes(t, data, size) && data) {
+                    splash_[k - kTkSplash1] = audio::loadSfxMemory(data, size, path);
+                    ok = splash_[k - kTkSplash1] != audio::kInvalidSfx;
+                }
+                free(data);
+            } else {
+                render::Model& dst = k == kTkBob ? bob_ : k == kTkLine ? line_ : k == kTkRipples ? ripples_ : rod_;
+                if (k == kTkRod && dst.loaded()) { // rod upgrade: the old rod may still be in flight on the GPU
+                    ::tt::gpu::frameSync();
+                    dst.unload();
+                }
+                ok = !dst.loaded() && AssetLoader::takeModel(t, dst);
+                if (ok && k == kTkRod) loadedRod_ = ticketRod_;
+            }
         }
-        snprintf(path, sizeof(path), "%srod_%d.ttm", kDataDir, rod);
-        if (!rod_.load(path)) TT_LOG("fishing: no rod model %s (tools/pipeline/bake_fishing.py)", path);
-        loadedRod_ = rod;
-    }
-    if (!sfxTried_) {
-        sfxTried_ = true;
-        for (int i = 0; i < 2; i++) {
-            snprintf(path, sizeof(path), "%ssplash%d.tsnd", kDataDir, i + 1);
-            splash_[i] = audio::loadSfx(path);
+        AssetLoader::cancel(t); // frees the ticket (no-op once taken)
+        t = kNoTicket;
+        if (!ok) {
+            failed_ |= static_cast<u8>(1u << k);
+            static const char* const kName[kTkCount] = {"bob", "line", "ripples (bake_fishing_ripples.py)",
+                                                        "rod (bake_fishing.py)", "splash1", "splash2"};
+            TT_LOG("fishing: no %s", kName[k]);
         }
     }
 }
 
 void Fishing::unloadAssets() {
+    for (LoadTicket& t : tickets_) {
+        if (t != kNoTicket) AssetLoader::cancel(t);
+        t = kNoTicket;
+    }
     if (rod_.loaded() || bob_.loaded() || line_.loaded() || ripples_.loaded()) ::tt::gpu::frameSync();
     rod_.unload();
     bob_.unload();
     line_.unload();
     ripples_.unload();
     loadedRod_ = -1;
-    linesLoaded_ = false;
+    ticketRod_ = -1;
+    failed_ = 0;
     for (JntSlot& j : jnt_) {
+        if (j.ticket != kNoTicket) AssetLoader::cancel(j.ticket);
+        j.ticket = kNoTicket;
         j.track.unload();
         j.path[0] = 0;
         j.failed = false;
@@ -530,8 +579,10 @@ void Fishing::finishCatch(const fish::Catch& c, bool newEntry) {
 void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
     if (!player_) return;
     collectSpots();
+    pumpAssets();
 
     if (state_ == State::Idle || state_ == State::Requesting) {
+        ui::dropFishPhotosAhead(); // left the spot without a catch shown: free the staged read
         Spot* list = serverMode() ? spots_ : anchors_;
         const int n = serverMode() ? numSpots_ : numAnchors_;
         if (state_ == State::Requesting && nowMs - requestMs_ > static_cast<u32>(kRequestTimeoutSec * 1000.0f)) {
@@ -542,6 +593,7 @@ void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
             const float dx = player_->x() - list[i].x, dy = player_->y() - list[i].y;
             const float d = sqrtf(dx * dx + dy * dy);
             if (d > kRearmRadius) list[i].armed = true;
+            if (d < kPrefetchRadius && canEnter) loadAssets(currentRod());
             if (state_ != State::Idle || !canEnter || !list[i].armed) continue;
             if (d <= kEnterRadius && fabsf(player_->z() - list[i].z) < kEnterZRange && !player_->airborne()) {
                 list[i].armed = false;
@@ -551,6 +603,9 @@ void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
         return;
     }
 
+    loadAssets(currentRod()); // retries a read the full loader queue refused (no-op when resident)
+    if (state_ == State::Casting || state_ == State::Waiting || state_ == State::Reeling || state_ == State::Result)
+        ui::prefetchFishPhotos();
     // Fishing: the toon stays on the spot; the pad aims and A / B drive the state machine.
     float aimAxis = padAxis(in.pad.dx);
     // ---- padnav: D-Left / D-Right aim like a full Circle Pad push (the stick wins) ----
@@ -747,15 +802,28 @@ bool Fishing::handMatrix(C3D_Mtx* out) const {
     for (JntSlot& j : jnt_) {
         if (!strcmp(j.path, path)) { slot = &j; break; }
     }
-    if (!slot) { // the least recently used slot, loaded once (a missing file is remembered)
+    if (!slot) { // the least recently used slot, read once on the shared loader (a missing file is remembered)
         slot = &jnt_[0];
         for (JntSlot& j : jnt_) if (j.used < slot->used) slot = &j;
-        slot->track.unload();
+        if (slot->ticket != kNoTicket) AssetLoader::cancel(slot->ticket);
+        slot->ticket = kNoTicket;
+        slot->track.unload(); // heap only: nothing on the GPU reads a hand track
         snprintf(slot->path, sizeof(slot->path), "%s", path);
-        slot->failed = !slot->track.load(path);
-        if (slot->failed) TT_LOG("fishing: no hand track %s (tools/pipeline/bake_toon_hands.py)", path);
+        slot->failed = false;
     }
     slot->used = ++jntClock_;
+    if (!slot->track.loaded() && !slot->failed) {
+        // Until it arrives the pole sits at the spot's fixed hand point (the rod is still
+        // scaling in from 0.01 then): a 17 ms read here was a hitch on the first sit-down.
+        if (slot->ticket == kNoTicket) slot->ticket = AssetLoader::requestJnt(path);
+        if (slot->ticket == kNoTicket) return false; // loader queue full: ask again next frame
+        const LoadStatus st = AssetLoader::poll(slot->ticket);
+        if (st == LoadStatus::Pending) return false;
+        slot->failed = !(st == LoadStatus::Ready && AssetLoader::takeJnt(slot->ticket, slot->track));
+        AssetLoader::cancel(slot->ticket);
+        slot->ticket = kNoTicket;
+        if (slot->failed) TT_LOG("fishing: no hand track %s (tools/pipeline/bake_toon_hands.py)", path);
+    }
     if (slot->failed) return false;
     const int right = slot->track.joint("def_joint_right_hold");
     C3D_Mtx hand;

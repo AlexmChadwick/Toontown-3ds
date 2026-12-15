@@ -23,6 +23,7 @@
 #include "ui/fishing_panel.h"
 #include "world/fish_logic.h"
 #include "world/player.h"
+#include "world/asset_loader.h"
 #include "world/battle_fx.h" // JntTrack
 
 namespace tt::world {
@@ -85,7 +86,10 @@ private:
     void releaseCast(u32 nowMs);
     void finishCatch(const fish::Catch& c, bool newEntry);
     void onPullIn(const net::FishMovieMsg& m);
+    // Queues whatever is not resident on the shared loader (never reads on the main thread);
+    // pumpAssets installs the reads as they finish. Drawing skips a model until it arrives.
     void loadAssets(int rod);
+    void pumpAssets();
     void unloadAssets();
     void updateBob(float dt);
     void updateRodPitch(float dt);
@@ -96,7 +100,7 @@ private:
     bool handMatrix(C3D_Mtx* out) const;
     mutable const ToonAvatar* avatar_ = nullptr; // the Toon applyAnimation last posed
     static constexpr int kJntSlots = 9; // pole, pole-neutral, castlong, cast, fish-neutral, reel, reel-neutral, fish-again, fish-end
-    struct JntSlot { char path[96]; JntTrack track; u32 used; bool failed; };
+    struct JntSlot { char path[96]; JntTrack track; u32 used; bool failed; LoadTicket ticket; };
     mutable JntSlot jnt_[kJntSlots] = {};
     mutable u32 jntClock_ = 0;
     void rodTip(float* tip) const;
@@ -160,9 +164,12 @@ private:
     bool rippleOn_ = false;
     float rippleX_ = 0, rippleY_ = 0, rippleZ_ = 0, rippleH_ = 0;
     int loadedRod_ = -1;
-    bool linesLoaded_ = false;
     audio::SfxId splash_[2] = {audio::kInvalidSfx, audio::kInvalidSfx};
-    bool sfxTried_ = false;
+    // Shared-loader reads in flight (kNoTicket = none): bob, line, ripples, rod, splash 1 / 2.
+    enum { kTkBob, kTkLine, kTkRipples, kTkRod, kTkSplash1, kTkSplash2, kTkCount };
+    LoadTicket tickets_[kTkCount] = {};
+    int ticketRod_ = -1; // rod number the kTkRod read is for
+    u8 failed_ = 0;      // bit per kTk*: absent or bad, not asked for again (rod: for ticketRod_)
 
     ui::FishingView view_;
 };

@@ -2,6 +2,7 @@
 #include "ui/fishing_panel.h"
 #include "ui/theme.h"
 #include "ui/fishing_gui_atlas.h"
+#include "world/asset_loader.h"
 #include "core/log.h"
 #include "render/model.h"
 #include <cmath>
@@ -82,6 +83,8 @@ namespace {
 
 render::Model gGui;
 bool gGuiTried = false;
+world::LoadTicket gGuiTicket = world::kNoTicket; // read ahead by FishingPanel::prefetchArt
+constexpr const char* kGuiPath = "romfs:/baked/fishing_gui.ttm";
 
 // Layout: fishingGui at 80 px per aspect2d unit across the 320 px screen (its 4-unit boards fill
 // the width), boards on the bottom edge. The Cast button is drawn larger for a fingertip, and the
@@ -160,11 +163,24 @@ u32 FishingPanel::handleInput(u32 down, u32 held, const touchPosition& t) {
     return down & KEY_TOUCH;
 }
 
+void FishingPanel::prefetchArt() {
+    if (!gGuiTried && gGuiTicket == world::kNoTicket) gGuiTicket = world::AssetLoader::requestModel(kGuiPath);
+}
+
 void FishingPanel::draw(const FishingView& v, float contentHeight) {
     if (!buf_) return;
     if (!gGuiTried) {
-        gGuiTried = true;
-        if (!gGui.load("romfs:/baked/fishing_gui.ttm")) TT_LOG("fishing: no fishing_gui.ttm");
+        // Read on the shared loader, usually ahead while the Toon walked up to the spot. Until it
+        // arrives the panel draws its text-only form (a frame or two when nothing was read ahead).
+        prefetchArt();
+        const world::LoadStatus st = world::AssetLoader::poll(gGuiTicket);
+        if (st != world::LoadStatus::Pending && gGuiTicket != world::kNoTicket) {
+            gGuiTried = true;
+            if (!(st == world::LoadStatus::Ready && world::AssetLoader::takeModel(gGuiTicket, gGui)))
+                TT_LOG("fishing: no fishing_gui.ttm");
+            world::AssetLoader::cancel(gGuiTicket);
+            gGuiTicket = world::kNoTicket;
+        }
     }
     if (v.revision != revision_ || v.tank != lastTank_ || v.tankMax != lastTankMax_ || v.beans != lastBeans_ ||
         v.rod != lastRod_ || v.practice != lastPractice_ || v.result != lastResult_ || v.phase != lastPhase_ || strcmp(v.status, lastStatus_)) {

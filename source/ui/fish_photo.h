@@ -16,6 +16,11 @@ bool drawFishItemArt(int item, float cx, float cy, float pxPerUnit, float z);
 // FishingTrophy at a level (0..6) standing on (cx, baseY), `height` px for the whole cell
 // (romfs:/baked/fish_trophies.ttm, bake_fish_trophies.py). Shares the photos' lifetime.
 bool drawFishTrophy(int level, float cx, float baseY, float height, float z);
+// A catch panel may soon open (a cast is out): reads the photos ahead on the shared loader
+// (a 512 KB RomFS read at the catch was a 73 to 93 ms frame). The first photo drawn takes them;
+// dropFishPhotosAhead discards a read nobody drew (the Toon left the spot).
+void prefetchFishPhotos();
+void dropFishPhotosAhead();
 // Once per frame, after C3D_FrameBegin (the GPU is done with the previous frame).
 void fishPhotosFrame();
 void releaseFishPhotos();

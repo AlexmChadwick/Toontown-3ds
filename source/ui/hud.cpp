@@ -59,6 +59,7 @@ void Hud::shutdown() {
     golfBuf_ = nullptr;
     raceBuf_ = toastBuf_ = fishBuf_ = infoBuf_ = nullptr;
     releaseFishPhotos();
+    dropFishPhotosAhead();
 }
 
 namespace {

@@ -4,6 +4,7 @@
 #include "render/model.h"
 #include "ui/fish_photo_atlas.h"
 #include "ui/fish_trophy_atlas.h"
+#include "world/asset_loader.h"
 
 namespace tt::ui {
 
@@ -13,11 +14,29 @@ render::Model gPhotos, gTrophies;
 bool gTried = false, gTrophiesTried = false;
 bool gUsed = false; // drawn since the last fishPhotosFrame()
 
+constexpr const char* kPhotosPath = "romfs:/baked/fish_photos.ttm";
+world::LoadTicket gPhotosTicket = world::kNoTicket; // keepFishPhotos' read on the shared loader
+
+// Installs a finished shared-loader read; true while one is still in flight. The staged model
+// waits in its loader slot until a photo is drawn, so the per-frame release below never drops it.
+bool pollPhotos() {
+    if (gPhotosTicket == world::kNoTicket) return false;
+    const world::LoadStatus st = world::AssetLoader::poll(gPhotosTicket);
+    if (st == world::LoadStatus::Pending) return true;
+    gTried = true;
+    if (!(st == world::LoadStatus::Ready && !gPhotos.loaded() && world::AssetLoader::takeModel(gPhotosTicket, gPhotos)))
+        TT_LOG("fish photo: read ahead of fish_photos.ttm failed (status %u)", unsigned(st));
+    world::AssetLoader::cancel(gPhotosTicket);
+    gPhotosTicket = world::kNoTicket;
+    return false;
+}
+
 C3D_Tex* atlas() {
     gUsed = true;
+    if (pollPhotos()) return nullptr; // read ahead by fishing, arriving in a frame or two
     if (!gTried) {
         gTried = true;
-        if (!gPhotos.load("romfs:/baked/fish_photos.ttm")) TT_LOG("fish photo: no fish_photos.ttm");
+        if (!gPhotos.load(kPhotosPath)) TT_LOG("fish photo: no fish_photos.ttm");
     }
     return gPhotos.loaded() ? gPhotos.texture(0) : nullptr;
 }
@@ -67,6 +86,16 @@ bool drawFishTrophy(int level, float cx, float baseY, float height, float z) {
     drawCell(tex, kFishTrophyCellX[level], 0.0f, kFishTrophyCellW, kFishTrophyCellH, cx - w * 0.5f,
              baseY - height * kFishTrophyBaseFrac, w, height, z, kFishTrophyAtlasW, kFishTrophyAtlasH);
     return true;
+}
+
+void prefetchFishPhotos() {
+    if (gPhotos.loaded() || gPhotosTicket != world::kNoTicket) return;
+    gPhotosTicket = world::AssetLoader::requestModel(kPhotosPath); // kNoTicket: queue full, next frame
+}
+
+void dropFishPhotosAhead() {
+    if (gPhotosTicket != world::kNoTicket) world::AssetLoader::cancel(gPhotosTicket);
+    gPhotosTicket = world::kNoTicket;
 }
 
 void fishPhotosFrame() {

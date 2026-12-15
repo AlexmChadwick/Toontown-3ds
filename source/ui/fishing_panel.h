@@ -56,6 +56,8 @@ public:
     void clearTouchEvents() { touch_.started = touch_.released = touch_.exit = false; }
     // Draws into the current citro2d scene; y range [0, contentHeight).
     void draw(const FishingView& v, float contentHeight);
+    // Reads the fishingGui art ahead on the shared loader (the Toon is near a spot); draw takes it.
+    static void prefetchArt();
 
 private:
     static constexpr int kMaxLines = 14;
