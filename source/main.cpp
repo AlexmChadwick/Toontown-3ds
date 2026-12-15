@@ -38,6 +38,7 @@
 #include "ui/speedchat_data.h"
 #include "ui/zone_load_screen.h"
 #include "world/asset_loader.h"
+#include "world/file_ahead.h"
 #include "world/boat.h"
 // ---- cogdo place runtime ----
 #include "world/cogdo_runtime.h"
@@ -2800,13 +2801,26 @@ int main() {
                 tt::world::TutorialZones::isTutorialPlace(net.tutorialZones().toCanonical(net.zoneId())) &&
                 place.zoneId() != net.tutorialZones().toCanonical(net.zoneId());
             if (transition.departing()) {
+                const u32 target = transition.targetZone();
                 zoneLoad.prefetch();
-                place.prefetch(transition.targetZone());
+                place.prefetch(target);
                 place.zone().pauseReads(true);
+                // The small per-zone files syncZoneSystems and the map read on the load frame
+                // (a first street arrival spent about 200 ms on them in Old Azahar).
+                animProps.prefetch(target);
+                cogBuildings.prefetch(target);
+                suits.prefetch(target);
+                interiorLife.prefetch(target);
+                const tt::world::PlaceKind kind = tt::world::placeKind(target);
+                ui.prefetchMap(kind == tt::world::PlaceKind::Street       ? target - target % 100
+                               : kind == tt::world::PlaceKind::Playground ? target
+                                                                          : 0);
             } else if (!transition.active() && !tutorialAhead) {
                 zoneLoad.dropPrefetch();
                 place.dropPrefetch();
                 place.zone().pauseReads(false);
+                cogBuildings.dropPrefetch();
+                tt::world::file_ahead::dropAll();
             }
         }
 

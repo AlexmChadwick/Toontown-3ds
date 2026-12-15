@@ -4,6 +4,7 @@
 #include "core/crash.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "core/log.h"
@@ -13,7 +14,7 @@ namespace tt::world {
 namespace {
 
 enum class SlotState : u8 { Free, Queued, Loading, Ready, Failed, Cancelled };
-enum class Kind : u8 { Model, Anim, Jnt };
+enum class Kind : u8 { Model, Anim, Jnt, Bytes };
 
 struct Slot {
     SlotState state = SlotState::Free;
@@ -24,7 +25,39 @@ struct Slot {
     render::Model model;
     render::Anim anim;
     JntTrack jnt; // heap only (JntTrack::load mallocs); no linear guard needed
+    uint8_t* bytes = nullptr; // Kind::Bytes: the whole file (malloc), nullptr when it is absent
+    u32 size = 0;
 };
+
+constexpr long kMaxBytes = 1 << 20;
+
+// Kind::Bytes: the whole file in one unbuffered read. A missing file is a result (Ready with
+// no bytes), so the main thread does not probe the SD card for it again.
+bool readBytes(Slot& s) {
+    s.bytes = nullptr;
+    s.size = 0;
+    FILE* f = fopen(s.path, "rb");
+    if (!f) return true;
+    setvbuf(f, nullptr, _IONBF, 0);
+    const long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    bool ok = size >= 0 && size <= kMaxBytes && fseek(f, 0, SEEK_SET) == 0;
+    uint8_t* data = ok ? static_cast<uint8_t*>(malloc(size_t(size ? size : 1))) : nullptr;
+    ok = data && (size == 0 || fread(data, 1, size_t(size), f) == size_t(size));
+    fclose(f);
+    if (!ok) {
+        free(data);
+        return false;
+    }
+    s.bytes = data;
+    s.size = u32(size);
+    return true;
+}
+
+void freeBytes(Slot& s) {
+    free(s.bytes);
+    s.bytes = nullptr;
+    s.size = 0;
+}
 
 Slot gSlots[AssetLoader::kSlots];
 LightLock gLock;
@@ -62,7 +95,8 @@ bool step() {
 
     const bool ok = job->kind == Kind::Model ? job->model.load(job->path)
                   : job->kind == Kind::Anim  ? job->anim.load(job->path)
-                                             : job->jnt.load(job->path);
+                  : job->kind == Kind::Jnt   ? job->jnt.load(job->path)
+                                             : readBytes(*job);
 
     LightLock_Lock(&gLock);
     if (job->state == SlotState::Cancelled) { // nobody wants it any more
@@ -70,6 +104,7 @@ bool step() {
         job->model.unload(); // takes the linear guard itself
         job->anim.unload();
         job->jnt.unload();
+        freeBytes(*job);
         LightLock_Lock(&gLock);
         freeSlot(*job);
     } else {
@@ -131,6 +166,7 @@ void AssetLoader::shutdown() {
         s.model.unload();
         s.anim.unload();
         s.jnt.unload();
+        freeBytes(s);
         s.state = SlotState::Free;
     }
     gInit = false;
@@ -139,6 +175,22 @@ void AssetLoader::shutdown() {
 LoadTicket AssetLoader::requestModel(const char* path) { return request(Kind::Model, path); }
 LoadTicket AssetLoader::requestAnim(const char* path) { return request(Kind::Anim, path); }
 LoadTicket AssetLoader::requestJnt(const char* path) { return request(Kind::Jnt, path); }
+LoadTicket AssetLoader::requestBytes(const char* path) { return request(Kind::Bytes, path); }
+
+bool AssetLoader::takeBytes(LoadTicket t, uint8_t*& data, u32& size) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    const bool ok = s && s->kind == Kind::Bytes && s->state == SlotState::Ready;
+    if (ok) {
+        data = s->bytes;
+        size = s->size;
+        s->bytes = nullptr;
+        s->size = 0;
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return ok;
+}
 
 LoadStatus AssetLoader::poll(LoadTicket t) {
     LightLock_Lock(&gLock);
@@ -216,6 +268,7 @@ void AssetLoader::cancel(LoadTicket t) {
             s->model.unload(); // staging only: never drawn, safe to free now
             s->anim.unload();
             s->jnt.unload();
+            freeBytes(*s);
             LightLock_Lock(&gLock);
             freeSlot(*s);
         }

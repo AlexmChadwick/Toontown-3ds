@@ -37,6 +37,8 @@ public:
 
     // On every zone load. Street zones read their knock-knock spheres (data/zones/<zone>.kkd).
     void setZone(uint32_t zoneId);
+    // Departure movie: the street's knock-knock spheres on the shared loader (world/file_ahead.h).
+    void prefetch(uint32_t zoneId) const;
 
     // Simulation tick. Returns true and fills *line when a toon starts a knock-knock line.
     bool update(float dt, float playerX, float playerY, float playerZ, net::Client& client, uint32_t nowMs,

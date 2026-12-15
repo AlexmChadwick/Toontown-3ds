@@ -7,12 +7,14 @@
 #include <algorithm> // cogdo: bounded external actor scale
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 
 #include "core/log.h"
 #include "core/nearest.h"
 #include "ui/projection.h"
+#include "world/file_ahead.h"
 #include "world/suit_tables.h"
 
 namespace tt::world {
@@ -410,11 +412,29 @@ void SuitActors::shutdown() {
     rentalTried_ = rentalLoaded_ = false;
 }
 
-void SuitActors::setZone(u32 zoneId) {
-    // Hood/ZoneUtil: playgrounds are zone % 1000 < 100, streets hood + n * 100 (+ 1..99 per
-    // visgroup), interiors >= 500 (no suits indoors).
+namespace {
+// Hood/ZoneUtil: playgrounds are zone % 1000 < 100, streets hood + n * 100 (+ 1..99 per
+// visgroup), interiors >= 500 (no suits indoors).
+u32 streetBranch(u32 zoneId) {
     const u32 inHood = zoneId % 1000;
-    branch_ = inHood >= 100 && inHood < 500 ? zoneId - zoneId % 100 : 0;
+    return inHood >= 100 && inHood < 500 ? zoneId - zoneId % 100 : 0;
+}
+
+void graphPath(char* out, size_t n, u32 branch) {
+    snprintf(out, n, "%s%lu.tsp", kGraphDir, static_cast<unsigned long>(branch));
+}
+} // namespace
+
+void SuitActors::prefetch(u32 zoneId) const {
+    const u32 branch = streetBranch(zoneId);
+    if (!branch || branch == graphBranch_) return;
+    char path[96];
+    graphPath(path, sizeof(path), branch);
+    file_ahead::request(path);
+}
+
+void SuitActors::setZone(u32 zoneId) {
+    branch_ = streetBranch(zoneId);
     // Read the street's path graph behind the loading card, not on the
     // first Cog generate after arrival (an SD read inside a play frame).
     if (branch_) ensureGraph(branch_);
@@ -431,8 +451,13 @@ bool SuitActors::ensureGraph(u32 branch) {
     graph_.unload();
     graphBranch_ = branch;
     char path[96];
-    snprintf(path, sizeof(path), "%s%lu.tsp", kGraphDir, static_cast<unsigned long>(branch));
-    graphFailed_ = !graph_.load(path);
+    graphPath(path, sizeof(path), branch);
+    // Read ahead during the departure movie when there was one (SuitGraph::load reads the same way).
+    uint8_t* data = nullptr;
+    size_t size = 0;
+    graphFailed_ = !(file_ahead::readAll(path, data, size) && graph_.loadFromMemory(data, size));
+    free(data);
+    if (graphFailed_) TT_LOG("suitpath: bad or missing %s", path);
     if (!graphFailed_) {
         TT_LOG("suits: street %lu graph: %d points, %d edges, %d battle cells", static_cast<unsigned long>(branch),
                graph_.numPoints(), graph_.numEdges(), graph_.numCells());

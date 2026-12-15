@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "render/quality.h"
 #include "render/renderer.h"
+#include "world/file_ahead.h"
 #include "world/place.h"
 
 namespace tt::world {
@@ -86,6 +87,20 @@ void AnimProps::holdTime(float seconds) {
 
 void AnimProps::releaseTime() { hold_ = false; }
 
+namespace {
+void tapPath(char* out, size_t n, uint32_t fileZone) {
+    snprintf(out, n, "sdmc:/3ds/toontown3ds/data/zones/%lu.tap", static_cast<unsigned long>(fileZone));
+}
+} // namespace
+
+void AnimProps::prefetch(uint32_t zoneId) const {
+    zoneId = fileZoneOf(zoneId);
+    if (placeKind(zoneId) == PlaceKind::Interior || zoneId == zone_) return;
+    char path[96];
+    tapPath(path, sizeof(path), zoneId);
+    file_ahead::request(path);
+}
+
 void AnimProps::setZone(uint32_t zoneId) {
     // A street's props are baked for the whole branch: a tunnel into cell 2226 had looked for
     // 2226.tap and left Loopy Lane without its animated hydrants, mailboxes and trash cans.
@@ -104,8 +119,9 @@ void AnimProps::setZone(uint32_t zoneId) {
     if (placeKind(zoneId) == PlaceKind::Interior) return;
     zone_ = zoneId;
     char path[96];
-    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu.tap", static_cast<unsigned long>(zoneId));
-    FILE* f = std::fopen(path, "r");
+    tapPath(path, sizeof(path), zoneId);
+    AheadFile ahead(path, "r"); // read ahead during the departure movie when there was one
+    FILE* f = ahead.get();
     if (!f) return;
     char line[512];
     while (count_ < kMaxInstances && std::fgets(line, sizeof(line), f)) {
@@ -153,7 +169,6 @@ void AnimProps::setZone(uint32_t zoneId) {
         in.kind = uint8_t(kind);
         in.track = uint8_t(track);
     }
-    std::fclose(f);
     TT_LOG("animprops: zone %lu, %d props of %d kinds", static_cast<unsigned long>(zoneId), count_, numKinds_);
     if (numKinds_) {
         queuedMs_ = osGetTime();

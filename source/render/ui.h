@@ -173,6 +173,8 @@ public:
     // interior = none). Loads sdmc:/3ds/toontown3ds/data/zones/<id>.tmap (bake_minimap.py);
     // if absent the Map tab keeps its marker-only view. Main thread only (allocates linear).
     void setMapZone(unsigned fileZone);
+    // Departure movie: that map's file on the shared loader (world/file_ahead.h).
+    void prefetchMap(unsigned fileZone) const;
     // The last drawn bottom screen showed our laff meter (the tab bar's pocket or the battle
     // panel's Toon cards), so the top HUD leaves it off the world.
     bool laffShown() const { return hudLaff_ && (lastOwner_ == PanelOwner::Tabs || lastOwner_ == PanelOwner::Battle); }

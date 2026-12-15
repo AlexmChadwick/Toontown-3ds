@@ -13,6 +13,10 @@ class Place;
 class CogBuildings {
 public:
     void setZone(uint32_t zone);
+    // Departure movie: reads the files setZone(zone) will need on the shared loader
+    // (world/file_ahead.h; the cogdo shell as a staged model). dropPrefetch frees what was not used.
+    void prefetch(uint32_t zone);
+    void dropPrefetch();
     // Also registers the zone draw hook that hides Cog-owned Toon blocks.
     void syncAnchors(Place& place);
     void handleEvent(const net::Event& ev, const net::Client& client);
@@ -97,6 +101,7 @@ private:
     // data/cogdo: the field office with elevatorB (bake_cogdo.py "shell", suit-origin space)
     // and its door in that space (points.bin).
     render::Model cogdoShell_;
+    u32 shellTicket_ = 0; // LoadTicket: the shell read ahead during a departure movie
     float cogdoDoor_[3] = {15.463f, 0, 0};
     bool cogdoPointsRead_ = false;
     // ---- Cog HQ elevators (tools/pipeline/bake_hq_elevators.py) ----

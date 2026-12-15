@@ -10,7 +10,9 @@
 #include "net/net_platform.h"
 #include "render/ui_font.h"
 #include "ui/balloons.h"
+#include "world/asset_loader.h"
 #include "world/elevator_text.h"
+#include "world/file_ahead.h"
 #include "world/place.h"
 
 namespace tt::world {
@@ -18,6 +20,29 @@ namespace {
 constexpr float kDegToRad = 3.14159265f / 180.0f;
 constexpr float kBoardRadius = 5.0f;
 const char* kDept[] = {"c", "l", "m", "s"};
+constexpr char kShellPath[] = "sdmc:/3ds/toontown3ds/data/cogdo/shell.ttm";
+constexpr char kExteriorPath[] = "sdmc:/3ds/toontown3ds/data/cogbldg/suit_exterior.bin";
+
+void tsbPath(char* out, size_t n, uint32_t zone) {
+    // Baked per street branch: a tunnel arrives in a cell (2226) and had missed 2200.tsb.
+    snprintf(out, n, "sdmc:/3ds/toontown3ds/data/zones/%lu.tsb", static_cast<unsigned long>(fileZoneOf(zone)));
+}
+}
+
+void CogBuildings::prefetch(uint32_t zone) {
+    if (placeKind(zone) != PlaceKind::Street) return;
+    if (fileZoneOf(zone) != exteriorZone_) {
+        if (!exteriorOk_) file_ahead::request(kExteriorPath);
+        char path[96];
+        tsbPath(path, sizeof(path), zone);
+        file_ahead::request(path);
+    }
+    if (!cogdoShell_.loaded() && shellTicket_ == kNoTicket) shellTicket_ = AssetLoader::requestModel(kShellPath);
+}
+
+void CogBuildings::dropPrefetch() {
+    if (shellTicket_ != kNoTicket) AssetLoader::cancel(shellTicket_);
+    shellTicket_ = kNoTicket;
 }
 
 void CogBuildings::setZone(uint32_t zone) {
@@ -48,7 +73,11 @@ void CogBuildings::setZone(uint32_t zone) {
     // interiors, so walking back out reads nothing (each SD open was 33 to 50 ms of the load
     // frame in Old Azahar). A Cog HQ hood frees it; it draws only on a street's Cog blocks.
     if (zone >= 10000) cogdoShell_.unload();
-    else if (street && !cogdoShell_.loaded()) cogdoShell_.load("sdmc:/3ds/toontown3ds/data/cogdo/shell.ttm");
+    else if (street && !cogdoShell_.loaded()) {
+        LoadTicket t = shellTicket_; // read ahead during the departure movie, else read here
+        AssetLoader::finishModel(t, cogdoShell_, kShellPath, 500);
+    }
+    dropPrefetch();
     const u64 t2 = svcGetSystemTick();
     // The door anchor is the same for every field office: read it once.
     if (!cogdoPointsRead_) {
@@ -384,32 +413,30 @@ int CogBuildings::deptIndex(int8_t track) {
 void CogBuildings::loadExterior(uint32_t zone) {
     char path[112];
     if (!exteriorOk_) {
-        snprintf(path, sizeof(path), "%ssuit_exterior.bin", kCogDir);
-        if (FILE* f = fopen(path, "rb")) {
+        snprintf(path, sizeof(path), "%s", kExteriorPath);
+        AheadFile ahead(path, "rb");
+        if (FILE* f = ahead.get()) {
             char magic[4];
             uint16_t version = 0, count = 0;
             exteriorOk_ = readAll(f, magic, 4) && !memcmp(magic, "TCX1", 4) && readAll(f, &version, 2) &&
                           version == 1 && readAll(f, &count, 2) && count == kDepts;
             for (int d = 0; exteriorOk_ && d < kDepts; ++d)
                 exteriorOk_ = readAll(f, signOrigin_[d], 48) && readAll(f, doorOrigin_[d], 48);
-            fclose(f);
         }
         if (!exteriorOk_) TT_LOG("cog buildings: %s missing or bad", path);
     }
-    // Baked per street branch: a tunnel arrives in a cell (2226) and had missed 2200.tsb.
-    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu.tsb", static_cast<unsigned long>(fileZoneOf(zone)));
-    FILE* f = fopen(path, "rb");
-    if (!f) {
+    tsbPath(path, sizeof(path), zone);
+    // One read of the whole file (about 85 KB for Loopy Lane), then parse from memory: about 5,000
+    // small buffered reads plus a rewind had made this 116 ms of the street load frame in Old Azahar.
+    // Read ahead on the loader during the departure movie when there was one.
+    uint8_t* data = nullptr;
+    size_t fileSize = 0;
+    if (!file_ahead::readAll(path, data, fileSize)) {
         TT_LOG("cog buildings: no %s (Cog buildings keep the Toon look)", path);
         return;
     }
-    // One read of the whole file (about 85 KB for Loopy Lane), then parse from memory: about 5,000
-    // small buffered reads plus a rewind had made this 116 ms of the street load frame in Old Azahar.
-    setvbuf(f, nullptr, _IONBF, 0);
-    long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
-    uint8_t* data = size > 0 && fseek(f, 0, SEEK_SET) == 0 ? static_cast<uint8_t*>(malloc(size_t(size))) : nullptr;
-    bool ok = data && fread(data, 1, size_t(size), f) == size_t(size);
-    fclose(f);
+    const long size = long(fileSize);
+    bool ok = true;
     size_t at = 0;
     auto take = [&](void* dst, size_t n) {
         if (!ok || at + n > size_t(size)) return ok = false;

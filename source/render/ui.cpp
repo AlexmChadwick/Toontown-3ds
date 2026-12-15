@@ -14,6 +14,7 @@
 #include "ui/layer_cache.h"
 #include "quest/quest_text.h"
 #include "world/battle_fx.h"
+#include "world/file_ahead.h"
 #include "world/place.h"
 #include <cmath>
 #include <cerrno>
@@ -691,6 +692,13 @@ void Ui::unloadMap() {
     hasMap_ = false;
 }
 
+void Ui::prefetchMap(unsigned fileZone) const {
+    if (!fileZone || fileZone == mapZone_) return;
+    char path[80];
+    snprintf(path, sizeof path, "sdmc:/3ds/toontown3ds/data/zones/%u.tmap", fileZone);
+    world::file_ahead::request(path);
+}
+
 // .tmap v1, see tools/pipeline/bake_minimap.py.
 void Ui::setMapZone(unsigned fileZone) {
     if (fileZone == mapZone_) return;
@@ -699,7 +707,8 @@ void Ui::setMapZone(unsigned fileZone) {
     if (!fileZone) return;
     char path[80];
     snprintf(path, sizeof path, "sdmc:/3ds/toontown3ds/data/zones/%u.tmap", fileZone);
-    FILE* f = fopen(path, "rb");
+    world::AheadFile ahead(path, "rb"); // read ahead during the departure movie when there was one
+    FILE* f = ahead.get();
     if (!f) {
         TT_LOG("map: no %s (errno %d): markers only", path, errno);
         return;
@@ -731,7 +740,6 @@ void Ui::setMapZone(unsigned fileZone) {
         snprintf(e.name, sizeof e.name, "minimap %u", fileZone);
         ok = render::loadTexture(f, e, &mapTex_);
     }
-    fclose(f);
     if (!ok) {
         TT_LOG("map: bad or unreadable %s", path);
         mapTex_ = C3D_Tex{};

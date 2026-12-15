@@ -42,6 +42,8 @@ public:
     // Zone the player is in (the street branch is zone - zone % 100); suits of other zones
     // never reach us because the server only sends objects in our interest.
     void setZone(u32 zoneId);
+    // Departure movie: the street's path graph on the shared loader (world/file_ahead.h).
+    void prefetch(u32 zoneId) const;
     void handleEvent(const net::Event& ev, const net::Client& client, u32 nowMs);
     // collision: ground for the door legs (DistributedSuit enables its floor ray there).
     void update(float dt, u32 nowMs, const CollisionWorld* collision);

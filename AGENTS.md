@@ -528,6 +528,12 @@ Lessons recorded for agents:
   cell id once left Loopy Lane without animated props or Cog building data after a tunnel. The
   parsed `.tsb` and the animated prop set stay through the street's interiors (interiors have no
   `.tap`), so walking back out reads neither.
+- **Small zone files are read during the departure movie.** `world/file_ahead.*` queues whole
+  files on the shared AssetLoader (`requestBytes`) from each system's `prefetch(target)` (.tsb,
+  suit_exterior.bin, .tsp, .kkd, .tap, .tmap; the cogdo shell as a staged model) and `setZone`
+  takes them (`readAll`, or `AheadFile` over fmemopen), else reads as before. A new per-zone file
+  read in `syncZoneSystems` should get a `prefetch` too: the Loopy Lane tunnel load frame fell
+  576 to 302 ms in Old Azahar.
 - **No teleports while busy.** Teleports are refused on the trolley, in a minigame or its gag
   purchase, and in battle (the book is disabled there upstream). Leaving mid-purchase stranded
   the session for the rest of the game.

@@ -9,6 +9,7 @@
 #include "core/log.h"
 #include "ui/projection.h"
 #include "world/collision.h"
+#include "world/file_ahead.h"
 
 namespace tt::world {
 
@@ -147,12 +148,31 @@ void InteriorLife::setZone(uint32_t zoneId) {
     }
 }
 
+namespace {
+// Spheres are per street (branch zone); interiors and playgrounds have none (0).
+uint32_t sphereBranch(uint32_t zoneId) {
+    const uint32_t local = zoneId % 1000;
+    if (zoneId >= 10000 || local < 100 || local >= 500) return 0;
+    return zoneId - zoneId % 100;
+}
+
+void kkdPath(char* out, size_t n, uint32_t branch) {
+    std::snprintf(out, n, "sdmc:/3ds/toontown3ds/data/zones/%u.kkd", static_cast<unsigned>(branch));
+}
+} // namespace
+
+void InteriorLife::prefetch(uint32_t zoneId) const {
+    const uint32_t branch = sphereBranch(zoneId);
+    if (!branch || branch == sphereBranch_) return;
+    char path[96];
+    kkdPath(path, sizeof(path), branch);
+    file_ahead::request(path);
+}
+
 void InteriorLife::loadKnockSpheres(uint32_t zoneId) {
     numSpheres_ = 0;
-    // Spheres are per street (branch zone); interiors and playgrounds have none.
-    const uint32_t local = zoneId % 1000;
-    if (zoneId >= 10000 || local < 100 || local >= 500) return;
-    const uint32_t branch = zoneId - zoneId % 100;
+    const uint32_t branch = sphereBranch(zoneId);
+    if (!branch) return;
     if (branch == sphereBranch_) {
         numSpheres_ = branchSpheres_;
         return;
@@ -160,8 +180,9 @@ void InteriorLife::loadKnockSpheres(uint32_t zoneId) {
     sphereBranch_ = branch;
     branchSpheres_ = 0;
     char path[96];
-    std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%u.kkd", static_cast<unsigned>(branch));
-    FILE* f = std::fopen(path, "r");
+    kkdPath(path, sizeof(path), branch);
+    AheadFile ahead(path, "r"); // read ahead during the departure movie when there was one
+    FILE* f = ahead.get();
     if (!f) {
         TT_LOG("interior_life: no knock-knock spheres (%s)", path);
         return;
@@ -169,7 +190,6 @@ void InteriorLife::loadKnockSpheres(uint32_t zoneId) {
     char line[96];
     if (!std::fgets(line, sizeof(line), f) || std::strncmp(line, "KKD1", 4)) {
         TT_LOG("interior_life: %s is not a KKD1 file", path);
-        std::fclose(f);
         return;
     }
     while (numSpheres_ < kMaxKnockSpheres && std::fgets(line, sizeof(line), f)) {
@@ -180,7 +200,6 @@ void InteriorLife::loadKnockSpheres(uint32_t zoneId) {
             spheres_[numSpheres_++] = s;
         }
     }
-    std::fclose(f);
     branchSpheres_ = numSpheres_;
     TT_LOG("interior_life: zone %u has %d knock-knock doors", static_cast<unsigned>(zoneId), numSpheres_);
 }

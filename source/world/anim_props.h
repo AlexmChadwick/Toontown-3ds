@@ -28,6 +28,8 @@ public:
     // and clip on the shared AssetLoader (read on the place load frame they froze the loading
     // card 230 to 420 ms in Old Azahar).
     void setZone(uint32_t zoneId);
+    // Departure movie: the .tap setZone(zoneId) will read, on the shared loader (world/file_ahead.h).
+    void prefetch(uint32_t zoneId) const;
     // Every frame: swaps finished reads in and queues the next kinds. A kind draws once both
     // its model and clip are in.
     void pump();
