@@ -1191,12 +1191,15 @@ void Client::maybeSkipTutorial() {
 }
 
 void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) {
-    // Movement is by far the most frequent remote update. Route a known
-    // Toon's pose before walking all the activity and scenery pools. Other
-    // objects (including karts) inherit these fields too, so a miss must
-    // continue through normal dispatch.
-    if (fieldId >= dc::DistributedNode::k_setX && fieldId <= dc::DistributedSmoothNode::k_clearSmoothing &&
-        numToons_ && doId != avatarId_) {
+    // Route frequent remote Toon updates before walking all the activity
+    // and scenery pools. Other objects (including karts) inherit pose
+    // fields too, so a miss must continue through normal dispatch.
+    const bool motion = fieldId >= dc::DistributedNode::k_setParent &&
+                        fieldId <= dc::DistributedSmoothNode::k_clearSmoothing;
+    const bool animation = fieldId == dc::DistributedToon::k_setAnimState ||
+                           fieldId == dc::DistributedToon::k_setEmoteState;
+    const bool laff = fieldId == dc::DistributedToon::k_setHp || fieldId == dc::DistributedToon::k_setMaxHp;
+    if ((motion || animation || laff) && numToons_ && doId != avatarId_) {
         if (RemoteToon* t = toonById(doId)) {
             if (!applyToonField(*t, r, fieldId))
                 TT_LOG("net: bad field %u for toon %u", unsigned(fieldId), unsigned(doId));

@@ -2,6 +2,7 @@
 #include <cassert>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #define private public
 #include "net/client.h"
 #undef private
@@ -84,6 +85,42 @@ static void crowd() {
     assert(message.ok() && !message.remaining() && vehicle.h == 123 && vehicle.poseMs == c.now_ - 20);
     Event ev;
     assert(c.pollEvent(ev) && ev.type == EventType::RacingVehicleState && ev.doId == vehicle.doId);
+    assert(!c.pollEvent(ev));
+
+    // A peer can change animation, Laff and reference frame in one tick.
+    // The same field IDs on the local avatar still update the owner view.
+    c.avatarId_ = 10000;
+    auto& last = c.toons_[kMaxRemoteToons - 1];
+    uint8_t buffer[96]{};
+    DatagramWriter state(buffer, sizeof(buffer));
+    state.u16(msg::CLIENT_OBJECT_SET_FIELDS);
+    state.u32(last.doId);
+    state.u16(4);
+    state.u16(tt::dc::DistributedNode::k_setParent);
+    state.u32(kParentDonaldsBoat);
+    state.u16(tt::dc::DistributedToon::k_setMaxHp);
+    state.i16(50);
+    state.u16(tt::dc::DistributedToon::k_setHp);
+    state.i16(42);
+    state.u16(tt::dc::DistributedToon::k_setAnimState);
+    state.string("Happy");
+    state.i16(1000);
+    state.i16(c.networkTime(c.now_));
+    DatagramReader remote(buffer, state.size());
+    c.handleMessage(remote);
+    assert(remote.ok() && !remote.remaining() && last.parentToken == kParentDonaldsBoat);
+    assert(last.hp == 42 && last.maxHp == 50 && !strcmp(last.animState, "Happy") && last.animRate == 1);
+    assert(c.pollEvent(ev) && ev.type == EventType::Anim && ev.doId == last.doId);
+    assert(!c.pollEvent(ev));
+    DatagramWriter hp(buffer, sizeof(buffer));
+    hp.u16(msg::CLIENT_OBJECT_SET_FIELD);
+    hp.u32(c.avatarId_);
+    hp.u16(tt::dc::DistributedToon::k_setHp);
+    hp.i16(18);
+    DatagramReader owner(buffer, hp.size());
+    c.handleMessage(owner);
+    assert(owner.ok() && !owner.remaining() && c.ownStats().hp == 18 && last.hp == 42);
+    assert(c.pollEvent(ev) && ev.type == EventType::Stats && ev.doId == c.avatarId_);
     assert(!c.pollEvent(ev));
 }
 
