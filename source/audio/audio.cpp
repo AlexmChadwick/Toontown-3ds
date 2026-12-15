@@ -150,6 +150,9 @@ struct Music {
     LightEvent ack;
     volatile Cmd cmd = Cmd::None;
     volatile bool streaming = false; // written by stream thread
+    // Set by main before it posts Start; the stream thread clears it once the
+    // prefill has run (or a Stop overtook the Start). Main does not wait for that.
+    volatile bool starting = false;
     volatile bool ioError = false;
     volatile uint32_t underruns = 0;
 
@@ -276,8 +279,9 @@ void streamThread(void*) {
         if (cmd != Cmd::None) {
             m.cmd = Cmd::None;
             if (cmd == Cmd::Quit || cmd == Cmd::Stop) {
-                if (m.streaming) stopMusicChannels();
+                if (m.streaming || m.starting) stopMusicChannels();
                 m.streaming = false;
+                m.starting = false;
                 LightEvent_Signal(&m.ack);
                 if (cmd == Cmd::Quit) break;
                 continue;
@@ -297,7 +301,9 @@ void streamThread(void*) {
                     stopMusicChannels();
                     m.ioError = true;
                 }
-                LightEvent_Signal(&m.ack);
+                // No ack: playMusic does not wait for the prefill (up to 128 KB of SD
+                // reads), and an ack here could release a later Stop's wait early.
+                m.starting = false;
                 continue;
             }
         }
@@ -475,13 +481,13 @@ void shutdown() {
 
 bool available() { return gOk; }
 
-bool playMusic(const char* path, bool loop, int fadeInMs) {
+bool playMusic(const char* path, bool loop, int fadeInMs, bool quietMissing) {
     if (!gOk || !gMusic.thread) return false;
     stopMusicNow();
 
     FILE* f = fopen(path, "rb");
     if (!f) {
-        TT_LOG("audio: cannot open %s", path);
+        if (!quietMissing) TT_LOG("audio: cannot open %s", path);
         return false;
     }
     setvbuf(f, nullptr, _IONBF, 0); // fread straight into linear memory, no stdio buffer
@@ -512,14 +518,11 @@ bool playMusic(const char* path, bool loop, int fadeInMs) {
     m.fadeInPerMs = fadeInMs > 0 ? 1.0f / float(fadeInMs) : 0.0f;
     m.lastTick = osGetTime();
     setupMusicChannels();
-    sendCmd(Cmd::Start);
-    if (!m.streaming) {
-        TT_LOG("audio: %s: read error", path);
-        fclose(m.file);
-        m.file = nullptr;
-        m.ioError = false;
-        return false;
-    }
+    // The stream thread prefills the ring and unpauses; a read error there shows up
+    // as ioError in update(), which then releases the file.
+    m.starting = true;
+    m.cmd = Cmd::Start;
+    LightEvent_Signal(&m.wake);
     TT_LOG("audio: music %s (%lu Hz, %u ch, %d slots)", path, (unsigned long)m.hdr.sampleRate,
            unsigned(m.hdr.channels), slots);
     return true;
@@ -536,7 +539,7 @@ void stopMusic(int fadeMs) {
     gMusic.lastTick = osGetTime();
 }
 
-bool musicPlaying() { return gOk && gMusic.streaming; }
+bool musicPlaying() { return gOk && (gMusic.streaming || gMusic.starting); }
 
 void setMusicVolume(float v) {
     gMusic.volume = clamp01(v);
@@ -743,7 +746,7 @@ void update() {
         applyMusicGain();
     }
     // A finished non-looping track: release the file on the main thread.
-    if (m.file && !m.streaming) {
+    if (m.file && !m.streaming && !m.starting) {
         stopMusicNow();
     }
 }

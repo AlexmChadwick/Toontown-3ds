@@ -103,6 +103,9 @@ if [ "$(uname)" != Darwin ] && [ ! -e /dev/snd ]; then
 fi
 
 rm -f "$SD/log.txt" "$SD"/shot_*.bin
+# DSPFIRM=file: copied to sdmc:/3ds/dspfirm.cdc so ndspInit runs (Azahar's HLE DSP does not
+# execute it; a stand-in file is enough to exercise the audio paths).
+if [ -n "${DSPFIRM:-}" ]; then cp "$DSPFIRM" "$AZ_DATA/sdmc/3ds/dspfirm.cdc"; fi
 if [ -n "${PER_RUN:-}" ]; then # the baked data set, read-only through a symlink
     ln -sfn "${TT_DATA:-$PWD/sdmc-out/3ds/toontown3ds/data}" "$SD/data"
     # TT_OFFLINE=1: no network at all (never touches another agent's server). TT_PORT/TT_TOKEN:

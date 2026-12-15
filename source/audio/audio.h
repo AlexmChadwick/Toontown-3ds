@@ -57,7 +57,9 @@ bool available();
 // track immediately. Returns false on a missing/invalid file (logged).
 // fadeInMs > 0 ramps the volume up from silence over that time (zone-change crossfade:
 // the old track is faded out with stopMusic(fadeMs) first, there is one music stream).
-bool playMusic(const char* path, bool loop = true, int fadeInMs = 0);
+// The file is opened and its header checked here; the ring prefill runs on the stream
+// thread. quietMissing: a missing file is not logged (callers that fall back).
+bool playMusic(const char* path, bool loop = true, int fadeInMs = 0, bool quietMissing = false);
 // fadeMs = 0 stops now; otherwise fades out linearly, then stops.
 void stopMusic(int fadeMs = 0);
 bool musicPlaying();

@@ -318,6 +318,8 @@ int main() {
     // Streets play the hood's town music (TownLoader.musicFile), interiors its activity
     // music (activityMusicFile); docs/design/audio.md. Falls back to the playground track.
     auto playPlaceMusic = [&](u32 zone) {
+        // Silent mode: no SD probe at all (it was a 12 ms open on every interior card frame).
+        if (!tt::audio::available()) return;
         const tt::world::PlaceKind kind = tt::world::placeKind(zone);
         if (kind == tt::world::PlaceKind::Playground) {
             playHoodMusic(zone);
@@ -325,20 +327,15 @@ int main() {
         }
         const unsigned long hood = tt::world::hoodOf(zone);
         char path[80];
+        // playMusic opens the file once; a missing track falls through (no separate probe open).
         snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s_%lu.tsnd",
                  kind == tt::world::PlaceKind::Interior ? "in" : "st", hood);
-        FILE* f = fopen(path, "rb");
-        if (!f && kind == tt::world::PlaceKind::Interior) { // DG's interiors share the street track
+        if (tt::audio::playMusic(path, true, 300, true)) return;
+        if (kind == tt::world::PlaceKind::Interior) { // DG's interiors share the street track
             snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/st_%lu.tsnd", hood);
-            f = fopen(path, "rb");
+            if (tt::audio::playMusic(path, true, 300, true)) return;
         }
-        if (!f) {
-            playHoodMusic(zone);
-            return;
-        }
-        fclose(f);
-        tt::audio::stopMusic(300);
-        tt::audio::playMusic(path, true, 300);
+        playHoodMusic(zone);
     };
     // Playground ambience: random one-shots (birds, gulls, wind) from *SafeZoneLoader.
     tt::audio::SfxId ambient[4] = {tt::audio::kInvalidSfx, tt::audio::kInvalidSfx, tt::audio::kInvalidSfx,
