@@ -14,6 +14,11 @@ sys.path.insert(0, str(ROOT / 'tools/nettest'))
 import fake_server as fake
 
 TOKEN = 'local-loopy'
+# All takeable blocks in the shipped 2200 and 2300 TSB2 files.
+BLOCKS = {
+    2200: (1, 4, 5, 8, 11, 12, 13, 14, 16, 17, 20, 25, 27, 28, 29, 30, 31, 32, 33, 34, 35, 39, 40, 41, 43, 44, 47, 48),
+    2300: (1, 2, 3, 4, 5, 9, 14, 18, 21, 22, 23, 24, 29, 30, 31, 33, 34, 36, 37, 39, 41),
+}
 
 
 class Toon(fake.Avatar):
@@ -27,14 +32,15 @@ class Fixture(fake.ClientConn):
     sent = False
     occupied = False
     turnover = False
+    packed = False
     last_branch = 0
 
-    def takeover(self, branch, block, state):
+    def takeover(self, branch, block, state, track='s'):
         cls = fake.CLS['DistributedBuilding']
         obj = 300000000 + branch + block
         header = struct.pack('<IIIH', obj, fake.DISTRICT_ID, branch, cls.getNumber())
         required = fake.required_blob(cls, False, {
-            'setBlock': f'({block}, {branch + 500 + block})', 'setSuitData': f'({ord("s")}, 1, 1)'})
+            'setBlock': f'({block}, {branch + 500 + block})', 'setSuitData': f'({ord(track)}, 1, 1)'})
         other = fake.other_blob(cls, [('setState', f'("{state}", {fake.net_time16()})')])
         self.send(fake.msg(fake.CLIENT_ENTER_OBJECT_REQUIRED_OTHER, header + required + other))
 
@@ -70,7 +76,11 @@ class Fixture(fake.ClientConn):
         # street entry, before the next cell widens the interest.
         if self.occupied and zones and zones[0] != self.last_branch:
             self.last_branch = zones[0]
-            if zones[0] == 2200:
+            if self.packed:
+                for i, block in enumerate(BLOCKS.get(zones[0], ())):
+                    state = 'cogdo' if i % 5 == 4 else 'suit'
+                    self.takeover(zones[0], block, state, 'clms'[i % 4])
+            elif zones[0] == 2200:
                 self.takeover(2200, 41, 'cogdo')
             elif zones[0] == 2300:
                 for block in (3, 37):
@@ -119,7 +129,7 @@ def check_playground(log, hardware="Old"):
     print(f'{hardware} 3DS loopback passed both street returns to TTC using touch and pad')
 
 
-def check_occupied(log):
+def check_occupied(log, packed=False):
     full_log = log
     # Every required piece exactly once per street, before the loading card drops.
     # Checking names anywhere in the full log would also accept late publication.
@@ -129,7 +139,15 @@ def check_occupied(log):
         if not start or not end:
             raise ValueError(f'missing loading interval for {cell}')
         pieces = ['suit_door', f'{zone}_cogsign']
-        if zone == 2200:
+        if packed:
+            count = len(BLOCKS[zone])
+            pieces.extend(f'{stem}_{dept}' for stem in ('suit_landmark', 'cog_icon') for dept in 'clms')
+            pieces.extend(('elevator_cab', 'elevator_left-door', 'elevator_right-door'))
+            pieces.extend(f'elevator_floor_light_{i}' for i in range(1, 6))
+            for block in BLOCKS[zone]:
+                if street.count(f'net: building {300000000 + zone + block} block {block} state ') != 1:
+                    raise ValueError(f'expected one delivery of block {block}')
+        elif zone == 2200:
             pieces.extend(f'cogdo_wall_{w}' for w in (0, 3, 4, 7, 8, 9))
         else:
             pieces.extend(('suit_landmark_s', 'cog_icon_s', 'elevator_cab',
@@ -139,9 +157,10 @@ def check_occupied(log):
         for piece in pieces:
             if street.count(f'/{piece}.ttm:') != 1:
                 raise ValueError(f'{cell} did not load {piece} once before reveal')
-        if f'{count} Cog-owned blocks hidden on zone {zone}' not in street:
+        if f'cog buildings: {count} Cog-owned blocks hidden on zone {zone}' not in street:
             raise ValueError(f'{cell} did not replace the expected buildings')
-    for error in ('cog buildings: cannot load', 'assets: batch failed', 'model: failed to load'):
+    for error in ('cog buildings: cannot load', 'assets: batch failed', 'model: failed to load',
+                  'net: no free slot for building', 'cog buildings: finishing delayed models'):
         if error in full_log:
             raise ValueError(error)
     print('Occupied street models loaded for both street types')
@@ -163,13 +182,14 @@ def check_turnover(log):
     print('Both streets restored their original owners after live takeovers')
 
 
-async def run(out, playground=False, occupied=False, turnover=False):
+async def run(out, playground=False, occupied=False, turnover=False, packed=False):
     fake.world.accounts[TOKEN] = [Toon(100000100, 'Test Toon', fake.WALKER_DNA)]
 
     async def connect(reader, writer):
         client = Fixture(reader, writer, argparse.Namespace(clerks='', estate=False))
         client.occupied = occupied
         client.turnover = turnover
+        client.packed = packed
         await client.run()
 
     new = playground and os.environ.get('NEW3DS')
@@ -188,7 +208,7 @@ async def run(out, playground=False, occupied=False, turnover=False):
             raise SystemExit('Azahar runner failed')
     log = (out / 'log.txt').read_text()
     if occupied:
-        check_occupied(log)
+        check_occupied(log, packed)
     if turnover:
         check_turnover(log)
     if playground:
@@ -208,7 +228,9 @@ if __name__ == '__main__':
     parser.add_argument('out', type=Path)
     parser.add_argument('--playground', action='store_true', help='return online from both streets by touch and pad')
     parser.add_argument('--occupied', action='store_true', help='include a Field Office and two Cog buildings on the return route')
-    parser.add_argument('--turnover', action='store_true', help='also swap building owners while on each street')
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument('--turnover', action='store_true', help='also swap building owners while on each street')
+    variants.add_argument('--packed', action='store_true', help='occupy every block using all four departments')
     args = parser.parse_args()
-    occupied = args.occupied or args.turnover
-    asyncio.run(run(args.out.resolve(), args.playground or occupied, occupied, args.turnover))
+    occupied = args.occupied or args.turnover or args.packed
+    asyncio.run(run(args.out.resolve(), args.playground or occupied, occupied, args.turnover, args.packed))

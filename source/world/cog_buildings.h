@@ -67,12 +67,15 @@ private:
     static constexpr int kDepts = 4;   // c l m s
     static constexpr int kFieldOffice = kDepts; // a Cogdominium's index in the per-block signs
     static constexpr int kWalls = 10;  // storage_town.dna suit_wall codes
-    static constexpr int kMaxHidden = 16;
+    // The server can own more than sixteen blocks at once on one street.
+    static constexpr int kMaxHidden = net::kMaxCogBuildings;
+    static_assert(kMaxHidden <= 256, "visibleSlots_ stores a byte per network slot");
     void loadExterior(uint32_t zone, data::SnapshotBytes* exterior);
     void unloadExterior();
     const Block* findBlock(uint32_t block) const;
     void elevatorMatrix(const Block& b, int dept, float out[12]) const;
     void ensureModels(int dept, const Block& b);
+    bool hasExterior(int dept, const Block& block) const;
     void drawSuit(render::Renderer& renderer, const net::Client& client, const net::CogBuilding& b,
                   const Block& bk, int dept) const;
     void drawCogdo(render::Renderer& renderer, const Block& bk) const;
@@ -96,7 +99,7 @@ private:
     uint32_t cogdoTried_ = 0;            // the same for cogdoWalls_
     const Block* hidden_[kMaxHidden] = {};
     uint8_t visibleSlots_[kMaxHidden] = {};
-    int hiddenDept_[kMaxHidden] = {};
+    uint8_t hiddenDept_[kMaxHidden] = {};
     int numHidden_ = 0;
     uint32_t hideRevision_ = 0;
     float hideLo_[3] = {}, hideHi_[3] = {};

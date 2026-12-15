@@ -111,7 +111,7 @@ void CogBuildings::pumpAssets(const net::Client& client) {
     // Resolve the authoritative slots once per frame, before either eye.
     // The elevator and interaction paths keep using live network state.
     const Block* owned[kMaxHidden];
-    int ownedDept[kMaxHidden];
+    uint8_t ownedDept[kMaxHidden];
     int numOwned = 0;
     const bool pending = loading();
     for (int n = 0; n < net::kMaxCogBuildings && numOwned < kMaxHidden; ++n) {
@@ -150,7 +150,10 @@ void CogBuildings::pumpAssets(const net::Client& client) {
             // underlying Toon storefront while the new skin is in flight.
             dept = hiddenDept_[j];
         }
-        if (!(dept == kFieldOffice ? cogdoShell_ : landmarks_[dept]).loaded()) continue;
+        // Only validate new facades. A failed or incomplete SD bake must
+        // never punch holes in the street by hiding the original flats.
+        if ((visible >= numHidden_ || owned[i] != hidden_[visible] || dept != hiddenDept_[visible]) &&
+            !hasExterior(dept, *owned[i])) continue;
         owned[visible] = owned[i];
         ownedDept[visible] = dept;
         visibleSlots_[visible++] = visibleSlots_[i];
@@ -575,6 +578,21 @@ void CogBuildings::ensureModels(int dept, const Block& b) {
         snprintf(name, sizeof(name), "suit_wall_%d", w);
         once(1u << (18 + w), walls_[w], name);
     }
+}
+
+bool CogBuildings::hasExterior(int dept, const Block& block) const {
+    const bool office = dept == kFieldOffice;
+    if (office) {
+        if (!cogdoShell_.loaded()) return false;
+    } else if (!landmarks_[dept].loaded() || !cab_.loaded() || !leftDoor_.loaded() || !rightDoor_.loaded()) {
+        return false;
+    }
+    for (int k = 0; k < block.numFlats; ++k) {
+        const Flat& flat = flats_[block.firstFlat + k];
+        if (!(office ? cogdoWalls_ : walls_)[flat.wall].loaded() || (flat.door && !suitDoor_.loaded()))
+            return false;
+    }
+    return true;
 }
 
 void CogBuildings::zoneDrawHook(void* user, render::Model& model, bool far) {
