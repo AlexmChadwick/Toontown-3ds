@@ -111,46 +111,119 @@ bool Place::resolve(u32 zoneId, const char* ext, char* out, size_t outSize) cons
 
 namespace {
 
+// The installed set cannot change while the app runs, so existence answers are kept (main thread
+// only; a full table just stats again). tzMemo is per .tz file, availMemo per zone.
+struct ExistsMemo {
+    u32 key;
+    bool yes;
+};
+ExistsMemo gTzMemo[48];
+u32 gTzCount = 0;
+ExistsMemo gAvailMemo[48];
+u32 gAvailCount = 0;
+
+bool memoFind(const ExistsMemo* memo, u32 count, u32 key, bool& yes) {
+    for (u32 i = 0; i < count; ++i)
+        if (memo[i].key == key) {
+            yes = memo[i].yes;
+            return true;
+        }
+    return false;
+}
+
+template <u32 N> void memoStore(ExistsMemo (&memo)[N], u32& count, u32 key, bool yes) {
+    bool old;
+    if (!memoFind(memo, count, key, old) && count < N) memo[count++] = {key, yes};
+}
+
+void tzFile(u32 fileZone, char* out, size_t outSize) {
+    snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/zones/%lu.tz", static_cast<unsigned long>(fileZone));
+}
+
 bool tzPath(u32 zoneId, char* out, size_t outSize) {
     if (placeKind(zoneId) == PlaceKind::Interior) return false;
     const u32 fileZone = fileZoneOf(zoneId);
-    snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/zones/%lu.tz", static_cast<unsigned long>(fileZone));
+    tzFile(fileZone, out, outSize);
     // Asked by available() on the trigger frame and again by every Place::load (an SD stat each,
-    // 15 to 30 ms in Old Azahar). The installed set cannot change while the app runs, so keep the
-    // answer per file (main thread only; a full table just stats again).
-    static struct {
-        u32 fileZone;
-        bool yes;
-    } memo[48];
-    static u32 memoCount = 0;
-    for (u32 i = 0; i < memoCount; ++i)
-        if (memo[i].fileZone == fileZone) return memo[i].yes;
-    const bool yes = exists(out);
-    if (memoCount < sizeof(memo) / sizeof(memo[0])) memo[memoCount++] = {fileZone, yes};
+    // 15 to 30 ms in Old Azahar).
+    bool yes;
+    if (memoFind(gTzMemo, gTzCount, fileZone, yes)) return yes;
+    yes = exists(out);
+    memoStore(gTzMemo, gTzCount, fileZone, yes);
     return yes;
 }
+
+// One existence check of a nearby exit's target on the shared loader (probeExitsNear).
+struct ExitProbe {
+    LoadTicket ticket = kNoTicket;
+    u32 zone = 0;
+    bool interior = false;
+};
+ExitProbe gProbe;
+u32 gProbeFrame = 0;
 
 } // namespace
 
 bool Place::available(u32 zoneId) {
     // Each answer costs up to three SD stats (about a vblank each in Azahar), and it is asked on
-    // the frame a door or tunnel trigger fires and every frame of a boss controller's lobby. The
-    // installed set cannot change while the app runs, so remember the answers (main thread only;
-    // a full table just asks the SD card again).
-    static struct {
-        u32 zone;
-        bool yes;
-    } memo[32];
-    static u32 memoCount = 0;
-    for (u32 i = 0; i < memoCount; ++i)
-        if (memo[i].zone == zoneId) return memo[i].yes;
+    // the frame a door or tunnel trigger fires and every frame of a boss controller's lobby.
+    // probeExitsNear usually has the answer before the trigger fires.
+    bool yes;
+    if (memoFind(gAvailMemo, gAvailCount, zoneId, yes)) return yes;
     // An interior is baked as a .ttm / .ttc pair, so one stat answers for both (the door trigger
     // frame paid two); Place::load still fails cleanly if the .ttc were missing.
     Place probe;
     char path[96];
-    const bool yes = tzPath(zoneId, path, sizeof(path)) || probe.resolve(zoneId, "ttm", path, sizeof(path));
-    if (memoCount < sizeof(memo) / sizeof(memo[0])) memo[memoCount++] = {zoneId, yes};
+    yes = tzPath(zoneId, path, sizeof(path)) || probe.resolve(zoneId, "ttm", path, sizeof(path));
+    memoStore(gAvailMemo, gAvailCount, zoneId, yes);
     return yes;
+}
+
+void Place::probeExitsNear(float x, float y, float z) const {
+    if (gProbe.ticket != kNoTicket) {
+        bool yes = false;
+        const LoadStatus st = AssetLoader::poll(gProbe.ticket);
+        if (st == LoadStatus::Pending) return;
+        if (st == LoadStatus::Ready && AssetLoader::takeExists(gProbe.ticket, yes)) {
+            if (gProbe.interior) {
+                memoStore(gAvailMemo, gAvailCount, gProbe.zone, yes);
+            } else {
+                memoStore(gTzMemo, gTzCount, fileZoneOf(gProbe.zone), yes);
+                // No .tz: available() still checks for a .ttm on the trigger frame.
+                if (yes) memoStore(gAvailMemo, gAvailCount, gProbe.zone, true);
+            }
+            TT_LOG("place: exit %lu %s (checked ahead)", static_cast<unsigned long>(gProbe.zone),
+                   yes ? "installed" : "not installed");
+        } else {
+            AssetLoader::cancel(gProbe.ticket);
+        }
+        gProbe = {};
+    }
+    // Every 8th frame: the triggers within kExitProbeRadius of the toon, the first unanswered one.
+    if ((++gProbeFrame & 7u) != 0) return;
+    const CollisionWorld& cw = collision();
+    if (!cw.loaded()) return;
+    int hits[8];
+    const int n = cw.triggersAt(Vec3{x, y, z + kToonRadius - 0.1f}, kExitProbeRadius, hits, 8);
+    for (int i = 0; i < n && i < 8; i++) {
+        const Exit e = resolveExit(zoneId_, kind() == PlaceKind::Interior, cw.trigger(hits[i]));
+        if (e.kind == Exit::None || !e.targetZone) continue;
+        bool yes;
+        if (memoFind(gAvailMemo, gAvailCount, e.targetZone, yes)) continue;
+        const bool interior = placeKind(e.targetZone) == PlaceKind::Interior;
+        char path[96];
+        if (interior) {
+            pathFor(e.targetZone, "ttm", path, sizeof(path));
+        } else {
+            if (memoFind(gTzMemo, gTzCount, fileZoneOf(e.targetZone), yes)) continue; // no .tz: trigger asks .ttm
+            tzFile(fileZoneOf(e.targetZone), path, sizeof(path));
+        }
+        gProbe.ticket = AssetLoader::requestExists(path);
+        if (gProbe.ticket == kNoTicket) return; // loader full: next round
+        gProbe.zone = e.targetZone;
+        gProbe.interior = interior;
+        return;
+    }
 }
 
 void Place::setCamera(const C3D_FVec& eye, const C3D_FVec& target, float fovYDeg) {

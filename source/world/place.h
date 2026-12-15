@@ -41,6 +41,11 @@ public:
 
     // True if this zone's files are present (so a tunnel/door can lead there).
     static bool available(u32 zoneId);
+    // Main thread, every frame while walking: checks on the shared loader whether the targets of
+    // the door / tunnel triggers within kExitProbeRadius are installed, one at a time, so the
+    // trigger frame's available() finds its answer kept instead of stat'ing the SD card.
+    static constexpr float kExitProbeRadius = 14.0f;
+    void probeExitsNear(float x, float y, float z) const;
     bool load(u32 zoneId);
     // Interiors (one .ttm, not streamed): queue the model on the shared AssetLoader while the
     // departure movie plays, so load() takes it instead of reading it on the card frame.

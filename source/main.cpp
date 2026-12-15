@@ -2668,6 +2668,7 @@ int main() {
         // Use the probe only when the step does not cross a camera wall, so a flush door
         // still touches its trigger.
         static bool blockExitUntilClear = false;
+        if (transition.idle()) place.probeExitsNear(player.x(), player.y(), player.z());
         tt::world::Exit exitHere = place.exitAt(player.x(), player.y(), player.z());
         if (exitHere.kind == tt::world::Exit::None) {
             const float px = player.probeX(), py = player.probeY();

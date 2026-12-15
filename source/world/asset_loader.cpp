@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <sys/stat.h>
 
 #include "core/log.h"
 
@@ -14,7 +15,7 @@ namespace tt::world {
 namespace {
 
 enum class SlotState : u8 { Free, Queued, Loading, Ready, Failed, Cancelled };
-enum class Kind : u8 { Model, Anim, Jnt, Bytes };
+enum class Kind : u8 { Model, Anim, Jnt, Bytes, Stat };
 
 struct Slot {
     SlotState state = SlotState::Free;
@@ -50,6 +51,14 @@ bool readBytes(Slot& s) {
     }
     s.bytes = data;
     s.size = u32(size);
+    return true;
+}
+
+// Kind::Stat: does the file exist (size 1 / 0). Always a result.
+bool statFile(Slot& s) {
+    struct stat st;
+    s.bytes = nullptr;
+    s.size = stat(s.path, &st) == 0 ? 1u : 0u;
     return true;
 }
 
@@ -96,6 +105,7 @@ bool step() {
     const bool ok = job->kind == Kind::Model ? job->model.load(job->path)
                   : job->kind == Kind::Anim  ? job->anim.load(job->path)
                   : job->kind == Kind::Jnt   ? job->jnt.load(job->path)
+                  : job->kind == Kind::Stat  ? statFile(*job)
                                              : readBytes(*job);
 
     LightLock_Lock(&gLock);
@@ -176,6 +186,20 @@ LoadTicket AssetLoader::requestModel(const char* path) { return request(Kind::Mo
 LoadTicket AssetLoader::requestAnim(const char* path) { return request(Kind::Anim, path); }
 LoadTicket AssetLoader::requestJnt(const char* path) { return request(Kind::Jnt, path); }
 LoadTicket AssetLoader::requestBytes(const char* path) { return request(Kind::Bytes, path); }
+LoadTicket AssetLoader::requestExists(const char* path) { return request(Kind::Stat, path); }
+
+bool AssetLoader::takeExists(LoadTicket t, bool& exists) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    const bool ok = s && s->kind == Kind::Stat && s->state == SlotState::Ready;
+    if (ok) {
+        exists = s->size != 0;
+        s->size = 0;
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return ok;
+}
 
 bool AssetLoader::takeBytes(LoadTicket t, uint8_t*& data, u32& size) {
     LightLock_Lock(&gLock);

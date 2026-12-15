@@ -42,6 +42,8 @@ public:
     static LoadTicket requestJnt(const char* path);
     // A whole file (at most 1 MiB) into a heap buffer; see world/file_ahead.h.
     static LoadTicket requestBytes(const char* path);
+    // Whether a file exists (one SD stat on the loader thread); see Place::probeExitsNear.
+    static LoadTicket requestExists(const char* path);
 
     static LoadStatus poll(LoadTicket t);
     // Ready -> moves the staged data into `dst` and frees the ticket. `dst` must be empty:
@@ -52,6 +54,7 @@ public:
     static bool takeJnt(LoadTicket t, JntTrack& dst);
     // Ready -> the caller owns `data` (free()); nullptr with size 0 when the file is absent.
     static bool takeBytes(LoadTicket t, uint8_t*& data, u32& size);
+    static bool takeExists(LoadTicket t, bool& exists);
     // Frees the ticket; a load in flight is discarded by the loader thread.
     static void cancel(LoadTicket t);
     // Read ahead, then needed now: takes `t` into the empty `dst`, waiting up to `maxMs` for a
