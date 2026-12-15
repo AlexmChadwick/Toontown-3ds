@@ -1,0 +1,24 @@
+Product: 94b6bd35913a255d2f8a9496c03f5fcd9af84c65 (unchanged; this round's experiment was not adopted).
+Old Azahar 100 percent, CIA with audio on (DSPFIRM stand-in), offline, autotest 'stress' steps in
+the TTC playground (Toons in a grid 10 units ahead of the camera). Not cycle accurate; Azahar
+charges no GPU time, so these are draw / triangle counts, not console frame times.
+
+Base (pk CIA b3bfc40f), stats 'draws / tris (zone)':
+  8 Toons   246 / 19,377  (zone 113 / 13,660)   about 16 draws / 700 tris per Toon
+  16 Toons  358 / 24,265
+  64 Toons  1030 / 53,593
+  fps 29.9 in Azahar throughout (CPU 3.3 to 8.5 ms).
+Online, remote Toons are capped at the 8 nearest (RemoteToons::kMax), so a busy TTC can reach
+about 250 draws / 19.5k tris on Old: the frame reserve that keeps battles near 150 draws only
+runs in battle.
+
+Tried (cr-r35, not committed, scratch patch only): the Old frame reserve outside battle too, for
+what passes the sky and local Toon (25 draws / 1000 tris free, so a lone Toon keeps today's
+scenery). Travel and four-Cog regressions passed and the lone-Toon TTC arrival was unchanged
+(139 / 15,368), and 8 Toons fell to 199 / 14,907 (zone 66 / 9,190). Rejected on the shots: at
+8 Toons the hill and the prop behind the Toons were gone with sky down to the ground, and at
+64 Toons the ground had holes and the periscope floated (zone at its 5k floor). At these caps the
+zone drops in-cone chunks instead of stepping them to far, which breaks the 3DS visual bar.
+Shots: /workspace/shots/codex-3ds-oldperf/r35d15-stress-cmp.png (base 64, cr 64, cr 8).
+If console fps in a crowd is low, the next lever is cheaper Toons (fewer batches per Toon),
+not less scenery. HARDWARE-OWED item 39.

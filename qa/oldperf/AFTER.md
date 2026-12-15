@@ -647,3 +647,7 @@ largest left-eye frame since the last line and the frames past 150 draws / 15k t
 rendering change. Old Azahar four-Cog movies: two single frames at 153 / 154 draws, the rest at or
 under 148. Travel: the TTC playground arrival view draws 139 draws / 15,368 triangles every frame
 (zone 118 / 14,539). See [d15-peaks.txt](d15-peaks.txt).
+
+Crowds (round 35, product unchanged `94b6bd3`): Old Azahar TTC with 8 stress Toons draws 246 / 19,377
+(zone 113 / 13,660), 16 Toons 358 / 24,265. An Old frame reserve outside battle brought 8 Toons to 199 /
+14,907 but dropped visible scenery, so it was not adopted. See [d15-crowd.txt](d15-crowd.txt).

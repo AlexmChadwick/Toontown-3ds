@@ -194,6 +194,10 @@ have two single frames at 153 / 154 draws (a prop appears one frame before
 the reserve rises), and the TTC playground arrival view is 15,368 triangles
 every frame (zone 14,539 plus sky and Toon), 2.5% over the envelope; neither
 was trimmed ([peaks](d15-peaks.txt)).
+With 8 Toons in view in TTC the Old frame is about 246 draws / 19.4k
+triangles. Letting the zone leave room for them outside battle dropped
+visible scenery (sky through the hills, ground holes with more Toons), so
+it was not adopted ([crowd](d15-crowd.txt)).
 
 - Branch: `perf/old-3ds`
 - Product: `94b6bd35913a255d2f8a9496c03f5fcd9af84c65`
@@ -616,3 +620,7 @@ route and camera the same for both builds. Record CIA and 3DSX separately.
 38. In a four-Cog street or playground battle, watch the drop and sound
    movies: no stutter when a prop drops in, and the playground buildings,
    trees and fences behind the Cogs stay drawn as before.
+39. Stand in Toontown Central with several other Toons near you (up to
+   eight): note fps and stutter against standing alone at the same spot.
+   Old Azahar draws about 246 draws / 19.4k triangles there, past the
+   150 / 15k envelope; if it drops below 30 fps, say so.
