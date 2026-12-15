@@ -54,3 +54,38 @@ use the ordinary draw path.
 - ARM11 compiler checks passed for the renderer and ToonAvatar with
   `-O2 -Wall -Wextra -Werror`. The Renderer object grew by 504 bytes on
   the main stack with no additional linear allocation or GPU commands.
+
+## Actor matrix product
+
+The renderer uses one out-of-line matrix product for placed model views
+and the two animated attachment links on a Toon. Neither call aliases the
+output. In-place operations, projection setup and the staged zone path
+are unchanged.
+
+- The installed devkitPro ARM11 implementation of `Mtx_Multiply` takes
+  273 instructions on the non-aliasing path and reads 128 scalar inputs
+  from the two matrices. The 184-byte replacement takes 124 instructions
+  and reads 32 scalar inputs, with a save and restore of d8 to d11. These
+  are counts from disassembly, including loop iterations. Both compute
+  16 products and 48 non-fused multiply-adds. The first two terms of a
+  dot product can swap sides of the first addition. The z and w terms
+  still accumulate in order.
+- The host renderer suite passed 65,536 exact matrix comparisons under
+  ASan and UBSan with floating-point contraction off. An additional
+  temporary check over 2,442 local Toon clips matched 52,426 interpolated
+  attachments and 237,702 mono and stereo model-view products bit for bit.
+- The separate [QA source](../tools/perf_test/renderer/actor_product.cpp)
+  links the installed citro3d when built for 3DS. From the repository
+  root with devkitPro configured, run
+  `bash tools/perf_test/renderer/build_actor_product.sh`. This creates
+  `sdmc-out/actor-product/actor_product.3dsx`. It prints the result,
+  writes `sdmc:/3ds/toontown3ds/actor_product.txt` if the folder exists,
+  and exits on Start. Both loops are warmed up, then six pairs of runs
+  alternate which product runs first.
+- In a separate Old 3DS mode Azahar run, all 65,536 matrix comparisons
+  passed against the linked library. For 16,384 products per run,
+  citro3d used 4,653,943 to 4,670,861 emulated system ticks. The candidate
+  used 2,294,113 to 2,311,034. These results measure only the isolated
+  product in an emulator. Real hardware speed and whole-game frame times
+  cannot be inferred. The script rebuilt the tested binary byte for byte,
+  SHA-256 `14183689f248c32a55b4044b45c39eb37692deb397a08ff5d42ae1bcacc40fca`.

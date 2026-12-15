@@ -1,4 +1,5 @@
 #include "world/toon_avatar.h"
+#include "render/actor_matrix.h"
 #include "world/suits.h"
 #include <cstdint>
 #include <cstring>
@@ -151,7 +152,10 @@ void ToonAvatar::draw(render::Renderer& renderer,const C3D_Mtx& world,const rend
             else renderer.drawModel(parts[p]->model,partWorld,tints,textures);
         }
         if (p<2 && clip && clip->hasAttach()) {
-            C3D_Mtx attach,next;clip->attach(0,1,blend,&attach);Mtx_Multiply(&next,&partWorld,&attach);partWorld=next;
+            C3D_Mtx attach,next;
+            clip->attach(0,1,blend,&attach);
+            render::actorProduct(next,partWorld,attach);
+            partWorld=next;
         }
         if(p==2 && look->lashes && look->lashes->state==SlotState::Ready) renderer.drawModel(look->lashes->model,partWorld,tints,textures);
     }

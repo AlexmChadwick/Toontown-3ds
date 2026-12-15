@@ -9,5 +9,9 @@ done
 here=tools/perf_test/renderer
 clang++ -std=c++17 -Wall -Wextra -Werror -O1 -ffp-contract=off -fsanitize=address,undefined -fno-omit-frame-pointer \
     -I"$temp" -I"$here" -Itools/anim_test/stubs -Isource \
-    "$here/state.cpp" source/render/renderer.cpp -o "$temp/state"
+    "$here/state.cpp" source/render/renderer.cpp source/render/actor_matrix.cpp -o "$temp/state"
 "$temp/state" "$@"
+clang++ -std=c++17 -Wall -Wextra -Werror -O2 -ffp-contract=off -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -I"$here" -Itools/anim_test/stubs -Isource \
+    "$here/actor_product.cpp" source/render/actor_matrix.cpp -o "$temp/actor_product"
+"$temp/actor_product"

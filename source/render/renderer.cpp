@@ -1,5 +1,6 @@
 #include "render/renderer.h"
 
+#include "render/actor_matrix.h"
 #include "render/quality.h"
 #include "render/stereo.h"
 #include "render/batch_visibility.h"
@@ -310,7 +311,7 @@ void Renderer::setModelView(const C3D_Mtx* world, const float* posScale, const f
     if (world) {
         C3D_Mtx worldQ;
         dequantizeWorld(worldQ.m, world->m, posScale, posOffset);
-        Mtx_Multiply(&modelView, &modelBasis_, &worldQ);
+        actorProduct(modelView, modelBasis_, worldQ);
     } else {
         zoneModelView(modelView, modelBasis_, posScale, posOffset);
     }
