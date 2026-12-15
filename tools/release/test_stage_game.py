@@ -57,6 +57,11 @@ def floor_variants(rooms):
 
 
 ROOM_IDS = {name: room for room, name in game.CLUB_ROOM_NAMES.items()}
+# bake_facility_floors.py DOOR and FLOOR_TRI widths, pinned here so the fixture does not
+# follow a change to the validator's structs.
+DOOR_SIZE, TRI_SIZE = 52, 40
+DOOR_RECORD = struct.pack("<HH12f", 0, 0, *[0.0] * 12)
+TRI_RECORD = struct.pack("<HH9f", 0, 0, *[0.0] * 9)
 
 
 def tlf(key, rooms, variants=None, coll=None, trailing_hallway=False, doors=1, tris=2, ids=None):
@@ -74,9 +79,8 @@ def tlf(key, rooms, variants=None, coll=None, trailing_hallway=False, doors=1, t
     if coll is None:
         coll = ttc(floor_variants(rooms) if variants is None else variants)
     doors_off = game.TLF.size + len(pieces) * game.TLF_PIECE.size
-    tris_off = doors_off + doors * game.TLF_DOOR.size
-    records = b"".join(pieces) + game.TLF_DOOR.pack(0, 0, *[0.0] * 12) * doors
-    records += game.TLF_TRI.pack(0, 0, *[0.0] * 9) * tris
+    tris_off = doors_off + doors * DOOR_SIZE
+    records = b"".join(pieces) + DOOR_RECORD * doors + TRI_RECORD * tris
     coll_off = (game.TLF.size + len(records) + 15) & ~15
     size = coll_off + len(coll)
     head = game.TLF.pack(b"TLF1", 1, 2, *key, len(pieces), doors, tris, game.TLF.size, doors_off, tris_off,
@@ -401,6 +405,10 @@ class StageGame(unittest.TestCase):
         head = game.TLF.unpack_from(whole)
         pieces_end = head[9] + head[6] * game.TLF_PIECE.size
         self.assertEqual((head[7], head[8], head[10]), (1, 2, pieces_end))
+        self.assertEqual((len(DOOR_RECORD), len(TRI_RECORD)), (DOOR_SIZE, TRI_SIZE))
+        self.assertEqual((game.TLF_DOOR.size, game.TLF_TRI.size), (52, 40))
+        # Doors at 1,200, triangles at 1,252, collision at 1,344.
+        self.assertEqual((head[10], head[11], head[12]), (1200, 1252, 1344))
 
         def patched(offset, value, fmt="<I"):
             data = bytearray(whole)
@@ -409,13 +417,16 @@ class StageGame(unittest.TestCase):
 
         cases = {"door offset at end": patched(28, len(whole)),
                  "door offset into collision": patched(28, head[12]),
-                 "door offset inside pieces": patched(28, pieces_end - game.TLF_DOOR.size),
+                 "door offset inside pieces": patched(28, pieces_end - DOOR_SIZE),
+                 "door offset one byte into pieces": patched(28, 1199),
+                 "triangle offset one byte into doors": patched(32, 1251),
+                 "triangles one byte into collision": patched(32, 1265),
                  "door count past triangles": patched(18, 2, "<H"),
                  "door count past end": patched(18, 3000, "<H"),
                  "triangle offset at end": patched(32, len(whole)),
-                 "triangle offset into collision": patched(32, head[12] - game.TLF_TRI.size),
+                 "triangle offset into collision": patched(32, head[12] - TRI_SIZE),
                  "triangle offset before doors": patched(32, head[10]),
-                 "triangle count into collision": patched(20, (head[12] - head[11]) // game.TLF_TRI.size + 1),
+                 "triangle count into collision": patched(20, (head[12] - head[11]) // TRI_SIZE + 1),
                  "triangle count past end": patched(20, 3529),
                  "piece offset into doors": patched(24, game.TLF.size + 4)}
         for label, replacement in cases.items():
@@ -429,6 +440,15 @@ class StageGame(unittest.TestCase):
         write(self.data / "level" / path, tlf(key, game.club_rooms(0, 1), doors=3, tris=5))
         key, path = club_floor("club_10500_0_2")
         write(self.data / "level" / path, tlf(key, game.club_rooms(0, 2), doors=32, tris=5))
+        self.stage()
+
+    def test_accept_floor_triangles_exact_fit(self):
+        """Two triangles at 1,264 end exactly where the collision starts at 1,344."""
+        key, path = club_floor("club_10500_0_0")
+        data = bytearray(tlf(key, game.club_rooms(0, 0)))
+        self.assertEqual(game.TLF.unpack_from(data)[12], 1344)
+        struct.pack_into("<I", data, 32, 1264)
+        write(self.data / "level" / path, bytes(data))
         self.stage()
 
     def test_reject_floor_doors_over_client_limit(self):
