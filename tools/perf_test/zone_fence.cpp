@@ -162,9 +162,14 @@ static void prepareMasks() {
     z.desired[3] = false;
     zone.prepareStreetMask(0);
     assert(!probe.visits);
+    // Publish the owners under the card, then begin the first reveal
+    // behind a new fence. Keep its first mask and stage the next mesh.
     zone.prepareStreetMask(probe.revision);
     assert(probe.visits == 1 && z.models[0].revision == 17 && !z.models[1].revision);
+    ++tt::render::epoch;
+    zone.frameFence();
     zone.prepareStreetMask(probe.revision);
+    assert(probe.visits == 2 && z.models[0].revision == 17 && z.models[1].revision == 17);
     zone.prepareStreetMask(probe.revision);
     assert(probe.visits == 2 && z.models[1].revision == 17);
     z.models[1].unload();

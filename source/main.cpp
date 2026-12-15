@@ -3858,9 +3858,10 @@ int main() {
         }
         level.pumpAssets();
         cogBuildings.pumpAssets(net);
-        // The tunnel camera points away from the street for most of the
-        // approach. Prepare one resident mesh per frame before it turns.
-        if (transition.arriving() && place.kind() == tt::world::PlaceKind::Street)
+        // Start on the last covered frame, as soon as ownership is ready.
+        // Continue one mesh per frame while the camera faces the tunnel.
+        if ((zonePhase == ZonePhase::Streaming || transition.arriving()) &&
+            place.kind() == tt::world::PlaceKind::Street)
             place.zone().prepareStreetMask(cogBuildings.streetMaskRevision());
         pets.pumpAssets();
         cogInterior.pumpAssets();
