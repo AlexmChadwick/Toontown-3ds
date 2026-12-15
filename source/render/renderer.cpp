@@ -171,6 +171,8 @@ void Renderer::bindMode(Mode mode) {
 void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C3D_FVec& lookAt, float slider,
                           int eyeSign) {
     batchState_ = BatchState{};
+    for (auto& layout : morphLayouts_) layout.vertices = nullptr;
+    nextMorphLayout_ = 0;
     texEnv_ = TexEnv::Unknown;
     eye_ = eye;
     if (eyeSign <= 0) scratchUsed_ = 0; // the right eye reuses the left eye's frame
@@ -381,8 +383,34 @@ void Renderer::drawSky(Model& model, const C3D_Mtx& world, bool fogged) {
     if (fogOff) C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, true);
 }
 
+void Renderer::bindMorphBuffers(const void* vertices, const void* a, const void* b, bool sharedPose) {
+    if (!batchState_.bindMorph(vertices, a, b)) return;
+    ++stats_.bufferBinds;
+    if (sharedPose) {
+        for (auto& layout : morphLayouts_) {
+            if (layout.vertices == vertices && layout.a == a && layout.b == b) {
+                C3D_SetBufInfo(&layout.buffers);
+                return;
+            }
+        }
+    }
+    C3D_BufInfo* buf = C3D_GetBufInfo();
+    BufInfo_Init(buf);
+    BufInfo_Add(buf, vertices, kVertexStride, 3, 0x210);
+    BufInfo_Add(buf, a, kMorphStride, 1, 0x3);
+    BufInfo_Add(buf, b, kMorphStride, 1, 0x4);
+    if (sharedPose) {
+        auto& layout = morphLayouts_[nextMorphLayout_];
+        if (++nextMorphLayout_ == kMorphLayouts) nextMorphLayout_ = 0;
+        layout.vertices = vertices;
+        layout.a = a;
+        layout.b = b;
+        layout.buffers = *buf;
+    }
+}
+
 void Renderer::drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB, float blend, const C3D_Mtx& world,
-                         const Tints* tints, const C3D_Tex* const* slotTex) {
+                         const Tints* tints, const C3D_Tex* const* slotTex, bool sharedPose) {
     // Morph draws bind one vertex buffer per model, so they need absolute indices.
     if (!model.loaded() || !anim.loaded() || !model.absoluteIndices() || anim.numVertices() != model.numVertices()) {
         return;
@@ -404,13 +432,7 @@ void Renderer::drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB,
         morphBlendValid_ = true;
     }
 
-    C3D_BufInfo* buf = C3D_GetBufInfo();
-    ++stats_.bufferBinds;
-    batchState_.geometryValid=false;
-    BufInfo_Init(buf);
-    BufInfo_Add(buf, model.vertices(), kVertexStride, 3, 0x210);
-    BufInfo_Add(buf, anim.frame(frameA), kMorphStride, 1, 0x3);
-    BufInfo_Add(buf, anim.frame(frameB), kMorphStride, 1, 0x4);
+    bindMorphBuffers(model.vertices(), anim.frame(frameA), anim.frame(frameB), sharedPose);
     drawBatches(model, range, tints, slotTex, false);
 }
 

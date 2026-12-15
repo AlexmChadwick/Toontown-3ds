@@ -29,7 +29,7 @@ struct C3D_TexEnv { int rgb, alpha, rgbOp, alphaOp; };
 struct C3D_RenderTarget {};
 struct C3D_FogLut {};
 struct C3D_AttrInfo { int count; };
-struct C3D_BufInfo {};
+struct C3D_BufInfo { const void* data[3]; unsigned count; };
 struct DVLB_s { int DVLE[1]; };
 struct shaderProgram_s { int vertexShader; };
 inline C3D_FVec FVec4_New(float x, float y, float z, float w) {
@@ -89,7 +89,22 @@ inline void AttrInfo_AddLoader(C3D_AttrInfo* layout, int reg, int fmt, int count
     ++layout->count;
     ++builtAttributes;
 }
-inline C3D_BufInfo* C3D_GetBufInfo() { return nullptr; }
+inline C3D_BufInfo activeBuffers{};
+inline unsigned bufferAdds, bufferRestores;
+inline C3D_BufInfo* C3D_GetBufInfo() { return &activeBuffers; }
+inline void C3D_SetBufInfo(C3D_BufInfo* src) {
+    activeBuffers = *src;
+    ++bufferRestores;
+}
+inline void BufInfo_Init(C3D_BufInfo* buf) { *buf = {}; }
+inline int BufInfo_Add(C3D_BufInfo* buf, const void* data, u32 stride, int attributes, unsigned permutation) {
+    const auto i = buf->count++;
+    assert(i < 3 && stride == (i ? 8u : 16u) && attributes == (i ? 1 : 3));
+    assert(permutation == (i ? i + 2 : 0x210u));
+    buf->data[i] = data;
+    ++bufferAdds;
+    return i;
+}
 #define STUB(name) inline void name(...) {}
 STUB(C3D_RenderTargetClear) STUB(C3D_RenderTargetDelete) STUB(C3D_RenderTargetSetOutput) STUB(C3D_FrameDrawOn)
 STUB(C3D_BindProgram) STUB(shaderProgramFree) STUB(DVLB_Free)
@@ -97,7 +112,6 @@ inline int shaderProgramInit(shaderProgram_s*) { return 0; }
 inline int shaderProgramSetVsh(shaderProgram_s* p, ...) { p->vertexShader = 1; return 0; }
 STUB(C3D_FogGasMode) STUB(C3D_FogColor) STUB(C3D_FogLutBind) STUB(FogLut_FromArray)
 STUB(C3D_DepthMap) STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend) STUB(C3D_CullFace)
-STUB(BufInfo_Init) STUB(BufInfo_Add)
 #undef STUB
 inline C3D_TexEnv env{};
 inline C3D_Tex* bound;

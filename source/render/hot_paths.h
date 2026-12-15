@@ -19,10 +19,22 @@ struct BatchState {
     const void* texture = nullptr;
     bool geometryValid = false;
     const void* geometry = nullptr;
+    const void* frameA = nullptr;
+    const void* frameB = nullptr;
     bool bindGeometry(const void* next) {
         if (geometryValid && geometry == next)
             return false;
         geometry = next;
+        geometryValid = true;
+        return true;
+    }
+    // The renderer invalidates geometry on every static/morph mode switch.
+    bool bindMorph(const void* next, const void* a, const void* b) {
+        if (geometryValid && geometry == next && frameA == a && frameB == b)
+            return false;
+        geometry = next;
+        frameA = a;
+        frameB = b;
         geometryValid = true;
         return true;
     }

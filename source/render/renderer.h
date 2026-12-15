@@ -43,11 +43,12 @@ public:
     // Only an untransformed zone mesh may pass world-space batch bounds.
     void drawModel(Model& model, const C3D_Mtx& world, const Tints* tints = nullptr,
                    const C3D_Tex* const* slotTex = nullptr, const BatchBounds* bounds = nullptr);
-    // Vertex-animated part: blends anim frames a and b (weight `blend` on b).
     // The current frame's view frustum test (world-space sphere).
     bool inView(const C3D_FVec& center, float radius) const { return sphereVisible(center, radius); }
+    // Vertex-animated part: blends anim frames a and b (weight `blend` on b).
+    // sharedPose hints that other actors may reuse this exact buffer triple.
     void drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB, float blend, const C3D_Mtx& world,
-                   const Tints* tints = nullptr, const C3D_Tex* const* slotTex = nullptr);
+                   const Tints* tints = nullptr, const C3D_Tex* const* slotTex = nullptr, bool sharedPose = false);
     // Sky dome (Hood.sky: background bin, no depth test or write). Call first in the world
     // pass. fogged = false draws it without fog (Hood.load setFogOff); Donald's Dock fogs
     // its sky with the white / underwater fog (DDHood.setWhiteFog), so pass true there.
@@ -135,6 +136,7 @@ private:
     struct BatchRange { u32 first, end; const BatchBounds* bounds = nullptr; };
     BatchRange batchRange(const Model& model) const;
     void drawBatches(Model& model, BatchRange range, const Tints* tints, const C3D_Tex* const* slotTex, bool perBatchBuffer);
+    void bindMorphBuffers(const void* vertices, const void* a, const void* b, bool sharedPose);
     void bindTexture(const C3D_Tex* tex);
     bool sphereVisible(const C3D_FVec& center, float radius) const;
 
@@ -169,6 +171,15 @@ private:
     C3D_FVec frustum_[6]{}; // world-space planes (xyz normal, w distance), inside >= 0
     FrameStats stats_{};
     BatchState batchState_{};
+    // One resident pose (legs, torso, head). The descriptors contain
+    // addresses and strides only, never vertex data or draw commands.
+    struct MorphLayout {
+        const void *vertices, *a, *b;
+        C3D_BufInfo buffers;
+    };
+    static constexpr unsigned kMorphLayouts = 3;
+    MorphLayout morphLayouts_[kMorphLayouts]{};
+    unsigned nextMorphLayout_ = 0;
     enum class TexEnv : u8 { Unknown, Solid, Alpha, Color };
     TexEnv texEnv_ = TexEnv::Unknown;
     bool morphBlendValid_ = false;

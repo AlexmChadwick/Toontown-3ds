@@ -31,3 +31,26 @@ local reservation and owner updates remain available with a full pool.
   exact blend bits, source keys and attachment translations.
 - ARM11 `-O2 -Wall -Wextra -Werror` compilation passed. `sizeof(ToonCache)`
   grew by 136 bytes. The stream windows keep their 576 KiB linear budget.
+
+## Morph buffer setup
+
+The renderer caches three Citro3D vertex-buffer layouts for resident poses.
+The cache lasts one eye and requires an exact match of the model vertices
+and both animation frame addresses. A hit uses `C3D_SetBufInfo`. An
+unchanged active triple can skip a redundant bind. Actor transforms,
+blend weights, clothing, textures and ordered batch submissions still
+use the ordinary draw path.
+
+- Ran `bash tools/perf_test/renderer/run.sh <zone directory>/*.tz` with
+  ASan and UBSan. In the new stereo fixture, each eye submitted 64
+  three-part poses with 11 independent animation windows and one resident
+  pose. Each eye made 108 calls to `BufInfo_Add` instead of 576, with
+  156 cached layout restores. This counts descriptor construction only.
+  The ordered three-part fixture still binds all 192 part layouts per eye.
+- The mock checks exact addresses, strides, attribute permutations, blend
+  changes, reversed keys, vertex replacement, eviction and static/morph
+  switches. The same run checked 12,441 ordered draws across 37 zone
+  files and 768 exact matrix comparisons. The animation suite also passed.
+- ARM11 compiler checks passed for the renderer and ToonAvatar with
+  `-O2 -Wall -Wextra -Werror`. The Renderer object grew by 504 bytes on
+  the main stack with no additional linear allocation or GPU commands.

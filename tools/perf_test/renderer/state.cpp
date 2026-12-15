@@ -13,7 +13,8 @@ namespace tt::log { void write(const char*, ...) {} }
 Anim::~Anim() = default;
 bool Anim::load(const char*) {
     frames_ = this;
-    numFrames_ = 1;
+    numFrames_ = 2;
+    frameStride_ = 24;
     numVertices_ = 3;
     return true;
 }
@@ -120,6 +121,49 @@ static void eye(Renderer& r, int sign) {
     bound = nullptr;
     blend = -1;
     r.beginWorld(r.topLeft(), {}, {}, 0, sign);
+}
+
+static void checkMorphBuffers(Renderer& r) {
+    Model parts[3];
+    Anim clips[12][3];
+    for (auto& m : parts) assert(m.load(""));
+    for (auto& pose : clips) for (auto& a : pose) assert(a.load(""));
+    for (int sign : {-1, 1}) {
+        eye(r, sign);
+        r.setOnlyBatch(0);
+        r.setBlendPass(0);
+        const auto adds = bufferAdds, restores = bufferRestores;
+        auto draw = [&](int model, Anim& a, int first, int second, bool shared, float weight) {
+            auto& m = parts[model];
+            expected.push_back({m.texture(0), m.indices(), 3});
+            r.drawMorph(m, a, first, second, weight, {}, nullptr, nullptr, shared);
+            assert(seen == expected.size() && activeAttributes == 5 && blend == weight);
+            assert(activeBuffers.count == 3 && activeBuffers.data[0] == m.vertices());
+            assert(activeBuffers.data[1] == a.frame(first) && activeBuffers.data[2] == a.frame(second));
+        };
+        // Eleven independent stream slots, then a resident three-part pose.
+        for (int actor=0;actor<64;++actor)
+            for (int p=0;p<3;++p)
+                draw(p,clips[actor<11 ? actor : 11][p],0,1,actor>=11,actor/64.f);
+        assert(bufferAdds-adds == 12*3*3 && bufferRestores-restores == 52*3);
+        // A new blend alone preserves the binding. Changing either key
+        // or the base vertices must bind all three addresses correctly.
+        const auto last = bufferAdds;
+        auto& a = clips[11][2];
+        draw(2,a,0,1,true,.5f);
+        assert(bufferAdds == last && bufferRestores-restores == 52*3);
+        draw(2,a,0,0,true,.25f);
+        draw(2,a,1,0,true,.75f);
+        draw(1,a,1,0,true,.5f);
+        draw(2,a,0,1,true,.75f);
+        assert(bufferAdds == last+12);
+        submit(r, parts[2], 0, 0);
+        assert(activeBuffers.count == 1 && activeBuffers.data[0] == parts[2].vertices());
+        draw(2,a,0,1,true,.25f);
+        assert(bufferRestores-restores == 52*3+1);
+        r.endWorld();
+    }
+    puts("Morph: 64 three-part poses per eye, descriptor additions 576 -> 108, buffer keys and mode switches checked");
 }
 
 // An identity world with no bounds follows the full matrix path. Compare
@@ -277,6 +321,7 @@ int main(int argc, char** argv) {
     if (argc > 1)
         printf("%d zones: %u ordered draws, combiners %u -> %u, setups %u -> %u\n",
                argc - 1, r.stats().drawCalls, referenceWrites, envWrites, referenceSetups, r.stats().modelsDrawn);
+    checkMorphBuffers(r);
     checkZone(r, m);
     r.shutdown();
 }

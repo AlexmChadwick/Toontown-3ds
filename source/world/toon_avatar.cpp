@@ -145,7 +145,9 @@ void ToonAvatar::draw(render::Renderer& renderer,const C3D_Mtx& world,const rend
         const render::Anim* clip=streamed && pose.parts[p]?pose.parts[p]:&parts[p]->neutral;
         const float blend=streamed?pose.blend[p]:0;
         if ((!headOnly_ && !disguised) || p==2) {
-            if (clip && clip->loaded()) renderer.drawMorph(parts[p]->model,*clip,0,1,blend,partWorld,tints,textures);
+            if (clip && clip->loaded())
+                renderer.drawMorph(parts[p]->model,*clip,0,1,blend,partWorld,tints,textures,
+                                   clip==&parts[p]->neutral);
             else renderer.drawModel(parts[p]->model,partWorld,tints,textures);
         }
         if (p<2 && clip && clip->hasAttach()) {
