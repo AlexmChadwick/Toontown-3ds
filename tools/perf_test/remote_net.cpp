@@ -148,6 +148,48 @@ int main() {
     assert(c.pollEvent(ev) && ev.type == EventType::Pose && ev.doId == remoteId);
     assert(!c.pollEvent(ev));
 
+    // A peer might not emote again for many minutes. A 16-bit centisecond
+    // stamp can appear to go backwards, or match the previous one exactly.
+    auto emote = [&](int id, int16_t stamp, bool accepted) {
+        const auto serial = toon->emoteSerial;
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(remoteId);
+        w.u16(tt::dc::DistributedToon::k_setEmoteState);
+        w.i16(id);
+        w.i16(1000);
+        w.i16(stamp);
+        DatagramReader message(bytes, w.size());
+        c.handleMessage(message);
+        assert(message.ok() && !message.remaining());
+        assert(toon->emoteSerial == serial + accepted);
+        if (accepted) {
+            assert(toon->emoteId == id && toon->emoteStamp == stamp);
+            assert(c.pollEvent(ev) && ev.type == EventType::Emote && ev.doId == remoteId);
+        }
+        assert(!c.pollEvent(ev));
+    };
+    c.now_ = 655360 + 327670; // final positive tick before signed wrap
+    emote(2, c.networkTime(c.now_), true);
+    c.now_ += 10;
+    emote(3, c.networkTime(c.now_), true); // short gap over a signed boundary
+    emote(3, c.networkTime(c.now_), false);
+    emote(4, c.networkTime(c.now_ - 20), false);
+    emote(-1, c.networkTime(c.now_), false);
+    c.now_ += 327680;
+    emote(4, c.networkTime(c.now_), true);
+    c.now_ += 400000;
+    emote(2, c.networkTime(c.now_ - 30), true);
+    assert(toon->emoteMs == c.now_ - 30);
+    c.now_ += 655360;
+    emote(2, c.networkTime(c.now_ - 30), true);
+    emote(2, c.networkTime(c.now_ - 30), false);
+    c.timeSynced_ = false;
+    c.now_ += 400000;
+    emote(4, c.networkTime(c.now_ - 30), true);
+    assert(toon->emoteMs == c.now_);
+    c.timeSynced_ = true;
+
     Closed closed;
     static uint8_t rx[65536];
     c.rx_ = rx;

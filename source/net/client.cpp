@@ -2867,16 +2867,23 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
         break;
     }
     case dc::DistributedToon::k_setEmoteState: {
-        const int id=r.i16();
+        const int id = r.i16();
         r.i16(); // stock Toon.doEmote ignores the multiplier
-        const int16_t stamp=r.i16();
+        const int16_t stamp = r.i16();
         if (!r.ok()) return false;
-        if (id>=0 && id<25) {
-            const uint32_t time=timeSynced_ ? networkToLocal(stamp,now_) : now_;
-            if (t.emoteSerial && (int16_t(uint16_t(stamp)-uint16_t(t.emoteStamp))<0 ||
-                (t.emoteId==id && t.emoteStamp==stamp))) break;
-            t.emoteId=static_cast<int16_t>(id);t.emoteStamp=stamp;t.emoteMs=time;++t.emoteSerial;
-            if (t.active) pushEvent(EventType::Emote,t.doId);
+        if (id >= 0 && id < 25) {
+            // Signed ordering of 16-bit centiseconds is only valid for half
+            // a cycle. A Toon can stand nearby for longer between emotes.
+            constexpr int32_t kHalfCycleMs = 0x8000 * 10;
+            if (t.emoteSerial && int32_t(now_ - t.emoteMs) < kHalfCycleMs) {
+                const auto delta = int16_t(uint16_t(stamp) - uint16_t(t.emoteStamp));
+                if (delta < 0 || (delta == 0 && t.emoteId == id)) break;
+            }
+            t.emoteId = static_cast<int16_t>(id);
+            t.emoteStamp = stamp;
+            t.emoteMs = timeSynced_ ? networkToLocal(stamp, now_) : now_;
+            ++t.emoteSerial;
+            if (t.active) pushEvent(EventType::Emote, t.doId);
         }
         break; // incoming -1 is the stock no-op clear sentinel
     }
