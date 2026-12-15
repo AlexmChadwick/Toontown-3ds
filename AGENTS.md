@@ -732,7 +732,11 @@ server.
   that floor. Without it the in-cone near meshes filled Old's 6 MiB texture retain, nothing
   behind the camera stayed resident, and every turn uncovered empty chunks (FLICKER.md).
   `Zone::load` reads its metadata through a separate unbuffered handle: small seeks
-  through the loader's 128 KiB stdio buffer refilled a whole block each. The loader thread reads a chunk's
+  through the loader's 128 KiB stdio buffer refilled a whole block each. A reopened `.tz`
+  (same path, header and chunk table) skips its per-mesh header reads, and the two most
+  recently opened keep their front block (chunk table to collision, 245 to 500 KB, cap 1 MiB)
+  in heap, so a re-entry reads only the header and chunk table. Do not read that block
+  through the 128 KiB buffered handle: in Old Azahar that was slower than the separate reads. The loader thread reads a chunk's
   vertex, index and inline-texture span in one shot (`ModelStaging::read`).
   Keep that span inside the chunk: TZ3 pool pages live in the same file
   beyond unrelated chunks. Read adjacent pages straight into staging and

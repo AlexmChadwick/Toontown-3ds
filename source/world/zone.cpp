@@ -45,15 +45,24 @@ bool readAt(FILE* f, uint32_t off, void* dst, size_t bytes) {
     ++gReadCount;
     return fseek(f, static_cast<long>(off), SEEK_SET) == 0 && fread(dst, 1, bytes, f) == bytes;
 }
-// Model-header validation of a TZ already opened this session. Each check is one small
-// SD read per chunk mesh (about 1.4 ms each in Old Azahar, 100 ms to reopen 2200.tz),
-// and the result only depends on the file's bytes. The key hashes the path, the header
-// and the whole chunk table (every blob offset, size and budget), which are read on each
-// open anyway; the structural checks that need no blob read still run every time.
-struct ValidEntry { uint64_t key; uint32_t chunks; bool letters[Zone::kMaxChunks]; uint16_t batches[Zone::kMaxChunks]; };
+// What a TZ already opened this session needs on reopen. Checking the model headers is
+// one small SD read per chunk mesh (about 1.4 ms each in Old Azahar, 100 ms for 2200.tz),
+// and the vis / floor / trigger / collision block at the front of the file is 245 to 500 KB
+// (the collision read alone was 40 to 58 ms). Both only depend on the file's bytes. The key
+// hashes the path, the header and the whole chunk table (every blob offset, size and
+// budget), which are read on each open anyway; structural checks still run every time and
+// collision is parsed again from the kept block. Up to four files keep their model results,
+// the two most recently opened also keep their block (at most 2 MiB of heap).
+struct ValidEntry {
+    uint64_t key; uint32_t chunks; uint32_t used;
+    uint8_t* block; uint32_t blockEnd;
+    bool letters[Zone::kMaxChunks]; uint16_t batches[Zone::kMaxChunks];
+};
 constexpr int kValidEntries = 4;
+constexpr int kKeptBlocks = 2;
+constexpr uint32_t kMetaBlockCap = 1024u * 1024u;
 ValidEntry gValid[kValidEntries];
-uint32_t gValidNext = 0;
+uint32_t gValidUse = 0;
 uint64_t fnv64(uint64_t h, const void* data, size_t bytes) {
     const uint8_t* p = static_cast<const uint8_t*>(data);
     for (size_t i = 0; i < bytes; ++i) h = (h ^ p[i]) * 1099511628211ull;
@@ -476,20 +485,40 @@ bool Zone::load(const char* path) {
         z.vis=static_cast<uint16_t*>(calloc(h.vis ? h.vis : 1,2));
         z.floors=static_cast<Floor*>(calloc(h.floors ? h.floors : 1,40));
         z.triggers=static_cast<Trigger*>(calloc(h.triggers ? h.triggers : 1,156));
-        ok=z.chunks && z.vis && z.floors && z.triggers &&
-           readAt(meta,h.visOff,z.vis,h.vis*2) &&
-           readAt(meta,h.floorOff,z.floors,h.floors*40) && readAt(meta,h.triggerOff,z.triggers,h.triggers*156);
+        ok=z.chunks && z.vis && z.floors && z.triggers;
     }
     if (ok && stride==sizeof(Chunk)) ok=readAt(meta,h.chunkOff,z.chunks,h.chunks*stride); // v2+: one read
     else for (uint32_t i=0;ok && i<h.chunks;++i) {
         ok=readAt(meta,h.chunkOff+i*stride,&z.chunks[i],stride);
     }
     uint64_t validKey=0;
-    const ValidEntry* cached=nullptr;
+    ValidEntry* cached=nullptr;
     if (ok) {
         validKey=fnv64(fnv64(fnv64(14695981039346656037ull,path,strlen(path)),&h,sizeof(h)),z.chunks,h.chunks*sizeof(Chunk));
-        for (const ValidEntry& e:gValid) if (e.key==validKey && e.chunks==h.chunks) cached=&e;
+        for (ValidEntry& e:gValid) if (e.key==validKey && e.chunks==h.chunks) cached=&e;
     }
+    // The front block: kept from an earlier open, else read whole (one read, not five).
+    // Sections are validated above, so their ends cannot wrap.
+    uint32_t blockEnd=0;
+    if (ok) {
+        const uint32_t ends[]={h.chunkOff+h.chunks*stride, h.visOff+h.vis*2, h.floorOff+h.floors*40,
+                               h.triggerOff+h.triggers*156, h.collisionOff+h.collisionSize};
+        for (uint32_t e:ends) blockEnd=std::max(blockEnd,e);
+    }
+    const uint8_t* block=cached && cached->block && cached->blockEnd==blockEnd ? cached->block : nullptr;
+    uint8_t* readBlock=nullptr;
+    if (ok && !block && blockEnd<=kMetaBlockCap) {
+        readBlock=static_cast<uint8_t*>(malloc(blockEnd));
+        if (readBlock && !readAt(meta,0,readBlock,blockEnd)) { free(readBlock); readBlock=nullptr; ok=false; }
+        block=readBlock;
+    }
+    const bool blockKnown=block && !readBlock;
+    auto getAt=[&](uint32_t off, void* dst, uint32_t bytes) {
+        if (block) { memcpy(dst, block+off, bytes); return true; }
+        return readAt(meta, off, dst, bytes); // larger than the cap, or no heap for it
+    };
+    ok=ok && getAt(h.visOff,z.vis,h.vis*2) &&
+       getAt(h.floorOff,z.floors,h.floors*40) && getAt(h.triggerOff,z.triggers,h.triggers*156);
     for (uint32_t i=0;ok && i<h.chunks;++i) {
         const Chunk& c=z.chunks[i];
         ok=c.zone>0 && c.zone<=65535 && c.firstVis<=h.vis && c.numVis<=h.vis-c.firstVis &&
@@ -560,22 +589,46 @@ bool Zone::load(const char* path) {
         }
         ok=geom<=kGeometryBudget && tex<=kTextureBudget && draws<=150 && (h.version==1 || tris<=kTriangleBudget);
     }
-    if (ok && !cached) {
-        ValidEntry& e=gValid[gValidNext++ % kValidEntries];
-        e.key=validKey;
-        e.chunks=h.chunks;
-        memcpy(e.letters,z.letters,sizeof(e.letters));
-        memcpy(e.batches,z.letterBatches,sizeof(e.batches));
-    }
     const uint64_t validT1 = tt::loadprof::nowUs();
     const uint32_t validReads = gReadCount;
-    if (ok) {
-        ok=collision_.loadFrom(meta,h.collisionOff,h.collisionSize,"tz collision");
-    }
+    if (ok && block) ok=collision_.loadFromMemory(block+h.collisionOff,h.collisionSize,"tz collision");
+    else if (ok) ok=collision_.loadFrom(meta,h.collisionOff,h.collisionSize,"tz collision");
     if (meta) fclose(meta);
+    if (ok) {
+        ValidEntry* e=cached;
+        if (!e) { // least recently opened slot
+            e=&gValid[0];
+            for (ValidEntry& v:gValid) if (v.used<e->used) e=&v;
+            free(e->block);
+            e->block=nullptr;
+            e->key=validKey;
+            e->chunks=h.chunks;
+            memcpy(e->letters,z.letters,sizeof(e->letters));
+            memcpy(e->batches,z.letterBatches,sizeof(e->batches));
+        }
+        e->used=++gValidUse;
+        if (readBlock) {
+            free(e->block);
+            e->block=readBlock;
+            e->blockEnd=blockEnd;
+            readBlock=nullptr;
+        }
+        for (;;) { // keep only the newest blocks
+            int kept=0;
+            ValidEntry* oldest=nullptr;
+            for (ValidEntry& v:gValid) if (v.block) {
+                ++kept;
+                if (!oldest || v.used<oldest->used) oldest=&v;
+            }
+            if (kept<=kKeptBlocks) break;
+            free(oldest->block);
+            oldest->block=nullptr;
+        }
+    }
+    free(readBlock);
     TT_LOG("zone open: validate %lu ms (%lu reads%s), collision %lu ms",
            static_cast<unsigned long>((validT1 - metaT0) / 1000), static_cast<unsigned long>(validReads),
-           cached ? ", models known" : "",
+           cached ? (blockKnown ? ", models and block known" : ", models known") : "",
            static_cast<unsigned long>((tt::loadprof::nowUs() - validT1) / 1000));
 #ifdef __3DS__
     if (ok) {

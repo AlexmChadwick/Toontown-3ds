@@ -303,7 +303,27 @@ bool CollisionWorld::loadFrom(FILE* f, uint32_t base, uint32_t sizeBytes, const 
         TT_LOG("collision: cannot read %s", path);
         return false;
     }
+    return adopt(blob, sizeBytes, path);
+}
 
+bool CollisionWorld::loadFromMemory(const void* data, uint32_t sizeBytes, const char* label) {
+    unload();
+    const char* path = label ? label : "(embedded)";
+    if (sizeBytes < static_cast<uint32_t>(kHeaderSize)) {
+        TT_LOG("collision: %s too small", path);
+        return false;
+    }
+    uint8_t* blob = static_cast<uint8_t*>(malloc(sizeBytes));
+    if (!blob) {
+        TT_LOG("collision: cannot read %s", path);
+        return false;
+    }
+    memcpy(blob, data, sizeBytes);
+    return adopt(blob, sizeBytes, path);
+}
+
+bool CollisionWorld::adopt(uint8_t* blob, uint32_t sizeBytes, const char* path) {
+    const long size = static_cast<long>(sizeBytes);
     Header h;
     memcpy(&h, blob, sizeof(h));
     uint32_t magic;
