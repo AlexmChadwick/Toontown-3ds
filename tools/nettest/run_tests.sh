@@ -17,14 +17,24 @@ TT_ETC="$ROOT/ref/open-toontown/etc"
 export TT_ETC
 mkdir -p "$OUT"
 "$HERE/build.sh" || exit 1
-"$PY" -I -B "$ROOT/tools/dcgen/dcgen.py" "$TT_ETC" --vectors "$HERE/dc_vectors.bin" 2>/dev/null
+# Do not silently reuse the older tracked fixture when generation fails.
+VECTORS="$OUT/dc_vectors.bin"
+"$PY" -I -B "$ROOT/tools/dcgen/dcgen.py" "$TT_ETC" --vectors "$VECTORS" || exit 1
 
 fail=0
 step() { echo "== $*"; }
 
 step unit
-"$OUT/nettest" unit "$HERE/dc_vectors.bin" > "$OUT/unit.log" 2>&1 || fail=1
+"$OUT/nettest" unit "$VECTORS" > "$OUT/unit.log" 2>&1 || fail=1
 tail -3 "$OUT/unit.log"
+# A partial last record can still leave hundreds of complete vectors.
+"$PY" -I -B -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); p.with_suffix(".partial").write_bytes(p.read_bytes()[:-1])' "$VECTORS" || exit 1
+for invalid in "$OUT/not-a-file/missing" "$OUT/dc_vectors.partial"; do
+    if "$OUT/nettest" unit "$invalid" > "$OUT/invalid.log" 2>&1; then
+        echo "FAIL: nettest accepted invalid vectors: $invalid"
+        fail=1
+    fi
+done
 "$PY" -I -B "$HERE/test_fixture.py" || fail=1
 # The short estate test exits before the walking and reconnect checks.
 for flag in --expect-zone --dynamic-hop --expect-reconnect; do

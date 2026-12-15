@@ -126,6 +126,7 @@ int testVectors(const char* path) {
     uint8_t chunk[4096];
     size_t n;
     while ((n = fread(chunk, 1, sizeof(chunk), f)) > 0) data.insert(data.end(), chunk, chunk + n);
+    CHECK(!ferror(f));
     fclose(f);
 
     DatagramReader all(data.data(), uint32_t(data.size()));
@@ -153,6 +154,7 @@ int testVectors(const char* path) {
         }
         ++count;
     }
+    CHECK(all.ok() && all.remaining() == 0);
     printf("descriptor vectors: %d checked, %d failed\n", count, bad);
     gFailures += bad;
     CHECK(count > 300);
@@ -454,7 +456,7 @@ int main(int argc, char** argv) {
         testTables();
         testClock();
         testEmoteChecks();
-        testVectors(argv[2]);
+        CHECK(testVectors(argv[2]) == 0);
         printf("unit tests: %s (%d failures)\n", gFailures ? "FAIL" : "PASS", gFailures);
         return gFailures ? 1 : 0;
     }
