@@ -442,6 +442,18 @@ class StageGame(unittest.TestCase):
         write(self.data / "level" / path, tlf(key, game.club_rooms(0, 2), doors=32, tris=5))
         self.stage()
 
+    def test_reject_pieces_inside_header(self):
+        """tlf_rooms refuses pieces at 47 even when the shifted pieces and every later
+        section still read as a valid floor."""
+        key = club_floor("club_10500_0_0")[0]
+        whole = tlf(key, game.club_rooms(0, 0))
+        data = bytearray(whole)
+        data[47:1199] = whole[48:1200]
+        data[:48] = whole[:48]
+        struct.pack_into("<I", data, 24, 47)
+        with self.assertRaises(ValueError):
+            game.tlf_rooms("shifted", bytes(data), key)
+
     def test_accept_floor_triangles_exact_fit(self):
         """Two triangles at 1,264 end exactly where the collision starts at 1,344."""
         key, path = club_floor("club_10500_0_0")
