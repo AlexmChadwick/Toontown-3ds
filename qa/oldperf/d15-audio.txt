@@ -53,9 +53,10 @@ resident before the first drop and no frame passes 50 ms apart from the
 autotest screenshot frames and one 74 ms frame at Create (net plus the
 2100.tsp read). fe_theme, fe_create and the TTC track all start.
 
-Logs: r27-base, r27-mu, r27-am, r27-as, r27-trv, r27-trv-nw, r27-trv-nw2,
-r27-bat-base, r27-bat-as, r27-bat-sc3, r27-bat-nw, r27-fe, r27-fe-fec,
-r27-fe-nw (lane dir). travel.py passes on every travel run (zones 2226 2742
+Logs kept: r27-base, r27-trv-nw, r27-trv-nw2, r27-bat-base, r27-bat-as,
+r27-bat-sc3, r27-bat-nw, r27-fe, r27-fe-nw (lane dir); the intermediate
+runs (mu, am, as, trv, fe-fec) were removed for disk, their numbers are in
+the lane STATUS.md. travel.py passes on every travel run (zones 2226 2742
 2200 2742 2200 2000 2301 2000, four door endpoints, both Playground actions,
 both interior Map titles), 0 panics. Frames reviewed
 (/workspace/shots/codex-3ds-oldperf/r27d15-mu-cmp.png, r27d15-as-cmp.png,
