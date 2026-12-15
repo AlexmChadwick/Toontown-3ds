@@ -324,8 +324,9 @@ Renderer::BatchRange Renderer::batchRange(const Model& model) const {
     // culling, matrix setup and buffer binding. No ordering assumption.
     BatchRange range{0, model.numBatches()};
     if (onlyBatch_ >= 0) {
-        if (u32(onlyBatch_) >= range.end) return {0, 0};
-        range = {u32(onlyBatch_), u32(onlyBatch_) + 1};
+        const u32 first = u32(onlyBatch_);
+        if (first >= range.end || batchCount_ > range.end - first) return {0, 0};
+        range = {first, first + batchCount_};
     }
     if (blendPass_)
         while (range.first < range.end && !inBlendPass(model.batch(range.first), blendPass_)) ++range.first;

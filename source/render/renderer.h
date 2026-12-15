@@ -68,9 +68,9 @@ public:
     // C3D_FRAME_SYNCDRAW, so the GPU is done with it). False when the ring is full.
     bool drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u8 (*rgba)[4], u32 numVertices,
                       const u16* indices, u32 numIndices, bool twoSided);
-    // Draw only batch `i` of the next drawModel calls (-1: all). Flipbook props such as the
-    // Cog-death explosion keep one card per frame; set back to -1 after the draw.
-    void setOnlyBatch(int i) { onlyBatch_ = i; }
+    // Draw consecutive batches beginning at i (-1: all). Flipbooks select
+    // one frame. A sign selects the background and lettering together.
+    void setOnlyBatch(int i, u32 count = 1) { onlyBatch_ = i; batchCount_ = count; }
     // Colour multiplier for batches without a tint slot (default white). Used e.g. to draw
     // the drop shadow card black and translucent.
     void setBaseTint(float r, float g, float b, float a) {
@@ -151,6 +151,7 @@ private:
 
     float baseTint_[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     int onlyBatch_ = -1;
+    u32 batchCount_ = 1;
     int blendPass_ = 0; // setBlendPass
     bool skyPass_ = false; // drawSky: batches skip the depth test and write colour only
     u32 background_ = 0x6AB0D9FF; // RGBA8 clear colour without fog (setBackground)

@@ -306,6 +306,32 @@ static void checkZone(Renderer& r, Model& m) {
         expected.push_back({m.texture(0), m.indices(), 3});
         r.drawModel(m, identity);
         assert(seen == 6 && r.stats().modelsSkipped == 2);
+        r.setOnlyBatch(2, 2);
+        expected.push_back({m.texture(2), m.indices() + 6, 3});
+        expected.push_back({m.texture(3), m.indices() + 9, 3});
+        const auto models = r.stats().modelsDrawn;
+        r.drawModel(m, identity);
+        assert(seen == 8 && r.stats().modelsDrawn == models + 1);
+        r.setBlendPass(1);
+        expected.push_back({m.texture(3), m.indices() + 9, 3});
+        r.drawModel(m, identity);
+        r.setBlendPass(2);
+        expected.push_back({m.texture(2), m.indices() + 6, 3});
+        r.drawModel(m, identity);
+        r.setBlendPass(0);
+        r.setOnlyBatch(2, UINT32_MAX);
+        r.drawModel(m, identity);
+        r.setOnlyBatch(2, 0);
+        r.drawModel(m, identity);
+        assert(seen == 10);
+        r.setOnlyBatch(2, 2);
+        usedWords = commandWords - 80 * 1024 / 4 - 1;
+        wordsPerDraw = 1;
+        expected.push_back({m.texture(2), m.indices() + 6, 3});
+        r.drawModel(m, identity);
+        assert(seen == 11 && r.stats().modelsSkipped == 3);
+        usedWords = wordsPerDraw = 0;
+        r.setOnlyBatch(-1);
         r.endWorld();
     }
     puts("Zone: 768 bit-identical matrices, no general products on staged identity path, "

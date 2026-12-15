@@ -81,7 +81,8 @@ private:
     void measureExterior(int slot, int dept, const Block& block);
     void drawFlats(render::Renderer& renderer, const Block& block, bool office) const;
     void drawSuit(render::Renderer& renderer, const net::Client& client, int slot, uint32_t drawMs) const;
-    void drawCogdo(render::Renderer& renderer, const Block& bk) const;
+    void drawSign(render::Renderer& renderer, int slot, const C3D_Mtx& landmark) const;
+    void drawCogdo(render::Renderer& renderer, int slot) const;
     static int deptIndex(int8_t track);
     static void zoneDrawHook(void* user, render::Model& model, bool far);
     static bool hideTest(void* user, const float* a, const float* b, const float* c);

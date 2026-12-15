@@ -333,7 +333,7 @@ void CogBuildings::draw(render::Renderer& renderer, const net::Client& client, u
     for (int i = 0; i < numHidden_; ++i) {
         const bool office = hiddenDept_[i] == kFieldOffice;
         if (renderer.inView(landmarkBounds_[i])) {
-            if (office) drawCogdo(renderer, *hidden_[i]);
+            if (office) drawCogdo(renderer, i);
             else drawSuit(renderer, client, i, drawMs);
         }
         // A neighboring wall can remain visible past the edge of the landmark.
@@ -819,6 +819,16 @@ void CogBuildings::drawFlats(render::Renderer& renderer, const Block& block, boo
     if (office) renderer.setBaseTint(1, 1, 1, 1);
 }
 
+void CogBuildings::drawSign(render::Renderer& renderer, int slot, const C3D_Mtx& landmark) const {
+    const unsigned first = hidden_[slot]->signBatch + 2u * hiddenDept_[slot];
+    if (!signs_.loaded() || first + 1 >= signs_.numBatches()) return;
+    // Both layers share the same placement, quantization and geometry.
+    // Keep the baked order and the per-batch command reserve check.
+    renderer.setOnlyBatch(first, 2);
+    renderer.drawModel(const_cast<render::Model&>(signs_), landmark);
+    renderer.setOnlyBatch(-1);
+}
+
 void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& client, int slot, uint32_t drawMs) const {
     const auto& b = client.cogBuildingSlot(visibleSlots_[slot]);
     const Block& bk = *hidden_[slot];
@@ -829,13 +839,7 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     // setupSuitBuilding: suit_landmark_<dept><level> (one model per department), its sign.
     const C3D_Mtx landmark = toMtx(bk.landmark);
     draw(landmarks_[dept], landmark);
-    if (signs_.loaded() && bk.signBatch + 2u * dept + 1 < signs_.numBatches()) {
-        for (int part = 0; part < 2; ++part) {
-            renderer.setOnlyBatch(bk.signBatch + 2 * dept + part);
-            draw(signs_, landmark);
-        }
-        renderer.setOnlyBatch(-1);
-    }
+    drawSign(renderer, slot, landmark);
     // loadElevator: the cab with the department icon and one grey light per floor; the
     // doors follow the exterior elevator's state.
     // Keep the silhouette and signs above. Only drop the inset elevator
@@ -869,19 +873,10 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
 // "<title> Field Office" sign; libtoontown setup_cogdo_flat_building: a cogdo wall per Toon
 // flat, suit_door if it had one. setToCogdo colour scales every piece 0.6 (the field office
 // and its sign are baked with it).
-void CogBuildings::drawCogdo(render::Renderer& renderer, const Block& bk) const {
-    auto draw = [&](const render::Model& m, const C3D_Mtx& mtx) {
-        if (m.loaded()) renderer.drawModel(const_cast<render::Model&>(m), mtx);
-    };
-    const C3D_Mtx landmark = toMtx(bk.landmark);
-    draw(cogdoShell_, landmark);
-    if (signs_.loaded() && bk.signBatch + 2u * kFieldOffice + 1 < signs_.numBatches()) {
-        for (int part = 0; part < 2; ++part) {
-            renderer.setOnlyBatch(bk.signBatch + 2 * kFieldOffice + part);
-            draw(signs_, landmark);
-        }
-        renderer.setOnlyBatch(-1);
-    }
+void CogBuildings::drawCogdo(render::Renderer& renderer, int slot) const {
+    const C3D_Mtx landmark = toMtx(hidden_[slot]->landmark);
+    renderer.drawModel(const_cast<render::Model&>(cogdoShell_), landmark);
+    drawSign(renderer, slot, landmark);
 }
 // ---- end street look ----
 
