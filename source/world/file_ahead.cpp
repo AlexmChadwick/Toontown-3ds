@@ -14,7 +14,7 @@ struct Entry {
     LoadTicket ticket = kNoTicket;
 };
 
-constexpr int kEntries = 8;
+constexpr int kEntries = 12;
 constexpr u32 kWaitMs = 500;
 Entry gEntries[kEntries];
 

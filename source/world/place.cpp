@@ -10,6 +10,7 @@
 
 #include "core/log.h"
 #include "world/asset_loader.h"
+#include "world/file_ahead.h"
 // ---- tutorial ----
 #include "world/tutorial_zones.h"
 // ---- end tutorial ----
@@ -261,7 +262,18 @@ bool Place::load(u32 zoneId) {
         dropPrefetch();
         modelOk = model_.load(ttm);
     }
-    if (!modelOk || !collision_.load(ttc)) {
+    // The .ttc was read ahead with the model when the door movie asked (readAll falls back to SD).
+    uint8_t* ttcData = nullptr;
+    size_t ttcSize = 0;
+    bool collisionOk = false;
+    if (modelOk) {
+        if (file_ahead::readAll(ttc, ttcData, ttcSize))
+            collisionOk = collision_.loadFromMemory(ttcData, static_cast<uint32_t>(ttcSize), ttc);
+        else
+            TT_LOG("collision: cannot open %s", ttc);
+        free(ttcData);
+    }
+    if (!modelOk || !collisionOk) {
         unload();
         return false;
     }
@@ -273,6 +285,18 @@ bool Place::load(u32 zoneId) {
 }
 
 void Place::prefetch(u32 zoneId) {
+    // Small files load() reads on the card frame: every place's .pts, an interior's .ttc (about
+    // 45 ms of SD opens in Old Azahar). file_ahead keeps one request per path, so asking again
+    // each departure frame only retries a busy loader.
+    if (zoneId != zoneId_) {
+        char path[96];
+        pathFor(zoneId, "pts", path, sizeof(path));
+        file_ahead::request(path);
+        if (placeKind(zoneId) == PlaceKind::Interior) {
+            pathFor(zoneId, "ttc", path, sizeof(path));
+            file_ahead::request(path);
+        }
+    }
     if (zoneId == prefetchZone_ && (prefetchTicket_ != kNoTicket || !prefetchPath_[0])) return;
     if (zoneId != prefetchZone_) {
         dropPrefetch();
@@ -299,7 +323,8 @@ void Place::loadPoints() {
     pointsPath_[0] = '\0';
     // No stat first: a missing file is just a failed open (each one costs about a vblank in Azahar).
     pathFor(zoneId_, "pts", pointsPath_, sizeof(pointsPath_));
-    FILE* f = fopen(pointsPath_, "r");
+    AheadFile ahead(pointsPath_, "r");
+    FILE* f = ahead.get();
     if (!f) pointsPath_[0] = '\0';
     if (f) {
         char line[128];
@@ -314,7 +339,6 @@ void Place::loadPoints() {
                 numPoints_++;
             }
         }
-        fclose(f);
     }
 }
 
