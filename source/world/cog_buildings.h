@@ -6,6 +6,7 @@
 #include "net/client.h"
 #include "render/model.h"
 #include "render/renderer.h"
+#include "world/asset_batch.h"
 
 namespace tt::data { class SnapshotBytes; }
 
@@ -19,6 +20,9 @@ public:
     void syncAnchors(Place& place);
     void handleEvent(const net::Event& ev, const net::Client& client);
     void update(net::Client& client, float x, float y, float z, uint32_t nowMs);
+    // Main thread after frameBegin, before either eye sees the street.
+    void pumpAssets(const net::Client& client);
+    bool loading() const { return exteriorModels_.loading(); }
     void draw(render::Renderer& renderer, const net::Client& client) const;
     // DistributedElevator.startCountdownClock: the grey sign-font seconds left inside each
     // waiting elevator (elevator-model (0, 2, 7.5), scale 2), over the top screen like the
@@ -84,9 +88,14 @@ private:
     float doorOrigin_[kDepts][12] = {};
     render::Model landmarks_[kDepts], icons_[kDepts], walls_[kWalls], cogdoWalls_[kWalls];
     render::Model suitDoor_, signs_, cab_, leftDoor_, rightDoor_, lights_[5];
+    // Each department has a landmark and icon. Two wall sets, sign,
+    // shared door, cab, two cab doors and five floor lights.
+    BasicAssetBatch<2 * kDepts + 2 * kWalls + 10> exteriorModels_;
+    uint64_t exteriorStart_ = 0;
     uint32_t triedModels_ = 0;           // bits: a load was attempted (not retried)
     uint32_t cogdoTried_ = 0;            // the same for cogdoWalls_
     const Block* hidden_[kMaxHidden] = {};
+    uint8_t visibleSlots_[kMaxHidden] = {};
     int hiddenDept_[kMaxHidden] = {};
     int numHidden_ = 0;
     uint32_t hideRevision_ = 0;

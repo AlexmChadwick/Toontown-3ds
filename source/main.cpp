@@ -2826,7 +2826,8 @@ int main() {
                 // Let the wings upload while scenery reads are in flight.
                 const bool ready = place.streamReady();
                 const bool wings = butterflies.finishLoading(ready);
-                return ready && wings && animProps.finishLoading(osGetTime() - zoneStreamT0 >= 2000);
+                return ready && wings && animProps.finishLoading(osGetTime() - zoneStreamT0 >= 2000)
+                    && !cogBuildings.loading();
             };
             auto finishZoneStream = [&]() {
                 const tt::world::Exit arrivalExit = place.exitAt(zoneAx, zoneAy, zoneAz);
@@ -3818,6 +3819,7 @@ int main() {
             animProps.releaseTime();
         }
         level.pumpAssets();
+        cogBuildings.pumpAssets(net);
         pets.pumpAssets();
         cogInterior.pumpAssets();
         minigame.pumpAssets();
@@ -4571,6 +4573,7 @@ int main() {
     // runs in reverse init order: network (last up) first, audio before citro2d/citro3d.
     TT_LOG("exit: begin (vblank %s)", tt::gpu::vblankLive() ? "live" : "off");
     tt::log::setFlushEveryLine(true);
+    ::tt::gpu::frameSync();
     tt::world::Place::shutdownPreview();
     if (netStarted) net.stop();
     if (netConnReady) netConn.shutdown();
@@ -4593,6 +4596,7 @@ int main() {
     // ---- end clerks ----
     tt::audio::cancelPreparedSfx(); // release the optional SD open before the loader stops
     animProps.shutdown();
+    cogBuildings.shutdown();
     tt::world::AssetLoader::shutdown();
     suits.shutdown();
     // [interior life]

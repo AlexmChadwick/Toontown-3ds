@@ -36,7 +36,7 @@ void CogBuildings::setZone(uint32_t zone, data::SnapshotBytes* exterior) {
     // ---- cogdo exterior: load geometry and door anchor once per street ----
     cogdoShell_.unload();
     if (street) cogdoShell_.load("sdmc:/3ds/toontown3ds/data/cogdo/shell.ttm");
-    FILE* cogdoPoints = fopen("sdmc:/3ds/toontown3ds/data/cogdo/points.bin", "rb");
+    FILE* cogdoPoints = street ? fopen("sdmc:/3ds/toontown3ds/data/cogdo/points.bin", "rb") : nullptr;
     if (cogdoPoints) {
         char magic[4] = {};
         uint16_t version = 0, count = 0;
@@ -106,31 +106,62 @@ void CogBuildings::handleEvent(const net::Event& ev, const net::Client&) {
     }
 }
 
-void CogBuildings::update(net::Client& client, float x, float y, float z, uint32_t nowMs) {
-    // setToSuit / setToCogdo stash the block's Toon building: collect the Cog-owned blocks this
-    // street has exterior data for, and bump the revision the zone draw hook applies when it changes.
-    const Block* owned[kMaxHidden] = {};
-    int ownedDept[kMaxHidden] = {};
+void CogBuildings::pumpAssets(const net::Client& client) {
+    if (!numBlocks_) return;
+    // Resolve the authoritative slots once per frame, before either eye.
+    // The elevator and interaction paths keep using live network state.
+    const Block* owned[kMaxHidden];
+    int ownedDept[kMaxHidden];
     int numOwned = 0;
+    const bool pending = loading();
     for (int n = 0; n < net::kMaxCogBuildings && numOwned < kMaxHidden; ++n) {
         const net::CogBuilding& b = client.cogBuildingSlot(n);
         if (!b.active || (b.state != net::CogBuildingState::Suit && b.state != net::CogBuildingState::Cogdo)) continue;
-        if (const Block* bk = findBlock(b.block)) {
-            ownedDept[numOwned] = b.state == net::CogBuildingState::Cogdo ? kFieldOffice : deptIndex(b.track);
-            owned[numOwned++] = bk;
+        const Block* bk = findBlock(b.block);
+        if (!bk) continue;
+        const int dept = b.state == net::CogBuildingState::Cogdo ? kFieldOffice : deptIndex(b.track);
+        if (numOwned >= numHidden_ || hidden_[numOwned] != bk || hiddenDept_[numOwned] != dept)
+            ensureModels(dept, *bk);
+        visibleSlots_[numOwned] = static_cast<uint8_t>(n);
+        ownedDept[numOwned] = dept;
+        owned[numOwned++] = bk;
+    }
+    if (loading()) {
+        const uint64_t now = osGetTime();
+        if (!pending) exteriorStart_ = now;
+        if (!AssetLoader::available() || now - exteriorStart_ >= 2500) {
+            TT_LOG("cog buildings: finishing delayed models on zone %lu", static_cast<unsigned long>(zone_));
+            exteriorModels_.finishNow();
+        } else {
+            exteriorModels_.pump();
         }
     }
+    // Never hide a Toon block while its replacement is still streaming.
+    // Keep previously displayed buildings that are still owned, and restore
+    // vacated blocks immediately even if an unrelated takeover is pending.
+    int visible = 0;
+    for (int i = 0; i < numOwned; ++i) {
+        const int dept = ownedDept[i];
+        if (loading()) {
+            int j = 0;
+            while (j < numHidden_ && (hidden_[j] != owned[i] || hiddenDept_[j] != dept)) ++j;
+            if (j == numHidden_) continue;
+        }
+        if (!(dept == kFieldOffice ? cogdoShell_ : landmarks_[dept]).loaded()) continue;
+        owned[visible] = owned[i];
+        ownedDept[visible] = dept;
+        visibleSlots_[visible++] = visibleSlots_[i];
+    }
+    numOwned = visible;
     bool changed = numOwned != numHidden_;
     for (int i = 0; !changed && i < numOwned; ++i) changed = owned[i] != hidden_[i] || ownedDept[i] != hiddenDept_[i];
     if (changed) {
-        // The Cog pieces load once per street, when a building of that department first shows.
-        for (int i = 0; i < numOwned; ++i) {
-            ensureModels(ownedDept[i], *owned[i]);
-            hiddenDept_[i] = ownedDept[i];
-        }
         static uint32_t revisions = 0;
         numHidden_ = numOwned;
-        for (int i = 0; i < numOwned; ++i) hidden_[i] = owned[i];
+        for (int i = 0; i < numOwned; ++i) {
+            hidden_[i] = owned[i];
+            hiddenDept_[i] = ownedDept[i];
+        }
         hideRevision_ = numOwned ? ++revisions : 0;
         if (hideRevision_ == 0 && numOwned) hideRevision_ = ++revisions;
         for (int k = 0; k < 3; ++k) {
@@ -144,6 +175,9 @@ void CogBuildings::update(net::Client& client, float x, float y, float z, uint32
             }
         TT_LOG("cog buildings: %d Cog-owned blocks hidden on zone %lu", numOwned, static_cast<unsigned long>(zone_));
     }
+}
+
+void CogBuildings::update(net::Client& client, float x, float y, float z, uint32_t nowMs) {
     static uint32_t elevatorLogMs = 0;
     if (numHidden_ && nowMs - elevatorLogMs > 10000) { // which elevator state each Cog building shows
         elevatorLogMs = nowMs;
@@ -280,20 +314,17 @@ void CogBuildings::draw(render::Renderer& renderer, const net::Client& client) c
         Mtx_RotateZ(&m, e.h * kDegToRad, true);
         renderer.drawModel(const_cast<render::Model&>(kart_), m);
     }
-    for (int n = 0; n < net::kMaxCogBuildings; ++n) {
-        const net::CogBuilding& b = client.cogBuildingSlot(n);
-        if (!b.active) continue;
-        // A block without exterior data keeps its Toon look (update() does not hide it).
-        const Block* bk = findBlock(b.block);
-        if (!bk) continue;
-        if (b.state == net::CogBuildingState::Suit) drawSuit(renderer, client, b, *bk);
-        else if (b.state == net::CogBuildingState::Cogdo) drawCogdo(renderer, *bk);
+    for (int i = 0; i < numHidden_; ++i) {
+        const net::CogBuilding& b = client.cogBuildingSlot(visibleSlots_[i]);
+        if (hiddenDept_[i] == kFieldOffice) drawCogdo(renderer, *hidden_[i]);
+        else drawSuit(renderer, client, b, *hidden_[i]);
     }
 }
 
 void CogBuildings::shutdown() {
     if (clockBuf_) C2D_TextBufDelete(clockBuf_);
     clockBuf_ = nullptr;
+    kart_.unload();
     cogdoShell_.unload(); // cogdo exterior
     unloadExterior();
     loadHqElevators(0);
@@ -438,6 +469,7 @@ void CogBuildings::loadExterior(uint32_t zone, data::SnapshotBytes* exterior) {
 }
 
 void CogBuildings::unloadExterior() {
+    exteriorModels_.clear();
     free(blocks_);
     free(flats_);
     free(boxes_);
@@ -486,14 +518,18 @@ void CogBuildings::elevatorMatrix(const Block& b, int dept, float out[12]) const
 
 void CogBuildings::ensureModels(int dept, const Block& b) {
     char path[112];
+    auto queue = [&](render::Model& model) {
+        if (!exteriorModels_.load(model, path) && !model.load(path))
+            TT_LOG("cog buildings: cannot load %s", path);
+    };
     auto once = [&](uint32_t bit, render::Model& m, const char* name) {
         if (triedModels_ & bit) return;
         triedModels_ |= bit;
         snprintf(path, sizeof(path), "%s%s.ttm", kCogDir, name);
-        if (!m.load(path)) TT_LOG("cog buildings: cannot load %s", path);
+        queue(m);
     };
     char name[32];
-    if (dept != kFieldOffice) {
+    if (dept != kFieldOffice && !(triedModels_ & (1u << dept))) {
         snprintf(name, sizeof(name), "suit_landmark_%s", kDept[dept]);
         once(1u << dept, landmarks_[dept], name);
         snprintf(name, sizeof(name), "cog_icon_%s", kDept[dept]);
@@ -502,7 +538,7 @@ void CogBuildings::ensureModels(int dept, const Block& b) {
     if (!(triedModels_ & (1u << 8))) {
         triedModels_ |= 1u << 8;
         snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu_cogsign.ttm", static_cast<unsigned long>(zone_));
-        if (!signs_.load(path)) TT_LOG("cog buildings: cannot load %s", path);
+        queue(signs_);
     }
     once(1u << 17, suitDoor_, "suit_door");
     if (dept == kFieldOffice) {
@@ -511,7 +547,7 @@ void CogBuildings::ensureModels(int dept, const Block& b) {
             if (cogdoTried_ & (1u << w)) continue;
             cogdoTried_ |= 1u << w;
             snprintf(path, sizeof(path), "%scogdo_wall_%d.ttm", kCogDir, w);
-            if (!cogdoWalls_[w].load(path)) TT_LOG("cog buildings: cannot load %s", path);
+            queue(cogdoWalls_[w]);
         }
         return;
     }
@@ -519,11 +555,13 @@ void CogBuildings::ensureModels(int dept, const Block& b) {
     once(1u << 10, leftDoor_, "elevator_left-door");
     once(1u << 11, rightDoor_, "elevator_right-door");
     for (int i = 0; i < 5; ++i) {
+        if (triedModels_ & (1u << (12 + i))) continue;
         snprintf(name, sizeof(name), "elevator_floor_light_%d", i + 1);
         once(1u << (12 + i), lights_[i], name);
     }
     for (int k = 0; k < b.numFlats; ++k) {
         const int w = flats_[b.firstFlat + k].wall;
+        if (triedModels_ & (1u << (18 + w))) continue;
         snprintf(name, sizeof(name), "suit_wall_%d", w);
         once(1u << (18 + w), walls_[w], name);
     }
