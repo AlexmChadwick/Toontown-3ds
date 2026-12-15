@@ -115,7 +115,19 @@ bool tzPath(u32 zoneId, char* out, size_t outSize) {
     if (placeKind(zoneId) == PlaceKind::Interior) return false;
     const u32 fileZone = fileZoneOf(zoneId);
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/zones/%lu.tz", static_cast<unsigned long>(fileZone));
-    return exists(out);
+    // Asked by available() on the trigger frame and again by every Place::load (an SD stat each,
+    // 15 to 30 ms in Old Azahar). The installed set cannot change while the app runs, so keep the
+    // answer per file (main thread only; a full table just stats again).
+    static struct {
+        u32 fileZone;
+        bool yes;
+    } memo[48];
+    static u32 memoCount = 0;
+    for (u32 i = 0; i < memoCount; ++i)
+        if (memo[i].fileZone == fileZone) return memo[i].yes;
+    const bool yes = exists(out);
+    if (memoCount < sizeof(memo) / sizeof(memo[0])) memo[memoCount++] = {fileZone, yes};
+    return yes;
 }
 
 } // namespace
