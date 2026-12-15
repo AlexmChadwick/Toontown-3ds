@@ -150,11 +150,17 @@ struct Music {
     LightEvent ack;
     volatile Cmd cmd = Cmd::None;
     volatile bool streaming = false; // written by stream thread
-    // Set by main before it posts Start; the stream thread clears it once the
-    // prefill has run (or a Stop overtook the Start). Main does not wait for that.
-    volatile bool starting = false;
-    // Start request, written by main only while the stream thread is idle (after a
-    // Stop ack): candidate paths in order, the first that opens and checks plays.
+    // Start requests: main bumps reqSeq for each one, the stream thread sets doneSeq
+    // to the request it finished (played, failed or overtaken by a Stop). A request is
+    // pending while they differ. Main never waits for the stream thread (only Quit does):
+    // the last command posted wins, and Start stops the old track first.
+    volatile uint32_t reqSeq = 0;
+    volatile uint32_t doneSeq = 0;
+    LightLock reqLock; // guards the pend* fields
+    char pend[kMaxMusicCandidates][96]{};
+    int pendCount = 0;
+    bool pendLoop = false;
+    // The stream thread's copy of the request it is opening.
     char req[kMaxMusicCandidates][96]{};
     int reqCount = 0;
     bool reqLoop = false;
@@ -325,20 +331,29 @@ void streamThread(void*) {
         Cmd cmd = m.cmd;
         if (cmd != Cmd::None) {
             m.cmd = Cmd::None;
+            // Every command first ends the current track.
+            if (m.streaming || m.file) stopMusicChannels();
+            m.streaming = false;
+            if (m.file) fclose(m.file);
+            m.file = nullptr;
+            m.eof = false;
             if (cmd == Cmd::Quit || cmd == Cmd::Stop) {
-                if (m.streaming || m.starting) stopMusicChannels();
-                m.streaming = false;
-                m.starting = false;
-                if (m.file) fclose(m.file);
-                m.file = nullptr;
-                m.eof = false;
-                LightEvent_Signal(&m.ack);
-                if (cmd == Cmd::Quit) break;
+                m.doneSeq = m.reqSeq; // a Stop overtakes any request posted before it
+                if (cmd == Cmd::Quit) {
+                    LightEvent_Signal(&m.ack);
+                    break;
+                }
                 continue;
             }
             if (cmd == Cmd::Start) {
+                LightLock_Lock(&m.reqLock);
+                const uint32_t seq = m.reqSeq;
+                for (int i = 0; i < m.pendCount; ++i) memcpy(m.req[i], m.pend[i], sizeof(m.req[i]));
+                m.reqCount = m.pendCount;
+                m.reqLoop = m.pendLoop;
+                LightLock_Unlock(&m.reqLock);
                 if (!openRequested()) {
-                    m.starting = false;
+                    m.doneSeq = seq;
                     continue;
                 }
                 // Prefill every slot while paused, then start L and R together.
@@ -355,9 +370,8 @@ void streamThread(void*) {
                     stopMusicChannels();
                     m.ioError = true;
                 }
-                // No ack: playMusic does not wait for the prefill (up to 128 KB of SD
-                // reads), and an ack here could release a later Stop's wait early.
-                m.starting = false;
+                // No ack: playMusic does not wait for the open or the prefill.
+                m.doneSeq = seq;
                 continue;
             }
         }
@@ -382,7 +396,15 @@ void streamThread(void*) {
     }
 }
 
-// Main thread: send a command and wait until the stream thread has handled it.
+// Main thread: post a command without waiting (the stream thread may be inside an SD
+// read; on a zone arrival that wait reached 50 ms in Old Azahar).
+void postCmd(Cmd c) {
+    if (!gMusic.thread) return;
+    gMusic.cmd = c;
+    LightEvent_Signal(&gMusic.wake);
+}
+
+// Main thread, Quit only: send a command and wait until the stream thread has handled it.
 void sendCmd(Cmd c) {
     if (!gMusic.thread) return;
     LightEvent_Clear(&gMusic.ack);
@@ -396,7 +418,7 @@ void sendCmd(Cmd c) {
 
 void stopMusicNow() {
     if (!gOk) return;
-    sendCmd(Cmd::Stop); // the stream thread closes the file
+    postCmd(Cmd::Stop); // the stream thread stops the channels and closes the file
     gMusic.active = false;
     gMusic.fadePerMs = 0.0f;
     gMusic.fadeInPerMs = 0.0f;
@@ -501,6 +523,7 @@ bool init() {
     gLinearUsed = kMusicRingBytes;
     LightEvent_Init(&gMusic.wake, RESET_ONESHOT);
     LightEvent_Init(&gMusic.ack, RESET_ONESHOT);
+    LightLock_Init(&gMusic.reqLock);
     gMusic.cmd = Cmd::None;
     gMusic.streaming = false;
     gMusic.thread = threadCreate(streamThread, nullptr, kStreamStack, kStreamPrio, 0, false);
@@ -535,23 +558,23 @@ bool available() { return gOk; }
 
 bool playMusicFirst(const char* const* paths, int count, bool loop, int fadeInMs) {
     if (!gOk || !gMusic.thread || count <= 0) return false;
-    stopMusicNow(); // after the ack the stream thread is idle and owns nothing
     Music& m = gMusic;
     if (count > kMaxMusicCandidates) count = kMaxMusicCandidates;
-    for (int i = 0; i < count; ++i) snprintf(m.req[i], sizeof(m.req[i]), "%s", paths[i]);
-    m.reqCount = count;
-    m.reqLoop = loop;
+    LightLock_Lock(&m.reqLock);
+    for (int i = 0; i < count; ++i) snprintf(m.pend[i], sizeof(m.pend[i]), "%s", paths[i]);
+    m.pendCount = count;
+    m.pendLoop = loop;
+    m.reqSeq = m.reqSeq + 1;
+    LightLock_Unlock(&m.reqLock);
     m.ioError = false;
     m.fade = fadeInMs > 0 ? 0.0f : 1.0f;
     m.fadePerMs = 0.0f;
     m.fadeInPerMs = fadeInMs > 0 ? 1.0f / float(fadeInMs) : 0.0f;
     m.lastTick = osGetTime();
     m.active = true;
-    // The stream thread opens, checks, prefills and unpauses; nothing here waits for
-    // the SD card. A failure shows up as !starting && !streaming in update().
-    m.starting = true;
-    m.cmd = Cmd::Start;
-    LightEvent_Signal(&m.wake);
+    // The stream thread stops the old track, opens, checks, prefills and unpauses;
+    // nothing here waits for it or the SD card. A failure shows in update().
+    postCmd(Cmd::Start);
     return true;
 }
 
@@ -568,7 +591,7 @@ void stopMusic(int fadeMs) {
     gMusic.lastTick = osGetTime();
 }
 
-bool musicPlaying() { return gOk && (gMusic.streaming || gMusic.starting); }
+bool musicPlaying() { return gOk && (gMusic.streaming || gMusic.doneSeq != gMusic.reqSeq); }
 
 void setMusicVolume(float v) {
     gMusic.volume = clamp01(v);
@@ -794,7 +817,7 @@ void update() {
         applyMusicGain();
     }
     // A finished non-looping track, or no candidate opened: release the request.
-    if (m.active && !m.streaming && !m.starting) {
+    if (m.active && !m.streaming && m.doneSeq == m.reqSeq) {
         stopMusicNow();
     }
 }
