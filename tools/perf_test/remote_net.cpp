@@ -24,6 +24,7 @@ static void fieldBoundaries(Client& c) {
     before.sampleMs = before.lastUpdateTick = 50;
     before.hp = 42;
     before.maxHp = 50;
+    before.parentToken = kParentDonaldsBoat;
     before.active = true;
     for (uint16_t id = tt::dc::DistributedNode::k_setX; id <= smooth::k_setSmPosHprL; ++id) {
         const auto* desc = findField(id);
@@ -43,6 +44,9 @@ static void fieldBoundaries(Client& c) {
         assert(!c.applyToonField(before, partial, id) && !partial.ok());
         assert(before.hp == 42 && before.maxHp == 50);
     }
+    DatagramReader parent(input, 3);
+    assert(!c.applyToonField(before, parent, tt::dc::DistributedNode::k_setParent) && !parent.ok());
+    assert(before.parentToken == kParentDonaldsBoat);
     Event ev;
     assert(!c.pollEvent(ev));
 }

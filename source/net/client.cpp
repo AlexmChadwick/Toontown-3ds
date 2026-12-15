@@ -3008,9 +3008,12 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
         if (t.active) pushEvent(EventType::Chat, t.doId);
         break;
     }
-    case dc::DistributedNode::k_setParent:
-        t.parentToken = r.u32();
+    case dc::DistributedNode::k_setParent: {
+        const uint32_t parent = r.u32();
+        if (!r.ok()) return false;
+        t.parentToken = parent;
         break;
+    }
     // friends detail panel: laff is broadcast
     case dc::DistributedToon::k_setHp:
     case dc::DistributedToon::k_setMaxHp: {
