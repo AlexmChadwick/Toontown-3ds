@@ -6,6 +6,7 @@
 
 namespace {
 u32 tick = UINT32_MAX - 1;
+u32 queueTicks;
 unsigned fences, vblanks, unrelated;
 bool recording, pending, suspendAtWait, rejectBegin;
 }
@@ -40,6 +41,8 @@ void C3D_FrameEnd(unsigned flags) {
 extern "C" void C3Di_RenderQueueWaitDone() {
     assert(tt::gpu::vblankLive() && pending && !recording);
     ++fences;
+    tick += queueTicks;
+    queueTicks = 0;
     pending = false;
 }
 void C3D_FrameSync() {
@@ -48,8 +51,38 @@ void C3D_FrameSync() {
     ++tick;
 }
 
+// Start with a loading card being recorded. Exercise both settings at
+// submission, retirement and first draw, including changes between them.
+static void checkZoneFence(unsigned rates, u32 draw, u32 drain, u32 load) {
+    namespace gpu = tt::gpu;
+    gpu::setHighFrameRate(rates & 1);
+    const u32 start = tick;
+    const auto oldFences = fences, oldVblanks = vblanks;
+    tick += draw;
+    gpu::frameEnd();
+    gpu::setHighFrameRate(rates & 2);
+    queueTicks = drain;
+    gpu::fenceForZoneLoad();
+    assert(!pending && !recording && tick - start == draw + drain);
+    gpu::fenceForZoneLoad();
+    gpu::frameSync(); // The old zone's assets share the completed fence.
+    assert(fences == oldFences + 1 && vblanks == oldVblanks);
+    tick += load;
+    const bool high = rates & 4;
+    gpu::setHighFrameRate(high);
+    gpu::takeFramePacing();
+    assert(gpu::frameBegin());
+    const u32 elapsed = draw + drain + load;
+    const u32 target = high ? 1 : 2;
+    const u32 span = elapsed + 1 < target ? target : elapsed + 1;
+    assert(recording && tick - start == span);
+    const auto pacing = gpu::takeFramePacing();
+    assert(pacing.intervals == 1 && pacing.longest == span && pacing.missed == (span > target));
+}
+
 int main() {
     namespace gpu = tt::gpu;
+    gpu::fenceForZoneLoad();
     gpu::frameSync();
     assert(gpu::frameBegin() && tick == UINT32_MAX);
     unrelated = 4;
@@ -123,9 +156,18 @@ int main() {
     gpu::frameEnd();
     const u32 back = tick;
     gpu::setHighFrameRate(false);
+    gpu::setVblankLive(false);
     gpu::fenceForZoneLoad();
-    assert(!pending && fences == 5 && vblanks == 4);
+    assert(!gpu::frameBegin() && pending && tick == back);
+    gpu::setVblankLive(true);
+    gpu::fenceForZoneLoad();
+    assert(!pending && fences == 5 && vblanks == 3 && tick == back);
     assert(gpu::frameBegin() && tick - back == 2);
+    for (unsigned rates = 0; rates < 8; ++rates)
+        for (u32 draw = 0; draw <= 1; ++draw)
+            for (u32 drain = 0; drain <= 2; ++drain)
+                for (u32 load = 0; load <= 2; ++load)
+                    checkZoneFence(rates, draw, drain, load);
     gpu::frameEnd();
     assert(gpu::joinBounded(&tick, "finished") && gpu::allWorkersJoined());
     gpu::setVblankLive(false);

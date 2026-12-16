@@ -81,7 +81,9 @@ __attribute__((noinline)) void frameSync() {
 }
 
 __attribute__((noinline)) void fenceForZoneLoad() {
-    finishSubmission(!gHighFrameRate, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
+    // Load during the rest of this refresh. At 30 fps frameBegin still
+    // waits out the first tick if needed before its SYNCDRAW wait.
+    finishSubmission(false, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
 }
 
 bool allWorkersJoined() { return !gLeftWorker; }
