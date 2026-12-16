@@ -71,6 +71,10 @@ public:
     // projected-area prefix. Near upgrades of visible far meshes do not block.
     bool cardPending() const;
 #ifdef __3DS__
+    // Stop starting new chunk reads under the departure card. Returns
+    // true once the active read is done. Resume if the trip is abandoned.
+    bool pauseReads();
+    void resumeReads();
     // After FrameBegin, free the main place's retired meshes from swaps and evictions.
     void frameFence();
     // Only between frameFence and the first eye. Spread street masks

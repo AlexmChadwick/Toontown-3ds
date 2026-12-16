@@ -2914,6 +2914,7 @@ int main() {
                 zoneDest = transition.targetZone();
                 zoneFrom = transition.fromZone();
                 zoneT0 = osGetTime();
+                place.zone().pauseReads();
                 // Try the normal detail ring again on a new visit. Never
                 // oscillate between rings during a continuous camera pan.
                 pressure = {};
@@ -2932,6 +2933,11 @@ int main() {
                 TT_LOG("load: cover zone %lu", static_cast<unsigned long>(zoneDest));
             } else if (zonePhase == ZonePhase::PrepareCard) {
                 zonePhase = ZonePhase::Cover;
+            } else if (zonePhase == ZonePhase::Cover && !place.zone().pauseReads() &&
+                       osGetTime() - zoneT0 < 250) {
+                // Keep drawing and servicing the network while the old
+                // zone finishes its last read. A slow card still goes
+                // through the normal blocking join before any teardown.
             } else if (zonePhase == ZonePhase::Cover) {
                 // Retire geometry after the GPU queue completes. FrameBegin
                 // handles display pacing at both rates, including the
@@ -2962,6 +2968,7 @@ int main() {
                     // The departure movie moved the player through the door. Never resume
                     // there, or keep a pointer into a collision world just unloaded.
                     player.setCollision(nullptr);
+                    place.zone().resumeReads();
                     if (place.load(previous)) {
                         syncZoneSystems();
                         place.arrival(zoneDest, &zoneAx, &zoneAy, &zoneAz, &zoneAh);
@@ -2992,6 +2999,7 @@ int main() {
             }
         } else if (zonePhase != ZonePhase::Idle) {
             // The transition was abandoned (disconnect, relocation). Don't leave the load screen up.
+            place.zone().resumeReads();
             animProps.finishLoading(true);
             butterflies.finishLoading(true);
             ::tt::gpu::frameSync();

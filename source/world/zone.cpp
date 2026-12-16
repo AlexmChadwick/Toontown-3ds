@@ -325,22 +325,30 @@ struct Zone::Impl {
     LightLock lock;
     LightEvent wake;
     Thread thread = nullptr;
+    bool readsPaused = false; // protected by lock, like the Queued -> Reading handoff
     std::atomic<bool> quit{false};
 #endif
 };
 
 #ifdef __3DS__
 namespace {
+Zone::Impl::Job* claimRead(Zone::Impl& z) {
+    Zone::Impl::Job* job = nullptr;
+    LightLock_Lock(&z.lock);
+    if (!z.readsPaused && !z.quit) {
+        for (auto& j : z.jobs)
+            if (j.state == Zone::Impl::Queued && (!job || j.seq - job->seq > 0x80000000u)) job = &j;
+        if (job) job->state = Zone::Impl::Reading;
+    }
+    LightLock_Unlock(&z.lock);
+    return job;
+}
+
 void loaderMain(void* arg) {
     tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
     Zone::Impl& z = *static_cast<Zone::Impl*>(arg);
     while (!z.quit) {
-        Zone::Impl::Job* job = nullptr;
-        LightLock_Lock(&z.lock);
-        for (auto& j : z.jobs)
-            if (j.state == Zone::Impl::Queued && (!job || j.seq - job->seq > 0x80000000u)) job = &j;
-        if (job) job->state = Zone::Impl::Reading;
-        LightLock_Unlock(&z.lock);
+        auto* job = claimRead(z);
         if (!job) { LightEvent_Wait(&z.wake); continue; }
         const Chunk d = modelInfo(z.chunks[job->chunk], job->lod);
         // Bytes only. GPU upload is sliced on the main thread so one chunk cannot stall a frame.
@@ -352,6 +360,26 @@ void loaderMain(void* arg) {
     }
 }
 } // namespace
+
+bool Zone::pauseReads() {
+    if (!impl_ || !impl_->thread) return true;
+    LightLock_Lock(&impl_->lock);
+    impl_->readsPaused = true;
+    bool idle = true;
+    for (const auto& j : impl_->jobs)
+        if (j.state == Impl::Reading) idle = false;
+    LightLock_Unlock(&impl_->lock);
+    return idle;
+}
+
+void Zone::resumeReads() {
+    if (!impl_ || !impl_->thread) return;
+    LightLock_Lock(&impl_->lock);
+    const bool wake = impl_->readsPaused;
+    impl_->readsPaused = false;
+    LightLock_Unlock(&impl_->lock);
+    if (wake) LightEvent_Signal(&impl_->wake);
+}
 #endif
 
 namespace {
@@ -1981,6 +2009,9 @@ void Zone::setCamera(const Vec3& eye, const Vec3& target, float fovYDeg) {
     impl_->haveCamera=true;
 }
 void Zone::finishLoading(const Vec3& feet,CellChanged callback,void* user) {
+#ifdef __3DS__
+    resumeReads();
+#endif
     for (int guard=0; guard<3000 && impl_; ++guard) {
 #ifdef __3DS__
         // Blocking loads cannot advance FrameBegin. Renew only the upload

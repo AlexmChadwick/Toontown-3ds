@@ -322,7 +322,37 @@ static void prepareMasks() {
     std::puts("Arrival masks: one eligible mesh per frame, GPU fence, parking, replacement and owner change PASS");
 }
 
+static void coveredDeparture() {
+    Zone zone;
+    assert(zone.pauseReads());
+    zone.resumeReads();
+    auto& z = plan(zone, 3);
+    z.thread = loaderMain;
+    auto& a = z.jobs[0];
+    auto& b = z.jobs[1];
+    a.seq = 1;
+    b.seq = 0xffffffffu;
+    a.state = b.state = Impl::Queued;
+    assert(claimRead(z) == &b);
+    assert(!zone.pauseReads() && !claimRead(z));
+    assert(b.state == Impl::Reading && a.state == Impl::Queued && !z.lock.held);
+    b.state = Impl::Uploading;
+    assert(zone.pauseReads() && !claimRead(z));
+    zone.resumeReads();
+    assert(claimRead(z) == &a && b.state == Impl::Uploading);
+    assert(!zone.pauseReads());
+    a.state = Impl::Failed;
+    assert(zone.pauseReads());
+    b.state = Impl::Queued;
+    assert(!claimRead(z));
+    zone.resumeReads();
+    z.quit = true;
+    assert(!claimRead(z) && !z.lock.held);
+    std::puts("Covered departure: drain, ordering, resume and shutdown PASS");
+}
+
 int main() {
+    coveredDeparture();
     uploadBudget(false, true, true);
     uploadBudget(false, true, true, true);
     uploadBudget(false, true, false); // startup and facility rooms
