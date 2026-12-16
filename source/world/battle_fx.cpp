@@ -8,6 +8,7 @@
 #ifdef __3DS__
 #include "core/log.h"
 #include "world/battle.h"
+#include "world/battle_cue.h"
 #endif
 
 namespace tt::world {
@@ -433,15 +434,7 @@ render::Model* BattleFx::getPropModel(int track, int level) {
 }
 
 void BattleFx::prepareCue(const char* name) {
-    bool free = false;
-    for (const auto& slot : sfxSlots_) {
-        if (slot.id == audio::kInvalidSfx) free = true;
-        else if (!strcmp(slot.name, name)) return;
-    }
-    if (!free) return; // Never evict a playing voice for speculative work.
-    char path[80];
-    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", name);
-    audio::prepareSfx(path);
+    prepareBattleCue(sfxSlots_, name);
 }
 
 void BattleFx::playCue(const char* name, float volume) {

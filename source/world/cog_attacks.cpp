@@ -3,6 +3,7 @@
 #include "core/log.h"
 
 #ifdef __3DS__
+#include "world/battle_cue.h"
 
 namespace tt::world {
 
@@ -331,11 +332,15 @@ void CogAttacks::soundCue(const char* soundFile, bool prepare) {
 
     char baseName[32];
     stripOggExtension(soundFile, baseName, sizeof(baseName));
+    if (prepare) {
+        prepareBattleCue(sfx_, baseName);
+        return;
+    }
 
     // Check if loaded in sfx cache
     for (int i = 0; i < kMaxSfx; ++i) {
         if (sfx_[i].id != audio::kInvalidSfx && !strcmp(sfx_[i].name, baseName)) {
-            if (!prepare) audio::playSfx(sfx_[i].id);
+            audio::playSfx(sfx_[i].id);
             return;
         }
     }
@@ -350,10 +355,6 @@ void CogAttacks::soundCue(const char* soundFile, bool prepare) {
     }
     char tsndPath[96];
     snprintf(tsndPath, sizeof(tsndPath), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", baseName);
-    if (prepare) {
-        if (freeIdx >= 0) audio::prepareSfx(tsndPath);
-        return;
-    }
     if (freeIdx < 0) freeIdx = 0; // replace oldest
 
     if (sfx_[freeIdx].id != audio::kInvalidSfx) {
