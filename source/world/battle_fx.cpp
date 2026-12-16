@@ -500,37 +500,20 @@ void BattleFx::onAttack(uint32_t attackerId, uint32_t targetId, int track, int l
         }
     }
 
-    // Throw: queue projectile from releaseMs to hitMs
-    if (track == 4) {
-        for (int i = 0; i < kMaxProjectiles; ++i) {
-            if (!projectiles_[i].active) {
-                projectiles_[i].active = true;
-                projectiles_[i].track = track;
-                projectiles_[i].level = level;
-                projectiles_[i].targetId = targetId;
-                projectiles_[i].attackerId = attackerId;
-                projectiles_[i].arc.startMs = startMs + timing.releaseMs;
-                projectiles_[i].arc.hitMs = hitMs;
-                projectiles_[i].arc.maxHeight = 2.8f;
-                projectiles_[i].soundPlayed = false;
-                break;
-            }
-        }
-    } else if (track == 5) {
-        // Squirt stream projectile
-        for (int i = 0; i < kMaxProjectiles; ++i) {
-            if (!projectiles_[i].active) {
-                projectiles_[i].active = true;
-                projectiles_[i].track = track;
-                projectiles_[i].level = level;
-                projectiles_[i].targetId = targetId;
-                projectiles_[i].attackerId = attackerId;
-                projectiles_[i].arc.startMs = startMs + timing.releaseMs;
-                projectiles_[i].arc.hitMs = hitMs;
-                projectiles_[i].arc.maxHeight = 0.5f; // direct spray stream
-                projectiles_[i].soundPlayed = false;
-                break;
-            }
+    // Only request a release sound when there is a projectile to play it.
+    if (track == 4 || track == 5) {
+        for (auto& p : projectiles_) {
+            if (p.active) continue;
+            p.active = true;
+            p.track = track;
+            p.level = level;
+            p.targetId = targetId;
+            p.attackerId = attackerId;
+            p.arc.startMs = startMs + timing.releaseMs;
+            p.arc.hitMs = hitMs;
+            p.arc.maxHeight = track == 4 ? 2.8f : 0.5f;
+            p.sounds.begin(*this, track, level);
+            break;
         }
     }
 }
@@ -545,17 +528,14 @@ void BattleFx::onHit(uint32_t targetId, uint32_t attackerId, int track, int leve
     if (battle) {
         movies_.onHit(targetId, attackerId, track, level, hp, miss, *this, *battle);
     }
-    (void)attackerId;
     (void)hp;
 
     // Trigger audio
     if (track == 4) { // Throw
-        if (miss) {
-            playCue("throw_miss");
-        } else if (level == 0) {
-            playCue("throw_tart_hit");
-        } else {
-            playCue("throw_slice_hit");
+        playCue(miss ? "throw_miss" : ProjectileSounds::throwHit(level));
+        for (auto& p : projectiles_) {
+            if (p.active && p.track == track && p.level == level && p.attackerId == attackerId &&
+                (!p.targetId || p.targetId == targetId)) p.sounds.finishImpact(level);
         }
     } else if (track == 5) { // Squirt: the spray already played at release; a miss has its own cue
         if (miss) playCue(level <= 0 ? "squirt_flower_miss" : level == 1 ? "squirt_glass_miss" : "squirt_gun_miss");
@@ -637,14 +617,7 @@ void BattleFx::update(float dt, uint32_t nowMs, const Battle* battle, const Toon
                 }
             }
 
-            if (!p.soundPlayed && nowMs >= p.arc.startMs) {
-                p.soundPlayed = true;
-                if (p.track == 4) playCue("pie_throw");
-                else if (p.track == 5) {
-                    // MovieSquirt plays the spray as the water leaves, not only on the hit frame.
-                    playCue(p.level <= 0 ? "squirt_flower_hit" : p.level == 1 ? "squirt_glass_hit" : "squirt_gun_hit");
-                }
-            }
+            p.sounds.update(*this, p.track, p.level, p.arc, nowMs);
 
             if (p.arc.done(nowMs)) {
                 p.active = false;

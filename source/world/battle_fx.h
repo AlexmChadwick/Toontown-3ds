@@ -4,13 +4,14 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include "audio/audio.h"
 
 #ifdef __3DS__
 #include <3ds.h>
 #include <citro2d.h>
 #include <citro3d.h>
-#include "audio/audio.h"
 #include "render/anim.h"
 #include "render/model.h"
 #include "render/renderer.h"
@@ -67,6 +68,54 @@ struct ProjectileArc {
             const float dxy = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
             *pitch = atan2f(dz_da, dxy > 0.001f ? dxy : 0.001f) * 180.0f / 3.14159265f;
         }
+    }
+};
+
+// The release sound gets the single preview first. After release there
+// are normally 300 ms to prepare a pie impact. Only onHit plays it.
+struct ProjectileSounds {
+    static const char* throwHit(int level) { return level == 0 ? "throw_tart_hit" : "throw_slice_hit"; }
+
+    template<class Fx>
+    void begin(Fx& fx, int track, int level) {
+        released = ownsImpact = resolved = false;
+        fx.prepareCue(releaseName(track, level));
+    }
+
+    template<class Fx>
+    void update(Fx& fx, int track, int level, const ProjectileArc& arc, uint32_t nowMs) {
+        if (!released && nowMs >= arc.startMs) {
+            released = true;
+            fx.playCue(releaseName(track, level));
+            if (track == 4 && !resolved && !arc.done(nowMs) && arc.hitMs - nowMs >= 100 && !impactPending(level)) {
+                fx.prepareCue(throwHit(level));
+                ownsImpact = impactPending(level);
+            }
+        }
+        if (ownsImpact && arc.done(nowMs)) finishImpact(level);
+    }
+
+    // A miss or a skipped impact can leave our hint unused. Avoid
+    // cancelling an earlier sound or a new hint that took its place.
+    void finishImpact(int level) {
+        if (ownsImpact && impactPending(level)) audio::cancelPreparedSfx();
+        ownsImpact = false;
+        resolved = true;
+    }
+
+private:
+    bool released = false;
+    bool ownsImpact = false;
+    bool resolved = false;
+
+    static const char* releaseName(int track, int level) {
+        if (track == 4) return "pie_throw";
+        return level <= 0 ? "squirt_flower_hit" : level == 1 ? "squirt_glass_hit" : "squirt_gun_hit";
+    }
+    static bool impactPending(int level) {
+        char path[80];
+        std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", throwHit(level));
+        return audio::preparedSfx(path);
     }
 };
 
@@ -227,7 +276,7 @@ private:
         uint32_t attackerId = 0;
         bool hit = true;
         int hp = 0;
-        bool soundPlayed = false;
+        ProjectileSounds sounds;
     };
     static constexpr int kMaxProjectiles = 4;
     ActiveProjectile projectiles_[kMaxProjectiles] = {};

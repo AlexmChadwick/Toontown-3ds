@@ -8,6 +8,17 @@
 
 #include "world/battle_fx.h"
 #include "world/battle_hands.h"
+#include "audio/sfx_stage.h"
+
+namespace tt::audio {
+static SfxStage preview;
+static unsigned cancellations;
+bool preparedSfx(const char* path, bool*) { return !std::strcmp(path, preview.path); }
+void cancelPreparedSfx() {
+    ++cancellations;
+    preview.release();
+}
+}
 
 namespace {
 
@@ -207,6 +218,83 @@ void testProjectileArc() {
     printf("  Projectile arc tests passed.\n");
 }
 
+void testProjectileSounds() {
+    using namespace tt::world;
+    using tt::audio::preview;
+    using tt::audio::cancellations;
+    struct Output {
+        unsigned plays = 0;
+        const char* last = nullptr;
+        bool queued(const char* cue) const {
+            char path[80];
+            std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", cue);
+            return tt::audio::preparedSfx(path);
+        }
+        void prepareCue(const char* cue) {
+            char path[80];
+            std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/audio/%s.tsnd", cue);
+            preview.queue(path);
+        }
+        void playCue(const char* cue) {
+            ++plays;
+            last = cue;
+            if (queued(cue)) preview.release();
+        }
+    };
+    ProjectileSounds sounds;
+    for (int track : {4, 5}) {
+        for (int level = 0; level < 7; ++level) {
+            Output fx;
+            const auto timing = getMovieTiming(track, level);
+            ProjectileArc arc;
+            arc.startMs = timing.releaseMs;
+            arc.hitMs = timing.hitMs;
+            const char* release = track == 4 ? "pie_throw" : level == 0 ? "squirt_flower_hit" :
+                                  level == 1 ? "squirt_glass_hit" : "squirt_gun_hit";
+            sounds.begin(fx, track, level);
+            sounds.update(fx, track, level, arc, arc.startMs - 1);
+            assert(!fx.plays && fx.queued(release));
+            sounds.update(fx, track, level, arc, arc.startMs);
+            assert(fx.plays == 1 && !strcmp(fx.last, release));
+            sounds.update(fx, track, level, arc, arc.startMs + 1);
+            assert(fx.plays == 1);
+            if (track == 4) {
+                const char* impact = level == 0 ? "throw_tart_hit" : "throw_slice_hit";
+                assert(fx.queued(impact));
+                fx.playCue(ProjectileSounds::throwHit(level));
+                sounds.finishImpact(level);
+                assert(fx.plays == 2 && !strcmp(fx.last, impact));
+            }
+            assert(!preview.path[0] && !cancellations);
+        }
+    }
+    Output fx;
+    ProjectileArc arc;
+    arc.startMs = 2700;
+    arc.hitMs = 3000;
+    for (auto other : {"earlier", "throw_tart_hit"}) {
+        fx.prepareCue(other);
+        sounds.begin(fx, 4, 0);
+        sounds.update(fx, 4, 0, arc, 2700);
+        sounds.finishImpact(0);
+        assert(fx.queued(other) && !cancellations);
+        preview.release();
+    }
+    sounds.begin(fx, 4, 0);
+    sounds.update(fx, 4, 0, arc, 2700);
+    fx.playCue("throw_miss");
+    sounds.finishImpact(0);
+    assert(cancellations == 1 && !preview.path[0]);
+    sounds.begin(fx, 4, 0);
+    sounds.update(fx, 4, 0, arc, 2700);
+    sounds.update(fx, 4, 0, arc, 3000); // no impact callback
+    assert(cancellations == 2 && !preview.path[0]);
+    sounds.begin(fx, 4, 0);
+    sounds.update(fx, 4, 0, arc, 2950); // too late to prepare
+    assert(!preview.path[0]);
+    printf("  Projectile sound timing and shared preview ownership passed.\n");
+}
+
 void testMovieTimings() {
     printf("Testing movie timing tables...\n");
 
@@ -326,6 +414,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) testBakedHands(argv[i]);
     if (argc > 1) printf("  Verified all frames of %d baked hand tracks.\n", argc - 1);
     testProjectileArc();
+    testProjectileSounds();
     testMovieTimings();
     testSplatConfigs();
     testGagAtlasSubtextures();
