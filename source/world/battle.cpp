@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "audio/audio.h"
 #include "core/log.h"
 #include "ui/gag_data.h"
 #include "ui/sos_tables.h"
@@ -324,7 +325,7 @@ void Battle::begin(net::Client& client, const net::Battle& nb, const CogPoseSour
     movieSent_ = false;
     moviePlaying_ = false;
     tauntShown_ = false;
-    numFx_ = fxCursor_ = 0;
+    clearFx();
     phase_ = BattlePhase::Waiting;
     TT_LOG("battle: joined %u at %.1f,%.1f heading %.0f (%d cogs, %d toons)", unsigned(battleId_), double(bx_),
            double(by_), double(bh_), int(nb.numSuits), int(nb.numToons));
@@ -342,7 +343,7 @@ void Battle::leave(net::Client& client, bool sad) {
     for (Actor& a : toons_) a = Actor();
     numSuitPoses_ = numToonPoses_ = 0;
     numPopups_ = 0;
-    numFx_ = fxCursor_ = 0;
+    clearFx();
     moviePlaying_ = false;
     wentSad_ = sad;
     (void)client;
@@ -560,6 +561,7 @@ void Battle::onState(net::Client& client, const net::Battle& nb, uint32_t nowMs)
     case net::BattleStateId::WaitForInput:
         chose_ = timeoutSent_ = false;
         moviePlaying_ = false;
+        clearFx();
         camera_.startWaitForInput();
         if (localRunning) {
             phase_ = BattlePhase::Waiting;
@@ -583,6 +585,7 @@ void Battle::onState(net::Client& client, const net::Battle& nb, uint32_t nowMs)
         rewardStartMs_ = nowMs;
         rewardSent_ = false;
         moviePlaying_ = false;
+        clearFx();
         camera_.startReward(localId_, nowMs, 4000);
         break;
     case net::BattleStateId::Resume:
@@ -600,7 +603,7 @@ void Battle::startMovie(net::Client& client, const net::Battle& nb, uint32_t now
     seenMovie_ = nb.movieSeq;
     movieSent_ = false;
     movieRetryMs_ = 0;
-    numFx_ = fxCursor_ = 0;
+    clearFx();
     movieStartMs_ = nowMs;
     if (!nb.movie.active) {
         // Nothing was chosen by anyone (everyone timed out or passed): nothing to play.
@@ -886,9 +889,18 @@ void Battle::addPopup(const Actor& a, const char* text, uint32_t color, uint32_t
     popupLifeMs_[slot] = lifeMs;
 }
 
+void Battle::clearFx() {
+    // A replaced or interrupted movie won't reach the hit that consumes
+    // its staged sound. Release the single preview before the next movie.
+    if (hitCueRequested_) audio::cancelPreparedSfx();
+    hitCueRequested_ = false;
+    numFx_ = fxCursor_ = 0;
+}
+
 void Battle::runFx(uint32_t nowMs) {
     while (fxCursor_ < numFx_ && int32_t(nowMs - (movieStartMs_ + fx_[fxCursor_].at)) >= 0) {
         const Fx& f = fx_[fxCursor_++];
+        hitCueRequested_ = false;
         Actor* a = findActor(f.who);
         if (!a) {
             // The gag still has to make contact even when the suit actor is not in the pose list.
@@ -1005,6 +1017,17 @@ void Battle::runFx(uint32_t nowMs) {
             if (battleFx_) battleFx_->onDie(f.who, nowMs);
             break;
         default: break;
+        }
+    }
+    // Let the Cog's own sound use the preview first. Once a confirmed hit
+    // is next, the final 300 ms normally cover the open and two payload
+    // reads. A skipped window falls back to ordinary playback in onHit.
+    if (battleFx_ && !hitCueRequested_ && fxCursor_ < numFx_) {
+        const Fx& next = fx_[fxCursor_];
+        const uint32_t lead = movieStartMs_ + next.at - nowMs;
+        if (next.kind == kFxHit && next.track < 0 && lead >= 100 && lead <= 300) {
+            hitCueRequested_ = true;
+            battleFx_->prepareCue("toon_hit");
         }
     }
 }

@@ -357,6 +357,7 @@ private:
     void startMovie(net::Client& client, const net::Battle& nb, uint32_t nowMs);
     void buildMovie(const net::Client& client, const net::BattleMovie& m);
     void runFx(uint32_t nowMs);
+    void clearFx();
     void addFx(uint32_t at, uint8_t kind, uint32_t who, uint32_t other, int value, int track = -1, int level = 0);
     void addPopup(const Actor& a, const char* text, uint32_t color, uint32_t nowMs, uint32_t lifeMs = 1600,
                   float rise = 28.0f);
@@ -419,6 +420,7 @@ private:
     uint32_t movieRetryMs_ = 0; // last movieDone attempt; resent while PlayMovie ignores the first
     bool movieSent_ = false;
     bool moviePlaying_ = false;
+    bool hitCueRequested_ = false; // one hint for the effect at fxCursor_
     BattleFx* battleFx_ = nullptr;
 
     BattlePopup popups_[kMaxPopups];
