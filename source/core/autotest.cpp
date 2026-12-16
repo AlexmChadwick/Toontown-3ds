@@ -24,7 +24,9 @@ constexpr int kBattleSosX = int(tt::ui::pad::battle::kSosX + 10), kBattleSosY = 
 constexpr int kBattleFireX = int(tt::ui::pad::battle::kFireX + 10), kBattleFireY = int(tt::ui::pad::battle::kBtnY + 8);
 
 const Step kScript[] = {
-    {2.0f, 0, 0, 0, 0, -1, -1, -1, "idle"},
+    // At 59.8 Hz two one-second reports can take more than two seconds.
+    // Keep a full stationary sample after the startup window.
+    {2.5f, 0, 0, 0, 0, -1, -1, -1, "idle"},
     {3.0f, 0, 150, 0, 0, -1, -1, -1, "run forward", "run"},
     {2.0f, 120, 150, 0, 0, -1, -1, -1, "run + turn right"},
     {1.0f, 0, 150, 0, KEY_A, -1, -1, -1, "running jump"},
