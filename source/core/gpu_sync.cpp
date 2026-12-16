@@ -72,7 +72,10 @@ static inline void finishSubmission(bool waitForRefresh, [[maybe_unused]] uintpt
     gSubmitted = false;
     if (waitForRefresh && vblankLive()) C3D_FrameSync();
 #if TT_PROFILE
-    prof::noteSync(svcGetSystemTick() - t0, caller);
+    const u64 ticks = svcGetSystemTick() - t0;
+    prof::noteSync(ticks, caller);
+    if (!waitForRefresh && ticks >= 3 * (SYSCLOCK_ARM11 / 1000))
+        TT_LOG("load: GPU fence %lu ms", static_cast<unsigned long>(ticks / (SYSCLOCK_ARM11 / 1000)));
 #endif
 }
 
@@ -90,6 +93,9 @@ bool allWorkersJoined() { return !gLeftWorker; }
 
 bool joinBounded(Thread t, const char* name, u64 timeoutNs) {
     if (!t) return true;
+#if TT_PROFILE
+    const u64 t0 = svcGetSystemTick();
+#endif
     const Result rc = threadJoin(t, gVblankLive ? U64_MAX : timeoutNs);
     if (R_FAILED(rc)) {
         gLeftWorker = true;
@@ -99,6 +105,11 @@ bool joinBounded(Thread t, const char* name, u64 timeoutNs) {
         return false;
     }
     threadFree(t);
+#if TT_PROFILE
+    const u64 ticks = svcGetSystemTick() - t0;
+    if (ticks >= 3 * (SYSCLOCK_ARM11 / 1000))
+        TT_LOG("load: waited %lu ms for %s", static_cast<unsigned long>(ticks / (SYSCLOCK_ARM11 / 1000)), name);
+#endif
     return true;
 }
 
