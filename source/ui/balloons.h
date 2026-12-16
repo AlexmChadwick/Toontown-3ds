@@ -35,6 +35,7 @@ public:
 
     // Clears the speaker list for this frame.
     void begin();
+    bool full() const { return numSpeakers_ >= kMaxSpeakers; }
     // (sx, sy): top-screen pixel just above the head (projectToScreen of head-top + ~0.5
     // units). phrase may be null/empty for "nametag only". ageSec is the time since the
     // phrase was said; past kHoldSec + kFadeSec the nametag is shown instead. depth (eye
@@ -63,7 +64,7 @@ private:
         float sx, sy, age, depth;
         const char* text;
         u32 nameColor;
-        int entry;
+        int entry = -1; // Previous slot is only a hint until resolve checks the current text.
         bool speech;
         bool reversed;
         u8 badge;
@@ -74,7 +75,7 @@ private:
         int tagCount;
     };
 
-    int resolve(const char* s, bool wrap); // -1 if the cache must be flushed first
+    int resolve(const char* s, bool wrap, int hint); // -1 if the cache must be flushed first
     void flush();
     void wrapInto(const char* src, char* dst, int cap) const;
 

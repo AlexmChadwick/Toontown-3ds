@@ -512,6 +512,7 @@ void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const
                               const net::Client& net) const {
     for (const Remote& r : toons_) {
         if (!r.active || r.distSq > kMaxBalloonDistSq) continue;
+        if (balloons.full()) return; // addSpeaker would discard the rest of this list.
         float sx, sy, depth;
         // Toon.putOnSuit: SuitBaseNameWithLevel ("name / suit / Level n") at the suit's height + 1.3.
         const SuitInfo* suit = nullptr;

@@ -109,7 +109,7 @@ void Balloons::begin() { numSpeakers_ = 0; }
 
 void Balloons::addSpeaker(float sx, float sy, const char* name, const char* phrase, float ageSec, float depth,
                           u32 nameColor, bool reversed, u8 badge) {
-    if (numSpeakers_ >= kMaxSpeakers) return;
+    if (full()) return;
     Speaker& s = speakers_[numSpeakers_++];
     s.sx = sx;
     s.sy = sy;
@@ -118,7 +118,7 @@ void Balloons::addSpeaker(float sx, float sy, const char* name, const char* phra
     s.speech = phrase && phrase[0] && ageSec < kHoldSec + kFadeSec;
     s.text = s.speech ? phrase : (name && name[0] ? name : nullptr);
     s.nameColor = nameColor;
-    s.entry = -1;
+    if (!s.text) s.entry = -1;
     s.reversed = reversed;
     s.badge = badge >= 1 && badge <= kBadgeCount ? badge : 0;
 }
@@ -204,7 +204,14 @@ void Balloons::wrapInto(const char* src, char* dst, int cap) const {
     dst[n] = '\0';
 }
 
-int Balloons::resolve(const char* s, bool wrap) {
+int Balloons::resolve(const char* s, bool wrap, int hint) {
+    const auto matches = [&](const Entry& e) {
+        return e.wrapped == wrap && strncmp(e.str, s, kMaxStr - 1) == 0;
+    };
+    // Submission order is often stable. A reorder, rename or buffer flush
+    // can reuse a slot, so check its live key even on the second pass.
+    if (hint >= 0 && hint < kCacheSlots && cache_[hint].used && matches(cache_[hint])) return hint;
+
     int freeSlot = -1;
     for (int i = 0; i < kCacheSlots; i++) {
         Entry& e = cache_[i];
@@ -212,9 +219,7 @@ int Balloons::resolve(const char* s, bool wrap) {
             if (freeSlot < 0) freeSlot = i;
             continue;
         }
-        if (e.wrapped == wrap && strncmp(e.str, s, kMaxStr - 1) == 0) {
-            return i;
-        }
+        if (matches(e)) return i;
     }
     char tmp[kMaxStr + kMaxLines];
     if (wrap) {
@@ -247,7 +252,7 @@ void Balloons::draw(C3D_RenderTarget* top, C3D_RenderTarget* right, const C3D_FV
         for (int i = 0; i < numSpeakers_; ++i) {
             Speaker& s = speakers_[i];
             if (!s.text) continue;
-            s.entry = resolve(s.text, s.speech);
+            s.entry = resolve(s.text, s.speech, s.entry);
             if (s.entry < 0) {
                 complete = false;
                 if (!pass) break;
