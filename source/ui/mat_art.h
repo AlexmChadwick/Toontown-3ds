@@ -4,7 +4,13 @@
 
 #include "ui/mat_gui_atlas.h"
 
+namespace tt::render { class Model; }
+
 namespace tt::ui {
+
+// A ready atlas can be published before first use at the front-end frame fence.
+bool needsMatArt();
+void adoptMatArt(render::Model& prepared);
 
 // Draws `art` stretched into (x, y, w, h), mirrored left-right when flipX (MakeAToon's back
 // button is the next button mirrored). Returns false when the atlas is missing.

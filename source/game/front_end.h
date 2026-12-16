@@ -11,6 +11,7 @@
 #include <citro2d.h>
 #include <citro3d.h>
 
+#include "game/mat_preview.h"
 #include "net/client.h"
 #include "render/model.h"
 #include "render/renderer.h"
@@ -145,6 +146,8 @@ private:
     void drawRoom(render::Renderer& renderer);
     void releaseRoom();
     void playRoomCrash();
+    MatPreview matPreview_;
+    bool prepareCreator_ = false;
     render::Model roomCommon_;
     render::Model roomSmoke_[6]; // tt_m_ara_mat_smoke's frames, loaded with the first drop
     RoomShop roomShops_[2];

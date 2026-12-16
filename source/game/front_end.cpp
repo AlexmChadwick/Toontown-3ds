@@ -188,6 +188,9 @@ void FrontEnd::reset() {
 }
 
 void FrontEnd::go(Screen s) {
+    prepareCreator_ = s == Screen::Pick;
+    if (s == Screen::Connecting && !pickArtTried_) matPreview_.connecting();
+    else if (s != Screen::Make && s != Screen::Pick) matPreview_.cancel();
     if ((s == Screen::Connecting || s == Screen::Entering) && s != screen_)
         // ToontownLoadingScreen.getTip: random.choice, but never the tip the last screen showed.
         tip_ = int((u64(tip_) + 1 + osGetTime() % u64(kLoadingTipCount - 1)) % u64(kLoadingTipCount));
@@ -876,10 +879,6 @@ void FrontEnd::makeStepInput(u32 down) {
 
 namespace {
 
-// Make-A-Toon's shops in bake_mat_room.py's order, and the room each of our steps stands in: the
-// Species step is upstream's BodyShop (Choose Your Type), the boy / girl step its GenderShop.
-constexpr const char* kRoomShops[] = {"gender", "body", "color", "clothes", "name"};
-constexpr int kRoomGender = 0, kRoomBody = 1, kRoomColor = 2, kRoomClothes = 3, kRoomName = 4;
 constexpr float kRoomAnimSecs = ui::kMatRoomFrames / ui::kMatRoomFps; // 21 frames at 24 fps
 constexpr const char* kCrashSfx[5] = {
     "sdmc:/3ds/toontown3ds/data/audio/mat_crash_boing.tsnd", "sdmc:/3ds/toontown3ds/data/audio/mat_crash_glass_boing.tsnd",
@@ -909,6 +908,7 @@ void drawRoomPart(render::Renderer& renderer, render::Model& model, const ui::Ma
 } // namespace
 
 void FrontEnd::releaseRoom() {
+    matPreview_.cancel();
     roomCommon_.unload();
     for (render::Model& m : roomSmoke_) m.unload();
     for (RoomShop& r : roomShops_) {
@@ -945,29 +945,30 @@ bool FrontEnd::ensureRoom() {
     RoomShop& other = roomShops_[1 - roomCur_];
     if (cur.shop == shop && roomCommon_.loaded()) {
         if (roomAnimT_ >= kRoomAnimSecs && other.shop >= 0) { // the old shop has squished away
+            const bool wasNext = other.shop == MatPreview::following(cur.shop);
             other.walls.unload();
             other.props.unload();
             other.shop = -1;
+            if (wasNext) matPreview_.nextRoom(cur.shop, false);
         }
         return true;
     }
     // We draw after C3D_FrameBegin: the previous frame no longer reads what is replaced here.
     const u64 t0 = osGetTime();
-    char path[64];
-    bool ok = roomCommon_.loaded() || roomCommon_.load("romfs:/baked/mat_room/mat_room_common.ttm");
+    bool ok = roomCommon_.loaded() || matPreview_.loadCommon(roomCommon_);
     const bool first = cur.shop < 0; // MakeAToon's first shop is posed in place, not dropped
     RoomShop& slot = first ? cur : other;
-    slot.walls.unload();
-    slot.props.unload();
-    slot.shop = -1;
-    snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_%s_walls.ttm", kRoomShops[shop]);
-    ok = ok && slot.walls.load(path);
-    snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_%s_props.ttm", kRoomShops[shop]);
-    ok = ok && slot.props.load(path);
+    // Back during the squish can immediately reuse the outgoing room.
+    if (slot.shop != shop) {
+        slot.walls.unload();
+        slot.props.unload();
+        slot.shop = -1;
+        ok = ok && matPreview_.loadShop(shop, slot.walls, slot.props);
+    }
     if (!ok) {
         roomFailed_ = true;
         releaseRoom();
-        TT_LOG("frontend: no Make-A-Toon room (%s); the plain preview instead", path);
+        TT_LOG("frontend: no Make-A-Toon room (%s); the plain preview instead", kRoomShops[shop]);
         return false;
     }
     slot.shop = shop;
@@ -977,10 +978,12 @@ bool FrontEnd::ensureRoom() {
         playRoomCrash();
         for (int i = 0; i < 6; i++) { // optional: a missing frame only loses the puff
             if (roomSmoke_[i].loaded()) continue;
-            snprintf(path, sizeof path, "romfs:/baked/mat_room/mat_room_smoke_%d.ttm", i + 1);
-            roomSmoke_[i].load(path);
+            matPreview_.loadSmoke(i, roomSmoke_[i]);
         }
     }
+    // After Back, the next shop may still be on screen. Defer its ticket
+    // until it leaves, so two copies never compete during the animation.
+    matPreview_.nextRoom(shop, first, roomShops_[1 - roomCur_].shop);
     TT_LOG("frontend: mat room %s %s (%lu linear bytes, %u tris, %u ms)", kRoomShops[shop], first ? "posed" : "drops in",
            (unsigned long)(slot.walls.linearBytes() + slot.props.linearBytes()),
            unsigned(slot.walls.numTriangles() + slot.props.numTriangles()), unsigned(osGetTime() - t0));
@@ -1086,6 +1089,10 @@ void FrontEnd::drawLoadingScroll(const char* label) {
 }
 
 void FrontEnd::drawTop(render::Renderer& renderer) {
+    if (screen_ == Screen::Make && ui::needsMatArt()) {
+        render::Model atlas;
+        if (matPreview_.takeAtlas(atlas)) ui::adoptMatArt(atlas);
+    }
     const bool room = screen_ == Screen::Make && ensureRoom();
     if (!room && roomCommon_.loaded()) releaseRoom(); // left Make-A-Toon: the previous frame is complete
     // The title logo covers the top third: aim higher there so the toon stands below it.
@@ -1337,7 +1344,12 @@ void FrontEnd::drawPickBottom() {
     namespace th = ui::theme;
     if (!pickArt_.loaded() && !pickArtTried_) {
         pickArtTried_ = true; // one attempt per visit; a missing file logs once
-        if (!pickArt_.load("romfs:/baked/pick_a_toon.ttm")) TT_LOG("frontend: no pick_a_toon.ttm");
+        if (!matPreview_.loadPicker(pickArt_)) TT_LOG("frontend: no pick_a_toon.ttm");
+    }
+    if (prepareCreator_) {
+        prepareCreator_ = false;
+        if (net_ && net_->numAvatars() < net::kMaxAvatars && !roomFailed_)
+            matPreview_.firstRoom(ui::needsMatArt());
     }
     C3D_Tex* bg = pickArt_.loaded() ? pickArt_.texture(0) : nullptr;
     C3D_Tex* trash = pickArt_.loaded() ? pickArt_.texture(1) : nullptr;

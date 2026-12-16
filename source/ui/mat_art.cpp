@@ -30,6 +30,14 @@ Tex3DS_SubTexture subTexture(MatArt art, bool flipX) {
 
 } // namespace
 
+bool needsMatArt() { return !gTried; }
+
+void adoptMatArt(render::Model& prepared) {
+    if (gTried || !prepared.loaded()) return;
+    gArt.swap(prepared);
+    gTried = true;
+}
+
 bool drawMatArt(MatArt art, float x, float y, float w, float h, float z, bool flipX) {
     C3D_Tex* tex = atlas();
     if (!tex || int(art) < 0 || int(art) >= int(MatArt::Count)) return false;
