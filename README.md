@@ -307,6 +307,26 @@ arrival on Punchline Place and a pad return, in order. It rejects disconnects,
 missing steps and any measured late start after the startup sample. Keep the
 log from each run separate and remove the autotest file before regular play.
 
+To time both Toontown Central HQ doors from a fresh launch, select 60 fps
+and start offline in the playground with these two lines in the world
+autotest file.
+
+```text
+only ttc_hq:
+shots off
+```
+
+Use `python3 tools/perf_test/frame_report.py --check-hq-60 path/to/log.txt`.
+The route goes in the front, out the back, in the back and out the front.
+The check rejects missed starts, missing counters, incomplete crossings
+and late traces after the last full sample. For a separate visual check
+use `shots on` and decode the six views with `tools/dev/decode_shot.py`.
+Remove the autotest file before returning to ordinary play.
+
+For a local emulator stress test with 48 moving simulated peers on each
+playground visit, see `tools/perf_test/crowd_travel.py --help`. Use
+`--hq --stereo` to include both Loopy Lane HQ doors at full depth.
+
 ## Layout
 
 | Path | Purpose |

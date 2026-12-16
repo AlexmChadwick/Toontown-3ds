@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import runpy
 
 module = runpy.run_path(str(Path(__file__).with_name('frame_report.py')))
@@ -78,3 +79,36 @@ for bad in (motion, streets.replace('2226', '2301'), streets.replace('padnav:', 
         continue
     raise AssertionError('accepted a late, disconnected or incomplete street test')
 print('60 fps street check passed timing, coverage, controls and live return cases')
+
+check_hq = module['check_hq']
+hq = startup.split('pacing:')[0]
+clock = 0
+for visit, (door, opposite) in enumerate((('front', 'back'), ('back', 'front'))):
+    for i, (step, seconds) in enumerate((
+            (f'approach sz20:toon_landmark_hqTT_DNARoot/door_{visit}', 4),
+            ('enter ' + door, 1), ('inside ' + door, 7),
+            ('approach door_origin_' + str(1 - visit), 0), ('outside ' + opposite, 7))):
+        label = 'ttc_hq: ' + step
+        hq += f"[{clock}] autotest: step {visit*5+i} '{label}'\n"
+        if i in (2, 4):
+            zone = 2520 if i == 2 else 2000
+            hq += (f'transition: door out start -> zone {zone}\nload: cover zone {zone}\n'
+                   f'transition: door in complete in zone {zone}\n')
+        for _ in range(seconds):
+            clock += 1000
+            hq += f'[{clock}] ' + window(label)
+hq += f'[{clock+400}] ' + finish
+assert check_hq(hq) == 37 * 60
+for bad in (hq.replace('zone 2520', 'zone 2000', 1), hq.replace('enter back', 'enter front'),
+            hq.replace('60 late 0', '30 late 0'), hq.replace('59.8', '35.0'),
+            hq.replace(finish, 'prof: late 2 vblanks\n' + finish),
+            hq.replace('transition: door in complete in zone 2000', ''),
+            hq.replace('autotest: finished', 'PANIC: failed\n' + finish),
+            *(re.sub(rf'\[{t}\] pacing: [^\n]+\nstats: [^\n]+\n', '', hq)
+              for t in range(1000, clock + 1, 1000))):
+    try:
+        check_hq(bad)
+    except ValueError:
+        continue
+    raise AssertionError('accepted a late or incomplete HQ test')
+print('Central HQ check passed route, both exits, partial window and missing counter cases')

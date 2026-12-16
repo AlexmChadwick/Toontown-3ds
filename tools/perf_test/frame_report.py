@@ -48,15 +48,17 @@ def check_timing(log, required):
         raise ValueError('expected a single 60 fps target with no switches')
     if 'shot: ' in log:
         raise ValueError('repeat with shots off for timing')
+    if 'prof: late ' in log.partition('pacing: ')[2]:
+        raise ValueError('late frame trace after startup, including the final partial window')
     measured = set()
     count = 0
     for label, _, starts, late, longest, fps, boundary in samples(log):
         if boundary == 'startup':
             continue
-        if not starts or not fps or not longest:
-            raise ValueError('empty timing window for ' + label)
         if late:
             raise ValueError(f'{label} missed {late} of {starts} frame starts, worst gap {longest} VBlanks')
+        if not (58 <= starts <= 62 and 58 <= fps <= 62 and longest == 1):
+            raise ValueError('outside the 60 fps cadence for ' + label)
         measured.add(label)
         count += starts
     missing = [label for label in required if label not in measured]
@@ -67,6 +69,35 @@ def check_timing(log, required):
 
 def check_motion(log):
     return check_timing(log, MOTION)
+
+
+def check_hq(log):
+    """Require a cold Central round trip through both HQ entrances."""
+    for error in ('PANIC:', 'load: failed', 'cannot approach', 'autotest: TIMEOUT', 'assets: batch failed',
+                  'net: PARSE', 'net: ejected', 'reconnect wait'):
+        if error in log:
+            raise ValueError(error)
+    hq = 'approach sz20:toon_landmark_hqTT_DNARoot/door_'
+    steps = (hq + '0', 'enter front', 'inside front', 'approach door_origin_1', 'outside back',
+             hq + '1', 'enter back', 'inside back', 'approach door_origin_0', 'outside front')
+    if re.findall(r"autotest: step \d+ '([^']+)'", log) != ['ttc_hq: ' + s for s in steps]:
+        raise ValueError('expected only the Central HQ route in order')
+    expected = []
+    for zone in (2520, 2000, 2520, 2000):
+        expected.extend([f'transition: door out start -> zone {zone}', f'load: cover zone {zone}',
+                         f'transition: door in complete in zone {zone}'])
+    actual = re.findall(r'(?:transition: \w+ (?:out start ->|in complete in)|load: cover) zone \d+', log)
+    if actual != expected:
+        raise ValueError('incomplete, extra or out-of-order crossings')
+    count = check_timing(log, ['ttc_hq: ' + steps[i] for i in (0, 2, 4, 5, 7, 9)])
+    times = [int(t) for t in re.findall(r'^\[(\d+)\] pacing: ', log, re.M)]
+    start = re.search(r'^\[(\d+)\] autotest: step ', log, re.M)
+    end = re.search(r'^\[(\d+)\] autotest: finished', log, re.M)
+    if (len(times) < 37 or not start or not end or not 0 <= times[0] - int(start[1]) < 1500
+            or not 0 <= int(end[1]) - times[-1] < 1200
+            or any(not 800 < b - a < 1800 for a, b in zip(times, times[1:]))):
+        raise ValueError('missing or interrupted HQ timing data')
+    return count
 
 
 def check_streets(log):
@@ -111,6 +142,8 @@ if __name__ == '__main__':
                         help='require the full 60 fps motion test and zero late starts after startup')
     parser.add_argument('--check-streets-60', action='store_true',
                         help='require both street round trips and zero late starts after startup')
+    parser.add_argument('--check-hq-60', action='store_true',
+                        help='require both Central HQ doors from startup and no subsequent late frames')
     args = parser.parse_args()
     try:
         log = args.log.read_text(errors='replace')
@@ -119,5 +152,7 @@ if __name__ == '__main__':
             print(f'{check_motion(log)} measured frame starts on time after startup')
         if args.check_streets_60:
             print(f'{check_streets(log)} measured frame starts on time after startup with both returns')
+        if args.check_hq_60:
+            print(f'{check_hq(log)} measured frame starts on time after startup with both Central HQ returns')
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
