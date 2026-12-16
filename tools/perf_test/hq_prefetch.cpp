@@ -44,10 +44,97 @@ static void check(HqPrefetch& prep, const HqDoor& door, int part, bool staged, b
     assert(probe.staged == staged && probe.direct == (!staged || reject));
 }
 
-int main() {
+static void verifyPreview(const PlacePoints& anchors) {
+    const HqDoor* pair[2]{};
+    for (int i = 0; i < anchors.count; ++i) {
+        if (const auto* door = hqAnchor(anchors.points[i].name)) pair[door->n] = door;
+    }
+    HqPrefetch owner;
+    {
+        HqPrefetch job;
+        if (!pair[0] && !pair[1]) {
+            assert(!job.preparePreview(anchors));
+            return;
+        }
+        assert(pair[0] && pair[1] && job.preparePreview(anchors));
+        owner.prepare(pair[0], pair[1]);
+        assert(owner.takePrepared(job));
+        assert(!owner.takePrepared(job));
+    }
+    for (const auto* d : pair)
+        for (int i = 0; i < HqPrefetch::kParts; ++i) check(owner, *d, i, d->flat);
+}
+
+static void dockPreview(PlacePoints& anchors) {
+    char pts[] =
+        "tb7:toon_landmark_hqDD_SZ_DNARoot/door_1 -18.176 104.147 1.667 -90.00\n"
+        "tb7:toon_landmark_hqDD_SZ_DNARoot/door_1_door_origin -18.176 104.147 1.667 -90.00\n"
+        "tb7:toon_landmark_hqDD_SZ_DNARoot/door_0 -7.851 104.147 1.667 90.00\n";
+    FILE* stream = fmemopen(pts, sizeof(pts) - 1, "r");
+    assert(stream);
+    anchors.read(stream);
+    assert(anchors.count == 3 && !std::fclose(stream));
+    HqDoor front = *hqAnchor(anchors.points[2].name);
+    HqDoor back = *hqAnchor(anchors.points[0].name);
+    char key[] = "hqDD_SZ"; // distinct door and name addresses across translation units
+    front.hq = back.hq = key;
+    const auto* street = hqAnchor("tb29:toon_landmark_hqDD_DNARoot/door_0");
+    HqPrefetch job, owner;
+    anchors.count = 2;
+    assert(!job.preparePreview(anchors)); // alias cannot fill a missing side
+    anchors.count = 3;
+    anchors.points[3] = anchors.points[0];
+    ++anchors.count;
+    assert(!job.preparePreview(anchors)); // ambiguous pair
+    --anchors.count;
+    const auto saved = anchors.points[2];
+    std::strcpy(anchors.points[2].name, "tb29:toon_landmark_hqDD_DNARoot/door_0");
+    assert(!job.preparePreview(anchors)); // street and playground cannot share a pair
+    anchors.points[2] = saved;
+    assert(job.preparePreview(anchors));
+    owner.prepare(street, &back);
+    owner.pump();
+    owner.pump();
+    assert(!owner.takePrepared(job));
+    check(owner, *street, 0, true);
+    check(owner, back, 0, false); // no partial handoff or missed pump
+    owner.pump();
+    check(owner, back, 0, true);
+    owner.prepare(&back, &front);
+    assert(!owner.takePrepared(job));
+    owner.prepare(&front, &back);
+    assert(owner.takePrepared(job));
+    owner.prepare(hqAnchor(anchors.points[2].name), hqAnchor(anchors.points[0].name));
+    assert(!owner.takePrepared(owner));
+    job.prepare(&front, &back);
+    for (int i = 0; i < 8; ++i) job.pump(); // last part missing
+    assert(!owner.takePrepared(job));
+    for (int i = 0; i < HqPrefetch::kParts; ++i) {
+        check(owner, front, i, true);
+        check(owner, back, i, true);
+    }
+}
+
+int main(int argc, char** argv) {
     char dir[] = "/tmp/tt-hq.XXXXXX", root[PATH_MAX];
     assert(realpath("romfs", root) && mkdtemp(dir) && !chdir(dir));
     assert(!symlink(root, "romfs:"));
+    // Optional pipeline sweep: pass absolute paths to the baked zones/*.pts.
+    for (int i = 1; i < argc; ++i) {
+        FILE* stream = std::fopen(argv[i], "r");
+        assert(stream);
+        PlacePoints points;
+        points.read(stream);
+        assert(!std::ferror(stream) && !std::fclose(stream));
+        verifyPreview(points);
+    }
+    PlacePoints dock;
+    dockPreview(dock);
+    PlacePoints melody{};
+    std::strcpy(melody.points[0].name, "tb4:toon_landmark_hqMM_DNARoot/door_0");
+    std::strcpy(melody.points[1].name, "tb4:toon_landmark_hqMM_DNARoot/door_1");
+    melody.count = 2;
+    verifyPreview(melody); // only side 1 swings
     const auto* a = hqAnchor("tb42:toon_landmark_hqTT_DNARoot/door_0");
     const auto* b = hqAnchor("sz20:toon_landmark_hqTT_DNARoot/door_1");
     assert(a && b && a->n == 0 && b->n == 1);
@@ -85,6 +172,9 @@ int main() {
     prep.prepare(&kHqDoors[4], &kHqDoors[5]);
     check(prep, *a, 1, false); // stale bytes were discarded
     assert(!unlink("romfs:"));
+    HqPrefetch missing;
+    assert(!missing.preparePreview(dock));
+    assert(!prep.takePrepared(missing));
     prep.pump();
     prep.pump(); // failed open leaves the direct loader available
     check(prep, kHqDoors[4], 0, false);
