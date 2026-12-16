@@ -1,5 +1,5 @@
 #include "world/legacy_hq.h"
-#include "world/interior_preview.h"
+#include "world/scene_model_preview.h"
 #include "world/place.h"
 
 #include "render/quality.h"
@@ -130,12 +130,14 @@ struct Preview {
     bool pointsReady = false;
     data::SnapshotBytes exterior;
     data::SnapshotBytes minimap;
+    RidePreview rides;
+    u32 retainedTrolleyZone = 0;
     Zone::Metadata metadata;
     tt::crash::WorkerStack stack;
     Thread worker = nullptr;
 };
 Preview* pending = nullptr;
-InteriorPreview interior;
+SceneModelPreview interior;
 u32 requested = 0;
 
 void previewWorker(void* arg) {
@@ -164,6 +166,8 @@ void previewWorker(void* arg) {
         snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%u.tmap", unsigned(branch));
         job.minimap.read(path);
     }
+    if (kind == PlaceKind::Playground && job.metadata.matches(job.path))
+        job.rides.prepare(job.zoneId, job.retainedTrolleyZone);
 }
 
 bool previewDone() {
@@ -176,7 +180,7 @@ bool previewDone() {
 
 } // namespace
 
-void Place::preview(u32 zoneId) {
+void Place::preview(u32 zoneId, u32 retainedTrolleyZone) {
     if (requested == zoneId || !previewDone()) return;
     interior.cancel();
     delete pending;
@@ -196,6 +200,7 @@ void Place::preview(u32 zoneId) {
     auto* job = new(std::nothrow) Preview;
     if (!job) return;
     job->zoneId = zoneId;
+    job->retainedTrolleyZone = retainedTrolleyZone;
     if (tzPath(zoneId, job->path, sizeof(job->path)))
         job->worker = threadCreate(previewWorker, job, 32 * 1024, 0x32, 0, false);
     if (job->worker) pending = job;
@@ -286,6 +291,7 @@ void Place::draw(render::Renderer& renderer, const C3D_FVec& eye) {
 
 void Place::unload() {
     mapPreview_.reset();
+    ridePreview_ = {};
     zone_.unload();
     model_.unload();
     collision_.unload();
@@ -314,6 +320,11 @@ bool Place::load(u32 zoneId, data::SnapshotBytes* exterior) {
             TT_LOG("place: prepared street exterior for zone %lu", static_cast<unsigned long>(zoneId));
         if (ok && prepared && pending->zoneId == zoneId && mapPreview_.take(pending->minimap))
             TT_LOG("place: prepared map for zone %lu", static_cast<unsigned long>(zoneId));
+        if (ok && prepared && pending->zoneId == zoneId) {
+            ridePreview_ = std::move(pending->rides);
+            if (ridePreview_.trolley)
+                TT_LOG("place: prepared trolley for zone %lu", static_cast<unsigned long>(zoneId));
+        }
         preview(0); // Release the joined job only after copying its points.
         if (!ok) {
             TT_LOG("place: %s", zone_.error());

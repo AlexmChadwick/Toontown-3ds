@@ -30,6 +30,7 @@ struct Slot {
     render::Anim anim;
     int fd = -1;
     AssetLoader::FileBytes bytes;
+    data::ModelSnapshot snapshot;
     size_t prefixBytes = 0; // nonzero keeps the descriptor after this exact read
 
     void discard() {
@@ -59,6 +60,7 @@ Slot* slotFor(LoadTicket t) {
 
 void freeSlot(Slot& s) { // lock held; staging already empty
     s.bytes = {};
+    s.snapshot.reset();
     s.state = SlotState::Free;
     if (++s.gen == 0) s.gen = 1;
 }
@@ -99,6 +101,8 @@ bool step() {
                 job->fd = -1;
             }
         }
+    } else if (job->snapshot) {
+        ok = data::loadModelSnapshot(job->model, job->path, job->snapshot);
     } else {
         ok = job->kind == Kind::Model ? job->model.load(job->path) : job->anim.load(job->path);
     }
@@ -123,7 +127,8 @@ void loaderMain(void*) {
     }
 }
 
-LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {}, size_t prefixBytes = 0) {
+LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {}, size_t prefixBytes = 0,
+                   data::ModelSnapshot* snapshot = nullptr) {
     if (!gInit) AssetLoader::init();
     LoadTicket t = kNoTicket;
     LightLock_Lock(&gLock);
@@ -134,6 +139,7 @@ LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {
         s.bytes = std::move(bytes);
         s.prefixBytes = prefixBytes;
         snprintf(s.path, sizeof(s.path), "%s", path);
+        if (snapshot && *snapshot && (*snapshot)->matches(path)) s.snapshot = std::move(*snapshot);
         s.seq = ++gSeq;
         s.state = SlotState::Queued;
         t = makeTicket(i);
@@ -176,6 +182,9 @@ void AssetLoader::shutdown() {
 }
 
 LoadTicket AssetLoader::requestModel(const char* path) { return request(Kind::Model, path); }
+LoadTicket AssetLoader::requestModel(const char* path, data::ModelSnapshot& snapshot) {
+    return request(Kind::Model, path, {}, 0, &snapshot);
+}
 LoadTicket AssetLoader::requestAnim(const char* path) { return request(Kind::Anim, path); }
 
 LoadTicket AssetLoader::requestOpen(const char* path) {

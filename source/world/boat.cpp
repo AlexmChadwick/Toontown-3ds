@@ -5,12 +5,13 @@
 
 #include "core/log.h"
 #include "world/boat_paths.h"
+#include "world/ride_preview.h"
 
 namespace tt::world {
 
 namespace {
 
-constexpr const char* kModelPath = "sdmc:/3ds/toontown3ds/data/zones/1000_boat.ttm";
+constexpr const char* kModelPath = RidePreview::kBoat;
 constexpr const char* kDeckPath = "sdmc:/3ds/toontown3ds/data/zones/1000_boat.ttc";
 constexpr const char* kSfxPaths[] = {
     "sdmc:/3ds/toontown3ds/data/audio/boat_bell.tsnd",
@@ -39,9 +40,9 @@ struct PierSpec {
     float heading;
 };
 constexpr PierSpec kPierSpecs[2] = {
-    {"sdmc:/3ds/toontown3ds/data/zones/1000_pier_east.ttm", "sdmc:/3ds/toontown3ds/data/zones/1000_pier_east.ttc",
+    {RidePreview::kPiers[0], "sdmc:/3ds/toontown3ds/data/zones/1000_pier_east.ttc",
      {-105.389381f, -7.499506f, 5.267346f}, -90.0f},
-    {"sdmc:/3ds/toontown3ds/data/zones/1000_pier_west.ttm", "sdmc:/3ds/toontown3ds/data/zones/1000_pier_west.ttc",
+    {RidePreview::kPiers[1], "sdmc:/3ds/toontown3ds/data/zones/1000_pier_west.ttc",
      {55.554008f, 12.140208f, 5.279396f}, 90.0f},
 };
 constexpr float kPierFlat = 0.25f;
@@ -149,10 +150,11 @@ void BoatActor::pose(u32 nowMs) {
     x_ = p[0], y_ = p[1], z_ = p[2], h_ = p[3];
 }
 
-void BoatActor::setZone(u32 zone) {
+void BoatActor::setZone(u32 zone, RidePreview* preview) {
     const bool want = zone == 1000;
     if (want == piersWanted_) return;
     piersWanted_ = want;
+    boatPreview_ = want && preview ? std::move(preview->boat) : nullptr;
     if (!want) {
         unloadPiers();
         return;
@@ -160,7 +162,8 @@ void BoatActor::setZone(u32 zone) {
     for (int i = 0; i < kPiers; i++) {
         Pier& p = piers_[i];
         if (!p.collision.load(kPierSpecs[i].collision)) TT_LOG("boat: no pier collision %s", kPierSpecs[i].collision);
-        p.ticket = AssetLoader::requestModel(kPierSpecs[i].model);
+        auto snapshot = preview ? std::move(preview->piers[i]) : nullptr;
+        p.ticket = AssetLoader::requestModel(kPierSpecs[i].model, snapshot);
         p.pitch = 1e9f; // placed on the next update
     }
     pierSolids_.floor = &BoatActor::pierFloor;
@@ -305,7 +308,7 @@ void BoatActor::pierPush(void* self, float* x, float* y, float z, float radius) 
 
 void BoatActor::update(u32 nowMs) {
     // The model loads on the background loader; swap it in when it is ready.
-    if (wantModel_ && modelTicket_ == kNoTicket) modelTicket_ = AssetLoader::requestModel(kModelPath);
+    if (wantModel_ && modelTicket_ == kNoTicket) modelTicket_ = AssetLoader::requestModel(kModelPath, boatPreview_);
     if (modelTicket_ != kNoTicket) {
         const LoadStatus st = AssetLoader::poll(modelTicket_);
         if (st == LoadStatus::Ready) {

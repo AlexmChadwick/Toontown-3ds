@@ -16,6 +16,7 @@
 #include <3ds.h>
 #include <memory>
 
+#include "core/model_snapshot.h"
 #include "render/anim.h"
 #include "render/model.h"
 
@@ -38,6 +39,9 @@ public:
 
     // Queue a file; kNoTicket when every slot is busy (try again next frame).
     static LoadTicket requestModel(const char* path);
+    // Transfer matching bytes only when a slot accepts this exact path.
+    // A queued or in-flight ticket owns the bytes through cancellation.
+    static LoadTicket requestModel(const char* path, data::ModelSnapshot& snapshot);
     static LoadTicket requestAnim(const char* path);
     // Optional SD lookahead, serviced after model and animation requests.
     // No ticket without a running worker. takeOpen transfers the descriptor

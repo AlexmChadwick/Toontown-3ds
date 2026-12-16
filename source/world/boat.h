@@ -29,6 +29,7 @@
 
 namespace tt::world {
 
+struct RidePreview;
 class BoatActor {
 public:
     // Donald's attachment point on the boat (DistributedDonaldDock.generate: setPos(0, -1, 3.95)).
@@ -36,7 +37,7 @@ public:
 
     void handleEvent(const net::Event& ev, const net::Client& client);
     // The current place: the piers load in the Donald's Dock playground (1000) and unload elsewhere.
-    void setZone(u32 zone);
+    void setZone(u32 zone, RidePreview* preview = nullptr);
     // Floor and walls of the two piers at their current pitch (nullptr outside Donald's Dock).
     const DynamicSolids* pierSolids() const { return piersReady_ ? &pierSolids_ : nullptr; }
     void update(u32 nowMs);
@@ -85,6 +86,7 @@ private:
     enum Sfx { kBell, kFoghorn, kCreak, kLap, kSfxCount };
 
     render::Model model_;
+    data::ModelSnapshot boatPreview_;
     LoadTicket modelTicket_ = kNoTicket;
     bool wantModel_ = false;
     CollisionWorld deck_;

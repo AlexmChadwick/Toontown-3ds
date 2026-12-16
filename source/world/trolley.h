@@ -16,10 +16,13 @@
 namespace tt::world {
 
 class ToonAvatar;
+struct RidePreview;
 class TrolleyRide {
 public:
     // New zone: the station transform of this playground (none outside the six trolley hoods).
-    void setZone(u32 zoneId);
+    void setZone(u32 zoneId, RidePreview* preview = nullptr);
+    // Streets and interiors clear station interaction but keep the car.
+    u32 retainedZone() const { return car_.loaded() ? hood_ : 0; }
     void handleEvent(const net::Event& ev, net::Client& client, u32 nowMs);
     // Every frame (not seated): boards when the toon at (x, y, z) walks into the station sphere
     // while the trolley waits. hp <= 0 can't board (Trolley.py "trolley HFA").

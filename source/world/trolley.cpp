@@ -8,6 +8,7 @@
 
 #include "core/log.h"
 #include "world/collision.h"
+#include "world/ride_preview.h"
 
 namespace tt::world {
 
@@ -32,7 +33,9 @@ const Station kStations[] = {
 
 } // namespace
 
-void TrolleyRide::setZone(u32 zoneId) {
+void TrolleyRide::setZone(u32 zoneId, RidePreview* preview) {
+    // Release an unused snapshot even if the old car is still resident.
+    auto snapshot = preview ? std::move(preview->trolley) : nullptr;
     const u32 previousHood = hood_;
     has_ = false;
     seat_ = -1;
@@ -52,8 +55,8 @@ void TrolleyRide::setZone(u32 zoneId) {
     car_.unload();
     if (has_) {
         char path[80];
-        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%lu_trolley.ttm", static_cast<unsigned long>(hood_));
-        car_.load(path); // absent on older SD sets: the car stays baked into the zone then
+        RidePreview::trolleyPath(hood_, path);
+        data::loadModelSnapshot(car_, path, snapshot); // older sets have the car baked into the zone
     }
 }
 

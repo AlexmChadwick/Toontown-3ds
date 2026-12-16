@@ -19,6 +19,7 @@
 #include "world/hood.h"
 #include "world/place_exit.h"
 #include "world/place_points.h"
+#include "world/ride_preview.h"
 #include "world/zone.h"
 
 namespace tt::world {
@@ -38,10 +39,11 @@ public:
     // True if this zone's files are present (so a tunnel/door can lead there).
     static bool available(u32 zoneId);
     // Main thread only. Zero abandons any outstanding destination.
-    static void preview(u32 zoneId);
+    static void preview(u32 zoneId, u32 retainedTrolleyZone = 0);
     static void shutdownPreview();
     bool load(u32 zoneId, data::SnapshotBytes* exterior = nullptr);
     data::SnapshotBytes& mapPreview() { return mapPreview_; }
+    RidePreview& ridePreview() { return ridePreview_; }
     void unload();
     u32 zoneId() const { return zoneId_; }
     PlaceKind kind() const { return placeKind(zoneId_); }
@@ -98,6 +100,7 @@ private:
     char pointsPath_[96] = {};
     PlacePoints anchors_;
     data::SnapshotBytes mapPreview_;
+    RidePreview ridePreview_;
 };
 
 } // namespace tt::world
