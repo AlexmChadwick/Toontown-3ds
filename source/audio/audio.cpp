@@ -8,6 +8,7 @@
 #include "world/asset_loader.h"
 
 #include "core/crash.h"
+#include "core/read_snapshot.h"
 
 #include <3ds.h>
 #include <cstdio>
@@ -667,6 +668,10 @@ static void publishSfx(Sfx& s, const SfxPrefix& prefix, void* data) {
 }
 
 SfxId loadSfx(const char* path) {
+    return loadSfx(path, nullptr);
+}
+
+SfxId loadSfx(const char* path, data::SnapshotBytes* preview) {
     if (!gOk) return kInvalidSfx;
     SfxId id = kInvalidSfx;
     for (SfxId i = 0; i < kMaxSfx; ++i)
@@ -696,7 +701,8 @@ SfxId loadSfx(const char* path) {
         TT_LOG("audio: sfx table full (%d)", kMaxSfx);
         return kInvalidSfx;
     }
-    FILE* f = fopen(path, "rb");
+    data::ReadSnapshot source(path, preview, data::ReadSnapshot::OnMiss::Stream);
+    FILE* f = source.get();
     if (!f) {
         TT_LOG("audio: cannot open %s", path);
         return kInvalidSfx;
@@ -706,16 +712,11 @@ SfxId loadSfx(const char* path) {
     const TsndHeader& h = prefix.header;
     if (!readSfxPrefix(f, prefix)) {
         TT_LOG("audio: %s: truncated SFX prefix", path);
-        fclose(f);
         return kInvalidSfx;
     }
-    if (!validHeader(path, h)) {
-        fclose(f);
-        return kInvalidSfx;
-    }
+    if (!validHeader(path, h)) return kInvalidSfx;
     if (h.channels != 1 || h.numBlocks != 1) {
         TT_LOG("audio: %s: SFX must be mono, single block", path);
-        fclose(f);
         return kInvalidSfx;
     }
     uint32_t bytes = h.blockBytes;
@@ -732,11 +733,9 @@ SfxId loadSfx(const char* path) {
     }
     if (!data) {
         TT_LOG("audio: %s: out of linear memory (%lu B)", path, (unsigned long)bytes);
-        fclose(f);
         return kInvalidSfx;
     }
     const bool ok = fread(data, bytes, 1, f) == 1;
-    fclose(f);
     if (!ok) {
         TT_LOG("audio: %s: truncated", path);
         mem::LinearGuard g;

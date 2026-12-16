@@ -31,6 +31,8 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace tt::data { class SnapshotBytes; }
+
 namespace tt::audio {
 
 using SfxId = int;
@@ -65,6 +67,9 @@ void setMusicVolume(float v); // 0..1, default 0.8 (upstream base.playMusic volu
 
 // SFX. Loads the whole sound into linear memory. Returns kInvalidSfx on error.
 SfxId loadSfx(const char* path);
+// After checking for a prepared cue, consume a matching bundled preview.
+// An absent or unrelated preview keeps the usual single-pass file read.
+SfxId loadSfx(const char* path, data::SnapshotBytes* preview);
 // Hint only. loadSfx still owns playback time and synchronously handles misses.
 void prepareSfx(const char* path);
 void cancelPreparedSfx();
