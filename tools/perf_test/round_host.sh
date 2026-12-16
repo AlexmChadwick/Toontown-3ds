@@ -25,6 +25,8 @@ run() {
         "$out/$test" "$data"/zones/{2000,2200,2300}.tz
     elif [[ $test == ride_preview ]]; then
         "$out/$test" "$data/zones"
+    elif [[ $test == prefill ]]; then
+        "$out/$test" "$data/audio/encntr_general_bg.tsnd" "$data/audio/st_2000.tsnd" "$data/audio/in_2000.tsnd" romfs/baked/audio/ttc_nbrhood.tsnd
     elif [[ $test == zone_open ]]; then
         # glibc rchar; before exact metadata reads 2200 read 553312, 2300 598241 bytes.
         "$out/$test" 500000 "$data"/zones/{2000,2200,2300}.tz
@@ -45,6 +47,7 @@ link=-Wl,--gc-sections
 if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
 run battle_hit -O2 -ffunction-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
 run battle_cache -O2 tools/perf_test/battle_cache.cpp
+run prefill -O2 tools/perf_test/prefill.cpp
 run ride_preview -O2 -iquote tools/perf_test/loader_stubs -Itools/perf_test/loader_stubs tools/perf_test/ride_preview.cpp
 run map_key -O2 source/ui/test/map_key_test.cpp
 run map_controls -O2 source/ui/test/map_controls_test.cpp

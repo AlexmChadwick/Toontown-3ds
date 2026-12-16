@@ -317,6 +317,7 @@ int main() {
     }
     // Audio: silent (not fatal) if the DSP is unavailable, e.g. no sdmc:/3ds/dspfirm.cdc on hardware.
     tt::audio::init();
+    if (bundled && heapRep.heap >= tt::mem::kHeapBudget) tt::audio::preloadBattleOpening();
     // Playground music per hood (toontown/safezone/*SafeZoneLoader.py musicFile): TTC is in
     // RomFS, the others on the SD set (tools/pipeline/bake_hoods.py).
     auto musicPath = [](char (&path)[80], u32 zone, tt::world::PlaceKind kind) {
@@ -3794,8 +3795,7 @@ int main() {
                 if (inBattle != battle.active()) {
                     inBattle = battle.active();
                     if (tt::audio::available()) {
-                        const char* path = "sdmc:/3ds/toontown3ds/data/audio/encntr_general_bg.tsnd";
-                        if (!inBattle || !tt::audio::playMusic(path, true, 200))
+                        if (!inBattle || !tt::audio::playMusic(tt::audio::kBattleTrack, true, 200))
                             playPlaceMusic(place.zoneId());
                     }
                     if (!inBattle) cancelRewardMusic();

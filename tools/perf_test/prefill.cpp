@@ -1,4 +1,5 @@
 #include "audio/prefill.h"
+#include "audio/battle_opening.h"
 
 #include <cassert>
 #include <cstdio>
@@ -30,6 +31,25 @@ static void checkTrack(const char* path) {
     assert(!fclose(view) && h.blockStride);
     const auto start = musicStartup(h, true, 7, 128 * 1024);
     assert(matchesPrefix(h, start, n) && !matchesPrefix(h, start, n - 1));
+    BattleOpening opening;
+    FILE* shortFile = fmemopen(prefix, n - 1, "rb");
+    assert(shortFile && !opening.read(shortFile) && !fclose(shortFile));
+    assert(!opening.position(regular, kBattleTrack, h, start));
+    assert(opening.read(regular));
+    for (int replay = 0; replay < 3; ++replay) {
+        rewind(regular);
+        assert(!opening.position(regular, "street", h, start));
+        auto changed = h;
+        ++changed.sampleRate;
+        assert(!opening.position(regular, kBattleTrack, changed, start));
+        assert(!opening.position(regular, kBattleTrack, h, {0, 0}));
+        assert(ftell(regular) == 0);
+        const auto* data = opening.position(regular, kBattleTrack, h, start);
+        assert(data && !memcmp(data, prefix + h.dataOffset, start.bytes));
+        assert(ftell(regular) == long(n));
+    }
+    assert(fgetc(regular) == fgetc(staged));
+    assert(!fseek(staged, long(n), SEEK_SET));
     unsigned char a[kMusicPrefix], b[kMusicPrefix];
     assert(fseek(regular, long(h.dataOffset), SEEK_SET) == 0);
     assert(fread(a, 1, start.bytes, regular) == start.bytes && !memcmp(a, prefix + h.dataOffset, start.bytes));

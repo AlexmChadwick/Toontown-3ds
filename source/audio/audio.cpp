@@ -3,6 +3,7 @@
 #include "render/quality.h"
 #include "audio/prefill.h"
 #include "audio/music_preview.h"
+#include "audio/battle_opening.h"
 #include "audio/sfx_stage.h"
 #include "world/asset_loader.h"
 
@@ -132,6 +133,7 @@ Music gMusic;
 static_assert(kMusicPrefix <= world::AssetLoader::kMaxPrefixBytes);
 world::LoadTicket gMusicTicket = world::kNoTicket;
 char gMusicPath[80] = {};
+BattleOpening gBattleOpening;
 
 void applyMusicGain() {
     float g = gMusic.volume * gMusic.fade;
@@ -445,6 +447,7 @@ bool init() {
 void shutdown() {
     if (!gOk) return;
     stopMusicNow();
+    gBattleOpening = {};
     if (gMusic.thread) {
         sendCmd(Cmd::Quit);
         tt::gpu::joinBounded(gMusic.thread, "audio stream");
@@ -462,6 +465,14 @@ void shutdown() {
 }
 
 bool available() { return gOk; }
+
+void preloadBattleOpening() {
+    if (!gOk || !gMusic.thread) return;
+    if (FILE* f = fopen(kBattleTrack, "rb")) {
+        if (gBattleOpening.read(f)) TT_LOG("audio: cached battle opening");
+        fclose(f);
+    }
+}
 
 void cancelPreparedMusic() {
     if (gMusicTicket) world::AssetLoader::cancel(gMusicTicket);
@@ -532,11 +543,13 @@ bool playMusic(const char* path, bool loop, int fadeInMs) {
     m.numSlots = slots;
     m.loop = loop && (m.hdr.flags & kFlagLoop);
     m.lead = musicStartup(m.hdr, m.loop, slots, kMusicRingBytes);
-    m.primed = fromPreview && matchesPrefix(m.hdr, m.lead, prefix.size);
+    const auto* opening = fromPreview && matchesPrefix(m.hdr, m.lead, prefix.size)
+        ? prefix.data.get() + m.hdr.dataOffset : gBattleOpening.position(f, path, m.hdr, m.lead);
+    m.primed = opening != nullptr;
     // Stop was acknowledged before this copy. The stream thread retains
     // the normal flush, queue, channel start and acknowledgement order.
     if (m.primed) {
-        memcpy(m.ring, prefix.data.get() + m.hdr.dataOffset, m.lead.bytes);
+        memcpy(m.ring, opening, m.lead.bytes);
         TT_LOG("audio: staged %u opening music bytes", unsigned(m.lead.bytes));
     }
     m.cursor = 0;
