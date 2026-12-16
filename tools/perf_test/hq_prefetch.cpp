@@ -67,6 +67,15 @@ int main() {
     }
     prep.prepare(a, b);
     for (int i = 0; i < 9; ++i) prep.pump();
+    for (int trip = 0; trip < 8; ++trip) {
+        prep.pause();
+        prep.prepare(a, b);
+        // No pumps or file reads between trips, even for the used leaves.
+        for (int part = 0; part < 4; ++part) {
+            check(prep, *a, part, true);
+            check(prep, *b, part, true);
+        }
+    }
     check(prep, *a, 0, true, true); // rejected staged decode retries ordinary loading
     check(prep, *a, 0, false);
     prep.pause();

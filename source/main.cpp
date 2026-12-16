@@ -3853,8 +3853,14 @@ int main() {
         // ---- end clerks ----
         toonCache.pump(); // previous GPU frame is complete: publish streamed poses
         // DistributedRace.setup loads TT_sky for every track; urban tracks (loadFog) set camera far 650.
-        sky.setZone(racing.active() ? 8000u : place.zoneId(),
-                    !racing.active() && (level.active() || tt::world::placeKind(place.zoneId()) == tt::world::PlaceKind::Interior));
+        // Returning outdoors loads the dome and two clouds. Give opening
+        // the street its own refresh. The card covers both eyes while
+        // streaming, and a short or cancelled stream always updates the
+        // sky before drawing the first uncovered frame.
+        const bool indoors = !racing.active() && (level.active() || place.kind() == tt::world::PlaceKind::Interior);
+        if (zonePhase != ZonePhase::Streaming || !tt::gpu::highFrameRate() || indoors ||
+            racing.active() || osGetTime() - zoneStreamT0 >= 34)
+            sky.setZone(racing.active() ? 8000u : place.zoneId(), indoors);
         tt::render::setPlaceFar(racing.active() && racing.urban() ? 650.0f
                                 : level.active() || tt::world::placeKind(place.zoneId()) == tt::world::PlaceKind::Interior
                                     ? 0.0f : tt::world::cameraFar(place.zoneId()));
@@ -3912,7 +3918,6 @@ int main() {
             const int eyeSign = stereoActive ? (e == 0 ? -1 : 1) : 0;
             // Indoors (interiors, facilities) gaps show OTPGlobals.DefaultBackgroundColor (0.3 grey),
             // not the playground sky blue.
-            const bool indoors = !racing.active() && (level.active() || tt::world::placeKind(place.zoneId()) == tt::world::PlaceKind::Interior);
             // Outdoors the clear and the draw-distance fog take the hood sky's horizon colour
             // (TT blue, BR grey, MM sunset, DL night), so distant chunks fade into the dome.
             const float* hz = sky.horizon();

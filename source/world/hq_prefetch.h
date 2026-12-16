@@ -70,8 +70,11 @@ public:
         pathFor(path, door, part);
         auto& bytes = parts_[door.n][part];
         if (bytes.matches(path)) {
-            data::ReadSnapshot snapshot(path, &bytes, data::ReadSnapshot::OnMiss::Stream);
-            if (snapshot.get() && model.loadFrom(snapshot.get(), 0, path)) return true;
+            // A street and its playground share the same immutable door
+            // kit. Do not compete with scenery for file reads on every exit.
+            if (bytes.revisit(path, [&](FILE* stream) { return model.loadFrom(stream, 0, path); }))
+                return true;
+            bytes.reset();
         }
         return model.load(path);
     }

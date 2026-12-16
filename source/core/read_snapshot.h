@@ -24,6 +24,18 @@ public:
 
     bool matches(const char* path) const { return bytes_ && !std::strcmp(path, path_); }
 
+    // Give repeat readers a fresh cursor without consuming the snapshot.
+    // The caller may borrow the stream only for the duration of readFrom.
+    template<class Reader>
+    bool revisit(const char* path, Reader readFrom) const {
+        if (!matches(path)) return false;
+        FILE* stream = fmemopen(bytes_, size_, "rb");
+        if (!stream) return false;
+        const bool ok = readFrom(stream);
+        std::fclose(stream);
+        return ok;
+    }
+
     bool read(const char* path, size_t limit = 256 * 1024) {
         if (bytes_ || std::strlen(path) >= sizeof(path_)) return false;
         FILE* file = std::fopen(path, "rb");

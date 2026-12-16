@@ -403,6 +403,9 @@ Key decisions:
    checks on the main thread and synchronous fallback on a miss. While
    an exterior streams, read at most one 12 KiB HQ door part per covered
    frame. Both doors together use at most 96 KiB of regular memory.
+   Reopen a fresh read-only cursor on those bytes for repeat visits.
+   Discard mismatched or rejected parts. At 60 fps the exterior sky
+   can wait under the card, but must be ready before the first reveal.
 8. **Render rules.**
    - Every target is cleared every frame (`C3D_RenderTargetClear` / `C2D_TargetClear`).
    - Keep the standard CIA read-only VRAM mapping for CPU render-target dumps.
