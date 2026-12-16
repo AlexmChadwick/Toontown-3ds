@@ -49,7 +49,57 @@ static float jump(int hz, const CollisionWorld* world) {
     return peak;
 }
 
-static void door(const CollisionWorld& world, int index) {
+static void sadWalk(int hz) {
+    Player p;
+    p.reset(0, 0, 0, 0);
+    const float dt = 1.f / hz;
+    auto check = [&](ToonAnim motion, ToonAnim clip, float rate) {
+        float actual;
+        const auto gait = p.animState(&actual);
+        assert(gait == motion);
+        assert(Player::sadGait(gait, &actual) == clip && near(actual, rate));
+    };
+    Input in{};
+    in.down = KEY_A;
+    p.update(in, dt, true);
+    assert(!p.airborne() && !p.moving());
+    check(kAnimNeutral, kAnimSadNeutral, 1);
+    in.down = 0;
+    in.pad.dy = 150;
+    for (int i = 0; i < hz; ++i) p.update(in, dt, true);
+    assert(near(p.y(), 6));
+    check(kAnimWalk, kAnimSadWalk, 1.2f);
+    in.pad.dy = -150;
+    for (int i = 0; i < hz; ++i) p.update(in, dt, true);
+    assert(near(p.y(), 3.5f));
+    check(kAnimWalk, kAnimSadWalk, -1);
+    in.pad.dy = 0;
+    in.pad.dx = 150;
+    for (int i = 0; i < hz; ++i) p.update(in, dt, true);
+    assert(near(p.headingDeg(), -33));
+    check(kAnimWalk, kAnimSadWalk, 1.2f);
+
+    // Heal while moving. No reset or release of the pad is needed.
+    p.setHeading(0);
+    in.pad.dx = 0;
+    in.pad.dy = 150;
+    p.update(in, dt, true);
+    const float y = p.y();
+    p.update(in, dt, false);
+    float rate;
+    assert(p.animState(&rate) == kAnimRun && near(rate, 1) && near(p.y() - y, 20 * dt));
+    assert(Player::sadGait(kAnimRun, &rate) == kAnimSadWalk && near(rate, 1.2f));
+    in.down = KEY_A;
+    p.update(in, dt, false);
+    assert(p.airborne());
+    // A subsequent loss of Laff preserves the current jump and non-ground clips.
+    p.update(in, dt, true);
+    check(kAnimJumpIdle, kAnimJumpIdle, 1);
+    rate = 1;
+    assert(Player::sadGait(kAnimSwim, &rate) == kAnimSwim && near(rate, 1));
+}
+
+static void door(const CollisionWorld& world, int index, bool sad) {
     // Approach the door along its normal until the wall holds the feet still.
     const float sign = index ? -1.f : 1.f;
     Player slow, fast;
@@ -59,18 +109,19 @@ static void door(const CollisionWorld& world, int index) {
         p->setCollision(&world);
         p->reset(31.006f - sign * 12, 31.223f - sign * 12, 4, index ? 135 : -45);
     }
-    for (int frame = 0; frame < 30; ++frame) {
-        slow.update(in, 1.f / 30);
-        fast.update(in, 1.f / 60);
+    for (int frame = 0; frame < (sad ? 120 : 30); ++frame) {
+        slow.update(in, 1.f / 30, sad);
+        fast.update(in, 1.f / 60, sad);
         // Both probes start at the same feet and must reach equally far.
         assert(near(slow.probeX(), fast.probeX()) && near(slow.probeY(), fast.probeY()));
-        fast.update(in, 1.f / 60);
+        fast.update(in, 1.f / 60, sad);
         assert(near(slow.x(), fast.x()) && near(slow.y(), fast.y()));
     }
     for (Player* p : {&slow, &fast}) {
         const Vec3 probe{p->probeX(), p->probeY(), p->z() + kToonRadius - .1f};
-        assert(near((probe.x - p->x()) * sign, 20.f / 30 * .70710678f));
-        assert(near((probe.y - p->y()) * sign, 20.f / 30 * .70710678f));
+        const float reach = (sad ? 6.f : 20.f) / 30 * .70710678f;
+        assert(near((probe.x - p->x()) * sign, reach));
+        assert(near((probe.y - p->y()) * sign, reach));
         // main.cpp discards the unpushed probe if a wall intervenes.
         const float z = p->z() + kToonRadius;
         float hit = 1;
@@ -100,11 +151,14 @@ int main() {
         speed(hz, -1, false, -10);
         speed(hz, 1, true, 6);
         speed(hz, -1, true, -2.5f);
+        sadWalk(hz);
         const float peak = jump(hz, &world);
         assert(near(peak, jump(hz, nullptr)));
         std::printf("%d Hz jump apex %.4f\n", hz, peak);
     }
-    door(world, 0);
-    door(world, 1);
-    std::puts("PASS 30/60 Hz player speed, jump, wall and both TTC HQ trigger probes");
+    for (bool sad : {false, true}) {
+        door(world, 0, sad);
+        door(world, 1, sad);
+    }
+    std::puts("PASS 30/60 Hz player speed, zero Laff and recovery, jump, walls and both TTC HQ triggers");
 }

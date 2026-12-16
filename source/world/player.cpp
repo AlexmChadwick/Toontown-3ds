@@ -125,7 +125,7 @@ void Player::leavePlatform() {
     onPlat_ = false; // x_.. already hold the world pose from the last toWorld()
 }
 
-void Player::update(const Input& in, float dt) {
+void Player::update(const Input& in, float dt, bool sadWalk) {
     if (!deck_) {
         if (onPlat_) leavePlatform();
     } else if (!onPlat_) {
@@ -133,7 +133,7 @@ void Player::update(const Input& in, float dt) {
     }
     if (onPlat_) {
         x_ = lx_, y_ = ly_, z_ = lz_, heading_ = lh_, ground_ = lground_;
-        locomote(in, dt, deck_);
+        locomote(in, dt, deck_, false);
         bool found = false;
         deck_->groundHeight(x_, y_, z_, &found);
         lx_ = x_, ly_ = y_, lz_ = z_, lh_ = heading_, lground_ = ground_;
@@ -141,16 +141,16 @@ void Player::update(const Input& in, float dt) {
         if (!found) leavePlatform(); // walked off the edge: the zone's collision takes over
         probeX_ = x_, probeY_ = y_; // platform-local motion has no world-space overshoot
     } else {
-        locomote(in, dt, collision_);
+        locomote(in, dt, collision_, sadWalk);
     }
     camera(in, dt);
 }
 
-void Player::locomote(const Input& in, float dt, const CollisionWorld* world) {
+void Player::locomote(const Input& in, float dt, const CollisionWorld* world, bool sadWalk) {
     const float fwd = axis(in.pad.dy);
     const float turn = axis(in.pad.dx);
 
-    const bool slow = (in.held & KEY_B) != 0;
+    const bool slow = sadWalk || (in.held & KEY_B) != 0;
     turnRate_ = -turn * (slow || disguised_ ? kRotateSlow : kRotateSpeed);
     heading_ += turnRate_ * dt;
     if (heading_ > 180.0f) heading_ -= 360.0f;
@@ -168,7 +168,7 @@ void Player::locomote(const Input& in, float dt, const CollisionWorld* world) {
     const float reach = dt > 0 && dt < 1.0f / 30.0f ? (1.0f / 30.0f) / dt : 1.0f;
     probeX_ = x_ + dx * reach, probeY_ = y_ + dy * reach;
     const bool grounded = !airborne();
-    const bool jumping = (in.down & KEY_A) && grounded && !disguised_;
+    const bool jumping = (in.down & KEY_A) && grounded && !disguised_ && !sadWalk;
     if (jumping) vz_ = kJumpVelocity;
     vz_ -= kGravity * dt;
     // Integrate shorter steps along the original 30 Hz jump arc. With
@@ -336,6 +336,13 @@ ToonAnim Player::animState(float* rate) const {
     }
     if (turnRate_ != 0.0f) return kAnimWalk;
     return kAnimNeutral;
+}
+
+ToonAnim Player::sadGait(ToonAnim movement, float* rate) {
+    if (movement == kAnimNeutral) return kAnimSadNeutral;
+    if (movement != kAnimWalk && movement != kAnimRun) return movement;
+    *rate = *rate < 0.0f ? -1.0f : 1.2f;
+    return kAnimSadWalk;
 }
 
 void Player::worldMatrix(C3D_Mtx* out) const {

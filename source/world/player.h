@@ -53,7 +53,9 @@ public:
     // inverse transform per boarding, one forward transform per frame), so it is carried by the
     // platform's translation and rotation exactly, like a node parented to it.
     void setPlatform(const CollisionWorld* deck, float x, float y, float z, float headingDeg);
-    void update(const Input& in, float dt);
+    // At zero Laff, LocalAvatar.trackAnimToSpeed slows movement and Toon.enterSad disables jumping.
+    // This is per update so a heal or a change of scene needs no controller reset.
+    void update(const Input& in, float dt, bool sadWalk = false);
 
     float x() const { return x_; }
     float y() const { return y_; }
@@ -75,6 +77,8 @@ public:
     // reverse = walk at -1, turning in place = walk; airborne = jump-idle). B uses the
     // OTP slow speeds, so a full-stick walk stays under RunCutOff and plays walk at rate 1.
     ToonAnim animState(float* rate) const;
+    // Toon.enterSad replaces only the displayed ground clips. Keep animState for motion.
+    static ToonAnim sadGait(ToonAnim movement, float* rate);
 
     // World matrix for the toon model (Panda convention: toon faces +Y at H=0).
     void worldMatrix(C3D_Mtx* out) const;
@@ -112,7 +116,7 @@ private:
     // Pull the boom in so a sphere around the lens misses camera solids, then ease it
     // back out. dt <= 0 snaps (teleport, talk camera) so the lens never rests in a wall.
     void avoidCamera(const C3D_FVec& head, float dt);
-    void locomote(const Input& in, float dt, const CollisionWorld* world);
+    void locomote(const Input& in, float dt, const CollisionWorld* world, bool sadWalk);
     void camera(const Input& in, float dt);
     bool tryBoard();
     void toWorld(); // platform-local x_.. -> world, keeps the local copy in l*_

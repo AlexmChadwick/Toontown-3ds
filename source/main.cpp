@@ -2302,9 +2302,17 @@ int main() {
             in.down &= ~(KEY_A | KEY_B);
             in.held &= ~(KEY_A | KEY_B);
         }
+        // InZone follows a complete owner snapshot. Only ordinary walking follows
+        // LocalAvatar.trackAnimToSpeed here. Other scenes own their controls and clips.
+        const bool sadWalk = netStarted && net.inZone() && net.ownStats().hp <= 0 && net.ownStats().maxHp > 0 &&
+            !exclusivePanel && !racing.active() && !fishing.active() && transition.idle() &&
+            !net.inTutorial() && !tutorial.active() && !tutorial.toonPosed() && !talk.locked() &&
+            !shop.active() && !tailor.active() && !serviceClerks.active() && !cogInterior.active() &&
+            !level.active() && squishAge < 0.0f && !water.swimming() && !player.onPlatform() &&
+            !localToon.disguise() && !localToon.bodyLocked() && !localToon.actionActive();
         if (!racing.driving() && !moleThrown && !((level.active() && level.loadingAssets()) ||
                                    (cogInterior.active() && cogInterior.loadingAssets())))
-            player.update(in, dt);
+            player.update(in, dt, sadWalk);
         if (moleThrown) {
             using LG = tt::world::LevelGames;
             const float t = int32_t(tt::net::plat::nowMs() - moleFlight.startMs) / 1000.0f - LG::kMoleFlightWait;
@@ -2617,7 +2625,11 @@ int main() {
         const bool clipTest = autotest.active() && !strncmp(autotest.label(), "clip: ", 6);
         const bool featureAnimation = fishing.active() || trolley.seated() || minigame.inScene() ||
             transition.active();
-        if (!racing.driving() && !battle.inBattle() && !clipTest && !featureAnimation && !localToon.actionActive()) localToon.play(anim,animRate);
+        if (!racing.driving() && !battle.inBattle() && !clipTest && !featureAnimation && !localToon.actionActive()) {
+            // Keep the raw motion for footsteps and setSmStop. Sad-neutral is still idle.
+            const auto clip = sadWalk && !player.onPlatform() ? tt::world::Player::sadGait(anim, &animRate) : anim;
+            localToon.play(clip, animRate);
+        }
         // Fixed-camera autotest steps pin the same neutral frame, so Old and New grabs
         // (and before/after shots) do not catch different points of the idle cycle.
         if (autotest.active() && !battle.inBattle() &&
