@@ -397,6 +397,12 @@ Key decisions:
    Accept a matching completed job only. Keep validation of collision data,
    live state and network interests on the main thread. Skip RomFS teardown
    when a timed-out worker could still hold a stream.
+   A bundled interior may use one shared model ticket during departure
+   if its inline file fits 1 MiB and at least 9 MiB linear is free.
+   Take only the exact destination after the scene fence. Keep collision
+   checks on the main thread and synchronous fallback on a miss. While
+   an exterior streams, read at most one 12 KiB HQ door part per covered
+   frame. Both doors together use at most 96 KiB of regular memory.
 8. **Render rules.**
    - Every target is cleared every frame (`C3D_RenderTargetClear` / `C2D_TargetClear`).
    - Keep the standard CIA read-only VRAM mapping for CPU render-target dumps.

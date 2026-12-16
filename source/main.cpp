@@ -629,6 +629,7 @@ int main() {
         const u32 zone = place.zoneId();
         const u32 assets = tt::world::assetZone(zone, place.kind() == tt::world::PlaceKind::Street);
         systemsZone = zone;
+        if (streamProps && heapRep.heap >= tt::mem::kHeapBudget) transition.prepareHqDoors(place);
         cchars.setZone(zone);
         fishing.setZone(place);
         trolley.setZone(zone);
@@ -2852,6 +2853,7 @@ int main() {
                 // Use the same synchronous fallback as an unavailable worker.
                 // Let the wings upload while scenery reads are in flight.
                 const bool ready = place.streamReady();
+                transition.pumpHqDoors();
                 const bool wings = butterflies.finishLoading(ready);
                 return ready && wings && animProps.finishLoading(osGetTime() - zoneStreamT0 >= 2000)
                     && !cogBuildings.loading();

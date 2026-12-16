@@ -46,6 +46,7 @@ run ui_corners -O2 -Itools/perf_test/stubs tools/perf_test/ui_corners.cpp
 run ui_strips -O2 -Itools/perf_test/stubs tools/perf_test/ui_strips.cpp
 run config tools/perf_test/config.cpp source/core/config.cpp
 run legacy_hq tools/perf_test/legacy_hq.cpp
+run hq_prefetch -O2 tools/perf_test/hq_prefetch.cpp
 run nametags tools/perf_test/nametags.cpp
 run laff_labels -O2 source/ui/test/laff_labels_test.cpp
 run nametag_edge -O2 source/ui/test/nametag_edge_test.cpp
