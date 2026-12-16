@@ -52,7 +52,7 @@ run laff_labels -O2 source/ui/test/laff_labels_test.cpp
 run nametag_edge -O2 source/ui/test/nametag_edge_test.cpp
 run hood tools/perf_test/hood.cpp source/quest/quest_{data,text}.cpp
 run ttc_links tools/perf_test/ttc_links.cpp source/world/collision.cpp
-for test in owner safe_zone remote_net street_interest extensions interop; do
+for test in owner safe_zone remote_net anim_overflow street_interest extensions interop; do
     run "$test" "tools/perf_test/$test.cpp" source/net/*.cpp source/game/*_logic.cpp \
         source/game/name_tables.cpp source/quest/quest_{data,text}.cpp \
         source/world/{toon_dna,suit_path,level_spec}.cpp tools/nettest/log_host.cpp -lpthread
