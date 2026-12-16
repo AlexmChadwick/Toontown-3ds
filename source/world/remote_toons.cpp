@@ -449,6 +449,7 @@ RemoteToons::Visible RemoteToons::selectVisible(float cx, float cy) {
     int n = 0;
     for (Remote& r : toons_) {
         if (!r.active) continue;
+        r.showName = false;
         r.distSq = (r.wx - cx) * (r.wx - cx) + (r.wy - cy) * (r.wy - cy);
         order[n++] = &r;
     }
@@ -463,7 +464,8 @@ RemoteToons::Visible RemoteToons::selectVisible(float cx, float cy) {
         order[i] = order[best];
         order[best] = tmp;
 
-        const Remote& r = *order[i];
+        Remote& r = *order[i];
+        r.showName = true;
         visible.slot[i] = static_cast<u8>(&r - toons_);
         visible.project[i] = r.parent != net::kParentDonaldsBoat && !r.battlePosed && !r.inTunnelTrack &&
                              !r.swimPitch && !r.gamePlaced;
@@ -512,6 +514,9 @@ void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const
                               const net::Client& net) const {
     for (const Remote& r : toons_) {
         if (!r.active || r.distSq > kMaxBalloonDistSq) continue;
+        // A badge or name without its body can cover a nearer Toon's
+        // label. Keep speech from every player, including the entire fade.
+        if (!r.showName && !ui::Balloons::showingSpeech(r.phrase, r.phraseAge)) continue;
         if (balloons.full()) return; // addSpeaker would discard the rest of this list.
         float sx, sy, depth;
         // Toon.putOnSuit: SuitBaseNameWithLevel ("name / suit / Level n") at the suit's height + 1.3.

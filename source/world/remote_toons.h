@@ -63,6 +63,7 @@ public:
 private:
     struct Remote {
         bool active = false;
+        bool showName = false; // shares the current body and shadow selection
         u32 doId = 0;
         float x = 0, y = 0, z = 0, h = 0;     // displayed, in the parent's frame (boat-local while parent is the boat)
         float wx = 0, wy = 0, wz = 0, wh = 0; // displayed pose in the world (== x.. unless parented to the boat)

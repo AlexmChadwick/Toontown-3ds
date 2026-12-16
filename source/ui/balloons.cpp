@@ -115,7 +115,7 @@ void Balloons::addSpeaker(float sx, float sy, const char* name, const char* phra
     s.sy = sy;
     s.age = ageSec;
     s.depth = depth;
-    s.speech = phrase && phrase[0] && ageSec < kHoldSec + kFadeSec;
+    s.speech = showingSpeech(phrase, ageSec);
     s.text = s.speech ? phrase : (name && name[0] ? name : nullptr);
     s.nameColor = nameColor;
     if (!s.text) s.entry = -1;

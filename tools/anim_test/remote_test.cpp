@@ -9,16 +9,24 @@
 #include <cstring>
 
 static tt::net::RemoteToon peer;
+static int tags, chats;
+static bool named[tt::net::kMaxRemoteToons];
 namespace tt::net {
 const RemoteToon* Client::findToon(uint32_t id) const { return id==peer.doId ? &peer : nullptr; }
-uint8_t Client::badgePlatformFor(uint32_t) const { return 0; }
+uint8_t Client::badgePlatformFor(uint32_t id) const { return id % 5 + 1; }
 uint32_t plat::nowMs() { return 1000; }
 }
 namespace tt::sc {
 const char* phraseText(uint16_t) { return ""; }
 }
 namespace tt::ui {
-void Balloons::addSpeaker(float,float,const char*,const char*,float,float,u32,bool,u8) {}
+void Balloons::addSpeaker(float,float,const char* name,const char* phrase,float age,float,u32,bool,u8 badge) {
+    int i;
+    assert(std::sscanf(name, "R%d", &i) == 1 && i >= 0 && i < net::kMaxRemoteToons);
+    assert(badge == (100+i)%5+1);
+    if (showingSpeech(phrase,age)) ++chats;
+    else { ++tags; named[i] = true; }
+}
 }
 namespace tt::world {
 const char* disguiseCode(int,const uint8_t[4],const uint32_t[4],bool*) { return nullptr; }
@@ -176,6 +184,7 @@ int main() {
     for (int i=0;i<tt::net::kMaxRemoteToons;++i) {
         peer={};
         peer.doId=100+i;
+        std::snprintf(peer.name, sizeof(peer.name), "R%d", i);
         peer.parentToken=tt::net::kParentRender;
         peer.x=float(tt::net::kMaxRemoteToons-i);
         event(EventType::Spawn);
@@ -189,6 +198,29 @@ int main() {
         assert(nearest.project[i]);
     }
     float markers[2*tt::net::kMaxRemoteToons];
+    assert(actors.mapPositions(markers,tt::net::kMaxRemoteToons)==tt::net::kMaxRemoteToons);
+    // Project the whole crowd into view. A change in the visible set
+    // must update the tags immediately without silencing other players.
+    tt::ui::Balloons labels{};
+    C3D_Mtx flat{};
+    flat.r[3].w=1;
+    auto collect=[&](int expectedChats) {
+        tags=chats=0;
+        std::memset(named,0,sizeof(named));
+        actors.addBalloons(labels,flat,flat,net);
+        assert(tags==RemoteToons::kMax && chats==expectedChats);
+    };
+    collect(0);
+    assert(!named[0] && named[tt::net::kMaxRemoteToons-1]);
+    actors.say(100,"Hello");
+    collect(1);
+    actors.update(tt::ui::Balloons::kHoldSec+.2f);
+    collect(1);
+    actors.update(tt::ui::Balloons::kFadeSec);
+    collect(0);
+    actors.selectVisible(float(tt::net::kMaxRemoteToons),0);
+    collect(0);
+    assert(named[0] && !named[tt::net::kMaxRemoteToons-1]);
     assert(actors.mapPositions(markers,tt::net::kMaxRemoteToons)==tt::net::kMaxRemoteToons);
     std::strcpy(peer.animState,"swim");
     event(EventType::Anim);

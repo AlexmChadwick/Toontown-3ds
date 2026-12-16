@@ -23,6 +23,9 @@ public:
     static constexpr int kMaxSpeakers = 32;
     static constexpr float kHoldSec = 10.0f; // CFTimeout: balloon visible this long ...
     static constexpr float kFadeSec = 0.6f;  // ... then fades out over this long
+    static bool showingSpeech(const char* phrase, float age) {
+        return phrase && phrase[0] && age < kHoldSec + kFadeSec;
+    }
     static constexpr float kMaxTextW = 160.0f;
     // Approximation of libotp's CCNormal nametag (the C++ nametag code is not in ref/).
     static constexpr u32 kNameColorToon = 0xFFC04020; // ABGR: RGB(0x20,0x40,0xC0)
