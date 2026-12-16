@@ -608,6 +608,12 @@ void prepareSfx(const char* path) {
     gStageOpen = world::AssetLoader::requestOpen(gStage.path);
 }
 
+bool preparedSfx(const char* path, bool* ready) {
+    const bool match = gStage.path[0] && path && !strcmp(gStage.path, path);
+    if (ready) *ready = match && gStage.ready();
+    return match;
+}
+
 void cancelPreparedSfx() {
     if (gStageOpen) {
         world::AssetLoader::cancel(gStageOpen);

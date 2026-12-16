@@ -72,6 +72,9 @@ SfxId loadSfx(const char* path);
 SfxId loadSfx(const char* path, data::SnapshotBytes* preview);
 // Hint only. loadSfx still owns playback time and synchronously handles misses.
 void prepareSfx(const char* path);
+// True only for the owner of the current hint. A ready file can be
+// consumed by loadSfx without waiting for a read.
+bool preparedSfx(const char* path, bool* ready = nullptr);
 void cancelPreparedSfx();
 void freeSfx(SfxId id); // stops any voice playing it
 // volume 0..1, pan -1 (left) .. +1 (right). loop=true repeats until stopVoice()
