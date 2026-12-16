@@ -7,6 +7,33 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-15, 60 fps travel and low-memory Central HQ
+
+Built the full installer from 76aee0d and verified its 8,362 files.
+The [full run ledger](dec15-frame-runs.md) records individual profiles,
+memory, frame starts, startup, rate changes, screenshots and earlier
+failures. These are Azahar measurements on a Mac. No physical console
+or public district was used.
+
+| Full stereo route | Target | Mean fps | Min fps | Late/starts | Heap KiB | Linear free KiB | VRAM free KiB | Peak command % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Old, 48 peers, two streets and HQ | 60 | 59.91 | 59.7 | 0/5163 | 9254 | 10374 | 4194 | 20 |
+| New, 48 peers, two streets and HQ | 60 | 59.91 | 59.6 | 0/5163 | 9406 | 8343 | 4194 | 25 |
+| Old, crowded low-memory HQ | 60 | 59.83 | 59.6 | 0/11283 | 9235 | 8240 | 4194 | 21 |
+| Old, saved rate after restart | 60 | 59.81 | 59.8 | 0/780 | 6490 | 11188 | 4194 | 8 |
+| Old, full CIA with older SD data | 60 | 59.91 | 59.7 | 0/2220 | 7925 | 11164 | 4194 | 9 |
+| Old, character creation and tutorial | 60 | 59.82 | 58.7 | 1/9779 | 10821 | 9872 | 4194 | 8 |
+| Old, mixed district, two returns | 60 | 59.89 | 59.7 | 0/3541 | 9218 | 10467 | 4194 | 15 |
+| Old, default, 48 peers | 30 | 30.00 | 29.8 | 0/2583 | 9954 | 9117 | 4194 | 25 |
+
+Each 60 fps row omits a startup window with two late starts. The 30 fps
+row had one late start in the omitted startup window. The saved rate
+test followed a 30 to 60 switch with one late start in its switch
+window. Heap is sampled peak and free memory is sampled minimum. In a
+separate capture run, both Central HQ doors were teal in both eyes.
+A few labels still overlap in the densest crowd. The separate 3DSX
+and synthetic high actor counts have different timing. See the ledger.
+
 ### 2026-12-15, five local clients and covered butterfly loads
 
 Compared the installer from 0d1c482 with 963a972 on the same Mac in

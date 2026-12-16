@@ -167,8 +167,10 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   overrides, water fog and game lenses. Set the near / keep / must radii
   to 52 / 68 / 24. Optional upgrades have soft limits of 80 draws and 8,500
   triangles. Close geometry, existing cover and hard admission caps still
-  take priority. Slice uploads at 3 ms. Use the same baked meshes, collision
-  and server interests as before. Do not depend on a second asset pack.
+  take priority. At 60 fps both devices share a single 3 ms zone upload
+  budget across main place updates between fences. Keep the 8 ms budget
+  at 30. Use the same baked meshes, collision and server interests as before.
+  Do not depend on a second asset pack.
 - Two consecutive one-second windows with at least eight starts and three
   late starts each tighten the radii to 28 / 44 / 16 and optional limits to
   56 / 6,000. Keep this detail level until a place change or rate switch.
@@ -186,6 +188,9 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   travel. Frame diagnostics report actual submissions separately from zone
   estimates. Run `tools/perf_test/view_sweep.cpp` against a full data set
   after changes to detail or streaming.
+- Keep 64 part records within the 4 MiB linear Toon cache cap. Select
+  ordinary name tags with the visible remote Toons. Keep live speech, map
+  markers and network updates independent of that draw selection.
 - Old 60 can queue a short battle sound behind visible assets. The main
   thread allocates 256 KiB plus 512 bytes on the regular heap. The worker
   owns the buffer through any in-flight cancellation and closes the file.
@@ -391,21 +396,27 @@ Key decisions:
    worker opens and existence checks. Keep settings, saves and firmware
    external. Verify standalone builds with an empty game data directory
    and with older data still present.
-   On the full heap profile, preload up to 1600 KiB of immutable travel
-   assets in ordinary memory before starting workers. Only the full CIA
-   may prepare destination metadata and raw collision during departure.
+   With the full 24 MiB heap, preload up to 1680 KiB of immutable travel
+   assets in ordinary memory before starting workers. This includes the
+   tutorial map and HQ star. Development builds may cache only immutable
+   boot art under `romfs:/baked/`, up to 640 KiB. Keep SD reads live.
+   Only the full CIA may prepare destination metadata and raw collision
+   during departure.
    Accept a matching completed job only. Keep validation of collision data,
    live state and network interests on the main thread. Skip RomFS teardown
    when a timed-out worker could still hold a stream.
-   A bundled interior may use one shared model ticket during departure
-   if its inline file fits 1 MiB and at least 9 MiB linear is free.
+   One shared model ticket can prepare an inline model of up to 1 MiB
+   when at least 9 MiB linear is free. Preserve the 8 MiB street reserve.
+   If that ticket is unavailable, a bundled interior can stage up to
+   512 KiB in ordinary memory and upload after retiring the old scene.
+   At 60 fps give the destination card a separate frame when needed.
    Take only the exact destination after the scene fence. Keep collision
-   checks on the main thread and synchronous fallback on a miss. While
-   an exterior streams, read at most one 12 KiB HQ door part per covered
-   frame. Both doors together use at most 96 KiB of regular memory.
-   Reopen a fresh read-only cursor on those bytes for repeat visits.
-   Discard mismatched or rejected parts. At 60 fps the exterior sky
-   can wait under the card, but must be ready before the first reveal.
+   checks on the main thread and synchronous fallback on a miss.
+   An exterior preview can prepare ride models (384 KiB), sounds (192 KiB)
+   and a matched HQ pair (96 KiB per pair) in ordinary memory. Validate
+   both doors together. On a miss read at most one 12 KiB part per covered
+   frame. Reopen a fresh read-only cursor for repeat visits. Discard rejected
+   parts. The sky must be ready before the first reveal.
 8. **Render rules.**
    - Every target is cleared every frame (`C3D_RenderTargetClear` / `C2D_TargetClear`).
    - Keep the standard CIA read-only VRAM mapping for CPU render-target dumps.
@@ -413,8 +424,10 @@ Key decisions:
      Verify both screens with `tools/perf_test/cia_profile.py --capture`.
    - Call `C2D_Prepare()` before 2D drawing after any custom shader use.
    - Use one `tt::gpu::frameBegin`/`tt::gpu::frameEnd` pair per frame.
-     Count vblanks at 60 Hz and space frame starts at least two ticks apart.
-     Only fence submitted work. Recheck the internal queue wait against
+     Count vblanks at 60 Hz and space frame starts one tick apart at 60
+     and at least two at 30. Only fence submitted work. Zone loading may
+     start after the GX queue drains. Leave the refresh wait to the next
+     synchronized frame begin. Recheck the internal queue wait against
      citro3d 1.7.1 before changing library versions.
    - Load the initial TTC sky and minimap with the place and the shared laff atlas
      during UI setup. `Sky::setZone` replaces GPU data: call it only at boot or
