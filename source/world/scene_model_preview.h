@@ -21,6 +21,10 @@ public:
         return ticket_ != kNoTicket;
     }
 
+    bool ready(u32 zone) const {
+        return ticket_ && zone == zone_ && AssetLoader::poll(ticket_) == LoadStatus::Ready;
+    }
+
     // dst must be empty. Never block the card on a queued or stale job.
     bool take(u32 zone, render::Model& dst) {
         if (ticket_ && zone == zone_ && AssetLoader::takeModel(ticket_, dst)) {

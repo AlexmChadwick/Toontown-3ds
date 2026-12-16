@@ -42,6 +42,7 @@ public:
     static bool available(u32 zoneId);
     // Main thread only. Zero abandons any outstanding destination.
     void preview(u32 zoneId, u32 retainedTrolleyZone = 0, bool audioEnabled = false);
+    static bool interiorReady(u32 zoneId);
     static void shutdownPreview();
     bool load(u32 zoneId, data::SnapshotBytes* exterior = nullptr);
     data::SnapshotBytes& mapPreview() { return mapPreview_; }

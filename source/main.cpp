@@ -2942,10 +2942,10 @@ int main() {
                 }
                 // FrameBegin waits after the simulation. The first card
                 // upload and the next update therefore share a refresh.
-                // Give an exterior swap a full interval after that upload
-                // at 60 Hz. Keep interiors and the 30 Hz path unchanged.
+                // An interior with only file bytes still needs a model
+                // upload. Give it a separate refresh just like an exterior.
                 zonePhase = bundled && tt::gpu::highFrameRate() &&
-                                    tt::world::placeKind(zoneDest) != tt::world::PlaceKind::Interior
+                                    !tt::world::Place::interiorReady(zoneDest)
                                 ? ZonePhase::PrepareCard : ZonePhase::Cover;
                 TT_LOG("load: cover zone %lu", static_cast<unsigned long>(zoneDest));
             } else if (zonePhase == ZonePhase::PrepareCard) {

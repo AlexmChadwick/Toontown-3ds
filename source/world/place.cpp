@@ -233,6 +233,8 @@ void Place::preview(u32 zoneId, u32 retainedTrolleyZone, bool audioEnabled) {
     else delete job;
 }
 
+bool Place::interiorReady(u32 zoneId) { return interior.ready(zoneId); }
+
 void Place::shutdownPreview() {
     interior.cancel();
     if (pending && tt::gpu::joinBounded(pending->worker, "zone preview")) delete pending;

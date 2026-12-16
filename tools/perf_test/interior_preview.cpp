@@ -29,9 +29,11 @@ int main() {
     assert(!step());
 
     assert(start());
+    assert(!job.ready(2742));
     assert(!job.take(2742, dst) && !step()); // queued at reveal
     start();
-    assert(step() && !job.take(2520, dst)); // relocation after completion
+    assert(step() && job.ready(2742) && !job.ready(2520));
+    assert(!job.take(2520, dst) && !job.ready(2742)); // relocation after completion
     assert(!job.take(2742, dst));
     start();
     assert(step());
@@ -40,7 +42,7 @@ int main() {
     start();
     job.begin(2520, "2520.ttm", 1024 * 1024);
     assert(AssetLoader::pending() == 1 && step());
-    assert(job.take(2520, dst) && !job.take(2520, dst));
+    assert(job.take(2520, dst) && !job.ready(2520) && !job.take(2520, dst));
 
     LoadTicket full[AssetLoader::kSlots];
     for (auto& t : full) {
