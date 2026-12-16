@@ -15,6 +15,7 @@ struct Probe {
 
     bool loadFrom(FILE* stream, int offset, const char* path) {
         assert(!std::strcmp(path, expected) && !offset && stream);
+        assert(fileno(stream) == -1); // reopening the file would mask a failed snapshot
         assert(std::ftell(stream) == 0 && std::fseek(stream, 0, SEEK_END) == 0);
         const long size = std::ftell(stream);
         assert(size > 0 && size <= 12 * 1024);

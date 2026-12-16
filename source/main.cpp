@@ -715,8 +715,12 @@ int main() {
     bool inFrontEnd = !autotest.active() || autotest.frontEndScript();
     bool releaseFrontEndArt = false; // FrontEnd::releaseArt at the next frame fence
     const u64 sceneryStart = osGetTime();
+    // Initial Central bypasses syncZoneSystems. Use only time already spent
+    // waiting for the foreground. The doors never delay entry to the world.
+    if (bundled && heapRep.heap >= tt::mem::kHeapBudget) transition.prepareHqDoors(place);
     while (!place.streamReady() && osGetTime() - sceneryStart < 4000 && tt::gpu::vblankLive()) {
         place.update(player.x(), player.y(), player.z(), onStreetCell, nullptr);
+        transition.pumpHqDoors();
         svcSleepThread(1000000);
     }
     TT_LOG("boot: TTC foreground ready=%d wait=%lu ms", int(place.streamReady()),
@@ -1199,7 +1203,8 @@ int main() {
                    !autotest.tutorialPath()) { // Harry's lesson: the book stays open until his script closes it
             ui.book().close("autotest step");
         }
-        if (autotest.stepBegan() && !strncmp(autotest.label(), "travel: approach ", 17)) {
+        if (autotest.stepBegan() && (!strncmp(autotest.label(), "travel: approach ", 17) ||
+                                     !strncmp(autotest.label(), "ttc_hq: approach ", 17))) {
             const char* name = autotest.label() + 17;
             const auto* p = place.point(name);
             if (p && transition.idle()) {

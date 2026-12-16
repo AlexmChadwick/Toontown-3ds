@@ -463,6 +463,18 @@ const Step kScript[] = {
     {2.0f, 0, 0, KEY_R, 0, -1, -1, 0, "streetturn: orbit back (R)"},
     {2.0f, 0, 0, KEY_R, 0, -1, -1, 0, "streetturn: orbit back more", "streetturn_back"},
     {1.0f, 0, -150, 0, 0, -1, -1, 0, "streetturn: reverse"},
+    // Start from a cold playground with "only ttc_hq:". Pause outside
+    // each entrance for a screenshot before walking through the trigger.
+    {4.0f, 0, 0, 0, 0, -1, -1, 0, "ttc_hq: approach sz20:toon_landmark_hqTT_DNARoot/door_0", "hq_front"},
+    {0.6f, 0, 150, 0, 0, -1, -1, 0, "ttc_hq: enter front"},
+    {7.0f, 0, 0, 0, 0, -1, -1, 0, "ttc_hq: inside front", "hq_inside_front"},
+    {0.6f, 0, 150, 0, 0, -1, -1, 0, "ttc_hq: approach door_origin_1"},
+    {7.0f, 0, 0, 0, 0, -1, -1, 0, "ttc_hq: outside back", "hq_outside_back"},
+    {4.0f, 0, 0, 0, 0, -1, -1, 0, "ttc_hq: approach sz20:toon_landmark_hqTT_DNARoot/door_1", "hq_back"},
+    {0.6f, 0, 150, 0, 0, -1, -1, 0, "ttc_hq: enter back"},
+    {7.0f, 0, 0, 0, 0, -1, -1, 0, "ttc_hq: inside back", "hq_inside_back"},
+    {0.6f, 0, 150, 0, 0, -1, -1, 0, "ttc_hq: approach door_origin_0"},
+    {7.0f, 0, 0, 0, 0, -1, -1, 0, "ttc_hq: outside front", "hq_outside_front"},
     {1.0f, 0, 0, 0, 0, -1, -1, 0, "done"},
 };
 constexpr int kWorldSteps = sizeof(kScript) / sizeof(kScript[0]);
@@ -556,8 +568,8 @@ bool bootCaptureEnabled() {
 }
 
 bool Runner::begin() {
-    shotsEnabled_ = true;
-    traceOrbit_ = false;
+    // A new script must start at step zero even after a completed run.
+    *this = Runner{};
     FILE* f = fopen("sdmc:/3ds/toontown3ds/autotest_fe", "r");
     frontEnd_ = f != nullptr;
     if (!f) f = fopen("sdmc:/3ds/toontown3ds/autotest", "r");
@@ -635,7 +647,7 @@ bool Runner::skipped(const char* label) const {
     if (!strncmp(label, "pose: ", 6) && atoi(label + 6) > numPoses_) return true;
     return only_[0] ? !selected(label) : !strncmp(label, "returning:", 10) || !strncmp(label, "speedway: race ", 15) ||
                                      !strncmp(label, "travel: ", 8) || !strncmp(label, "stride: ", 8) ||
-                                     !strncmp(label, "streetturn: ", 12) ||
+                                     !strncmp(label, "streetturn: ", 12) || !strncmp(label, "ttc_hq: ", 8) ||
                                      !strncmp(label, "treasure: ", 10) || !strcmp(label, "offline: Home touch") ||
                                      !strncmp(label, "go zone ", 8) || // urban race / treasure / hood checks: opt-in
                                      !strncmp(label, "fish: catch ", 12) || !strcmp(label, "club: golf solve") ||

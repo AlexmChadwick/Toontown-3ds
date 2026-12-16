@@ -91,6 +91,26 @@ int main() {
     rateScript("book: options", 30, 0);
     rateScript("ratecheck", 30, 5);
     rateScript("ratetoggle", 60, 2);
+    FILE* hq = std::fopen(path, "w");
+    assert(hq);
+    std::fputs("only ttc_hq:\n", hq);
+    std::fclose(hq);
+    assert(enabled.begin());
+    int approaches = 0, walks = 0, photos = 0;
+    bool moving = false;
+    for (int frame = 0; frame < 42 * 60 && enabled.active(); ++frame) {
+        circlePosition pad{};
+        touchPosition touch{};
+        u32 held = 0, down = 0;
+        int stress = 0;
+        enabled.apply(1.0f / 60, pad, held, down, touch, stress);
+        if (enabled.stepBegan() && !std::strncmp(enabled.label(), "ttc_hq: approach ", 17)) ++approaches;
+        if (pad.dy && !moving) ++walks;
+        moving = pad.dy != 0;
+        assert(!down && !held);
+        if (enabled.pendingShot()) ++photos;
+    }
+    assert(!enabled.active() && approaches == 4 && walks == 4 && photos == 6);
     assert(std::remove(path) == 0);
     assert(!tt::autotest::bootCaptureEnabled());
     std::printf("Capture parity: %d TTC views, %d attack shots, %d run, %d battle touch\n",
