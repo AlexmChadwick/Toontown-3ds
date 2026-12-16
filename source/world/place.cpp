@@ -132,6 +132,8 @@ struct Preview {
     data::SnapshotBytes minimap;
     data::ModelSnapshot room;
     RidePreview rides;
+    std::unique_ptr<PlaygroundSounds> sounds;
+    std::unique_ptr<HqPrefetch> doors;
     u32 retainedTrolleyZone = 0;
     Zone::Metadata metadata;
     tt::crash::WorkerStack stack;
@@ -171,8 +173,12 @@ void previewWorker(void* arg) {
         snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%u.tmap", unsigned(branch));
         job.minimap.read(path);
     }
-    if (kind == PlaceKind::Playground && job.metadata.matches(job.path))
+    if (kind == PlaceKind::Playground && job.metadata.matches(job.path)) {
         job.rides.prepare(job.zoneId, job.retainedTrolleyZone);
+        if (job.sounds) job.sounds->prepare(job.zoneId);
+    }
+    if (job.doors && job.pointsReady && !job.doors->preparePreview(job.anchors))
+        job.doors.reset();
 }
 
 bool previewDone() {
@@ -185,7 +191,7 @@ bool previewDone() {
 
 } // namespace
 
-void Place::preview(u32 zoneId, u32 retainedTrolleyZone) {
+void Place::preview(u32 zoneId, u32 retainedTrolleyZone, bool audioEnabled) {
     if (requested == zoneId || !previewDone()) return;
     interior.cancel();
     delete pending;
@@ -213,6 +219,13 @@ void Place::preview(u32 zoneId, u32 retainedTrolleyZone) {
     if (indoor) {
         memcpy(job->path, roomPath, sizeof(roomPath));
         job->room.reset(new(std::nothrow) data::SnapshotBytes);
+    } else {
+        if (audioEnabled && (zoneId == 1000 || zoneId == 3000 || zoneId == 5000 || zoneId == 6000))
+            job->sounds.reset(new(std::nothrow) PlaygroundSounds);
+        // Most streets reuse their playground's kit. The Dock uses
+        // separate DD_SZ and DD door models on either side of a tunnel.
+        if (hoodOf(zoneId) != hoodOf(zoneId_) || zoneId == 1000 || zoneId_ == 1000)
+            job->doors.reset(new(std::nothrow) HqPrefetch);
     }
     if (indoor ? bool(job->room) : tzPath(zoneId, job->path, sizeof(job->path)))
         job->worker = threadCreate(previewWorker, job, 32 * 1024, 0x32, 0, false);
@@ -305,6 +318,8 @@ void Place::draw(render::Renderer& renderer, const C3D_FVec& eye) {
 void Place::unload() {
     mapPreview_.reset();
     ridePreview_ = {};
+    sounds_.reset();
+    doors_.reset();
     zone_.unload();
     model_.unload();
     collision_.unload();
@@ -335,6 +350,8 @@ bool Place::load(u32 zoneId, data::SnapshotBytes* exterior) {
             TT_LOG("place: prepared map for zone %lu", static_cast<unsigned long>(zoneId));
         if (ok && prepared && pending->zoneId == zoneId) {
             ridePreview_ = std::move(pending->rides);
+            sounds_ = std::move(pending->sounds);
+            if (staged) doors_ = std::move(pending->doors);
             if (ridePreview_.trolley)
                 TT_LOG("place: prepared trolley for zone %lu", static_cast<unsigned long>(zoneId));
         }

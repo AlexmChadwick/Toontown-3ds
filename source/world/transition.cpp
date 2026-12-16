@@ -175,7 +175,7 @@ void Transition::computeTunnelOrigin(const Exit& exit, const Place& place, const
     }
 }
 
-void Transition::prepareHqDoors(const Place& place) {
+void Transition::prepareHqDoors(Place& place) {
     // Keep unused exterior parts across an interior visit. The player
     // can leave by a different door and need the other pair immediately.
     if (place.kind() == PlaceKind::Interior) {
@@ -187,6 +187,8 @@ void Transition::prepareHqDoors(const Place& place) {
         if (const HqDoor* door = hqAnchor(place.pointAt(i).name)) doors[door->n] = door;
     }
     hqPrefetch_.prepare(doors[0], doors[1]);
+    if (auto preview = place.takeHqPreview(); preview && hqPrefetch_.takePrepared(*preview))
+        TT_LOG("transition: prepared HQ door kit for zone %lu", static_cast<unsigned long>(place.zoneId()));
 }
 
 void Transition::pickDoorTint(const Place& place) {

@@ -42,7 +42,7 @@ public:
     void init();
     void shutdown();
     void reset();
-    void prepareHqDoors(const Place& place);
+    void prepareHqDoors(Place& place);
     void pumpHqDoors() { hqPrefetch_.pump(); }
 
     bool idle() const { return phase_ == TransitionPhase::Idle; }

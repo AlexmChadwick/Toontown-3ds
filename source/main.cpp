@@ -371,31 +371,13 @@ int main() {
                                    tt::audio::kInvalidSfx};
     int numAmbient = 0;
     float ambientTimer = 6.0f;
-    auto loadAmbient = [&](u32 zone) {
+    auto loadAmbient = [&](u32 zone, tt::world::PlaygroundSounds* sounds = nullptr) {
         for (int i = 0; i < numAmbient; i++) tt::audio::freeSfx(ambient[i]);
         numAmbient = 0;
         if (tt::world::placeKind(zone) != tt::world::PlaceKind::Playground) return;
-        static const char* const kTt[] = {"romfs:/baked/audio/amb_tt_bird1.tsnd", "romfs:/baked/audio/amb_tt_bird2.tsnd",
-                                          "romfs:/baked/audio/amb_tt_bird3.tsnd"};
-        static const char* const kDd[] = {"sdmc:/3ds/toontown3ds/data/audio/amb_dd_seagull.tsnd"};
-        static const char* const kBr[] = {"sdmc:/3ds/toontown3ds/data/audio/amb_br_wind1.tsnd",
-                                          "sdmc:/3ds/toontown3ds/data/audio/amb_br_wind2.tsnd",
-                                          "sdmc:/3ds/toontown3ds/data/audio/amb_br_wind3.tsnd"};
-        static const char* const kDg[] = {"sdmc:/3ds/toontown3ds/data/audio/amb_dg_bird1.tsnd",
-                                          "sdmc:/3ds/toontown3ds/data/audio/amb_dg_bird2.tsnd",
-                                          "sdmc:/3ds/toontown3ds/data/audio/amb_dg_bird3.tsnd",
-                                          "sdmc:/3ds/toontown3ds/data/audio/amb_dg_bird4.tsnd"};
-        const char* const* list = nullptr;
-        int n = 0;
-        switch (zone) {
-        case 2000: list = kTt, n = 3; break;
-        case 1000: list = kDd, n = 1; break;
-        case 3000: list = kBr, n = 3; break;
-        case 5000: list = kDg, n = 4; break;
-        default: break;
-        }
-        for (int i = 0; i < n; i++) {
-            const tt::audio::SfxId id = tt::audio::loadSfx(list[i]);
+        const auto list = tt::world::PlaygroundSounds::ambient(zone);
+        for (int i = 0; i < list.count; i++) {
+            const auto id = tt::audio::loadSfx(list.paths[i], sounds ? &sounds->outside[i] : nullptr);
             if (id != tt::audio::kInvalidSfx) ambient[numAmbient++] = id;
         }
     };
@@ -2622,7 +2604,7 @@ int main() {
             animRate = 1.0f;
         }
         // ---- water: swimming in Donald's Dock / Acorn Acres (world/water.*) ----
-        if (place.zoneId() != water.zone()) water.setZone(place.zoneId(), renderer);
+        if (place.zoneId() != water.zone()) water.setZone(place.zoneId(), renderer, place.soundPreview());
         const bool swimming = !battle.inBattle() && !featureBusyForWater(fishing.active(), trolley.seated(),
                                                                        minigame.inScene(), transition.active()) &&
                               water.update(player.x(), player.y(), player.z(), player.cameraEye().z,
@@ -2851,7 +2833,7 @@ int main() {
         transition.update(dt, player, place, netStarted ? &net : nullptr);
         if (bundled && heapRep.heap >= tt::mem::kHeapBudget && !transition.readyToLoad()) {
             const u32 destination = transition.departing() ? transition.targetZone() : 0;
-            tt::world::Place::preview(destination, trolley.retainedZone());
+            place.preview(destination, trolley.retainedZone(), tt::audio::available());
             if (musicDestination != destination) {
                 sky.preview(destination);
                 rewardMusic = false; // travel takes ownership of the prefix slot
@@ -2891,7 +2873,7 @@ int main() {
                 if (changesTrack(zoneFrom, zoneDest)) playPlaceMusic(zoneDest);
                 tt::audio::cancelPreparedMusic();
                 musicDestination = 0;
-                loadAmbient(zoneDest);
+                loadAmbient(zoneDest, place.soundPreview());
                 transition.notifyLoaded(zoneDest, place, player, netStarted ? &net : nullptr);
                 const u32 playable = static_cast<u32>(osGetTime() - zoneT0);
                 const u32 streamMs = static_cast<u32>(osGetTime() - zoneStreamT0);

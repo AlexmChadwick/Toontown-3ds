@@ -19,6 +19,8 @@
 #include "world/hood.h"
 #include "world/place_exit.h"
 #include "world/place_points.h"
+#include "world/playground_sounds.h"
+#include "world/hq_prefetch.h"
 #include "world/ride_preview.h"
 #include "world/zone.h"
 
@@ -39,11 +41,13 @@ public:
     // True if this zone's files are present (so a tunnel/door can lead there).
     static bool available(u32 zoneId);
     // Main thread only. Zero abandons any outstanding destination.
-    static void preview(u32 zoneId, u32 retainedTrolleyZone = 0);
+    void preview(u32 zoneId, u32 retainedTrolleyZone = 0, bool audioEnabled = false);
     static void shutdownPreview();
     bool load(u32 zoneId, data::SnapshotBytes* exterior = nullptr);
     data::SnapshotBytes& mapPreview() { return mapPreview_; }
     RidePreview& ridePreview() { return ridePreview_; }
+    PlaygroundSounds* soundPreview() { return sounds_.get(); }
+    std::unique_ptr<HqPrefetch> takeHqPreview() { return std::move(doors_); }
     void unload();
     u32 zoneId() const { return zoneId_; }
     PlaceKind kind() const { return placeKind(zoneId_); }
@@ -101,6 +105,8 @@ private:
     PlacePoints anchors_;
     data::SnapshotBytes mapPreview_;
     RidePreview ridePreview_;
+    std::unique_ptr<PlaygroundSounds> sounds_;
+    std::unique_ptr<HqPrefetch> doors_;
 };
 
 } // namespace tt::world

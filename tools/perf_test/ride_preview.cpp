@@ -7,6 +7,7 @@ static FILE* openCursor(void* buffer, size_t length, const char* mode) {
 }
 #define fmemopen openCursor
 #include "world/ride_preview.h"
+#include "world/playground_sounds.h"
 #undef fmemopen
 #include "world/asset_loader.cpp"
 
@@ -124,10 +125,31 @@ int main(int argc, char** argv) {
     const fs::path target("sdmc:/3ds/toontown3ds/data/zones");
     fs::create_directories(target.parent_path());
     fs::create_directory_symlink(zones, target);
+    const auto audio = target.parent_path() / "audio";
+    fs::create_directory_symlink(zones.parent_path() / "audio", audio);
+    auto sounds = [](unsigned zone, int expected) {
+        PlaygroundSounds preview;
+        preview.prepare(zone);
+        int count = 0;
+        for (int i = 0; i < 3; ++i)
+            if (preview.swim[i].matches(PlaygroundSounds::kWater[i])) ++count;
+        const auto list = PlaygroundSounds::ambient(zone);
+        for (int i = 0; i < list.count; ++i)
+            if (preview.outside[i].matches(list.paths[i])) ++count;
+        assert(count == expected);
+    };
+    sounds(1000, 0);
     RidePreview rides;
     rides.prepare(1000); // SD mode, even with all files present
     assert(!rides.trolley && !rides.piers[0] && !rides.piers[1] && !rides.boat);
     tt::data::bundled = true;
+    sounds(1000, 4);
+    sounds(2000, 0);
+    sounds(3000, 3);
+    sounds(5000, 4);
+    sounds(6000, 3);
+    sounds(1101, 0);
+    assert(fs::remove(audio));
     for (auto zone : {1000, 3000, 4000, 5000, 9000}) {
         rides.prepare(zone, 2000);
         assert(bool(rides.boat) == (zone == 1000));

@@ -17,11 +17,13 @@ class Client;
 
 namespace tt::world {
 
+struct PlaygroundSounds;
+
 class Water {
 public:
     ~Water();
     // On every zone load. Only Donald's Dock (1000) and Acorn Acres (6000) have deep water.
-    void setZone(uint32_t zoneId, render::Renderer& renderer);
+    void setZone(uint32_t zoneId, render::Renderer& renderer, PlaygroundSounds* preview = nullptr);
     // Once per frame with the toon's feet and the camera height. Returns true while swimming.
     bool update(float toonX, float toonY, float toonZ, float cameraZ, bool moving, net::Client* net,
                 render::Renderer& renderer);

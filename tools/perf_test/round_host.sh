@@ -17,6 +17,8 @@ run() {
         "$out/$test" "$out/server.txt"
     elif [[ $test == place_points ]]; then
         "$out/$test" "$data"/zones/*.pts "$data"/interiors/*.pts
+    elif [[ $test == hq_prefetch ]]; then
+        "$out/$test" "$(cd "$data/zones" && pwd)"/*.pts
     elif [[ $test == ttc_links ]]; then
         "$out/$test" "$data"
     elif [[ $test == view_sweep ]]; then
