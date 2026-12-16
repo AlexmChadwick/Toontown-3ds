@@ -313,6 +313,11 @@ struct Zone::Impl {
     uint32_t retiredBytes = 0;
     uint32_t replacedGeom = 0, replacedTex = 0;
     bool deferRetirement = false;
+    struct UploadBudget {
+        uint32_t remainingUs = 3000;
+        bool nearUploaded = false;
+        bool nearPublished = false;
+    } uploads;
     bool submitted[kMaxChunks] = {}; // either eye since the last frameFence
     uint32_t deferredReadTick = 0;
     Job jobs[kJobs];
@@ -900,6 +905,7 @@ void Zone::frameFence() {
     impl_->retiredBytes = 0;
     impl_->replacedGeom = impl_->replacedTex = 0;
     impl_->deferRetirement = true;
+    impl_->uploads = {};
 }
 
 void Zone::prepareStreetMask(uint32_t revision) {
@@ -1450,13 +1456,17 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     auto freeAfterFence=[&]() { return uint64_t{tt::mem::linearFreeBytes()}+z.retiredBytes; };
     z.inflightGeom=z.replacedGeom;
     z.inflightTex=z.replacedTex;
+    // The main place may update twice under a loading card, or once more
+    // on the reveal before FrameBegin. Both 60 Hz profiles share one 3 ms
+    // slice between fences. Boot and room loaders have no recurring fence.
+    const bool highRate=tt::gpu::highFrameRate();
+    Impl::UploadBudget single;
+    if (!render::activeQuality().fast) single.remainingUs=kUploadBudgetUs;
+    auto& uploads=highRate && z.deferRetirement ? z.uploads : single;
     // An orbit can bring a missing mesh into view behind a long detail
     // upload. Spend the same budget on first coverage before replacements.
     {
-        // Hold some of the shorter frame for drawing and audio. Give
-        // missing coverage priority over optional detail in either mode.
-        uint32_t budget=render::activeQuality().fast ? 3000u : kUploadBudgetUs;
-        bool nearDone=false;
+        auto& budget=uploads.remainingUs;
         for (int pass=0; pass<2 && budget; ++pass) for (auto& j:z.jobs) {
             if (!budget || j.state.load(std::memory_order_acquire)!=Impl::Uploading) continue;
             const bool missing=z.inCone[j.chunk] && !z.resident[j.chunk];
@@ -1465,7 +1475,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             // card's payload and are not held back, but a slice still stops
             // when the clock does not move: Azahar's tick stays put across a
             // memcpy, and one pump used to upload a whole near mesh.
-            if (j.lod==0 && nearDone) continue;
+            if (j.lod==0 && uploads.nearUploaded) continue;
             const uint64_t t0=svcGetSystemTick();
             const auto result=j.staging.pump(j.model, budget);
             const uint32_t used=static_cast<uint32_t>((svcGetSystemTick()-t0)/(SYSCLOCK_ARM11/1000000));
@@ -1473,11 +1483,10 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             else budget-=used;
             if (result==render::ModelStaging::Result::Complete) {
                 j.state=Impl::Done;
-                if (j.lod==0) nearDone=true;
+                if (j.lod==0) uploads.nearUploaded=true;
             } else if (result==render::ModelStaging::Result::Error) j.state=Impl::Failed;
         }
     }
-    int nearPub=0;
     int pubDone=0;
     for (auto& j:z.jobs) {
         LightLock_Lock(&z.lock);
@@ -1497,19 +1506,14 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             // A second near swap waits until the next frame. Leaving the job
             // Done keeps its bytes in the budget so the next queue does not
             // load on top of a mesh we are about to publish.
-            if (take && j.lod==0 && nearPub>0) {
-                const Chunk d=modelInfo(z.chunks[id], j.lod);
-                z.inflightGeom+=d.geom; z.inflightTex+=d.tex;
-                continue;
-            }
-            if (take && j.lod==0) ++nearPub;
-            if (take && pubDone>=kMaxPublishPerUpdate) {
+            if (take && ((j.lod==0 && uploads.nearPublished) || pubDone>=kMaxPublishPerUpdate)) {
                 const Chunk d=modelInfo(z.chunks[id], j.lod);
                 z.inflightGeom+=d.geom; z.inflightTex+=d.tex;
                 continue;
             }
             if (take) {
                 ++pubDone;
+                if (j.lod==0) uploads.nearPublished=true;
                 // First publication has nothing to free. On replacement keep
                 // the old allocation alive until FrameBegin instead of waiting
                 // a second 30 Hz interval here. Other frame owners still sync.
@@ -1593,7 +1597,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     };
     uint32_t pinTicks = 60; // retain planned detail for about two seconds
 #ifdef __3DS__
-    if (tt::gpu::highFrameRate()) pinTicks = 120;
+    if (highRate) pinTicks = 120;
 #endif
     auto planPinned=[&](uint32_t i) {
         if (z.h.version<2 || !z.desired[i] || z.choice[i]!=0) return false;
@@ -1978,6 +1982,11 @@ void Zone::setCamera(const Vec3& eye, const Vec3& target, float fovYDeg) {
 }
 void Zone::finishLoading(const Vec3& feet,CellChanged callback,void* user) {
     for (int guard=0; guard<3000 && impl_; ++guard) {
+#ifdef __3DS__
+        // Blocking loads cannot advance FrameBegin. Renew only the upload
+        // allowance here, leaving the last frame's GPU references intact.
+        impl_->uploads = {};
+#endif
         update(feet,callback,user);
 #ifndef __3DS__
         completeLoads(); // the device loader finishes inside update(); host tests publish here

@@ -6,11 +6,23 @@
 #include "render/renderer.h"
 
 static unsigned syncs;
+static bool highRate;
 constexpr unsigned SYSCLOCK_ARM11 = 268000000;
-static uint64_t svcGetSystemTick() { return 0; }
+static uint64_t ticks;
+static uint64_t svcGetSystemTick() { return ticks; }
 static void svcSleepThread(long long) { assert(false); }
+namespace tt::render {
+ModelStaging::Result ModelStaging::pump(Model& model, unsigned budget) {
+    assert(bytes && budget);
+    if (!model.loaded()) model.allocate(bytes);
+    ++calls;
+    lastBudget = budget;
+    ticks += uint64_t{costUs} * (SYSCLOCK_ARM11 / 1000000);
+    return result;
+}
+}
 namespace tt::gpu { void frameSync() { ++render::epoch; ++syncs; } }
-namespace tt::gpu { bool highFrameRate() { return false; } }
+namespace tt::gpu { bool highFrameRate() { return highRate; } }
 namespace tt::mem { unsigned linearFreeBytes() { return (24u << 20) - render::allocated; } }
 #include "world/zone.cpp"
 void tt::crash::installForThisThread() {}
@@ -19,7 +31,7 @@ namespace tt::log { void write(const char*, ...) {} }
 using namespace tt::world;
 using Impl = Zone::Impl;
 
-static Impl& plan(Zone& zone, unsigned count) {
+static Impl& plan(Zone& zone, unsigned count, bool fenced = true) {
     assert(tt::render::allocated == 0);
     syncs = 0;
     zone.impl_ = new Impl;
@@ -30,7 +42,7 @@ static Impl& plan(Zone& zone, unsigned count) {
     z.models = new tt::render::Model[count];
     z.parkedModels = new tt::render::Model[count];
     z.planned = true;
-    zone.frameFence();
+    if (fenced) zone.frameFence();
     return z;
 }
 
@@ -60,6 +72,126 @@ static void fence(Zone& zone) {
     zone.frameFence();
     assert(tt::render::allocated == expected && !z.retiredBytes && !z.retiredCount);
     assert(!z.replacedGeom && !z.replacedTex && !z.submitted[0]);
+}
+
+using Stage = tt::render::ModelStaging;
+static Stage& upload(Impl& z, unsigned i, bool far, unsigned us) {
+    auto& c = z.chunks[i];
+    c.size = c.lowSize = c.draws = c.lowDraws = 1;
+    c.geom = 64;
+    c.lowGeom = 11;
+    c.lowTex = 17;
+    z.desired[i] = z.card[i] = z.inCone[i] = true;
+    z.choice[i] = far;
+    z.order[z.numOrder++] = i;
+    auto& job = z.jobs[i];
+    job.chunk = i;
+    job.lod = far;
+    job.staging.bytes = far ? 28 : 64;
+    job.staging.costUs = us;
+    job.state = Impl::Uploading;
+    return job.staging;
+}
+
+static void profile(bool newer, bool rate60, bool constrained = false) {
+    highRate = rate60;
+    tt::render::setActiveQuality(newer, rate60, constrained);
+}
+
+static void uploadBudget(bool newer, bool rate60, bool fenced, bool constrained = false) {
+    profile(newer, rate60, constrained);
+    Zone zone;
+    auto& z = plan(zone, 1, fenced);
+    auto& mesh = upload(z, 0, false, 1250);
+    mesh.result = Stage::Result::Pending;
+    const bool shared = rate60 && fenced;
+    const unsigned allowance = shared || (!newer && rate60) ? 3000 : 8000;
+    assert(zone.update({}) && mesh.calls == 1 && mesh.lastBudget == allowance);
+    assert(zone.cardPending() && z.inflightGeom == 64 && tt::render::allocated == 64);
+    // Simulate an upload that overshoots its last slice. Another update
+    // before FrameBegin must not grant a fresh 3 ms at 60 Hz.
+    mesh.costUs = 1800;
+    assert(zone.update({}) && mesh.calls == 2);
+    assert(mesh.lastBudget == (shared ? 1750 : allowance));
+    mesh.result = Stage::Result::Complete;
+    assert(zone.update({}) && mesh.calls == (shared ? 2u : 3u));
+    assert(zone.cardPending() == shared);
+    if (shared) {
+        fence(zone);
+        assert(zone.update({}) && mesh.calls == 3 && mesh.lastBudget == allowance);
+    }
+    assert(!zone.loading() && !z.inflightGeom && !syncs);
+}
+
+static void stoppedClock(bool blocking) {
+    profile(false, true);
+    Zone zone;
+    auto& z = plan(zone, 1);
+    auto& mesh = upload(z, 0, false, 0);
+    mesh.result = Stage::Result::Pending;
+    assert(zone.update({}) && zone.update({}) && mesh.calls == 1 && zone.cardPending());
+    mesh.result = Stage::Result::Complete;
+    if (blocking) {
+        // A blocking caller has no FrameBegin to renew an exhausted budget.
+        zone.finishLoading({}, nullptr, nullptr);
+    } else {
+        fence(zone);
+        assert(zone.update({}));
+    }
+    assert(!zone.cardPending() && mesh.calls == 2 && mesh.lastBudget == 3000);
+}
+
+static void interruptedUpload(bool newer) {
+    profile(newer, true);
+    Zone zone;
+    auto& z = plan(zone, 1);
+    auto& mesh = upload(z, 0, false, 3000);
+    mesh.result = Stage::Result::Pending;
+    assert(zone.update({}) && zone.update({}) && mesh.calls == 1 && mesh.lastBudget == 3000);
+    fence(zone);
+    profile(newer, false);
+    assert(zone.update({}) && mesh.calls == 2 && mesh.lastBudget == 8000);
+    assert(zone.cardPending() && tt::render::allocated == 64);
+    fence(zone);
+    profile(newer, true);
+    mesh.result = Stage::Result::Error;
+    assert(zone.update({}) && mesh.calls == 3 && mesh.lastBudget == 3000);
+    assert(z.failed[0] && z.jobs[0].state == Impl::Free && !z.resident[0]);
+    assert(!zone.cardPending() && !z.inflightGeom && !tt::render::allocated);
+}
+
+static void uploadPriority() {
+    profile(false, true);
+    Zone zone;
+    auto& z = plan(zone, 3);
+    resident(z, 0, true);
+    auto& upgrade = upload(z, 0, false, 900);
+    auto& missing = upload(z, 1, false, 700);
+    auto& far = upload(z, 2, true, 500);
+    z.jobs[2].state = Impl::Reading;
+    assert(zone.update({}) && !upgrade.calls && missing.calls == 1 && zone.cardPending());
+    // The worker completes a far mesh between the two updates. It can
+    // still spend the remainder even after a near mesh finished.
+    z.jobs[2].state = Impl::Uploading;
+    assert(zone.update({}) && !upgrade.calls && far.calls == 1 && far.lastBudget == 2300);
+    assert(!zone.cardPending() && zone.loading() && zone.chunkLod(0) == 1);
+    fence(zone);
+    assert(zone.update({}) && upgrade.calls == 1 && !zone.loading());
+}
+
+static void deferredNear() {
+    profile(false, true);
+    Zone zone;
+    auto& z = plan(zone, 2);
+    for (int i = 0; i < 2; ++i) {
+        upload(z, i, false, 0);
+        z.jobs[i].model.allocate(64);
+        z.jobs[i].state = Impl::Done;
+    }
+    assert(zone.update({}) && zone.update({}) && z.resident[0] && !z.resident[1]);
+    assert(z.inflightGeom == 64 && z.jobs[1].state == Impl::Done && !zone.loadsQueued());
+    fence(zone);
+    assert(zone.update({}) && !zone.loading() && !z.inflightGeom);
 }
 
 static void replacement(bool submitted) {
@@ -191,6 +323,21 @@ static void prepareMasks() {
 }
 
 int main() {
+    uploadBudget(false, true, true);
+    uploadBudget(false, true, true, true);
+    uploadBudget(false, true, false); // startup and facility rooms
+    uploadBudget(false, false, true);
+    uploadBudget(true, false, true);
+    uploadBudget(true, true, false);
+    uploadBudget(true, true, true);
+    stoppedClock(false);
+    stoppedClock(true);
+    interruptedUpload(false);
+    interruptedUpload(true);
+    uploadPriority();
+    deferredNear();
+    profile(false, false);
+    std::puts("Zone uploads: repeated updates, stopped clock, blocking load and coverage priority PASS");
     prepareMasks();
     replacement(false);
     replacement(true);

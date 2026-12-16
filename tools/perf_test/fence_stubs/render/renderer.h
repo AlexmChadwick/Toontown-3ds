@@ -48,12 +48,14 @@ public:
     }
 };
 
-// The test supplies completed jobs directly. No worker or uploads should run.
+// The fixture supplies jobs directly and simulates the cost of each upload.
 struct ModelStaging {
     enum class Result { Pending, Complete, Error };
+    unsigned bytes = 0, costUs = 0, calls = 0, lastBudget = 0;
+    Result result = Result::Complete;
     bool read(FILE*, uint32_t, uint32_t, FILE* = nullptr, bool = false) { assert(false); return false; }
     void restoreLegacyGround(uint32_t) { assert(false); }
-    Result pump(Model&, unsigned) { assert(false); return Result::Error; }
+    Result pump(Model&, unsigned);
     void reset() {}
 };
 } // namespace tt::render
