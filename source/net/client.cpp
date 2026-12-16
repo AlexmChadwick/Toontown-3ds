@@ -608,6 +608,7 @@ void Client::resetWorld() {
     resetBoss();
     bossPies_ = 0;
     bool hadWorld = state_ == State::InZone || numToons_ > 0;
+    pendingAnims_ = 0;
     for (RemoteToon& t : toons_) {
         if (t.active) pushEvent(EventType::Despawn, t.doId);
         t.active = false;
@@ -1401,6 +1402,7 @@ void Client::handleLeaving(uint32_t doId) {
     for (RacingVehicle& v : racingVehicles_) if (v.active && v.doId == doId) { v = RacingVehicle{}; pushEvent(EventType::RacingGone, doId); return; }
     if (racingRace_.active && racingRace_.doId == doId) { racingRace_ = RacingRace{}; pushEvent(EventType::RacingGone, doId); return; }
     if (RemoteToon* t = toonById(doId)) {
+        pendingAnims_ &= ~(uint64_t{1} << (t - toons_));
         t->active = false;
         if (platformSupported()) platform_.book.forget(doId);
         --numToons_;
@@ -3146,6 +3148,15 @@ void Client::pushEvent(EventType type, uint32_t doId) {
             leftZonePending_ = true;
             return;
         }
+        // Anim reads the latest snapshot. Unlike an emote it needs no
+        // playback history. Never replay a cleared or recycled slot.
+        if (type == EventType::Anim) {
+            if (const RemoteToon* t = findToon(doId)) {
+                if (!pendingAnims_) animBoundary_ = evHead_;
+                pendingAnims_ |= uint64_t{1} << (t - toons_);
+                return;
+            }
+        }
         // Every dropped event is a state change some subsystem never sees; log 1, 2, 4, 8, ...
         ++droppedEvents_;
         if ((droppedEvents_ & (droppedEvents_ - 1)) == 0)
@@ -3160,6 +3171,13 @@ bool Client::pollEvent(Event& out) {
     if (leftZonePending_ && evTail_ == leftZoneBoundary_) {
         leftZonePending_ = false;
         out = {EventType::LeftZone, 0};
+        return true;
+    }
+    // Events queued while draining must not postpone the refresh forever.
+    if (pendingAnims_ && evTail_ == animBoundary_) {
+        const auto& t = toons_[__builtin_ctzll(pendingAnims_)];
+        pendingAnims_ &= pendingAnims_ - 1;
+        out = {EventType::Anim, t.doId};
         return true;
     }
     if (evHead_ == evTail_) return false;
@@ -3238,6 +3256,7 @@ void Client::dropZoneObjects() {
     // QuietZoneState.dumpAllSubShardObjects: forget everything in the old zone (the
     // server also sends OBJECT_LEAVING; unknown ids are ignored then).
     if (platformSupported()) platform_.book.reset();
+    pendingAnims_ = 0;
     for (RemoteToon& t : toons_) {
         if (t.active) {
             friendsHandleLeaving(t.doId);
