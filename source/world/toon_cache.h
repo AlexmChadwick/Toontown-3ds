@@ -83,7 +83,10 @@ struct ToonLook {
 class ToonCache {
 public:
     static constexpr u32 kBudgetBytes = 4u * 1024 * 1024; // AGENTS.md: toons sub-budget (linear)
-    static constexpr int kMaxParts = 48;
+    // A 48-player room can reference all 34 heads, 18 lash sets and
+    // nine body parts at one LOD. Allow their descriptors to coexist.
+    // Models and textures still pass the same 4 MiB admission check.
+    static constexpr int kMaxParts = 64;
     static constexpr int kMaxClothes = 48;
 
     // Opens the clothing pack and starts the loader thread.
