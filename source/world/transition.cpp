@@ -108,6 +108,7 @@ void Transition::shutdown() {
     doorHoleLeft_.unload();
     for (render::Model& m : hqModels_) m.unload();
     hqLoaded_ = nullptr;
+    hqPrefetch_.prepare(nullptr, nullptr);
     // [end interior life: door leaves]
     reset();
 }
@@ -174,6 +175,20 @@ void Transition::computeTunnelOrigin(const Exit& exit, const Place& place, const
     }
 }
 
+void Transition::prepareHqDoors(const Place& place) {
+    // Keep unused exterior parts across an interior visit. The player
+    // can leave by a different door and need the other pair immediately.
+    if (place.kind() == PlaceKind::Interior) {
+        hqPrefetch_.pause();
+        return;
+    }
+    const HqDoor* doors[2]{};
+    for (int i = 0; i < place.numPoints(); ++i) {
+        if (const HqDoor* door = hqAnchor(place.pointAt(i).name)) doors[door->n] = door;
+    }
+    hqPrefetch_.prepare(doors[0], doors[1]);
+}
+
 void Transition::pickDoorTint(const Place& place) {
     for (float& c : doorTint_) c = 1.0f;
     bool any = false, found = false;
@@ -202,16 +217,9 @@ void Transition::pickDoorTint(const Place& place) {
     hqDoor_ = nullptr;
     for (int i = 0; i < place.numPoints() && !hqDoor_; i++) {
         const Place::Point& p = place.pointAt(i);
-        const char* hq = strstr(p.name, ":toon_landmark_");
-        const char* door = strstr(p.name, "_DNARoot/door_");
-        if (!hq || !door || strchr(door + 14, '_')) continue;
         const float dx = p.x - doorOriginX_, dy = p.y - doorOriginY_;
         if (dx * dx + dy * dy > 0.25f) continue;
-        hq += 15;
-        const int n = atoi(door + 14);
-        for (const HqDoor& d : kHqDoors) {
-            if (d.n == n && strlen(d.hq) == size_t(door - hq) && !strncmp(hq, d.hq, door - hq)) hqDoor_ = &d;
-        }
+        hqDoor_ = hqAnchor(p.name);
     }
     if (!hqDoor_) return;
     doorLeaves_ = false;
@@ -220,14 +228,10 @@ void Transition::pickDoorTint(const Place& place) {
         return;
     }
     if (hqLoaded_ != hqDoor_) {
-        static const char* const kParts[4] = {"right", "left", "hole_right", "hole_left"};
-        for (int k = 0; k < 4; k++) {
-            char path[96];
-            snprintf(path, sizeof(path), "romfs:/baked/hq_doors/%s_%d_%s.ttm", hqDoor_->hq, hqDoor_->n, kParts[k]);
-            hqModels_[k].unload();
-            hqModels_[k].load(path);
-        }
-        hqLoaded_ = hqDoor_;
+        bool complete = true;
+        for (int k = 0; k < HqPrefetch::kParts; ++k)
+            if (!hqPrefetch_.load(hqModels_[k], *hqDoor_, k)) complete = false;
+        hqLoaded_ = complete ? hqDoor_ : nullptr;
     }
 }
 

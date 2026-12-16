@@ -22,13 +22,16 @@ public:
         size_ = 0;
     }
 
-    bool read(const char* path) {
+    bool matches(const char* path) const { return bytes_ && !std::strcmp(path, path_); }
+
+    bool read(const char* path, size_t limit = 256 * 1024) {
         if (bytes_ || std::strlen(path) >= sizeof(path_)) return false;
         FILE* file = std::fopen(path, "rb");
         if (!file) return false;
         if (!std::fseek(file, 0, SEEK_END)) {
             const long length = std::ftell(file);
-            if (length > 0 && length <= 256 * 1024 && !std::fseek(file, 0, SEEK_SET)) {
+            if (length > 0 && length <= 256 * 1024 && static_cast<size_t>(length) <= limit &&
+                !std::fseek(file, 0, SEEK_SET)) {
                 const auto size = static_cast<size_t>(length);
                 void* bytes = std::malloc(size);
                 if (bytes && std::fread(bytes, 1, size, file) == size) {
@@ -65,7 +68,7 @@ class ReadSnapshot {
 public:
     enum class OnMiss { Snapshot, Stream };
     explicit ReadSnapshot(const char* path, SnapshotBytes* staged = nullptr, OnMiss miss = OnMiss::Snapshot) {
-        const bool hit = staged && !std::strcmp(path, staged->path_) && storage_.take(*staged);
+        const bool hit = staged && staged->matches(path) && storage_.take(*staged);
         if (hit || (miss == OnMiss::Snapshot && storage_.read(path)))
             stream_ = fmemopen(storage_.bytes_, storage_.size_, "rb");
         // Keep the ordinary file path for a missing preview, unsupported

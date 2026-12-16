@@ -17,7 +17,7 @@
 #include "world/place.h"
 #include "world/player.h"
 #include "world/door_walk.h"
-#include "world/hq_doors.h"
+#include "world/hq_prefetch.h"
 #include "world/toon_avatar.h"
 
 namespace tt::world {
@@ -42,6 +42,8 @@ public:
     void init();
     void shutdown();
     void reset();
+    void prepareHqDoors(const Place& place);
+    void pumpHqDoors() { hqPrefetch_.pump(); }
 
     bool idle() const { return phase_ == TransitionPhase::Idle; }
     bool active() const { return phase_ != TransitionPhase::Idle; }
@@ -133,7 +135,8 @@ private:
     bool doorLeaves_ = true; // draw door_double_round_ur's leaves at this door
     const HqDoor* hqDoor_ = nullptr;   // this door is a Toon HQ's own (world/hq_doors.h)
     const HqDoor* hqLoaded_ = nullptr; // whose leaves and holes hqModels_ hold
-    render::Model hqModels_[4];        // right, left, hole_right, hole_left
+    render::Model hqModels_[HqPrefetch::kParts]; // right, left, hole_right, hole_left
+    HqPrefetch hqPrefetch_;
     bool doorActive_ = false;
     // The door movie waits at the threshold for the AI's setOtherZoneIdAndDoId / rejectEnter.
     bool doorAwaitReply_ = false;
