@@ -23,6 +23,8 @@ run() {
         "$out/$test" "$data/zones"
     elif [[ $test == zone_preview ]]; then
         "$out/$test" "$data"/zones/{2000,2200,2300}.tz
+    elif [[ $test == ride_preview ]]; then
+        "$out/$test" "$data/zones"
     elif [[ $test == zone_open ]]; then
         # glibc rchar; before exact metadata reads 2200 read 553312, 2300 598241 bytes.
         "$out/$test" 500000 "$data"/zones/{2000,2200,2300}.tz
@@ -39,6 +41,10 @@ run prop_test -O2 -iquote tools/perf_test/prop_stubs -iquote tools/perf_test/loa
     -Itools/perf_test/prop_stubs -Itools/perf_test/loader_stubs tools/perf_test/prop_test.cpp source/world/anim_props.cpp
 run player_rate -O2 -Itools/anim_test/stubs -Itools/perf_test/stubs -include tools/perf_test/player_stubs.h tools/perf_test/player_rate.cpp source/world/{player,collision}.cpp tools/collision_test/log_stub.cpp
 run gpu_sync -O2 -D__3DS__ -Itools/perf_test/pacing_stubs tools/perf_test/gpu_sync.cpp source/core/gpu_sync.cpp
+link=-Wl,--gc-sections
+if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
+run battle_hit -O2 -ffunction-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
+run ride_preview -O2 -iquote tools/perf_test/loader_stubs -Itools/perf_test/loader_stubs tools/perf_test/ride_preview.cpp
 run map_key -O2 source/ui/test/map_key_test.cpp
 run map_controls -O2 source/ui/test/map_controls_test.cpp
 run butterflies -O2 -iquote tools/perf_test/wings tools/perf_test/butterflies.cpp source/world/butterflies.cpp

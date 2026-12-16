@@ -8,11 +8,14 @@
 
 #include "render/model.h"
 #include "render/renderer.h"
+#include "world/scene_model_preview.h"
 
 namespace tt::world {
 
 class Sky {
 public:
+    // One optional ticket for a new exterior during the departure movie.
+    void preview(u32 zoneId);
     // Only at boot or after FrameBegin(SYNCDRAW), before drawing either eye:
     // replaces the previous sky immediately. No sky indoors.
     void setZone(u32 zoneId, bool indoors);
@@ -27,6 +30,7 @@ public:
     void shutdown();
 
 private:
+    SceneModelPreview next_;
     render::Model dome_, cloud1_, cloud2_;
     char name_[8] = {};
     bool world_ = false;

@@ -632,11 +632,11 @@ int main() {
         if (streamProps && heapRep.heap >= tt::mem::kHeapBudget) transition.prepareHqDoors(place);
         cchars.setZone(zone);
         fishing.setZone(place);
-        trolley.setZone(zone);
+        trolley.setZone(zone, &place.ridePreview());
         waterfall.setZone(zone);
-        // TTC has three prop/clip pairs. Stage them while the returning
-        // player is covered, using the same reveal gate as the streets.
-        animProps.setZone(assets, streamProps && (zone == 2000 || place.kind() == tt::world::PlaceKind::Street));
+        // Stage the pet shop and telescopes while the player is covered,
+        // using the same reveal gate as the streets.
+        animProps.setZone(assets, streamProps && place.kind() != tt::world::PlaceKind::Interior);
         gsBlimp.setZone(zone);
         gsBoards.setZone(zone);
         cashbotTrains.setZone(zone);
@@ -697,6 +697,11 @@ int main() {
     static char latestLoadProfile[640]{};
     u32 zoneDest = 0, zoneFrom = 0;
     u32 musicDestination = 0;
+    bool rewardMusic = false;
+    auto cancelRewardMusic = [&]() {
+        if (rewardMusic) tt::audio::cancelPreparedMusic();
+        rewardMusic = false;
+    };
     u64 zoneT0 = 0, zoneStreamT0 = 0;
     float zoneAx = 0, zoneAy = 0, zoneAz = 0, zoneAh = 0;
     bool zoneShotArmed = false;
@@ -905,6 +910,8 @@ int main() {
         if (netStarted && (net.fatal() || net.avatarListReady())) {
             remoteToons.clear();
             transition.reset(); // a transition in progress is abandoned with the session
+            cancelRewardMusic();
+            sky.preview(0);
             talk.reset();
             if (battle.active()) battle.reset();
             tutorial.stop();
@@ -2202,7 +2209,7 @@ int main() {
         // ---- end clerks ----
         // Donald's boat: its deck collision carries the toon (Player::setPlatform); pose first.
         boat.setListener(player.cameraEye().x, player.cameraEye().y, player.cameraTarget().x, player.cameraTarget().y);
-        boat.setZone(place.zoneId());
+        boat.setZone(place.zoneId(), &place.ridePreview());
         boat.update(tt::net::plat::nowMs());
         player.setPlatform(boat.deck(), boat.x(), boat.y(), boat.z(), boat.heading());
         fishing.setTouch(ui.fishingPanel().touch()); // the touch Cast button (gesture events once)
@@ -2843,8 +2850,10 @@ int main() {
         transition.update(dt, player, place, netStarted ? &net : nullptr);
         if (bundled && heapRep.heap >= tt::mem::kHeapBudget && !transition.readyToLoad()) {
             const u32 destination = transition.departing() ? transition.targetZone() : 0;
-            tt::world::Place::preview(destination);
+            tt::world::Place::preview(destination, trolley.retainedZone());
             if (musicDestination != destination) {
+                sky.preview(destination);
+                rewardMusic = false; // travel takes ownership of the prefix slot
                 tt::audio::cancelPreparedMusic();
                 musicDestination = destination;
                 if (destination && changesTrack(place.zoneId(), destination)) {
@@ -2924,9 +2933,9 @@ int main() {
             } else if (zonePhase == ZonePhase::PrepareCard) {
                 zonePhase = ZonePhase::Cover;
             } else if (zonePhase == ZonePhase::Cover) {
-                // Retire all old geometry behind one completed queue. At
-                // 60 Hz waiting for a refresh here would also charge the
-                // next FrameBegin for a second refresh on the same card.
+                // Retire geometry after the GPU queue completes. FrameBegin
+                // handles display pacing at both rates, including the
+                // second refresh at 30 Hz.
                 tt::gpu::fenceForZoneLoad();
                 remoteToons.clear();
                 const u32 previous = place.zoneId();
@@ -2965,6 +2974,7 @@ int main() {
                     toast = "Could not load the destination.";
                     toastAge = 0.0f;
                     TT_LOG("load: failed zone %u, restored %u", unsigned(zoneDest), unsigned(place.zoneId()));
+                    sky.preview(0);
                     tt::audio::cancelPreparedMusic();
                     musicDestination = 0;
                     transition.reset();
@@ -3764,6 +3774,15 @@ int main() {
                 // A failed start is still an attempt. Probing the SD card on
                 // every frame of a silent battle cost a full frame per tick.
                 static bool inBattle = false;
+                // The reward panel leaves time to read the opening blocks.
+                // Keep the battle track playing until the normal exit.
+                if (!rewardMusic && !musicDestination && transition.idle() && bundled &&
+                    battle.phase() == tt::world::BattlePhase::Reward && tt::audio::available()) {
+                    char path[80];
+                    musicPath(path, place.zoneId(), place.kind());
+                    tt::audio::prepareMusic(path);
+                    rewardMusic = true;
+                }
                 if (inBattle != battle.active()) {
                     inBattle = battle.active();
                     if (tt::audio::available()) {
@@ -3771,6 +3790,7 @@ int main() {
                         if (!inBattle || !tt::audio::playMusic(path, true, 200))
                             playPlaceMusic(place.zoneId());
                     }
+                    if (!inBattle) cancelRewardMusic();
                 }
             }
             // ---- tutorial ----
@@ -3858,6 +3878,7 @@ int main() {
             ui.setMapZone(place.kind() == tt::world::PlaceKind::Street ? zoneDest - zoneDest % 100 : zoneDest,
                           &place.mapPreview());
         }
+        const bool firstAfterCard = releaseZoneCard;
         if (releaseZoneCard) { // the card's last frame is complete
             if (zonePhase == ZonePhase::Idle) zoneLoad.release();
             releaseZoneCard = false;
@@ -3881,6 +3902,8 @@ int main() {
         if (zonePhase != ZonePhase::Streaming || !tt::gpu::highFrameRate() || indoors ||
             racing.active() || osGetTime() - zoneStreamT0 >= 34)
             sky.setZone(racing.active() ? 8000u : place.zoneId(), indoors);
+        // Short streams can end before the first sky update under the card.
+        if (firstAfterCard && !musicDestination) sky.preview(0);
         tt::render::setPlaceFar(racing.active() && racing.urban() ? 650.0f
                                 : level.active() || tt::world::placeKind(place.zoneId()) == tt::world::PlaceKind::Interior
                                     ? 0.0f : tt::world::cameraFar(place.zoneId()));
@@ -4655,6 +4678,7 @@ int main() {
     tt::log::setFlushEveryLine(true);
     ::tt::gpu::frameSync();
     tt::world::Place::shutdownPreview();
+    sky.preview(0);
     if (netStarted) net.stop();
     if (netConnReady) netConn.shutdown();
     TT_LOG("exit: network down");

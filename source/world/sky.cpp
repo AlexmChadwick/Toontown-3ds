@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "world/place.h"
 
@@ -34,17 +35,32 @@ constexpr HoodSky kCogSkies[] = {
 
 constexpr float kDegToRad = 3.14159265f / 180.0f;
 
+const HoodSky* skyFor(u32 zoneId) {
+    for (const HoodSky& s : kCogSkies)
+        if (s.hood == zoneId) return &s;
+    const u32 hood = hoodOf(zoneId);
+    for (const HoodSky& s : kSkies)
+        if (s.hood == hood) return &s;
+    return nullptr;
+}
+
 } // namespace
 
+void Sky::preview(u32 zoneId) {
+    next_.cancel();
+    if (!zoneId || placeKind(zoneId) == PlaceKind::Interior) return;
+    const HoodSky* want = skyFor(zoneId);
+    // Central's dome and clouds already use the resident travel cache.
+    if (!want || !strcmp(want->name, "tt") || (dome_.loaded() && !strcmp(name_, want->name))) return;
+    char path[64];
+    snprintf(path, sizeof(path), "romfs:/baked/sky/%s.ttm", want->name);
+    struct stat st{};
+    if (!stat(path, &st) && st.st_size > 0 && st.st_size <= 256 * 1024)
+        next_.begin(zoneId, path, size_t(st.st_size));
+}
+
 void Sky::setZone(u32 zoneId, bool indoors) {
-    const HoodSky* want = nullptr;
-    if (!indoors) {
-        const u32 hood = hoodOf(zoneId);
-        for (const HoodSky& s : kSkies)
-            if (s.hood == hood) want = &s;
-        for (const HoodSky& s : kCogSkies)
-            if (s.hood == zoneId) want = &s;
-    }
+    const HoodSky* want = indoors ? nullptr : skyFor(zoneId);
     if (want ? dome_.loaded() && !strcmp(name_, want->name) : !dome_.loaded()) return;
     shutdown();
     if (!want) return;
@@ -53,7 +69,7 @@ void Sky::setZone(u32 zoneId, bool indoors) {
     for (int i = 0; i < 3; i++) horizon_[i] = want->horizon[i] / 255.0f;
     char path[64];
     snprintf(path, sizeof(path), "romfs:/baked/sky/%s.ttm", name_);
-    dome_.load(path);
+    if (!next_.take(zoneId, dome_)) dome_.load(path);
     // bake_sky.py emits separate cloud groups only for TT_sky.
     if (!strcmp(name_, "tt")) {
         cloud1_.load("romfs:/baked/sky/tt_cloud1.ttm");
