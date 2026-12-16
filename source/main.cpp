@@ -690,7 +690,7 @@ int main() {
     tt::autotest::Runner autotest;
     const bool profileRun = autotest.begin();
     const char* shotName = nullptr;
-    enum class ZonePhase : u8 { Idle, Cover, Streaming };
+    enum class ZonePhase : u8 { Idle, PrepareCard, Cover, Streaming };
     ZonePhase zonePhase = ZonePhase::Idle;
     // Keep the latest snapshot. Closing a small SD file at the instant the
     // loading card drops can cost several vblanks.
@@ -2889,7 +2889,7 @@ int main() {
                 tt::prof::lap(tt::prof::kPlace);
             };
             if (zonePhase == ZonePhase::Idle) {
-                // One presented frame of the loading screen before the open() stalls.
+                // Present the loading screen before opening the destination.
                 zoneDest = transition.targetZone();
                 zoneFrom = transition.fromZone();
                 zoneT0 = osGetTime();
@@ -2901,8 +2901,16 @@ int main() {
                     if (tt::world::placeKind(zoneDest) != tt::world::PlaceKind::Interior)
                         tt::render::setPlaceFar(tt::world::cameraFar(zoneDest));
                 }
-                zonePhase = ZonePhase::Cover;
+                // FrameBegin waits after the simulation. The first card
+                // upload and the next update therefore share a refresh.
+                // Give an exterior swap a full interval after that upload
+                // at 60 Hz. Keep interiors and the 30 Hz path unchanged.
+                zonePhase = bundled && tt::gpu::highFrameRate() &&
+                                    tt::world::placeKind(zoneDest) != tt::world::PlaceKind::Interior
+                                ? ZonePhase::PrepareCard : ZonePhase::Cover;
                 TT_LOG("load: cover zone %lu", static_cast<unsigned long>(zoneDest));
+            } else if (zonePhase == ZonePhase::PrepareCard) {
+                zonePhase = ZonePhase::Cover;
             } else if (zonePhase == ZonePhase::Cover) {
                 // Retire all old geometry behind one completed queue. At
                 // 60 Hz waiting for a refresh here would also charge the
@@ -4613,7 +4621,7 @@ int main() {
         ui.draw(bottom, uiState, ctx);
         tt::prof::lap(tt::prof::kBottomUi);
         } else {
-            const float prog = zonePhase == ZonePhase::Cover ? 0.12f : place.streamProgress();
+            const float prog = zonePhase == ZonePhase::Streaming ? place.streamProgress() : 0.12f;
             C2D_Prepare();
             zoneLoad.drawUi(renderer, bottom, stereoActive, zoneDest, prog);
             if (autotest.captureEnabled() && !zoneShotArmed) {
