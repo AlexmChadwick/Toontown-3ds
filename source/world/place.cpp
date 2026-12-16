@@ -130,6 +130,7 @@ struct Preview {
     bool pointsReady = false;
     data::SnapshotBytes exterior;
     data::SnapshotBytes minimap;
+    data::ModelSnapshot room;
     RidePreview rides;
     u32 retainedTrolleyZone = 0;
     Zone::Metadata metadata;
@@ -143,6 +144,10 @@ u32 requested = 0;
 void previewWorker(void* arg) {
     auto& job = *static_cast<Preview*>(arg);
     tt::crash::installForJob(job.stack);
+    if (job.room) {
+        if (!job.room->readInterior(job.path)) job.room.reset();
+        return;
+    }
     job.metadata.prepare(job.path);
     // Parse the immutable text file during the movie, after the critical
     // zone headers. Never access the departing Place from the worker.
@@ -187,21 +192,29 @@ void Place::preview(u32 zoneId, u32 retainedTrolleyZone) {
     pending = nullptr;
     requested = zoneId;
     if (!zoneId || !tt::data::bundled || !tt::gpu::vblankLive()) return;
-    if (placeKind(zoneId) == PlaceKind::Interior) {
+    const bool indoor = placeKind(zoneId) == PlaceKind::Interior;
+    char roomPath[96]{};
+    if (indoor) {
         // Inline TTM payloads fit within the file size. A pooled model
         // could reference a much larger texture set outside the file.
-        char path[96];
         struct stat st{};
         static const bool pooled = exists("sdmc:/3ds/toontown3ds/data/interiors/textures.ttp");
-        if (!pooled && resolve(zoneId, "ttm", path, sizeof(path), &st) && st.st_size > 0)
-            interior.begin(zoneId, path, size_t(st.st_size));
-        return;
+        if (pooled || !resolve(zoneId, "ttm", roomPath, sizeof(roomPath), &st) || st.st_size <= 0) return;
+        if (interior.begin(zoneId, roomPath, size_t(st.st_size))) return;
+        // A crowd can leave too little linear space for two complete
+        // scenes. Read immutable bytes into ordinary heap instead, then
+        // create the model only after the exterior has been retired.
+        if (size_t(st.st_size) > data::SnapshotBytes::kMaxInterior) return;
     }
     auto* job = new(std::nothrow) Preview;
     if (!job) return;
     job->zoneId = zoneId;
     job->retainedTrolleyZone = retainedTrolleyZone;
-    if (tzPath(zoneId, job->path, sizeof(job->path)))
+    if (indoor) {
+        memcpy(job->path, roomPath, sizeof(roomPath));
+        job->room.reset(new(std::nothrow) data::SnapshotBytes);
+    }
+    if (indoor ? bool(job->room) : tzPath(zoneId, job->path, sizeof(job->path)))
         job->worker = threadCreate(previewWorker, job, 32 * 1024, 0x32, 0, false);
     if (job->worker) pending = job;
     else delete job;
@@ -352,7 +365,14 @@ bool Place::load(u32 zoneId, data::SnapshotBytes* exterior) {
     const u64 t0 = svcGetSystemTick();
     const bool staged = interior.take(zoneId, model_);
     if (staged) TT_LOG("place: prepared interior for zone %lu", static_cast<unsigned long>(zoneId));
-    if ((!staged && !model_.load(ttm)) || !collision_.load(ttc)) {
+    data::ModelSnapshot room;
+    if (!staged && pending && pending->zoneId == zoneId && previewDone() &&
+        pending->room && pending->room->matches(ttm)) {
+        room = std::move(pending->room);
+        TT_LOG("place: prepared interior bytes for zone %lu", static_cast<unsigned long>(zoneId));
+    }
+    preview(0);
+    if ((!staged && !data::loadModelSnapshot(model_, ttm, room)) || !collision_.load(ttc)) {
         unload();
         return false;
     }

@@ -9,15 +9,16 @@ namespace tt::world {
 // departure has completed and the previous scene's GPU queue is empty.
 class SceneModelPreview {
 public:
-    void begin(u32 zone, const char* path, size_t bytes) {
+    bool begin(u32 zone, const char* path, size_t bytes) {
         cancel();
         // Keep the street cover reserve even with the largest eligible
         // model. Larger or separately pooled assets use the normal path.
         constexpr size_t limit = 1024u * 1024u;
         if (!zone || !bytes || bytes > limit || !AssetLoader::available() ||
-            mem::linearFreeBytes() < 8u * 1024u * 1024u + limit) return;
+            mem::linearFreeBytes() < 8u * 1024u * 1024u + limit) return false;
         ticket_ = AssetLoader::requestModel(path);
         zone_ = zone;
+        return ticket_ != kNoTicket;
     }
 
     // dst must be empty. Never block the card on a queued or stale job.

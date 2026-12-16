@@ -14,13 +14,13 @@ int main() {
     using namespace tt::world;
     SceneModelPreview job;
     tt::render::Model dst;
-    auto start = [&] { job.begin(2742, "2742.ttm", 396672); };
+    auto start = [&] { return job.begin(2742, "2742.ttm", 396672); };
 
-    start();
+    assert(!start());
     assert(!AssetLoader::available() && !job.take(2742, dst));
     AssetLoader::init();
     --available;
-    start();
+    assert(!start());
     assert(!step());
     ++available;
     job.begin(2742, "2742.ttm", 0);
@@ -28,7 +28,7 @@ int main() {
     job.begin(2742, "2742.ttm", 1024 * 1024 + 1);
     assert(!step());
 
-    start();
+    assert(start());
     assert(!job.take(2742, dst) && !step()); // queued at reveal
     start();
     assert(step() && !job.take(2520, dst)); // relocation after completion
@@ -47,7 +47,7 @@ int main() {
         t = AssetLoader::requestModel("busy.ttm");
         assert(t);
     }
-    start();
+    assert(!start());
     assert(!job.take(2742, dst));
     for (auto t : full) AssetLoader::cancel(t);
     start();

@@ -37,12 +37,29 @@ public:
     }
 
     bool read(const char* path, size_t limit = 256 * 1024) {
+        return readBounded(path, limit < 256 * 1024 ? limit : 256 * 1024);
+    }
+
+    // At most one interior instead of a zone, map and ride preview.
+    static constexpr size_t kMaxInterior = 512 * 1024;
+    bool readInterior(const char* path) { return readBounded(path, kMaxInterior); }
+
+    bool take(SnapshotBytes& other) {
+        if (bytes_ || !other.bytes_) return false;
+        bytes_ = std::exchange(other.bytes_, nullptr);
+        size_ = other.size_;
+        std::strcpy(path_, other.path_);
+        return true;
+    }
+
+private:
+    bool readBounded(const char* path, size_t limit) {
         if (bytes_ || std::strlen(path) >= sizeof(path_)) return false;
         FILE* file = std::fopen(path, "rb");
         if (!file) return false;
         if (!std::fseek(file, 0, SEEK_END)) {
             const long length = std::ftell(file);
-            if (length > 0 && length <= 256 * 1024 && static_cast<size_t>(length) <= limit &&
+            if (length > 0 && static_cast<size_t>(length) <= limit &&
                 !std::fseek(file, 0, SEEK_SET)) {
                 const auto size = static_cast<size_t>(length);
                 void* bytes = std::malloc(size);
@@ -59,15 +76,6 @@ public:
         return bytes_ != nullptr;
     }
 
-    bool take(SnapshotBytes& other) {
-        if (bytes_ || !other.bytes_) return false;
-        bytes_ = std::exchange(other.bytes_, nullptr);
-        size_ = other.size_;
-        std::strcpy(path_, other.path_);
-        return true;
-    }
-
-private:
     friend class ReadSnapshot;
     char path_[112]{};
     void* bytes_ = nullptr;

@@ -17,6 +17,14 @@ static void test(size_t size) {
     assert(close(fd) == 0);
     tt::data::SnapshotBytes staging, handoff;
     const bool fits = size && size <= 256 * 1024;
+    const bool room = size && size <= 512 * 1024;
+    assert(staging.readInterior(path) == room);
+    assert(staging.matches(path) == room);
+    assert(!staging.readInterior(path));
+    assert(!staging.matches("2521.ttm"));
+    staging.reset();
+    assert(staging.read(path, 1024 * 1024) == fits);
+    staging.reset();
     assert(staging.read(path) == fits);
     staging.reset();
     assert(!handoff.take(staging));
@@ -61,4 +69,7 @@ int main() {
     test(85192);
     test(256 * 1024);
     test(256 * 1024 + 1);
+    test(396672);
+    test(512 * 1024);
+    test(512 * 1024 + 1);
 }
