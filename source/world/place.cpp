@@ -1,4 +1,5 @@
 #include "world/legacy_hq.h"
+#include "world/interior_preview.h"
 #include "world/place.h"
 
 #include "render/quality.h"
@@ -96,10 +97,10 @@ u32 safeZoneOf(u32 zoneId) {
 
 namespace {
 
-bool resolve(u32 zoneId, const char* ext, char* out, size_t outSize) {
+bool resolve(u32 zoneId, const char* ext, char* out, size_t outSize, struct stat* info = nullptr) {
     if (zoneId == kTtcPlayground) {
         snprintf(out, outSize, "romfs:/baked/ttc_sz.%s", ext);
-        return exists(out);
+        return info ? stat(out, info) == 0 : exists(out);
     }
     const PlaceKind kind = placeKind(zoneId);
     const char* dir = kind == PlaceKind::Interior ? "interiors" : "zones";
@@ -107,7 +108,7 @@ bool resolve(u32 zoneId, const char* ext, char* out, size_t outSize) {
     // (2101..2199) are server zones inside it.
     const u32 fileZone = assetZone(zoneId, kind == PlaceKind::Street);
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/%s/%lu.%s", dir, static_cast<unsigned long>(fileZone), ext);
-    return exists(out);
+    return info ? stat(out, info) == 0 : exists(out);
 }
 
 bool tzPath(u32 zoneId, char* out, size_t outSize) {
@@ -134,6 +135,7 @@ struct Preview {
     Thread worker = nullptr;
 };
 Preview* pending = nullptr;
+InteriorPreview interior;
 u32 requested = 0;
 
 void previewWorker(void* arg) {
@@ -176,10 +178,21 @@ bool previewDone() {
 
 void Place::preview(u32 zoneId) {
     if (requested == zoneId || !previewDone()) return;
+    interior.cancel();
     delete pending;
     pending = nullptr;
     requested = zoneId;
     if (!zoneId || !tt::data::bundled || !tt::gpu::vblankLive()) return;
+    if (placeKind(zoneId) == PlaceKind::Interior) {
+        // Inline TTM payloads fit within the file size. A pooled model
+        // could reference a much larger texture set outside the file.
+        char path[96];
+        struct stat st{};
+        static const bool pooled = exists("sdmc:/3ds/toontown3ds/data/interiors/textures.ttp");
+        if (!pooled && resolve(zoneId, "ttm", path, sizeof(path), &st) && st.st_size > 0)
+            interior.begin(zoneId, path, size_t(st.st_size));
+        return;
+    }
     auto* job = new(std::nothrow) Preview;
     if (!job) return;
     job->zoneId = zoneId;
@@ -190,6 +203,7 @@ void Place::preview(u32 zoneId) {
 }
 
 void Place::shutdownPreview() {
+    interior.cancel();
     if (pending && tt::gpu::joinBounded(pending->worker, "zone preview")) delete pending;
     pending = nullptr; // On exit timeout the worker retains its whole allocation.
     requested = 0;
@@ -280,6 +294,7 @@ void Place::unload() {
 }
 
 bool Place::load(u32 zoneId, data::SnapshotBytes* exterior) {
+    if (requested != zoneId) interior.cancel();
     char tz[96];
     if (tzPath(zoneId, tz, sizeof(tz))) {
         unload();
@@ -318,12 +333,15 @@ bool Place::load(u32 zoneId, data::SnapshotBytes* exterior) {
     }
     char ttm[96], ttc[96];
     if (!resolve(zoneId, "ttm", ttm, sizeof(ttm)) || !resolve(zoneId, "ttc", ttc, sizeof(ttc))) {
+        interior.cancel();
         TT_LOG("place: zone %lu is not installed", static_cast<unsigned long>(zoneId));
         return false;
     }
     unload();
     const u64 t0 = svcGetSystemTick();
-    if (!model_.load(ttm) || !collision_.load(ttc)) {
+    const bool staged = interior.take(zoneId, model_);
+    if (staged) TT_LOG("place: prepared interior for zone %lu", static_cast<unsigned long>(zoneId));
+    if ((!staged && !model_.load(ttm)) || !collision_.load(ttc)) {
         unload();
         return false;
     }
