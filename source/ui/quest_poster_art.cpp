@@ -2,17 +2,13 @@
 
 #include <citro2d.h>
 
-#include "core/log.h"
-#include "render/model.h"
 #include "ui/laff_meter.h"
+#include "ui/lesson_atlas.h"
 #include "ui/quest_npc_heads.h"
 
 namespace tt::ui {
 
 namespace {
-
-render::Model gArt;
-bool gTried = false;
 
 const QuestNpcHead* findHead(uint32_t npc) {
     int lo = 0, hi = kNumQuestNpcHeads - 1;
@@ -28,11 +24,7 @@ const QuestNpcHead* findHead(uint32_t npc) {
 } // namespace
 
 bool drawQuestArt(QuestArt art, float x, float y, float w, float h, u32 tint, float z) {
-    if (!gTried) {
-        gTried = true;
-        if (!gArt.load("romfs:/baked/quest_poster.ttm")) TT_LOG("ui: no quest_poster.ttm");
-    }
-    C3D_Tex* tex = gArt.loaded() ? gArt.texture(0) : nullptr;
+    C3D_Tex* tex = lessonTexture(LessonAtlas::Tasks);
     if (!tex || int(art) < 0 || int(art) >= int(QuestArt::Count)) return false;
     const QuestArtRect& r = kQuestArtRects[int(art)];
     const float u0 = r.x / kQuestPosterAtlasW, u1 = (r.x + r.w) / kQuestPosterAtlasW;

@@ -5,23 +5,11 @@
 
 #include <cmath>
 
-#include "core/log.h"
-#include "render/model.h"
+#include "ui/lesson_atlas.h"
 
 namespace tt::ui {
 
 namespace {
-
-render::Model gArt;
-bool gTried = false;
-
-C3D_Tex* artTexture() {
-    if (!gTried) {
-        gTried = true;
-        if (!gArt.load("romfs:/baked/tutorial_gui.ttm")) TT_LOG("ui: no tutorial_gui.ttm");
-    }
-    return gArt.loaded() ? gArt.texture(0) : nullptr;
-}
 
 Tex3DS_SubTexture subTexture(const TutorialCardRect& r) {
     const float u0 = r.x / kTutorialGuiAtlasW, u1 = (r.x + r.w) / kTutorialGuiAtlasW;
@@ -32,7 +20,7 @@ Tex3DS_SubTexture subTexture(const TutorialCardRect& r) {
 } // namespace
 
 bool drawTutorialCard(TutorialCard card, float x, float y, float w, float h, float z) {
-    C3D_Tex* tex = artTexture();
+    C3D_Tex* tex = lessonTexture(LessonAtlas::Cards);
     if (!tex || int(card) < 0 || int(card) >= int(TutorialCard::Count)) return false;
     const TutorialCardRect& r = kTutorialCardRects[int(card)];
     const Tex3DS_SubTexture sub = subTexture(r);
@@ -44,7 +32,7 @@ bool drawTutorialCard(TutorialCard card, float x, float y, float w, float h, flo
 }
 
 bool drawTutorialArrow(float tipX, float tipY, float angleDeg, float size, float alpha, float z) {
-    C3D_Tex* tex = artTexture();
+    C3D_Tex* tex = lessonTexture(LessonAtlas::Cards);
     if (!tex) return false;
     const TutorialCardRect& r = kTutorialCardRects[int(TutorialCard::Arrow)];
     const Tex3DS_SubTexture sub = subTexture(r);
@@ -55,12 +43,6 @@ bool drawTutorialArrow(float tipX, float tipY, float angleDeg, float size, float
     const float a = angleDeg * 3.14159265f / 180.0f, s = size / r.w;
     C2D_DrawImageAtRotated(img, tipX - cosf(a) * size * 0.5f, tipY - sinf(a) * size * 0.5f, z, a, &tint, s, s);
     return true;
-}
-
-void releaseTutorialArt() {
-    if (gArt.loaded()) TT_LOG("ui: tutorial_gui released");
-    gArt.unload();
-    gTried = false;
 }
 
 float tutorialArrowAlpha(float seconds) {

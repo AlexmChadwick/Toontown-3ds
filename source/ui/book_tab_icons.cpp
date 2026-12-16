@@ -3,25 +3,13 @@
 #include <3ds.h>
 #include <citro2d.h>
 
-#include "core/log.h"
-#include "render/model.h"
 #include "ui/book_tabs_atlas.h"
+#include "ui/lesson_atlas.h"
 
 namespace tt::ui {
 
-namespace {
-
-render::Model gIcons;
-bool gTried = false;
-
-} // namespace
-
 bool drawBookTabIcon(int page, float cx, float cy, float size, float z) {
-    if (!gTried) {
-        gTried = true;
-        if (!gIcons.load("romfs:/baked/book_tabs.ttm")) TT_LOG("ui: no book_tabs.ttm");
-    }
-    C3D_Tex* tex = gIcons.loaded() ? gIcons.texture(0) : nullptr;
+    C3D_Tex* tex = lessonTexture(LessonAtlas::Tabs);
     if (!tex || page < 0 || page >= kBookTabIcons) return false;
     const BookTabRect& r = kBookTabRects[page];
     const float u0 = r.x / kBookTabAtlasW, u1 = (r.x + r.w) / kBookTabAtlasW;

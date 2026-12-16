@@ -1,6 +1,6 @@
 // QuestPoster's original art (bake_quest_poster.py): stickerbook_gui's questCard and
-// questPictureFrame plus the quest icons, one copy of romfs:/baked/quest_poster.ttm, loaded on
-// first use on the main thread.
+// questPictureFrame plus the quest icons, one copy of romfs:/baked/quest_poster.ttm,
+// also used in HQ Harry's lesson.
 #pragma once
 
 #include <3ds.h>

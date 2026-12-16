@@ -1,5 +1,5 @@
 // The Shtiker Book's page tab icons (ShtikerBook.addPageTab): one copy of
-// romfs:/baked/book_tabs.ttm (bake_book_tabs.py), loaded on first use on the main thread.
+// romfs:/baked/book_tabs.ttm (bake_book_tabs.py), also used in HQ Harry's lesson.
 #pragma once
 
 namespace tt::ui {

@@ -2,27 +2,19 @@
 
 #include <3ds.h>
 
-#include "core/log.h"
-#include "render/model.h"
+#include "ui/lesson_atlas.h"
 #include "ui/theme.h"
 
 namespace tt::ui {
 
 namespace {
 
-render::Model gArt;
-bool gTried = false;
-
 const PurchaseArtRect& rectOf(PurchaseArt art) { return kPurchaseArtRects[int(art)]; }
 
 } // namespace
 
 bool drawPurchaseArt(PurchaseArt art, float x, float y, float w, float h, float z) {
-    if (!gTried) {
-        gTried = true;
-        if (!gArt.load("romfs:/baked/purchase_gui.ttm")) TT_LOG("ui: no purchase_gui.ttm");
-    }
-    C3D_Tex* tex = gArt.loaded() ? gArt.texture(0) : nullptr;
+    C3D_Tex* tex = lessonTexture(LessonAtlas::Gags);
     if (!tex || int(art) < 0 || int(art) >= int(PurchaseArt::Count)) return false;
     const PurchaseArtRect& r = rectOf(art);
     const float u0 = r.x / kPurchaseGuiAtlasW, u1 = (r.x + r.w) / kPurchaseGuiAtlasW;

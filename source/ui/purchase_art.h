@@ -1,6 +1,6 @@
 // The gag purchase screens' art (PurchaseBase / ClerkPurchase): the Goofys_Sign plank and the
-// jellybean Jar, one copy of romfs:/baked/purchase_gui.ttm (bake_purchase_gui.py), loaded on
-// first use on the main thread.
+// jellybean Jar, one copy of romfs:/baked/purchase_gui.ttm (bake_purchase_gui.py),
+// also used in HQ Harry's lesson.
 #pragma once
 
 #include <citro2d.h>
