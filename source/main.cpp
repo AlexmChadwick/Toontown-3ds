@@ -638,6 +638,7 @@ int main() {
     auto loadTutorialPlace = [&](u32 networkZone) {
         const u32 canonical = net.tutorialZones().toCanonical(networkZone);
         if (!tt::world::TutorialZones::isTutorialPlace(canonical) || place.zoneId() == canonical) return;
+        tt::gpu::fenceForZoneLoad();
         if (!place.load(canonical)) {
             TT_LOG("tutorial: missing bake for canonical zone %lu", static_cast<unsigned long>(canonical));
             return;
@@ -717,6 +718,7 @@ int main() {
     // Front-end music: ToontownStart's tt_theme (title, connecting, Pick-A-Toon) and MakeAToon.music
     // (create_a_toon) from the SD set; the playground track if they are missing. 0 none, 1 theme, 2 MAT.
     int frontEndMusic = 0;
+    bool preparingIntro = false;
     constexpr const char* titleMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_theme.tsnd";
     constexpr const char* createMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_create.tsnd";
     const bool previewMusic = bundled && heapRep.heap >= tt::mem::kHeapBudget;
@@ -868,6 +870,18 @@ int main() {
             }
             tt::prof::lap(tt::prof::kLoads);
             frontEnd.drawTop(renderer);
+            // The creator room has just released its graphics. Use the
+            // remaining account setup time without changing network state.
+            if (preparingIntro && !frontEnd.preparingTutorial()) {
+                tutorialChar.cancelPreview();
+                place.preview(0);
+                preparingIntro = false;
+            } else if (!preparingIntro && inFrontEnd && frontEnd.preparingTutorial() &&
+                       bundled && heapRep.heap >= tt::mem::kHeapBudget) {
+                place.preview(tt::world::kTutorialShop);
+                tutorialChar.prepare(frontEnd.previewFemale());
+                preparingIntro = true;
+            }
             tt::prof::lap(tt::prof::kFrontDraw);
             frontEnd.drawBottom(bottom);
             tt::prof::lap(tt::prof::kBottomUi);
@@ -903,6 +917,9 @@ int main() {
             talk.reset();
             if (battle.active()) battle.reset();
             tutorial.stop();
+            preparingIntro = false;
+            tutorialChar.cancelPreview();
+            place.preview(0);
             tt::ui::cancelTutorialArtPreparation();
             tutorial.setInTutorialHood(false);
             tutorialReward.stop();
@@ -2008,7 +2025,10 @@ int main() {
         {
             static bool inTutorialHood = false;
             const bool inHood = netStarted && net.inTutorial();
-            if (inTutorialHood && !inHood) tt::ui::releaseTutorialArt(); // Tom's cards, the arrows
+            if (inTutorialHood && !inHood) {
+                tt::ui::releaseTutorialArt();
+                tutorialChar.cancelPreview();
+            }
             inTutorialHood = inHood;
             tutorial.setInTutorialHood(inHood);
         }
@@ -2840,7 +2860,14 @@ int main() {
         transition.update(dt, player, place, netStarted ? &net : nullptr);
         if (bundled && heapRep.heap >= tt::mem::kHeapBudget && !transition.readyToLoad()) {
             const u32 destination = transition.departing() ? transition.targetZone() : 0;
-            place.preview(destination, trolley.retainedZone(), tt::audio::available());
+            // Keep the one matching ticket until the authoritative enter
+            // event below. An unrelated assignment takes the normal path.
+            const bool shop = preparingIntro && !destination && netStarted && net.inZone() &&
+                net.tutorialZones().active() &&
+                net.tutorialZones().toCanonical(net.zoneId()) == tt::world::kTutorialShop;
+            if (preparingIntro && !shop) tutorialChar.cancelPreview();
+            preparingIntro = false;
+            if (!shop) place.preview(destination, trolley.retainedZone(), tt::audio::available());
             if (musicDestination != destination) {
                 sky.preview(destination);
                 rewardMusic = false; // travel takes ownership of the prefix slot
@@ -4697,6 +4724,7 @@ int main() {
     clerkKartPreview.shutdown();
     // ---- end clerks ----
     tt::audio::cancelPreparedSfx(); // release the optional SD open before the loader stops
+    tutorialChar.cancelPreview();
     tt::ui::cancelTutorialArtPreparation();
     tt::audio::cancelPreparedMusic();
     animProps.shutdown();

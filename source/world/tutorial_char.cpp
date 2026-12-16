@@ -11,31 +11,37 @@ namespace tt::world {
 
 namespace {
 
-constexpr const char* kDir = "sdmc:/3ds/toontown3ds/data/chars/";
-// The clips tutorial_mickey plays on the character.
-constexpr const char* kClipNames[] = {"neutral", "run", "left-point-start", "left-point", "right-point-start",
-                                      "right-point"};
 constexpr float kDegToRad = 3.14159265f / 180.0f;
 
 } // namespace
 
 bool TutorialChar::ensure(bool female) {
     if (model_.loaded() && female == female_) return true;
-    if (tried_ && female == female_) return false;
+    if (tried_ && female == female_) {
+        preview_.cancel();
+        return model_.loaded();
+    }
     unload();
     tried_ = true;
     female_ = female;
-    const char* asset = female ? "minnie_800" : "mickey_800";
     char path[96];
-    snprintf(path, sizeof(path), "%s%s.ttm", kDir, asset);
-    if (!model_.load(path)) {
+    TutorialPreview::pathFor(path, female, -1);
+    const bool prepared = preview_.takeModel(female, model_);
+    if (!prepared && !model_.load(path)) {
         TT_LOG("tutorial: no %s", path);
         return false;
     }
+    int ready = 0;
     for (int i = 0; i < kClips; ++i) {
-        snprintf(path, sizeof(path), "%s%s_%s.tta", kDir, asset, kClipNames[i]);
+        if (preview_.takeClip(i, clips_[i])) {
+            ++ready;
+            continue;
+        }
+        preview_.cancel(); // discard outstanding tickets before falling back
+        TutorialPreview::pathFor(path, female, i);
         if (!clips_[i].load(path)) TT_LOG("tutorial: no %s", path);
     }
+    if (prepared) TT_LOG("tutorial: prepared character and %d clips", ready);
     TT_LOG("tutorial: %s loaded for the intro", name());
     return true;
 }
@@ -56,7 +62,7 @@ void TutorialChar::draw(render::Renderer& renderer, const TutorialFlow& flow) {
     const TutorialFlow::ActorAnim& a = flow.charAnim();
     const render::Anim* clip = &clips_[0];
     for (int i = 0; i < kClips; ++i)
-        if (!strcmp(a.name, kClipNames[i]) && clips_[i].loaded()) clip = &clips_[i];
+        if (!strcmp(a.name, TutorialPreview::kNames[i]) && clips_[i].loaded()) clip = &clips_[i];
     if (!clip->loaded() || clip->numVertices() != model_.numVertices()) {
         renderer.drawModel(model_, m);
         return;

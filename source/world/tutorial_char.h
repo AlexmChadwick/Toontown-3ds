@@ -9,6 +9,7 @@
 #include "render/anim.h"
 #include "render/model.h"
 #include "world/tutorial.h"
+#include "world/tutorial_preview.h"
 
 namespace tt::render { class Renderer; }
 
@@ -16,6 +17,8 @@ namespace tt::world {
 
 class TutorialChar {
 public:
+    void prepare(bool female) { preview_.begin(female); }
+    void cancelPreview() { preview_.cancel(); }
     // Loads the character on first use (the files of the playground's DistributedMickey /
     // DistributedMinnie); false when they are missing.
     bool ensure(bool female);
@@ -26,7 +29,8 @@ public:
     static constexpr float kHeight = 3.0f; // CharInfo height of both (nametag above it)
 
 private:
-    static constexpr int kClips = 6;
+    TutorialPreview preview_;
+    static constexpr int kClips = TutorialPreview::kClips;
     render::Model model_;
     render::Anim clips_[kClips];
     bool female_ = false;

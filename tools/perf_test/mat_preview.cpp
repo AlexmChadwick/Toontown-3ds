@@ -1,6 +1,7 @@
 // Exercise the real loader queue and UI atlas, with controllable worker steps
 // and tagged models standing in for 3DS texture allocation.
 #include "game/mat_preview.h"
+#include "world/tutorial_preview.h"
 #include "world/asset_loader.cpp"
 #include "ui/mat_art.cpp"
 
@@ -92,6 +93,45 @@ static void checkDrop(int ready) {
     empty();
 }
 
+static void checkTutorial() {
+    TutorialPreview intro;
+    const unsigned saved = available;
+    available = (10u << 20) - 1;
+    intro.begin(true);
+    empty();
+    ++available;
+    for (bool female : {false, true}) {
+        for (int ready = 0; ready <= 7; ++ready) {
+            intro.begin(female);
+            assert(AssetLoader::pending() == 7);
+            run(ready);
+            Model model;
+            assert(intro.takeModel(female, model) == (ready > 0));
+            const std::string base = std::string("sdmc:/3ds/toontown3ds/data/chars/") +
+                (female ? "minnie" : "mickey") + "_800";
+            if (ready) assert(model.staged && model.path == base + ".ttm");
+            for (int i = 0; i < TutorialPreview::kClips; ++i) {
+                tt::render::Anim clip;
+                const bool took = intro.takeClip(i, clip);
+                assert(took == (ready > 1 + i));
+                if (took) assert(clip.staged && clip.path == base + "_" + TutorialPreview::kNames[i] + ".tta");
+            }
+            intro.cancel();
+            empty();
+        }
+        Model dst;
+        intro.begin(female);
+        run(7);
+        assert(!intro.takeModel(!female, dst) && !dst.loaded());
+        empty();
+        intro.begin(female);
+        run(3);
+        intro.cancel();
+        empty();
+    }
+    available = saved;
+}
+
 int main() {
     MatPreview p;
     Model picker;
@@ -99,6 +139,7 @@ int main() {
     assert(!AssetLoader::available() && p.loadPicker(picker) && !picker.staged);
     picker.unload();
     AssetLoader::init();
+    checkTutorial();
     --heaps.heap;
     p.firstRoom(true);
     empty();

@@ -57,6 +57,8 @@ public:
     Action update(u32 down, u32 held, const touchPosition& touch, float dt);
     // MakeAToon.music (create_a_toon) while making or naming a Toon; otherwise the title's tt_theme.
     bool wantsMakeAToonMusic() const { return screen_ == Screen::Make; }
+    bool preparingTutorial() const { return screen_ == Screen::Entering && creatingForTutorial_; }
+    bool previewFemale() const { return choice_.gender == world::Gender::Female; }
     // Top screen: 3D toon preview, then a citro2d overlay. Call between C3D_FrameBegin/End.
     void drawTop(render::Renderer& renderer);
     void drawBottom(C3D_RenderTarget* bottom);
@@ -149,6 +151,7 @@ private:
     void playRoomCrash();
     MatPreview matPreview_;
     bool prepareCreator_ = false;
+    bool creatingForTutorial_ = false;
     render::Model roomCommon_;
     render::Model roomSmoke_[6]; // tt_m_ara_mat_smoke's frames, loaded with the first drop
     RoomShop roomShops_[2];

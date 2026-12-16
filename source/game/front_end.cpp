@@ -187,6 +187,7 @@ void FrontEnd::reset() {
 
 void FrontEnd::go(Screen s) {
     prepareCreator_ = s == Screen::Pick;
+    if (s != Screen::Entering) creatingForTutorial_ = false;
     if (s == Screen::Connecting && !pickArtTried_) matPreview_.connecting();
     else if (s != Screen::Make && s != Screen::Pick) matPreview_.cancel();
     if ((s == Screen::Connecting || s == Screen::Entering) && s != screen_)
@@ -605,7 +606,9 @@ bool FrontEnd::createToon(net::Client::TutorialChoice tutorial) {
     uint8_t net15[world::kDnaNetStringSize];
     world::makeNetString(makeDna_, net15);
     net_->setTutorialChoice(tutorial);
-    return net_->createAvatar(net15, static_cast<uint8_t>(pickSlot_));
+    if (!net_->createAvatar(net15, static_cast<uint8_t>(pickSlot_))) return false;
+    creatingForTutorial_ = tutorial == net::Client::TutorialChoice::Play;
+    return true;
 }
 
 int FrontEnd::shuffleRow(int row, const char* name, bool glow, bool enabled) {
