@@ -15,6 +15,9 @@ run() {
     "${CXX:-c++}" -std=c++17 -fno-rtti -fno-exceptions -Isource "$@" -o "$out/$test"
     if [[ $test == config ]]; then
         "$out/$test" "$out/server.txt"
+    elif [[ $test == data_paths ]]; then
+        "$out/$test"
+        "$out/$test" embedded
     elif [[ $test == place_points ]]; then
         "$out/$test" "$data"/zones/*.pts "$data"/interiors/*.pts
     elif [[ $test == hq_prefetch ]]; then
@@ -50,6 +53,8 @@ if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
 run battle_hit -O2 -ffunction-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
 run battle_cache -O2 tools/perf_test/battle_cache.cpp
 run room_sounds -O2 tools/perf_test/room_sounds.cpp
+run lesson_atlas -O1 -Itools/anim_test/stubs tools/perf_test/lesson_atlas.cpp source/ui/lesson_atlas.cpp source/render/anim.cpp
+run mat_preview -O2 -iquote tools/perf_test/mat_stubs -iquote tools/perf_test/loader_stubs -Itools/perf_test/mat_stubs -Itools/perf_test/loader_stubs tools/perf_test/mat_preview.cpp
 run prefill -O2 tools/perf_test/prefill.cpp
 run ride_preview -O2 -iquote tools/perf_test/loader_stubs -Itools/perf_test/loader_stubs tools/perf_test/ride_preview.cpp
 run map_key -O2 source/ui/test/map_key_test.cpp

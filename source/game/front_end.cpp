@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "audio/audio.h"
+#include "core/data_paths.h"
 #include "core/log.h"
 #include "game/name_check.h"
 #include "game/loading_tips.h"
@@ -160,17 +161,14 @@ void FrontEnd::shutdown() {
     loadingBg_.unload();
     loadingGui_.unload();
     releaseRoom();
+    roomSounds_.release();
     pickArt_.unload();
     ui::releaseMatArt();
 }
 
 void FrontEnd::releaseArt() {
     releaseRoom();
-    for (int& id : crashSfx_) {
-        if (id >= 0) audio::freeSfx(id);
-        id = -1;
-    }
-    crashTried_ = false;
+    roomSounds_.release();
     loadingGui_.unload();
     loadingGuiTried_ = false;
     pickArt_.unload();
@@ -880,10 +878,6 @@ void FrontEnd::makeStepInput(u32 down) {
 namespace {
 
 constexpr float kRoomAnimSecs = ui::kMatRoomFrames / ui::kMatRoomFps; // 21 frames at 24 fps
-constexpr const char* kCrashSfx[5] = {
-    "sdmc:/3ds/toontown3ds/data/audio/mat_crash_boing.tsnd", "sdmc:/3ds/toontown3ds/data/audio/mat_crash_glass_boing.tsnd",
-    "sdmc:/3ds/toontown3ds/data/audio/mat_crash_wood.tsnd", "sdmc:/3ds/toontown3ds/data/audio/mat_crash_wood_boing.tsnd",
-    "sdmc:/3ds/toontown3ds/data/audio/mat_crash_wood_glass.tsnd"};
 
 // A joint track at time t (linear between its 24 fps frames, held at the last one).
 ui::MatRoomKey roomKey(const ui::MatRoomKey* track, float t) {
@@ -908,6 +902,7 @@ void drawRoomPart(render::Renderer& renderer, render::Model& model, const ui::Ma
 } // namespace
 
 void FrontEnd::releaseRoom() {
+    roomSounds_.cancel();
     matPreview_.cancel();
     roomCommon_.unload();
     for (render::Model& m : roomSmoke_) m.unload();
@@ -921,11 +916,8 @@ void FrontEnd::releaseRoom() {
 
 // MakeAToon.playRandomCrashSound, as each dropRoom starts.
 void FrontEnd::playRoomCrash() {
-    if (!crashTried_) {
-        crashTried_ = true;
-        for (int i = 0; i < 5; i++) crashSfx_[i] = audio::loadSfx(kCrashSfx[i]);
-    }
-    const int id = crashSfx_[osGetTime() % 5];
+    roomSounds_.finish();
+    const int id = roomSounds_.get(osGetTime() % RoomSounds::kCount);
     if (id >= 0) audio::playSfx(id);
 }
 
@@ -1094,6 +1086,8 @@ void FrontEnd::drawTop(render::Renderer& renderer) {
         if (matPreview_.takeAtlas(atlas)) ui::adoptMatArt(atlas);
     }
     const bool room = screen_ == Screen::Make && ensureRoom();
+    if (room && data::bundled && audio::available() && world::AssetLoader::available())
+        roomSounds_.prepare();
     if (!room && roomCommon_.loaded()) releaseRoom(); // left Make-A-Toon: the previous frame is complete
     // The title logo covers the top third: aim higher there so the toon stands below it.
     const bool loading = screen_ == Screen::Connecting || screen_ == Screen::Entering;

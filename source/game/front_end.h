@@ -12,6 +12,7 @@
 #include <citro3d.h>
 
 #include "game/mat_preview.h"
+#include "game/room_sounds.h"
 #include "net/client.h"
 #include "render/model.h"
 #include "render/renderer.h"
@@ -154,8 +155,7 @@ private:
     int roomCur_ = 0;          // roomShops_ index of the shop on screen; the other one squishes away
     float roomAnimT_ = 10.0f;  // seconds since the current shop started dropping in
     bool roomFailed_ = false;  // a room file is missing: the plain preview instead (logged once)
-    int crashSfx_[5] = {-1, -1, -1, -1, -1}; // tt::audio::SfxId, loaded with the first drop
-    bool crashTried_ = false;
+    RoomSounds roomSounds_;
     float makeTurn_ = 0.0f;     // L / R: MakeAToon's rotate buttons, degrees added to the shop's heading
     MakeStep turnStep_ = MakeStep::Count; // the step makeTurn_ belongs to (reset on a new step)
 

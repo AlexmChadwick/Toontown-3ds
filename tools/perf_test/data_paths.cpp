@@ -49,10 +49,25 @@ extern "C" int __real_stat(const char* p, struct stat* st) {
 extern "C" FILE* __wrap_fopen(const char*, const char*);
 extern "C" int __wrap_stat(const char*, struct stat*);
 
-int main() {
+int main(int argc, char**) {
     const char* zone = "sdmc:/3ds/toontown3ds/data/zones/2000.tz";
     const char* stale = "sdmc:/3ds/toontown3ds/data/audio/old.tsnd";
     const char* settings = "sdmc:/3ds/toontown3ds/server.txt";
+    if (argc > 1) {
+        assert(!tt::data::init());
+        warm = true;
+        assert(tt::data::preloadTravel() == 4 * sizeof(sample));
+        warm = false;
+        for (const char* path : {bird, sky, cloud1, cloud2}) {
+            FILE* f = __wrap_fopen(path, "rb");
+            assert(f && fgetc(f) == 'a' && !fclose(f));
+            assert(!__wrap_fopen(path, "r+"));
+        }
+        assert(!__wrap_fopen(wing, "rb"));
+        assert(__wrap_fopen(stale, "rb") == stdin && last == stale);
+        assert(__wrap_fopen(settings, "r") == stdin && last == settings);
+        return 0;
+    }
     struct stat st{};
     for (bool full : {false, true}) {
         marked = full;

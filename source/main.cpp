@@ -304,7 +304,7 @@ int main() {
 
     const bool bundled = tt::data::init();
     TT_LOG("boot: game data %s", bundled ? "bundled" : "development");
-    if (bundled && heapRep.heap >= tt::mem::kHeapBudget) {
+    if (heapRep.heap >= tt::mem::kHeapBudget) {
         tt::boot::stage("Packing the trolley", 0.10f);
         const u64 start = osGetTime();
         const size_t cached = tt::data::preloadTravel();
@@ -717,14 +717,17 @@ int main() {
     // Front-end music: ToontownStart's tt_theme (title, connecting, Pick-A-Toon) and MakeAToon.music
     // (create_a_toon) from the SD set; the playground track if they are missing. 0 none, 1 theme, 2 MAT.
     int frontEndMusic = 0;
+    constexpr const char* titleMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_theme.tsnd";
+    constexpr const char* createMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_create.tsnd";
+    const bool previewMusic = bundled && heapRep.heap >= tt::mem::kHeapBudget;
     auto playFrontEndMusic = [&](int which) {
         if (frontEndMusic == which) return;
         frontEndMusic = which;
         tt::audio::stopMusic(300);
-        if (!tt::audio::playMusic(which == 2 ? "sdmc:/3ds/toontown3ds/data/audio/fe_create.tsnd"
-                                             : "sdmc:/3ds/toontown3ds/data/audio/fe_theme.tsnd",
-                                  true, 300))
+        if (!tt::audio::playMusic(which == 2 ? createMusic : titleMusic, true, 300))
             playHoodMusic(2000);
+        if (previewMusic && (which == 2 || netStarted))
+            tt::audio::prepareMusic(which == 2 ? titleMusic : createMusic);
     };
     if (inFrontEnd) playFrontEndMusic(1);
     else playHoodMusic(2000);
@@ -825,6 +828,7 @@ int main() {
             if (action == tt::game::Action::StartOnline) {
                 if (startNet(true)) {
                     frontEnd.setNet(&net);
+                    if (previewMusic) tt::audio::prepareMusic(createMusic);
                 } else {
                     TT_LOG("net: could not start the network");
                 }
@@ -835,6 +839,7 @@ int main() {
                 }
                 inFrontEnd = false;
                 frontEndMusic = 0;
+                tt::audio::cancelPreparedMusic();
                 playPlaceMusic(place.zoneId()); // the place's own track replaces the front end's
                 releaseFrontEndArt = true; // after this frame's C3D_FrameBegin fence
                 localLookFromServer = false;
@@ -898,6 +903,7 @@ int main() {
             talk.reset();
             if (battle.active()) battle.reset();
             tutorial.stop();
+            tt::ui::cancelTutorialArtPreparation();
             tutorial.setInTutorialHood(false);
             tutorialReward.stop();
             tutorialSpeaker = lastTouchedBlocker = blockerZone = 0;
@@ -2752,6 +2758,7 @@ int main() {
             // normal TTC tunnel.  allDone tears down dynamic objects; the next location is TTC.
             if (net.sendTutorialAllDone()) {
                 tutorial.stop();
+                tt::ui::cancelTutorialArtPreparation();
                 travelTarget = tt::world::kToontownCentral;
                 TT_LOG("tutorial: tunnel exit to Toontown Central");
             }
@@ -3075,6 +3082,7 @@ int main() {
                         tutorialSpeaker = talk.npcDoId();
                         tutorial.start(q == 101 ? tt::quest::ScriptId::QuestAssign101 : tt::quest::ScriptId::QuestAssign110,
                                        localToonFemale(net));
+                        if (net.inTutorial()) tt::ui::prepareTutorialArt(q);
                     }
                     // ---- end tutorial ----
                 } else if (ev.type == tt::net::EventType::NpcFree) {
@@ -4689,6 +4697,7 @@ int main() {
     clerkKartPreview.shutdown();
     // ---- end clerks ----
     tt::audio::cancelPreparedSfx(); // release the optional SD open before the loader stops
+    tt::ui::cancelTutorialArtPreparation();
     tt::audio::cancelPreparedMusic();
     animProps.shutdown();
     cogBuildings.shutdown();

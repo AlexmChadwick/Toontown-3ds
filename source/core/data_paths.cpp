@@ -16,6 +16,7 @@ namespace {
 // Each open gets its own file position. Storage is immutable after startup
 // and outlives all worker streams, including on an interrupted shutdown.
 constexpr size_t kTravelLimit = 1600 * 1024;
+constexpr size_t kEmbeddedLimit = 640 * 1024;
 struct Entry {
     char path[64];
     size_t offset, size;
@@ -26,9 +27,13 @@ unsigned char* bytes = nullptr;
 size_t used = 0;
 
 void add(const char* path) {
+    // A developer build may read mutable SD files or a partial data
+    // overlay. Only the art embedded in its own RomFS is immutable.
+    if (!tt::data::bundled && std::strncmp(path, "romfs:/baked/", 13)) return;
+    const auto limit = tt::data::bundled ? kTravelLimit : kEmbeddedLimit;
     struct stat st{};
     if (entries == sizeof(travel) / sizeof(travel[0]) || std::strlen(path) >= sizeof(Entry::path) ||
-        __real_stat(path, &st) || st.st_size <= 0 || static_cast<unsigned long long>(st.st_size) > kTravelLimit - used)
+        __real_stat(path, &st) || st.st_size <= 0 || static_cast<unsigned long long>(st.st_size) > limit - used)
         return;
     FILE* file = __real_fopen(path, "rb");
     if (!file) return;
@@ -45,7 +50,7 @@ void add(const char* path) {
 }
 
 FILE* openRead(const char* path, const char* mode) {
-    if (tt::data::bundled && entries && path && !std::strncmp(path, "romfs:/", 7) &&
+    if (entries && path && !std::strncmp(path, "romfs:/", 7) &&
         (!std::strcmp(mode, "rb") || !std::strcmp(mode, "r"))) {
         for (unsigned i = 0; i < entries; ++i) {
             const Entry& entry = travel[i];
@@ -59,8 +64,8 @@ FILE* openRead(const char* path, const char* mode) {
 } // namespace
 
 size_t tt::data::preloadTravel() {
-    if (!bundled || bytes) return used;
-    bytes = static_cast<unsigned char*>(std::malloc(kTravelLimit));
+    if (bytes) return used;
+    bytes = static_cast<unsigned char*>(std::malloc(bundled ? kTravelLimit : kEmbeddedLimit));
     if (!bytes) return 0;
     add("romfs:/baked/loading_bg.ttm");
     add("romfs:/baked/title_logo.ttm");
@@ -87,6 +92,16 @@ size_t tt::data::preloadTravel() {
     add("romfs:/baked/sky/tt.ttm");
     add("romfs:/baked/sky/tt_cloud1.ttm");
     add("romfs:/baked/sky/tt_cloud2.ttm");
+    if (!bundled) {
+        // Unbundled builds do not run the destination preview worker.
+        static const char* const parts[] = {"right", "left", "hole_right", "hole_left"};
+        for (int side = 0; side < 2; ++side) {
+            for (const char* part : parts) {
+                std::snprintf(path, sizeof(path), "romfs:/baked/hq_doors/hqTT_%d_%s.ttm", side, part);
+                add(path);
+            }
+        }
+    }
     add("romfs:/data/zones/2000_trolley.ttm");
     add("romfs:/data/cogdo/shell.ttm");
     add("romfs:/data/cogbldg/suit_exterior.bin");
