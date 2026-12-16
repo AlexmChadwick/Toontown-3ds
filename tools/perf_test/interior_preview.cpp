@@ -1,5 +1,5 @@
 // Exercise the real slot queue with stub models and deterministic worker steps.
-#include "world/interior_preview.h"
+#include "world/scene_model_preview.h"
 #include "world/asset_loader.cpp"
 
 #include <cassert>
@@ -12,7 +12,7 @@ void tt::log::write(const char*, ...) {}
 
 int main() {
     using namespace tt::world;
-    InteriorPreview job;
+    SceneModelPreview job;
     tt::render::Model dst;
     auto start = [&] { job.begin(2742, "2742.ttm", 396672); };
 
