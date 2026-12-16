@@ -15,13 +15,13 @@ namespace {
 // Shared between initial TTC and later arrivals. Never pin GPU allocations.
 // Each open gets its own file position. Storage is immutable after startup
 // and outlives all worker streams, including on an interrupted shutdown.
-constexpr size_t kTravelLimit = 1600 * 1024;
+constexpr size_t kTravelLimit = 1680 * 1024;
 constexpr size_t kEmbeddedLimit = 640 * 1024;
 struct Entry {
     char path[64];
     size_t offset, size;
 };
-Entry travel[44];
+Entry travel[47];
 unsigned entries = 0;
 unsigned char* bytes = nullptr;
 size_t used = 0;
@@ -117,6 +117,10 @@ size_t tt::data::preloadTravel() {
         std::snprintf(path, sizeof(path), "romfs:/data/zones/%u.tsp", zone);
         add(path);
     }
+    // These first appear on the interactive map and the live HQ board,
+    // after the tutorial's loading screen has already cleared.
+    add("romfs:/data/zones/20000.tmap");
+    add("romfs:/data/interiors/props/name_star.ttm");
     if (!used) {
         std::free(bytes);
         bytes = nullptr;

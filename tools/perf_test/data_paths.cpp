@@ -19,10 +19,13 @@ constexpr char exterior[] = "romfs:/data/cogbldg/suit_exterior.bin";
 constexpr char sky[] = "romfs:/baked/sky/tt.ttm";
 constexpr char cloud1[] = "romfs:/baked/sky/tt_cloud1.ttm";
 constexpr char cloud2[] = "romfs:/baked/sky/tt_cloud2.ttm";
+constexpr char tutorialMap[] = "romfs:/data/zones/20000.tmap";
+constexpr char star[] = "romfs:/data/interiors/props/name_star.ttm";
 static bool cached(const char* p) {
     return !strcmp(p, bird) || !strcmp(p, wing) || !strcmp(p, joke) || !strcmp(p, knock) ||
            !strcmp(p, text) || !strcmp(p, props) || !strcmp(p, graph) || !strcmp(p, exterior) ||
-           !strcmp(p, sky) || !strcmp(p, cloud1) || !strcmp(p, cloud2);
+           !strcmp(p, sky) || !strcmp(p, cloud1) || !strcmp(p, cloud2) ||
+           !strcmp(p, tutorialMap) || !strcmp(p, star);
 }
 constexpr char clipped[] = "romfs:/baked/title_logo.ttm";
 constexpr char tooBig[] = "romfs:/baked/loading_bg.ttm";
@@ -63,7 +66,7 @@ int main(int argc, char**) {
             assert(f && fgetc(f) == 'a' && !fclose(f));
             assert(!__wrap_fopen(path, "r+"));
         }
-        assert(!__wrap_fopen(wing, "rb"));
+        for (const char* path : {wing, tutorialMap, star}) assert(!__wrap_fopen(path, "rb"));
         assert(__wrap_fopen(stale, "rb") == stdin && last == stale);
         assert(__wrap_fopen(settings, "r") == stdin && last == settings);
         return 0;
@@ -90,10 +93,10 @@ int main(int argc, char**) {
         if (full) assert(errno == ENAMETOOLONG);
     }
     warm = true;
-    assert(tt::data::preloadTravel() == 11 * sizeof(sample));
+    assert(tt::data::preloadTravel() == 13 * sizeof(sample));
     warm = false;
-    assert(tt::data::preloadTravel() == 11 * sizeof(sample));
-    for (const char* path : {joke, knock, text, props, graph, exterior, sky, cloud1, cloud2}) {
+    assert(tt::data::preloadTravel() == 13 * sizeof(sample));
+    for (const char* path : {joke, knock, text, props, graph, exterior, sky, cloud1, cloud2, tutorialMap, star}) {
         FILE* f = __wrap_fopen(path, path == text || path == props ? "r" : "rb");
         assert(f && fgetc(f) == 'a' && fgetc(f) == 0 && !fclose(f));
         assert(!__wrap_fopen(path, "r+"));
