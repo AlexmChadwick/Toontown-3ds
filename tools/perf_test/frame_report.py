@@ -5,8 +5,13 @@ from pathlib import Path
 import re
 from statistics import mean
 
-PACE = re.compile(r'pacing: \[(.*?)\] target (30|60) starts (\d+) late (\d+) longest (\d+) vblanks')
-RATE = re.compile(r'stats: \[(.*?)\] fps (\d+\.\d+) ')
+RECORD = re.compile(r'^(?:\[(\d+)\] )?((?:display|pacing|stats):[^\r\n]*)', re.M)
+PACE = re.compile(r'pacing: \[([^\]]+)\] target (30|60) starts (\d+) late (\d+) longest (\d+) vblanks')
+RATE = re.compile(r'stats: \[([^\]]+)\] fps (\d+\.\d+) cpu \d+(?:\.\d+)?'
+                  r'(?: gpu \d+\.\d+ cmdbuf \d+% skipped \d+ draws \d+ tris \d+'
+                  r' uniforms \d+ texbinds \d+ vbo \d+)?')
+MEMORY = re.compile(r'stats: \[([^\]]+)\] heap \d+K linfree \d+K vramfree \d+K toons \d+ remote \d+'
+                    r' pos -?\d+\.\d+,-?\d+\.\d+,-?\d+\.\d+ h -?\d+')
 TARGET = re.compile(r'display: (30|60) fps target')
 MOTION = ('idle', 'run forward', 'run + turn right', 'running jump',
           'walk (B)', 'camera orbit (L)', 'reverse')
@@ -14,35 +19,55 @@ STREETS = ('travel: Loopy Lane', 'travel: Playground touch',
            'travel: Punchline Place', 'travel: Playground pad')
 
 
-def samples(log):
+def paired_windows(log):
     """Pair timings from the same window. Keep startup and mode changes visible."""
     if log.count('autotest: finished') != 1 or log.count('3DS, romfs 00000000') != 1:
         raise ValueError('expected a single completed run')
     pending = target = None
     boundary = ''
-    for line in log.splitlines():
+    memory_label = None
+    for record in RECORD.finditer(log):
+        line = record[2]
         setting = TARGET.search(line)
         if setting:
             boundary = 'startup' if target is None else 'switch'
             target = int(setting[1])
-        timing = PACE.search(line)
-        if timing:
+        if line.startswith('pacing:'):
+            timing = PACE.fullmatch(line)
+            if not timing:
+                raise ValueError('malformed pacing measurement: ' + line)
             rate, starts, late, longest = map(int, timing.groups()[1:])
             if pending or rate != target or late > starts or (late > 0) != (longest > 60 // rate):
                 raise ValueError('inconsistent pacing window')
             pending = (timing[1], rate, starts, late, longest)
-        fps = RATE.search(line)
-        if fps:
+            position = record.start()
+            timestamp = int(record[1]) if record[1] else None
+            memory_label = None
+        elif line.startswith('stats:'):
+            # The device also logs memory after the FPS line.
+            memory = MEMORY.fullmatch(line)
+            if memory and memory[1] == memory_label:
+                memory_label = None
+                continue
+            fps = RATE.fullmatch(line)
+            if not fps:
+                raise ValueError('malformed or unpaired stats: ' + line)
             if not pending or pending[0] != fps[1]:
                 raise ValueError('missing pacing measurement for ' + fps[1])
-            yield (*pending, float(fps[2]), boundary)
+            yield position, timestamp, (*pending, float(fps[2]), boundary)
+            memory_label = fps[1]
             pending = None
             boundary = ''
     if pending:
         raise ValueError('unterminated pacing window')
 
 
-def check_timing(log, required):
+def samples(log):
+    for _, _, sample in paired_windows(log):
+        yield sample
+
+
+def check_timing(log, required, *, route=None, minimum=0, offset=0):
     """Check every measured window after boot, including any extra stress steps."""
     if TARGET.findall(log) != ['60']:
         raise ValueError('expected a single 60 fps target with no switches')
@@ -52,7 +77,13 @@ def check_timing(log, required):
         raise ValueError('late frame trace after startup, including the final partial window')
     measured = set()
     count = 0
-    for label, _, starts, late, longest, fps, boundary in samples(log):
+    times = []
+    for position, timestamp, sample in paired_windows(log):
+        if route and position >= offset:
+            if timestamp is None:
+                raise ValueError(f'missing {route} pacing timestamp')
+            times.append(timestamp)
+        label, _, starts, late, longest, fps, boundary = sample
         if boundary == 'startup':
             continue
         if late:
@@ -64,6 +95,8 @@ def check_timing(log, required):
     missing = [label for label in required if label not in measured]
     if missing:
         raise ValueError('missing post-startup samples for ' + ', '.join(missing))
+    if route:
+        check_windows(log[offset:], times, minimum, route)
     return count
 
 
@@ -89,17 +122,16 @@ def check_hq(log):
     actual = re.findall(r'(?:transition: \w+ (?:out start ->|in complete in)|load: cover) zone \d+', log)
     if actual != expected:
         raise ValueError('incomplete, extra or out-of-order crossings')
-    count = check_timing(log, ['ttc_hq: ' + steps[i] for i in (0, 2, 4, 5, 7, 9)])
-    check_windows(log, 37, 'HQ')
-    return count
+    required = ['ttc_hq: ' + steps[i] for i in (0, 2, 4, 5, 7, 9)]
+    return check_timing(log, required, route='HQ', minimum=37)
 
 
-def check_windows(log, minimum, route):
-    times = [int(t) for t in re.findall(r'^\[(\d+)\] pacing: ', log, re.M)]
+def check_windows(log, times, minimum, route):
+    # At one full second the main loop reports again before completing the test.
     start = re.search(r'^\[(\d+)\] autotest: step ', log, re.M)
     end = re.search(r'^\[(\d+)\] autotest: finished', log, re.M)
     if (len(times) < minimum or not start or not end or not 0 <= times[0] - int(start[1]) < 1500
-            or not 0 <= int(end[1]) - times[-1] < 1200
+            or not 0 <= int(end[1]) - times[-1] < 1000
             or any(not 800 < b - a < 1800 for a, b in zip(times, times[1:]))):
         raise ValueError(f'missing or interrupted {route} timing data')
 
@@ -120,7 +152,6 @@ def check_streets(log):
 
     # A tunnel can start during the approach. Bound each crossing by its
     # controls so a later arrival cannot stand in for a missing one.
-    count = check_timing(log, STREETS)
     end = log.index('autotest: finished')
     for cell, approach, back, stop in ((2226, 1, 3, steps[4].start()), (2301, 4, 8, end)):
         outbound = log[steps[approach].end():steps[back].start()]
@@ -133,9 +164,8 @@ def check_streets(log):
                          r'.*?transition: teleport in complete in zone 2000\b', inbound, re.S):
             raise ValueError(f'missing playground return from {cell}')
     # The selected steps total 42.5 seconds, with partial windows at both ends.
-    route = log[log.rfind('\n', 0, steps[0].start()) + 1:]
-    check_windows(route, 41, 'street')
-    return count
+    offset = log.rfind('\n', 0, steps[0].start()) + 1
+    return check_timing(log, STREETS, route='street', minimum=41, offset=offset)
 
 
 def report(log):

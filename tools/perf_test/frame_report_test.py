@@ -1,6 +1,7 @@
 from pathlib import Path
 import re
 import runpy
+import unittest
 
 module = runpy.run_path(str(Path(__file__).with_name('frame_report.py')))
 samples = module['samples']
@@ -135,3 +136,47 @@ for bad in (hq.replace('zone 2520', 'zone 2000', 1), hq.replace('enter back', 'e
         continue
     raise AssertionError('accepted a late or incomplete HQ test')
 print('Central HQ check passed route, both exits, partial window and missing counter cases')
+
+
+class StreetTimingTest(unittest.TestCase):
+    def test_drifting_cadence(self):
+        for interval in (1008, 1010, 1011):
+            with self.subTest(interval=interval):
+                full = re.sub(r'\[(\d+)\] pacing:', lambda m: f'[{int(m[1]) * interval // 1000}] pacing:',
+                              streets).replace('59.8', f'{60000 / interval:.1f}')
+                self.assertEqual(check_streets(full), 2520)
+                last = f'[{42 * interval}] ' + window('travel: Playground pad')
+                last = last.replace('59.8', f'{60000 / interval:.1f}')
+                with self.assertRaises(ValueError):
+                    check_streets(full.replace(last, ''))
+
+    def test_final_partial_second(self):
+        # A slower cadence can legitimately fit only 41 complete windows.
+        full = streets.replace('[42000] ' + window('travel: Playground pad'), '')
+        full = re.sub(r'\[(\d+)\] pacing:', lambda m: f'[{int(m[1]) * 1013 // 1000}] pacing:', full)
+        full = full.replace('59.8', '59.2').replace('[42500]', '[42532]')
+        self.assertEqual(check_streets(full), 2460)
+        with self.assertRaises(ValueError):
+            check_streets(full.replace('[42532]', '[42533]'))
+
+    def test_incomplete_middle_window(self):
+        pair = '[21000] ' + window('travel: Playground touch')
+        pace, stats = pair.splitlines(keepends=True)
+        for bad in (pace.split('starts')[0] + 'starts\n', pace, stats,
+                    pace.replace('starts 60', 'starts bad') + stats,
+                    pace + stats.replace('59.8', 'bad'), pace + stats + stats,
+                    pair + '[21001] pacing: broken\n', pair + '[21001] stats: broken\n'):
+            with self.subTest(record=bad), self.assertRaises(ValueError):
+                check_streets(streets.replace(pair, bad))
+
+    def test_device_stats(self):
+        label = 'travel: Playground touch'
+        pair = window(label)
+        heap = f'[21001] stats: [{label}] heap 12K linfree 34K vramfree 56K toons 0 remote 0 pos 0.0,0.0,0.0 h 0\n'
+        counters = 'cpu 5.00 gpu 2.10 cmdbuf 12% skipped 0 draws 88 tris 12500 uniforms 23 texbinds 12 vbo 34'
+        device = pair.replace('stats:', '[21000] stats:').replace('cpu 5', counters) + heap
+        self.assertEqual(check_streets(streets.replace('[21000] ' + pair, '[21000] ' + device)), 2520)
+
+
+if __name__ == '__main__':
+    unittest.main()

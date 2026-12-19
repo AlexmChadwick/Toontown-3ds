@@ -4256,3 +4256,13 @@ The SD models were 236,032 bytes. No limits were changed.
 The locked devkitARM ELF build passed with no C++ warnings. Four assembler
 newline warnings and the crtn.o GNU-stack linker warning remain. No CIA,
 Azahar or hardware run. Device FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-19 - QA-20261119-848 street timing report
+
+Host Python tests on 189e2ae3 with the parser fix passed under unittest
+and the isolated script. The CLI counted 2,520 starts at 1,010 ms intervals
+and exited 2 for both the missing final pair and the truncated middle record.
+Deleting each of 42 pairs at 1,000, 1,008, 1,010 and 1,011 ms intervals
+produced 168 rejections. The 41-window control passed with 999 ms left
+and failed with 1,000 ms left. Synthetic logs only. No device or emulator
+run, so FPS, heap, linear and VRAM were unmeasured.
