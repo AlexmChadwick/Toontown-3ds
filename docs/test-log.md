@@ -7,6 +7,22 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-19, playground Laff recovery on fix/safezone-laff
+
+Linux host build based on fd160883. The default c++ passed all 40 targets
+and the frame report tests in `sh tools/perf_test/round_host.sh` with the
+3ds-visual SD bake. The runner now starts Bash under sh. The initial run
+under dash failed on Bash syntax, and a different bake exceeded the ride
+preview size limit. No asset limits or assertions changed for those issues.
+
+The network capture checked empty SafeZoneManager messages, early and late
+generation, playground and interior travel, trolley instances, send retries,
+zero HP treasure requests, disconnect ordering, reset and district changes.
+The owner test checked HP through zero. The in-memory laff_loopback.py
+self-test passed with the pinned DC files. No live shard, Azahar or hardware
+run. The optional ARM compile was canceled while waiting for the shared
+lock. FPS, heap, linear and VRAM measurements are unavailable.
+
 ### 2026-12-15, 60 fps travel and low-memory Central HQ
 
 Built the full installer from 76aee0d and verified its 8,362 files.

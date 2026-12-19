@@ -1,4 +1,5 @@
 #!/bin/bash
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 # From the repository root, with TT_DATA pointing at a full installed SD bake.
 set -euo pipefail
 git rev-parse HEAD

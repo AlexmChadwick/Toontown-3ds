@@ -3362,11 +3362,10 @@ int main() {
                 // Entering a treasure's sphere asks the AI for it once (DistributedTreasure.
                 // handleEnterSphere). The AI refuses while laff is full (validAvatar: hp < maxHp).
                 const u32 touching = zoneActors.touchingTreasure(player.x(), player.y(), player.z());
-                if (touching && touching != lastTouchedTreasure) {
-                    net.sendRequestGrab(touching);
-                    grabRequested = touching;
+                if (touching != lastTouchedTreasure && (!touching || net.sendRequestGrab(touching))) {
+                    lastTouchedTreasure = touching;
+                    if (touching) grabRequested = touching;
                 }
-                lastTouchedTreasure = touching;
                 // ---- clerks: touch the real anchored NPC, once per contact ----
                 u32 serviceNpc = 0;
                 const uint16_t serviceClasses[] = {
@@ -3435,6 +3434,7 @@ int main() {
                     }
                 }
             } else {
+                lastTouchedTreasure = grabRequested = 0;
                 sentState = nullptr; // resend after (re)entering
                 netOnBoat = false;   // entering a zone sends setParent(render)
             }

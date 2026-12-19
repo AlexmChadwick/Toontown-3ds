@@ -45,6 +45,12 @@ class Health(Fixture):
         self.events, self.totals, self.errors, self.jobs = [], [], [], []
         self.animations = []
         self.offered = False
+        self.disconnected = False
+
+    async def handle(self, body):
+        if struct.unpack_from('<H', body)[0] == fake.CLIENT_DISCONNECT:
+            self.disconnected = True
+        await super().handle(body)
 
     def on_own_field(self, field, data):
         # ClientConn.handle_field has already validated the owner and DC layout.
@@ -123,6 +129,8 @@ class Health(Fixture):
         if self.errors:
             raise ValueError(self.errors)
         want = [ENTER, EXIT, ENTER, EXIT, ENTER] if self.mode == 'travel' else [ENTER]
+        if self.disconnected:
+            want.append(EXIT)
         if self.events != want:
             raise ValueError(f'safe-zone calls: expected {want}, received {self.events}')
         hp = [0, 1, 27, -1, 0, 1, 27] if self.mode == 'travel' else ([] if self.serial == 1 else [0, 1, 27])
@@ -234,6 +242,9 @@ async def self_test():
             if len(c.events) == 1 and c.avatar.hp > 0:
                 for _ in range(2):
                     await c.handle(fake.set_field(c.avatar.doId, fake.TOON, 'setAnimState', '("Happy", 1.0, 0)'))
+        if c.totals:  # the first reconnect session is dropped by the server
+            await c.handle(fake.set_field(c.manager, MANAGER, EXIT, '()'))
+            await c.handle(fake.msg(fake.CLIENT_DISCONNECT))
         await c.verify()
         states = [('Sad', -1)] + ([('Happy', 27)] if c.totals else [])
         assert [(a['state'], a['hp']) for a in c.animations] == states

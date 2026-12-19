@@ -19,17 +19,27 @@ struct Capture : Transport {
     int recvMessage(uint8_t*, uint32_t) override { return 0; }
     void setHeartbeat(bool) override {}
 
-    int enters = 0, exits = 0;
+    int enters = 0, exits = 0, grabs = 0, disconnects = 0, exitsAtDisconnect = 0;
     uint32_t lastManager = 0;
     bool reject = false;
     bool sendMessage(const uint8_t* msg, uint32_t len) override {
         DatagramReader r(msg, len);
-        if (r.u16() != msg::CLIENT_OBJECT_SET_FIELD) return true;
+        const auto type = r.u16();
+        if (type == msg::CLIENT_DISCONNECT) {
+            ++disconnects;
+            exitsAtDisconnect = exits;
+        }
+        if (type != msg::CLIENT_OBJECT_SET_FIELD) return true;
         const uint32_t id = r.u32();
         const uint16_t field = r.u16();
-        if (id == 123) return true; // owner setParent
+        if (id == 123 || id == 124) return true; // owner setParent
         assert(id && r.ok() && !r.remaining());
         if (reject) return false;
+        if (field == tt::dc::DistributedTreasure::k_requestGrab) {
+            assert(id == 777);
+            ++grabs;
+            return true;
+        }
         lastManager = id;
         if (field == manager::k_enterSafeZone) ++enters;
         else {
@@ -84,70 +94,96 @@ int main() {
     generate(901);
     c.update(30001);
     assert(c.ownStats().hp == -1); // only the AI can grant Laff
-    travel(2521); // playground interior
-    travel(2000);
+    c.ownStats_.hp = 0;
+    c.ownStats_.maxHp = 42;
+    assert(c.sendRequestGrab(777) && out.grabs == 1 && !c.ownStats().hp);
     assert(out.enters == 1 && !out.exits);
-    travel(2226);
-    assert(out.exits == 1);
-    assert(c.changeStreetCell(2225, nullptr, 0));
-    travel(2605); // street interior
-    travel(11000); // Cog HQ courtyard
-    travel(10500); // facility
-    travel(62000); // dynamic zone with apparent playground suffix
-    travel(20000); // tutorial
+    travel(2521); // playground interior
     assert(out.enters == 1 && out.exits == 1);
-    travel(1000);
-    assert(out.enters == 2 && out.lastManager == 901);
+    travel(2000);
+    assert(out.enters == 2 && out.exits == 1);
+    travel(2226);
+    assert(out.enters == 2 && out.exits == 2);
+    assert(c.changeStreetCell(2225, nullptr, 0));
+    travel(2605);
+    travel(11000);
+    travel(10500);
+    travel(62000);
+    travel(20000);
+    travel(7000);
+    travel(22521);
+    assert(out.enters == 2 && out.exits == 2);
+
+    // A minigame and purchase manager can overlap in the trolley instance.
+    travel(62000);
+    uint8_t empty[1] = {};
+    DatagramReader fields(empty, 0);
+    assert(c.handleMinigameEnter(910, tt::dc::DistributedCatchGame::kClassId, fields, nullptr, 0, false));
+    assert(c.handlePurchaseEnter(911, tt::dc::PurchaseManager::kClassId, fields, nullptr, 0, false));
+    c.handleLeaving(910);
+    c.handleLeaving(911);
+    assert(out.enters == 2 && out.exits == 2);
+
+    const unsigned playgrounds[] = {1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 17000, 22000, 23000};
+    for (unsigned zone : playgrounds) {
+        const int before = out.enters;
+        travel(zone);
+        generate(901);
+        assert(out.enters == before + 1 && out.exits == before && out.lastManager == 901);
+    }
     c.handleLeaving(901);
+    out = Capture{};
     travel(2100);
     travel(2000);
     generate(902, 457);
     generate(902, 456, 2000);
-    assert(out.enters == 2 && out.exits == 1);
+    assert(!out.enters && !out.exits);
     generate(902); // late replacement
-    assert(out.enters == 3 && out.lastManager == 902);
+    generate(902);
+    assert(out.enters == 1 && out.lastManager == 902);
     c.handleLeaving(901); // stale removal
     travel(2301);
-    assert(out.exits == 2 && out.lastManager == 902);
+    assert(out.exits == 1 && out.lastManager == 902);
 
-    session(); // no stale manager on reconnect
+    session();
     c.maybeFinishEnterZone();
-    assert(c.inZone() && out.enters == 3);
+    assert(c.inZone() && out.enters == 1);
     out.reject = true;
     generate(903);
-    assert(out.enters == 3);
+    assert(out.enters == 1);
     out.reject = false;
     c.update(31000);
     c.update(32000);
-    assert(out.enters == 4 && out.lastManager == 903);
-    travel(22000); // Welcome Valley copy of TTC
-    travel(22226);
-    assert(out.enters == 4 && out.exits == 3);
-    travel(17000); // golf playground
-    assert(out.enters == 5);
-    // On a trolley instance the game and purchase manager may overlap.
-    // Losing the last one ends healing even before leaving this zone.
-    travel(62000);
-    assert(out.exits == 4);
-    uint8_t empty[1] = {};
-    DatagramReader fields(empty, 0);
-    auto game = [&] {
-        assert(c.handleMinigameEnter(910, tt::dc::DistributedCatchGame::kClassId, fields, nullptr, 0, false));
-    };
-    auto shop = [&] {
-        assert(c.handlePurchaseEnter(911, tt::dc::PurchaseManager::kClassId, fields, nullptr, 0, false));
-    };
-    game();
-    shop();
-    c.handleLeaving(910);
-    assert(out.enters == 6 && out.exits == 4);
-    c.handleLeaving(911);
-    assert(out.exits == 5);
-    game();
-    c.handleLeaving(910);
-    assert(out.enters == 7 && out.exits == 6);
-    shop();
-    c.handleLeaving(911);
-    assert(out.enters == 8 && out.exits == 7);
-    puts("SafeZoneManager: district, loader transitions, absence, replacement, retry and reconnect checked");
+    assert(out.enters == 2 && out.lastManager == 903);
+    out.reject = true;
+    assert(c.changeZone(2200));
+    assert(out.exits == 1);
+    out.reject = false;
+    c.update(32001);
+    assert(out.exits == 2);
+    c.handleInterestDone(c.quietCtx_, 3);
+    c.handleInterestDone(c.zoneCtx_, 3);
+    assert(out.exits == 2 && c.inZone());
+
+    travel(2000);
+    c.disconnect();
+    c.disconnect();
+    assert(out.enters == 3 && out.exits == 3 && out.disconnects == 1 && out.exitsAtDisconnect == 3);
+    assert(!c.safeZoneManagerId_ && !c.safeZoneEntered_ && !c.safeZoneRetry_);
+    session();
+    c.avatarId_ = 124;
+    c.shardId_ = 457;
+    c.maybeFinishEnterZone();
+    generate(903); // previous district
+    assert(out.enters == 3);
+    generate(904, 457);
+    assert(out.enters == 4 && out.lastManager == 904);
+    c.resetWorld(); // abrupt loss cannot send exit
+    assert(!c.safeZoneManagerId_ && !c.safeZoneEntered_ && !c.safeZoneRetry_);
+    session();
+    generate(905);
+    c.maybeFinishEnterZone();
+    c.stop();
+    assert(out.enters == 5 && out.exits == 4 && out.disconnects == 2 && out.exitsAtDisconnect == 4);
+    puts("SafeZoneManager playgrounds, travel, grabs, retry, disconnect and district switch passed");
 }

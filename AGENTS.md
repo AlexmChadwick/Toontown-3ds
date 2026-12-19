@@ -81,6 +81,11 @@ on 2026-10-23.
 - **Entering a zone.** For example the TTC playground, zone 2000:
   `CLIENT_OBJECT_LOCATION(avId, shard, 2000)`, then interest (shard, 2), then
   interest (shard, 2000).
+- **Passive Laff.** Track the district's generated SafeZoneManager in zone 2.
+  Enter once when both manager and playground are ready. Exit before quiet-zone
+  travel or orderly disconnect. Interiors, trolley instances and Cog HQs stay
+  outside. Repeated enters reset the AI's 30-second timer. Only the server
+  grants Laff.
 - **Movement.** These fields are `ownsend broadcast`:
   - `setSmPosHpr` (90): X/Y/Z as `int16/10`, H/P/R as `int16%360/10`, T in 16-bit
     centiseconds. Send it at **5 Hz** while moving.

@@ -39,13 +39,12 @@ constexpr bool isStreetCell(uint32_t zone) {
     return zone < 10000 && zone % 1000 >= 100 && zone % 1000 < 500;
 }
 
-// ZoneUtil.getLoaderName: interiors use their outdoor loader (e.g. 2521
-// is on the playground, 2605 on a street). Cog HQs have a separate loader.
-// Welcome Valley copies of TTC and Speedway retain the same local suffix.
-constexpr bool safeZoneLoader(uint32_t zone) {
-    const bool hood = (zone >= 1000 && zone < 10000 && zone / 1000 != 7) ||
-                      zone == 17000 || (zone >= 22000 && zone < Client::kDynamicZonesBegin);
-    return hood && zone % 500 < 100;
+// ZoneUtil.isPlayground also includes Cog HQ exteriors. Only Toon playgrounds
+// and their Welcome Valley copies use SafeZoneManager, never their interiors.
+constexpr bool isSafePlayground(uint32_t zone) {
+    if (zone % 1000 != 0) return false;
+    return (zone >= 1000 && zone <= 9000 && zone != 7000) || zone == 17000 ||
+           (zone >= 22000 && zone < Client::kDynamicZonesBegin);
 }
 
 constexpr uint32_t placeBranch(uint32_t zone) {
@@ -472,6 +471,7 @@ void Client::disconnect() {
     if (!transport_) return;
     if (state_ != State::Idle && state_ != State::Connecting && state_ != State::Backoff &&
         state_ != State::Failed) {
+        sendExitSafeZone();
         DatagramWriter w = beginMessage(msg::CLIENT_DISCONNECT);
         finish(w);
     }
@@ -482,15 +482,7 @@ void Client::disconnect() {
 }
 
 void Client::stop() {
-    if (!transport_) return;
-    if (state_ != State::Idle && state_ != State::Connecting && state_ != State::Backoff &&
-        state_ != State::Failed) {
-        DatagramWriter w = beginMessage(msg::CLIENT_DISCONNECT);
-        finish(w);
-    }
-    transport_->disconnect();
-    resetWorld();
-    setState(State::Idle);
+    disconnect();
     free(rx_);
     rx_ = nullptr;
 }
@@ -504,30 +496,33 @@ void Client::setState(State s) {
     groupsEnsure(s == State::InZone);
 }
 
-// SafeZoneManagerAI owns the 30-second Toon-Up task. Repeating enter
-// resets its timer, so preserve a successful subscription across shops.
-void Client::setSafeZone(bool entering) {
+// Repeating enter restarts the AI's 30-second Toon-Up timer. Only commit
+// a change after the transport accepts it, so a full queue can be retried.
+void Client::sendEnterSafeZone() {
     safeZoneRetry_ = false;
-    if (!avatarId_ || !safeZoneManagerId_ || entering == safeZoneEntered_) return;
+    if (!avatarId_ || !safeZoneManagerId_ || safeZoneEntered_) return;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
-    if (entering) {
-        TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, enterSafeZone);
-    } else {
-        TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, exitSafeZone);
-    }
-    if (finish(w)) {
-        safeZoneEntered_ = entering;
-        TT_LOG("net: safe zone %s", entering ? "enter" : "exit");
-    } else {
-        safeZoneRetry_ = true;
-    }
+    TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, enterSafeZone);
+    safeZoneRetry_ = !finish(w);
+    if (safeZoneRetry_) return;
+    safeZoneEntered_ = true;
+    TT_LOG("net: safe zone enter");
+}
+
+void Client::sendExitSafeZone() {
+    safeZoneRetry_ = false;
+    if (!safeZoneEntered_) return;
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, exitSafeZone);
+    safeZoneRetry_ = !finish(w);
+    if (safeZoneRetry_) return;
+    safeZoneEntered_ = false;
+    TT_LOG("net: safe zone exit");
 }
 
 void Client::syncSafeZone() {
-    if (state_ != State::InZone) return;
-    // ToonHood also enables healing in trolley games and gag purchases.
-    const bool game = cfg_.zoneId >= kDynamicZonesBegin && (minigame_.active || purchase_.active);
-    setSafeZone(safeZoneLoader(cfg_.zoneId) || game);
+    if (state_ == State::InZone && isSafePlayground(cfg_.zoneId)) sendEnterSafeZone();
+    else sendExitSafeZone();
 }
 
 void Client::beginConnect() {
@@ -3322,8 +3317,8 @@ bool Client::changeStreetCell(uint32_t cellZone, const uint16_t* visZones, int n
     }
     numVisZones_ = count;
     if (cellZone != cfg_.zoneId) {
-        if (!safeZoneLoader(cellZone)) setSafeZone(false);
         cfg_.zoneId = cellZone;
+        syncSafeZone();
         sendSetLocation(avatarId_, shardId_, cellZone);
     } else if (!changed) {
         return true;
@@ -3342,7 +3337,7 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     for (int i = 0; i < numVisZones_; ++i) visZones_[i] = visZones[i];
     numDoors_ = 0;
     TT_LOG("net: changing zone %u -> %u (%d vis zones)", unsigned(cfg_.zoneId), unsigned(targetZone_), numVisZones_);
-    if (!safeZoneLoader(targetZone_)) setSafeZone(false);
+    sendExitSafeZone(); // leave before moving to the quiet zone, even between playgrounds
     sendSetLocation(avatarId_, shardId_, kQuietZone);
     quietCtx_ = nextContext_;
     quietDone_ = false;
@@ -4649,7 +4644,6 @@ bool Client::handleMinigameEnter(uint32_t doId, uint16_t classId, DatagramReader
     }
     tmp.active = true;
     minigame_ = tmp;
-    syncSafeZone();
     TT_LOG("net: minigame %u class %u players %d trolley zone %u", unsigned(doId), unsigned(classId),
            tmp.numParticipants, unsigned(tmp.trolleyZone));
     pushEvent(EventType::MinigameUp, doId);
@@ -4704,7 +4698,6 @@ bool Client::handlePurchaseEnter(uint32_t doId, uint16_t classId, DatagramReader
     }
     tmp.active = true;
     purchase_ = tmp;
-    syncSafeZone();
     TT_LOG("net: purchase manager %u (class %u) points %u/%u/%u/%u", unsigned(doId), unsigned(classId),
            unsigned(tmp.minigamePoints[0]), unsigned(tmp.minigamePoints[1]), unsigned(tmp.minigamePoints[2]),
            unsigned(tmp.minigamePoints[3]));
@@ -4736,13 +4729,11 @@ bool Client::handleTrolleyLeaving(uint32_t doId) {
     }
     if (minigame_.active && minigame_.doId == doId) {
         minigame_.active = false;
-        syncSafeZone();
         pushEvent(EventType::MinigameGone, doId);
         return true;
     }
     if (purchase_.active && purchase_.doId == doId) {
         purchase_.active = false;
-        syncSafeZone();
         pushEvent(EventType::PurchaseGone, doId);
         return true;
     }

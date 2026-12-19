@@ -1933,7 +1933,8 @@ public:
 private:
     void setState(State s);
     void syncSafeZone();
-    void setSafeZone(bool entering);
+    void sendEnterSafeZone();
+    void sendExitSafeZone();
     void fail(const char* why, bool retry);
     void beginConnect();
     void onSessionStart();
