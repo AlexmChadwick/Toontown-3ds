@@ -102,6 +102,11 @@ public:
 
     u32 numBatches() const { return numBatches_; }
     const Batch& batch(u32 i) const { return batches_[i]; }
+    // At publication, for standalone decals from packs with no authored bias.
+    void ensureDecalLayer() {
+        for (u32 i = 0; i < numBatches_; ++i)
+            if (!batches_[i].layer) batches_[i].layer = 1;
+    }
     const BatchBounds* batchBounds() const { return boundsData(); }
     // At load time only, before the first draw. The vertex and index buffers
     // stay intact, since each remaining draw has its own explicit offsets.

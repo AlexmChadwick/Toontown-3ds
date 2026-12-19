@@ -1,5 +1,6 @@
 #!/bin/bash
 # From the repository root, with TT_DATA pointing at a full installed SD bake.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -euo pipefail
 git rev-parse HEAD
 data=${TT_DATA:-sdmc-out/3ds/toontown3ds/data}
@@ -40,6 +41,8 @@ run() {
     fi
 }
 
+run batch_bounds -O2 -Itools/anim_test/stubs tools/perf_test/batch_bounds.cpp
+run flat_facing -O2 tools/perf_test/flat_facing.cpp
 run place_points -O2 tools/perf_test/place_points.cpp
 run data_paths -O2 tools/perf_test/data_paths.cpp source/core/data_paths.cpp
 run read_snapshot -O2 tools/perf_test/read_snapshot.cpp

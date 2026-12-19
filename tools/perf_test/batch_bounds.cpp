@@ -58,6 +58,7 @@ int main() {
     Model model, parked;
     for (bool absolute : {false, true}) {
         Fixture mesh;
+        mesh.batches[1].layer = 2;
         if (absolute) {
             mesh.h.flags = 1;
             for (int j = 3; j < 6; ++j) mesh.indices[j] += 4;
@@ -67,6 +68,9 @@ int main() {
         assert(job.pump(model, 1000) == Result::Complete);
         job.reset();
         assert(model.absoluteIndices() && model.indices()[3] == 6);
+        model.ensureDecalLayer();
+        model.ensureDecalLayer();
+        assert(model.batch(0).layer == 1 && model.batch(1).layer == 2);
         const BatchBounds* boxes = model.batchBounds();
         assert(boxes && boxes[0].lo[0] <= 2.8f && boxes[0].hi[0] >= 3.2f && boxes[0].hi[0] < 4);
         assert(boxes[0].lo[2] <= -1.5f && boxes[0].hi[2] >= 0.5f);

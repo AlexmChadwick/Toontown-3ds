@@ -746,6 +746,11 @@ void flatDoor(const float* rows, float* door) {
 } // namespace
 
 void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
+    // The flat door shares the wall plane. The lights are within 0.00004
+    // units of the cab panel. Apply the sign decal bias before either eye.
+    suitDoor_.ensureDecalLayer();
+    if (dept != kFieldOffice)
+        for (auto& light : lights_) light.ensureDecalLayer();
     // Every model here is immutable until unloadExterior. Calculate once
     // per ownership change, not once per model for every frame and eye.
     auto add = [](render::BatchBounds& box, const render::Model& model, const float* rows, float travel = 0.0f) {
