@@ -7,6 +7,33 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-19, Cog Building street rendering
+
+Runtime through 2382b2b. Linux host round with the full SD bake passed.
+The sanitized street mask replay matched all 42,208 cases across 17 streets.
+The recording renderer checked near-plane intersections, decal depth,
+both shader paths, stereo reuse, buffer exhaustion and indexed draws
+after clipping. The locked devkitARM build produced the 3DSX with no
+game source warnings. The four shader assembly newline warnings and
+devkitARM crtn.o stack note remain.
+
+Old 3DS Azahar at 30 fps, Linux loopback with loopy.py. Samples below
+cover the Loopy Lane and Punchline Place steps including loading.
+Memory is in KiB. The stereo repeat enabled screenshots and slider 1.00.
+
+| Route | Median fps | Min fps | Peak heap | Min linear free | Min VRAM free | Peak command % |
+|---|---:|---:|---:|---:|---:|---:|
+| Occupied | 29.9 | 5.9 | 7177 | 10411 | 4194 | 7 |
+| Turnover | 29.9 | 5.8 | 7177 | 9743 | 4194 | 7 |
+| Packed | 29.9 | 5.9 | 7177 | 9768 | 4194 | 23 |
+| Packed stereo | 29.9 | 4.0 | 7451 | 9768 | 4194 | 46 |
+
+All four routes completed both street returns with zero reported skips
+and no emulator panics. Both eye captures on each packed street showed
+the facades without a stretched dark face. The physical console symptom
+still needs a repeat test at the affected camera position. Still frames
+cannot rule out intermittent flicker.
+
 ### 2026-12-15, 60 fps travel and low-memory Central HQ
 
 Built the full installer from 76aee0d and verified its 8,362 files.
