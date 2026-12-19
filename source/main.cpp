@@ -1,5 +1,6 @@
 // Toontown 3DS - Phase 1 client: TTC playground scene, controllable toon, bottom-screen UI.
 #include "core/gpu_sync.h"
+#include "game/zone_card.h"
 #include <3ds.h>
 #include <citro2d.h>
 #include <citro3d.h>
@@ -674,8 +675,8 @@ int main() {
     tt::autotest::Runner autotest;
     const bool profileRun = autotest.begin();
     const char* shotName = nullptr;
-    enum class ZonePhase : u8 { Idle, PrepareCard, Cover, Streaming };
-    ZonePhase zonePhase = ZonePhase::Idle;
+    using tt::game::ZonePhase;
+    tt::game::ZoneCard zoneCard;
     // Keep the latest snapshot. Closing a small SD file at the instant the
     // loading card drops can cost several vblanks.
     static char latestLoadProfile[640]{};
@@ -690,7 +691,13 @@ int main() {
     float zoneAx = 0, zoneAy = 0, zoneAz = 0, zoneAh = 0;
     bool zoneShotArmed = false;
     static tt::ui::ZoneLoadScreen zoneLoad;
-    bool releaseZoneCard = false; // zoneLoad.release() after the next play frame's fence
+    auto cleanupZoneLoad = [&]() {
+        place.zone().resumeReads();
+        animProps.finishLoading(true);
+        butterflies.finishLoading(true);
+        ::tt::gpu::frameSync();
+        zoneLoad.release();
+    };
     bool autotestGrabbed = false;
     bool autotestClerk = false, autotestBoarded = false, autotestBoardedTrolley = false, autotestBought = false;
     unsigned netInBps = 0, netOutBps = 0;
@@ -784,17 +791,12 @@ int main() {
         in.down = hidKeysDown();
         hidCircleRead(&in.pad);
         if (isNew3ds) hidCstickRead(&in.cstick);
-        if (zonePhase != ZonePhase::Idle) {
-            // The loading screen owns this frame. Don't walk into the next tunnel under it.
-            in.held = in.down = 0;
-            in.pad.dx = in.pad.dy = 0;
-            in.cstick.dx = in.cstick.dy = 0;
-        }
+        zoneCard.filterInput(in);
         touchPosition touch;
         hidTouchRead(&touch);
         if (secondElapsed) {
             pacing = tt::gpu::takeFramePacing();
-            if (tt::render::baseQuality().fast && !inFrontEnd && zonePhase == ZonePhase::Idle &&
+            if (tt::render::baseQuality().fast && !inFrontEnd && zoneCard.phase == ZonePhase::Idle &&
                 pressure.observe(pacing.intervals, pacing.missed)) {
                 applyRateProfile(true);
                 TT_LOG("render: reducing distant detail after sustained late frames");
@@ -909,10 +911,12 @@ int main() {
         }
         // If the selected Toon disappeared while offline, let the player
         // pick from the new roster. A fatal disconnect returns to the title.
-        if (netStarted && (net.fatal() || net.avatarListReady())) {
+        if (netStarted && zoneCard.returnToFrontEnd(net, cleanupZoneLoad)) {
             remoteToons.clear();
             transition.reset(); // a transition in progress is abandoned with the session
             cancelRewardMusic();
+            if (musicDestination) tt::audio::cancelPreparedMusic();
+            musicDestination = 0;
             sky.preview(0);
             talk.reset();
             if (battle.active()) battle.reset();
@@ -2920,13 +2924,13 @@ int main() {
                 // The card was on the previous frame. Free its textures after the next
                 // FrameBegin fence instead of a frameSync here: the sync, the music and
                 // ambient loads and the load profile write made one 100 ms card-drop frame.
-                releaseZoneCard = true;
-                zonePhase = ZonePhase::Idle;
+                zoneCard.releasePending = true;
+                zoneCard.phase = ZonePhase::Idle;
                 // The continue below skips the lap at the bottom of the frame, and the
                 // unlapped tail was logged as a hitch ("other") on the card drop.
                 tt::prof::lap(tt::prof::kPlace);
             };
-            if (zonePhase == ZonePhase::Idle) {
+            if (zoneCard.phase == ZonePhase::Idle) {
                 // Present the loading screen before opening the destination.
                 zoneDest = transition.targetZone();
                 zoneFrom = transition.fromZone();
@@ -2944,18 +2948,18 @@ int main() {
                 // upload and the next update therefore share a refresh.
                 // An interior with only file bytes still needs a model
                 // upload. Give it a separate refresh just like an exterior.
-                zonePhase = bundled && tt::gpu::highFrameRate() &&
+                zoneCard.phase = bundled && tt::gpu::highFrameRate() &&
                                     !tt::world::Place::interiorReady(zoneDest)
                                 ? ZonePhase::PrepareCard : ZonePhase::Cover;
                 TT_LOG("load: cover zone %lu", static_cast<unsigned long>(zoneDest));
-            } else if (zonePhase == ZonePhase::PrepareCard) {
-                zonePhase = ZonePhase::Cover;
-            } else if (zonePhase == ZonePhase::Cover && !place.zone().pauseReads() &&
+            } else if (zoneCard.phase == ZonePhase::PrepareCard) {
+                zoneCard.phase = ZonePhase::Cover;
+            } else if (zoneCard.phase == ZonePhase::Cover && !place.zone().pauseReads() &&
                        osGetTime() - zoneT0 < 250) {
                 // Keep drawing and servicing the network while the old
                 // zone finishes its last read. A slow card still goes
                 // through the normal blocking join before any teardown.
-            } else if (zonePhase == ZonePhase::Cover) {
+            } else if (zoneCard.phase == ZonePhase::Cover) {
                 // Retire geometry after the GPU queue completes. FrameBegin
                 // handles display pacing at both rates, including the
                 // second refresh at 30 Hz.
@@ -2980,7 +2984,7 @@ int main() {
                         finishZoneStream();
                         continue;
                     }
-                    zonePhase = ZonePhase::Streaming;
+                    zoneCard.phase = ZonePhase::Streaming;
                 } else {
                     // The departure movie moved the player through the door. Never resume
                     // there, or keep a pointer into a collision world just unloaded.
@@ -3004,9 +3008,9 @@ int main() {
                     transition.reset();
                     ::tt::gpu::frameSync();
                     zoneLoad.release();
-                    zonePhase = ZonePhase::Idle;
+                    zoneCard.phase = ZonePhase::Idle;
                 }
-            } else if (place.streamReady() || zonePhase == ZonePhase::Streaming) {
+            } else if (place.streamReady() || zoneCard.phase == ZonePhase::Streaming) {
                 place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
                 place.update(zoneAx, zoneAy, zoneAz, onStreetCell, nullptr);
                 if (readyToReveal()) {
@@ -3014,14 +3018,8 @@ int main() {
                     continue;
                 }
             }
-        } else if (zonePhase != ZonePhase::Idle) {
-            // The transition was abandoned (disconnect, relocation). Don't leave the load screen up.
-            place.zone().resumeReads();
-            animProps.finishLoading(true);
-            butterflies.finishLoading(true);
-            ::tt::gpu::frameSync();
-            zoneLoad.release();
-            zonePhase = ZonePhase::Idle;
+        } else if (zoneCard.phase != ZonePhase::Idle) {
+            zoneCard.abort(cleanupZoneLoad);
         }
         if (!transition.active()) {
             lastExitZone = exitHere.kind != tt::world::Exit::None ? exitHere.targetZone : 0;
@@ -3898,15 +3896,15 @@ int main() {
         // Read the exterior minimap under the loading card, after the
         // previous frame and before the first interactive frame. Interior
         // maps still depend on the last exterior and are handled below.
-        if (bundled && zonePhase == ZonePhase::Streaming && place.zoneId() == zoneDest &&
+        if (bundled && zoneCard.phase == ZonePhase::Streaming && place.zoneId() == zoneDest &&
             place.kind() != tt::world::PlaceKind::Interior && osGetTime() - zoneStreamT0 >= 100) {
             ui.setMapZone(place.kind() == tt::world::PlaceKind::Street ? zoneDest - zoneDest % 100 : zoneDest,
                           &place.mapPreview());
         }
-        const bool firstAfterCard = releaseZoneCard;
-        if (releaseZoneCard) { // the card's last frame is complete
-            if (zonePhase == ZonePhase::Idle) zoneLoad.release();
-            releaseZoneCard = false;
+        const bool firstAfterCard = zoneCard.releasePending;
+        if (zoneCard.releasePending) { // the card's last frame is complete
+            if (zoneCard.phase == ZonePhase::Idle) zoneLoad.release();
+            zoneCard.releasePending = false;
         }
         // ---- clerks: publish preview resources only after the GPU fence ----
         int8_t clerkKartDna[9];
@@ -3924,7 +3922,7 @@ int main() {
         // streaming, and a short or cancelled stream always updates the
         // sky before drawing the first uncovered frame.
         const bool indoors = !racing.active() && (level.active() || place.kind() == tt::world::PlaceKind::Interior);
-        if (zonePhase != ZonePhase::Streaming || !tt::gpu::highFrameRate() || indoors ||
+        if (zoneCard.phase != ZonePhase::Streaming || !tt::gpu::highFrameRate() || indoors ||
             racing.active() || osGetTime() - zoneStreamT0 >= 34)
             sky.setZone(racing.active() ? 8000u : place.zoneId(), indoors);
         // Short streams can end before the first sky update under the card.
@@ -3943,7 +3941,7 @@ int main() {
         cogBuildings.pumpAssets(net);
         // Start on the last covered frame, as soon as ownership is ready.
         // Continue one mesh per frame while the camera faces the tunnel.
-        if ((zonePhase == ZonePhase::Streaming || transition.arriving()) &&
+        if ((zoneCard.phase == ZonePhase::Streaming || transition.arriving()) &&
             place.kind() == tt::world::PlaceKind::Street)
             place.zone().prepareStreetMask(cogBuildings.streetMaskRevision());
         pets.pumpAssets();
@@ -4018,7 +4016,7 @@ int main() {
             }
             renderer.beginWorld(target, player.cameraEye(), player.cameraTarget(), slider, eyeSign);
             eyeRows[e] = renderer.horizontalProjection();
-            if (zonePhase != ZonePhase::Idle) {
+            if (zoneCard.phase != ZonePhase::Idle) {
                 zoneLoad.drawCard(renderer, player.cameraEye(), player.cameraTarget());
                 continue;
             }
@@ -4258,7 +4256,7 @@ int main() {
             transition.drawWorld(renderer);
         }
         renderer.endWorld();
-        if (zonePhase == ZonePhase::Idle) {
+        if (zoneCard.phase == ZonePhase::Idle) {
         lastStats = renderer.stats();
         lastCmdBufUsage = C3D_GetCmdBufUsage();
 
@@ -4681,7 +4679,7 @@ int main() {
         ui.draw(bottom, uiState, ctx);
         tt::prof::lap(tt::prof::kBottomUi);
         } else {
-            const float prog = zonePhase == ZonePhase::Streaming ? place.streamProgress() : 0.12f;
+            const float prog = zoneCard.phase == ZonePhase::Streaming ? place.streamProgress() : 0.12f;
             C2D_Prepare();
             zoneLoad.drawUi(renderer, bottom, stereoActive, zoneDest, prog);
             if (autotest.captureEnabled() && !zoneShotArmed) {
