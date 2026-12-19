@@ -47,7 +47,10 @@ run load_profile -O2 -pthread tools/perf_test/load_profile.cpp
 run prop_test -O2 -iquote tools/perf_test/prop_stubs -iquote tools/perf_test/loader_stubs \
     -Itools/perf_test/prop_stubs -Itools/perf_test/loader_stubs tools/perf_test/prop_test.cpp source/world/anim_props.cpp
 run player_rate -O2 -Itools/anim_test/stubs -Itools/perf_test/stubs -include tools/perf_test/player_stubs.h tools/perf_test/player_rate.cpp source/world/{player,collision}.cpp tools/collision_test/log_stub.cpp
+python3 -I -B tools/perf_test/frame_report_test.py
 run zone_card -O2 tools/perf_test/zone_card.cpp
+run remote_test -O2 -Itools/anim_test/stubs -Itools/perf_test/stubs -include tools/anim_test/remote_stubs.h \
+    tools/anim_test/remote_test.cpp source/world/{remote_toons,toon_dna}.cpp
 run gpu_sync -O2 -D__3DS__ -Itools/perf_test/pacing_stubs tools/perf_test/gpu_sync.cpp source/core/gpu_sync.cpp
 link=-Wl,--gc-sections
 if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
