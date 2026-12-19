@@ -90,34 +90,51 @@ def check_hq(log):
     if actual != expected:
         raise ValueError('incomplete, extra or out-of-order crossings')
     count = check_timing(log, ['ttc_hq: ' + steps[i] for i in (0, 2, 4, 5, 7, 9)])
+    check_windows(log, 37, 'HQ')
+    return count
+
+
+def check_windows(log, minimum, route):
     times = [int(t) for t in re.findall(r'^\[(\d+)\] pacing: ', log, re.M)]
     start = re.search(r'^\[(\d+)\] autotest: step ', log, re.M)
     end = re.search(r'^\[(\d+)\] autotest: finished', log, re.M)
-    if (len(times) < 37 or not start or not end or not 0 <= times[0] - int(start[1]) < 1500
+    if (len(times) < minimum or not start or not end or not 0 <= times[0] - int(start[1]) < 1500
             or not 0 <= int(end[1]) - times[-1] < 1200
             or any(not 800 < b - a < 1800 for a, b in zip(times, times[1:]))):
-        raise ValueError('missing or interrupted HQ timing data')
-    return count
+        raise ValueError(f'missing or interrupted {route} timing data')
 
 
 def check_streets(log):
     """Require both live journeys, including arrival and both return controls."""
-    for error in ('PANIC:', 'load: failed', 'net: PARSE', 'net: ejected', 'reconnect wait'):
+    for error in ('PANIC:', 'load: failed', 'cannot approach', 'autotest: TIMEOUT', 'assets: batch failed',
+                  'net: PARSE', 'net: ejected', 'reconnect wait'):
         if error in log:
             raise ValueError(error)
+    steps = list(re.finditer(r"autotest: step (\d+) 'travel: ([^']+)'", log))
+    expected = ['map', 'approach linktunnel_tt_2226_DNARoot_origin', 'Loopy Lane', 'Playground touch',
+                'approach linktunnel_tt_2301_DNARoot_origin', 'Punchline Place', 'focus map',
+                'focus Playground', 'Playground pad']
+    if ([s[2] for s in steps] != expected
+            or any(int(a[1]) >= int(b[1]) for a, b in zip(steps, steps[1:]))):
+        raise ValueError('expected both street routes in order')
+
+    # A tunnel can start during the approach. Bound each crossing by its
+    # controls so a later arrival cannot stand in for a missing one.
     count = check_timing(log, STREETS)
-    markers = []
-    for cell, control in ((2226, 'touch'), (2301, 'pad')):
-        markers.extend((f'net: now in zone {cell}', f'transition: tunnel in complete in zone {cell}',
-                        f" 'travel: Playground {control}'"))
-        if control == 'pad':
-            markers.append('padnav: tab_map activate 100')
-        markers.extend((f'map: playground from {cell} -> 2000', 'net: now in zone 2000',
-                        'transition: teleport in complete in zone 2000'))
-    for marker in [*markers, 'autotest: finished']:
-        _, found, log = log.partition(marker)
-        if not found:
-            raise ValueError('missing or out of order: ' + marker)
+    end = log.index('autotest: finished')
+    for cell, approach, back, stop in ((2226, 1, 3, steps[4].start()), (2301, 4, 8, end)):
+        outbound = log[steps[approach].end():steps[back].start()]
+        inbound = log[steps[back].end():stop]
+        if not re.search(rf'net: now in zone {cell}\b.*?transition: tunnel in complete in zone {cell}\b',
+                         outbound, re.S):
+            raise ValueError(f'missing tunnel arrival in {cell}')
+        pad = r'padnav: tab_map activate 100\b.*?' if cell == 2301 else ''
+        if not re.search(pad + rf'map: playground from {cell} -> 2000\b.*?net: now in zone 2000\b'
+                         r'.*?transition: teleport in complete in zone 2000\b', inbound, re.S):
+            raise ValueError(f'missing playground return from {cell}')
+    # The selected steps total 42.5 seconds, with partial windows at both ends.
+    route = log[log.rfind('\n', 0, steps[0].start()) + 1:]
+    check_windows(route, 41, 'street')
     return count
 
 

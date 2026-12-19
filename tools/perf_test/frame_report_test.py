@@ -55,17 +55,40 @@ print('60 fps motion check passed coverage, late, screenshot and incomplete run 
 
 check_streets = module['check_streets']
 streets = startup
-for cell, name, control in ((2226, 'Loopy Lane', 'touch'), (2301, 'Punchline Place', 'pad')):
-    streets += (f'net: now in zone {cell}\ntransition: tunnel in complete in zone {cell}\n'
-                + window('travel: ' + name) + f"autotest: step 1 'travel: Playground {control}'\n")
-    if control == 'pad':
-        streets += 'padnav: tab_map activate 100\n'
-    streets += (f'map: playground from {cell} -> 2000\nnet: now in zone 2000\n'
-                'transition: teleport in complete in zone 2000\n' + window('travel: Playground ' + control))
-streets += finish
-assert check_streets(streets) == 240
-assert check_streets(motion.replace(finish, streets[len(startup):])) == 660
+route = [('map', .5), ('approach linktunnel_tt_2226_DNARoot_origin', 1.5), ('Loopy Lane', 10),
+         ('Playground touch', 9), ('approach linktunnel_tt_2301_DNARoot_origin', 1.5),
+         ('Punchline Place', 10), ('focus map', .5), ('focus Playground', .5), ('Playground pad', 9)]
+clock = 0
+next_sample = 1000
+records = []
+for i, (name, seconds) in enumerate(route):
+    label = 'travel: ' + name
+    records.append(f"[{clock}] autotest: step {i} '{label}'\n")
+    streets += records[-1]
+    cell = 2226 if i < 4 else 2301
+    if name in ('Loopy Lane', 'Punchline Place'):
+        streets += f'net: now in zone {cell}\ntransition: tunnel in complete in zone {cell}\n'
+    if name.startswith('Playground'):
+        if name == 'Playground pad':
+            streets += 'padnav: tab_map activate 100\n'
+        streets += (f'map: playground from {cell} -> 2000\nnet: now in zone 2000\n'
+                    'transition: teleport in complete in zone 2000\n')
+    clock += int(1000 * seconds)
+    while next_sample <= clock:
+        streets += f'[{next_sample}] ' + window(label)
+        next_sample += 1000
+streets += f'[{clock}] ' + finish
+assert check_streets(streets) == 42 * 60
+assert check_streets(motion.replace(finish, streets[len(startup):])) == 49 * 60
 for bad in (motion, streets.replace('2226', '2301'), streets.replace('padnav:', 'missing:'),
+            'autotest: TIMEOUT\n' + streets,
+            streets.replace('net: now in zone 2226', 'net: now in zone 22260'),
+            streets.replace('zone 2000', 'zone 20000'),
+            streets.replace('focus map', 'TEMP').replace('focus Playground', 'focus map').replace('TEMP', 'focus Playground'),
+            streets.replace('step 7 ', 'step 6 '),
+            *(streets.replace(record, '') for record in records),
+            *(re.sub(rf'\[{t}\] pacing: [^\n]+\nstats: [^\n]+\n', '', streets)
+              for t in range(1000, clock + 1, 1000)),
             streets.replace('net: now in zone 2000', 'reconnect wait', 1),
             streets.replace('transition: teleport in complete in zone 2000', '', 1),
             streets.replace(window('travel: Playground pad'), ''),
