@@ -512,27 +512,30 @@ int RemoteToons::shadowPositions(float* xyzs, const Visible& visible) const {
 
 void RemoteToons::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const C3D_Mtx& view,
                               const net::Client& net) const {
-    for (const Remote& r : toons_) {
-        if (!r.active || r.distSq > kMaxBalloonDistSq) continue;
-        // A badge or name without its body can cover a nearer Toon's
-        // label. Keep speech from every player, including the entire fade.
-        if (!r.showName && !ui::Balloons::showingSpeech(r.phrase, r.phraseAge)) continue;
-        if (balloons.full()) return; // addSpeaker would discard the rest of this list.
-        float sx, sy, depth;
-        // Toon.putOnSuit: SuitBaseNameWithLevel ("name / suit / Level n") at the suit's height + 1.3.
-        const SuitInfo* suit = nullptr;
-        for (const SuitInfo& info : kSuitTypes)
-            if (r.shownSuit && !strcmp(info.code, r.shownSuit)) suit = &info;
-        const char* name = r.name;
-        if (suit) {
-            const int dept = suit->dept == 'c' ? 0 : suit->dept == 'l' ? 1 : suit->dept == 'm' ? 2 : 3;
-            snprintf(r.suitLabel, sizeof(r.suitLabel), "%s\n%s\nLevel %d", r.name, suit->name, r.cogLevels[dept] + 1);
-            name = r.suitLabel;
-        }
-        const float tagZ = suit ? suit->height + 1.3f : r.look.nametagHeight;
-        if (ui::projectToScreen(proj, view, r.wx, r.wy, r.wz + tagZ, &sx, &sy, &depth)) {
-            balloons.addSpeaker(sx, sy, name, r.phrase, r.phraseAge, depth, ui::Balloons::kNameColorToon,
-                                false, net.badgePlatformFor(r.doId));
+    // Reserve slots for speech through the fade. Network slot order breaks
+    // ties if speech alone fills the list, independent of body selection.
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const Remote& r : toons_) {
+            if (balloons.full()) return;
+            if (!r.active || r.distSq > kMaxBalloonDistSq) continue;
+            const bool speech = ui::Balloons::showingSpeech(r.phrase, r.phraseAge);
+            if (pass == 0 ? !speech : speech || !r.showName) continue;
+            float sx, sy, depth;
+            // Toon.putOnSuit: SuitBaseNameWithLevel ("name / suit / Level n") at the suit's height + 1.3.
+            const SuitInfo* suit = nullptr;
+            for (const SuitInfo& info : kSuitTypes)
+                if (r.shownSuit && !strcmp(info.code, r.shownSuit)) suit = &info;
+            const char* name = r.name;
+            if (suit) {
+                const int dept = suit->dept == 'c' ? 0 : suit->dept == 'l' ? 1 : suit->dept == 'm' ? 2 : 3;
+                snprintf(r.suitLabel, sizeof(r.suitLabel), "%s\n%s\nLevel %d", r.name, suit->name, r.cogLevels[dept] + 1);
+                name = r.suitLabel;
+            }
+            const float tagZ = suit ? suit->height + 1.3f : r.look.nametagHeight;
+            if (ui::projectToScreen(proj, view, r.wx, r.wy, r.wz + tagZ, &sx, &sy, &depth)) {
+                balloons.addSpeaker(sx, sy, name, r.phrase, r.phraseAge, depth, ui::Balloons::kNameColorToon,
+                                    false, net.badgePlatformFor(r.doId));
+            }
         }
     }
 }

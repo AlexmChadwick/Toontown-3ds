@@ -10,6 +10,7 @@
 
 static tt::net::RemoteToon peer;
 static int tags, chats;
+static bool heard[tt::net::kMaxRemoteToons];
 static bool named[tt::net::kMaxRemoteToons];
 namespace tt::net {
 const RemoteToon* Client::findToon(uint32_t id) const { return id==peer.doId ? &peer : nullptr; }
@@ -20,11 +21,15 @@ namespace tt::sc {
 const char* phraseText(uint16_t) { return ""; }
 }
 namespace tt::ui {
+void Balloons::begin() { numSpeakers_ = 0; }
 void Balloons::addSpeaker(float,float,const char* name,const char* phrase,float age,float,u32,bool,u8 badge) {
+    if (full()) return;
+    ++numSpeakers_;
+    if (!std::strcmp(name,"Local")) return;
     int i;
     assert(std::sscanf(name, "R%d", &i) == 1 && i >= 0 && i < net::kMaxRemoteToons);
     assert(badge == (100+i)%5+1);
-    if (showingSpeech(phrase,age)) ++chats;
+    if (showingSpeech(phrase,age)) { ++chats; heard[i] = true; }
     else { ++tags; named[i] = true; }
 }
 }
@@ -205,6 +210,7 @@ int main() {
     C3D_Mtx flat{};
     flat.r[3].w=1;
     auto collect=[&](int expectedChats) {
+        labels.begin();
         tags=chats=0;
         std::memset(named,0,sizeof(named));
         actors.addBalloons(labels,flat,flat,net);
@@ -222,6 +228,27 @@ int main() {
     collect(0);
     assert(named[0] && !named[tt::net::kMaxRemoteToons-1]);
     assert(actors.mapPositions(markers,tt::net::kMaxRemoteToons)==tt::net::kMaxRemoteToons);
+    auto capacity = [&](int speakers) {
+        for (float eye : {48.f, 0.f}) {
+            actors.selectVisible(eye,0);
+            labels.begin();
+            labels.addSpeaker(0,0,"Local",nullptr,0);
+            tags=chats=0;
+            std::memset(heard,0,sizeof(heard));
+            actors.addBalloons(labels,flat,flat,net);
+            assert(labels.full() && chats==speakers && tags==31-speakers);
+            for (int i=0;i<tt::net::kMaxRemoteToons;++i)
+                assert(heard[i] == (i>=8 && i<8+speakers));
+        }
+    };
+    for (int i=8;i<33;++i) actors.say(100+i,"Hello");
+    capacity(25);
+    actors.update(tt::ui::Balloons::kHoldSec+.2f);
+    capacity(25);
+    for (int i=33;i<48;++i) actors.say(100+i,"Hello");
+    capacity(31);
+    actors.selectVisible(48,0);
+    std::puts("PASS local label, active and fading speech, selection changes and overflow");
     std::strcpy(peer.animState,"swim");
     event(EventType::Anim);
     assert(!actors.selectVisible(0,0).project[0]);
