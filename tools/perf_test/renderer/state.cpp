@@ -1,6 +1,7 @@
 // Exercise production renderer.cpp using a recording citro3d stub. Replay each
 // zone at both LODs with all its meshes in view. No claim about a specific camera.
 #include "render/renderer.h"
+#include "render/near_clip.h"
 #include <cassert>
 #include <vector>
 #include <memory>
@@ -45,7 +46,7 @@ bool Model::loadFrom(FILE* f, u32 base, const char*, FILE*) {
     absoluteIndices_ = true;
     return true;
 }
-bool Model::load(const char*) {
+bool Model::load(const char* name) {
     posScale_[0] = 1.f / 30000;
     posScale_[1] = 1.f / 20000;
     posScale_[2] = 1.f / 32767;
@@ -63,7 +64,20 @@ bool Model::load(const char*) {
     textures_ = new C3D_Tex[4]{{1}, {2}, {GPU_A8}, {GPU_A8}};
     numBatches_ = 6;
     batches_ = new Batch[6]{};
+    numIndices_ = 18;
     indices_ = new u16[18];
+    if (!strcmp(name, "exterior")) {
+        static ClipVertex v[] = {
+            {{-100, 0, -32767}, 0, {0, 0}, {0, 0, 0, 255}},
+            {{100, 0, -32767}, 0, {100, 0}, {100, 0, 0, 255}},
+            {{0, 100, 32767}, 0, {0, 100}, {0, 100, 0, 255}}
+        };
+        vertices_ = v;
+        posOffset_[2] = 0;
+        indices_[0] = 0;
+        indices_[1] = 1;
+        indices_[2] = 2;
+    }
     for (u32 i = 0; i < 6; ++i) {
         auto& b = batches_[i];
         b.texture = i < 4 ? i : 0xffff;
@@ -90,6 +104,14 @@ void C3D_DrawElements(int, u32 count, int, const u16* indices) {
     assert(env.alpha == (d.tex ? GPU_TEXTURE0 : GPU_PRIMARY_COLOR));
     assert(env.alphaOp == (d.tex ? GPU_MODULATE : GPU_REPLACE));
 }
+static const void* clippedBuffer;
+static u32 clippedCount;
+void C3D_DrawArrays(int mode, int first, u32 count) {
+    assert(mode == GPU_TRIANGLES && !first && activeBuffers.count == 1);
+    clippedBuffer = activeBuffers.data[0];
+    clippedCount = count;
+}
+
 static void submit(Renderer& r, Model& m, int pass, int only = -1, Anim* a = nullptr, float weight = 0,
                    C3D_Tex* shirt = nullptr) {
     ++referenceSetups;
@@ -369,6 +391,92 @@ static void checkDetailRange(Renderer& r) {
     puts("Street elevator detail: reverse depth, mono, both eyes, fog and four quality profiles passed");
 }
 
+static void checkExterior(Renderer& r) {
+    // Every combination of inside, outside and exactly on the plane.
+    for (int a = -1; a <= 1; ++a) for (int b = -1; b <= 1; ++b) for (int c = -1; c <= 1; ++c) {
+        ClipVertex in[3]{}, out[6];
+        in[1].pos[0] = in[2].pos[1] = 100;
+        in[0].pos[2] = a;
+        in[1].pos[2] = b;
+        in[2].pos[2] = c;
+        const auto n = clipTriangle(FVec4_New(0, 0, 1, 0), in, out);
+        const int inside = (a > 0) + (b > 0) + (c > 0);
+        const int outside = (a < 0) + (b < 0) + (c < 0);
+        assert(n == (!outside ? 3u : !inside ? 0u : inside == 2 ? 6u : 3u));
+        for (unsigned k = 0; k < n; ++k) assert(out[k].pos[2] >= 0);
+        for (unsigned k = 0; k < n; k += 3) {
+            const auto *p = out[k].pos, *q = out[k+1].pos, *v = out[k+2].pos;
+            assert((q[0]-p[0])*(v[1]-p[1]) > (v[0]-p[0])*(q[1]-p[1]));
+        }
+    }
+    Model m;
+    assert(m.load("exterior"));
+    m.ensureDecalLayer();
+    r.setOnlyBatch(0);
+    r.setBlendPass(0);
+    // Use the reversed projection from checkDetailRange. The third corner
+    // crosses the eye, and the near plane cuts both edges in half.
+    for (bool fast : {true, false}) {
+        setActiveQuality(false, fast);
+        const void* left = nullptr;
+        ClipVertex saved[6];
+        for (int sign : {0, -1, 1}) {
+            expected.clear();
+            seen = clippedCount = 0;
+            r.beginWorld(r.topLeft(), {}, {}, 1, sign);
+            C3D_Mtx world;
+            Mtx_Identity(&world);
+            world.r[2].z = 20;
+            world.r[2].w = -1.03125f;
+            r.drawExterior(m, world);
+            assert(clippedCount == 6 && depthBias > 0 && bound == m.texture(0));
+            ClipVertex v[6];
+            memcpy(v, clippedBuffer, sizeof(v));
+            for (const auto& p : v) assert(p.pos[2] <= 0 && p.rgba[3] == 255);
+            assert(v[0].pos[0] == -50 && v[0].uv[1] == 50 && v[0].rgba[1] == 50);
+            assert(v[5].pos[0] == 50 && v[5].uv[0] == 50 && v[5].rgba[0] == 50);
+            if (sign == -1) {
+                left = clippedBuffer;
+                memcpy(saved, v, sizeof(v));
+            } else if (sign == 1) {
+                assert(left == clippedBuffer && !memcmp(left, saved, sizeof(saved)));
+                // A different placement of this same shared model needs a new run.
+                world.r[2].w += 5;
+                r.drawExterior(m, world);
+                assert(left != clippedBuffer && !memcmp(left, saved, sizeof(saved)));
+            }
+            clippedCount = 0;
+            world.r[2].w = 30;
+            r.drawExterior(m, world);
+            assert(!clippedCount && !seen);
+            world.r[2].w = -30;
+            expected.push_back({m.texture(0), m.indices(), 3});
+            r.drawExterior(m, world);
+            assert(!clippedCount && seen == 1 && activeBuffers.data[0] == m.vertices());
+            r.endWorld();
+        }
+    }
+    // Force the fixed scratch limit. No partial batch or wrap into a
+    // previously submitted run, and a fresh frame can use the ring again.
+    eye(r, 0);
+    C3D_Mtx world;
+    Mtx_Identity(&world);
+    world.r[2].z = 20;
+    const auto skipped = r.stats().modelsSkipped;
+    for (int i = 0; i < 700; ++i) {
+        world.r[2].w = -2.f - i * .001f;
+        r.drawExterior(m, world);
+    }
+    assert(r.stats().modelsSkipped > skipped);
+    r.endWorld();
+    eye(r, 0);
+    clippedCount = 0;
+    r.drawExterior(m, world);
+    assert(clippedCount == 6);
+    r.endWorld();
+    puts("Exterior clipping: near crossing, stereo scratch, decal bias and indexed restore passed");
+}
+
 int main(int argc, char** argv) {
     Mtx_Identity(&testView);
     Mtx_Identity(&testProjection);
@@ -440,5 +548,6 @@ int main(int argc, char** argv) {
     checkMorphBuffers(r);
     checkZone(r, m);
     checkDetailRange(r);
+    checkExterior(r);
     r.shutdown();
 }

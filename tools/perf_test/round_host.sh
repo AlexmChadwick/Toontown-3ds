@@ -43,6 +43,7 @@ run() {
 
 run batch_bounds -O2 -Itools/anim_test/stubs tools/perf_test/batch_bounds.cpp
 run flat_facing -O2 tools/perf_test/flat_facing.cpp
+bash tools/perf_test/renderer/run.sh "$data"/zones/{2200,2300}.tz
 run place_points -O2 tools/perf_test/place_points.cpp
 run data_paths -O2 tools/perf_test/data_paths.cpp source/core/data_paths.cpp
 run read_snapshot -O2 tools/perf_test/read_snapshot.cpp

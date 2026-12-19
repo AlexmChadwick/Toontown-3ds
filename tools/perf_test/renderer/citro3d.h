@@ -114,7 +114,9 @@ STUB(C3D_BindProgram) STUB(shaderProgramFree) STUB(DVLB_Free)
 inline int shaderProgramInit(shaderProgram_s*) { return 0; }
 inline int shaderProgramSetVsh(shaderProgram_s* p, ...) { p->vertexShader = 1; return 0; }
 STUB(C3D_FogGasMode) STUB(C3D_FogColor) STUB(C3D_FogLutBind) STUB(FogLut_FromArray)
-STUB(C3D_DepthMap) STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend) STUB(C3D_CullFace)
+inline float depthBias;
+inline void C3D_DepthMap(bool, float, float offset) { depthBias = offset; }
+STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend) STUB(C3D_CullFace)
 #undef STUB
 inline C3D_TexEnv env{};
 inline C3D_Tex* bound;
@@ -141,3 +143,4 @@ inline void C3D_FVUnifSet(int, int loc, float v, float g, float b, float a) {
     }
 }
 void C3D_DrawElements(int, u32 count, int, const u16* indices);
+void C3D_DrawArrays(int, int, u32 count);

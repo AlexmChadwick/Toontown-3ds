@@ -816,11 +816,11 @@ void CogBuildings::drawFlats(render::Renderer& renderer, const Block& block, boo
             (facing_[j].behind(eye.x, eye.y, eye.z) || !renderer.inView(flatBounds_[j]))) continue;
         const Flat& flat = flats_[j];
         const auto& wall = (office ? cogdoWalls_ : walls_)[flat.wall];
-        renderer.drawModel(const_cast<render::Model&>(wall), toMtx(flat.rows));
+        renderer.drawExterior(const_cast<render::Model&>(wall), toMtx(flat.rows));
         if (flat.door) {
             float door[12];
             flatDoor(flat.rows, door);
-            renderer.drawModel(const_cast<render::Model&>(suitDoor_), toMtx(door));
+            renderer.drawExterior(const_cast<render::Model&>(suitDoor_), toMtx(door));
         }
     }
     if (office) renderer.setBaseTint(1, 1, 1, 1);
@@ -834,7 +834,7 @@ void CogBuildings::drawSign(render::Renderer& renderer, int slot, const C3D_Mtx&
     // Both layers share the same placement, quantization and geometry.
     // Keep the baked order and the per-batch command reserve check.
     renderer.setOnlyBatch(first, 2);
-    renderer.drawModel(const_cast<render::Model&>(signs_), landmark);
+    renderer.drawExterior(const_cast<render::Model&>(signs_), landmark);
     renderer.setOnlyBatch(-1);
 }
 
@@ -843,7 +843,7 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     const Block& bk = *hidden_[slot];
     const int dept = hiddenDept_[slot];
     auto draw = [&](const render::Model& m, const C3D_Mtx& mtx) {
-        if (m.loaded()) renderer.drawModel(const_cast<render::Model&>(m), mtx);
+        if (m.loaded()) renderer.drawExterior(const_cast<render::Model&>(m), mtx);
     };
     // setupSuitBuilding: suit_landmark_<dept><level> (one model per department), its sign.
     const C3D_Mtx landmark = toMtx(bk.landmark);
@@ -888,7 +888,7 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
 // and its sign are baked with it).
 void CogBuildings::drawCogdo(render::Renderer& renderer, int slot) const {
     const C3D_Mtx landmark = toMtx(hidden_[slot]->landmark);
-    renderer.drawModel(const_cast<render::Model&>(cogdoShell_), landmark);
+    renderer.drawExterior(const_cast<render::Model&>(cogdoShell_), landmark);
     drawSign(renderer, slot, landmark);
 }
 // ---- end street look ----

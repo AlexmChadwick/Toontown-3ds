@@ -1230,3 +1230,10 @@ The tilted world projection uses `render/stereo.h` for a maximum full-slider
 separation of 12 logical pixels, independent of the camera lens. Keep the
 same near plane and project the name and speech text using the corresponding
 eye row. Check both eye captures and include the zero-slider case.
+
+For street replacements keep the flat door and elevator floor lights on a
+decal layer. Use Renderer::drawExterior for the replacement geometry. The
+original street camera solids do not track these meshes. Clip crossing
+triangles before submission, retaining the shared near plane and the
+existing frame scratch budget. Reuse a clipped run only within the frame
+and for the same batch and quantized plane.

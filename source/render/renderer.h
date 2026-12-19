@@ -45,6 +45,8 @@ public:
     // Only an untransformed zone mesh may pass world-space batch bounds.
     void drawModel(Model& model, const C3D_Mtx& world, const Tints* tints = nullptr,
                    const C3D_Tex* const* slotTex = nullptr, const BatchBounds* bounds = nullptr);
+    // Street replacements can extend beyond the original camera solids.
+    void drawExterior(Model& model, const C3D_Mtx& world);
     // The current frame's view frustum test (world-space sphere).
     bool inView(const C3D_FVec& center, float radius) const { return sphereVisible(center, radius); }
     bool inView(const BatchBounds& world) const { return batchVisible(world, frustum_); }
@@ -142,7 +144,14 @@ private:
     // A null world is the identity, verified once for an unplaced zone mesh.
     bool beginDraw(const float* boundsMin, const float* boundsMax, const C3D_Mtx* world);
     void setModelView(const C3D_Mtx* world, const float* posScale, const float* posOffset);
-    struct BatchRange { u32 first, end; const BatchBounds* bounds = nullptr; };
+    struct BatchRange {
+        u32 first, end;
+        const BatchBounds* bounds = nullptr;
+        const C3D_FVec* clip = nullptr;
+    };
+    void drawStatic(Model& model, const C3D_Mtx& world, const Tints* tints, const C3D_Tex* const* slotTex,
+                    const BatchBounds* bounds, const C3D_FVec* clip);
+    void drawClipped(const Model& model, const Batch& batch, const C3D_FVec& plane);
     BatchRange batchRange(const Model& model) const;
     void drawBatches(Model& model, BatchRange range, const Tints* tints, const C3D_Tex* const* slotTex, bool perBatchBuffer);
     void bindMorphBuffers(const void* vertices, const void* a, const void* b, bool sharedPose);
@@ -164,8 +173,19 @@ private:
     float farPlane_ = kFar;
     float fovYDeg_ = kFovYDeg;
     C3D_FogLut fogLut_{};
-    u8* scratch_ = nullptr; // drawAdditive ring (linear memory)
+    u8* scratch_ = nullptr; // additive and clipped vertex ring (linear memory)
     u32 scratchUsed_ = 0;
+    // Clipping precedes the stereo projection shift. Both eyes may read
+    // the same immutable run, even if the visibility lists differ.
+    struct ClippedRun {
+        const Batch* batch;
+        C3D_FVec plane;
+        u8* vertices;
+        u32 count;
+    };
+    static constexpr int kClippedRuns = 32;
+    ClippedRun clippedRuns_[kClippedRuns];
+    int numClipped_ = 0;
     Program programs_[2 * kModeCount];
     C3D_AttrInfo layouts_[kModeCount]{};
     bool combined_ = false;

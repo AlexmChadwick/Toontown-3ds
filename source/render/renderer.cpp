@@ -1,6 +1,7 @@
 #include "render/renderer.h"
 
 #include "render/actor_matrix.h"
+#include "render/near_clip.h"
 #include "render/quality.h"
 #include "render/stereo.h"
 #include "render/batch_visibility.h"
@@ -33,7 +34,7 @@ inline bool hasCommandSpace() {
     GPUCMD_GetBuffer(nullptr, &size, &used);
     return used < size && size - used > reserve;
 }
-// drawAdditive's per-frame ring: a laser field of nine numbers is about 1,100 vertices.
+// Frame scratch shared by additive effects and near-plane clipping.
 constexpr u32 kScratchBytes = 64 * 1024;
 
 constexpr u32 kDisplayTransferFlags =
@@ -176,7 +177,10 @@ void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C
     nextMorphLayout_ = 0;
     texEnv_ = TexEnv::Unknown;
     eye_ = eye;
-    if (eyeSign <= 0) scratchUsed_ = 0; // the right eye reuses the left eye's frame
+    if (eyeSign <= 0) {
+        scratchUsed_ = 0;
+        numClipped_ = 0;
+    }
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, fogOn_ ? fogClear_ : background_, 0);
     C3D_FrameDrawOn(target);
     if (fogOn_) {
@@ -335,8 +339,30 @@ Renderer::BatchRange Renderer::batchRange(const Model& model) const {
 
 void Renderer::drawModel(Model& model, const C3D_Mtx& world, const Tints* tints,
                          const C3D_Tex* const* slotTex, const BatchBounds* bounds) {
+    drawStatic(model, world, tints, slotTex, bounds, nullptr);
+}
+
+void Renderer::drawExterior(Model& model, const C3D_Mtx& world) {
+    if (!model.loaded()) return;
+    // Pull the normalized world plane back through placement and TTM
+    // dequantization. Keep a small margin for int16 and PICA float rounding.
+    const auto& n = frustum_[kNearPlane];
+    C3D_Mtx q;
+    dequantizeWorld(q.m, world.m, model.posScale(), model.posOffset());
+    C3D_FVec plane;
+    for (int i = 0; i < 4; ++i)
+        plane.c[i] = n.x*q.r[0].c[i] + n.y*q.r[1].c[i] + n.z*q.r[2].c[i];
+    plane.w += n.w - 0.03125f;
+    const float radius = 32768.f * (fabsf(plane.x) + fabsf(plane.y) + fabsf(plane.z));
+    if (!std::isfinite(radius) || !std::isfinite(plane.w) || plane.w < -radius) return;
+    drawStatic(model, world, nullptr, nullptr, nullptr, plane.w < radius ? &plane : nullptr);
+}
+
+void Renderer::drawStatic(Model& model, const C3D_Mtx& world, const Tints* tints, const C3D_Tex* const* slotTex,
+                          const BatchBounds* bounds, const C3D_FVec* clip) {
     if (!model.loaded()) return;
     auto range = batchRange(model);
+    range.clip = clip;
     if (range.first == range.end) return;
     // Only the staged, unplaced zone meshes have world-space batch bounds.
     // Fall back to the full transform if a caller supplies a placement.
@@ -363,7 +389,7 @@ void Renderer::drawModel(Model& model, const C3D_Mtx& world, const Tints* tints,
     }
 
     const u8* vbase = static_cast<const u8*>(model.vertices());
-    if (model.absoluteIndices() && batchState_.bindGeometry(model.vertices())) {
+    if (!clip && model.absoluteIndices() && batchState_.bindGeometry(model.vertices())) {
         C3D_BufInfo* buf = C3D_GetBufInfo();
         ++stats_.bufferBinds;
         BufInfo_Init(buf);
@@ -534,6 +560,55 @@ bool Renderer::drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u
     return true;
 }
 
+void Renderer::drawClipped(const Model& model, const Batch& batch, const C3D_FVec& plane) {
+    auto submit = [&](const void* vertices, u32 count) {
+        C3D_BufInfo* buf = C3D_GetBufInfo();
+        BufInfo_Init(buf);
+        BufInfo_Add(buf, vertices, kVertexStride, 3, 0x210);
+        batchState_.geometryValid = false;
+        ++stats_.bufferBinds;
+        C3D_DrawArrays(GPU_TRIANGLES, 0, count);
+        ++stats_.drawCalls;
+        stats_.triangles += count / 3;
+    };
+    for (int i = 0; i < numClipped_; ++i) {
+        const auto& run = clippedRuns_[i];
+        if (run.batch == &batch && !memcmp(&run.plane, &plane, sizeof(plane))) {
+            submit(run.vertices, run.count);
+            return;
+        }
+    }
+    if (batch.firstIndex > model.numTriangles() * 3 ||
+        batch.numIndices > model.numTriangles() * 3 - batch.firstIndex) return;
+    const auto* src = static_cast<const u8*>(model.vertices());
+    const u32 base = model.absoluteIndices() ? 0 : batch.firstVertex;
+    const auto* indices = model.indices() + batch.firstIndex;
+    const u32 available = (kScratchBytes - scratchUsed_) / kVertexStride;
+    u32 count = 0;
+    for (u32 i = 0; i + 2 < batch.numIndices; i += 3) {
+        ClipVertex tri[3], clipped[6];
+        for (int j = 0; j < 3; ++j) {
+            const u32 index = base + indices[i + j];
+            if (index >= model.numVertices()) return;
+            memcpy(&tri[j], src + index * kVertexStride, kVertexStride);
+        }
+        const unsigned n = clipTriangle(plane, tri, clipped);
+        if (!n) continue;
+        if (!scratch_ || n > available - count) {
+            ++stats_.modelsSkipped;
+            return;
+        }
+        memcpy(scratch_ + scratchUsed_ + count * kVertexStride, clipped, n * kVertexStride);
+        count += n;
+    }
+    if (!count) return;
+    u8* vertices = scratch_ + scratchUsed_;
+    scratchUsed_ += count * kVertexStride;
+    GSPGPU_FlushDataCache(vertices, count * kVertexStride);
+    if (numClipped_ < kClippedRuns) clippedRuns_[numClipped_++] = {&batch, plane, vertices, count};
+    submit(vertices, count);
+}
+
 void Renderer::drawBatches(Model& model, BatchRange range, const Tints* tints, const C3D_Tex* const* slotTex,
                            bool perBatchBuffer) {
     const int uTint = program(mode_).uTint;
@@ -578,6 +653,10 @@ void Renderer::drawBatches(Model& model, BatchRange range, const Tints* tints, c
             batchState_.cull = cull;
         }
 
+        if (range.clip) {
+            drawClipped(model, b, *range.clip);
+            continue;
+        }
         if (perBatchBuffer) {
             C3D_BufInfo* buf = C3D_GetBufInfo();
             ++stats_.bufferBinds;
