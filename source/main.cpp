@@ -751,7 +751,6 @@ int main() {
         tt::render::setActiveQuality(isNew3ds, uiState.highFrameRate, constrained);
         tt::render::setPlaceFar(far);
     };
-    int fpsFrames = 0;
     float fps = 0.0f;
     tt::render::FrameStats lastStats;
     float lastCmdBufUsage = 0.0f;
@@ -776,11 +775,10 @@ int main() {
         float dt = static_cast<float>(now - lastTick) / SYSCLOCK_ARM11;
         lastTick = now;
         if (dt > 0.1f) dt = 0.1f; // after HOME menu / sleep
-        fpsFrames++;
         bool secondElapsed = false;
         if (now - fpsTick >= SYSCLOCK_ARM11) {
-            fps = fpsFrames * static_cast<float>(SYSCLOCK_ARM11) / (now - fpsTick);
-            fpsFrames = 0;
+            pacing = tt::gpu::takeFramePacing();
+            fps = pacing.starts * static_cast<float>(SYSCLOCK_ARM11) / (now - fpsTick);
             fpsTick = now;
             secondElapsed = true;
         }
@@ -795,16 +793,15 @@ int main() {
         touchPosition touch;
         hidTouchRead(&touch);
         if (secondElapsed) {
-            pacing = tt::gpu::takeFramePacing();
             if (tt::render::baseQuality().fast && !inFrontEnd && zoneCard.phase == ZonePhase::Idle &&
-                pressure.observe(pacing.intervals, pacing.missed)) {
+                pressure.observe(pacing.starts, pacing.missed)) {
                 applyRateProfile(true);
                 TT_LOG("render: reducing distant detail after sustained late frames");
             }
         }
         if (autotest.active() && secondElapsed) {
             TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks",
-                   autotest.label(), uiState.highFrameRate ? 60u : 30u, (unsigned long)pacing.intervals,
+                   autotest.label(), uiState.highFrameRate ? 60u : 30u, (unsigned long)pacing.starts,
                    (unsigned long)pacing.missed, (unsigned long)pacing.longest);
             TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
@@ -2068,6 +2065,7 @@ int main() {
             tt::gpu::setHighFrameRate(uiState.highFrameRate);
             pressure = {};
             pacing = {};
+            fpsTick = svcGetSystemTick(); // The rate switch also reset the start counter.
             applyRateProfile(false);
             const bool saved = tt::config::saveFrameRate(uiState.highFrameRate);
             TT_LOG("display: %d fps target (%s)", uiState.highFrameRate ? 60 : 30, saved ? "saved" : "session only");
@@ -4523,7 +4521,7 @@ int main() {
         ctx.numMarkers = numMapMarkers;
         ctx.fps = fps;
         ctx.targetFps = uiState.highFrameRate ? 60 : 30;
-        ctx.frameIntervals = pacing.intervals;
+        ctx.frameIntervals = pacing.starts;
         ctx.lateFrames = pacing.missed;
         ctx.cpuMs = frameCpuMs();
         ctx.gpuMs = C3D_GetDrawingTime();

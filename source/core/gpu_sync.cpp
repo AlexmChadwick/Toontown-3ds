@@ -44,9 +44,9 @@ bool frameBegin() {
     if (!vblankLive() || !C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) return false;
     gSubmitted = false;
     const u32 current = C3D_FrameCounter(0);
+    ++gPacing.starts;
     if (gHaveBegin) {
         const u32 span = current - gLastBegin;
-        ++gPacing.intervals;
         if (span > (gHighFrameRate ? 1u : 2u)) {
             ++gPacing.missed;
             prof::noteLate(span);

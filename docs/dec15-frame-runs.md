@@ -160,7 +160,7 @@ The stress and development 3DSX timings come from earlier builds.
 
 ## Emulator logs
 
-Each row uses one complete emulator log. The first timing window and every rate change appear separately in the boundary column as late/starts. FPS is the arithmetic mean and minimum of the other measured windows, grouped by target. Gap counts display refreshes. Heap is the sampled peak, linear and VRAM are sampled free minima in KiB. Cmd is peak sampled command use in percent. Capture timing includes writes. Completion indicates the script reached its end. See the notes for fixture failures and exceptions.
+Each row uses one complete emulator log. The first timing window and every rate change appear separately in the boundary column as late/starts. Mean and Min report historical main-loop iterations per second across the other windows, grouped by target. Before QA-20261119-842 the FPS counter included reveal-only iterations and failed frame starts. The separate late/starts measurements used GPU start intervals and remain unchanged. Gap counts display refreshes. Heap is the sampled peak, linear and VRAM are sampled free minima in KiB. Cmd is peak sampled command use in percent. Capture timing includes writes. Completion indicates the script reached its end. See the notes for fixture failures and exceptions.
 
 | Run | Build | Model, fps, slider | Mean | Min | Late/starts | Gap | Boundary | Heap | Linear | VRAM | Cmd | Shots | Complete |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|

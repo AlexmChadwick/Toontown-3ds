@@ -77,7 +77,7 @@ static void checkZoneFence(unsigned rates, u32 draw, u32 drain, u32 load) {
     const u32 span = elapsed + 1 < target ? target : elapsed + 1;
     assert(recording && tick - start == span);
     const auto pacing = gpu::takeFramePacing();
-    assert(pacing.intervals == 1 && pacing.longest == span && pacing.missed == (span > target));
+    assert(pacing.starts == 1 && pacing.longest == span && pacing.missed == (span > target));
 }
 
 int main() {
@@ -85,6 +85,7 @@ int main() {
     gpu::fenceForZoneLoad();
     gpu::frameSync();
     assert(gpu::frameBegin() && tick == UINT32_MAX);
+    assert(gpu::takeFramePacing().starts == 1); // First start has no prior interval.
     unrelated = 4;
     for (u32 elapsed = 0; elapsed < 10; ++elapsed) {
         const auto start = tick;
@@ -128,8 +129,8 @@ int main() {
         assert(tick - prior == (i == 30 ? 2u : 1u));
     }
     const auto pacing = gpu::takeFramePacing();
-    assert(pacing.intervals == 3600 && pacing.missed == 1 && pacing.longest == 2);
-    assert(gpu::takeFramePacing().intervals == 0);
+    assert(pacing.starts == 3600 && pacing.missed == 1 && pacing.longest == 2);
+    assert(gpu::takeFramePacing().starts == 0);
     gpu::frameEnd();
     gpu::setVblankLive(false);
     assert(!gpu::frameBegin() && pending);
@@ -169,6 +170,19 @@ int main() {
                 for (u32 load = 0; load <= 2; ++load)
                     checkZoneFence(rates, draw, drain, load);
     gpu::frameEnd();
+    gpu::takeFramePacing();
+    gpu::setHighFrameRate(true);
+    for (int i = 0; i < 60; ++i) {
+        assert(gpu::frameBegin());
+        gpu::frameEnd();
+        if (i == 20) gpu::fenceForZoneLoad(); // Reveal iteration skips begin and end.
+        if (i == 40) {
+            rejectBegin = true;
+            assert(!gpu::frameBegin());
+            rejectBegin = false;
+        }
+    }
+    assert(gpu::takeFramePacing().starts == 60);
     assert(gpu::joinBounded(&tick, "finished") && gpu::allWorkersJoined());
     gpu::setVblankLive(false);
     mockJoinResult = -1;
