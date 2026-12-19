@@ -168,12 +168,14 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   to 52 / 68 / 24. Optional upgrades have soft limits of 80 draws and 8,500
   triangles. Close geometry, existing cover and hard admission caps still
   take priority. At 60 fps both devices share a single 3 ms zone upload
-  budget across main place updates between fences. At 30 each update gets 8 ms. Use the same baked meshes, collision and server interests as before.
+  budget across main place updates between fences. At 30 each update gets 8 ms.
+  Use the same baked meshes, collision and server interests as before.
   Do not depend on a second asset pack.
 - Two consecutive one-second windows with at least eight starts and three
   late starts each tighten the radii to 28 / 44 / 16 and optional limits to
   56 / 6,000. Keep this detail level until a place change or rate switch.
   Keep the horizon fixed and replan even if the camera is stationary.
+  Count only successful GPU starts for FPS and pacing in the same window.
   Report measured starts and late counts on Debug. No skipped simulation,
   player motion or input steps.
 - Old hardware prepares conservative batch boxes from original indices on
@@ -189,7 +191,9 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   after changes to detail or streaming.
 - Keep 64 part records within the 4 MiB linear Toon cache cap. Select
   ordinary name tags with the visible remote Toons. Keep live speech, map
-  markers and network updates independent of that draw selection.
+  markers and network updates independent of that draw selection. Fill
+  available remote slots with active and fading speech in network slot
+  order before adding ordinary names.
 - Old 60 can queue a short battle sound behind visible assets. The main
   thread allocates 256 KiB plus 512 bytes on the regular heap. The worker
   owns the buffer through any in-flight cancellation and closes the file.
@@ -711,6 +715,8 @@ server.
   The cell and close street chunks selected for near read it directly. Other
   playground grid chunks read far first. Cover missing chunks before detail
   upgrades. Replan within the 4 degree camera margin or 4 units of eye travel.
+  On ejection or roster fallback, abort the card before returning to the
+  front end. Fence any pending card release and restore input.
   Initial TTC queues during setup and waits up to 4 s for first coverage.
   A profiled near chunk is about 500 KB and about 330 ms of SD read.
   A mesh that is already in view is not evicted or swapped out until its
@@ -743,8 +749,8 @@ server.
   The frame cap counts that shown mesh,
   not the near mesh that is still loading, so a published far stays in the cone
   while its near read is in flight. Vertex, index and texture copies use
-  64 KiB slices. The time allowance follows the rate policy in section 3. A clock that does not move during the
-  copy still ends the pump after one slice, and frames at or above 50 ms log a
+  64 KiB slices. The time allowance follows the rate policy in section 3.
+  A clock that does not move during the copy still ends the pump after one slice, and frames at or above 50 ms log a
   hitch. Up to two on-screen signs (letter decals on `palette_2tmlc`, ranked by
   letter-batch screen density, out to twice `lodNear`) may take a near mesh.
   The denser sign is first. Each still has to fit the retain cap and 130 draws.
@@ -760,7 +766,8 @@ server.
   sample only their sign-letter textures (palette_2tmlc) one mip finer.
   Refresh resident signs when the selection changes and restore the original
   filtering for a sign that leaves the pair. Biasing the whole chunk caused
-  aliasing on Toon Hall's plaza tiles. At most two mesh publishes run per `Place::update`. Near upgrades stop
+  aliasing on Toon Hall's plaza tiles. At most two mesh publishes run
+  per `Place::update`. Near upgrades stop
   at 130 draws. Before an in-cone chunk is dropped for the frame caps, earlier near chunks (not
   the cell, farthest first) step down to far: lodMust near meshes had spent Daisy Gardens' 15k
   triangles and its hedge backdrop vanished. `warmAround` fills a ring outside the cone after the cone is at its chosen LOD; a finished warm

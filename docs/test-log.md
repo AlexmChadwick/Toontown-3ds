@@ -4236,3 +4236,23 @@ starts after startup, including character creation and script changes.
 The first full-slider movement check had zero misses but only recorded
 idle in the startup sample. An independent repeat passed --check-60
 with all seven steps represented and 0/780 late starts.
+
+## 2026-12-19 | QA-20261119-842 | 311abeb4
+
+Linux GCC 14.2 passed all 40 C++ checks and the Python frame report in
+`bash tools/perf_test/round_host.sh` using the 37-zone SD bake. An earlier
+RomFS set exceeded the trolley preview limit (304,512 bytes vs 256 KiB).
+The SD models were 236,032 bytes. No limits were changed.
+
+- Ejection and roster fallback restored A and touch in all three loading
+  phases and after reveal. A skipped reveal and failed begin left 60 starts.
+- The street check rejected timeouts, wrong zone numbers, missing or
+  reordered steps and each missing timing window.
+- With a local label, both selections kept 25 active or fading speakers.
+  Speech overflow kept the first 31 remote speakers in network slot order.
+- Animation and zone fence sanitizer checks passed. The animation cache
+  peaked at 4,000,128 bytes in the host test.
+
+The locked devkitARM ELF build passed with no C++ warnings. Four assembler
+newline warnings and the crtn.o GNU-stack linker warning remain. No CIA,
+Azahar or hardware run. Device FPS, heap, linear and VRAM were unmeasured.
