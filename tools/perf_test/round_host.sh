@@ -50,7 +50,7 @@ run player_rate -O2 -Itools/anim_test/stubs -Itools/perf_test/stubs -include too
 run gpu_sync -O2 -D__3DS__ -Itools/perf_test/pacing_stubs tools/perf_test/gpu_sync.cpp source/core/gpu_sync.cpp
 link=-Wl,--gc-sections
 if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
-run battle_hit -O2 -ffunction-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
+run battle_hit -O2 -ffunction-sections -fdata-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
 run battle_cache -O2 tools/perf_test/battle_cache.cpp
 run room_sounds -O2 tools/perf_test/room_sounds.cpp
 run lesson_atlas -O1 -Itools/anim_test/stubs tools/perf_test/lesson_atlas.cpp source/ui/lesson_atlas.cpp source/render/anim.cpp
