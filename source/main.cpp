@@ -2888,10 +2888,10 @@ int main() {
             toastAge = 0.0f;
         }
 
-        // finishLoading used to upload every chunk before the next frame. Zone::update
-        // now uploads about 10 ms per frame. The loading card stays up until the chunks
-        // covering most of the screen have a mesh; near upgrades of those chunks start
-        // while the rest of the cone is still reading. This path does not call finishLoading.
+        // Zone::update shares 3 ms between fences at 60 Hz and gets 8 ms
+        // per update at 30 Hz. Keep the card until most of the view has
+        // coverage. Near upgrades can proceed while the rest streams.
+        // Zone::finishLoading is a separate blocking path.
         if (transition.readyToLoad()) {
             auto readyToReveal = [&]() {
                 // A delayed optional prop must never hold the card indefinitely.

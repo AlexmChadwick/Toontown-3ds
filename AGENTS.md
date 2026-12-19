@@ -168,8 +168,7 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   to 52 / 68 / 24. Optional upgrades have soft limits of 80 draws and 8,500
   triangles. Close geometry, existing cover and hard admission caps still
   take priority. At 60 fps both devices share a single 3 ms zone upload
-  budget across main place updates between fences. Keep the 8 ms budget
-  at 30. Use the same baked meshes, collision and server interests as before.
+  budget across main place updates between fences. At 30 each update gets 8 ms. Use the same baked meshes, collision and server interests as before.
   Do not depend on a second asset pack.
 - Two consecutive one-second windows with at least eight starts and three
   late starts each tighten the radii to 28 / 44 / 16 and optional limits to
@@ -743,8 +742,8 @@ server.
   marker and skip the GPU wait unless replacing a real allocation.
   The frame cap counts that shown mesh,
   not the near mesh that is still loading, so a published far stays in the cone
-  while its near read is in flight. Vertex, index and texture upload are sliced
-  at 64 KB inside the 10 ms pump budget. A clock that does not move during the
+  while its near read is in flight. Vertex, index and texture copies use
+  64 KiB slices. The time allowance follows the rate policy in section 3. A clock that does not move during the
   copy still ends the pump after one slice, and frames at or above 50 ms log a
   hitch. Up to two on-screen signs (letter decals on `palette_2tmlc`, ranked by
   letter-batch screen density, out to twice `lodNear`) may take a near mesh.
@@ -761,8 +760,7 @@ server.
   sample only their sign-letter textures (palette_2tmlc) one mip finer.
   Refresh resident signs when the selection changes and restore the original
   filtering for a sign that leaves the pair. Biasing the whole chunk caused
-  aliasing on Toon Hall's plaza tiles. GPU upload stays near
-  8 ms and at most two mesh publishes run per `Place::update`. Near upgrades stop
+  aliasing on Toon Hall's plaza tiles. At most two mesh publishes run per `Place::update`. Near upgrades stop
   at 130 draws. Before an in-cone chunk is dropped for the frame caps, earlier near chunks (not
   the cell, farthest first) step down to far: lodMust near meshes had spent Daisy Gardens' 15k
   triangles and its hedge backdrop vanished. `warmAround` fills a ring outside the cone after the cone is at its chosen LOD; a finished warm
@@ -788,9 +786,11 @@ server.
   vertex, index and inline-texture span in one shot (`ModelStaging::read`).
   Keep that span inside the chunk: TZ3 pool pages live in the same file
   beyond unrelated chunks. Read adjacent pages straight into staging and
-  seek over gaps. The main thread uploads within the 8 ms pump budget.
+  seek over gaps. The main thread uploads under the section 3 policy.
   Street and playground arrival does not call `finishLoading`. `finishLoading`
-  (boss / cogdo) waits for the full cone plan, not the card and not the warm ring.
+  (boss / cogdo) blocks for the full cone plan. With no frame begin to
+  renew the allowance, each blocking iteration resets only the upload
+  budget and preserves the previous frame's GPU references.
   Textures are already tiled at bake time, and new bakes store absolute indices
   (TTM header flags bit 0) when the model fits in 16-bit indices.
 - ✅ **All 536 building interiors** (`bake_interior.py`, `docs/design/interiors.md`),
