@@ -14,7 +14,9 @@ constexpr float kGravity = -25.0f;
 constexpr float kBallMass = 0.5f;
 constexpr float kInvMass = 1.0f / kBallMass;
 constexpr float kInvInertia = 1.0f / (0.4f * kBallMass * kRadius * kRadius);
-constexpr float kContactErp = 0.9f;
+// Panda enables dContactSoftCFM but not dContactSoftERP for golf. Use
+// PhysicsWorldBase.setupSimulation's world ERP, not the unused surface ERP.
+constexpr float kContactErp = 0.8f;
 constexpr float kContactCfm = 1.0e-5f;
 constexpr int kQuickStepIterations = 8;
 // dWorldQuickStep's default SOR factor.  Golf never changes it after world
@@ -40,17 +42,18 @@ void closest(const Triangle& t, float px, float py, float pz, float& x, float& y
 }
 }
 Physics::~Physics(){clear();}
+void Physics::beginShot() {
+    missingRaySteps_ = 0;
+    haveRay_ = rayHit_ = rayHitGrass_ = rayOnSlick_ = outOfBoundsReset_ = false;
+    touchingCup_ = belowBallCup_ = touchingGrass_ = false;
+}
 void Physics::clear() {
     std::free(triangles_);
     triangles_ = nullptr;
     count_ = capacity_ = 0;
     haveNearby_ = false;
-    lastRayX_ = lastRayY_ = 0;
-    lastRayZ_ = kRadius;
-    missingRaySteps_ = 0;
-    haveRay_ = rayHit_ = rayHitGrass_ = rayOnSlick_ = outOfBoundsReset_ = false;
+    beginShot();
 }
-
 bool Physics::addTriangle(const Triangle& t) {
     if (count_ == capacity_) {
         const uint32_t n = capacity_ ? capacity_ * 2 : 64;
@@ -80,8 +83,7 @@ struct Contact {
 
 struct SurfaceParams { float mu, bounce, bounceVelocity, dampen; };
 
-// PhysicsWorldBase.setupSimulation's ball (surface 1) entries.  soft_erp,
-// soft_cfm and slip are common to each entry and are represented above.
+// PhysicsWorldBase.setupSimulation's ball (surface 1) entries.
 SurfaceParams surfaceParams(Surface surface) {
     switch (surface) {
     case Surface::Grass: return {80.0f, 0.15f, 0.1f, 0.35f / 1.2f};
@@ -194,9 +196,12 @@ uint32_t Physics::candidates(float x, float y) {
     return nearbyCount_;
 }
 
-void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
+void Physics::simulate(Ball& ball) {
     if (ball.resting) return;
 
+    // autoCollide obtains both ray hits and sphere contacts before quickStep.
+    const float startX = ball.x, startY = ball.y, startZ = ball.z;
+    touchingCup_ = belowBallCup_ = touchingGrass_ = false;
     rayHit_ = false;
     rayHitGrass_ = false;
     rayOnSlick_ = false;
@@ -204,14 +209,14 @@ void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
     Contact contacts[kMaxContacts] = {};
     int contactCount = 0;
     float strongestDampen = 0.0f;
-    const uint32_t nearBall = candidates(ball.x, ball.y);
+    const uint32_t nearBall = candidates(startX, startY);
     for (uint32_t i = 0; i < nearBall && contactCount < kMaxContacts; ++i) {
         const Triangle& triangle = candidate(i);
         float qx, qy, qz;
         closest(triangle, ball.x, ball.y, ball.z, qx, qy, qz);
         float dx = ball.x - qx, dy = ball.y - qy, dz = ball.z - qz;
         const float distanceSq = dot(dx, dy, dz, dx, dy, dz);
-        if (distanceSq >= kRadius * kRadius) continue;
+        if (distanceSq > kRadius * kRadius) continue;
         const float distance = std::sqrt(distanceSq);
         // dCollideSTL keeps the triangle's face normal for every contact,
         // including a closest point on an edge or vertex.  It does *not* use
@@ -223,10 +228,14 @@ void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
               triangle.p[6] - triangle.p[0], triangle.p[7] - triangle.p[1], triangle.p[8] - triangle.p[2],
               nx, ny, nz);
         normalize(nx, ny, nz);
+        // The mesh is one-sided. At edges, project the radial overlap
+        // onto the face normal used by the ODE sphere/trimesh contact.
+        const float height = dot(dx, dy, dz, nx, ny, nz);
+        if (height < 0.0f) continue;
         Contact& contact = contacts[contactCount++];
         contact.nx = nx; contact.ny = ny; contact.nz = nz;
         contact.x = qx; contact.y = qy; contact.z = qz;
-        contact.depth = kRadius - distance;
+        contact.depth = (kRadius - distance) * height / std::max(1.0e-8f, distance);
         contact.surface = triangle.surface;
         const SurfaceParams params = surfaceParams(triangle.surface);
         if (params.dampen > strongestDampen) strongestDampen = params.dampen;
@@ -250,7 +259,7 @@ void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
 
     // dWorldQuickStep first applies gravity/forces, solves its contact rows eight
     // times, then advances the body.  The recorder's swing force is represented
-    // by swing()'s one-step velocity change.
+    // by recordRaw's one-step velocity change.
     ball.vz += kGravity * kStep;
     for (int iteration = 0; iteration < kQuickStepIterations; ++iteration) {
         for (int i = 0; i < contactCount; ++i) {
@@ -276,12 +285,12 @@ void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
             const float vt1 = contactVelocity(ball, contact, tx, ty, tz);
             const float oldTangent1 = contact.tangent1Impulse;
             contact.tangent1Impulse = std::max(-maxFriction, std::min(maxFriction,
-                oldTangent1 - kQuickStepSor * vt1 / tangentMass));
+                oldTangent1 - kQuickStepSor * (vt1 + oldTangent1 * kContactCfm / kStep) / tangentMass));
             applyImpulse(ball, contact, tx, ty, tz, contact.tangent1Impulse - oldTangent1);
             const float vt2 = contactVelocity(ball, contact, ux, uy, uz);
             const float oldTangent2 = contact.tangent2Impulse;
             contact.tangent2Impulse = std::max(-maxFriction, std::min(maxFriction,
-                oldTangent2 - kQuickStepSor * vt2 / tangentMass));
+                oldTangent2 - kQuickStepSor * (vt2 + oldTangent2 * kContactCfm / kStep) / tangentMass));
             applyImpulse(ball, contact, ux, uy, uz, contact.tangent2Impulse - oldTangent2);
         }
     }
@@ -289,26 +298,23 @@ void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
     ball.y += ball.vy * kStep;
     ball.z += ball.vz * kStep;
 
-    // GolfHoleBase only records a cup touch when the mesh contact is below the
-    // ball underside.  A rim/side contact is not a sunk putt.
-    if (touchedCup) {
-        for (int i = 0; i < contactCount; ++i) {
-            if (contacts[i].surface == Surface::Cup && contacts[i].z < ball.z - 0.05f) {
-                *touchedCup = 1;
-                break;
-            }
+    // The cup's first sphere contact determines the low-contact marker.
+    // Its proximity test for slowing the ball is a separate condition.
+    for (int i = 0; i < contactCount; ++i) {
+        if (contacts[i].surface == Surface::Cup && !touchingCup_) {
+            touchingCup_ = true;
+            belowBallCup_ = contacts[i].z < ball.z - 0.05f;
         }
+        if (contacts[i].surface == Surface::Grass) touchingGrass_ = true;
     }
 
     // GolfHoleBase.postStep pins the ball ray's grass/hard contact just above
     // the surface whenever the sphere has numerically sunk beneath it.
     float rayZ = -1.0e30f;
-    // The solver can move the ball outside the previous patch in one step.
-    const uint32_t nearRay = candidates(ball.x, ball.y);
-    for (uint32_t i = 0; i < nearRay; ++i) {
+    for (uint32_t i = 0; i < nearBall; ++i) {
         const Triangle& triangle = candidate(i);
         float hitZ;
-        if (rayFloor(triangle, ball.x, ball.y, ball.z, hitZ)) {
+        if (rayFloor(triangle, startX, startY, startZ, hitZ)) {
             rayHit_ = true;
             // postStep walks every ray contact.  greenIn and onSlick are not
             // properties of just the nearest triangle: overlapping cup/grass
@@ -316,16 +322,18 @@ void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
             if (triangle.surface == Surface::Grass) rayHitGrass_ = true;
             if (triangle.surface == Surface::Slick || triangle.surface == Surface::Hard)
                 rayOnSlick_ = true;
-            if (hitZ > rayZ) rayZ = hitZ;
+            if (triangle.surface == Surface::Grass || triangle.surface == Surface::Hard)
+                rayZ = std::max(rayZ, hitZ);
         }
     }
-    if (rayZ > -1.0e20f) {
-        lastRayX_ = ball.x;
-        lastRayY_ = ball.y;
-        lastRayZ_ = rayZ + 0.245f;
+    if (rayHit_) {
         haveRay_ = true;
         missingRaySteps_ = 0;
-        if (ball.z < rayZ + 0.2f) ball.z = lastRayZ_;
+        if (ball.z < rayZ + 0.2f) {
+            ball.x = startX;
+            ball.y = startY;
+            ball.z = rayZ + 0.245f;
+        }
     } else if (haveRay_) {
         ++missingRaySteps_;
         // GolfHoleBase lets the OOB ray miss for 270 ticks, then restores its
@@ -395,16 +403,22 @@ void reduceMovie(Movie& movie) {
     }
 }
 
-void recordRaw(Movie&m,Physics&p,const Ball&start,float power,float x,float y,float cupX,float cupY,float cupZ){
+void recordRaw(Movie& m, Physics& p, const Ball& start, float power, float x, float y,
+               float cupX, float cupY, float cupZ) {
     // Only the prefix below count is valid. Each recorded sample writes
     // the ball and frame ID together, including after a rewind.
     m.count = m.ballInFrame = 0;
-    Ball b=start; b.resting=false; uint16_t cup=0;
+    Ball b = start;
+    b.resting = false;
+    b.vx = b.vy = b.vz = 0.0f;
+    b.wx = b.wy = b.wz = 0.0f;
     bool didHoleBreak = false;
-    // GolfHoleBase settles the positioned sphere once before applying the club
-    // force, then records that settled state as frame zero.
-    p.simulate(b,&cup);
-    swing(b,power,x,y);
+    // trackRecordBodyFlight first settles a stationary sphere, then adds
+    // a horizontal force for one step. Preserve gravity and contact velocity.
+    p.beginShot();
+    p.simulate(b);
+    b.vx += x * power / 3.0f;
+    b.vy += y * power / 3.0f;
     // This is the bounded equivalent of GolfHoleBase.recording.  greenIn is
     // deliberately an index into the recording rather than a saved last ray
     // point: OOB recovery rewinds to the last grass sample (minus two frames),
@@ -418,8 +432,9 @@ void recordRaw(Movie&m,Physics&p,const Ball&start,float power,float x,float y,fl
     bool haveGreenIn = false;
     Ball lastGrassVelocity{};
     while (frame < kMaxMovieFrames) {
-        if (m.count >= kMaxMovieFrames) break;
-        m.frames[m.count]=b; m.frameIds[m.count++]=frame;
+        m.frames[m.count] = b;
+        m.frameIds[m.count++] = frame;
+        if (b.resting || m.count == kMaxMovieFrames) break;
         // GolfHoleBase.record, not ODE auto-disable (which stock explicitly
         // turns off), decides that a stationary grass ball is done.
         if (frame > 50 && frame % 13 == 0) {
@@ -428,11 +443,24 @@ void recordRaw(Movie&m,Physics&p,const Ball&start,float power,float x,float y,fl
             const float d5x = b.x - past5.x, d5y = b.y - past5.y, d5z = b.z - past5.z;
             const float d10x = b.x - past10.x, d10y = b.y - past10.y, d10z = b.z - past10.z;
             if (d5x*d5x + d5y*d5y + d5z*d5z < kRestMotionSq &&
-                d10x*d10x + d10y*d10y + d10z*d10z < kRestMotionSq && !p.rayOnSlick()) b.resting = true;
+                d10x*d10x + d10y*d10y + d10z*d10z < kRestMotionSq &&
+                p.rayHit() && !p.rayOnSlick()) {
+                // Stock slices to lastFrameEnabled, excluding the sample
+                // on which record() first disabled the ball.
+                --m.count;
+                break;
+            }
         }
-        if (b.resting) break;
-        p.simulate(b,&cup);
+        p.simulate(b);
         ++frame;
+        if (p.belowBallCup() && !m.ballInFrame) m.ballInFrame = frame;
+        if (p.touchingCup() && !didHoleBreak && inCup(b, cupX, cupY, cupZ)) {
+            b.vx *= 0.5f; b.vy *= 0.5f; b.vz *= 0.5f;
+            b.wx *= 0.5f; b.wy *= 0.5f; b.wz *= 0.5f;
+            didHoleBreak = true;
+            continue;
+        }
+        if (p.touchingGrass()) m.ballInFrame = 0;
         if (p.rayHit()) ++inCount;
         else inCount = 0;
         if (ballRocket && inCount > 1) {
@@ -470,19 +498,7 @@ void recordRaw(Movie&m,Physics&p,const Ball&start,float power,float x,float y,fl
             m.count = uint16_t(greenIn);
             frame = uint16_t(greenIn);
             resetAt = greenIn;
-            cup = 0;
-            continue;
         }
-        if (cup && inCup(b, cupX, cupY, cupZ) && !didHoleBreak) {
-            // Stock keeps simulating after this, but halves the body velocity
-            // once.  A later grass contact can still revoke ballInHoleFrame.
-            m.ballInFrame = frame;
-            b.vx *= 0.5f; b.vy *= 0.5f; b.vz *= 0.5f;
-            b.wx *= 0.5f; b.wy *= 0.5f; b.wz *= 0.5f;
-            didHoleBreak = true;
-        }
-        if (p.rayHitGrass()) m.ballInFrame = 0;
-        if(b.resting){if(m.count<kMaxMovieFrames){m.frames[m.count]=b;m.frameIds[m.count++]=uint16_t(frame+1);}break;}
     }
 }
 void recordSwing(Movie&m,Physics&p,const Ball&start,float power,float x,float y,float cupX,float cupY,float cupZ){recordRaw(m,p,start,power,x,y,cupX,cupY,cupZ);reduceMovie(m);}

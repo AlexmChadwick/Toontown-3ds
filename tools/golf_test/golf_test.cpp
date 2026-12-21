@@ -50,11 +50,14 @@ void checkNearby() {
     physics.simulate(ball);
     assert(!physics.rayHit());
     assert(physics.addTriangle(landing));
-    // Cross the search margin in one step. The ray uses the new position.
+    // Collision detection precedes motion. Crossing the search margin
+    // moves the ray's origin at the start of the following step.
     ball.vx = 8 * 90;
     physics.simulate(ball);
-    assert(physics.rayHitGrass() && !physics.rayOnSlick());
+    assert(!physics.rayHit());
     ball.vx = 0;
+    physics.simulate(ball);
+    assert(physics.rayHitGrass() && !physics.rayOnSlick());
     physics.clear();
     physics.simulate(ball);
     assert(!physics.rayHit());
@@ -141,7 +144,46 @@ int main(int argc, char** argv) {
     tt::golf::Movie movie;
     tt::golf::Ball start;
     tt::golf::recordSwing(movie, physics, start, 2.0f, 0.0f, 1.0f, 0.0f, 999.0f, 0.0f);
-    assert(movie.count >= 2 && movie.count <= tt::golf::kMaxMovieFrames);
+    assert(movie.count >= 2 && movie.count <= 120);
+
+    // Stationary grass is disabled on sample 52. The returned recording
+    // ends at 51, with no residual velocity carried over from a prior stroke.
+    start.vx = 10.0f;
+    start.wz = 99.0f;
+    tt::golf::recordRaw(movie, physics, start, 0, 0, 1, 0, 999, 0);
+    assert(movie.count == 52 && movie.frameIds[51] == 51);
+    assert(movie.frames[0].vx == 0 && movie.frames[0].wz == 0);
+
+    // Empty space preserves the settling step's vertical velocity and stops
+    // at the stock cap. The reducer must keep both endpoints.
+    tt::golf::Physics empty;
+    tt::golf::recordRaw(movie, empty, start, 0, 0, 1, 0, 999, 0);
+    assert(movie.count == 2100 && movie.frameIds[2099] == 2099);
+    assert(std::fabs(movie.frames[0].z - movie.frames[1].z - 50.0f / 8100) < 1e-6f);
+    const float lastZ = movie.frames[2099].z;
+    tt::golf::recordSwing(movie, empty, start, 0, 0, 1, 0, 999, 0);
+    assert(movie.count > 2 && movie.count <= 120);
+    assert(movie.frameIds[0] == 0 && movie.frameIds[movie.count - 1] == 2099);
+    assert(movie.frames[movie.count - 1].z == lastZ);
+
+    // A downward ray can hit the green beneath a cup without the sphere
+    // touching any grass. Only actual grass contact cancels the cup marker.
+    tt::golf::Physics cup;
+    auto bottom = floor;
+    bottom.surface = tt::golf::Surface::Cup;
+    assert(cup.addTriangle(bottom));
+    floor.p[2] = floor.p[5] = floor.p[8] = -1;
+    assert(cup.addTriangle(floor));
+    start.z = 2;
+    tt::golf::recordRaw(movie, cup, start, 0, 0, 1, 0, 0, 0);
+    assert(movie.ballInFrame > 0 && movie.ballInFrame < movie.count);
+    assert(cup.rayHitGrass() && !cup.touchingGrass());
+    tt::golf::recordRaw(movie, physics, start, 0, 0, 1, 0, 0, 0);
+    assert(!movie.ballInFrame);
+    start.z = -0.1f;
+    start.resting = false;
+    physics.simulate(start);
+    assert(!physics.touchingGrass() && start.z < -0.1f);
     std::printf("golf physics: deterministic 90Hz flight, GPH triangle contact, movie recording\n");
     return 0;
 }

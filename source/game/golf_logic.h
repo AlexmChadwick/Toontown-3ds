@@ -27,7 +27,11 @@ public:
     bool addTriangle(const Triangle& triangle); // host tests and generated fixtures
     // Bounded ODE QuickStep-compatible sphere/trimesh step.  The contact list
     // and solver rows are fixed-size, so a swing cannot allocate per frame.
-    void simulate(Ball& ball, uint16_t* touchedCup = nullptr);
+    void beginShot();
+    void simulate(Ball& ball);
+    bool touchingCup() const { return touchingCup_; }
+    bool belowBallCup() const { return belowBallCup_; }
+    bool touchingGrass() const { return touchingGrass_; }
     // These flags describe the ray pass made by the most recent simulate().
     // GolfHoleBase owns the recording history, so it also owns OOB recovery.
     bool rayHit() const { return rayHit_; }
@@ -51,7 +55,9 @@ private:
 
     Triangle* triangles_ = nullptr;
     uint32_t count_ = 0, capacity_ = 0;
-    float lastRayX_ = 0.0f, lastRayY_ = 0.0f, lastRayZ_ = 0.25f;
+    bool touchingCup_ = false;
+    bool belowBallCup_ = false;
+    bool touchingGrass_ = false;
     uint16_t missingRaySteps_ = 0;
     bool haveRay_ = false;
     bool rayHit_ = false;
@@ -62,7 +68,7 @@ private:
 
 // GolfHoleBase records at most 2,100 90 Hz samples, then reduces the movie to
 // the visible trajectory points before sending it to the AI.
-constexpr int kMaxMovieFrames = 2101;
+constexpr int kMaxMovieFrames = 2100;
 struct Movie {
     Ball frames[kMaxMovieFrames] = {};
     uint16_t frameIds[kMaxMovieFrames] = {};
