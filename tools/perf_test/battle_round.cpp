@@ -206,7 +206,35 @@ static void healer() {
     assert(battle.phase() == Phase::Chosen && wire.sent == 2);
 }
 
+static void busyQueue() {
+    start(100);
+    wire.busy = true;
+    const uint32_t end = battle.inputEndMs_;
+    tick(end);
+    assert(battle.phase() == Phase::Input && !wire.sent);
+    wire.busy = false;
+    tick(end + 16);
+    assert(battle.phase() == Phase::Chosen && wire.sent == 1 && wire.last == field::k_timeout);
+    tick(end + 33);
+    assert(wire.sent == 1);
+
+    start(500);
+    wire.busy = true;
+    battle.adjustPending_ = true;
+    battle.adjustDoneAtMs_ = 600;
+    battle.suits_[1].joinPending = battle.toons_[1].joinPending = true;
+    battle.suits_[1].joinAtMs = battle.toons_[1].joinAtMs = 650;
+    tick(650);
+    assert(!wire.sent && battle.adjustPending_);
+    wire.busy = false;
+    tick(667);
+    assert(!battle.adjustPending_ && wire.sent == 3 && wire.last == field::k_joinDone);
+    tick(683);
+    assert(wire.sent == 3);
+}
+
 int main() {
+    busyQueue();
     healerRetry();
     healer();
     lateCogs();

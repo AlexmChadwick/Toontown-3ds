@@ -1278,27 +1278,26 @@ void Battle::update(net::Client& client, uint32_t nowMs, float dt, const CogPose
         if (autoPlay_ && int32_t(nowMs - autoAtMs_) >= 0) {
             autoPick(client, *nb);
         } else if (int32_t(nowMs - inputEndMs_) >= 0 && !timeoutSent_ && !tutorial_) { // ---- tutorial: no timer
-            timeoutSent_ = true;
-            client.sendBattleTimeout(battleId_);
-            chose_ = true;
-            phase_ = BattlePhase::Chosen;
+            if (client.sendBattleTimeout(battleId_)) {
+                timeoutSent_ = chose_ = true;
+                phase_ = BattlePhase::Chosen;
+            }
         }
     }
     if (adjustPending_ && int32_t(nowMs - adjustDoneAtMs_) >= 0) {
-        client.sendBattleAdjustDone(battleId_);
-        adjustPending_ = false;
+        if (client.sendBattleAdjustDone(battleId_)) adjustPending_ = false;
     }
     // Everyone in the fight acknowledges each joiner's walk (suits and toons).
     for (Actor& a : suits_) {
         if (a.used && a.joinPending && !a.joinSent && int32_t(nowMs - a.joinAtMs) >= 0) {
-            client.sendBattleJoinDone(battleId_, a.doId);
+            if (!client.sendBattleJoinDone(battleId_, a.doId)) continue;
             a.joinSent = true;
             a.joinPending = false;
         }
     }
     for (Actor& a : toons_) {
         if (a.used && a.joinPending && !a.joinSent && int32_t(nowMs - a.joinAtMs) >= 0) {
-            client.sendBattleJoinDone(battleId_, a.doId);
+            if (!client.sendBattleJoinDone(battleId_, a.doId)) continue;
             a.joinSent = true;
             a.joinPending = false;
         }
