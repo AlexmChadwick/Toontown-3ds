@@ -16,3 +16,13 @@ pump the loader. Expect two queued jobs followed by two ready slots.
 Repeat with a nonexistent file. It must stay failed on reacquisition.
 Check that cold-start fallback initialization exits on a refused head
 instead of waiting for a load with no pending job.
+
+## Trolley purchase stage
+
+Ride the TTC trolley twice without restarting. Choose Race Game both
+times, finish each game and wait at least four seconds in the purchase
+room. Capture both eyes while waiting for the other riders. The wall
+and floor should appear on both visits. Neither view should show the
+dark oval that used to float at the center of the back wall after the
+reward lineup left. Return to the playground and check that the shadow
+is back under the Toon.

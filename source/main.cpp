@@ -4262,7 +4262,9 @@ int main() {
 
             // Share selection and floor contacts across both eyes. Minigames can
             // re-pose their players per eye above and use their own stage.
-            if (e == 0 || minigame.active()) {
+            // The purchase room detaches the reward lineup. Do not project
+            // the old playground floor or its shadows onto the shop wall.
+            if (!minigame.toonHidden() && (e == 0 || minigame.active())) {
                 visibleRemotes = remoteToons.selectVisible(player.x(), player.y());
                 shadowPos[0] = player.x();
                 shadowPos[1] = player.y();
@@ -4290,7 +4292,7 @@ int main() {
             }
             {
                 renderer.setBaseTint(0.0f, 0.0f, 0.0f, kShadowGray);
-                for (int i = 0; i < shadowCount; i++) {
+                for (int i = tutorial.toonHidden() ? 1 : 0; i < shadowCount; i++) {
                     const float* pos = shadowPos + 4 * i;
                     const float sc = kShadowScale * pos[3];
                     Mtx_Identity(&m);
@@ -4492,7 +4494,7 @@ int main() {
             // ---- racing2 ----
             if (racing.active())
                 racing.addBalloons(balloons, proj, view, net);
-            else
+            else if (!minigame.toonHidden())
                 remoteToons.addBalloons(balloons, proj, view, net);
             // ---- end racing2 ----
             {
