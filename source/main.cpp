@@ -74,6 +74,7 @@
 #include "world/golf.h"
 #include "world/place.h"
 #include "world/place_handoff.h"
+#include "net/pose_broadcast.h"
 #include "world/player.h"
 #include "world/remote_toons.h"
 #include "world/shadow.h"
@@ -179,8 +180,6 @@ constexpr float kViewFovYDeg = 55.0f; // near autotest "view:" lens (Renderer FO
 constexpr float kSpawnX = 0.0f, kSpawnY = -20.0f; // TTC ground is z=0 here (plaza is raised)
 constexpr int kStressCols = 8;
 constexpr int kMaxStressToons = 64;
-// DistributedSmoothNode broadcast period: 0.2 s (5 Hz) while moving.
-constexpr u32 kPosSendIntervalMs = 200;
 constexpr u32 kStartZone = 2000; // ToontownGlobals.ToontownCentral
 constexpr float kFadeSec = 0.4f;  // each half of a zone transition
 constexpr float kHideToonCameraDistance = 2.5f;
@@ -535,9 +534,7 @@ int main() {
         netStarted = net.start(netConn, cfg);
         return netStarted;
     };
-    u32 lastPosSendMs = 0;
-    bool wasMovingNet = false;
-    bool netOnBoat = false;   // what the server believes our setParent is (Donald's boat)
+    tt::net::PoseBroadcast motion;
     bool boatRider = false;
     const char* sentState = nullptr;
     static tt::world::ToonAvatar stressToons[kMaxStressToons];
@@ -970,6 +967,7 @@ int main() {
             // cleanup. Leaving a card open here would mask all title input.
             transition.reset();
             handoff.cancel();
+            motion = {};
             abandonZoneLoad();
             if (musicDestination) tt::audio::cancelPreparedMusic();
             musicDestination = 0;
@@ -3129,6 +3127,7 @@ int main() {
             net.update(nowMs);
             tt::net::Event ev;
             while (net.pollEvent(ev)) {
+                if (ev.type == tt::net::EventType::EnteredZone) motion.refresh();
                 // ---- tutorial ----
                 if (ev.type == tt::net::EventType::TutorialEnter) {
                     loadTutorialPlace(net.zoneId());
@@ -3381,8 +3380,10 @@ int main() {
                 // Our motion: setSmPosHpr at 5 Hz while moving, one final sample + setSmStop when
                 // we stop, setAnimState on clip changes (DistributedSmoothNode / LocalToon).
                 bool movingNowGame = false; // ---- minigame broadcast ----
-                bool movingNow = !battle.active() &&
-                                 (player.moving() || player.airborne() || anim != tt::world::kAnimNeutral);
+                // Door and tunnel tracks call Player::reset, so speed alone
+                // cannot detect the moving track or its final landing.
+                bool movingNow = !battle.active() && (player.moving() || player.airborne() ||
+                                 anim != tt::world::kAnimNeutral || transition.walking());
                 // On the boat (DDPlayground.enterOnBoat): setParent(SPDonaldsBoat), then poses are boat-local.
                 float nx, ny, nz, nh;
                 player.netPose(&nx, &ny, &nz, &nh);
@@ -3401,23 +3402,8 @@ int main() {
                 }
                 // ---- end minigame broadcast ----
                 if (inMinigame) movingNow = movingNowGame; // ---- minigame broadcast ----
-                const bool reparent = player.onPlatform() != netOnBoat;
-                if (reparent) {
-                    net.sendSetParent(player.onPlatform() ? tt::net::kParentDonaldsBoat : tt::net::kParentRender);
-                    netOnBoat = player.onPlatform();
-                }
-                if (movingNow && nowMs - lastPosSendMs >= kPosSendIntervalMs) {
-                    net.sendPosHpr(nx, ny, nz, nh, 0.0f, 0.0f);
-                    lastPosSendMs = nowMs;
-                } else if ((!movingNow && wasMovingNet) || (reparent && !movingNow)) {
-                    net.sendPosHpr(nx, ny, nz, nh, 0.0f, 0.0f);
-                    net.sendStop();
-                } else if (reparent) {
-                    net.sendPosHpr(nx, ny, nz, nh, 0.0f, 0.0f); // the new frame's pose right after setParent
-                    lastPosSendMs = nowMs;
-                }
-                if (netOnBoat) net.setOwnWorldPos(player.x(), player.y(), player.z()); // chat targets use world
-                wasMovingNet = movingNow;
+                motion.update(net, nowMs, movingNow, player.onPlatform(), nx, ny, nz, nh);
+                if (player.onPlatform()) net.setOwnWorldPos(player.x(), player.y(), player.z()); // chat uses world
                 // Stock clients derive the ground gait from smoothed velocity.
                 // Reannounce Happy as soon as Laff recovers, even at rest.
                 const char* netState = trolley.seated()?trolley.toonNetworkState(nowMs):fishing.active()?"off":minigame.inScene()?minigame.toonNetworkState():
@@ -3517,7 +3503,8 @@ int main() {
                 }
             } else {
                 sentState = nullptr; // resend after (re)entering
-                netOnBoat = false;   // entering a zone sends setParent(render)
+                if (net.changingZone()) motion.refresh();
+                else motion = {}; // a new connection starts parented to render
             }
         }
         pendingSpeech = -1;

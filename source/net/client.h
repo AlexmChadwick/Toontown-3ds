@@ -1407,7 +1407,7 @@ public:
     bool sendStop();
     // DistributedNode.setParent on our avatar: kParentRender or kParentDonaldsBoat. The pose sent
     // afterwards must be in that parent's frame (DistributedSmoothNode).
-    void sendSetParent(uint32_t token);
+    bool sendSetParent(uint32_t token);
     void sendCheckTeleportAccess(uint32_t hoodId); // MapPage.__buttonCallback, before a teleport
     // Our world position for chat targeting when the pose we send is parent-local.
     void setOwnWorldPos(float x, float y, float z) { ownX_ = x, ownY_ = y, ownZ_ = z; }

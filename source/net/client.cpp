@@ -3500,11 +3500,11 @@ void Client::sendCheckTeleportAccess(uint32_t hoodId) {
     finish(w);
 }
 
-void Client::sendSetParent(uint32_t token) {
+bool Client::sendSetParent(uint32_t token) {
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_OWN_UPDATE(w, DistributedNode, setParent);
     w.u32(token);
-    finish(w);
+    return finish(w);
 }
 
 bool Client::sendPosHpr(float x, float y, float z, float h, float p, float r) {

@@ -8,6 +8,7 @@
 #include "net/connection.h"
 #include "net/msg_types.h"
 #include "world/place_handoff.h"
+#include "net/pose_broadcast.h"
 
 using namespace tt::net;
 
@@ -164,6 +165,53 @@ static void goHome(Client& c, Wire& wire) {
     assert(c.requestHome());
     c.forceReconnect("Go Home interrupted");
     assert(!c.homePending_);
+}
+
+static void poses(Client& c, Wire& wire) {
+    enter(c, wire, 2000);
+    PoseBroadcast motion;
+    auto update = [&](uint32_t time, bool moving, float y, bool boat = false) {
+        c.now_ = time;
+        motion.update(c, time, moving, boat, 1, y, 0, 0);
+    };
+    auto stopped = [&](int first, int y) {
+        auto pose = wire.field(first, 123, tt::dc::DistributedSmoothNode::k_setSmPosHpr);
+        assert(pose.i16() == 10 && pose.i16() == y * 10);
+        auto stop = wire.field(first + 1, 123, tt::dc::DistributedSmoothNode::k_setSmStop);
+        assert(stop.remaining() == 2);
+    };
+    update(0, false, -20);
+    stopped(0, -20);
+    update(500, false, -20);
+    assert(wire.count == 2);
+    // Rejoin and land at rest without a single stick movement.
+    motion.refresh();
+    update(501, false, 72);
+    stopped(2, 72);
+    update(600, true, 73);
+    update(799, true, 74);
+    assert(wire.count == 5);
+    update(800, true, 75);
+    assert(wire.count == 6);
+    // A door walk ends between regular samples. Retry a refused stop.
+    wire.reject = true;
+    update(830, false, 76);
+    wire.reject = false;
+    update(860, false, 76);
+    stopped(6, 76);
+    update(900, false, 76);
+    assert(wire.count == 8);
+    // A trip off the deck must send the world parent before ground coordinates.
+    wire.reject = true;
+    update(930, false, 3, true);
+    wire.reject = false;
+    update(950, false, 3, true);
+    assert(wire.field(8, 123, tt::dc::DistributedNode::k_setParent).u32() == kParentDonaldsBoat);
+    stopped(9, 3);
+    motion.refresh();
+    update(1000, false, 8);
+    assert(wire.field(11, 123, tt::dc::DistributedNode::k_setParent).u32() == kParentRender);
+    stopped(12, 8);
 }
 
 static void travel(Client& c, Wire& wire) {
@@ -712,6 +760,7 @@ int main() {
     Wire wire;
     beforeQuiet(c, wire);
     goHome(c, wire);
+    poses(c, wire);
     travel(c, wire);
     friends(c, wire);
     whispers(c, wire);
