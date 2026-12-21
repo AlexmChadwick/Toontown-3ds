@@ -98,7 +98,8 @@ void checkReduction() {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc == 12 && std::strcmp(argv[1], "--record") == 0) {
+    const bool reduced = argc == 12 && std::strcmp(argv[1], "--movie") == 0;
+    if (argc == 12 && (reduced || std::strcmp(argv[1], "--record") == 0)) {
         tt::golf::Physics physics;
         if (!physics.load(argv[2])) return 2;
         tt::golf::Ball start;
@@ -115,7 +116,8 @@ int main(int argc, char** argv) {
         // The ODE reference retains its pre-processRecording samples for
         // integration parity.  Runtime callers use recordSwing(), which then
         // applies the same movie reduction before sending to the AI.
-        tt::golf::recordRaw(movie, physics, start, power, dirX, dirY, cupX, cupY, cupZ);
+        const auto record = reduced ? tt::golf::recordSwing : tt::golf::recordRaw;
+        record(movie, physics, start, power, dirX, dirY, cupX, cupY, cupZ);
         std::printf("inCup %u\n", movie.ballInFrame ? 1U : 0U);
         for (uint16_t i = 0; i < movie.count; ++i) {
             const tt::golf::Ball& ball = movie.frames[i];

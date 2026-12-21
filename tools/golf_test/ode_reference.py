@@ -8,6 +8,7 @@ runtime never imports Panda, ODE, BAM, or any upstream Python.
 import argparse
 import json
 import os
+import struct
 import subprocess
 import sys
 import types
@@ -30,6 +31,7 @@ from direct.showbase import ShowBaseGlobal
 from direct.showbase.DirectObject import DirectObject
 from direct.directnotify import DirectNotifyGlobal
 from panda3d.core import loadPrcFileData
+from panda3d.ode import OdeUtil
 
 loadPrcFileData("golf-ode-reference", "window-type none\naudio-library-name null\n"
                 "model-path %s\nmodel-cache-dir /private/tmp/golf-ode-cache" % RESOURCES)
@@ -155,6 +157,19 @@ def make_cases(hole_id, tee, cup):
     ]
 
 
+def fixed_tee_case(case, tee):
+    # Match Client::sendGolfSwing and assignRecordSwing locally. The 3DS
+    # multiplies floats by 1000, truncates toward zero, then decodes to float.
+    def f32(value):
+        return struct.unpack("f", struct.pack("f", value))[0]
+
+    def fixed(value):
+        return f32(int(f32(f32(value) * 1000.0)) / 1000.0)
+
+    start = tee + (0, 0, GolfGlobals.GOLF_BALL_RADIUS)
+    return {**case, "start": list(map(fixed, start)), "dir": list(map(fixed, case["dir"]))}
+
+
 def ode_movie(hole_id, case):
     harness = HoleHarness(hole_id)
     tee, cup = harness.prepare()
@@ -177,12 +192,12 @@ def ode_movie(hole_id, case):
     return result
 
 
-def native_movie(binary, hole_id, case, reference):
+def native_movie(binary, hole_id, case, reference, reduced=False):
     data = Path(os.environ.get("TT_DATA") or ROOT / "sdmc-out" / "3ds" / "toontown3ds" / "data")
     gph = data / "golf" / ("hole_%d.gph" % hole_id)
     if not gph.is_file():
         raise FileNotFoundError(f"Missing {gph}. Set TT_DATA to the baked data directory.")
-    args = [str(binary), "--record", str(gph)]
+    args = [str(binary), "--movie" if reduced else "--record", str(gph)]
     args += ["%.9g" % value for value in reference["start"]]
     args += ["%.9g" % case["power"], "%.9g" % case["dir"][0], "%.9g" % case["dir"][1]]
     args += ["%.9g" % value for value in reference["cup"]]
@@ -195,6 +210,27 @@ def native_movie(binary, hole_id, case, reference):
     return {"frames": frames, "inCup": lines[0] == "inCup 1"}
 
 
+def verify_reduction(binary, hole_id, case, reference, native):
+    # Feed the exact native float samples to the pinned movie reducer. This
+    # isolates playback and wire frame selection from solver disagreements.
+    class Recording:
+        notify = HoleHarness.notify
+        predict = GolfHoleBase.GolfHoleBase.predict
+        processRecording = GolfHoleBase.GolfHoleBase.processRecording
+
+    def point(frame):
+        return (frame[0], *struct.unpack("3f", struct.pack("3f", *frame[1:])))
+
+    expected = Recording()
+    expected.recording = list(map(point, native["frames"]))
+    expected.processRecording()
+    actual = native_movie(binary, hole_id, case, reference, reduced=True)
+    native["movie"] = actual["frames"]
+    if (list(map(point, actual["frames"])) != expected.recording or
+            actual["inCup"] != native["inCup"] or len(expected.recording) > 120):
+        raise RuntimeError(f"native movie reduction differs on hole {hole_id} {case['name']}")
+
+
 def compare(reference, native):
     by_frame = {frame[0]: frame for frame in native["frames"]}
     pairs = [(frame, by_frame[frame[0]]) for frame in reference["frames"]
@@ -205,12 +241,27 @@ def compare(reference, native):
     errors = []
     for a, b in pairs:
         errors.append(sum((a[axis] - b[axis]) ** 2 for axis in range(1, 4)) ** 0.5)
-    final_a, final_b = pairs[-1]
+    # The shorter shot may stop while the other is still moving. Report both
+    # the last common sample and the two actual endpoints.
+    final_a, final_b = reference["frames"][-1], native["frames"][-1]
     final_error = sum((final_a[axis] - final_b[axis]) ** 2 for axis in range(1, 4)) ** 0.5
-    return {"framesCompared": count, "maxError": max(errors),
-            "meanError": sum(errors) / len(errors), "finalError": final_error,
-            "restMatch": reference["frames"][-1][0] == native["frames"][-1][0],
-            "inCupMatch": reference["inCup"] == native["inCup"]}
+    result = {
+        "framesCompared": count, "maxError": max(errors),
+        "meanError": sum(errors) / len(errors), "finalError": final_error,
+        "overlapEndError": errors[-1], "frameDelta": final_b[0] - final_a[0],
+        "restMatch": final_a[0] == final_b[0],
+        "inCupMatch": reference["inCup"] == native["inCup"],
+        "bothCapped": final_a[0] == final_b[0] == 2099,
+    }
+    if "movie" in native:
+        # DistributedGolfHoleAI.ballMovie2AI scores the penultimate point
+        # of each reduced movie, even when the last point is different.
+        def server_point(movie):
+            return movie[max(0, len(movie) - 2)]
+        a = server_point(reference["movie"])
+        b = server_point(native["movie"])
+        result["serverPointError"] = sum((a[i] - b[i]) ** 2 for i in range(1, 4)) ** 0.5
+    return result
 
 
 def main():
@@ -218,7 +269,15 @@ def main():
     parser.add_argument("--holes", default="1,6,9,12")
     parser.add_argument("--binary", default=str(ROOT / "tools" / "golf_test" / "out" / "golf_test"))
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--seed", type=int,
+                        help="reset the ODE solver RNG before each putt for order-independent comparisons")
+    parser.add_argument("--check-movie", action="store_true",
+                        help="also compare reduced native movies to stock reduction of identical input")
+    parser.add_argument("--fixed-tees", action="store_true",
+                        help="compare only tee shots with the 3DS start and aim precision")
     args = parser.parse_args()
+    if args.seed is not None and not 0 <= args.seed <= 0xffffffff:
+        parser.error("--seed must be in the range 0..4294967295")
     binary = Path(args.binary)
     if not binary.exists():
         raise SystemExit("build tools/golf_test first")
@@ -228,8 +287,16 @@ def main():
         tee, cup = probe.prepare()
         probe.delete()
         for case in make_cases(hole_id, tee, cup):
+            if args.fixed_tees:
+                if "start" in case:  # The synthetic cup drop is not a tee shot.
+                    continue
+                case = fixed_tee_case(case, tee)
+            if args.seed is not None:
+                OdeUtil.randSetSeed(args.seed)
             reference = ode_movie(hole_id, case)
             native = native_movie(binary, hole_id, case, reference)
+            if args.check_movie:
+                verify_reduction(binary, hole_id, case, reference, native)
             result = {"hole": hole_id, "case": case, "ode": reference, "native": native}
             result["comparison"] = compare(reference, native)
             results.append(result)
@@ -237,13 +304,23 @@ def main():
     summary = {"putts": len(results),
                "maxError": max(item["maxError"] for item in all_errors),
                "meanError": sum(item["meanError"] for item in all_errors) / len(all_errors),
+               "meanFinalError": sum(item["finalError"] for item in all_errors) / len(all_errors),
+               "meanAbsFrameDelta": sum(abs(item["frameDelta"]) for item in all_errors) / len(all_errors),
                "restMatches": sum(item["restMatch"] for item in all_errors),
+               "bothCapped": sum(item["bothCapped"] for item in all_errors),
                "inCupMatches": sum(item["inCupMatch"] for item in all_errors)}
-    report = {"summary": summary, "putts": results}
+    if args.check_movie:
+        summary["meanServerPointError"] = sum(item["serverPointError"] for item in all_errors) / len(all_errors)
+    report = {"seedPerShot": args.seed, "checkedMovie": args.check_movie,
+              "fixedTees": args.fixed_tees, "summary": summary, "putts": results}
     if args.out:
         args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    if args.check_movie:
+        print(f"Stock reducer matched all {len(results)} native movies. "
+              f"Mean server point error {summary['meanServerPointError']:.6f}")
     print("ODE parity: putts={putts} max={maxError:.6f} mean={meanError:.6f} "
-          "rest={restMatches}/{putts} in-cup={inCupMatches}/{putts}".format(**summary))
+          "mean-final={meanFinalError:.6f} mean-frame-delta={meanAbsFrameDelta:.2f} "
+          "rest={restMatches}/{putts} (both capped={bothCapped}) in-cup={inCupMatches}/{putts}".format(**summary))
 
 
 if __name__ == "__main__":
