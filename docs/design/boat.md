@@ -124,7 +124,9 @@ Ours (`Player::setPlatform`, `world/player.*`):
   `dur - 5 s`, foghorn at `dur - 2.19 s` (end-aligned); positional at the boat / pier docks with
   gain `min(1, 30 / d)` (silent beyond 250) and pan from the camera; sounds crossed more than 0.75 s
   ago (joined mid-sail) are skipped. `SZ_DD_waterlap` loops while the toon is aboard
-  (`BoatActor::setRider`). Sounds load one file per frame after the boat spawns.
+  (`BoatActor::setRider`). The shared audio preview prepares the bell, creak, loop and foghorn
+  in that order after spawn. A pending departure cue gets the same 750 ms grace period as
+  a late join. Shutdown cancels only a matching preview and frees the ferry's sound slots.
 - **Async load**: the boat model loads through `world/asset_loader.*` (see below); nothing is drawn
   until it is ready.
 

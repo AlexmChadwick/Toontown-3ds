@@ -812,7 +812,8 @@ server.
     - `setChat` chatter
     - Donald at the wheel rides the moving `DistributedBoat` (`world/boat.*`, `docs/design/boat.md`);
       the local toon rides it too (deck collision, `setParent` 3) and the boat has bell/foghorn/creak/lap
-      sounds (built, not yet run in Azahar); the two pier ramps (`1000_pier_*`) are drawn and walkable at
+      sounds. The shared audio preview loads one ferry sound at a time, with
+      the two departure cues first. The two pier ramps (`1000_pier_*`) are drawn and walkable at
       DistributedBoat's pitch per boat state (raised with no boat)
     - Character and boat models now load on the shared background loader
       (`world/asset_loader.*`: fixed slots, thread prio 0x31, staging `Model`/`Anim` swapped in by the

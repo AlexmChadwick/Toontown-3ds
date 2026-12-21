@@ -55,6 +55,7 @@ run battle_round -Itools/perf_test/stubs tools/perf_test/battle_round.cpp source
     source/net/*.cpp source/game/*_logic.cpp source/game/name_tables.cpp source/quest/quest_{data,text}.cpp \
     source/world/{toon_dna,suit_path,level_spec}.cpp source/ui/gag_data.cpp tools/nettest/log_host.cpp -lpthread
 run battle_cache -O2 tools/perf_test/battle_cache.cpp
+run boat_sounds -O2 tools/perf_test/boat_sounds.cpp
 run room_sounds -O2 tools/perf_test/room_sounds.cpp
 run menu_music -O2 tools/perf_test/menu_music.cpp
 run lesson_atlas -O1 -Itools/anim_test/stubs tools/perf_test/lesson_atlas.cpp source/ui/lesson_atlas.cpp source/render/anim.cpp

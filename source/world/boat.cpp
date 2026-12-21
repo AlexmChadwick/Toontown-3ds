@@ -13,12 +13,6 @@ namespace {
 
 constexpr const char* kModelPath = RidePreview::kBoat;
 constexpr const char* kDeckPath = "sdmc:/3ds/toontown3ds/data/zones/1000_boat.ttc";
-constexpr const char* kSfxPaths[] = {
-    "sdmc:/3ds/toontown3ds/data/audio/boat_bell.tsnd",
-    "sdmc:/3ds/toontown3ds/data/audio/boat_foghorn.tsnd",
-    "sdmc:/3ds/toontown3ds/data/audio/boat_creak.tsnd",
-    "sdmc:/3ds/toontown3ds/data/audio/boat_lap.tsnd",
-};
 constexpr float kDegToRad = 3.14159265f / 180.0f;
 // Source clip length (seconds), to end-align the foghorn (ParallelEndTogether), and
 // DistributedBoat PIER_TIME, for the creak of the rising pier (also end-aligned).
@@ -28,9 +22,6 @@ constexpr float kPierTime = 5.0f;
 // big source; Panda's 3D audio drops off with distance too).
 constexpr float kNear = 30.0f;
 constexpr float kFar = 250.0f;
-// A sound whose start time was crossed longer ago than this (joined mid-sail) is skipped.
-constexpr float kLateSecs = 0.75f;
-
 // The pier ramps (boat.md "Bakefix pier handoff"): world pivot, zone-space heading, and
 // DistributedBoat's pitches (0.25 flat for a docked boat, -44.2601 raised, PIER_TIME lerp).
 struct PierSpec {
@@ -101,7 +92,6 @@ void BoatActor::handleEvent(const net::Event& ev, const net::Client& client) {
     if (!active_) {
         wantModel_ = true; // requested on the loader thread from update()
         if (!deck_.load(kDeckPath)) TT_LOG("boat: no deck collision %s; the toon cannot ride", kDeckPath);
-        sfxLoaded_ = 0;
         fired_ = 0;
         active_ = true;
         Mtx_Identity(&matrix_);
@@ -324,7 +314,7 @@ void BoatActor::update(u32 nowMs) {
 
 // Positional one-shot: gain falls off with distance from the camera, pan follows its right vector.
 void BoatActor::playAt(int sfx, float x, float y) {
-    if (sfx_[sfx] == audio::kInvalidSfx) return;
+    if (sounds_.get(sfx) == audio::kInvalidSfx) return;
     const float dx = x - listener_[0], dy = y - listener_[1];
     const float d = sqrtf(dx * dx + dy * dy);
     if (d >= kFar) return;
@@ -336,16 +326,16 @@ void BoatActor::playAt(int sfx, float x, float y) {
         fx /= fl, fy /= fl;
         pan = (dx * fy - dy * fx) / d * 0.8f; // right = (fy, -fx)
     }
-    audio::playSfx(sfx_[sfx], gain, pan);
+    audio::playSfx(sounds_.get(sfx), gain, pan);
 }
 
 // DistributedBoat tracks: bell at the start of a sail, foghorn end-aligned, the dock creak of
 // the pier tilting away at t = 0 (departure side) and of the other pier rising at the end.
 void BoatActor::updateSounds() {
-    if (sfxLoaded_ < kSfxCount && audio::available()) { // one file per frame: no hitch
-        sfx_[sfxLoaded_] = audio::loadSfx(kSfxPaths[sfxLoaded_]);
-        if (sfx_[sfxLoaded_] == audio::kInvalidSfx) TT_LOG("boat: no sound %s", kSfxPaths[sfxLoaded_]);
-        sfxLoaded_++;
+    const int loaded = sounds_.update();
+    if (loaded >= 0) {
+        if (sounds_.get(loaded) == audio::kInvalidSfx) TT_LOG("boat: no sound %s", BoatSounds::paths[loaded]);
+        else if (loaded == BoatSounds::Count - 1) TT_LOG("boat: sound queue complete");
     }
     setRider(rider_); // restarts the loop if its voice was stolen
     const bool west = state_ == net::BoatState::SailingWest;
@@ -361,21 +351,20 @@ void BoatActor::updateSounds() {
         int sfx;
         float x, y;
     };
-    const Ev events[4] = {{0.0f, kBell, x_, y_},
-                          {0.0f, kCreak, downDock[0], downDock[1]},
-                          {dur - kPierTime, kCreak, upDock[0], upDock[1]},
-                          {dur - kFoghornSecs, kFoghorn, x_, y_}};
+    const Ev events[4] = {{0.0f, BoatSounds::Bell, x_, y_},
+                          {0.0f, BoatSounds::Creak, downDock[0], downDock[1]},
+                          {dur - kPierTime, BoatSounds::Creak, upDock[0], upDock[1]},
+                          {dur - kFoghornSecs, BoatSounds::Foghorn, x_, y_}};
     for (int i = 0; i < 4; i++) {
-        if ((fired_ & (1 << i)) || sailT_ < events[i].t) continue;
-        fired_ |= static_cast<u8>(1 << i);
-        if (sailT_ - events[i].t < kLateSecs) playAt(events[i].sfx, events[i].x, events[i].y);
+        if (sounds_.due(events[i].sfx, sailT_ - events[i].t, static_cast<u8>(1 << i), fired_))
+            playAt(events[i].sfx, events[i].x, events[i].y);
     }
 }
 
 void BoatActor::setRider(bool onDeck) {
     rider_ = onDeck;
-    if (onDeck && active_ && sfx_[kLap] != audio::kInvalidSfx) {
-        if (!audio::voicePlaying(lapVoice_)) lapVoice_ = audio::playSfx(sfx_[kLap], 1.0f, 0.0f, true);
+    if (onDeck && active_ && sounds_.get(BoatSounds::Lap) != audio::kInvalidSfx) {
+        if (!audio::voicePlaying(lapVoice_)) lapVoice_ = audio::playSfx(sounds_.get(BoatSounds::Lap), 1.0f, 0.0f, true);
     } else if (lapVoice_ != audio::kNoVoice) {
         audio::stopVoice(lapVoice_);
         lapVoice_ = audio::kNoVoice;
@@ -385,11 +374,7 @@ void BoatActor::setRider(bool onDeck) {
 void BoatActor::stopSounds() {
     if (lapVoice_ != audio::kNoVoice) audio::stopVoice(lapVoice_);
     lapVoice_ = audio::kNoVoice;
-    for (audio::SfxId& id : sfx_) {
-        if (id != audio::kInvalidSfx) audio::freeSfx(id);
-        id = audio::kInvalidSfx;
-    }
-    sfxLoaded_ = 0;
+    sounds_.release();
 }
 
 void BoatActor::draw(render::Renderer& renderer) {

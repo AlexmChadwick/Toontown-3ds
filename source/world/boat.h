@@ -13,7 +13,7 @@
 // The piers are drawn whenever the toon is in the Donald's Dock playground, also with no boat
 // (then at the model's raised pose): the zone bake leaves them out of the static mesh.
 // The model loads on the shared background loader (world/asset_loader.h); nothing is drawn until
-// it is ready. Collision (4 KB) loads synchronously, sounds one per frame after spawn.
+// it is ready. Collision (4 KB) loads synchronously, sounds use the shared audio preview.
 #pragma once
 
 #include <3ds.h>
@@ -25,6 +25,7 @@
 #include "render/renderer.h"
 #include "world/asset_loader.h"
 #include "world/collision.h"
+#include "world/boat_sounds.h"
 #include "world/player.h"
 
 namespace tt::world {
@@ -83,15 +84,12 @@ private:
     void playAt(int sfx, float x, float y);
     void stopSounds();
 
-    enum Sfx { kBell, kFoghorn, kCreak, kLap, kSfxCount };
-
     render::Model model_;
     data::ModelSnapshot boatPreview_;
     LoadTicket modelTicket_ = kNoTicket;
     bool wantModel_ = false;
     CollisionWorld deck_;
-    audio::SfxId sfx_[kSfxCount] = {audio::kInvalidSfx, audio::kInvalidSfx, audio::kInvalidSfx, audio::kInvalidSfx};
-    int sfxLoaded_ = 0; // next sound to load (one per frame)
+    BoatSounds sounds_;
     audio::VoiceHandle lapVoice_ = audio::kNoVoice;
     bool rider_ = false;
     u8 fired_ = 0; // sail sound events already played in this state
