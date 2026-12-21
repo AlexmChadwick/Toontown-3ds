@@ -39,6 +39,39 @@ void repeatedErase(Movie& movie) {
     }
 }
 
+void checkNearby() {
+    using namespace tt::golf;
+    Physics physics;
+    const Triangle landing = {{7, -1, 0, 9, -1, 0, 8, 1, 0}, Surface::Grass};
+    Ball ball;
+    ball.z = 2;
+    ball.resting = false;
+    physics.simulate(ball);
+    assert(!physics.rayHit());
+    assert(physics.addTriangle(landing));
+    // Cross the search margin in one step. The ray uses the new position.
+    ball.vx = 8 * 90;
+    physics.simulate(ball);
+    assert(physics.rayHitGrass() && !physics.rayOnSlick());
+    ball.vx = 0;
+    physics.clear();
+    physics.simulate(ball);
+    assert(!physics.rayHit());
+    // A triangle added at the same location must invalidate the empty list.
+    Triangle hard = landing;
+    hard.surface = Surface::Hard;
+    assert(physics.addTriangle(hard));
+    physics.simulate(ball);
+    assert(physics.rayOnSlick() && !physics.rayHitGrass());
+    // Even a dense patch must test every surface, in the original order.
+    for (int i = 0; i < 256; ++i) assert(physics.addTriangle(hard));
+    assert(physics.addTriangle(landing));
+    for (int i = 0; i < 2; ++i) {
+        physics.simulate(ball);
+        assert(physics.rayHitGrass() && physics.rayOnSlick());
+    }
+}
+
 void checkReduction() {
     Movie a, b;
     for (int n : {0, 1, 2, 3, 17, 119, 120, 121, 256, tt::golf::kMaxMovieFrames}) {
@@ -91,6 +124,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     checkReduction();
+    checkNearby();
     tt::golf::Ball b;
     tt::golf::swing(b, 6.0f, 0.0f, 1.0f);
     for (int i = 0; i < 900 && !b.resting; ++i) tt::golf::step(b, 1.0f / 90.0f);

@@ -40,8 +40,30 @@ void closest(const Triangle& t, float px, float py, float pz, float& x, float& y
 }
 }
 Physics::~Physics(){clear();}
-void Physics::clear(){std::free(triangles_);triangles_=nullptr;count_=capacity_=0;lastRayX_=0;lastRayY_=0;lastRayZ_=kRadius;missingRaySteps_=0;haveRay_=false;rayHit_=false;rayHitGrass_=false;rayOnSlick_=false;outOfBoundsReset_=false;}
-bool Physics::addTriangle(const Triangle& t){if(count_==capacity_){uint32_t n=capacity_?capacity_*2:64;Triangle* p=static_cast<Triangle*>(std::realloc(triangles_,n*sizeof(Triangle)));if(!p)return false;triangles_=p;capacity_=n;}triangles_[count_++]=t;return true;}
+void Physics::clear() {
+    std::free(triangles_);
+    triangles_ = nullptr;
+    count_ = capacity_ = 0;
+    haveNearby_ = false;
+    lastRayX_ = lastRayY_ = 0;
+    lastRayZ_ = kRadius;
+    missingRaySteps_ = 0;
+    haveRay_ = rayHit_ = rayHitGrass_ = rayOnSlick_ = outOfBoundsReset_ = false;
+}
+
+bool Physics::addTriangle(const Triangle& t) {
+    if (count_ == capacity_) {
+        const uint32_t n = capacity_ ? capacity_ * 2 : 64;
+        auto* p = static_cast<Triangle*>(std::realloc(triangles_, n * sizeof(Triangle)));
+        if (!p) return false;
+        triangles_ = p;
+        capacity_ = n;
+    }
+    triangles_[count_++] = t;
+    haveNearby_ = false;
+    return true;
+}
+
 bool Physics::load(const char* path){clear();FILE* f=std::fopen(path,"rb");if(!f)return false;FileHeader h={};if(std::fread(&h,sizeof(h),1,f)!=1||std::memcmp(h.magic,"GPH1",4)||h.version!=1||h.triangles>20000){std::fclose(f);return false;}for(uint32_t i=0;i<h.triangles;i++){FileTriangle in={};if(std::fread(&in,sizeof(in),1,f)!=1||in.surface>uint8_t(Surface::Slick)){clear();std::fclose(f);return false;}Triangle t={};std::memcpy(t.p,in.p,sizeof(t.p));t.surface=static_cast<Surface>(in.surface);if(!addTriangle(t)){clear();std::fclose(f);return false;}}std::fclose(f);return true;}
 void swing(Ball& b,float power,float x,float y){float l=std::sqrt(x*x+y*y);if(l<.001f)return;x/=l;y/=l;b.vx=x*power/3;b.vy=y*power/3;b.vz=0;b.wx=b.wy=b.wz=0;b.resting=false;}
 namespace {
@@ -143,6 +165,35 @@ bool rayFloor(const Triangle& triangle, float x, float y, float z, float& hitZ) 
 
 } // namespace
 
+uint32_t Physics::candidates(float x, float y) {
+    constexpr float reach = 1.5f;
+    // Both the ball and downward ray stay inside this XY box. Leave a
+    // second radius of slack at triangle edges. Keep the original order
+    // even where surfaces overlap and the solver consumes 64 contacts.
+    constexpr float extent = reach + 2 * kRadius;
+    if (haveNearby_ && std::fabs(x - centerX_) <= reach && std::fabs(y - centerY_) <= reach)
+        return nearbyCount_ <= kNearLimit ? nearbyCount_ : count_;
+    centerX_ = x;
+    centerY_ = y;
+    haveNearby_ = true;
+    nearbyCount_ = 0;
+    const float x0 = x - extent, x1 = x + extent;
+    const float y0 = y - extent, y1 = y + extent;
+    for (uint32_t i = 0; i < count_; ++i) {
+        const float* p = triangles_[i].p;
+        if ((p[0] < x0 && p[3] < x0 && p[6] < x0) ||
+            (p[0] > x1 && p[3] > x1 && p[6] > x1) ||
+            (p[1] < y0 && p[4] < y0 && p[7] < y0) ||
+            (p[1] > y1 && p[4] > y1 && p[7] > y1)) continue;
+        if (nearbyCount_ == kNearLimit || i > UINT16_MAX) {
+            nearbyCount_ = kNearLimit + 1;
+            return count_;
+        }
+        nearby_[nearbyCount_++] = static_cast<uint16_t>(i);
+    }
+    return nearbyCount_;
+}
+
 void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
     if (ball.resting) return;
 
@@ -153,8 +204,9 @@ void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
     Contact contacts[kMaxContacts] = {};
     int contactCount = 0;
     float strongestDampen = 0.0f;
-    for (uint32_t i = 0; i < count_ && contactCount < kMaxContacts; ++i) {
-        const Triangle& triangle = triangles_[i];
+    const uint32_t nearBall = candidates(ball.x, ball.y);
+    for (uint32_t i = 0; i < nearBall && contactCount < kMaxContacts; ++i) {
+        const Triangle& triangle = candidate(i);
         float qx, qy, qz;
         closest(triangle, ball.x, ball.y, ball.z, qx, qy, qz);
         float dx = ball.x - qx, dy = ball.y - qy, dz = ball.z - qz;
@@ -251,15 +303,18 @@ void Physics::simulate(Ball& ball, uint16_t* touchedCup) {
     // GolfHoleBase.postStep pins the ball ray's grass/hard contact just above
     // the surface whenever the sphere has numerically sunk beneath it.
     float rayZ = -1.0e30f;
-    for (uint32_t i = 0; i < count_; ++i) {
+    // The solver can move the ball outside the previous patch in one step.
+    const uint32_t nearRay = candidates(ball.x, ball.y);
+    for (uint32_t i = 0; i < nearRay; ++i) {
+        const Triangle& triangle = candidate(i);
         float hitZ;
-        if (rayFloor(triangles_[i], ball.x, ball.y, ball.z, hitZ)) {
+        if (rayFloor(triangle, ball.x, ball.y, ball.z, hitZ)) {
             rayHit_ = true;
             // postStep walks every ray contact.  greenIn and onSlick are not
             // properties of just the nearest triangle: overlapping cup/grass
             // and hard/grass meshes report both contacts to ODE.
-            if (triangles_[i].surface == Surface::Grass) rayHitGrass_ = true;
-            if (triangles_[i].surface == Surface::Slick || triangles_[i].surface == Surface::Hard)
+            if (triangle.surface == Surface::Grass) rayHitGrass_ = true;
+            if (triangle.surface == Surface::Slick || triangle.surface == Surface::Hard)
                 rayOnSlick_ = true;
             if (hitZ > rayZ) rayZ = hitZ;
         }

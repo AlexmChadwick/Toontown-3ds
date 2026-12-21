@@ -37,6 +37,18 @@ public:
     uint32_t triangleCount() const { return count_; }
 
 private:
+    // Reuse nearby triangles across 90 Hz samples without allocating
+    // during a swing. A dense patch falls back to the complete course.
+    static constexpr uint32_t kNearLimit = 192;
+    uint16_t nearby_[kNearLimit];
+    float centerX_ = 0, centerY_ = 0;
+    bool haveNearby_ = false;
+    uint32_t nearbyCount_ = 0;
+    uint32_t candidates(float x, float y);
+    const Triangle& candidate(uint32_t i) const {
+        return triangles_[nearbyCount_ <= kNearLimit ? nearby_[i] : i];
+    }
+
     Triangle* triangles_ = nullptr;
     uint32_t count_ = 0, capacity_ = 0;
     float lastRayX_ = 0.0f, lastRayY_ = 0.0f, lastRayZ_ = 0.25f;
