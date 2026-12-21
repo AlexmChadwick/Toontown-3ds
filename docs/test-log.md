@@ -7,6 +7,32 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-21, local district on the packaged 9a50f54 title
+
+Three Azahar Old 3DS launches used 60 FPS, full stereo, muted output,
+mapped DSP and no screenshot writes. These are emulator measurements.
+The mixed runs paired the packaged game and a browser with desktop,
+iOS and Android Python protocol clients on a fresh local district.
+Both returned from 2226 and 2301 to Central with four peers, tracked
+two web and VR badge changes and cleared departing players. The
+repeat used web 31f7ca3, desktop a57090d, iOS 863bf19 and Android
+e27d5c6. Between runs a new Toon completed the opening fight, reward,
+tutorial HQ and chat steps and reached Central.
+
+| Run | Mean / min FPS | Late after startup | Startup late | Longest startup gap in VBlanks | Max CPU / GPU ms | Peak heap KiB | Min linear free KiB | Min VRAM free KiB | Max commands |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mixed | 59.88 / 59.7 | 0/3541 | 2/59 | 73 | 7.69 / 0.71 | 9220 | 10467 | 4194 | 15% |
+| New Toon | 59.83 / 59.7 | 0/9840 | 2/59 | 73 | 4.54 / 0.74 | 10823 | 9872 | 4194 | 8% |
+| Mixed repeat | 59.89 / 59.7 | 0/3541 | 2/59 | 74 | 7.94 / 0.71 | 9418 | 10467 | 4194 | 16% |
+
+Use tools/perf_test/frame_report.py samples and check_timing on each
+completed log. FPS is the mean and minimum of full windows after
+startup. All measured gaps after startup were one VBlank. No trailing
+late trace appeared. Across these and the six earlier Old 60 tests on
+this revision, totals are 0/37265 after startup and 18/535 at startup.
+These counts do not measure loading duration, real console pacing,
+audible playback or live network latency. No New 3DS repeat this pass.
+
 ### 2026-12-20 to 21, repeated trolley purchases and 60 FPS checks
 
 [All 23 runs, profile, memory, failures and reproduction](dec20-trolley-runs.md)
