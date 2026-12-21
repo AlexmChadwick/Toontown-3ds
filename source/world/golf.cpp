@@ -14,11 +14,16 @@ namespace tt::world {
 
 void GolfSession::shutdown() {
     // A network event may replace resources before this frame's GPU fence.
-    if (hole_.loaded() || kart_.loaded()) ::tt::gpu::frameSync();
+    if (hole_.loaded() || kart_.loaded() || ballModel_.loaded()) ::tt::gpu::fenceForZoneLoad();
     assetBatch_.clear();
     hole_.unload();
+    ballModel_.unload();
     kart_.unload();
     active_ = false;
+    courseId_ = aimStart_ = missed_ = 0;
+    physics_.clear();
+    movie_.reset();
+    leaving_ = physicsReady_ = processing_ = false;
     returnPending_ = 0;
     // begin() reuses this session, including after an early exit during a swing.
     sentJoined_ = sentCourseReady_ = sentRewardDone_ = false;
@@ -45,8 +50,11 @@ void GolfSession::loadHole(int holeId) {
     // with only its blockers.
     snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/golf/hole_%d.ttm", holeId);
     assetBatch_.load(hole_, path);
+    if (!ballModel_.loaded()) assetBatch_.load(ballModel_, "sdmc:/3ds/toontown3ds/data/level/props/golf_ball.ttm");
     snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/golf/hole_%d.gph", holeId);
-    if (!physics_.load(path)) TT_LOG("golf: missing physics %s", path);
+    if (!movie_) movie_.reset(new (std::nothrow) golf::Movie);
+    physicsReady_ = physics_.load(path) && golf::layout(holeId) && movie_;
+    if (!physicsReady_) TT_LOG("golf: missing physics %s", path);
     ballX_ = ballY_ = aim_ = 0;
     ballZ_ = .25f;
     power_ = 50;
@@ -61,10 +69,25 @@ void GolfSession::loadHole(int holeId) {
 }
 
 void GolfSession::setText() {
-    snprintf(lines_[0], sizeof(lines_[0]), "%s", canSwing_ ? "Your turn!  A: swing" :
-             (waitingMovie_ || swung_) ? "Watching the shot" : "Waiting for your turn");
+    if (canSwing_) snprintf(lines_[0], sizeof(lines_[0]), "%s  %us", missed_ ? "Swing to stay!" : "Your turn!  A: swing", seconds_);
+    else snprintf(lines_[0], sizeof(lines_[0]), "%s", leaving_ ? "Leaving the course..." :
+             (waitingMovie_ || swung_ || processing_) ? "Watching the shot" : "Waiting for your turn");
     snprintf(lines_[1], sizeof(lines_[1]), "Aim %3.0f  Power %2.1f", aim_, power_);
     snprintf(lines_[2], sizeof(lines_[2]), "B: exit to Acorn Acres");
+}
+
+void GolfSession::ready(net::Client& client) {
+    if (leaving_ || returnPending_ || !courseId_ || !client.golfCourse()) return;
+    if (!sentJoined_) sentJoined_ = client.sendGolfJoined();
+    if (sentJoined_ && !sentCourseReady_) sentCourseReady_ = client.sendGolfReadyCourse();
+    if (!sentCourseReady_ || sentHoleReady_ || !holeId_ || assetBatch_.pending(&hole_)) return;
+    if (!physicsReady_ || !hole_.loaded()) {
+        TT_LOG("golf: course data unavailable, leaving");
+        leaving_ = client.sendGolfExitCourse();
+        return;
+    }
+    sentHoleReady_ = client.sendGolfReadyHole();
+    TT_LOG("golf: hole ready=%d", int(sentHoleReady_));
 }
 
 void GolfSession::handleEvent(const net::Event& ev, net::Client& client, uint32_t nowMs) {
@@ -81,8 +104,8 @@ void GolfSession::handleEvent(const net::Event& ev, net::Client& client, uint32_
     }
     if (!active_) return;
     if (ev.type == net::EventType::GolfCourseUp) {
-        if (!sentJoined_) sentJoined_ = client.sendGolfJoined();
-        if (!sentCourseReady_) sentCourseReady_ = client.sendGolfReadyCourse();
+        courseId_ = ev.doId;
+        ready(client);
         TT_LOG("golf: course handshake joined=%d ready=%d", int(sentJoined_), int(sentCourseReady_));
     } else if (ev.type == net::EventType::GolfHoleUp) {
         // Even a repeated hole has a fresh tee choice and can record cycle zero.
@@ -92,12 +115,18 @@ void GolfSession::handleEvent(const net::Event& ev, net::Client& client, uint32_
         recordedSeq_ = playedSeq_ = retryMs_ = 0;
         holeId_ = h->doId;
         loadHole(h->holeId);
-        sentHoleReady_ = client.sendGolfReadyHole();
+        sentHoleReady_ = processing_ = false;
+        preparingSeq_ = 0;
+        ready(client);
         setText();
-        TT_LOG("golf: hole ready=%d", int(sentHoleReady_));
     } else if (ev.type == net::EventType::GolfHoleState) {
         const net::GolfHole* h = client.golfHole();
         if (h && h->doId == ev.doId && ev.doId == holeId_) acceptShot(client, *h, nowMs);
+    } else if (ev.type == net::EventType::GolfCourseExit) {
+        if (ev.doId == courseId_) {
+            returnPending_ = returnZone_;
+            TT_LOG("golf: exit received");
+        }
     } else if (ev.type == net::EventType::GolfCourseState && client.golfCourse() &&
                (client.golfCourse()->exiting || client.golfCourse()->reward)) {
         if (client.golfCourse()->reward && !sentRewardDone_) {
@@ -112,25 +141,47 @@ void GolfSession::handleEvent(const net::Event& ev, net::Client& client, uint32_
 }
 
 void GolfSession::acceptShot(net::Client& client, const net::GolfHole& h, uint32_t nowMs) {
+    if (!sentHoleReady_ || leaving_ || returnPending_) return;
     const auto me = client.avatarId();
     if (h.choosingTee && h.currentGolfer == static_cast<int>(me) && !sentTee_) {
         sentTee_ = client.sendGolfTee(0);
         TT_LOG("golf: tee selected=%d", int(sentTee_));
     }
-    if (!h.recordPending) retryMs_ = 0;
+    if (!h.recordPending) {
+        retryMs_ = 0;
+        processing_ = false;
+    }
     if (h.recordPending && h.recordSeq != recordedSeq_) {
         // DistributedGolfHoleAI sends assignRecordSwing only to the chosen
         // recorder. The avatar in it is the golfer, who can be a peer.
         if (retryMs_ && int32_t(nowMs - retryMs_) < 0) return;
         const auto* layout = golf::layout(h.holeId);
         if (!layout || !h.recordAvatar) return;
-        golf::Movie movie;
-        golf::Ball start;
-        start.x = h.ballX;
-        start.y = h.ballY;
-        start.z = h.ballZ;
-        golf::recordSwing(movie, physics_, start, static_cast<float>(h.recordPower), h.recordDirX,
-                          h.recordDirY, layout->cupX, layout->cupY, layout->cupZ);
+        auto& movie = *movie_;
+        if (preparingSeq_ != h.recordSeq) {
+            preparingSeq_ = h.recordSeq;
+            processing_ = true;
+            originX_ = ballX_; originY_ = ballY_; originZ_ = ballZ_;
+            golf::Ball start;
+            start.x = h.ballX;
+            start.y = h.ballY;
+            start.z = h.ballZ;
+            recording_.start(movie, physics_, start, static_cast<float>(h.recordPower), h.recordDirX,
+                             h.recordDirY, layout->cupX, layout->cupY, layout->cupZ);
+        }
+        if (processing_) {
+            // Keep the 90 Hz simulation independent of the display rate.
+            // Never redo a finished shot when the transport is full.
+            const uint32_t startMs = net::plat::nowMs();
+            do {
+                if (recording_.advance(movie, physics_, 8)) {
+                    processing_ = false;
+                    golf::reduceMovie(movie);
+                    break;
+                }
+            } while (net::plat::nowMs() - startMs < 2);
+            if (processing_) return;
+        }
         if (!client.sendGolfMovie(h.recordCycleMs, h.recordAvatar, movie)) {
             retryMs_ = nowMs + 250;
             return;
@@ -146,6 +197,14 @@ void GolfSession::acceptShot(net::Client& client, const net::GolfHole& h, uint32
         }
     } else if (h.swingSeq != playedSeq_) {
         playedSeq_ = h.swingSeq;
+        originX_ = ballX_; originY_ = ballY_; originZ_ = ballZ_;
+        movie_->count = h.pathCount;
+        for (unsigned i = 0; i < h.pathCount; ++i) {
+            const auto& sample = h.path[i];
+            movie_->frameIds[i] = sample.frame;
+            auto& b = movie_->frames[i];
+            b.x = sample.x; b.y = sample.y; b.z = sample.z;
+        }
         if (h.movieAvatar == me) {
             ballX_ = h.ballX;
             ballY_ = h.ballY;
@@ -158,31 +217,59 @@ void GolfSession::acceptShot(net::Client& client, const net::GolfHole& h, uint32
     waitingMovie_ = true;
     swung_ = false;
     swingMs_ = nowMs;
+    const unsigned end = movie_->count ? movie_->frameIds[movie_->count - 1] : 0;
+    playbackMs_ = std::max(1200u, (std::min(end, 2100u) * 1000 + 89) / 90);
+    playback(0);
+}
+
+void GolfSession::playback(uint32_t elapsed) {
+    if (!movie_->count) return;
+    const auto& m = *movie_;
+    const float frame = elapsed * 0.09f;
+    unsigned i = 0;
+    while (i + 1 < m.count && m.frameIds[i + 1] <= frame) ++i;
+    view_ = m.frames[i];
+    if (i + 1 == m.count || m.frameIds[i + 1] <= m.frameIds[i]) return;
+    const float w = std::max(0.0f, frame - m.frameIds[i]) / (m.frameIds[i + 1] - m.frameIds[i]);
+    view_.x += (m.frames[i + 1].x - view_.x) * w;
+    view_.y += (m.frames[i + 1].y - view_.y) * w;
+    view_.z += (m.frames[i + 1].z - view_.z) * w;
 }
 
 void GolfSession::update(net::Client& client, const circlePosition& pad, uint32_t keysDown, float dt, uint32_t nowMs) {
-    if (!active_) return;
+    if (!active_ || leaving_ || returnPending_) return;
+    if (!sentCourseReady_ || !sentHoleReady_) ready(client);
     const auto* h = client.golfHole();
-    if (h && h->doId != holeId_) h = nullptr;
-    if (h && (retryMs_ || (h->choosingTee && !sentTee_))) acceptShot(client, *h, nowMs);
-    canSwing_ = h && h->turnOpen && h->currentGolfer == static_cast<int>(client.avatarId()) &&
-                !swung_ && !waitingMovie_;
-    aim_ += static_cast<float>(pad.dx) * dt * 0.08f;
-    power_ += static_cast<float>(pad.dy) * dt * 0.01f;
-    if (power_ < 1.0f) power_ = 1.0f;
-    if (power_ > 100.0f) power_ = 100.0f;
-    if ((keysDown & KEY_B) != 0) {
-        client.sendGolfExitCourse();
+    if (h && (h->doId != holeId_ || !sentHoleReady_)) h = nullptr;
+    if (h && (processing_ || retryMs_ || (h->choosingTee && !sentTee_))) acceptShot(client, *h, nowMs);
+    const bool turn = h && h->turnOpen && h->currentGolfer == static_cast<int>(client.avatarId()) &&
+                      !swung_ && !waitingMovie_ && !processing_;
+    if (turn && !canSwing_) aimStart_ = nowMs;
+    canSwing_ = turn;
+    const uint32_t elapsed = std::min<uint32_t>(60000, nowMs - aimStart_);
+    if (canSwing_) {
+        seconds_ = 60 - elapsed / 1000;
+        aim_ += static_cast<float>(pad.dx) * dt * 0.08f;
+        power_ = std::clamp(power_ + static_cast<float>(pad.dy) * dt * 0.01f, 1.0f, 100.0f);
+    }
+    const bool timeout = canSwing_ && elapsed == 60000 && !(keysDown & KEY_A);
+    if ((keysDown & KEY_B) || (timeout && missed_)) {
+        leaving_ = client.sendGolfExitCourse();
+        if (leaving_) canSwing_ = false;
         TT_LOG("golf: exit requested");
-    } else if ((keysDown & KEY_A) != 0 && canSwing_) {
+    } else if (canSwing_ && ((keysDown & KEY_A) || timeout)) {
         const float a = aim_ * 3.14159265f / 180.0f;
         const float dx = sinf(a), dy = cosf(a);
         swung_ = client.sendGolfSwing((nowMs - startedMs_) / 1000.0f, static_cast<int32_t>(power_), ballX_, ballY_,
-                                      ballZ_, dx, dy);
-        if (swung_) canSwing_ = false;
+                                      ballZ_, dx, dy, uint16_t(elapsed / 10));
+        if (swung_) {
+            canSwing_ = false;
+            missed_ = timeout ? missed_ + 1 : 0;
+        }
         TT_LOG("golf: swing requested=%d", int(swung_));
     }
-    if (h && waitingMovie_ && nowMs - swingMs_ >= 1200 && client.sendGolfTurnDone()) {
+    if (waitingMovie_) playback(nowMs - swingMs_);
+    if (h && waitingMovie_ && nowMs - swingMs_ >= playbackMs_ && client.sendGolfTurnDone()) {
         waitingMovie_ = false;
         TT_LOG("golf: playback acknowledged");
     }
@@ -194,6 +281,17 @@ void GolfSession::draw(render::Renderer& renderer) {
     C3D_Mtx m;
     Mtx_Identity(&m);
     renderer.drawModel(hole_, m);
+    if (!ballModel_.loaded()) return;
+    const float* lo = ballModel_.boundsMin();
+    const float* hi = ballModel_.boundsMax();
+    const float diameter = std::max(hi[0] - lo[0], std::max(hi[1] - lo[1], hi[2] - lo[2]));
+    if (diameter <= 0) return;
+    const float scale = 0.5f / diameter;
+    Mtx_Translate(&m, waitingMovie_ ? view_.x : ballX_, waitingMovie_ ? view_.y : ballY_,
+                  waitingMovie_ ? view_.z : ballZ_, true);
+    Mtx_Scale(&m, scale, scale, scale);
+    Mtx_Translate(&m, -0.5f * (lo[0] + hi[0]), -0.5f * (lo[1] + hi[1]), -0.5f * (lo[2] + hi[2]), true);
+    renderer.drawModel(ballModel_, m);
 }
 
 namespace {
@@ -272,14 +370,22 @@ void GolfSession::drawKart(render::Renderer& renderer, const net::Client& client
 }
 
 void GolfSession::camera(C3D_FVec* eye, C3D_FVec* target) const {
-    *eye = FVec3_New(ballX_, ballY_ - 18.0f, ballZ_ + 10.0f);
-    *target = FVec3_New(ballX_, ballY_ + 4.0f, ballZ_);
+    const float a = aim_ * 3.14159265f / 180.0f;
+    const float dx = sinf(a), dy = cosf(a);
+    const float x = waitingMovie_ ? view_.x : ballX_;
+    const float y = waitingMovie_ ? view_.y : ballY_;
+    const float z = waitingMovie_ ? view_.z : ballZ_;
+    *eye = FVec3_New(x - dx * 14, y - dy * 14, z + 9);
+    *target = FVec3_New(x + dx * 11, y + dy * 11, z);
 }
 
 void GolfSession::toonPose(float* x, float* y, float* z, float* h) const {
-    *x = ballX_ - sinf(aim_ * 3.14159265f / 180.0f) * 2.0f;
-    *y = ballY_ - cosf(aim_ * 3.14159265f / 180.0f) * 2.0f;
-    *z = ballZ_; *h = aim_;
+    // Stand beside the ball and stay at the tee while the camera follows it.
+    const float a = aim_ * 3.14159265f / 180.0f;
+    *x = (waitingMovie_ ? originX_ : ballX_) - cosf(a) * 2.0f;
+    *y = (waitingMovie_ ? originY_ : ballY_) + sinf(a) * 2.0f;
+    *z = (waitingMovie_ ? originZ_ : ballZ_) - 0.25f;
+    *h = -aim_;
 }
 
 uint32_t GolfSession::popReturn() {

@@ -2,6 +2,7 @@
 #include "world/asset_batch.h"
 
 #include <3ds.h>
+#include <memory>
 #include <citro3d.h>
 
 #include "net/client.h"
@@ -21,6 +22,7 @@ public:
     bool loadingAssets() const {
         return assetBatch_.loading();
     }
+    bool watching() const { return waitingMovie_ || processing_ || swung_; }
     bool canSwing() const { return canSwing_; }
     bool active() const { return active_; }
     void handleEvent(const net::Event& ev, net::Client& client, uint32_t nowMs);
@@ -38,6 +40,18 @@ private:
     BasicAssetBatch<5> assetBatch_;
     void loadHole(int holeId);
     void setText();
+    void ready(net::Client& client);
+    uint32_t courseId_ = 0, aimStart_ = 0;
+    bool physicsReady_ = false, leaving_ = false;
+    unsigned missed_ = 0, seconds_ = 60;
+    std::unique_ptr<golf::Movie> movie_;
+    golf::Recording recording_;
+    uint32_t preparingSeq_ = 0;
+    bool processing_ = false;
+    uint32_t playbackMs_ = 0;
+    golf::Ball view_;
+    float originX_ = 0, originY_ = 0, originZ_ = 0;
+    void playback(uint32_t elapsed);
     void acceptShot(net::Client& client, const net::GolfHole& hole, uint32_t nowMs);
 
     bool active_ = false;

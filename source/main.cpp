@@ -1668,6 +1668,16 @@ int main() {
             if (!golf.active() && place.zoneId() != 17000 && !uiState.teleportRequest && transition.idle()) {
                 uiState.teleportRequest = 17000;
             }
+            // A full length movie can run for over 23 seconds. Wait for the
+            // next local turn after a peer shot before issuing the second A.
+            static float golfWait = 0;
+            if (autotest.stepBegan()) golfWait = 0;
+            if (golf.active() && golfWait < 55.0f &&
+                ((!strcmp(autotest.label(), "golf: swing") && autotest.stepTime() > 7 && !golf.canSwing()) ||
+                 (!strcmp(autotest.label(), "golf: finish hole") && autotest.stepTime() > 11 && golf.watching()))) {
+                golfWait += dt;
+                autotest.hold(dt);
+            }
             const tt::net::GolfKart* kart = netStarted ? net.golfKartAt(0) : nullptr;
             if (kart && !golf.active() && !strcmp(autotest.label(), "golf: board")) {
                 player.reset(kart->x, kart->y, kart->z, kart->h);
