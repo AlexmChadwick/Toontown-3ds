@@ -62,6 +62,28 @@ static void enter(Client& c, Wire& wire, uint32_t zone) {
 
 static void beforeQuiet(Client& c, Wire& wire) {
     tt::world::PlaceHandoff handoff;
+    // A destroyed dynamic floor has already rejoined the static zone.
+    // Suppress the old pose until the map is installed, then send one
+    // stationary landing without a second quiet-zone transition.
+    enter(c, wire, 2000);
+    handoff.relocate();
+    PoseBroadcast motion;
+    auto pose = [&](float x) {
+        if (!handoff.relocating()) motion.update(c, 100, false, false, x, 0, 0, 0);
+    };
+    pose(71);
+    handoff.resume(c, 61000);
+    pose(71);
+    assert(!wire.count);
+    handoff.loaded(c, 2000);
+    pose(-8);
+    assert(wire.count == 2 && c.inZone());
+    assert(wire.field(0, 123, tt::dc::DistributedSmoothNode::k_setSmPosHpr).i16() == -80);
+    wire.field(1, 123, tt::dc::DistributedSmoothNode::k_setSmStop);
+    handoff.relocate();
+    handoff.cancel();
+    assert(!handoff.relocating());
+
     auto drop = [&](uint32_t destination) {
         enter(c, wire, 2000);
         c.forceReconnect("Wi-Fi down during departure");

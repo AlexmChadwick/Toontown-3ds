@@ -3081,6 +3081,20 @@ int main() {
                     }
                     zonePhase = ZonePhase::Streaming;
                 } else {
+                    if (handoff.relocating()) {
+                        // No usable previous map: the activity no longer exists.
+                        TT_LOG("load: failed to restore zone %u after reconnect", unsigned(zoneDest));
+                        handoff.cancel();
+                        transition.reset();
+                        abandonZoneLoad();
+                        tt::audio::cancelPreparedMusic();
+                        musicDestination = 0;
+                        net.disconnect();
+                        netStarted = false;
+                        frontEnd.reset();
+                        inFrontEnd = true;
+                        continue;
+                    }
                     // The departure movie moved the player through the door. Never resume
                     // there, or keep a pointer into a collision world just unloaded.
                     player.setCollision(nullptr);
@@ -3252,10 +3266,17 @@ int main() {
                 if (racing.active()) racing.shutdown();
                 if (golf.active()) golf.shutdown();
                 if (estate.active()) estate.shutdown();
-                transition.reset();
-                handoff.cancel();
+                if (cogInterior.active()) cogInterior.shutdown();
                 abandonZoneLoad();
-                uiState.teleportRequest = relocated; // taken next frame
+                handoff.relocate();
+                motion = {};
+                sentState = nullptr;
+                gStreetCell.pending = false;
+                uiState.teleportRequest = 0;
+                uiState.teleportFromMap = uiState.playgroundRequest = uiState.homeRequest = false;
+                player.setPlatform(nullptr, 0, 0, 0, 0);
+                player.setCollision(nullptr);
+                transition.startRelocation(relocated);
                 toast = "The connection dropped, so you're back outside.";
                 toastAge = -4.0f; // 7 s: still up for a while after the ~4 s teleport
             }
@@ -3402,7 +3423,7 @@ int main() {
                     localLookFromServer = true;
                 }
             }
-            if (net.inZone()) {
+            if (net.inZone() && !handoff.relocating()) {
                 // Our motion: setSmPosHpr at 5 Hz while moving, one final sample + setSmStop when
                 // we stop, setAnimState on clip changes (DistributedSmoothNode / LocalToon).
                 bool movingNowGame = false; // ---- minigame broadcast ----

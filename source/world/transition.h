@@ -63,6 +63,15 @@ public:
     // Start departure transitions
     void startTunnelOut(u32 targetZone, const Exit& exit, const Player& player, const Place& place, net::Client* net);
     void startDoorOut(u32 targetZone, const Exit& exit, const Player& player, const Place& place, u32 doorDoId, net::Client* net);
+    // The district already put this Toon outside an expired activity.
+    // Use the ordinary loading card without announcing a second departure.
+    void startRelocation(u32 targetZone) {
+        reset();
+        type_ = TransitionType::Teleport;
+        phase_ = TransitionPhase::BlackFrame;
+        targetZone_ = targetZone;
+        fadeAlpha_ = 1.0f;
+    }
     void startTeleportOut(u32 targetZone, const Player& player, net::Client* net);
     void startDied(u32 safezoneId, const Player& player, net::Client* net);
     void startTeleportIn(const Player& player, net::Client* net);
