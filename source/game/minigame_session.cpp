@@ -56,13 +56,14 @@ void MinigameSession::setPhase(Phase p) {
 }
 
 void MinigameSession::unloadCatch() {
-    assetBatch_.clear();
-    ::tt::gpu::frameSync();
     ground_.unload();
     for (auto& o : objects_) o.unload();
 }
 
 void MinigameSession::unloadCurrent() {
+    // Purchase models share the Catch batch, even on non-Catch rides.
+    // Forget completed paths and cancel staged loads before retiring models.
+    assetBatch_.clear();
     ::tt::gpu::frameSync();
     rewardStage_.unload();
     roomStage_.unload();

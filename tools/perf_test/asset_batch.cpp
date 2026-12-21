@@ -43,6 +43,29 @@ bool AssetLoader::takeAnim(LoadTicket ticket, tt::render::Anim &anim) {
     anim.ready = true;
     return true;
 }
+// The trolley reuses both purchase destinations at the same paths on
+// every trip. Exercise a repeat and an interrupted load before retrying.
+static void repeatPurchase() {
+    BasicAssetBatch<32> batch;
+    tt::render::Model reward, room;
+    for (int ride = 0; ride < 4; ++ride) {
+        assert(batch.load(reward, "purchase_reward.ttm"));
+        assert(batch.load(room, "purchase_room.ttm"));
+        batch.pump();
+        assert(active == 2);
+        if (ride != 2) {
+            status[nextTicket - 1] = status[nextTicket] = LoadStatus::Ready;
+            batch.pump();
+            assert(reward.loaded() && room.loaded());
+        }
+        batch.clear();
+        reward.unload();
+        room.unload();
+        batch.pump();
+        assert(active == 0 && !reward.loaded() && !room.loaded());
+    }
+}
+
 int main() {
     AssetBatch batch;
     tt::render::Model models[160];
@@ -128,6 +151,7 @@ int main() {
     for (int i = 0; i < 7; ++i)
         assert(models[i].ready);
     batch.clear();
+    repeatPurchase();
     std::printf("AssetBatch 160 destinations: direct main-thread loads 160 -> 0, peak staging 4, "
                 "admissions/publications spread over %d frames; cancellation/failure/full/reuse PASS; "
                 "descriptor bytes %zu\n",
