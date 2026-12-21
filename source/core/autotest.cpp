@@ -269,12 +269,12 @@ const Step kScript[] = {
     // ---- end padnav ----
     {1.0f, 0, 0, 0, KEY_TOUCH, tabX(0), kTabY, 0, "tab: map (teleport)"},
     {8.0f, 0, 0, 0, KEY_TOUCH, 60, kHoodTapY, 0, "move: teleport", "move_teleport**"},
-    // Opt in after a fixture returns the Toon to the title from another zone.
-    {1.0f, 0, 0, 0, KEY_TOUCH, 160, 150, 0, "recover: offline"},
-    {4.0f, 0, 80, 0, 0, -1, -1, 0, "recover: move", "recovered"},
     {5.0f, 0, 0, 0, 0, -1, -1, 0, "see boat", "boat"},
     {20.0f, 0, 60, 0, 0, -1, -1, 0, "swim: harbor", "swim*"}, // includes a teleport to 1000
     {6.0f, 0, 0, 0, 0, -1, -1, 0, "ride boat", "ride"},
+    // Opt in after a fixture returns the Toon to the title from another zone.
+    {1.0f, 0, 0, 0, KEY_TOUCH, 160, 150, 0, "recover: offline"},
+    {4.0f, 0, 80, 0, 0, -1, -1, 0, "recover: move", "recovered"},
     {8.0f, 0, 0, 0, KEY_TOUCH, 100, kHoodTapY, 0, "teleport DG", "hood_dg"},
     {8.0f, 0, 0, 0, KEY_TOUCH, 180, kHoodTapY, 0, "teleport BR", "hood_br"},
     {1.2f, 0, 0, 0, KEY_TOUCH, int(ui::pad::hoods::kTabHomeX + ui::pad::hoods::kHomeW / 2),

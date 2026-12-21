@@ -4,7 +4,8 @@ Use the local Loopy fixture and select 'tab: map (teleport),move: teleport,recov
 with shots off. Have the fixture eject the Toon on arrival in the quiet zone or
 after its first stationary pose in the Dock. The script waits on the title and
 touches Play offline, then walks forward across Central. Pass the resulting
-log.txt to this tool. A negative control is a launch without an ejection.
+log.txt to this tool. To check a departure on deck add 'see boat,ride boat'
+before 'recover:' and eject after the Toon boards. A negative control is a launch without an ejection.
 """
 from pathlib import Path
 import re
@@ -22,7 +23,12 @@ def check(text):
     tail = text.split('net: ejected')[1]
     if 'prof: late ' in tail:
         raise ValueError('late frame during or after the return to the title')
-    for marker in ('travel: abandoned load card, controls released', 'fe_theme.tsnd (',
+    if "autotest: step " in text and "'ride boat'" in text:
+        if 'deck loaded' not in text or 'travel: released Dock ferry on disconnect' not in tail:
+            raise ValueError('no ferry cleanup')
+    elif 'travel: abandoned load card, controls released' not in tail:
+        raise ValueError('no load card cleanup')
+    for marker in ('fe_theme.tsnd (',
                    "'recover: offline'", 'place: prepared metadata for zone 2000',
                    'place: zone 2000 streamed', 'entry: zone 2000 foreground ready=1',
                    'ttc_nbrhood.tsnd ('):

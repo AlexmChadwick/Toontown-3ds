@@ -1010,6 +1010,15 @@ int main() {
         // If the selected Toon disappeared while offline, let the player
         // pick from the new roster. A fatal disconnect returns to the title.
         if (netStarted && (net.fatal() || net.avatarListReady())) {
+            // A fatal departure need not deliver BoatGone. Release the
+            // deck, moving piers and sound tickets before the new session.
+            tt::gpu::fenceForZoneLoad();
+            player.setPlatform(nullptr, 0, 0, 0, 0);
+            const bool leftFerry = boat.active();
+            boatRider = false;
+            boat.setZone(0);
+            boat.shutdown();
+            if (leftFerry) TT_LOG("travel: released Dock ferry on disconnect");
             remoteToons.clear();
             // The picker bypasses the world loop, including its normal card
             // cleanup. Leaving a card open here would mask all title input.
@@ -1023,7 +1032,6 @@ int main() {
             lastExitZone = 0;
             uiState.teleportRequest = 0;
             uiState.teleportFromMap = uiState.playgroundRequest = uiState.homeRequest = false;
-            player.setPlatform(nullptr, 0, 0, 0, 0);
             player.setCollision(nullptr);
             if (level.active()) level.shutdown();
             if (cogInterior.active()) cogInterior.shutdown();
