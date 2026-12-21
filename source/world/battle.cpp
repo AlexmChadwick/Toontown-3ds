@@ -545,6 +545,7 @@ void Battle::retarget(const net::Battle& nb, uint32_t nowMs) {
 // ============================================================ state machine
 void Battle::onState(net::Client& client, const net::Battle& nb, uint32_t nowMs) {
     if (phase_ == BattlePhase::Movie) clearFx();
+    healing_ = false;
     state_ = nb.state;
     bool localActive = false, localRunning = false;
     const int li = memberIndex(nb.toons, nb.numToons, localId_);
@@ -1034,13 +1035,28 @@ void Battle::runFx(uint32_t nowMs) {
 }
 
 // ============================================================ per frame
+// Group Toon-Up also needs a partner. A running or pending Toon can
+// still appear in setMembers while the server rearranges the formation.
+static uint32_t healPartner(const net::Battle& nb, uint32_t local, uint32_t target = 0) {
+    for (int i = 0; i < nb.numToons; ++i) {
+        const uint32_t id = nb.toons[i];
+        if (id == local || (target && id != target)) continue;
+        if ((nb.toonsActive & ~nb.toonsRunning) & (1u << i)) return id;
+    }
+    return 0;
+}
+
+static bool healCancelled(const net::Battle& nb, uint32_t local) {
+    if (nb.chosenStateSeq != nb.stateSeq) return false;
+    for (int i = 0; i < nb.numChosen; ++i) {
+        if (nb.chosenIds[i] == local) return nb.chosenTrack[i] == -2; // BattleBase.UN_ATTACK
+    }
+    return false;
+}
+
 void Battle::autoPick(net::Client& client, const net::Battle& nb) {
     const net::OwnStats& st = client.ownStats();
-    // TownBattle.checkHealTrapLure: a lone toon cannot toon-up (toons never heal themselves).
-    uint32_t healTarget = 0;
-    for (int i = 0; i < nb.numToons && !healTarget; ++i) {
-        if (nb.toons[i] != localId_) healTarget = nb.toons[i];
-    }
+    const uint32_t healTarget = healPartner(nb, localId_);
     auto usable = [&](int track, int level) {
         if (track == kTrackHeal && !healTarget) return false;
         return st.trackAccess[track] && level < gags::levelsUnlocked(track, st.experience[track]) &&
@@ -1103,14 +1119,25 @@ void Battle::perform(net::Client& client, const BattleAction& a, uint32_t nowMs)
     const uint32_t id = battleId_;
     if (id == 0) return;
     switch (a.kind) {
-    case BattleAction::Attack:
+    case BattleAction::Attack: {
         if (phase_ != BattlePhase::Input || chose_) return;
+        const bool group = attackAffectsGroup(a.track, a.level);
+        const net::Battle* nb = nullptr;
+        if (a.track == kTrackHeal) {
+            nb = client.localBattle();
+            if (!nb || nb->doId != id || (!group && !a.target) ||
+                !healPartner(*nb, localId_, group ? 0 : a.target)) return;
+        }
         if (client.sendBattleRequestAttack(id, int8_t(a.track), int8_t(a.level),
-                                           attackAffectsGroup(a.track, a.level) ? -1 : int32_t(a.target))) {
+                                           group ? -1 : int32_t(a.target))) {
+            healing_ = nb != nullptr;
+            healTarget_ = group ? 0 : a.target;
+            previousCancel_ = nb && healCancelled(*nb, localId_);
             chose_ = true;
             phase_ = BattlePhase::Chosen;
         }
         break;
+    }
     case BattleAction::Pass:
         if (phase_ != BattlePhase::Input || chose_) return;
         if (client.sendBattleRequestAttack(id, int8_t(kAttackPass), -1, -1)) {
@@ -1232,6 +1259,19 @@ void Battle::update(net::Client& client, uint32_t nowMs, float dt, const CogPose
         if (!faceOffSent_ && nb->numToons > 0 && nb->toons[0] == localId_ && int32_t(nowMs - faceOffEndMs_) >= 0) {
             if (client.sendBattleFaceOffDone(battleId_)) faceOffSent_ = true;
         }
+    }
+    // A Toon running away can invalidate another player's Toon-Up. The
+    // AI clears that response. Reopen the original timer only for our own
+    // cancellation, ignoring repeated snapshots while a new pick is in flight.
+    if (healing_ && phase_ == BattlePhase::Chosen && !running_ &&
+        state_ == net::BattleStateId::WaitForInput) {
+        const bool cancelled = healCancelled(*nb, localId_);
+        if (cancelled && (!previousCancel_ || !healPartner(*nb, localId_, healTarget_))) {
+            healing_ = chose_ = false;
+            phase_ = BattlePhase::Input;
+            autoAtMs_ = nowMs + autoDelayMs_;
+        }
+        previousCancel_ = cancelled;
     }
     // WaitForInput: the 20 s countdown; the AI is waiting for requestAttack / toonRequestRun / timeout.
     if (phase_ == BattlePhase::Input) {

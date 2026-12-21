@@ -157,7 +157,7 @@ void BattlePanel::text(float x, float y, float scale, u32 color, const char* fmt
 uint32_t BattlePanel::targetFor(const world::BattleView& v, int track) const {
     if (track == world::kTrackHeal) {
         for (int i = 0; i < v.numToons; i++)
-            if (v.toons[i].active && !v.toons[i].local) return v.toons[i].doId;
+            if (v.toons[i].active && !v.toons[i].running && !v.toons[i].local) return v.toons[i].doId;
         return 0;
     }
     if (target_ < v.numCogs && v.cogs[target_].active) return v.cogs[target_].doId;
@@ -177,7 +177,7 @@ bool BattlePanel::usable(const world::BattleView& v, const BattleGags& g, int tr
         lured += v.cogs[i].lured;
         trappedOrLured += v.cogs[i].lured || v.cogs[i].trapped;
     }
-    if (track == world::kTrackHeal && v.numToons == 1) return false;
+    if (track == world::kTrackHeal) return targetFor(v, track) != 0;
     if (track == world::kTrackTrap && (trappedOrLured == v.numCogs || lured == v.numCogs)) return false;
     if (track == world::kTrackLure && lured == v.numCogs) return false;
     return world::attackAffectsGroup(track, level) || targetFor(v, track) != 0;

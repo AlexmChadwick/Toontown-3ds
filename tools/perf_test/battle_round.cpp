@@ -147,7 +147,68 @@ static void lateCogs() {
     street.active = room.active = false;
 }
 
+static void chosen(int localTrack, int otherTrack) {
+    receive(field::k_setChosenToonAttacks, [=](auto& w) {
+        w.u16(8); w.u32(102); w.u32(101);
+        w.u16(4); w.i16(otherTrack); w.i16(localTrack);
+        w.u16(4); w.i16(-1); w.i16(0);
+        w.u16(8); w.i32(-1); w.i32(102);
+    });
+}
+
+static void healerRetry() {
+    start(2000);
+    const uint32_t deadline = battle.inputEndMs_;
+    battle.perform(client, {Action::Attack, world::kTrackHeal, 0, 101}, 2010);
+    assert(wire.sent == 0);
+    battle.perform(client, {Action::Attack, world::kTrackHeal, 1, 0}, 2020);
+    chosen(-2, -1);
+    tick(2030);
+    assert(battle.phase() == Phase::Input && battle.inputEndMs_ == deadline);
+    battle.perform(client, {Action::Attack, world::kTrackHeal, 0, 102}, 2040);
+    chosen(-2, 4);
+    tick(2050);
+    assert(battle.phase() == Phase::Chosen && wire.sent == 2);
+    chosen(0, 4);
+    tick(2060);
+    chosen(-2, -1);
+    tick(2070);
+    assert(battle.phase() == Phase::Input && battle.inputEndMs_ == deadline);
+}
+
+static void healer() {
+    start(1000);
+    battle.perform(client, {Action::Attack, world::kTrackHeal, 0, 102}, 1100);
+    assert(battle.phase() == Phase::Chosen && wire.sent == 1 && wire.last == field::k_requestAttack);
+    chosen(0, -2); // A peer's UN_ATTACK must not reset us.
+    tick(1200);
+    assert(battle.phase() == Phase::Chosen);
+
+    // A Toon-Up target runs away. The server sends UN_ATTACK to the healer.
+    receive(field::k_setMembers, [](auto& w) {
+        w.u16(4); w.u32(1);
+        w.string(""); w.string(""); w.string("0"); w.string(""); w.string("9");
+        w.u16(8); w.u32(101); w.u32(102);
+        w.string(""); w.string(""); w.string("0"); w.string("1"); w.i16(0);
+    });
+    chosen(-2, -1);
+    tick(1300);
+    assert(battle.phase() == Phase::Input);
+    battle.perform(client, {Action::Attack, world::kTrackHeal, 1, 0}, 1400);
+    assert(battle.phase() == Phase::Input && wire.sent == 1);
+    battle.perform(client, {Action::Attack, world::kTrackThrow, 0, 1}, 1500);
+    tick(1600);
+    chosen(-2, -1); // Peers can repeat the old list before our replacement is processed.
+    tick(1700);
+    assert(battle.phase() == Phase::Chosen && wire.sent == 2);
+    chosen(world::kTrackThrow, -1);
+    tick(1800);
+    assert(battle.phase() == Phase::Chosen && wire.sent == 2);
+}
+
 int main() {
+    healerRetry();
+    healer();
     lateCogs();
     slowPeer();
     puts("Battle round checks passed");

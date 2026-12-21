@@ -396,6 +396,8 @@ private:
     bool faceOffSent_ = false;
     uint32_t inputEndMs_ = 0;
     bool chose_ = false;
+    bool healing_ = false, previousCancel_ = false;
+    uint32_t healTarget_ = 0;
     bool timeoutSent_ = false;
     uint32_t adjustDoneAtMs_ = 0;
     bool adjustPending_ = false;
