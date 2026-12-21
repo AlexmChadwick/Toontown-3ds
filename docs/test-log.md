@@ -7,6 +7,56 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-21, Short effects at 60 FPS, 26d6dab
+
+Host check with TT_DATA set to the extracted CIA data directory. Run
+`bash tools/perf_test/round_host.sh`. All 44 checks passed. The first
+attempt to include audio_target used the device header search path.
+Selecting the loader stubs first fixed the host build. The new test
+steps the actual loader and mixer with simulated NDSP. Across 21 cues
+and all four rate and model combinations, 564 submissions preserved
+the expected samples and metadata. Checks include an in-flight rate
+switch, cancellation, early playback, a busy or absent worker, low
+linear memory and a cue too large for read-ahead. ASan and UBSan
+passed. The same check on 0aec4a1 failed at New 60 because it queued
+only the file open. A separate worker comparison matched bytes for 175
+short effects and exercised staging and fallback on 180.
+
+The host performance suite also passed. Its boot subset had no mono
+streams. The audio checks above used the complete game bake. Host runs
+do not measure console FPS or memory. The ARM build retained the toolchain
+crtn.o warning. The complete CIA and full 3DSX each verified 8,398 files.
+
+Azahar with stereo at 100 percent, host output muted, screenshots off
+and bundled CIA data. Repeat two Sound attacks in the local four-Cog
+fixture. Both movies must complete before reward and exit. Every run
+reported 17 effects in five steps over 29,678 ms, then nine effects in
+one step over 9,600 ms. Both models mapped DSP memory and started music
+and effects. The New profile retained its full draw distance of 740.
+Gameplay excludes startup and target changes. FPS is the mean of
+recorded windows. Gap is in VBlanks. Audio is the largest sampled
+main-thread audio time from profile summaries and late reports. Heap
+is peak sampled KB used. Linear and VRAM show minimum sampled free KB.
+
+| Build | Target | FPS | Low | Late / starts | Gap | Startup late | Peak audio ms | Heap KB | Linear free KB | VRAM free KB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 308bb44 | Old 60 | 59.81 | 59.7 | 0/3180 | 1 | 2/59 | 0.1 | 7998 | 9099 | 4194 |
+| 308bb44 A | New 60 | 59.59 | 53.9 | 12/3169 | 2 | 2/59 | 11.33 | 8890 | 7759 | 4194 |
+| 308bb44 B | New 60 | 59.61 | 53.8 | 11/3170 | 2 | 2/59 | 12.93 | 9074 | 7759 | 4194 |
+| 308bb44 | New 30 | 29.91 | 29.9 | 0/1590 | 2 | 1/31 | 18.5 | 8882 | 7759 | 4194 |
+| 26d6dab A | New 60 | 59.81 | 59.7 | 0/3180 | 1 | 2/59 | 0.1 | 8890 | 7759 | 4194 |
+| 26d6dab | Old 60 | 59.81 | 59.7 | 0/3180 | 1 | 2/60 | 0.1 | 7999 | 9099 | 4194 |
+| 26d6dab | New 30 | 29.91 | 29.9 | 0/1590 | 2 | 1/31 | 8.6 | 8882 | 7759 | 4194 |
+| 26d6dab | Old 30 | 29.9 | 29.9 | 0/1590 | 2 | 1/31 | 13.8 | 8991 | 8192 | 4194 |
+| 26d6dab B | New 60 | 59.81 | 59.7 | 0/3180 | 1 | 2/59 | 0.1 | 8994 | 7759 | 4194 |
+
+All 17 detailed late reports across the two earlier New 60 runs cited
+audio as the largest section. Six other late starts lacked individual
+reports. The first new run overlapped a brief host compile. The repeat
+ran after the host suites finished. At 60 FPS a short preview can now
+use an extra temporary 262,656 bytes of ordinary heap on New 3DS.
+The Old 60 and both 30 FPS preview paths retain their previous behavior.
+
 ### 2026-12-21, Old 60 detail across a teleport and both Central HQ doors
 
 Azahar Old 3DS with stereo at 100 percent and muted output. Compare

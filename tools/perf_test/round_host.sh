@@ -30,6 +30,8 @@ run() {
         "$out/$test" "$data"/zones/{2000,2200,2300}.tz
     elif [[ $test == ride_preview ]]; then
         "$out/$test" "$data/zones"
+    elif [[ $test == audio_target ]]; then
+        "$out/$test" "$data"/audio/{SA_hangup,SA_rubber_stamp,Cog_Death,ENC_cogfall_apart,toon_hit,sound_*,mat_crash_*,boat_*}.tsnd
     elif [[ $test == prefill ]]; then
         "$out/$test" "$data/audio/encntr_general_bg.tsnd" "$data/audio/st_2000.tsnd" "$data/audio/in_2000.tsnd" romfs/baked/audio/ttc_nbrhood.tsnd
     elif [[ $test == zone_open ]]; then
@@ -56,6 +58,7 @@ run battle_round -Itools/perf_test/stubs tools/perf_test/battle_round.cpp source
     source/net/*.cpp source/game/*_logic.cpp source/game/name_tables.cpp source/quest/quest_{data,text}.cpp \
     source/world/{toon_dna,suit_path,level_spec}.cpp source/ui/gag_data.cpp tools/nettest/log_host.cpp -lpthread
 run battle_cache -O2 tools/perf_test/battle_cache.cpp
+run audio_target -O2 -iquote tools/perf_test/loader_stubs -Itools/perf_test/loader_stubs tools/perf_test/audio_target.cpp
 run boat_sounds -O2 tools/perf_test/boat_sounds.cpp
 run room_sounds -O2 tools/perf_test/room_sounds.cpp
 run menu_music -O2 tools/perf_test/menu_music.cpp
