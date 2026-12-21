@@ -2227,9 +2227,12 @@ int main() {
                 }
             }
         }
-        if (uiState.infoButtonPressed) { // the info panel's Hop off / Leave button is B
+        if (uiState.infoButtonPressed) {
             uiState.infoButtonPressed = false;
-            in.down |= KEY_B;
+            // The shared info panel consumes A, including on the touch button.
+            // Never turn a late tap on Swing into a request to leave the course.
+            if (!golf.active()) in.down |= KEY_B;
+            else if (golf.canSwing()) in.down |= KEY_A;
         }
         tt::world::BattleAction battleAction;
         while (ui.battle().popAction(battleAction)) {
@@ -4808,6 +4811,7 @@ int main() {
         }
         if (golf.active()) {
             ctx.infoTitle = golf.title();
+            ctx.infoButton = golf.canSwing() && !golf.loadingAssets() ? "Swing" : nullptr;
             for (int i = 0; i < 3; i++) ctx.infoLines[i] = golf.line(i);
         }
         if (level.active() && level.loadingAssets()) {

@@ -21,6 +21,7 @@ public:
     bool loadingAssets() const {
         return assetBatch_.loading();
     }
+    bool canSwing() const { return canSwing_; }
     bool active() const { return active_; }
     void handleEvent(const net::Event& ev, net::Client& client, uint32_t nowMs);
     void update(net::Client& client, const circlePosition& pad, uint32_t keysDown, float dt, uint32_t nowMs);
