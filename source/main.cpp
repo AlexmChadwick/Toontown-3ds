@@ -2311,6 +2311,9 @@ int main() {
         transition.applyInput(in.pad, in.held, in.down);
         tt::prof::lap(tt::prof::kInput);
         const circlePosition minigamePad = in.pad;
+        // Preserve the course controls after UI consumption but before the
+        // walking input is suppressed. Ignore the press that boarded the kart.
+        const u32 golfButtons = golf.active() ? in.down : 0;
         talk.update(dt);
         if (talk.locked() || tutorial.active()) { // talking to an NPC / a QuestScript: the dialog panel has the buttons
             in.pad.dx = 0;
@@ -3899,7 +3902,7 @@ int main() {
                 // The countdown is the stock 3D clock over the station (TrolleyRide::draw2D), Hop off
                 // the bottom panel's button.
                 tt::prof::lap(tt::prof::kNet);
-                golf.update(net, minigamePad, in.down, dt, nowMs);
+                golf.update(net, minigamePad, golfButtons, dt, nowMs);
                 tt::prof::lap(tt::prof::kGolf);
                 if (const u32 home = golf.popReturn()) {
                     golf.shutdown();
