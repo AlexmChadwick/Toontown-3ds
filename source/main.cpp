@@ -3147,6 +3147,10 @@ int main() {
         if (netStarted) {
             const u32 nowMs = tt::net::plat::nowMs();
             net.update(nowMs);
+            if (net.takeHomeFailure()) {
+                toast = "Couldn't go home. Try again!";
+                toastAge = 0.0f;
+            }
             tt::net::Event ev;
             while (net.pollEvent(ev)) {
                 if (ev.type == tt::net::EventType::EnteredZone) motion.refresh();

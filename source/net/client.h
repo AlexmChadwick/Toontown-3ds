@@ -1540,7 +1540,12 @@ public:
     void setLevelBattlePlacer(LevelBattlePlacer fn, void* user) { levelBattlePlacer_ = fn; levelBattlePlacerUser_ = user; }
     // ---- end facility levels ----
     bool requestHome();
-    void cancelHome() { homePending_ = false; }
+    void cancelHome() { homePending_ = homeFailed_ = false; }
+    bool takeHomeFailure() {
+        const bool failed = homeFailed_;
+        homeFailed_ = false;
+        return failed;
+    }
     bool sendEstateClientReady(uint32_t doId);
     bool sendHouseEnter(uint32_t doId);
     bool sendHouseExit(uint32_t doId);
@@ -2159,7 +2164,8 @@ private:
     LevelBlocker levelBlockers_[kMaxLevelBlockers] = {};
     LevelEntityObj levelEntities_[kMaxLevelEntities] = {};
     uint32_t estateManagerDoId_ = 0;
-    bool homePending_ = false;
+    uint32_t homeSentMs_ = 0;
+    bool homePending_ = false, homeFailed_ = false;
     Estate estate_{};
     HouseInterior houseInterior_{};
     Closet closet_{};

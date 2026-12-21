@@ -140,6 +140,27 @@ static void goHome(Client& c, Wire& wire) {
     reply(123, 61000);
     assert(c.inZone() && c.zoneId() == 61000);
 
+    // Duplicate taps must not renew the timeout. Also cross the millisecond
+    // wrap and verify an expired answer cannot redirect the waiting Toon.
+    for (uint32_t start : {10000u, 0xfffff000u}) {
+        enter(c, wire, 2000);
+        c.estateManagerDoId_ = manager;
+        c.now_ = start;
+        assert(c.requestHome());
+        c.update(start + 14999);
+        assert(c.requestHome() && wire.count == 1 && !c.takeHomeFailure());
+        c.update(start + 15000);
+        assert(!c.homePending_ && c.takeHomeFailure() && !c.takeHomeFailure());
+        reply(123, 61000);
+        assert(c.inZone() && c.zoneId() == 2000 && wire.count == 1);
+        assert(c.requestHome() && wire.count == 2);
+        reply(0, 0);
+        assert(c.takeHomeFailure() && !c.homePending_);
+        assert(c.requestHome());
+        c.cancelHome();
+        c.update(start + 30000);
+        assert(!c.takeHomeFailure());
+    }
     enter(c, wire, 2000);
     c.estateManagerDoId_ = manager;
     for (uint32_t zone : {0u, 1u, 1000u, 60999u, 1u << 20}) {

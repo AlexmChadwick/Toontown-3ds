@@ -25,6 +25,9 @@ constexpr uint16_t kUberInterest = 2;
 constexpr uint16_t kZoneInterest = 3;
 constexpr uint32_t kQuietZone = 1; // OTPGlobals.QuietZone
 constexpr uint32_t kStepTimeoutMs = 20000;
+// HouseGlobals.TELEPORT_TIMEOUT. Stock has no estate manager and disables
+// this optional timer. Bound unanswered requests on servers that provide one.
+constexpr uint32_t kHomeTimeoutMs = 15000;
 constexpr uint32_t kBackoffMinMs = 1000;
 constexpr uint32_t kBackoffMaxMs = 30000;
 constexpr uint32_t kRxBufferSize = 0x10000;
@@ -705,6 +708,11 @@ void Client::onSessionStart() {
 void Client::update(uint32_t nowMs) {
     now_ = nowMs;
     if (!transport_) return;
+    // Expire before dispatch so a late answer cannot start a new trip.
+    if (homePending_ && now_ - homeSentMs_ >= kHomeTimeoutMs) {
+        homePending_ = false;
+        homeFailed_ = true;
+    }
     switch (state_) {
     case State::Idle:
     case State::Failed:
@@ -1279,6 +1287,7 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
         if (!r.ok() || !homePending_ || state_ != State::InZone) return;
         if (owner == 0 && destination == 0) {
             cancelHome();
+            homeFailed_ = true;
             return;
         }
         if (owner != avatarId_) return;
@@ -5860,8 +5869,11 @@ bool Client::requestHome() {
     TT_NET_UPDATE(w, estateManagerDoId_, EstateManager, getEstateZone);
     w.u32(avatarId_);
     w.string(ownName_);
-    homePending_ = finish(w);
-    return homePending_;
+    if (!finish(w)) return false;
+    homeSentMs_ = now_;
+    homePending_ = true;
+    homeFailed_ = false;
+    return true;
 }
 
 bool Client::sendEstateClientReady(uint32_t doId) {
