@@ -29,12 +29,16 @@ int main() {
         in = calcLaserTile(16.5f, 5.0f, 16.0f, 16.0f, 8, 8, &tx, &ty);
         assert(!in && tx == -1);
 
-        // Hazard symbol checks
-        assert(!isLaserHazard(0));  // blank
-        assert(!isLaserHazard(1));  // number 1
-        assert(!isLaserHazard(9));  // number 9
-        assert(isLaserHazard(12));  // hidden bomb
-        assert(isLaserHazard(13));  // bomb
+        // DistributedLaserField.gridSymbols installs HiddenBomb and Skull
+        // at 11 and 12. Its unused Bomb definition is not in the table.
+        // Triangle (13) is safe. Check all symbols and the wire ordering.
+        const uint8_t field[] = {3, 2, 0, 11, 12, 13, 10, 17};
+        for (int sym = 0; sym < 18; ++sym)
+            assert(isLaserHazard(sym) == (sym == 11 || sym == 12));
+        assert(isLaserHazard(laserSymbol(field, sizeof field, 0, 1)));
+        assert(isLaserHazard(laserSymbol(field, sizeof field, 1, 0)));
+        assert(!isLaserHazard(laserSymbol(field, sizeof field, 1, 1)));
+        assert(!isLaserHazard(laserSymbol(field, 4, 1, 0)));
         std::printf("pass: laser field tile indexing and hazard detection\n");
     }
 
