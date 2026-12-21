@@ -39,7 +39,7 @@ bool PatternGame::init(const char* root) {
     patternSubmitted_ = false;
 
     char path[256];
-    std::snprintf(path, sizeof(path), "%s/pattern_stage.ttm", root);
+    std::snprintf(path, sizeof(path), "%spattern_stage.ttm", root);
     assetBatch_.load(stageModel_, path);
     assetBatch_.load(minnieModel_, "sdmc:/3ds/toontown3ds/data/chars/minnie_800.ttm");
     for (int i = 0; i < 4; ++i) assetBatch_.load(minnieClips_[i], kMinnieClipPaths[i]);

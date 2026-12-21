@@ -120,11 +120,11 @@ bool RaceGame::init(const char* root) {
     }
 
     char path[256];
-    std::snprintf(path, sizeof(path), "%s/race_track.ttm", root);
+    std::snprintf(path, sizeof(path), "%srace_track.ttm", root);
     assetBatch_.load(trackModel_, path);
-    std::snprintf(path, sizeof(path), "%s/race_chance_marker.ttm", root);
+    std::snprintf(path, sizeof(path), "%srace_chance_marker.ttm", root);
     assetBatch_.load(markerModel_, path);
-    std::snprintf(path, sizeof(path), "%s/race_chance_card.ttm", root);
+    std::snprintf(path, sizeof(path), "%srace_chance_card.ttm", root);
     assetBatch_.load(cardModel_, path);
     for (int i = 0; i < 4; ++i) markerPos_[i] = -1, markerHideIn_[i] = -1.0f;
 
