@@ -11,31 +11,32 @@ namespace {
 using tt::golf::Movie;
 using tt::golf::Ball;
 
-// Reference implementation from the original 3DS recorder.
-bool predictable(const Movie& movie, uint16_t index, float error) {
+// Repeated erase mirrors GolfHoleBase.processRecording mutating a list during iteration.
+bool predictable(const Movie& movie, uint16_t index, double error) {
     if (!index || index + 1 >= movie.count) return false;
     const uint16_t first = movie.frameIds[index - 1];
     const uint16_t last = movie.frameIds[index + 1];
     if (last == first) return false;
-    const float t = float(movie.frameIds[index] - first) / float(last - first);
+    const double t = double(last - movie.frameIds[index]) / double(last - first);
     const Ball& a = movie.frames[index - 1]; const Ball& b = movie.frames[index]; const Ball& c = movie.frames[index + 1];
-    return std::fabs((a.x + (c.x - a.x) * t) - b.x) <= error &&
-           std::fabs((a.y + (c.y - a.y) * t) - b.y) <= error &&
-           std::fabs((a.z + (c.z - a.z) * t) - b.z) <= error;
+    return std::fabs((a.x * t + c.x * (1 - t)) - b.x) <= error &&
+           std::fabs((a.y * t + c.y * (1 - t)) - b.y) <= error &&
+           std::fabs((a.z * t + c.z * (1 - t)) - b.z) <= error;
 }
 void repeatedErase(Movie& movie) {
-    float error = .05f;
+    double multiplier = 1.0;
     for (;;) {
         uint16_t removed = 0;
         for (uint16_t i = 1; i + 1 < movie.count;) {
-            if (!predictable(movie, i, error)) { ++i; continue; }
+            if (!predictable(movie, i, .05 * multiplier)) { ++i; continue; }
             for (uint16_t j = i; j + 1 < movie.count; ++j) {
                 movie.frames[j] = movie.frames[j + 1]; movie.frameIds[j] = movie.frameIds[j + 1];
             }
-            --movie.count; ++removed;
+            --movie.count; ++removed; ++i;
         }
-        if (removed <= 5 || movie.count <= 120) break;
-        error *= 1.25f;
+        if (removed > 5) multiplier = 1.0;
+        else if (movie.count > 120) multiplier *= 1.25;
+        else break;
     }
 }
 

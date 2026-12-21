@@ -352,41 +352,49 @@ bool Physics::takeOutOfBoundsReset() {
 }
 void step(Ball& b,float dt){if(b.resting)return;b.vz+=kGravity*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;if(b.z<=kRadius){b.z=kRadius;if(std::fabs(b.vz)>.25f)b.vz=-b.vz*.15f;else b.vz=0;b.vx*=.986f;b.vy*=.986f;if(std::fabs(b.vx)+std::fabs(b.vy)+std::fabs(b.vz)<.03f){b.vx=b.vy=b.vz=0;b.resting=true;}}}
 bool inCup(const Ball&b,float x,float y,float z){float dx=b.x-x,dy=b.y-y,dz=b.z-z;return dx*dx+dy*dy+dz*dz<=.375f*.375f;}
-static bool predictable(const Movie& movie, uint16_t previous, uint16_t index, float error) {
+static bool predictable(const Movie& movie, uint16_t previous, uint16_t index, double error) {
     const uint16_t first = movie.frameIds[previous];
     const uint16_t last = movie.frameIds[index + 1];
-    if (last == first) return false;
-    const float t = float(movie.frameIds[index] - first) / float(last - first);
+    if (last <= first) return false;
+    const double from = double(last - movie.frameIds[index]) / double(last - first);
+    const double to = 1.0 - from;
     const Ball& a = movie.frames[previous];
     const Ball& b = movie.frames[index];
     const Ball& c = movie.frames[index + 1];
-    return std::fabs((a.x + (c.x - a.x) * t) - b.x) <= error &&
-           std::fabs((a.y + (c.y - a.y) * t) - b.y) <= error &&
-           std::fabs((a.z + (c.z - a.z) * t) - b.z) <= error;
+    return std::fabs(a.x * from + c.x * to - b.x) <= error &&
+           std::fabs(a.y * from + c.y * to - b.y) <= error &&
+           std::fabs(a.z * from + c.z * to - b.z) <= error;
 }
 
 void reduceMovie(Movie& movie) {
-    if (movie.count < 3) return;
-    float error = .05f;
-    for (;;) {
-        // Compare against the last retained sample and the next unread one.
-        // This preserves the order of repeated erases without copying the
-        // rest of the trajectory for every point that gets dropped.
-        uint16_t kept = 1;
-        for (uint16_t i = 1; i < movie.count; ++i) {
-            if (i + 1 < movie.count && predictable(movie, kept - 1, i, error)) continue;
-            if (kept != i) {
-                movie.frames[kept] = movie.frames[i];
-                movie.frameIds[kept] = movie.frameIds[i];
+    // GolfHoleBase.processRecording removes from a Python list during
+    // iteration. A removal skips its successor for that pass. Compact in
+    // place without shifting the entire tail after every deletion.
+    double multiplier = 1.0;
+    while (movie.count > 2) {
+        uint16_t write = 1;
+        bool keepNext = false;
+        for (uint16_t read = 1; read < movie.count; ++read) {
+            if (!keepNext && read + 1 < movie.count &&
+                predictable(movie, write - 1, read, 0.05 * multiplier)) {
+                keepNext = true;
+                continue;
             }
-            ++kept;
+            keepNext = false;
+            if (write != read) {
+                movie.frames[write] = movie.frames[read];
+                movie.frameIds[write] = movie.frameIds[read];
+            }
+            ++write;
         }
-        const uint16_t removed = movie.count - kept;
-        movie.count = kept;
-        if (removed <= 5 || movie.count <= 120) break;
-        error *= 1.25f;
+        const int removed = movie.count - write;
+        movie.count = write;
+        if (removed > 5) multiplier = 1.0;
+        else if (movie.count > 120) multiplier *= 1.25;
+        else break;
     }
 }
+
 void recordRaw(Movie&m,Physics&p,const Ball&start,float power,float x,float y,float cupX,float cupY,float cupZ){
     // Only the prefix below count is valid. Each recorded sample writes
     // the ball and frame ID together, including after a rewind.
