@@ -74,7 +74,9 @@ def main():
         n = q.getNumQuestItems() if hasattr(q, 'getNumQuestItems') else 1
         if n is None or n < 1:
             n = 1
-        for npc in npcs:
+        # Flippy is inserted after the NPC table literal. Both visit tasks
+        # require his name and Toon Hall location. Task 165 returns to him.
+        for npc in npcs + ([2001] if questId in (164, 165, 12032) else []):
             for progress in sorted({0, n}):
                 # The destination NPC only matters once a task is done, or for tasks that are a
                 # visit at heart; elsewhere one NPC (HQ) is enough.
@@ -84,7 +86,7 @@ def main():
                     continue
                 # The finish / visit lists depend on the NPC alone (RecoverItem's also name the
                 # item), so every NPC is checked on a fixed sample of the other quests.
-                if npc != Quests.ToonHQ and type(q).__name__ != 'RecoverItemQuest' and questId % 7:
+                if npc not in (Quests.ToonHQ, 2001) and type(q).__name__ != 'RecoverItemQuest' and questId % 7:
                     continue
                 try:
                     msgs = q.getSCStrings(npc, progress)

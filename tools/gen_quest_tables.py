@@ -514,6 +514,24 @@ def build():
 
     # --- NPCs, zone titles, places, items, gags, cogs
     npc_dict = npcmod.get('NPCToonDict')
+    # Preserve the existing string pool order when adding later entries.
+    for nid in sorted(npc_dict):
+        S(npc_dict[nid][1])
+    npc_dict = dict(npc_dict)
+    # NPCToons assigns Flippy after the dictionary literal. Both Toon Hall
+    # variants supply the same zone and name, with different actor classes.
+    for node in ast.walk(npcmod.tree):
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            if not (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name)
+                    and target.value.id == 'NPCToonDict'):
+                continue
+            nid = npcmod.ev(target.slice)
+            entry = tuple(npcmod.ev(v) for v in node.value.elts[:2])
+            if nid in npc_dict and npc_dict[nid][:2] != entry:
+                raise ValueError(f'NPC {nid} has conflicting zone or name assignments')
+            npc_dict[nid] = entry
     npcs = []
     for nid in sorted(npc_dict):
         zone, name = npc_dict[nid][0], npc_dict[nid][1]
