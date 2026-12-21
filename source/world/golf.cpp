@@ -19,6 +19,10 @@ void GolfSession::shutdown() {
     kart_.unload();
     active_ = false;
     returnPending_ = 0;
+    // begin() reuses this session, including after an early exit during a swing.
+    sentJoined_ = sentCourseReady_ = sentRewardDone_ = false;
+    sentHoleReady_ = sentTee_ = swung_ = false;
+    recordedCycle_ = -1;
 }
 
 void GolfSession::begin(net::Client&, uint32_t zone, int8_t courseId, uint32_t nowMs) {
@@ -69,6 +73,9 @@ void GolfSession::handleEvent(const net::Event& ev, net::Client& client, uint32_
         if (!sentCourseReady_) sentCourseReady_ = client.sendGolfReadyCourse();
         TT_LOG("golf: course handshake joined=%d ready=%d", int(sentJoined_), int(sentCourseReady_));
     } else if (ev.type == net::EventType::GolfHoleUp) {
+        // Even a repeated hole has a fresh tee choice and can record cycle zero.
+        sentTee_ = false;
+        recordedCycle_ = -1;
         const net::GolfHole* h = client.golfHole();
         loadHole(h ? h->holeId : 0);
         sentHoleReady_ = client.sendGolfReadyHole();
