@@ -372,8 +372,10 @@ Key decisions:
      once on entry with working audio. Never probe SD every silent frame.
      `tools/perf_test/four_cogs.py` holds an isolated four-Cog input round
      for timings. Its optional `--movies` replays two scripted rounds with
-     four Cog replies and four defeats. Neither mode runs stock AI. `movieDone` is
-     resent until PlayMovie ends. Squirt plays its spray when the water leaves.
+     four Cog replies and four defeats. Neither mode runs stock AI. Retry
+     `movieDone` once after one second in PlayMovie. Each duplicate delays
+     the AI's five second fallback while it waits for another player.
+     Failed queue attempts do not count. Squirt plays its spray when the water leaves.
      An opening Sound gag, delayed Cog attacks and defeat cues can request
      one effect ahead. After frame submission audio::update does one open,
      metadata read or 16 KiB payload read on the main thread. No new voice

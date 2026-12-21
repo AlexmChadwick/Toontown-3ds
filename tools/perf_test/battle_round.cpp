@@ -1,0 +1,134 @@
+// Real client fields and battle state machine. Only the transport and FX are silent.
+#include <cassert>
+#include <cstdio>
+#include "audio/audio.h"
+#define private public
+#include "world/battle.h"
+#undef private
+#include "net/connection.h"
+#include "net/msg_types.h"
+
+namespace tt::world {
+class BattleFx {
+public:
+    void reset() {}
+    void prepareCue(const char*) {}
+    void onAttack(uint32_t, uint32_t, int, int, uint32_t, uint32_t, uint32_t, const Battle*) {}
+    void onHit(uint32_t, uint32_t, int, int, int, bool, const Battle*) {}
+    void onHeal(uint32_t, uint32_t, int) {}
+    void onDie(uint32_t, uint32_t) {}
+    BattleFx& movies() { return *this; }
+    float getLureOffset(uint32_t) { return 0; }
+};
+}
+#include "world/battle.cpp"
+void tt::audio::cancelPreparedSfx() {}
+
+using namespace tt;
+namespace field = tt::dc::DistributedBattle;
+using Phase = world::BattlePhase;
+using Action = world::BattleAction;
+
+struct Wire : net::Transport {
+    void connect(const char*, uint16_t) override {}
+    void disconnect() override {}
+    Status status() const override { return Status::Connected; }
+    uint32_t session() const override { return 1; }
+    const char* lastError() const override { return ""; }
+    int recvMessage(uint8_t*, uint32_t) override { return 0; }
+    void setHeartbeat(bool) override {}
+
+    bool busy = false;
+    int sent = 0;
+    uint16_t last = 0;
+    bool sendMessage(const uint8_t* msg, uint32_t size) override {
+        if (busy) return false;
+        net::DatagramReader r(msg, size);
+        assert(r.u16() == net::msg::CLIENT_OBJECT_SET_FIELD && r.u32() == 99);
+        last = r.u16();
+        assert(r.ok());
+        ++sent;
+        return true;
+    }
+};
+
+static net::Client client;
+static Wire wire;
+static world::Battle battle;
+static net::Battle& nb = client.battles_[0];
+
+template<class F>
+static void receive(uint16_t id, F write) {
+    uint8_t bytes[512];
+    net::DatagramWriter w(bytes, sizeof bytes);
+    write(w);
+    net::DatagramReader r(bytes, w.size());
+    assert(w.ok() && client.applyBattleField(nb, r, id, true));
+    assert(r.ok() && !r.remaining());
+}
+
+static void state(const char* name, uint32_t now) {
+    client.now_ = now;
+    receive(field::k_setState, [=](auto& w) { w.string(name); w.i16(0); });
+}
+
+static void tick(uint32_t now) {
+    client.now_ = now;
+    battle.update(client, now, 0.033f, {});
+}
+
+static void start(uint32_t now) {
+    wire = {};
+    client.transport_ = &wire;
+    client.state_ = net::State::InZone;
+    client.avatarId_ = 101;
+    client.ownStats_.hp = 15;
+    nb = {};
+    nb.active = true;
+    nb.doId = 99;
+    battle.reset();
+    receive(field::k_setMembers, [](auto& w) {
+        w.u16(16);
+        for (int i = 1; i <= 4; ++i) w.u32(i);
+        w.string(""); w.string(""); w.string("0123"); w.string(""); w.string("9999");
+        w.u16(8); w.u32(101); w.u32(102);
+        w.string(""); w.string(""); w.string("01"); w.string(""); w.i16(0);
+    });
+    state("WaitForInput", now);
+    tick(now);
+    assert(battle.phase() == Phase::Input && battle.numSuitPoses() == 4 && battle.numToonPoses() == 2);
+}
+
+static void slowPeer() {
+    // DistributedBattleBaseAI.movieDone restarts the five second watchdog
+    // with every message, including a duplicate from the first responder.
+    const uint32_t now = UINT32_MAX - 800;
+    start(now);
+    state("PlayMovie", now);
+    tick(now);
+    wire.busy = true;
+    tick(now + 400);
+    assert(!wire.sent);
+    wire.busy = false;
+    tick(now + 500);
+    assert(wire.sent == 1 && wire.last == field::k_movieDone);
+    tick(now + 1500);
+    assert(wire.sent == 2);
+    for (unsigned i = 2; i < 10; ++i) tick(now + 500 + i * 1000);
+    assert(wire.sent == 2);
+    state("WaitForInput", now + 11000);
+    tick(now + 11000);
+    assert(battle.phase() == Phase::Input);
+    state("PlayMovie", now + 12000);
+    tick(now + 12000);
+    tick(now + 12500);
+    assert(wire.sent == 3);
+    state("WaitForJoin", now + 12600);
+    tick(now + 13600);
+    assert(wire.sent == 3);
+}
+
+int main() {
+    slowPeer();
+    puts("Battle round checks passed");
+}

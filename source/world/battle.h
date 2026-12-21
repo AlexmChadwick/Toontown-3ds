@@ -417,9 +417,8 @@ private:
     Fx fx_[kMaxFx];
     int numFx_ = 0, fxCursor_ = 0;
     uint32_t movieStartMs_ = 0, movieEndMs_ = 0;
-    uint32_t movieRetryMs_ = 0; // last movieDone attempt; resent while PlayMovie ignores the first
-    bool movieSent_ = false;
-    bool moviePlaying_ = false;
+    uint32_t movieRetryMs_ = 0;
+    uint8_t movieDoneSends_ = 0;
     bool hitCueRequested_ = false; // one hint for the effect at fxCursor_
     BattleFx* battleFx_ = nullptr;
 

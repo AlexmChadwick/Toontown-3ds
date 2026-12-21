@@ -322,8 +322,6 @@ void Battle::begin(net::Client& client, const net::Battle& nb, const CogPoseSour
     faceOffSent_ = false;
     adjustPending_ = false;
     rewardSent_ = false;
-    movieSent_ = false;
-    moviePlaying_ = false;
     tauntShown_ = false;
     clearFx();
     phase_ = BattlePhase::Waiting;
@@ -344,7 +342,6 @@ void Battle::leave(net::Client& client, bool sad) {
     numSuitPoses_ = numToonPoses_ = 0;
     numPopups_ = 0;
     clearFx();
-    moviePlaying_ = false;
     wentSad_ = sad;
     (void)client;
 }
@@ -540,6 +537,7 @@ void Battle::retarget(const net::Battle& nb, uint32_t nowMs) {
 
 // ============================================================ state machine
 void Battle::onState(net::Client& client, const net::Battle& nb, uint32_t nowMs) {
+    if (phase_ == BattlePhase::Movie) clearFx();
     state_ = nb.state;
     bool localActive = false, localRunning = false;
     const int li = memberIndex(nb.toons, nb.numToons, localId_);
@@ -560,7 +558,6 @@ void Battle::onState(net::Client& client, const net::Battle& nb, uint32_t nowMs)
         break;
     case net::BattleStateId::WaitForInput:
         chose_ = timeoutSent_ = false;
-        moviePlaying_ = false;
         clearFx();
         camera_.startWaitForInput();
         if (localRunning) {
@@ -584,7 +581,6 @@ void Battle::onState(net::Client& client, const net::Battle& nb, uint32_t nowMs)
         phase_ = BattlePhase::Reward;
         rewardStartMs_ = nowMs;
         rewardSent_ = false;
-        moviePlaying_ = false;
         clearFx();
         camera_.startReward(localId_, nowMs, 4000);
         break;
@@ -601,19 +597,17 @@ void Battle::onState(net::Client& client, const net::Battle& nb, uint32_t nowMs)
 void Battle::startMovie(net::Client& client, const net::Battle& nb, uint32_t nowMs) {
     (void)client;
     seenMovie_ = nb.movieSeq;
-    movieSent_ = false;
+    movieDoneSends_ = 0;
     movieRetryMs_ = 0;
     clearFx();
     movieStartMs_ = nowMs;
     if (!nb.movie.active) {
         // Nothing was chosen by anyone (everyone timed out or passed): nothing to play.
-        moviePlaying_ = true;
         movieEndMs_ = nowMs + 400;
         return;
     }
     buildMovie(client, nb.movie);
     camera_.buildMovie(battleId_, ++round_, *this, nb.movie, movieStartMs_);
-    moviePlaying_ = true;
 }
 
 const char* const kBattleClipNames[kNumBattleClips] = {
@@ -1261,7 +1255,7 @@ void Battle::update(net::Client& client, uint32_t nowMs, float dt, const CogPose
             a.joinPending = false;
         }
     }
-    if (moviePlaying_) {
+    if (phase_ == BattlePhase::Movie) {
         for (Actor& a : suits_) { // a fresh setHP replaces what our movies took off
             net::Client::CogIdentity s;
             if (a.used && client.cogIdentity(a.doId, &s) && s.hp != a.baseHp) {
@@ -1270,13 +1264,13 @@ void Battle::update(net::Client& client, uint32_t nowMs, float dt, const CogPose
             }
         }
         runFx(nowMs);
-        // movieDone is legal any time in PlayMovie. A send that fails, or one the AI drops
-        // because it has not entered PlayMovie yet, used to be recorded as delivered and the
-        // round sat on "playing out" until the server's movie timer.
-        if (int32_t(nowMs - movieEndMs_) >= 0 &&
-            (!movieSent_ || int32_t(nowMs - movieRetryMs_) >= 1000)) {
+        // Retry once for a first response ignored during the transition to PlayMovie.
+        // DistributedBattleBaseAI.movieDone restarts TIMEOUT_PER_USER (5 s) on each
+        // duplicate while a peer is missing. Unbounded retries prevent recovery.
+        if (int32_t(nowMs - movieEndMs_) >= 0 && movieDoneSends_ < 2 &&
+            (!movieDoneSends_ || int32_t(nowMs - movieRetryMs_) >= 1000)) {
             if (client.sendBattleMovieDone(battleId_)) {
-                movieSent_ = true;
+                ++movieDoneSends_;
                 movieRetryMs_ = nowMs;
             }
         }

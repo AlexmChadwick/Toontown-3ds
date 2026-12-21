@@ -51,6 +51,9 @@ run gpu_sync -O2 -D__3DS__ -Itools/perf_test/pacing_stubs tools/perf_test/gpu_sy
 link=-Wl,--gc-sections
 if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
 run battle_hit -O2 -ffunction-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
+run battle_round -Itools/perf_test/stubs tools/perf_test/battle_round.cpp source/world/battle_camera.cpp \
+    source/net/*.cpp source/game/*_logic.cpp source/game/name_tables.cpp source/quest/quest_{data,text}.cpp \
+    source/world/{toon_dna,suit_path,level_spec}.cpp source/ui/gag_data.cpp tools/nettest/log_host.cpp -lpthread
 run battle_cache -O2 tools/perf_test/battle_cache.cpp
 run room_sounds -O2 tools/perf_test/room_sounds.cpp
 run menu_music -O2 tools/perf_test/menu_music.cpp
