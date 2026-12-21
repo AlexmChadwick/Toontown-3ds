@@ -8,6 +8,9 @@ ZONES = (1000, 1100, 1200, 1300, 2000, 2100, 2200, 2300, 3000, 3100, 3200, 3300,
          4000, 4100, 4200, 4300, 5000, 5100, 5200, 5300, 6000, 8000, 9000, 9100,
          9200, 10000, 10100, 11000, 11100, 11200, 12000, 12100, 13000, 13100,
          13200, 17000, 20000)
+# GolfGlobals.HoleInfo indexes layouts, including alternate blockers on
+# the same terrain. The older 18 holeN files do not satisfy these paths.
+GOLF_HOLES = range(36)
 GROUPS = set("""animprops audio boss butterfly chars clerks cogbldg cogdo estate
 factory fishing golf interiors level minigames mint props racing stage suit toon zones""".split())
 FORMATS = set(""".gph .tta .ttm .jnt .ttc .tlf .tz .tmap .tsnd .box .tcb .tlv .ttx
@@ -46,9 +49,24 @@ def validate(files):
     required = {"toon/clothes.ttx", "toon/eyes.ttx", "suit/departments.ttx", "suit/rental.ttx",
                 "interiors/2605.ttm", "audio/1000.tsnd", "animprops/hq_periscope.tta"} | ANCHORS | TABLES
     required.update(f"zones/{zone}.{ext}" for zone in ZONES for ext in ("tz", "pts", "tmap"))
+    required.update(("golf/golf_cart3.ttm", "golf/putter.ttm"))
+    required.update(f"golf/hole_{hole}.{ext}" for hole in GOLF_HOLES for ext in ("ttm", "gph"))
     missing = required.difference(files)
     if missing:
         raise ValueError(f"incomplete game data, missing {len(missing)} including {min(missing)}")
+    for hole in GOLF_HOLES:
+        with files[f"golf/hole_{hole}.ttm"].open("rb") as f:
+            if f.read(4) != b"TTM1":
+                raise ValueError(f"invalid golf terrain {hole}")
+        physics = files[f"golf/hole_{hole}.gph"]
+        with physics.open("rb") as f:
+            header = f.read(12)
+        if len(header) != 12:
+            raise ValueError(f"short golf header {hole}")
+        magic, version, _, count = struct.unpack("<4sHHI", header)
+        if (magic != b"GPH1" or version != 1 or not 0 < count <= 20000
+                or physics.stat().st_size != 12 + count * 40):
+            raise ValueError(f"invalid golf physics {hole}")
     groups = {name.split("/")[0] for name in files}
     if GROUPS - groups:
         raise ValueError(f"missing asset groups: {sorted(GROUPS - groups)}")

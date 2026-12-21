@@ -7,6 +7,7 @@ runtime never imports Panda, ODE, BAM, or any upstream Python.
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import types
@@ -177,7 +178,10 @@ def ode_movie(hole_id, case):
 
 
 def native_movie(binary, hole_id, case, reference):
-    gph = ROOT / "sdmc-out" / "3ds" / "toontown3ds" / "data" / "golf" / ("hole_%d.gph" % hole_id)
+    data = Path(os.environ.get("TT_DATA") or ROOT / "sdmc-out" / "3ds" / "toontown3ds" / "data")
+    gph = data / "golf" / ("hole_%d.gph" % hole_id)
+    if not gph.is_file():
+        raise FileNotFoundError(f"Missing {gph}. Set TT_DATA to the baked data directory.")
     args = [str(binary), "--record", str(gph)]
     args += ["%.9g" % value for value in reference["start"]]
     args += ["%.9g" % case["power"], "%.9g" % case["dir"][0], "%.9g" % case["dir"][1]]

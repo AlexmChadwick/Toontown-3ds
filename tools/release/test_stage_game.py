@@ -25,8 +25,11 @@ class StageGame(unittest.TestCase):
             write(self.boot / name, b"original")
         for name in ("toon/clothes.ttx", "toon/eyes.ttx", "suit/departments.ttx",
                      "suit/rental.ttx", "audio/1000.tsnd", "animprops/hq_periscope.tta",
-                     *game.ANCHORS, *game.TABLES):
+                     "golf/golf_cart3.ttm", "golf/putter.ttm", *game.ANCHORS, *game.TABLES):
             write(self.data / name)
+        for hole in range(36):
+            write(self.data / f"golf/hole_{hole}.ttm", b"TTM1" + bytes(64))
+            write(self.data / f"golf/hole_{hole}.gph", struct.pack("<4sHHI", b"GPH1", 1, 0, 1) + bytes(40))
         for zone in game.ZONES:
             base = self.data / "zones" / str(zone)
             version = 3 if zone == 2000 else 2
@@ -57,6 +60,11 @@ class StageGame(unittest.TestCase):
 
     def test_reject_incomplete_or_invalid(self):
         for path, replacement in ((self.data / "zones/2200.tmap", None),
+                                  (self.data / "golf/hole_0.ttm", None),
+                                  (self.data / "golf/hole_34.ttm", b"wrong"),
+                                  (self.data / "golf/hole_35.gph", None),
+                                  (self.data / "golf/hole_1.gph", b"GPH1"),
+                                  (self.data / "golf/hole_2.gph", struct.pack("<4sHHI", b"GPH1", 1, 0, 2) + bytes(40)),
                                   (self.data / "interiors/2606.ttm", None),
                                   (self.boot / "ttc_sz.ttm", None),
                                   (self.data / "interiors/2606.ttc", None),
