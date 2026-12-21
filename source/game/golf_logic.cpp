@@ -67,7 +67,51 @@ bool Physics::addTriangle(const Triangle& t) {
     return true;
 }
 
-bool Physics::load(const char* path){clear();FILE* f=std::fopen(path,"rb");if(!f)return false;FileHeader h={};if(std::fread(&h,sizeof(h),1,f)!=1||std::memcmp(h.magic,"GPH1",4)||h.version!=1||h.triangles>20000){std::fclose(f);return false;}for(uint32_t i=0;i<h.triangles;i++){FileTriangle in={};if(std::fread(&in,sizeof(in),1,f)!=1||in.surface>uint8_t(Surface::Slick)){clear();std::fclose(f);return false;}Triangle t={};std::memcpy(t.p,in.p,sizeof(t.p));t.surface=static_cast<Surface>(in.surface);if(!addTriangle(t)){clear();std::fclose(f);return false;}}std::fclose(f);return true;}
+bool Physics::loadBytes(const uint8_t* data, std::size_t size) {
+    clear();
+    FileHeader h;
+    if (!data || size < sizeof(h)) return false;
+    std::memcpy(&h, data, sizeof(h));
+    if (std::memcmp(h.magic, "GPH1", 4) || h.version != 1 || !h.triangles || h.triangles > 20000 ||
+        h.triangles > (size - sizeof(h)) / sizeof(FileTriangle)) return false;
+    triangles_ = static_cast<Triangle*>(std::malloc(h.triangles * sizeof(Triangle)));
+    if (!triangles_) return false;
+    capacity_ = h.triangles;
+    data += sizeof(h);
+    for (; count_ < capacity_; ++count_, data += sizeof(FileTriangle)) {
+        FileTriangle in;
+        std::memcpy(&in, data, sizeof(in));
+        if (in.surface > uint8_t(Surface::Slick)) {
+            clear();
+            return false;
+        }
+        Triangle& t = triangles_[count_];
+        std::memcpy(t.p, in.p, sizeof(t.p));
+        t.surface = static_cast<Surface>(in.surface);
+    }
+    return true;
+}
+
+bool Physics::load(const char* path) {
+    clear();
+    FILE* f = std::fopen(path, "rb");
+    if (!f) return false;
+    // Fallback without the shared worker. Use a single payload read.
+    FileHeader h;
+    bool ok = std::fread(&h, sizeof(h), 1, f) == 1 && h.triangles && h.triangles <= 20000;
+    if (ok) {
+        const size_t bytes = sizeof(FileTriangle) * h.triangles;
+        auto* data = static_cast<uint8_t*>(std::malloc(sizeof(h) + bytes));
+        ok = false;
+        if (data) {
+            std::memcpy(data, &h, sizeof(h));
+            ok = std::fread(data + sizeof(h), 1, bytes, f) == bytes && loadBytes(data, sizeof(h) + bytes);
+            std::free(data);
+        }
+    }
+    std::fclose(f);
+    return ok;
+}
 void swing(Ball& b,float power,float x,float y){float l=std::sqrt(x*x+y*y);if(l<.001f)return;x/=l;y/=l;b.vx=x*power/3;b.vy=y*power/3;b.vz=0;b.wx=b.wy=b.wz=0;b.resting=false;}
 namespace {
 

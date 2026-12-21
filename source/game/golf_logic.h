@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstddef>
 
 namespace tt::golf {
 
@@ -23,6 +24,7 @@ public:
     ~Physics();
     Physics(const Physics&) = delete;
     bool load(const char* path);
+    bool loadBytes(const uint8_t* data, std::size_t size);
     void clear();
     bool addTriangle(const Triangle& triangle); // host tests and generated fixtures
     // Bounded ODE QuickStep-compatible sphere/trimesh step.  The contact list

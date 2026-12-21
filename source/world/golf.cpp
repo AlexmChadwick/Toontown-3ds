@@ -21,6 +21,8 @@ void GolfSession::shutdown() {
     kart_.unload();
     active_ = false;
     courseId_ = aimStart_ = missed_ = 0;
+    if (physicsTicket_) AssetLoader::cancel(physicsTicket_);
+    physicsTicket_ = 0;
     physics_.clear();
     movie_.reset();
     leaving_ = physicsReady_ = processing_ = false;
@@ -51,10 +53,12 @@ void GolfSession::loadHole(int holeId) {
     snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/golf/hole_%d.ttm", holeId);
     assetBatch_.load(hole_, path);
     if (!ballModel_.loaded()) assetBatch_.load(ballModel_, "sdmc:/3ds/toontown3ds/data/level/props/golf_ball.ttm");
-    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/golf/hole_%d.gph", holeId);
+    if (physicsTicket_) AssetLoader::cancel(physicsTicket_);
+    physics_.clear();
+    snprintf(physicsPath_, sizeof(physicsPath_), "sdmc:/3ds/toontown3ds/data/golf/hole_%d.gph", holeId);
     if (!movie_) movie_.reset(new (std::nothrow) golf::Movie);
-    physicsReady_ = physics_.load(path) && golf::layout(holeId) && movie_;
-    if (!physicsReady_) TT_LOG("golf: missing physics %s", path);
+    physicsTicket_ = AssetLoader::requestRead(physicsPath_);
+    physicsReady_ = !physicsTicket_ && physics_.load(physicsPath_);
     ballX_ = ballY_ = aim_ = 0;
     ballZ_ = .25f;
     power_ = 50;
@@ -65,7 +69,7 @@ void GolfSession::loadHole(int holeId) {
         ballZ_ = layout->z;
         aim_ = atan2f(layout->cupX - ballX_, layout->cupY - ballY_) * (180.0f / 3.14159265f);
     }
-    TT_LOG("golf: hole %d loaded", holeId);
+    TT_LOG("golf: loading hole %d", holeId);
 }
 
 void GolfSession::setText() {
@@ -81,7 +85,22 @@ void GolfSession::ready(net::Client& client) {
     if (!sentJoined_) sentJoined_ = client.sendGolfJoined();
     if (sentJoined_ && !sentCourseReady_) sentCourseReady_ = client.sendGolfReadyCourse();
     if (!sentCourseReady_ || sentHoleReady_ || !holeId_ || assetBatch_.pending(&hole_)) return;
-    if (!physicsReady_ || !hole_.loaded()) {
+    if (physicsTicket_) {
+        if (AssetLoader::poll(physicsTicket_) == LoadStatus::Pending) return;
+        AssetLoader::FileBytes data;
+        if (AssetLoader::takeRead(physicsTicket_, data)) {
+            physicsReady_ = physics_.loadBytes(data.data.get(), data.size);
+        } else {
+            AssetLoader::cancel(physicsTicket_);
+            // A legacy layout may exceed the worker's small file limit.
+            physicsReady_ = physics_.load(physicsPath_);
+        }
+        physicsTicket_ = 0;
+    }
+    const auto* h = client.golfHole();
+    if (!h || h->doId != holeId_) return;
+    if (!physicsReady_) TT_LOG("golf: missing physics %s", physicsPath_);
+    if (!physicsReady_ || !hole_.loaded() || !movie_ || !golf::layout(h->holeId)) {
         TT_LOG("golf: course data unavailable, leaving");
         leaving_ = client.sendGolfExitCourse();
         return;

@@ -20,7 +20,7 @@ public:
         assetBatch_.pump();
     }
     bool loadingAssets() const {
-        return assetBatch_.loading();
+        return physicsTicket_ || assetBatch_.loading();
     }
     bool watching() const { return waitingMovie_ || processing_ || swung_; }
     bool canSwing() const { return canSwing_; }
@@ -42,6 +42,8 @@ private:
     void setText();
     void ready(net::Client& client);
     uint32_t courseId_ = 0, aimStart_ = 0;
+    LoadTicket physicsTicket_ = 0;
+    char physicsPath_[112] = {};
     bool physicsReady_ = false, leaving_ = false;
     unsigned missed_ = 0, seconds_ = 60;
     std::unique_ptr<golf::Movie> movie_;

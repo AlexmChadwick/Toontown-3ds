@@ -40,6 +40,25 @@ void repeatedErase(Movie& movie) {
     }
 }
 
+void checkStagedLayout() {
+    using namespace tt::golf;
+    Physics physics;
+    uint8_t bytes[52] = {'G', 'P', 'H', '1', 1, 0, 0, 0, 1};
+    const float xyz[] = {-1,-1,0, 1,-1,0, 0,1,0};
+    std::memcpy(bytes + 12, xyz, sizeof(xyz));
+    assert(!physics.loadBytes(nullptr, 0));
+    assert(!physics.loadBytes(bytes, sizeof(bytes) - 1));
+    assert(physics.loadBytes(bytes, sizeof(bytes)));
+    Ball ball;
+    ball.resting = false;
+    physics.simulate(ball);
+    assert(physics.rayHitGrass());
+    bytes[48] = 255;
+    assert(!physics.loadBytes(bytes, sizeof(bytes)));
+    physics.simulate(ball);
+    assert(!physics.rayHit());
+}
+
 void checkNearby() {
     using namespace tt::golf;
     Physics physics;
@@ -166,6 +185,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     checkReduction();
+    checkStagedLayout();
     checkNearby();
     tt::golf::Ball b;
     tt::golf::swing(b, 6.0f, 0.0f, 1.0f);

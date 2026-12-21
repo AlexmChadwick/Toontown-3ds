@@ -80,7 +80,19 @@ struct Client {
     bool sendGolfTurnDone() { if (busy) return false; ++turns; return true; }
 };
 }
+using LoadTicket = unsigned;
+enum class LoadStatus { Ready, Pending };
+struct AssetLoader {
+    static inline bool busy = false;
+    static inline int cancels = 0;
+    struct FileBytes { std::unique_ptr<unsigned char[]> data; unsigned size = 8; };
+    static unsigned requestRead(const char*) { return 42; }
+    static LoadStatus poll(unsigned) { return busy ? LoadStatus::Pending : LoadStatus::Ready; }
+    static void cancel(unsigned) { ++cancels; }
+    static bool takeRead(unsigned, FileBytes&) { return !busy; }
+};
 struct Asset {
+    bool loadBytes(const unsigned char*, unsigned) { return true; }
     bool loading = false;
     bool loaded() const { return true; }
     bool pending(const Asset*) const { return loading; }
@@ -262,7 +274,15 @@ int main() {
     check("no swing before publication", c.swings, 1);
     check("deferred join", session.sentCourseReady_, 1);
     check("deferred hole", session.sentHoleReady_, 0);
+    AssetLoader::busy = true;
     session.assetBatch_.loading = false;
+    session.update(c, {}, KEY_A, 0, 6050);
+    check("wait for asynchronous collision data", session.sentHoleReady_, 0);
+    check("no early shot", c.swings, 1);
+    const int previous = AssetLoader::cancels;
+    event(E::GolfHoleUp);
+    check("cancel superseded read", AssetLoader::cancels - previous, 1);
+    AssetLoader::busy = false;
     session.update(c, {}, 0, 0, 6100);
     session.update(c, {}, KEY_A, 0, 7830);
     check("elapsed centiseconds", c.aim, 173);
