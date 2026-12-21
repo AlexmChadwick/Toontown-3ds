@@ -4,7 +4,7 @@
 #include <cmath>
 
 #include "core/log.h"
-#include "world/boat_paths.h"
+#include "world/boat_sample.h"
 #include "world/ride_preview.h"
 
 namespace tt::world {
@@ -87,18 +87,6 @@ void closestOnTri(const float* p, const float* a, const float* b, const float* c
     set(vb * den, vc * den);
 }
 
-// Samples a baked Mopath at t seconds (clamped to its duration): linear between samples.
-void samplePath(const float (*pts)[4], int count, float duration, float t, float* out) {
-    if (t < 0) t = 0;
-    if (t > duration) t = duration;
-    float f = t / kBoatPathStep;
-    int i = static_cast<int>(f);
-    if (i > count - 2) i = count - 2;
-    f -= static_cast<float>(i);
-    if (f > 1.0f) f = 1.0f;
-    for (int k = 0; k < 4; k++) out[k] = pts[i][k] + (pts[i + 1][k] - pts[i][k]) * f;
-}
-
 } // namespace
 
 void BoatActor::handleEvent(const net::Event& ev, const net::Client& client) {
@@ -135,16 +123,16 @@ void BoatActor::pose(u32 nowMs) {
     float p[4];
     switch (state_) {
     case net::BoatState::SailingWest:
-        samplePath(kBoatEW, kBoatEWCount, kBoatEWDuration, t, p);
+        sampleBoatPath(kBoatEW, kBoatEWCount, kBoatEWDuration, t, p);
         break;
     case net::BoatState::DockedWest:
-        samplePath(kBoatEW, kBoatEWCount, kBoatEWDuration, kBoatEWDuration, p);
+        sampleBoatPath(kBoatEW, kBoatEWCount, kBoatEWDuration, kBoatEWDuration, p);
         break;
     case net::BoatState::SailingEast:
-        samplePath(kBoatWE, kBoatWECount, kBoatWEDuration, t, p);
+        sampleBoatPath(kBoatWE, kBoatWECount, kBoatWEDuration, t, p);
         break;
     default: // DockedEast
-        samplePath(kBoatWE, kBoatWECount, kBoatWEDuration, kBoatWEDuration, p);
+        sampleBoatPath(kBoatWE, kBoatWECount, kBoatWEDuration, kBoatWEDuration, p);
         break;
     }
     x_ = p[0], y_ = p[1], z_ = p[2], h_ = p[3];

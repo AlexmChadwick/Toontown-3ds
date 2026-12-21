@@ -1,6 +1,6 @@
 // Walk both directions with production Player and CollisionWorld. The dynamic
 // floor callback uses the actual pier floors held at their docked pitch.
-#include "world/boat_paths.h"
+#include "world/boat_sample.h"
 #include "world/player.h"
 
 #include <cassert>
@@ -47,8 +47,18 @@ void ride(CollisionWorld& deck, CollisionWorld& dock, CollisionWorld& piers, int
     // broadcast while the world-space feet turn and translate with the boat.
     const auto* path = east ? kBoatEW : kBoatWE;
     const int count = east ? kBoatEWCount : kBoatWECount;
+    const float duration = east ? kBoatEWDuration : kBoatWEDuration;
+    float s[4];
+    sampleBoatPath(path, count, duration, -1.0f, s);
+    for (int k = 0; k < 4; ++k) assert(s[k] == path[0][k]);
+    const float midpoint = ((count - 2) * kBoatPathStep + duration) * 0.5f;
+    sampleBoatPath(path, count, duration, midpoint, s);
+    for (int k = 0; k < 4; ++k)
+        assert(std::abs(s[k] - (path[count - 2][k] + path[count - 1][k]) * 0.5f) < 0.0001f);
     for (int i = 0; i < count; ++i) {
-        const float* s = path[i];
+        const float t = i == count - 1 ? duration : i * kBoatPathStep;
+        sampleBoatPath(path, count, duration, t, s);
+        for (int k = 0; k < 4; ++k) assert(std::abs(s[k] - path[i][k]) < 0.0001f);
         p.setPlatform(&deck, s[0], s[1], s[2], s[3]);
         p.update(Input{}, dt);
         assert(p.onPlatform() && queries == ashore);
@@ -60,6 +70,9 @@ void ride(CollisionWorld& deck, CollisionWorld& dock, CollisionWorld& piers, int
         p.netPose(&nx, &ny, &nz, &nh);
         assert(nx == x && ny == y && nz == z && nh == h);
     }
+
+    sampleBoatPath(path, count, duration, duration + 0.01f, s);
+    for (int k = 0; k < 4; ++k) assert(s[k] == path[count - 1][k]);
 
     // Back out onto the other pier. Pose broadcasts return to world space.
     walk.pad.dy = -150;
