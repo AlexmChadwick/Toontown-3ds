@@ -279,7 +279,7 @@ void GolfSession::update(net::Client& client, const circlePosition& pad, uint32_
     } else if (canSwing_ && ((keysDown & KEY_A) || timeout)) {
         const float a = aim_ * 3.14159265f / 180.0f;
         const float dx = sinf(a), dy = cosf(a);
-        swung_ = client.sendGolfSwing((nowMs - startedMs_) / 1000.0f, static_cast<int32_t>(power_), ballX_, ballY_,
+        swung_ = client.sendGolfSwing(nowMs - startedMs_, static_cast<int32_t>(power_), ballX_, ballY_,
                                       ballZ_, dx, dy, uint16_t(elapsed / 10));
         if (swung_) {
             canSwing_ = false;

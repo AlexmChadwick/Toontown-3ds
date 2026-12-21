@@ -912,7 +912,7 @@ struct GolfSample {
 struct GolfHole {
     uint32_t doId = 0, courseDoId = 0;
     int8_t holeId = -1;
-    float cycleLength = 10.0f;
+    uint32_t cycleLengthMs = 10000;
     uint32_t golfers[kGolfMaxGolfers] = {};
     int numGolfers = 0, currentGolfer = 0;
     uint8_t tee = 0;
@@ -1746,7 +1746,7 @@ public:
     bool sendGolfExitCourse();
     bool sendGolfDoneReward();
     bool sendGolfTee(uint8_t tee);
-    bool sendGolfSwing(float cycleTime, int32_t power, float x, float y, float z, float dirX, float dirY,
+    bool sendGolfSwing(uint32_t elapsedMs, int32_t power, float x, float y, float z, float dirX, float dirY,
                        uint16_t aimCentis = 0);
     bool sendGolfMovie(uint32_t cycleMs, uint32_t avatar, const golf::Movie& movie);
     bool sendGolfTurnDone();

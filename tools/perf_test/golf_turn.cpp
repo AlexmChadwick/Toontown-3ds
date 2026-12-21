@@ -166,9 +166,10 @@ int main() {
     }
 
     update(viewer, hole::k_golfersTurn, [](DatagramWriter& w) { w.u32(kViewer); });
-    assert(viewer.sendGolfSwing(1.25f, 40, 1, -1, .25f, 0, 1, 375));
+    update(viewer, hole::k_setTimingCycleLength, [](DatagramWriter& w) { w.u32(10000); });
+    assert(viewer.sendGolfSwing(31004, 40, 1, -1, .25f, 0, 1, 375));
     auto swing = playback.take(hole::k_postSwingState);
-    assert(swing.u32() == 1250 && swing.i32() == 40);
+    assert(swing.u32() == 1004 && swing.i32() == 40);
     assert(swing.i32() == 1000 && swing.i32() == -1000 && swing.i32() == 250);
     assert(swing.i32() == 0 && swing.i32() == 1000);
     assert(swing.u16() == 375 && swing.u16() == 0 && swing.ok() && !swing.remaining());

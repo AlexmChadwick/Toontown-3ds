@@ -73,7 +73,7 @@ struct Client {
     }
     bool sendGolfDoneReward() { ++rewards; return true; }
     uint16_t aim = 0;
-    bool sendGolfSwing(float, int, float, float, float, float, float, uint16_t time) {
+    bool sendGolfSwing(uint32_t, int, float, float, float, float, float, uint16_t time) {
         ++swings; aim = time; return true;
     }
     bool sendGolfExitCourse() { ++exits; return true; }

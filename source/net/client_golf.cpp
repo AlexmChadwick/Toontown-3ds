@@ -158,7 +158,7 @@ bool Client::applyGolfHoleField(GolfHole& h, DatagramReader& r, uint16_t fieldId
     if (fieldId == G::k_setHoleId) {
         h.holeId = r.i8();
     } else if (fieldId == G::k_setTimingCycleLength) {
-        h.cycleLength = r.u32() / 1000.0f;
+        h.cycleLengthMs = r.u32();
     } else if (fieldId == G::k_setGolfCourseDoId) {
         h.courseDoId = r.u32();
     } else if (fieldId == G::k_setGolferIds) {
@@ -367,12 +367,14 @@ bool Client::sendGolfTee(uint8_t tee) {
     return finish(w);
 }
 
-bool Client::sendGolfSwing(float cycleTime, int32_t power, float x, float y, float z, float dirX, float dirY,
+bool Client::sendGolfSwing(uint32_t elapsedMs, int32_t power, float x, float y, float z, float dirX, float dirY,
                            uint16_t aimCentis) {
     if (!golfHole_.active) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, golfHole_.doId, DistributedGolfHole, postSwingState);
-    w.u32(static_cast<uint32_t>(cycleTime * 1000.0f));
+    // PhysicsWorldBase.getCycleTime wraps the local clock for this layout.
+    // Keep integer milliseconds throughout, including at a cycle boundary.
+    w.u32(golfHole_.cycleLengthMs ? elapsedMs % golfHole_.cycleLengthMs : 0);
     w.i32(power);
     w.i32(static_cast<int32_t>(x * 1000.0f)); w.i32(static_cast<int32_t>(y * 1000.0f)); w.i32(static_cast<int32_t>(z * 1000.0f));
     w.i32(static_cast<int32_t>(dirX * 1000.0f)); w.i32(static_cast<int32_t>(dirY * 1000.0f));
