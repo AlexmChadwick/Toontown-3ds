@@ -716,22 +716,36 @@ int main() {
            static_cast<unsigned long>(osGetTime() - sceneryStart));
     if (!inFrontEnd && settings.online) startNet(false);
     // Front-end music: ToontownStart's tt_theme (title, connecting, Pick-A-Toon) and MakeAToon.music
-    // (create_a_toon) from the SD set; the playground track if they are missing. 0 none, 1 theme, 2 MAT.
-    int frontEndMusic = 0;
+    // (create_a_toon) from the SD set; the playground track if they are missing.
+    tt::game::MenuMusic frontEndMusic;
     bool preparingIntro = false;
     constexpr const char* titleMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_theme.tsnd";
     constexpr const char* createMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_create.tsnd";
     const bool previewMusic = bundled && heapRep.heap >= tt::mem::kHeapBudget;
-    auto playFrontEndMusic = [&](int which) {
-        if (frontEndMusic == which) return;
-        frontEndMusic = which;
-        tt::audio::stopMusic(300);
-        if (!tt::audio::playMusic(which == 2 ? createMusic : titleMusic, true, 300))
-            playHoodMusic(2000);
-        if (previewMusic && (which == 2 || netStarted))
-            tt::audio::prepareMusic(which == 2 ? titleMusic : createMusic);
+    auto playFrontEndMusic = [&]() {
+        using Track = tt::game::MenuTrack;
+        const auto music = frontEnd.music();
+        if (frontEndMusic.playing != music.playing) {
+            tt::audio::stopMusic(300);
+            if (!tt::audio::playMusic(music.playing == Track::Create ? createMusic : titleMusic, true, 300))
+                playHoodMusic(2000);
+        }
+        // Pick and Entering play the same theme but need different previews.
+        // Consume the incoming track before replacing its ticket.
+        if (previewMusic && frontEndMusic.preview != music.preview) {
+            if (music.preview == Track::World) {
+                char path[80];
+                musicPath(path, place.zoneId(), place.kind());
+                tt::audio::prepareMusic(path);
+            } else if (music.preview == Track::None) {
+                tt::audio::cancelPreparedMusic();
+            } else {
+                tt::audio::prepareMusic(music.preview == Track::Create ? createMusic : titleMusic);
+            }
+        }
+        frontEndMusic = music;
     };
-    if (inFrontEnd) playFrontEndMusic(1);
+    if (inFrontEnd) playFrontEndMusic();
     else playHoodMusic(2000);
 
     u64 lastTick = svcGetSystemTick();
@@ -826,11 +840,10 @@ int main() {
             autotest.apply(dt, in.pad, in.held, in.down, touch, uiState.stressToons);
             if (autotest.pendingShot()) shotName = autotest.pendingShot();
             const tt::game::Action action = frontEnd.update(in.down, in.held, touch, dt);
-            playFrontEndMusic(frontEnd.wantsMakeAToonMusic() ? 2 : 1);
+            playFrontEndMusic();
             if (action == tt::game::Action::StartOnline) {
                 if (startNet(true)) {
                     frontEnd.setNet(&net);
-                    if (previewMusic) tt::audio::prepareMusic(createMusic);
                 } else {
                     TT_LOG("net: could not start the network");
                 }
@@ -840,9 +853,9 @@ int main() {
                     netStarted = false;
                 }
                 inFrontEnd = false;
-                frontEndMusic = 0;
-                tt::audio::cancelPreparedMusic();
+                frontEndMusic = {};
                 playPlaceMusic(place.zoneId()); // the place's own track replaces the front end's
+                tt::audio::cancelPreparedMusic();
                 releaseFrontEndArt = true; // after this frame's C3D_FrameBegin fence
                 localLookFromServer = false;
                 player.reset(kSpawnX, kSpawnY, 0.0f, 0.0f);

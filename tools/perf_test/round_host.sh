@@ -53,6 +53,7 @@ if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
 run battle_hit -O2 -ffunction-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
 run battle_cache -O2 tools/perf_test/battle_cache.cpp
 run room_sounds -O2 tools/perf_test/room_sounds.cpp
+run menu_music -O2 tools/perf_test/menu_music.cpp
 run lesson_atlas -O1 -Itools/anim_test/stubs tools/perf_test/lesson_atlas.cpp source/ui/lesson_atlas.cpp source/render/anim.cpp
 run mat_preview -O2 -iquote tools/perf_test/mat_stubs -iquote tools/perf_test/loader_stubs -Itools/perf_test/mat_stubs -Itools/perf_test/loader_stubs tools/perf_test/mat_preview.cpp
 run prefill -O2 tools/perf_test/prefill.cpp

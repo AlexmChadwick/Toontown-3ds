@@ -12,6 +12,7 @@
 #include <citro3d.h>
 
 #include "game/mat_preview.h"
+#include "game/menu_music.h"
 #include "game/room_sounds.h"
 #include "net/client.h"
 #include "render/model.h"
@@ -55,8 +56,7 @@ public:
     static void setTestSkipTutorial(bool skip);
 
     Action update(u32 down, u32 held, const touchPosition& touch, float dt);
-    // MakeAToon.music (create_a_toon) while making or naming a Toon; otherwise the title's tt_theme.
-    bool wantsMakeAToonMusic() const { return screen_ == Screen::Make; }
+    MenuMusic music() const { return menuMusic(screen_); }
     bool preparingTutorial() const { return screen_ == Screen::Entering && creatingForTutorial_; }
     bool previewFemale() const { return choice_.gender == world::Gender::Female; }
     // Top screen: 3D toon preview, then a citro2d overlay. Call between C3D_FrameBegin/End.
@@ -68,7 +68,7 @@ public:
     };
 
 private:
-    enum class Screen : u8 { Title, Connecting, Pick, Make, TutorialChoice, Entering, Error };
+    using Screen = FrontScreen;
     enum class MakeStep : u8 { Species, Body, Color, Clothes, Name, Count };
 
     bool tapped(const Button& b) const;
