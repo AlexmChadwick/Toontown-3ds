@@ -64,7 +64,7 @@ void MinigameSession::unloadCurrent() {
     // Purchase models share the Catch batch, even on non-Catch rides.
     // Forget completed paths and cancel staged loads before retiring models.
     assetBatch_.clear();
-    ::tt::gpu::frameSync();
+    ::tt::gpu::fenceForZoneLoad();
     rewardStage_.unload();
     roomStage_.unload();
     stageTime_ = -1.0f;

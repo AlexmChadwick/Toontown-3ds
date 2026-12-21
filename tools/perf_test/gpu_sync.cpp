@@ -80,6 +80,25 @@ static void checkZoneFence(unsigned rates, u32 draw, u32 drain, u32 load) {
     assert(pacing.intervals == 1 && pacing.longest == span && pacing.missed == (span > target));
 }
 
+// Trolley handoff retires the game, the outgoing mascot on the next
+// update, and the purchase room on exit. Nested shutdowns share each wait.
+static void checkTrolleyFences(bool high) {
+    namespace gpu = tt::gpu;
+    gpu::setHighFrameRate(high);
+    gpu::takeFramePacing();
+    const unsigned before = fences, waits = vblanks;
+    for (int i = 0; i < 3; ++i) {
+        gpu::frameEnd();
+        gpu::fenceForZoneLoad();
+        assert(!pending && !recording);
+        gpu::frameSync();
+        assert(gpu::frameBegin());
+    }
+    const auto result = gpu::takeFramePacing();
+    assert(result.intervals == 3 && !result.missed && result.longest == (high ? 1u : 2u));
+    assert(fences == before + 3 && vblanks == waits);
+}
+
 int main() {
     namespace gpu = tt::gpu;
     gpu::fenceForZoneLoad();
@@ -163,6 +182,8 @@ int main() {
     gpu::fenceForZoneLoad();
     assert(!pending && fences == 5 && vblanks == 3 && tick == back);
     assert(gpu::frameBegin() && tick - back == 2);
+    checkTrolleyFences(true);
+    checkTrolleyFences(false);
     for (unsigned rates = 0; rates < 8; ++rates)
         for (u32 draw = 0; draw <= 1; ++draw)
             for (u32 drain = 0; drain <= 2; ++drain)

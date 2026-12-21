@@ -507,7 +507,7 @@ void CCharActors::handleEvent(const net::Event& ev, const net::Client& client, u
             if (a.active && a.doId == ev.doId) {
 #ifdef __3DS__
                 cancelLoads(a);
-                ::tt::gpu::frameSync();
+                ::tt::gpu::fenceForZoneLoad();
 #endif
                 a.model.unload();
                 for (auto& c : a.clips) c.unload();

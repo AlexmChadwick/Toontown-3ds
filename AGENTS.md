@@ -429,7 +429,10 @@ Key decisions:
      Count vblanks at 60 Hz and space frame starts one tick apart at 60
      and at least two at 30. Only fence submitted work. Zone loading may
      start after the GX queue drains. Leave the refresh wait to the next
-     synchronized frame begin. Recheck the internal queue wait against
+     synchronized frame begin. Trolley teardown and mascot removal use
+     this same fence before unloading models. Clear the shared purchase
+     batch on every game exit, including rides without Catch.
+     Recheck the internal queue wait against
      citro3d 1.7.1 before changing library versions.
    - Load the initial TTC sky and minimap with the place and the shared laff atlas
      during UI setup. `Sky::setZone` replaces GPU data: call it only at boot or
