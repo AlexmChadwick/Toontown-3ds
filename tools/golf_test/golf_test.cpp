@@ -1,10 +1,68 @@
 #include <cassert>
+#include <initializer_list>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 #include "game/golf_logic.h"
+
+namespace {
+using tt::golf::Movie;
+using tt::golf::Ball;
+
+// Reference implementation from the original 3DS recorder.
+bool predictable(const Movie& movie, uint16_t index, float error) {
+    if (!index || index + 1 >= movie.count) return false;
+    const uint16_t first = movie.frameIds[index - 1];
+    const uint16_t last = movie.frameIds[index + 1];
+    if (last == first) return false;
+    const float t = float(movie.frameIds[index] - first) / float(last - first);
+    const Ball& a = movie.frames[index - 1]; const Ball& b = movie.frames[index]; const Ball& c = movie.frames[index + 1];
+    return std::fabs((a.x + (c.x - a.x) * t) - b.x) <= error &&
+           std::fabs((a.y + (c.y - a.y) * t) - b.y) <= error &&
+           std::fabs((a.z + (c.z - a.z) * t) - b.z) <= error;
+}
+void repeatedErase(Movie& movie) {
+    float error = .05f;
+    for (;;) {
+        uint16_t removed = 0;
+        for (uint16_t i = 1; i + 1 < movie.count;) {
+            if (!predictable(movie, i, error)) { ++i; continue; }
+            for (uint16_t j = i; j + 1 < movie.count; ++j) {
+                movie.frames[j] = movie.frames[j + 1]; movie.frameIds[j] = movie.frameIds[j + 1];
+            }
+            --movie.count; ++removed;
+        }
+        if (removed <= 5 || movie.count <= 120) break;
+        error *= 1.25f;
+    }
+}
+
+void checkReduction() {
+    Movie a, b;
+    for (int n : {0, 1, 2, 3, 17, 119, 120, 121, 256, tt::golf::kMaxMovieFrames}) {
+        a.count = n;
+        a.ballInFrame = n / 2;
+        for (int i = 0; i < n; ++i) {
+            a.frameIds[i] = i * 2 + (i % 9 == 1 ? -2 : 0);
+            a.frames[i].x = i * .037f;
+            a.frames[i].y = (i % 13) * .0625f;
+            a.frames[i].z = i % 17 ? .25f : 1.0f;
+            a.frames[i].vx = i;
+        }
+        b = a;
+        repeatedErase(a);
+        tt::golf::reduceMovie(b);
+        assert(a.count == b.count && a.ballInFrame == b.ballInFrame);
+        for (int i = 0; i < a.count; ++i) {
+            assert(a.frameIds[i] == b.frameIds[i]);
+            assert(a.frames[i].x == b.frames[i].x && a.frames[i].y == b.frames[i].y);
+            assert(a.frames[i].z == b.frames[i].z && a.frames[i].vx == b.frames[i].vx);
+        }
+    }
+}
+} // namespace
 
 int main(int argc, char** argv) {
     if (argc == 12 && std::strcmp(argv[1], "--record") == 0) {
@@ -32,6 +90,7 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    checkReduction();
     tt::golf::Ball b;
     tt::golf::swing(b, 6.0f, 0.0f, 1.0f);
     for (int i = 0; i < 900 && !b.resting; ++i) tt::golf::step(b, 1.0f / 90.0f);

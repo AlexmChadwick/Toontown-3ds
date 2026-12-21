@@ -297,34 +297,46 @@ bool Physics::takeOutOfBoundsReset() {
 }
 void step(Ball& b,float dt){if(b.resting)return;b.vz+=kGravity*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;if(b.z<=kRadius){b.z=kRadius;if(std::fabs(b.vz)>.25f)b.vz=-b.vz*.15f;else b.vz=0;b.vx*=.986f;b.vy*=.986f;if(std::fabs(b.vx)+std::fabs(b.vy)+std::fabs(b.vz)<.03f){b.vx=b.vy=b.vz=0;b.resting=true;}}}
 bool inCup(const Ball&b,float x,float y,float z){float dx=b.x-x,dy=b.y-y,dz=b.z-z;return dx*dx+dy*dy+dz*dz<=.375f*.375f;}
-bool predictable(const Movie& movie, uint16_t index, float error) {
-    if (!index || index + 1 >= movie.count) return false;
-    const uint16_t first = movie.frameIds[index - 1];
+static bool predictable(const Movie& movie, uint16_t previous, uint16_t index, float error) {
+    const uint16_t first = movie.frameIds[previous];
     const uint16_t last = movie.frameIds[index + 1];
     if (last == first) return false;
     const float t = float(movie.frameIds[index] - first) / float(last - first);
-    const Ball& a = movie.frames[index - 1]; const Ball& b = movie.frames[index]; const Ball& c = movie.frames[index + 1];
+    const Ball& a = movie.frames[previous];
+    const Ball& b = movie.frames[index];
+    const Ball& c = movie.frames[index + 1];
     return std::fabs((a.x + (c.x - a.x) * t) - b.x) <= error &&
            std::fabs((a.y + (c.y - a.y) * t) - b.y) <= error &&
            std::fabs((a.z + (c.z - a.z) * t) - b.z) <= error;
 }
+
 void reduceMovie(Movie& movie) {
+    if (movie.count < 3) return;
     float error = .05f;
     for (;;) {
-        uint16_t removed = 0;
-        for (uint16_t i = 1; i + 1 < movie.count;) {
-            if (!predictable(movie, i, error)) { ++i; continue; }
-            for (uint16_t j = i; j + 1 < movie.count; ++j) {
-                movie.frames[j] = movie.frames[j + 1]; movie.frameIds[j] = movie.frameIds[j + 1];
+        // Compare against the last retained sample and the next unread one.
+        // This preserves the order of repeated erases without copying the
+        // rest of the trajectory for every point that gets dropped.
+        uint16_t kept = 1;
+        for (uint16_t i = 1; i < movie.count; ++i) {
+            if (i + 1 < movie.count && predictable(movie, kept - 1, i, error)) continue;
+            if (kept != i) {
+                movie.frames[kept] = movie.frames[i];
+                movie.frameIds[kept] = movie.frameIds[i];
             }
-            --movie.count; ++removed;
+            ++kept;
         }
+        const uint16_t removed = movie.count - kept;
+        movie.count = kept;
         if (removed <= 5 || movie.count <= 120) break;
         error *= 1.25f;
     }
 }
 void recordRaw(Movie&m,Physics&p,const Ball&start,float power,float x,float y,float cupX,float cupY,float cupZ){
-    m=Movie{}; Ball b=start; b.resting=false; uint16_t cup=0;
+    // Only the prefix below count is valid. Each recorded sample writes
+    // the ball and frame ID together, including after a rewind.
+    m.count = m.ballInFrame = 0;
+    Ball b=start; b.resting=false; uint16_t cup=0;
     bool didHoleBreak = false;
     // GolfHoleBase settles the positioned sphere once before applying the club
     // force, then records that settled state as frame zero.
