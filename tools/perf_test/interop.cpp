@@ -214,6 +214,86 @@ static void poses(Client& c, Wire& wire) {
     stopped(12, 8);
 }
 
+static void doors(Client& c, Wire& wire) {
+    namespace door = tt::dc::DistributedDoor;
+    enter(c, wire, 2520);
+    auto generate = [&](uint32_t id, int missing = 0) {
+        const auto& cls = *findClass(door::kClassId);
+        uint8_t bytes[128], blank[64] = {};
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_ENTER_OBJECT_REQUIRED_OTHER);
+        w.u32(id);
+        w.u32(c.shardId_);
+        w.u32(c.zoneId());
+        w.u16(cls.classId);
+        for (int i = 0; i < cls.otherCount; ++i) {
+            const auto field = requiredOther(cls)[i];
+            if (field == door::k_setZoneIdAndBlock) {
+                w.u32(c.zoneId());
+                w.u32(20);
+            } else {
+                DatagramReader fieldData(blank, sizeof(blank));
+                assert(skipField(fieldData, field));
+                w.bytes(blank, fieldData.pos());
+            }
+        }
+        w.u16(0);
+        assert(w.ok());
+        DatagramReader r(bytes, w.size() - missing);
+        c.handleMessage(r);
+        assert(r.ok() == !missing);
+    };
+    auto answer = [&](uint32_t id, bool reject) {
+        uint8_t bytes[32];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(id);
+        w.u16(reject ? door::k_rejectEnter : door::k_setOtherZoneIdAndDoId);
+        if (reject) w.i8(10);
+        else { w.u32(2000); w.u32(602); }
+        DatagramReader r(bytes, w.size());
+        c.handleMessage(r);
+        assert(r.ok() && !r.remaining());
+    };
+    generate(600, 1);
+    generate(600, 4);
+    assert(!c.knowsDoor(600));
+    generate(600);
+    generate(600);
+    generate(601);
+    assert(c.findDoor(20) == 600 && c.numDoors_ == 2);
+    Client::DoorReply reply{};
+    answer(601, false);
+    assert(!c.takeDoorAnswer(600, false, reply));
+    assert(c.takeDoorAnswer(600, true, reply) && reply.rejected && reply.rejectCode == Client::kDoorInterrupted);
+    answer(600, true);
+    assert(c.takeDoorAnswer(600, false, reply) && reply.rejected && reply.rejectCode == 10);
+    answer(600, false);
+    assert(c.takeDoorAnswer(600, true, reply) && !reply.rejected && reply.otherDoId == 602);
+    assert(c.changeZone(2000));
+    c.queueDoorExit(reply.otherDoId);
+    c.update(11500); // exit movie already over before interest acknowledgement
+    assert(wire.count == 2);
+    c.handleInterestDone(c.quietCtx_, 3);
+    c.handleInterestDone(c.zoneCtx_, 3);
+    c.update(11510);
+    assert(wire.count == 4);
+    generate(602);
+    wire.reject = true;
+    c.update(11520);
+    wire.reject = false;
+    c.update(11530);
+    c.update(11540);
+    assert(wire.count == 5 && !wire.field(4, 602, door::k_requestExit).remaining());
+    c.queueDoorExit(603);
+    assert(c.changeZone(2520));
+    assert(!c.pendingDoorExit_);
+    c.queueDoorExit(604);
+    c.forceReconnect("sleep at the HQ door");
+    assert(!c.pendingDoorExit_);
+    assert(c.takeDoorAnswer(600, false, reply) && reply.rejected);
+}
+
 static void travel(Client& c, Wire& wire) {
     // The scene changes before the first quiet-zone interest is acknowledged.
     // A dying district must not reattach the new street's PVS to the old hood.
@@ -761,6 +841,7 @@ int main() {
     beforeQuiet(c, wire);
     goHome(c, wire);
     poses(c, wire);
+    doors(c, wire);
     travel(c, wire);
     friends(c, wire);
     whispers(c, wire);

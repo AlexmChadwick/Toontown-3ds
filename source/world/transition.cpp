@@ -18,7 +18,7 @@ constexpr float kRadToDeg = 180.0f / 3.14159265358979323846f;
 constexpr float kToonForwardSpeed = 20.0f; // 16 * 1.25 (ToonSpeedFactor)
 constexpr float kPivotAngle = 135.0f;
 constexpr float kPivotDur = 2.0f;
-// How long the door movie waits for the AI's answer to requestEnter before going in anyway.
+// Return control at the threshold if the AI never answers requestEnter.
 constexpr float kDoorReplyTimeout = 2.0f;
 constexpr float kPivotLerpDur = 1.3333333f; // 2.0 * (90 / 135)
 constexpr float kTunnelCenterOffset = 9.0f;
@@ -116,6 +116,10 @@ void Transition::shutdown() {
 bool Transition::takeDoorReject(const char** message) {
     if (!doorRejected_) return false;
     doorRejected_ = false;
+    if (doorRejectCode_ == net::Client::kDoorInterrupted) {
+        *message = "The door didn't open. Please try again.";
+        return true;
+    }
     // FADoorCodes.reasonDict (TTLocalizer FADoorCodes_*); None entries show no dialog.
     static const char* const kReasons[] = {
         nullptr,
@@ -147,6 +151,8 @@ void Transition::reset() {
     fromZone_ = 0;
     targetZone_ = 0;
     doorDoId_ = 0;
+    doorAwaitReply_ = false;
+    exitDoorDoId_ = 0;
     toonScale_ = 1.0f;
     toonVisible_ = true;
     doorActive_ = false;
@@ -397,8 +403,6 @@ void Transition::startDoorOut(u32 targetZone, const Exit& exit, const Player& pl
            static_cast<unsigned long>(targetZone), static_cast<unsigned long>(doorDoId),
            doorStartX_, doorStartY_);
 
-    doorAwaitReply_ = false;
-    exitDoorDoId_ = 0;
     cogHqDoor_ = !strncmp(exit.name, "cogdoor_", 8);
     doorFromX_ = player.x();
     doorFromY_ = player.y();
@@ -409,7 +413,12 @@ void Transition::startDoorOut(u32 targetZone, const Exit& exit, const Player& pl
         while (net->pollDoorReply(stale)) {
             // Answers to earlier doors were never waited on; only this request's reply counts.
         }
-        net->sendDoorRequestEnter(doorDoId_);
+        if (!net->sendDoorRequestEnter(doorDoId_)) {
+            reset();
+            doorRejected_ = true;
+            doorRejectCode_ = net::Client::kDoorInterrupted;
+            return;
+        }
         doorAwaitReply_ = true;
     }
     if (net) {
@@ -601,6 +610,7 @@ void Transition::notifyLoaded(u32 loadedZone, Place& place, Player& player, net:
         tt::audio::playSfx(cogHqDoor_ ? sfxChqDoorClose_ : sfxDoorClose_);
 
         if (net) {
+            net->queueDoorExit(exitDoorDoId_);
             net->sendAnimState("walk", 1.0f);
         }
     } else if (type_ == TransitionType::Teleport || type_ == TransitionType::Died) {
@@ -620,7 +630,7 @@ void Transition::notifyLoaded(u32 loadedZone, Place& place, Player& player, net:
 
 void Transition::update(float dt, Player& player, Place& place, net::Client* net) {
     (void)place;
-    (void)net;
+    if (!net || (!net->inZone() && !net->changingZone())) exitDoorDoId_ = 0;
     if (phase_ == TransitionPhase::Idle) return;
 
     age_ += dt;
@@ -691,8 +701,7 @@ void Transition::update(float dt, Player& player, Place& place, net::Client* net
         case TransitionType::Door: {
             if (doorAwaitReply_ && net) {
                 net::Client::DoorReply reply;
-                while (net->pollDoorReply(reply)) {
-                    if (reply.doorDoId != doorDoId_) continue;
+                if (net->takeDoorAnswer(doorDoId_, age_ >= kDoorReplyTimeout, reply)) {
                     doorAwaitReply_ = false;
                     if (reply.rejected) {
                         // DistributedDoor.__basicRejectEnter / __faRejectEnter: no movie, back to walk.
@@ -707,10 +716,6 @@ void Transition::update(float dt, Player& player, Place& place, net::Client* net
                         return;
                     }
                     exitDoorDoId_ = reply.otherDoId;
-                }
-                if (age_ >= kDoorReplyTimeout) {
-                    TT_LOG("transition: no door reply after %.1f s, entering", double(kDoorReplyTimeout));
-                    doorAwaitReply_ = false;
                 }
             }
             // Door swing: opens between 0.4s and 1.0s
@@ -834,10 +839,6 @@ void Transition::update(float dt, Player& player, Place& place, net::Client* net
         }
 
         case TransitionType::Door: {
-            if (exitDoorDoId_ && net && net->knowsDoor(exitDoorDoId_) && net->sendDoorRequestExit(exitDoorDoId_)) {
-                TT_LOG("transition: requestExit on door %lu", static_cast<unsigned long>(exitDoorDoId_));
-                exitDoorDoId_ = 0;
-            }
             // Door swings closed from 100 to 0 degrees over 1.0s
             if (age_ < 1.0f) {
                 doorSwing_ = (1.0f - easeInOut(age_ / 1.0f)) * 100.0f;

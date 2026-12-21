@@ -1372,6 +1372,9 @@ public:
         bool rejected;
     };
     bool pollDoorReply(DoorReply& out);
+    static constexpr uint8_t kDoorInterrupted = 255; // local only, outside FADoorCodes
+    bool takeDoorAnswer(uint32_t door, bool expired, DoorReply& out);
+    void queueDoorExit(uint32_t door);
     // DistributedNPCBlocker.setMovie(mode, npcId, avId, timestamp).
     struct BlockerMovie {
         uint32_t npcDoId;
@@ -2163,6 +2166,7 @@ private:
     uint32_t houseDoorDoId_ = 0;
     NetDoor doors_[kMaxDoors] = {};
     size_t numDoors_ = 0;
+    uint32_t pendingDoorExit_ = 0;
     // [interior life]
     static constexpr size_t kMaxKnockKnockDoors = 64; // one per toon building; streets have up to 43
     uint32_t petshopInteriorDoId_ = 0;

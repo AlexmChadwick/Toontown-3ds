@@ -60,6 +60,11 @@ constexpr uint32_t placeBranch(uint32_t zone) {
 TT_SIG(DistributedSmoothNode, clearSmoothing, "i8");
 TT_SIG(EstateManager, getEstateZone, "u32,string");
 TT_SIG(EstateManager, setEstateZone, "u32,u32");
+TT_SIG(DistributedDoor, setZoneIdAndBlock, "u32,u32");
+TT_SIG(DistributedDoor, setDoorType, "u8");
+TT_SIG(DistributedDoor, setDoorIndex, "u8");
+TT_SIG(DistributedDoor, requestEnter, "");
+TT_SIG(DistributedDoor, requestExit, "");
 TT_SIG(AstronLoginManager, requestLogin, "string");
 TT_SIG(AstronLoginManager, loginResponse, "blob");
 TT_SIG(AstronLoginManager, requestAvatarList, "");
@@ -653,6 +658,7 @@ void Client::resetWorld() {
     numAvatars_ = 0;
     // Rejoining can replace both the avatar and the door IDs for the same block.
     numDoors_ = 0;
+    pendingDoorExit_ = 0;
     avatarId_ = 0;
     ownName_[0] = 0;
     memset(ownDna_, 0, sizeof(ownDna_));
@@ -734,6 +740,12 @@ void Client::update(uint32_t nowMs) {
 
     friendsUpdate(); // friends hook (client_friends.cpp)
     maybeFinishEnterZone();
+    // Door generation can finish after the local exit movie. Wait for
+    // this destination's interest and its paired door, then send once.
+    if (pendingDoorExit_ && inZone() && knowsDoor(pendingDoorExit_) && sendDoorRequestExit(pendingDoorExit_)) {
+        TT_LOG("transition: requestExit on door %lu", static_cast<unsigned long>(pendingDoorExit_));
+        pendingDoorExit_ = 0;
+    }
     if (safeZoneRetry_) syncSafeZone();
     if (cfg_.groups && state_ == State::InZone &&
         (groups_.watchWanted != groups_.subscribed || groups_.refreshPending)) groupsEnsure();
@@ -1053,8 +1065,16 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
                 skipField(r, req[i]);
             }
         }
-        if (numDoors_ < kMaxDoors) {
-            doors_[numDoors_++] = d;
+        if (other) {
+            const uint16_t count = r.u16();
+            for (uint16_t i = 0; i < count && r.ok(); ++i) skipField(r, r.u16());
+        }
+        if (!r.ok() || r.remaining() || !doId) return;
+        size_t slot = 0;
+        while (slot < numDoors_ && doors_[slot].doId != doId) ++slot;
+        if (slot < kMaxDoors) {
+            doors_[slot] = d;
+            if (slot == numDoors_) ++numDoors_;
         }
         if (classId == dc::DistributedHouseDoor::kClassId) {
             houseDoorDoId_ = doId;
@@ -3353,6 +3373,7 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     numVisZones_ = numVisZones < kMaxVisZones ? numVisZones : kMaxVisZones;
     for (int i = 0; i < numVisZones_; ++i) visZones_[i] = visZones[i];
     numDoors_ = 0;
+    pendingDoorExit_ = 0;
     TT_LOG("net: changing zone %u -> %u (%d vis zones)", unsigned(cfg_.zoneId), unsigned(targetZone_), numVisZones_);
     if (!safeZoneLoader(targetZone_)) setSafeZone(false);
     sendSetLocation(avatarId_, shardId_, kQuietZone);
@@ -3649,6 +3670,23 @@ bool Client::sendTunnelIn(float endX, float x, float y, float z, float h) {
     w.i16(packFixed(z, 100.0f));
     w.i32(packFixed(h, 100.0f));
     return finish(w);
+}
+
+bool Client::takeDoorAnswer(uint32_t door, bool expired, DoorReply& out) {
+    if (inZone() && knowsDoor(door)) {
+        while (pollDoorReply(out)) {
+            if (out.doorDoId != door) continue;
+            if (out.rejected || (out.otherZone && out.otherDoId)) return true;
+        }
+        if (!expired) return false;
+    }
+    // No reply is not permission to enter a locked building.
+    out = {door, 0, 0, kDoorInterrupted, true};
+    return true;
+}
+
+void Client::queueDoorExit(uint32_t door) {
+    if (changingZone() || inZone()) pendingDoorExit_ = door;
 }
 
 bool Client::sendDoorRequestEnter(uint32_t doorDoId) {
