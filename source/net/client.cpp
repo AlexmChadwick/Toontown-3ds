@@ -3192,6 +3192,11 @@ void Client::pushEvent(EventType type, uint32_t doId) {
             leftZonePending_ = true;
             return;
         }
+        if (type == EventType::GolfCourseExit) {
+            pendingGolfExit_ = doId;
+            golfExitBoundary_ = evHead_;
+            return;
+        }
         // Anim reads the latest snapshot. Unlike an emote it needs no
         // playback history. Never replay a cleared or recycled slot.
         if (type == EventType::Anim) {
@@ -3212,6 +3217,11 @@ void Client::pushEvent(EventType type, uint32_t doId) {
 }
 
 bool Client::pollEvent(Event& out) {
+    if (pendingGolfExit_ && evTail_ == golfExitBoundary_) {
+        out = {EventType::GolfCourseExit, pendingGolfExit_};
+        pendingGolfExit_ = 0;
+        return true;
+    }
     if (leftZonePending_ && evTail_ == leftZoneBoundary_) {
         leftZonePending_ = false;
         out = {EventType::LeftZone, 0};

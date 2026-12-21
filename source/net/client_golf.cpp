@@ -33,6 +33,8 @@ TT_GSIG(DistributedGolfCourse, setCurHoleIndex, "i8");
 TT_GSIG(DistributedGolfCourse, setCurHoleDoId, "u32");
 TT_GSIG(DistributedGolfCourse, setCourseReady, "i8,i16[],i8");
 TT_GSIG(DistributedGolfCourse, setScores, "i16[]");
+TT_GSIG(DistributedGolfCourse, avExited, "u32");
+TT_GSIG(DistributedGolfCourse, setCourseExit, "");
 TT_GSIG(DistributedGolfCourse, setCourseAbort, "u32");
 TT_GSIG(DistributedGolfHole, setHoleId, "i8");
 TT_GSIG(DistributedGolfHole, setTimingCycleLength, "u32/1000");
@@ -41,7 +43,14 @@ TT_GSIG(DistributedGolfHole, setGolferIds, "u32[]");
 TT_GSIG(DistributedGolfHole, golfersTurn, "u32");
 TT_GSIG(DistributedGolfHole, golferChooseTee, "u32");
 TT_GSIG(DistributedGolfHole, assignRecordSwing, "u32,u32/1000,i32,i32/1000,i32/1000,i32/1000,i32/1000,i32/1000,{u8,u8,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000}[]");
+TT_GSIG(DistributedGolfHole, ballMovie2Client,
+        "u32/1000,u32,{i16,i32/100000,i32/100000,i32/100000}[],{i16,i32/100000,i32/100000,i32/100000}[],"
+        "u16,u16,u16,{u8,u8,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,"
+        "i32/100000,i32/100000,i32/100000,i32/100000,i32/100000,i32/100000}[]");
+TT_GSIG(DistributedGolfHole, ballMovie2AI, dc::DistributedGolfHole::sig_ballMovie2Client);
 #undef TT_GSIG
+
+constexpr uint16_t kMovieEntryBytes = 14; // i16 frame and three fixed i32 components
 
 void readU32Array(DatagramReader& r, uint32_t* out, int cap, int& count) {
     const uint16_t bytes = r.u16();
@@ -104,6 +113,7 @@ bool Client::applyGolfKartField(GolfKart& k, DatagramReader& r, uint16_t fieldId
 
 bool Client::applyGolfCourseField(GolfCourse& c, DatagramReader& r, uint16_t fieldId, bool announce) {
     namespace G = dc::DistributedGolfCourse;
+    const bool wasExiting = c.exiting;
     if (fieldId == G::k_setGolferIds) {
         readU32Array(r, c.golfers, kGolfMaxGolfers, c.numGolfers);
     } else if (fieldId == G::k_setCourseId) {
@@ -122,9 +132,13 @@ bool Client::applyGolfCourseField(GolfCourse& c, DatagramReader& r, uint16_t fie
     } else if (fieldId == G::k_setReward) {
         skipField(r, fieldId);
         c.reward = true;
-    } else if (fieldId == G::k_setCourseExit || fieldId == G::k_setCourseAbort) {
-        if (fieldId == G::k_setCourseAbort) r.u32();
+    } else if (fieldId == G::k_setCourseExit) {
         c.exiting = true;
+    } else if (fieldId == G::k_avExited || fieldId == G::k_setCourseAbort) {
+        // Both updates are broadcast. Only abort(0) applies to every golfer.
+        const uint32_t avatar = r.u32();
+        if (r.ok() && ((avatar && avatar == avatarId_) || (fieldId == G::k_setCourseAbort && !avatar)))
+            c.exiting = true;
     } else {
         skipField(r, fieldId);
     }
@@ -134,7 +148,8 @@ bool Client::applyGolfCourseField(GolfCourse& c, DatagramReader& r, uint16_t fie
         for (int i = 0; i < c.numScores; ++i)
             TT_LOG("golf: score course %u golfer %d strokes %d", unsigned(c.doId), i, int(c.scores[i]));
     }
-    if (announce && r.ok()) pushEvent(EventType::GolfCourseState, c.doId);
+    if (announce && r.ok() && !wasExiting)
+        pushEvent(c.exiting ? EventType::GolfCourseExit : EventType::GolfCourseState, c.doId);
     return r.ok();
 }
 
@@ -154,28 +169,34 @@ bool Client::applyGolfHoleField(GolfHole& h, DatagramReader& r, uint16_t fieldId
         h.turnOpen = !h.choosingTee;
         h.recordPending = false;
     } else if (fieldId == G::k_ballMovie2Client) {
+        h.pathCount = 0;
         r.u32(); // cycle
-        h.movieAvatar = r.u32();
+        const uint32_t avatar = r.u32();
         const uint16_t movieBytes = r.u16();
-        const uint32_t end = r.pos() + movieBytes;
+        if (movieBytes % kMovieEntryBytes) r.fail();
+        const uint16_t count = movieBytes / kMovieEntryBytes;
         // DistributedGolfHoleAI.ballMovie2AI keeps the penultimate position.
         // The trailing frame is a hold, except in a single-frame recording.
-        while (r.ok() && r.pos() < end) {
-            r.i16();
-            const float x = fixed(r, 100000.0f), y = fixed(r, 100000.0f), z = fixed(r, 100000.0f);
-            if (movieBytes == 14 || end - r.pos() == 14) {
-                h.ballX = x;
-                h.ballY = y;
-                h.ballZ = z;
-            }
+        GolfSample landing{};
+        for (uint16_t i = 0; r.ok() && i < count; ++i) {
+            const GolfSample sample = {static_cast<uint16_t>(r.i16()), fixed(r, 100000.0f),
+                                       fixed(r, 100000.0f), fixed(r, 100000.0f)};
+            // Keep the visible prefix but still read through to the scored position.
+            if (i < kGolfMovieSamples) h.path[i] = sample;
+            if (count == 1 || i + 2 == count) landing = sample;
         }
-        if (r.pos() != end) r.fail();
         const uint16_t spinBytes = r.u16(); r.skip(spinBytes);
         r.u16(); r.u16(); r.u16();
         const uint16_t commonBytes = r.u16(); r.skip(commonBytes);
+        if (!r.ok() || !count) return r.ok();
+        h.pathCount = count < kGolfMovieSamples ? count : kGolfMovieSamples;
+        h.movieAvatar = avatar;
+        h.ballX = landing.x;
+        h.ballY = landing.y;
+        h.ballZ = landing.z;
         h.recordPending = h.turnOpen = h.choosingTee = false;
-        if (r.ok() && movieBytes) ++h.swingSeq;
-        TT_LOG("golf: movie received hole %u frames %u", unsigned(h.doId), unsigned(movieBytes / 14));
+        ++h.swingSeq;
+        TT_LOG("golf: movie received hole %u frames %u", unsigned(h.doId), unsigned(count));
     } else if (fieldId == G::k_assignRecordSwing) {
         h.recordAvatar = r.u32();
         h.recordCycleMs = r.u32();
@@ -225,7 +246,12 @@ bool Client::handleGolfEnter(uint32_t doId, uint16_t classId, DatagramReader& r,
         for (uint16_t i = 0; i < reqCount && ok; ++i) ok = applyGolfCourseField(tmp, r, req[i], false);
         if (ok && other) { const uint16_t n = r.u16(); for (uint16_t i = 0; i < n && ok; ++i) ok = applyGolfCourseField(tmp, r, r.u16(), false); }
         if (!ok) return false;
-        tmp.active = true; golfCourse_ = tmp; TT_LOG("golf: course arrived %u golfers %d", unsigned(doId), tmp.numGolfers); pushEvent(EventType::GolfCourseUp, doId); return true;
+        tmp.active = true;
+        golfCourse_ = tmp;
+        TT_LOG("golf: course arrived %u golfers %d", unsigned(doId), tmp.numGolfers);
+        pushEvent(EventType::GolfCourseUp, doId);
+        if (tmp.exiting) pushEvent(EventType::GolfCourseExit, doId);
+        return true;
     }
     GolfHole tmp{}; tmp.doId = doId;
     bool ok = true;
@@ -247,7 +273,11 @@ bool Client::handleGolfLeaving(uint32_t doId) {
     for (GolfKart& k : golfKarts_) {
         if (k.active && k.doId == doId) { k = GolfKart{}; pushEvent(EventType::GolfKartState, doId); return true; }
     }
-    if (golfCourse_.active && golfCourse_.doId == doId) { golfCourse_ = GolfCourse{}; pushEvent(EventType::GolfCourseState, doId); return true; }
+    if (golfCourse_.active && golfCourse_.doId == doId) {
+        if (!golfCourse_.exiting) pushEvent(EventType::GolfCourseExit, doId);
+        golfCourse_ = GolfCourse{};
+        return true;
+    }
     if (golfHole_.active && golfHole_.doId == doId) { golfHole_ = GolfHole{}; pushEvent(EventType::GolfHoleState, doId); return true; }
     return false;
 }
@@ -288,18 +318,19 @@ bool Client::sendGolfKartExit() {
 }
 
 bool Client::sendGolfReadyCourse() {
-    if (!golfCourse_.active) return false;
+    if (!golfCourse_.active || golfCourse_.exiting) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, golfCourse_.doId, DistributedGolfCourse, setAvatarReadyCourse);
     return finish(w);
 }
 
 bool Client::sendGolfJoined() {
-    if (!golfCourse_.active) return false;
+    if (!golfCourse_.active || golfCourse_.exiting) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, golfCourse_.doId, DistributedGolfCourse, setAvatarJoined);
+    if (!finish(w)) return false;
     TT_LOG("golf: course joined %u", unsigned(golfCourse_.doId));
-    return finish(w);
+    return true;
 }
 
 bool Client::sendGolfReadyHole() {
@@ -336,7 +367,8 @@ bool Client::sendGolfTee(uint8_t tee) {
     return finish(w);
 }
 
-bool Client::sendGolfSwing(float cycleTime, int32_t power, float x, float y, float z, float dirX, float dirY) {
+bool Client::sendGolfSwing(float cycleTime, int32_t power, float x, float y, float z, float dirX, float dirY,
+                           uint16_t aimCentis) {
     if (!golfHole_.active) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, golfHole_.doId, DistributedGolfHole, postSwingState);
@@ -344,10 +376,11 @@ bool Client::sendGolfSwing(float cycleTime, int32_t power, float x, float y, flo
     w.i32(power);
     w.i32(static_cast<int32_t>(x * 1000.0f)); w.i32(static_cast<int32_t>(y * 1000.0f)); w.i32(static_cast<int32_t>(z * 1000.0f));
     w.i32(static_cast<int32_t>(dirX * 1000.0f)); w.i32(static_cast<int32_t>(dirY * 1000.0f));
+    w.u16(aimCentis);
     w.u16(0);
-    w.u16(0);
+    if (!finish(w)) return false;
     TT_LOG("golf: swing sent hole %u power %ld", unsigned(golfHole_.doId), long(power));
-    return finish(w);
+    return true;
 }
 
 bool Client::sendGolfTurnDone() {
@@ -358,11 +391,17 @@ bool Client::sendGolfTurnDone() {
 }
 
 bool Client::sendGolfMovie(uint32_t cycleMs, uint32_t avatar, const golf::Movie& movie) {
-    if (!golfHole_.active || !movie.count) return false;
-    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    // reduceMovie retains up to 120 samples. Each has a position and a
+    // spin entry, both 14 bytes. The normal 1 KiB writer fits only 35.
+    if (!golfHole_.active || !movie.count || movie.count > kGolfMovieSamples ||
+        golfHole_.recordCommonBytes > sizeof(golfHole_.recordCommon)) return false;
+    uint8_t packet[28 + 2 * kMovieEntryBytes * kGolfMovieSamples + sizeof(golfHole_.recordCommon)];
+    static_assert(sizeof(packet) + 2 <= Connection::kSendRingSize);
+    DatagramWriter w(packet, sizeof(packet));
+    w.u16(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, golfHole_.doId, DistributedGolfHole, ballMovie2AI);
     w.u32(cycleMs); w.u32(avatar);
-    const uint16_t bytes = static_cast<uint16_t>(movie.count * 14);
+    const uint16_t bytes = static_cast<uint16_t>(movie.count * kMovieEntryBytes);
     w.u16(bytes);
     for (uint16_t i = 0; i < movie.count; ++i) {
         w.i16(movie.frameIds[i]); w.i32(static_cast<int32_t>(movie.frames[i].x * 100000.0f));
@@ -373,8 +412,9 @@ bool Client::sendGolfMovie(uint32_t cycleMs, uint32_t avatar, const golf::Movie&
     w.u16(movie.ballInFrame); w.u16(0); w.u16(0);
     // Echo the assignment's moving-object state exactly, as GolfHoleBase does.
     w.u16(golfHole_.recordCommonBytes); w.bytes(golfHole_.recordCommon, golfHole_.recordCommonBytes);
+    if (!finish(w)) return false;
     TT_LOG("golf: movie sent hole %u frames %u in %u", unsigned(golfHole_.doId), unsigned(movie.count), unsigned(movie.ballInFrame));
-    return finish(w);
+    return true;
 }
 
 bool Client::sendGolfBallInHole() {

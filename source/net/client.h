@@ -182,6 +182,7 @@ enum class EventType : uint8_t {
     TrolleyGone,
     GolfKartUp, GolfKartState, GolfZone,
     GolfCourseUp, GolfCourseState, GolfHoleUp, GolfHoleState,
+    GolfCourseExit,     // local exit, doId = course even after its object leaves
     MinigameUp,         // a DistributedMinigame (any game) generated (minigame())
     MinigameReady,      // setGameReady
     // [interior life]
@@ -903,6 +904,11 @@ struct GolfCourse {
     int8_t numHoles = 0, par = 0;
     bool reward = false, exiting = false, active = false;
 };
+constexpr uint16_t kGolfMovieSamples = 120;
+struct GolfSample {
+    uint16_t frame;
+    float x, y, z;
+};
 struct GolfHole {
     uint32_t doId = 0, courseDoId = 0;
     int8_t holeId = -1;
@@ -921,6 +927,8 @@ struct GolfHole {
     uint8_t recordCommon[512] = {};
     bool recordPending = false, choosingTee = false, turnOpen = false;
     uint32_t swingSeq = 0, movieAvatar = 0;
+    GolfSample path[kGolfMovieSamples] = {};
+    uint16_t pathCount = 0;
     bool active = false;
 };
 // DistributedMinigame (any of the 17 games; the DO lives in the dynamic zone the trolley
@@ -1738,7 +1746,8 @@ public:
     bool sendGolfExitCourse();
     bool sendGolfDoneReward();
     bool sendGolfTee(uint8_t tee);
-    bool sendGolfSwing(float cycleTime, int32_t power, float x, float y, float z, float dirX, float dirY);
+    bool sendGolfSwing(float cycleTime, int32_t power, float x, float y, float z, float dirX, float dirY,
+                       uint16_t aimCentis = 0);
     bool sendGolfMovie(uint32_t cycleMs, uint32_t avatar, const golf::Movie& movie);
     bool sendGolfTurnDone();
     bool sendGolfBallInHole();
@@ -2338,6 +2347,8 @@ private:
     uint32_t evHead_ = 0, evTail_ = 0;
     uint32_t leftZoneBoundary_ = 0;
     bool leftZonePending_ = false;
+    // The course can be deleted in the same receive batch as the exit.
+    uint32_t pendingGolfExit_ = 0, golfExitBoundary_ = 0;
     // A dropped state change can leave a peer walking Sad after healing.
     // Preserve one refresh per active slot at the full queue's boundary.
     static_assert(kMaxRemoteToons <= 64);
