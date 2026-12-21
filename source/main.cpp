@@ -738,9 +738,15 @@ int main() {
     auto startingZone = [&]() {
         return netStarted && net.inZone() && !net.inTutorial() ? net.zoneId() : kStartZone;
     };
-    auto playFrontEndMusic = [&]() {
+    u64 themeRequest = 0;
+    auto playFrontEndMusic = [&](bool entering = false) {
         using Track = tt::game::MenuTrack;
         const auto music = frontEnd.music();
+        if (themeRequest) {
+            if (tt::game::waitForTheme(music.playing, entering, tt::audio::musicPrepared(titleMusic),
+                                       osGetTime() - themeRequest)) return;
+            themeRequest = 0;
+        }
         if (frontEndMusic.playing != music.playing) {
             tt::audio::stopMusic(300);
             if (!tt::audio::playMusic(music.playing == Track::Create ? createMusic : titleMusic, true, 300))
@@ -862,7 +868,7 @@ int main() {
                 entryStart = 0;
             const auto action = entryStart ? tt::game::Action::EnterWorld
                                            : frontEnd.update(in.down, in.held, touch, dt);
-            playFrontEndMusic();
+            playFrontEndMusic(action == tt::game::Action::StartOffline || action == tt::game::Action::EnterWorld);
             if (action == tt::game::Action::StartOnline) {
                 if (startNet(true)) {
                     frontEnd.setNet(&net);
@@ -1038,6 +1044,11 @@ int main() {
             tutorialSaidSpeedChat = tutorialBlockerPlayed = false;
             uiState.groupsCmd = 0;
             if (ui.book().isOpen()) ui.book().close("disconnect");
+            if (menuPreviews && tt::audio::available()) {
+                tt::audio::stopMusic(300);
+                tt::audio::prepareMusic(titleMusic);
+                themeRequest = osGetTime();
+            }
             if (net.avatarListReady()) frontEnd.showPicker();
             else frontEnd.reset();
             inFrontEnd = true;

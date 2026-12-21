@@ -12,6 +12,12 @@ struct MenuMusic {
     MenuTrack preview = MenuTrack::None;
 };
 
+// Spend at most the outgoing track's fade on a cold title read.
+// World entry and creation always take precedence over waiting.
+constexpr bool waitForTheme(MenuTrack track, bool entering, bool ready, uint64_t elapsedMs) {
+    return track == MenuTrack::Theme && !entering && !ready && elapsedMs < 300;
+}
+
 // Only one low-priority music ticket fits alongside the room preview.
 // The title can enter offline immediately. A picker or creator can
 // enter online only after the server acknowledges the selected Toon.

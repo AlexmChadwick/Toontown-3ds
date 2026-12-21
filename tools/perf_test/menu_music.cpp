@@ -10,6 +10,12 @@ int main() {
         const auto cues = menuMusic(page);
         assert(cues.playing == active && cues.preview == next);
     };
+    assert(waitForTheme(T::Theme, false, false, 0));
+    assert(waitForTheme(T::Theme, false, false, 299));
+    assert(!waitForTheme(T::Theme, false, false, 300));
+    assert(!waitForTheme(T::Theme, false, true, 2));
+    assert(!waitForTheme(T::Theme, true, false, 1));
+    assert(!waitForTheme(T::Create, false, false, 1));
     expect(S::Title, T::Theme, T::World);
     expect(S::Connecting, T::Theme, T::Create);
     expect(S::Pick, T::Theme, T::Create);
