@@ -29,6 +29,7 @@ enum class SlotState : u8 {
     Free,   // no key, no memory
     Queued, // key set; the loader will (unload old data and) load it
     Ready,  // loaded; drawable
+    Deferred, // budget full, retry on a fresh booking after retirement
     Failed, // file missing/corrupt; key kept so we don't retry every frame
 };
 

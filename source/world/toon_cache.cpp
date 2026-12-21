@@ -207,7 +207,7 @@ bool ToonCache::initFallback() {
     const u64 t0 = svcGetSystemTick();
     while (!fallback_.ready()) {
         for (const ToonPart* p : {fallback_.legs, fallback_.torso, fallback_.head}) {
-            if (p->state == SlotState::Failed) return false;
+            if (p->state == SlotState::Failed || p->state == SlotState::Deferred) return false;
         }
         if (!loader_) loaderStep();
         svcSleepThread(2 * 1000000LL);
@@ -290,8 +290,14 @@ int ToonCache::pendingLoads() const {
 ToonPart* ToonCache::bookPart(const char* key, bool animated) {
     Lock l(lock_);
     clock_++;
+    ToonPart* slot = nullptr;
     for (ToonPart& p : parts_) {
         if (p.state != SlotState::Free && !strcmp(p.key, key)) {
+            if (p.state == SlotState::Deferred) {
+                if (p.refs || p.retiredFrame >= frame_) return nullptr;
+                slot = &p;
+                break;
+            }
             if (p.state == SlotState::Failed) return nullptr;
             p.refs++;
             p.lastUsed = clock_;
@@ -300,8 +306,7 @@ ToonPart* ToonCache::bookPart(const char* key, bool animated) {
     }
     // A free slot, else recycle the least recently used unreferenced one (the loader
     // frees its old data before loading the new part into it).
-    ToonPart* slot = nullptr;
-    for (ToonPart& p : parts_) {
+    if (!slot) for (ToonPart& p : parts_) {
         if (p.state == SlotState::Free) {
             slot = &p;
             break;
@@ -340,6 +345,11 @@ ToonClothing* ToonCache::bookClothing(u8 table, u8 index) {
     ToonClothing* slot = nullptr;
     for (ToonClothing& c : clothes_) {
         if (c.state != SlotState::Free && c.texIndex == texIndex) {
+            if (c.state == SlotState::Deferred) {
+                if (c.refs || c.retiredFrame >= frame_) return nullptr;
+                slot = &c;
+                break;
+            }
             if (c.state == SlotState::Failed) return nullptr;
             c.refs++;
             c.lastUsed = clock_;
@@ -535,7 +545,8 @@ void ToonCache::loadPart(ToonPart& p) {
     { Lock lock(lock_); p.bytes=0; }
     bool ok = findFile(file,path,sizeof(path));
     const u32 cost=ok?partCost(path,p.animated):0;
-    ok = cost && admit(cost) && p.model.load(path);
+    const bool deferred = cost && cost <= kBudgetBytes && !admit(cost);
+    ok = cost && cost <= kBudgetBytes && !deferred && p.model.load(path);
     for (auto& source : p.motion) source = nullptr;
     if (ok && p.animated) {
         const u32 vertices = p.model.numVertices();
@@ -560,12 +571,12 @@ void ToonCache::loadPart(ToonPart& p) {
     const u32 bytes=ok?cost:0;
     { Lock lock(lock_); p.bytes=bytes; }
     __sync_synchronize(); // model/clip data visible before the state flips
-    p.state = ok ? SlotState::Ready : SlotState::Failed;
+    p.state = ok ? SlotState::Ready : deferred ? SlotState::Deferred : SlotState::Failed;
     if (ok) {
         TT_LOG("toon: loaded %s in %lu ms (%lu KB)", key, static_cast<unsigned long>(msSince(t0)),
                static_cast<unsigned long>(bytes / 1024));
     } else {
-        TT_LOG("toon: missing part %s", key);
+        TT_LOG("toon: %s part %s", deferred ? "deferred" : "missing", key);
     }
 }
 
@@ -577,10 +588,12 @@ void ToonCache::loadClothing(ToonClothing& c) {
     c.tex = C3D_Tex{};
     { Lock lock(lock_); c.bytes=0; }
     const u32 cost=textureCost(clothesEntries_[c.texIndex]);
-    const bool ok = cost && admit(cost) && render::loadTexture(clothesFile_, clothesEntries_[c.texIndex], &c.tex);
+    const bool deferred = cost && cost <= kBudgetBytes && !admit(cost);
+    const bool ok = cost && cost <= kBudgetBytes && !deferred &&
+                    render::loadTexture(clothesFile_, clothesEntries_[c.texIndex], &c.tex);
     { Lock lock(lock_); c.bytes=ok?cost:0; }
     __sync_synchronize();
-    c.state = ok ? SlotState::Ready : SlotState::Failed;
+    c.state = ok ? SlotState::Ready : deferred ? SlotState::Deferred : SlotState::Failed;
 }
 
 void ToonCache::pump() {

@@ -116,7 +116,9 @@ void ZoneActors::handleEvent(const net::Event& ev, const net::Client& client) {
         n->hidden = src->classId == dc::DistributedNPCScientist::kClassId && !client.sillyMeterHoliday();
         ToonDna dna;
         if (!src->hasDna || !parseNetString(src->dna, net::kDnaSize, &dna)) dna = defaultToonDna();
-        cache_->acquire(dna, ToonLod::High, &n->look);
+        // acquire preserves its destination on failure. A reused slot
+        // must show the fallback instead of the previous Toon's outfit.
+        if (!cache_->acquire(dna, ToonLod::High, &n->look)) cache_->release(&n->look);
         n->avatar.setLook(&n->look, &cache_->fallback());
         n->avatar.play(kAnimNeutral, 0.9f); // initToonState: setAnimState('neutral', 0.9)
         break;
