@@ -99,6 +99,42 @@ void checkReduction() {
         }
     }
 }
+
+void checkSlices(tt::golf::Physics& physics, const Movie& expected, const Ball& initial,
+                 float power, float cupY, bool expectRewind = false) {
+    using namespace tt::golf;
+    Movie sliced;
+    Recording recording;
+    // Interrupt a different shot. A restart must clear the partial history.
+    recording.start(sliced, physics, initial, 10, 1, 0, 0, 0, 0);
+    assert(!recording.advance(sliced, physics, 7) && sliced.count == 7);
+    for (unsigned budget : {1U, 13U, 64U}) {
+        recording.start(sliced, physics, initial, power, 0, 1, 0, cupY, 0);
+        assert(sliced.count == 0 && sliced.ballInFrame == 0);
+        bool rewound = false;
+        for (unsigned calls = 0;; ++calls) {
+            assert(calls < 4U * kMaxMovieFrames);
+            const unsigned previous = sliced.count;
+            assert(!recording.advance(sliced, physics, 0) && sliced.count == previous);
+            const bool done = recording.advance(sliced, physics, budget);
+            assert(sliced.count <= previous + budget);
+            if (sliced.count < previous) rewound = true;
+            if (done) break;
+        }
+        assert(rewound == expectRewind);
+        assert(recording.advance(sliced, physics, 0));
+        assert(recording.advance(sliced, physics, 1));
+        assert(sliced.count == expected.count && sliced.ballInFrame == expected.ballInFrame);
+        for (int i = 0; i < sliced.count; ++i) {
+            assert(sliced.frameIds[i] == expected.frameIds[i]);
+            const Ball& a = sliced.frames[i];
+            const Ball& b = expected.frames[i];
+            assert(a.x == b.x && a.y == b.y && a.z == b.z && a.resting == b.resting);
+            assert(a.vx == b.vx && a.vy == b.vy && a.vz == b.vz);
+            assert(a.wx == b.wx && a.wy == b.wy && a.wz == b.wz);
+        }
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -153,12 +189,20 @@ int main(int argc, char** argv) {
     tt::golf::recordRaw(movie, physics, start, 0, 0, 1, 0, 999, 0);
     assert(movie.count == 52 && movie.frameIds[51] == 51);
     assert(movie.frames[0].vx == 0 && movie.frames[0].wz == 0);
+    checkSlices(physics, movie, start, 0, 999);
+
+    // A hard shot off a short green rewinds across multiple slice boundaries.
+    tt::golf::Physics edge;
+    assert(edge.addTriangle({{-4, -4, 0, 4, -4, 0, 0, 4, 0}, tt::golf::Surface::Grass}));
+    tt::golf::recordRaw(movie, edge, start, 100, 0, 1, 0, 999, 0);
+    checkSlices(edge, movie, start, 100, 999, true);
 
     // Empty space preserves the settling step's vertical velocity and stops
     // at the stock cap. The reducer must keep both endpoints.
     tt::golf::Physics empty;
     tt::golf::recordRaw(movie, empty, start, 0, 0, 1, 0, 999, 0);
     assert(movie.count == 2100 && movie.frameIds[2099] == 2099);
+    checkSlices(empty, movie, start, 0, 999);
     assert(std::fabs(movie.frames[0].z - movie.frames[1].z - 50.0f / 8100) < 1e-6f);
     const float lastZ = movie.frames[2099].z;
     tt::golf::recordSwing(movie, empty, start, 0, 0, 1, 0, 999, 0);
@@ -178,6 +222,7 @@ int main(int argc, char** argv) {
     tt::golf::recordRaw(movie, cup, start, 0, 0, 1, 0, 0, 0);
     assert(movie.ballInFrame > 0 && movie.ballInFrame < movie.count);
     assert(cup.rayHitGrass() && !cup.touchingGrass());
+    checkSlices(cup, movie, start, 0, 0);
     tt::golf::recordRaw(movie, physics, start, 0, 0, 1, 0, 0, 0);
     assert(!movie.ballInFrame);
     start.z = -0.1f;

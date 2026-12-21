@@ -403,38 +403,42 @@ void reduceMovie(Movie& movie) {
     }
 }
 
-void recordRaw(Movie& m, Physics& p, const Ball& start, float power, float x, float y,
-               float cupX, float cupY, float cupZ) {
+void Recording::start(Movie& m, Physics& p, const Ball& initial, float power, float x, float y,
+                      float cupX, float cupY, float cupZ) {
+    *this = Recording{};
+    done_ = false;
+    cupX_ = cupX;
+    cupY_ = cupY;
+    cupZ_ = cupZ;
     // Only the prefix below count is valid. Each recorded sample writes
     // the ball and frame ID together, including after a rewind.
     m.count = m.ballInFrame = 0;
-    Ball b = start;
+    Ball& b = ball_;
+    b = initial;
     b.resting = false;
     b.vx = b.vy = b.vz = 0.0f;
     b.wx = b.wy = b.wz = 0.0f;
-    bool didHoleBreak = false;
     // trackRecordBodyFlight first settles a stationary sphere, then adds
     // a horizontal force for one step. Preserve gravity and contact velocity.
     p.beginShot();
     p.simulate(b);
     b.vx += x * power / 3.0f;
     b.vy += y * power / 3.0f;
-    // This is the bounded equivalent of GolfHoleBase.recording.  greenIn is
-    // deliberately an index into the recording rather than a saved last ray
-    // point: OOB recovery rewinds to the last grass sample (minus two frames),
-    // drops newer samples, and can then retry the same path.
-    uint16_t frame = 0;
-    int greenIn = 0;
-    int resetAt = 100000;
-    uint8_t resetCount = 0;
-    uint8_t ballRocket = 0;
-    uint16_t inCount = 0;
-    bool haveGreenIn = false;
-    Ball lastGrassVelocity{};
-    while (frame < kMaxMovieFrames) {
+}
+
+bool Recording::advance(Movie& m, Physics& p, unsigned steps) {
+    Ball& b = ball_;
+    // Charge each sample attempt, including work discarded by OOB recovery.
+    // The raw count is also the next frame ID, even after a rewind.
+    while (!done_ && steps) {
+        --steps;
+        const uint16_t frame = m.count;
         m.frames[m.count] = b;
         m.frameIds[m.count++] = frame;
-        if (b.resting || m.count == kMaxMovieFrames) break;
+        if (b.resting || m.count == kMaxMovieFrames) {
+            done_ = true;
+            break;
+        }
         // GolfHoleBase.record, not ODE auto-disable (which stock explicitly
         // turns off), decides that a stationary grass ball is done.
         if (frame > 50 && frame % 13 == 0) {
@@ -448,23 +452,23 @@ void recordRaw(Movie& m, Physics& p, const Ball& start, float power, float x, fl
                 // Stock slices to lastFrameEnabled, excluding the sample
                 // on which record() first disabled the ball.
                 --m.count;
+                done_ = true;
                 break;
             }
         }
         p.simulate(b);
-        ++frame;
-        if (p.belowBallCup() && !m.ballInFrame) m.ballInFrame = frame;
-        if (p.touchingCup() && !didHoleBreak && inCup(b, cupX, cupY, cupZ)) {
+        if (p.belowBallCup() && !m.ballInFrame) m.ballInFrame = m.count;
+        if (p.touchingCup() && !didHoleBreak_ && inCup(b, cupX_, cupY_, cupZ_)) {
             b.vx *= 0.5f; b.vy *= 0.5f; b.vz *= 0.5f;
             b.wx *= 0.5f; b.wy *= 0.5f; b.wz *= 0.5f;
-            didHoleBreak = true;
+            didHoleBreak_ = true;
             continue;
         }
         if (p.touchingGrass()) m.ballInFrame = 0;
-        if (p.rayHit()) ++inCount;
-        else inCount = 0;
-        if (ballRocket && inCount > 1) {
-            --ballRocket;
+        if (p.rayHit()) ++inCount_;
+        else inCount_ = 0;
+        if (ballRocket_ && inCount_ > 1) {
+            --ballRocket_;
             b.vx *= 2.0f;
             b.vy *= 2.0f;
             b.vz *= 2.0f;
@@ -472,34 +476,42 @@ void recordRaw(Movie& m, Physics& p, const Ball& start, float power, float x, fl
         if (p.rayHitGrass()) {
             // postStep sees self.frame after record() advanced it.  m.count is
             // therefore the exact slot that the following record will occupy.
-            greenIn = int(m.count);
-            haveGreenIn = true;
-            lastGrassVelocity = b;
+            greenIn_ = int(m.count);
+            haveGreenIn_ = true;
+            lastGrassVelocity_ = b;
         }
-        if (p.takeOutOfBoundsReset() && haveGreenIn) {
-            if (greenIn > 2) greenIn -= 2;
-            if (greenIn > resetAt) greenIn = resetAt - 10;
-            if (resetCount > 3) greenIn = 0;
-            if (greenIn < 0) greenIn = 0;
-            ++resetCount;
-            b = m.frames[uint16_t(greenIn)];
+        if (p.takeOutOfBoundsReset() && haveGreenIn_) {
+            if (greenIn_ > 2) greenIn_ -= 2;
+            if (greenIn_ > resetAt_) greenIn_ = resetAt_ - 10;
+            if (resetCount_ > 3) greenIn_ = 0;
+            if (greenIn_ < 0) greenIn_ = 0;
+            ++resetCount_;
+            b = m.frames[uint16_t(greenIn_)];
             b.z += 0.27f;
             b.wx = b.wy = b.wz = 0.0f;
-            if (resetCount < 3) {
-                b.vx = 0.5f * lastGrassVelocity.vx;
-                b.vy = 0.5f * lastGrassVelocity.vy;
-                b.vz = 0.5f * lastGrassVelocity.vz;
-                ++ballRocket;
+            if (resetCount_ < 3) {
+                b.vx = 0.5f * lastGrassVelocity_.vx;
+                b.vy = 0.5f * lastGrassVelocity_.vy;
+                b.vz = 0.5f * lastGrassVelocity_.vz;
+                ++ballRocket_;
             } else {
                 b.vx = b.vy = b.vz = 0.0f;
                 b.resting = true;
             }
             // GolfHoleBase slices both recordings and resets self.frame here.
-            m.count = uint16_t(greenIn);
-            frame = uint16_t(greenIn);
-            resetAt = greenIn;
+            m.count = uint16_t(greenIn_);
+            resetAt_ = greenIn_;
         }
     }
+    return done_;
 }
+
+void recordRaw(Movie& m, Physics& p, const Ball& start, float power, float x, float y,
+               float cupX, float cupY, float cupZ) {
+    Recording recording;
+    recording.start(m, p, start, power, x, y, cupX, cupY, cupZ);
+    while (!recording.advance(m, p, kMaxMovieFrames)) {}
+}
+
 void recordSwing(Movie&m,Physics&p,const Ball&start,float power,float x,float y,float cupX,float cupY,float cupZ){recordRaw(m,p,start,power,x,y,cupX,cupY,cupZ);reduceMovie(m);}
 } // namespace tt::golf

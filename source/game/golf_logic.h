@@ -76,6 +76,22 @@ struct Movie {
     uint16_t ballInFrame = 0;
 };
 
+// Keep the same movie and physics world between slices. start settles the
+// ball once. advance returns true when the raw movie is ready for reduction.
+struct Recording {
+    void start(Movie& movie, Physics& physics, const Ball& initial, float power, float x, float y,
+               float cupX, float cupY, float cupZ);
+    bool advance(Movie& movie, Physics& physics, unsigned steps);
+
+private:
+    Ball ball_{}, lastGrassVelocity_{};
+    float cupX_ = 0, cupY_ = 0, cupZ_ = 0;
+    int greenIn_ = 0, resetAt_ = kMaxMovieFrames;
+    uint16_t inCount_ = 0;
+    uint8_t resetCount_ = 0, ballRocket_ = 0;
+    bool haveGreenIn_ = false, didHoleBreak_ = false, done_ = true;
+};
+
 // Deterministic 90 Hz approximation of the stock PhysicsWorldBase ball flight.
 void swing(Ball& ball, float power, float dirX, float dirY);
 void step(Ball& ball, float dt);
