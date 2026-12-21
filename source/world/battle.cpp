@@ -316,6 +316,7 @@ void Battle::begin(net::Client& client, const net::Battle& nb, const CogPoseSour
     for (Actor& a : suits_) a = Actor();
     for (Actor& a : toons_) a = Actor();
     numPopups_ = 0;
+    missingCogDna_ = false;
     seenMembers_ = seenState_ = seenAdjust_ = seenMovie_ = 0;
     state_ = net::BattleStateId::None;
     chose_ = timeoutSent_ = running_ = false;
@@ -346,6 +347,32 @@ void Battle::leave(net::Client& client, bool sad) {
     (void)client;
 }
 
+// setMembers can precede a street or level Cog. Keep the fallback height
+// until its DNA arrives, without restarting joins.
+void Battle::resolveCogs(net::Client& client) {
+    missingCogDna_ = false;
+    for (Actor& a : suits_) {
+        if (!a.used || a.cogCode[0]) continue;
+        net::Client::CogIdentity cog{};
+        if (!client.cogIdentity(a.doId, &cog) || !cog.hasDna || !cog.name[0]) {
+            missingCogDna_ = true;
+            continue;
+        }
+        cog.name[sizeof(cog.name) - 1] = 0;
+        snprintf(a.cogCode, sizeof(a.cogCode), "%s", cog.name);
+        if (const SuitInfo* info = findSuitType(a.cogCode)) {
+            if (a.joinScale != 1.0f) a.joinScale *= a.height / info->height;
+            a.height = info->height;
+        }
+#ifdef __3DS__
+        if (battleFx_) {
+            const char* code = a.cogCode;
+            battleFx_->cogAttacks().preloadForBattle(&code, 1);
+        }
+#endif
+    }
+}
+
 void Battle::syncMembers(net::Client& client, const net::Battle& nb, const CogPoseSource& cogs, uint32_t nowMs) {
     Actor newSuits[net::kBattleSuits];
     Actor newToons[net::kBattleToons];
@@ -371,16 +398,9 @@ void Battle::syncMembers(net::Client& client, const net::Battle& nb, const CogPo
         if (!placed) toWorld(0.0f, 14.0f, &x, &y);
         a.x = x, a.y = y, a.z = bz_;
         a.h = headingTo(x, y, bx_, by_);
-        net::Client::CogIdentity ns;
-        const SuitInfo* info = client.cogIdentity(id, &ns) && ns.hasDna ? findSuitType(ns.name) : nullptr;
-        a.height = info ? info->height : 5.0f;
         if (fromSource && cogs.joinHeight > 0.0f) {
             a.joinScale = cogs.joinHeight / a.height;
             a.joinGrowMs = nowMs + 1500u;
-        }
-        // [cog attacks]
-        if (ns.hasDna && ns.name[0]) {
-            snprintf(a.cogCode, sizeof(a.cogCode), "%s", ns.name);
         }
     }
     for (int i = 0; i < nb.numToons; ++i) {
@@ -408,20 +428,7 @@ void Battle::syncMembers(net::Client& client, const net::Battle& nb, const CogPo
     for (int i = 0; i < net::kBattleSuits; ++i) suits_[i] = i < nb.numSuits ? newSuits[i] : Actor();
     for (int i = 0; i < net::kBattleToons; ++i) toons_[i] = i < nb.numToons ? newToons[i] : Actor();
 
-    // [cog attacks] Preload Cog attack props for active Cogs
-#ifdef __3DS__
-    if (battleFx_) {
-        const char* codes[net::kBattleSuits];
-        int count = 0;
-        for (int i = 0; i < nb.numSuits; ++i) {
-            if (suits_[i].used && suits_[i].cogCode[0]) {
-                codes[count++] = suits_[i].cogCode;
-            }
-        }
-        battleFx_->cogAttacks().preloadForBattle(codes, count);
-    }
-#endif
-
+    missingCogDna_ = true;
     // Everyone with the local toon in the fight answers joinDone for each joiner (cog or toon).
     for (int i = 0; i < nb.numSuits; ++i) {
         Actor& a = suits_[i];
@@ -1184,6 +1191,7 @@ void Battle::update(net::Client& client, uint32_t nowMs, float dt, const CogPose
         }
         if (li >= 0 && ((nb->toonsRunning >> li) & 1)) running_ = true;
     }
+    if (missingCogDna_) resolveCogs(client);
     if (nb->stateSeq != seenState_) {
         seenState_ = nb->stateSeq;
         onState(client, *nb, nowMs);

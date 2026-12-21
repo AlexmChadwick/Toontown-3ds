@@ -128,7 +128,27 @@ static void slowPeer() {
     assert(wire.sent == 3);
 }
 
+static void lateCogs() {
+    // setMembers can arrive before the street or adjacent room actors.
+    start(1000);
+    for (int i = 1; i <= 4; ++i) assert(!battle.actorCogCode(i)[0]);
+    auto& street = client.suits_[0];
+    street.active = street.hasDna = true;
+    street.doId = 1;
+    strcpy(street.name, "f");
+    auto& room = client.levelSuits_[0];
+    room.active = room.hasDna = true;
+    room.doId = 4;
+    strcpy(room.name, "tbc");
+    tick(1100);
+    assert(!strcmp(battle.actorCogCode(1), "f") && battle.actorHeight(1) == 4.88f);
+    assert(!strcmp(battle.actorCogCode(4), "tbc") && battle.actorHeight(4) == 9.34f);
+    assert(!battle.actorCogCode(2)[0] && !battle.actorCogCode(3)[0]);
+    street.active = room.active = false;
+}
+
 int main() {
+    lateCogs();
     slowPeer();
     puts("Battle round checks passed");
 }

@@ -350,6 +350,8 @@ private:
     void fromWorld(float wx, float wy, float* lx, float* ly) const;
     void begin(net::Client& client, const net::Battle& nb, const CogPoseSource& cogs, uint32_t nowMs);
     void leave(net::Client& client, bool sad);
+    bool missingCogDna_ = false;
+    void resolveCogs(net::Client& client);
     void syncMembers(net::Client& client, const net::Battle& nb, const CogPoseSource& cogs, uint32_t nowMs);
     void retarget(const net::Battle& nb, uint32_t nowMs);
     void goTo(Actor& a, float tx, float ty, float th, float speed, uint32_t startMs, float durOverride);
