@@ -696,7 +696,9 @@ int main() {
         place.zone().resumeReads();
         animProps.finishLoading(true);
         butterflies.finishLoading(true);
-        ::tt::gpu::frameSync();
+        // The card is no longer referenced once GX completes. Leave the
+        // refresh wait to the next frameBegin, as on normal zone changes.
+        ::tt::gpu::fenceForZoneLoad();
         zoneLoad.release();
         releaseZoneCard = false;
         zonePhase = ZonePhase::Idle;

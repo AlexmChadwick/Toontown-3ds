@@ -20,6 +20,8 @@ def check(text):
     if text.count('net: ejected') != 1:
         raise ValueError('expected one forced return to the title')
     tail = text.split('net: ejected')[1]
+    if 'prof: late ' in tail:
+        raise ValueError('late frame during or after the return to the title')
     for marker in ('travel: abandoned load card, controls released', 'fe_theme.tsnd (',
                    "'recover: offline'", 'place: prepared metadata for zone 2000',
                    'place: zone 2000 streamed', 'entry: zone 2000 foreground ready=1',
@@ -30,8 +32,6 @@ def check(text):
     y = [float(p) for p in re.findall(r'stats: \[recover: move\] heap .* pos [-.0-9]+,([-.0-9]+),', tail)]
     if len(y) < 2 or y[-1] - y[0] <= 3:
         raise ValueError('controls did not resume')
-    if 'prof: late ' in tail:
-        raise ValueError('late frame after recovery')
     print('Central ready, controls resumed, forward distance %.1f' % (y[-1] - y[0]))
 
 
