@@ -7,6 +7,22 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-21, packaged f576c6d, peer golf and submission timing
+
+[All 14 Azahar runs, memory, timing and issues](dec21-golf-runs.md) include
+one earlier golf build. Six packaged Old 3DS runs at 60 averaged 59.81 FPS
+in full stereo with 0/16,863 late starts after startup and 12/358 during
+startup. Old 30 averaged 29.90 FPS and New 60 averaged 59.82 FPS. The
+mixed local district passed both returns to Central and peer departure.
+Both exterior HQ doors showed teal textures in both eyes.
+
+In a separate test with existing development data on the card, the CIA
+used its bundled assets with mapped DSP and 0/2,221 late after startup.
+The standalone 3DSX completed both HQ trips but entered silent mode and
+missed eight intervals. Rate changes and screenshots also had misses.
+The counter measures submitted frames. Real console pacing, audible output
+and live service behavior still need a hardware check.
+
 ### 2026-12-21, local district on the packaged 9a50f54 title
 
 Three Azahar Old 3DS launches used 60 FPS, full stereo, muted output,
