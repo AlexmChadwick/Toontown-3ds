@@ -60,6 +60,7 @@ bool frameBegin() {
 
 void frameEnd() {
     C3D_FrameEnd(0);
+    ++gPacing.submitted;
     gSubmitted = true;
 }
 

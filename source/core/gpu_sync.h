@@ -26,6 +26,7 @@ inline void setVblankLive(bool) {}
 // stereo eyes in the same frame. No draws or asset publication on a failed begin.
 void setHighFrameRate(bool enabled);
 struct FramePacing {
+    u32 submitted = 0; // FrameEnd calls, independent of updates and stereo eyes.
     u32 intervals = 0;
     u32 missed = 0;
     u32 longest = 0;

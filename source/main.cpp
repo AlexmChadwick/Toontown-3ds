@@ -784,7 +784,6 @@ int main() {
         tt::render::setActiveQuality(isNew3ds, uiState.highFrameRate, constrained);
         tt::render::setPlaceFar(far);
     };
-    int fpsFrames = 0;
     float fps = 0.0f;
     tt::render::FrameStats lastStats;
     float lastCmdBufUsage = 0.0f;
@@ -809,13 +808,13 @@ int main() {
         float dt = static_cast<float>(now - lastTick) / SYSCLOCK_ARM11;
         lastTick = now;
         if (dt > 0.1f) dt = 0.1f; // after HOME menu / sleep
-        fpsFrames++;
-        bool secondElapsed = false;
-        if (now - fpsTick >= SYSCLOCK_ARM11) {
-            fps = fpsFrames * static_cast<float>(SYSCLOCK_ARM11) / (now - fpsTick);
-            fpsFrames = 0;
+        // Zone handoffs can update twice before drawing another frame.
+        // Count submissions, including loading screens and boss draws.
+        const bool secondElapsed = now - fpsTick >= SYSCLOCK_ARM11;
+        if (secondElapsed) {
+            pacing = tt::gpu::takeFramePacing();
+            fps = pacing.submitted * static_cast<float>(SYSCLOCK_ARM11) / (now - fpsTick);
             fpsTick = now;
-            secondElapsed = true;
         }
 
         hidScanInput();
@@ -833,7 +832,6 @@ int main() {
         touchPosition touch;
         hidTouchRead(&touch);
         if (secondElapsed) {
-            pacing = tt::gpu::takeFramePacing();
             if (tt::render::baseQuality().fast && !inFrontEnd && zonePhase == ZonePhase::Idle &&
                 pressure.observe(pacing.intervals, pacing.missed)) {
                 applyRateProfile(true);
@@ -841,9 +839,9 @@ int main() {
             }
         }
         if (autotest.active() && secondElapsed) {
-            TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks",
+            TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks submitted %lu",
                    autotest.label(), uiState.highFrameRate ? 60u : 30u, (unsigned long)pacing.intervals,
-                   (unsigned long)pacing.missed, (unsigned long)pacing.longest);
+                   (unsigned long)pacing.missed, (unsigned long)pacing.longest, (unsigned long)pacing.submitted);
             TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
                    static_cast<unsigned long>(lastStats.modelsSkipped),
@@ -2207,6 +2205,8 @@ int main() {
             tt::gpu::setHighFrameRate(uiState.highFrameRate);
             pressure = {};
             pacing = {};
+            fpsTick = now;
+            fps = 0;
             applyRateProfile(false);
             const bool saved = tt::config::saveFrameRate(uiState.highFrameRate);
             TT_LOG("display: %d fps target (%s)", uiState.highFrameRate ? 60 : 30, saved ? "saved" : "session only");

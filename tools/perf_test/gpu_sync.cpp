@@ -95,6 +95,7 @@ static void checkTrolleyFences(bool high) {
         assert(gpu::frameBegin());
     }
     const auto result = gpu::takeFramePacing();
+    assert(result.submitted == 3);
     assert(result.intervals == 3 && !result.missed && result.longest == (high ? 1u : 2u));
     assert(fences == before + 3 && vblanks == waits);
 }
@@ -129,16 +130,18 @@ int main() {
     gpu::setVblankLive(true);
     assert(gpu::frameBegin() && !pending && tick - start == 4);
     gpu::frameEnd();
+    assert(gpu::takeFramePacing().submitted > 0);
     rejectBegin = true;
     assert(!gpu::frameBegin() && pending);
+    assert(!gpu::takeFramePacing().submitted);
     gpu::frameSync(); // A rejected begin cannot consume the last fence.
     assert(!pending && fences == 2 && vblanks == 2);
     rejectBegin = false;
     gpu::setHighFrameRate(true);
     assert(gpu::highFrameRate());
-    gpu::takeFramePacing();
+    assert(!gpu::takeFramePacing().submitted);
     assert(gpu::frameBegin());
-    gpu::takeFramePacing();
+    assert(!gpu::takeFramePacing().submitted); // No end yet.
     for (unsigned i = 0; i < 3600; ++i) {
         const u32 prior = tick;
         gpu::frameEnd();
@@ -147,6 +150,7 @@ int main() {
         assert(tick - prior == (i == 30 ? 2u : 1u));
     }
     const auto pacing = gpu::takeFramePacing();
+    assert(pacing.submitted == 3600);
     assert(pacing.intervals == 3600 && pacing.missed == 1 && pacing.longest == 2);
     assert(gpu::takeFramePacing().intervals == 0);
     gpu::frameEnd();
