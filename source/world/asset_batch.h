@@ -13,6 +13,11 @@ public:
     bool load(render::Model &model, const char *path) {
         return add(&model, nullptr, path);
     }
+    // Explicit event-driven retries only. Ordinary per-frame lookups must
+    // not requeue a missing file forever.
+    bool loadOrRetry(render::Model &model, const char *path) {
+        return add(&model, nullptr, path, true);
+    }
     bool load(render::Anim &anim, const char *path) {
         return add(nullptr, &anim, path);
     }
@@ -107,13 +112,18 @@ private:
         return job.model ? AssetLoader::takeModel(job.ticket, *job.model)
                          : AssetLoader::takeAnim(job.ticket, *job.anim);
     }
-    bool add(render::Model *model, render::Anim *anim, const char *path) {
+    bool add(render::Model *model, render::Anim *anim, const char *path, bool retry = false) {
         for (int i = 0; i < count_; ++i) {
             Job &previous = jobs_[i];
             if (previous.model != model || previous.anim != anim)
                 continue;
-            if (!std::strcmp(previous.path, path))
+            if (!std::strcmp(previous.path, path)) {
+                if (retry && previous.done && model && !model->loaded()) {
+                    previous.done = false;
+                    ++remaining_;
+                }
                 return true;
+            }
             if (std::strlen(path) >= sizeof(previous.path))
                 return false;
             if (previous.ticket)

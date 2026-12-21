@@ -51,8 +51,8 @@ void GolfSession::loadHole(int holeId) {
     // bake_golf / bake_golf_physics: each HoleInfo entry has its own terrain and physics bake
     // with only its blockers.
     snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/golf/hole_%d.ttm", holeId);
-    assetBatch_.load(hole_, path);
-    if (!ballModel_.loaded()) assetBatch_.load(ballModel_, "sdmc:/3ds/toontown3ds/data/level/props/golf_ball.ttm");
+    assetBatch_.loadOrRetry(hole_, path);
+    if (!ballModel_.loaded()) assetBatch_.loadOrRetry(ballModel_, "sdmc:/3ds/toontown3ds/data/level/props/golf_ball.ttm");
     if (physicsTicket_) AssetLoader::cancel(physicsTicket_);
     physics_.clear();
     snprintf(physicsPath_, sizeof(physicsPath_), "sdmc:/3ds/toontown3ds/data/golf/hole_%d.gph", holeId);
@@ -112,7 +112,7 @@ void GolfSession::ready(net::Client& client) {
 void GolfSession::handleEvent(const net::Event& ev, net::Client& client, uint32_t nowMs) {
     if (ev.type == net::EventType::GolfKartUp || ev.type == net::EventType::GolfKartState) {
         if (!kart_.loaded())
-            assetBatch_.load(kart_, "sdmc:/3ds/toontown3ds/data/golf/golf_cart3.ttm");
+            assetBatch_.loadOrRetry(kart_, "sdmc:/3ds/toontown3ds/data/golf/golf_cart3.ttm");
         return;
     }
     if (ev.type == net::EventType::GolfZone && !active_) {

@@ -66,6 +66,29 @@ static void repeatPurchase() {
     }
 }
 
+static void retryGolfBall() {
+    BasicAssetBatch<1> batch;
+    tt::render::Model ball;
+    assert(batch.loadOrRetry(ball, "golf_ball.ttm"));
+    batch.pump();
+    const int first = nextTicket;
+    assert(batch.loadOrRetry(ball, "golf_ball.ttm"));
+    batch.pump();
+    assert(nextTicket == first);
+    status[first] = LoadStatus::Failed;
+    batch.pump();
+    assert(!ball.loaded() && !batch.loading());
+    assert(batch.load(ball, "golf_ball.ttm") && !batch.loading());
+    assert(batch.loadOrRetry(ball, "golf_ball.ttm") && batch.loading());
+    batch.pump();
+    assert(nextTicket == first + 1);
+    status[nextTicket] = LoadStatus::Ready;
+    batch.pump();
+    assert(ball.loaded() && !batch.loading());
+    assert(batch.loadOrRetry(ball, "golf_ball.ttm") && !batch.loading());
+    batch.clear();
+}
+
 int main() {
     AssetBatch batch;
     tt::render::Model models[160];
@@ -152,6 +175,7 @@ int main() {
         assert(models[i].ready);
     batch.clear();
     repeatPurchase();
+    retryGolfBall();
     std::printf("AssetBatch 160 destinations: direct main-thread loads 160 -> 0, peak staging 4, "
                 "admissions/publications spread over %d frames; cancellation/failure/full/reuse PASS; "
                 "descriptor bytes %zu\n",
