@@ -20,7 +20,8 @@ namespace tt::sc {
 const char* phraseText(uint16_t) { return ""; }
 }
 namespace tt::ui {
-void Balloons::addSpeaker(float,float,const char* name,const char* phrase,float age,float,u32,bool,u8 badge) {
+void Balloons::addSpeaker(float,float,const char* name,const char* phrase,float age,float,u32,bool,u8 badge,bool crowdName) {
+    assert(crowdName);
     int i;
     assert(std::sscanf(name, "R%d", &i) == 1 && i >= 0 && i < net::kMaxRemoteToons);
     assert(badge == (100+i)%5+1);
