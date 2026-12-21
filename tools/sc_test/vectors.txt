@@ -2357,6 +2357,10 @@
 3262	1101	1	1	I need to go to Barnacle Boulevard in Donald's Dock.
 3262	1101	1	2	I need to visit Billy Budd's Big Bargain Binnacle Barn.
 3262	1101	1	3	Where is Billy Budd's Big Bargain Binnacle Barn?
+3263	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+3263	1000	1	0	I need to finish a ToonTask.
+3263	1000	1	1	I need to see an HQ Officer.
+3263	1000	1	2	I need to go to a Toon HQ.
 3500	1000	0	0	I need to defeat some Cogs in Daisy Gardens.
 3500	1000	25	0	I need to finish a ToonTask.
 3500	1000	25	1	I need to see an HQ Officer.
@@ -2537,6 +2541,10 @@
 4042	1000	3	0	I need to finish a ToonTask.
 4042	1000	3	1	I need to see an HQ Officer.
 4042	1000	3	2	I need to go to a Toon HQ.
+4043	1000	0	0	I need to defeat some Skelecogs in the Sellbot Factory.
+4043	1000	3	0	I need to finish a ToonTask.
+4043	1000	3	1	I need to see an HQ Officer.
+4043	1000	3	2	I need to go to a Toon HQ.
 4101	1000	0	0	I need to defeat some Cogs in Minnie's Melodyland.
 4101	1000	16	0	I need to finish a ToonTask.
 4101	1000	16	1	I need to see an HQ Officer.
@@ -2889,6 +2897,34 @@
 4162	1000	6	0	I need to finish a ToonTask.
 4162	1000	6	1	I need to see an HQ Officer.
 4162	1000	6	2	I need to go to a Toon HQ.
+4163	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+4163	1000	1	0	I need to finish a ToonTask.
+4163	1000	1	1	I need to see an HQ Officer.
+4163	1000	1	2	I need to go to a Toon HQ.
+4164	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+4164	1000	1	0	I need to finish a ToonTask.
+4164	1000	1	1	I need to see an HQ Officer.
+4164	1000	1	2	I need to go to a Toon HQ.
+4165	1000	0	0	I need to defeat some Skelecogs in the Sellbot Factory.
+4165	1000	4	0	I need to finish a ToonTask.
+4165	1000	4	1	I need to see an HQ Officer.
+4165	1000	4	2	I need to go to a Toon HQ.
+4165	999	4	0	I need to finish a ToonTask.
+4165	999	4	1	I need to see a Tailor.
+4165	1001	4	0	I need to finish a ToonTask.
+4165	1001	4	1	I need to see Clerk Will.
+4165	1001	4	2	I need to go to Donald's Dock Playground.
+4165	1001	4	3	I need to visit Gag Shop.
+4165	1001	4	4	Where is Gag Shop?
+4165	1101	4	0	I need to finish a ToonTask.
+4165	1101	4	1	I need to see Billy Budd.
+4165	1101	4	2	I need to go to Barnacle Boulevard in Donald's Dock.
+4165	1101	4	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+4165	1101	4	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+4166	1000	0	0	I need to defeat a Factory Foreman in Sellbot HQ.
+4166	1000	1	0	I need to finish a ToonTask.
+4166	1000	1	1	I need to see an HQ Officer.
+4166	1000	1	2	I need to go to a Toon HQ.
 4200	1000	0	0	I need to see an HQ Officer.
 4200	1000	0	1	I need to go to a Toon HQ.
 4200	1000	1	0	I need to see an HQ Officer.
@@ -3269,6 +3305,38 @@
 4843	1000	10	0	I need to finish a ToonTask.
 4843	1000	10	1	I need to see an HQ Officer.
 4843	1000	10	2	I need to go to a Toon HQ.
+4844	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+4844	1000	1	0	I need to finish a ToonTask.
+4844	1000	1	1	I need to see an HQ Officer.
+4844	1000	1	2	I need to go to a Toon HQ.
+4844	999	1	0	I need to finish a ToonTask.
+4844	999	1	1	I need to see a Tailor.
+4844	1001	1	0	I need to finish a ToonTask.
+4844	1001	1	1	I need to see Clerk Will.
+4844	1001	1	2	I need to go to Donald's Dock Playground.
+4844	1001	1	3	I need to visit Gag Shop.
+4844	1001	1	4	Where is Gag Shop?
+4844	1101	1	0	I need to finish a ToonTask.
+4844	1101	1	1	I need to see Billy Budd.
+4844	1101	1	2	I need to go to Barnacle Boulevard in Donald's Dock.
+4844	1101	1	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+4844	1101	1	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+4845	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+4845	1000	1	0	I need to finish a ToonTask.
+4845	1000	1	1	I need to see an HQ Officer.
+4845	1000	1	2	I need to go to a Toon HQ.
+4846	1000	0	0	I need to defeat some Skelecogs in the Sellbot Factory.
+4846	1000	5	0	I need to finish a ToonTask.
+4846	1000	5	1	I need to see an HQ Officer.
+4846	1000	5	2	I need to go to a Toon HQ.
+4847	1000	0	0	I need to defeat some Level 5+ Skelecogs in Sellbot HQ.
+4847	1000	3	0	I need to finish a ToonTask.
+4847	1000	3	1	I need to see an HQ Officer.
+4847	1000	3	2	I need to go to a Toon HQ.
+4848	1000	0	0	I need to defeat a Factory Foreman in Sellbot HQ.
+4848	1000	1	0	I need to finish a ToonTask.
+4848	1000	1	1	I need to see an HQ Officer.
+4848	1000	1	2	I need to go to a Toon HQ.
 4903	1000	0	0	I need to deliver Cloudy Castanet.
 4903	1000	0	1	I need to see an HQ Officer.
 4903	1000	0	2	I need to go to a Toon HQ.
@@ -3654,6 +3722,54 @@
 5075	1101	8	2	I need to go to Barnacle Boulevard in Donald's Dock.
 5075	1101	8	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
 5075	1101	8	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+5076	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+5076	1000	1	0	I need to finish a ToonTask.
+5076	1000	1	1	I need to see an HQ Officer.
+5076	1000	1	2	I need to go to a Toon HQ.
+5077	1000	0	0	I need to defeat some Cog Factories in Sellbot HQ.
+5077	1000	2	0	I need to finish a ToonTask.
+5077	1000	2	1	I need to see an HQ Officer.
+5077	1000	2	2	I need to go to a Toon HQ.
+5078	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+5078	1000	1	0	I need to finish a ToonTask.
+5078	1000	1	1	I need to see an HQ Officer.
+5078	1000	1	2	I need to go to a Toon HQ.
+5079	1000	0	0	I need to defeat some Cog Factories in Sellbot HQ.
+5079	1000	2	0	I need to finish a ToonTask.
+5079	1000	2	1	I need to see an HQ Officer.
+5079	1000	2	2	I need to go to a Toon HQ.
+5080	1000	0	0	I need to defeat some Skelecogs in the Sellbot Factory.
+5080	1000	10	0	I need to finish a ToonTask.
+5080	1000	10	1	I need to see an HQ Officer.
+5080	1000	10	2	I need to go to a Toon HQ.
+5081	1000	0	0	I need to defeat some Level 5+ Skelecogs in Sellbot HQ.
+5081	1000	5	0	I need to finish a ToonTask.
+5081	1000	5	1	I need to see an HQ Officer.
+5081	1000	5	2	I need to go to a Toon HQ.
+5082	1000	0	0	I need to defeat some Level 6+ Skelecogs in Sellbot HQ.
+5082	1000	2	0	I need to finish a ToonTask.
+5082	1000	2	1	I need to see an HQ Officer.
+5082	1000	2	2	I need to go to a Toon HQ.
+5082	999	2	0	I need to finish a ToonTask.
+5082	999	2	1	I need to see a Tailor.
+5082	1001	2	0	I need to finish a ToonTask.
+5082	1001	2	1	I need to see Clerk Will.
+5082	1001	2	2	I need to go to Donald's Dock Playground.
+5082	1001	2	3	I need to visit Gag Shop.
+5082	1001	2	4	Where is Gag Shop?
+5082	1101	2	0	I need to finish a ToonTask.
+5082	1101	2	1	I need to see Billy Budd.
+5082	1101	2	2	I need to go to Barnacle Boulevard in Donald's Dock.
+5082	1101	2	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+5082	1101	2	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+5083	1000	0	0	I need to defeat a Factory Foreman in Sellbot HQ.
+5083	1000	1	0	I need to finish a ToonTask.
+5083	1000	1	1	I need to see an HQ Officer.
+5083	1000	1	2	I need to go to a Toon HQ.
+5084	1000	0	0	I need to defeat some Factory Foremen in Sellbot HQ.
+5084	1000	2	0	I need to finish a ToonTask.
+5084	1000	2	1	I need to see an HQ Officer.
+5084	1000	2	2	I need to go to a Toon HQ.
 5101	1000	0	0	I need to defeat some Cogs in The Brrrgh.
 5101	1000	36	0	I need to finish a ToonTask.
 5101	1000	36	1	I need to see an HQ Officer.
@@ -4006,6 +4122,66 @@
 5165	1000	10	0	I need to finish a ToonTask.
 5165	1000	10	1	I need to see an HQ Officer.
 5165	1000	10	2	I need to go to a Toon HQ.
+5166	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+5166	1000	1	0	I need to finish a ToonTask.
+5166	1000	1	1	I need to see an HQ Officer.
+5166	1000	1	2	I need to go to a Toon HQ.
+5166	999	1	0	I need to finish a ToonTask.
+5166	999	1	1	I need to see a Tailor.
+5166	1001	1	0	I need to finish a ToonTask.
+5166	1001	1	1	I need to see Clerk Will.
+5166	1001	1	2	I need to go to Donald's Dock Playground.
+5166	1001	1	3	I need to visit Gag Shop.
+5166	1001	1	4	Where is Gag Shop?
+5166	1101	1	0	I need to finish a ToonTask.
+5166	1101	1	1	I need to see Billy Budd.
+5166	1101	1	2	I need to go to Barnacle Boulevard in Donald's Dock.
+5166	1101	1	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+5166	1101	1	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+5167	1000	0	0	I need to defeat some Cog Factories in Sellbot HQ.
+5167	1000	2	0	I need to finish a ToonTask.
+5167	1000	2	1	I need to see an HQ Officer.
+5167	1000	2	2	I need to go to a Toon HQ.
+5168	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+5168	1000	1	0	I need to finish a ToonTask.
+5168	1000	1	1	I need to see an HQ Officer.
+5168	1000	1	2	I need to go to a Toon HQ.
+5169	1000	0	0	I need to defeat some Cog Factories in Sellbot HQ.
+5169	1000	2	0	I need to finish a ToonTask.
+5169	1000	2	1	I need to see an HQ Officer.
+5169	1000	2	2	I need to go to a Toon HQ.
+5170	1000	0	0	I need to defeat some Skelecogs in the Sellbot Factory.
+5170	1000	12	0	I need to finish a ToonTask.
+5170	1000	12	1	I need to see an HQ Officer.
+5170	1000	12	2	I need to go to a Toon HQ.
+5171	1000	0	0	I need to defeat some Level 5+ Skelecogs in Sellbot HQ.
+5171	1000	6	0	I need to finish a ToonTask.
+5171	1000	6	1	I need to see an HQ Officer.
+5171	1000	6	2	I need to go to a Toon HQ.
+5172	1000	0	0	I need to defeat some Level 6+ Skelecogs in Sellbot HQ.
+5172	1000	3	0	I need to finish a ToonTask.
+5172	1000	3	1	I need to see an HQ Officer.
+5172	1000	3	2	I need to go to a Toon HQ.
+5173	1000	0	0	I need to defeat a Factory Foreman in Sellbot HQ.
+5173	1000	1	0	I need to finish a ToonTask.
+5173	1000	1	1	I need to see an HQ Officer.
+5173	1000	1	2	I need to go to a Toon HQ.
+5173	999	1	0	I need to finish a ToonTask.
+5173	999	1	1	I need to see a Tailor.
+5173	1001	1	0	I need to finish a ToonTask.
+5173	1001	1	1	I need to see Clerk Will.
+5173	1001	1	2	I need to go to Donald's Dock Playground.
+5173	1001	1	3	I need to visit Gag Shop.
+5173	1001	1	4	Where is Gag Shop?
+5173	1101	1	0	I need to finish a ToonTask.
+5173	1101	1	1	I need to see Billy Budd.
+5173	1101	1	2	I need to go to Barnacle Boulevard in Donald's Dock.
+5173	1101	1	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+5173	1101	1	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+5174	1000	0	0	I need to defeat some Factory Foremen in Sellbot HQ.
+5174	1000	2	0	I need to finish a ToonTask.
+5174	1000	2	1	I need to see an HQ Officer.
+5174	1000	2	2	I need to go to a Toon HQ.
 5200	1000	0	0	I need to see an HQ Officer.
 5200	1000	0	1	I need to go to a Toon HQ.
 5200	1000	1	0	I need to see an HQ Officer.
@@ -5043,6 +5219,66 @@
 5375	1000	10	0	I need to finish a ToonTask.
 5375	1000	10	1	I need to see an HQ Officer.
 5375	1000	10	2	I need to go to a Toon HQ.
+5376	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+5376	1000	1	0	I need to finish a ToonTask.
+5376	1000	1	1	I need to see an HQ Officer.
+5376	1000	1	2	I need to go to a Toon HQ.
+5376	999	1	0	I need to finish a ToonTask.
+5376	999	1	1	I need to see a Tailor.
+5376	1001	1	0	I need to finish a ToonTask.
+5376	1001	1	1	I need to see Clerk Will.
+5376	1001	1	2	I need to go to Donald's Dock Playground.
+5376	1001	1	3	I need to visit Gag Shop.
+5376	1001	1	4	Where is Gag Shop?
+5376	1101	1	0	I need to finish a ToonTask.
+5376	1101	1	1	I need to see Billy Budd.
+5376	1101	1	2	I need to go to Barnacle Boulevard in Donald's Dock.
+5376	1101	1	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+5376	1101	1	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+5377	1000	0	0	I need to defeat some Cog Factories in Sellbot HQ.
+5377	1000	2	0	I need to finish a ToonTask.
+5377	1000	2	1	I need to see an HQ Officer.
+5377	1000	2	2	I need to go to a Toon HQ.
+5378	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+5378	1000	1	0	I need to finish a ToonTask.
+5378	1000	1	1	I need to see an HQ Officer.
+5378	1000	1	2	I need to go to a Toon HQ.
+5379	1000	0	0	I need to defeat some Cog Factories in Sellbot HQ.
+5379	1000	2	0	I need to finish a ToonTask.
+5379	1000	2	1	I need to see an HQ Officer.
+5379	1000	2	2	I need to go to a Toon HQ.
+5380	1000	0	0	I need to defeat some Skelecogs in the Sellbot Factory.
+5380	1000	12	0	I need to finish a ToonTask.
+5380	1000	12	1	I need to see an HQ Officer.
+5380	1000	12	2	I need to go to a Toon HQ.
+5381	1000	0	0	I need to defeat some Level 5+ Skelecogs in Sellbot HQ.
+5381	1000	6	0	I need to finish a ToonTask.
+5381	1000	6	1	I need to see an HQ Officer.
+5381	1000	6	2	I need to go to a Toon HQ.
+5382	1000	0	0	I need to defeat some Level 6+ Skelecogs in Sellbot HQ.
+5382	1000	3	0	I need to finish a ToonTask.
+5382	1000	3	1	I need to see an HQ Officer.
+5382	1000	3	2	I need to go to a Toon HQ.
+5383	1000	0	0	I need to defeat a Factory Foreman in Sellbot HQ.
+5383	1000	1	0	I need to finish a ToonTask.
+5383	1000	1	1	I need to see an HQ Officer.
+5383	1000	1	2	I need to go to a Toon HQ.
+5383	999	1	0	I need to finish a ToonTask.
+5383	999	1	1	I need to see a Tailor.
+5383	1001	1	0	I need to finish a ToonTask.
+5383	1001	1	1	I need to see Clerk Will.
+5383	1001	1	2	I need to go to Donald's Dock Playground.
+5383	1001	1	3	I need to visit Gag Shop.
+5383	1001	1	4	Where is Gag Shop?
+5383	1101	1	0	I need to finish a ToonTask.
+5383	1101	1	1	I need to see Billy Budd.
+5383	1101	1	2	I need to go to Barnacle Boulevard in Donald's Dock.
+5383	1101	1	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+5383	1101	1	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+5384	1000	0	0	I need to defeat some Factory Foremen in Sellbot HQ.
+5384	1000	2	0	I need to finish a ToonTask.
+5384	1000	2	1	I need to see an HQ Officer.
+5384	1000	2	2	I need to go to a Toon HQ.
 5500	1000	0	0	I need to defeat some Cogs in The Brrrgh.
 5500	1000	75	0	I need to finish a ToonTask.
 5500	1000	75	1	I need to see an HQ Officer.
@@ -5413,6 +5649,34 @@
 6192	1000	15	0	I need to finish a ToonTask.
 6192	1000	15	1	I need to see an HQ Officer.
 6192	1000	15	2	I need to go to a Toon HQ.
+6193	1000	0	0	I need to defeat some Skelecogs in Sellbot HQ.
+6193	1000	3	0	I need to finish a ToonTask.
+6193	1000	3	1	I need to see an HQ Officer.
+6193	1000	3	2	I need to go to a Toon HQ.
+6194	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+6194	1000	1	0	I need to finish a ToonTask.
+6194	1000	1	1	I need to see an HQ Officer.
+6194	1000	1	2	I need to go to a Toon HQ.
+6195	1000	0	0	I need to defeat a Cog Factory in Sellbot HQ.
+6195	1000	1	0	I need to finish a ToonTask.
+6195	1000	1	1	I need to see an HQ Officer.
+6195	1000	1	2	I need to go to a Toon HQ.
+6195	999	1	0	I need to finish a ToonTask.
+6195	999	1	1	I need to see a Tailor.
+6195	1001	1	0	I need to finish a ToonTask.
+6195	1001	1	1	I need to see Clerk Will.
+6195	1001	1	2	I need to go to Donald's Dock Playground.
+6195	1001	1	3	I need to visit Gag Shop.
+6195	1001	1	4	Where is Gag Shop?
+6195	1101	1	0	I need to finish a ToonTask.
+6195	1101	1	1	I need to see Billy Budd.
+6195	1101	1	2	I need to go to Barnacle Boulevard in Donald's Dock.
+6195	1101	1	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+6195	1101	1	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+6196	1000	0	0	I need to defeat a Factory Foreman in the Sellbot Factory.
+6196	1000	1	0	I need to finish a ToonTask.
+6196	1000	1	1	I need to see an HQ Officer.
+6196	1000	1	2	I need to go to a Toon HQ.
 6201	1000	0	0	I need to see an HQ Officer.
 6201	1000	0	1	I need to go to a Toon HQ.
 6201	1000	1	0	I need to see an HQ Officer.
@@ -5738,6 +6002,38 @@
 6307	1101	12	2	I need to go to Barnacle Boulevard in Donald's Dock.
 6307	1101	12	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
 6307	1101	12	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+6310	1000	0	0	I need to defeat some Cog Mints in the Cashbot Coin Mint.
+6310	1000	5	0	I need to finish a ToonTask.
+6310	1000	5	1	I need to see an HQ Officer.
+6310	1000	5	2	I need to go to a Toon HQ.
+6313	1000	0	0	I need to defeat some Skelecogs in Cashbot HQ.
+6313	1000	20	0	I need to finish a ToonTask.
+6313	1000	20	1	I need to see an HQ Officer.
+6313	1000	20	2	I need to go to a Toon HQ.
+6314	1000	0	0	I need to defeat some Level 11+ Skelecogs in Cashbot HQ.
+6314	1000	10	0	I need to finish a ToonTask.
+6314	1000	10	1	I need to see an HQ Officer.
+6314	1000	10	2	I need to go to a Toon HQ.
+6314	999	10	0	I need to finish a ToonTask.
+6314	999	10	1	I need to see a Tailor.
+6314	1001	10	0	I need to finish a ToonTask.
+6314	1001	10	1	I need to see Clerk Will.
+6314	1001	10	2	I need to go to Donald's Dock Playground.
+6314	1001	10	3	I need to visit Gag Shop.
+6314	1001	10	4	Where is Gag Shop?
+6314	1101	10	0	I need to finish a ToonTask.
+6314	1101	10	1	I need to see Billy Budd.
+6314	1101	10	2	I need to go to Barnacle Boulevard in Donald's Dock.
+6314	1101	10	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+6314	1101	10	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+6315	1000	0	0	I need to defeat some Level 12+ Skelecogs in Cashbot HQ.
+6315	1000	6	0	I need to finish a ToonTask.
+6315	1000	6	1	I need to see an HQ Officer.
+6315	1000	6	2	I need to go to a Toon HQ.
+6318	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Coin Mint.
+6318	1000	5	0	I need to finish a ToonTask.
+6318	1000	5	1	I need to see an HQ Officer.
+6318	1000	5	2	I need to go to a Toon HQ.
 6321	1000	0	0	I need to defeat some Level 10+ Cogs in the Cashbot Coin Mint.
 6321	1000	10	0	I need to finish a ToonTask.
 6321	1000	10	1	I need to see an HQ Officer.
@@ -5758,6 +6054,22 @@
 6322	1000	8	0	I need to finish a ToonTask.
 6322	1000	8	1	I need to see an HQ Officer.
 6322	1000	8	2	I need to go to a Toon HQ.
+6323	1000	0	0	I need to defeat some Cog Mints in the Cashbot Coin Mint.
+6323	1000	4	0	I need to finish a ToonTask.
+6323	1000	4	1	I need to see an HQ Officer.
+6323	1000	4	2	I need to go to a Toon HQ.
+6324	1000	0	0	I need to defeat some Cog Mints in the Cashbot Coin Mint.
+6324	1000	3	0	I need to finish a ToonTask.
+6324	1000	3	1	I need to see an HQ Officer.
+6324	1000	3	2	I need to go to a Toon HQ.
+6325	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Coin Mint.
+6325	1000	4	0	I need to finish a ToonTask.
+6325	1000	4	1	I need to see an HQ Officer.
+6325	1000	4	2	I need to go to a Toon HQ.
+6326	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Coin Mint.
+6326	1000	3	0	I need to finish a ToonTask.
+6326	1000	3	1	I need to see an HQ Officer.
+6326	1000	3	2	I need to go to a Toon HQ.
 7101	1000	0	0	I need to defeat some Cogs.
 7101	1000	120	0	I need to finish a ToonTask.
 7101	1000	120	1	I need to see an HQ Officer.
@@ -6122,6 +6434,34 @@
 7192	1000	25	0	I need to finish a ToonTask.
 7192	1000	25	1	I need to see an HQ Officer.
 7192	1000	25	2	I need to go to a Toon HQ.
+7193	1000	0	0	I need to defeat some Skelecogs in Sellbot HQ.
+7193	1000	6	0	I need to finish a ToonTask.
+7193	1000	6	1	I need to see an HQ Officer.
+7193	1000	6	2	I need to go to a Toon HQ.
+7194	1000	0	0	I need to defeat some Cog Factories in Sellbot HQ.
+7194	1000	2	0	I need to finish a ToonTask.
+7194	1000	2	1	I need to see an HQ Officer.
+7194	1000	2	2	I need to go to a Toon HQ.
+7195	1000	0	0	I need to defeat some Cog Factories in Sellbot HQ.
+7195	1000	2	0	I need to finish a ToonTask.
+7195	1000	2	1	I need to see an HQ Officer.
+7195	1000	2	2	I need to go to a Toon HQ.
+7196	1000	0	0	I need to defeat some Factory Foremen in the Sellbot Factory.
+7196	1000	2	0	I need to finish a ToonTask.
+7196	1000	2	1	I need to see an HQ Officer.
+7196	1000	2	2	I need to go to a Toon HQ.
+7196	999	2	0	I need to finish a ToonTask.
+7196	999	2	1	I need to see a Tailor.
+7196	1001	2	0	I need to finish a ToonTask.
+7196	1001	2	1	I need to see Clerk Will.
+7196	1001	2	2	I need to go to Donald's Dock Playground.
+7196	1001	2	3	I need to visit Gag Shop.
+7196	1001	2	4	Where is Gag Shop?
+7196	1101	2	0	I need to finish a ToonTask.
+7196	1101	2	1	I need to see Billy Budd.
+7196	1101	2	2	I need to go to Barnacle Boulevard in Donald's Dock.
+7196	1101	2	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+7196	1101	2	4	Where is Billy Budd's Big Bargain Binnacle Barn?
 7201	1000	0	0	I need to see an HQ Officer.
 7201	1000	0	1	I need to go to a Toon HQ.
 7201	1000	1	0	I need to see an HQ Officer.
@@ -6413,10 +6753,70 @@
 7257	1000	25	0	I need to finish a ToonTask.
 7257	1000	25	1	I need to see an HQ Officer.
 7257	1000	25	2	I need to go to a Toon HQ.
+7259	1000	0	0	I need to defeat some Cog Mints in the Cashbot Coin Mint.
+7259	1000	8	0	I need to finish a ToonTask.
+7259	1000	8	1	I need to see an HQ Officer.
+7259	1000	8	2	I need to go to a Toon HQ.
+7259	999	8	0	I need to finish a ToonTask.
+7259	999	8	1	I need to see a Tailor.
+7259	1001	8	0	I need to finish a ToonTask.
+7259	1001	8	1	I need to see Clerk Will.
+7259	1001	8	2	I need to go to Donald's Dock Playground.
+7259	1001	8	3	I need to visit Gag Shop.
+7259	1001	8	4	Where is Gag Shop?
+7259	1101	8	0	I need to finish a ToonTask.
+7259	1101	8	1	I need to see Billy Budd.
+7259	1101	8	2	I need to go to Barnacle Boulevard in Donald's Dock.
+7259	1101	8	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+7259	1101	8	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+7260	1000	0	0	I need to defeat some Cog Mints in the Cashbot Dollar Mint.
+7260	1000	7	0	I need to finish a ToonTask.
+7260	1000	7	1	I need to see an HQ Officer.
+7260	1000	7	2	I need to go to a Toon HQ.
+7262	1000	0	0	I need to defeat some Skelecogs in Cashbot HQ.
+7262	1000	30	0	I need to finish a ToonTask.
+7262	1000	30	1	I need to see an HQ Officer.
+7262	1000	30	2	I need to go to a Toon HQ.
+7263	1000	0	0	I need to defeat some Level 11+ Skelecogs in Cashbot HQ.
+7263	1000	20	0	I need to finish a ToonTask.
+7263	1000	20	1	I need to see an HQ Officer.
+7263	1000	20	2	I need to go to a Toon HQ.
+7264	1000	0	0	I need to defeat some Level 12+ Skelecogs in Cashbot HQ.
+7264	1000	10	0	I need to finish a ToonTask.
+7264	1000	10	1	I need to see an HQ Officer.
+7264	1000	10	2	I need to go to a Toon HQ.
+7265	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Coin Mint.
+7265	1000	10	0	I need to finish a ToonTask.
+7265	1000	10	1	I need to see an HQ Officer.
+7265	1000	10	2	I need to go to a Toon HQ.
+7266	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Dollar Mint.
+7266	1000	8	0	I need to finish a ToonTask.
+7266	1000	8	1	I need to see an HQ Officer.
+7266	1000	8	2	I need to go to a Toon HQ.
+7266	999	8	0	I need to finish a ToonTask.
+7266	999	8	1	I need to see a Tailor.
+7266	1001	8	0	I need to finish a ToonTask.
+7266	1001	8	1	I need to see Clerk Will.
+7266	1001	8	2	I need to go to Donald's Dock Playground.
+7266	1001	8	3	I need to visit Gag Shop.
+7266	1001	8	4	Where is Gag Shop?
+7266	1101	8	0	I need to finish a ToonTask.
+7266	1101	8	1	I need to see Billy Budd.
+7266	1101	8	2	I need to go to Barnacle Boulevard in Donald's Dock.
+7266	1101	8	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+7266	1101	8	4	Where is Billy Budd's Big Bargain Binnacle Barn?
 7268	1000	0	0	I need to defeat some Level 11+ Cogs in the Cashbot Dollar Mint.
 7268	1000	20	0	I need to finish a ToonTask.
 7268	1000	20	1	I need to see an HQ Officer.
 7268	1000	20	2	I need to go to a Toon HQ.
+7269	1000	0	0	I need to defeat some Cog Mints in the Cashbot Dollar Mint.
+7269	1000	6	0	I need to finish a ToonTask.
+7269	1000	6	1	I need to see an HQ Officer.
+7269	1000	6	2	I need to go to a Toon HQ.
+7270	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Dollar Mint.
+7270	1000	6	0	I need to finish a ToonTask.
+7270	1000	6	1	I need to see an HQ Officer.
+7270	1000	6	2	I need to go to a Toon HQ.
 7500	1000	0	0	I need to defeat some Cogs in Donald's Dreamland.
 7500	1000	100	0	I need to finish a ToonTask.
 7500	1000	100	1	I need to see an HQ Officer.
@@ -6847,6 +7247,70 @@
 8209	1000	40	0	I need to finish a ToonTask.
 8209	1000	40	1	I need to see an HQ Officer.
 8209	1000	40	2	I need to go to a Toon HQ.
+8210	1000	0	0	I need to defeat some Cog Mints in the Cashbot Coin Mint.
+8210	1000	16	0	I need to finish a ToonTask.
+8210	1000	16	1	I need to see an HQ Officer.
+8210	1000	16	2	I need to go to a Toon HQ.
+8211	1000	0	0	I need to defeat some Cog Mints in the Cashbot Dollar Mint.
+8211	1000	14	0	I need to finish a ToonTask.
+8211	1000	14	1	I need to see an HQ Officer.
+8211	1000	14	2	I need to go to a Toon HQ.
+8211	999	14	0	I need to finish a ToonTask.
+8211	999	14	1	I need to see a Tailor.
+8211	1001	14	0	I need to finish a ToonTask.
+8211	1001	14	1	I need to see Clerk Will.
+8211	1001	14	2	I need to go to Donald's Dock Playground.
+8211	1001	14	3	I need to visit Gag Shop.
+8211	1001	14	4	Where is Gag Shop?
+8211	1101	14	0	I need to finish a ToonTask.
+8211	1101	14	1	I need to see Billy Budd.
+8211	1101	14	2	I need to go to Barnacle Boulevard in Donald's Dock.
+8211	1101	14	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+8211	1101	14	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+8212	1000	0	0	I need to defeat some Cog Mints in the Cashbot Bullion Mint.
+8212	1000	12	0	I need to finish a ToonTask.
+8212	1000	12	1	I need to see an HQ Officer.
+8212	1000	12	2	I need to go to a Toon HQ.
+8213	1000	0	0	I need to defeat some Skelecogs in the Cashbot Coin Mint.
+8213	1000	80	0	I need to finish a ToonTask.
+8213	1000	80	1	I need to see an HQ Officer.
+8213	1000	80	2	I need to go to a Toon HQ.
+8214	1000	0	0	I need to defeat some Skelecogs in the Cashbot Dollar Mint.
+8214	1000	60	0	I need to finish a ToonTask.
+8214	1000	60	1	I need to see an HQ Officer.
+8214	1000	60	2	I need to go to a Toon HQ.
+8215	1000	0	0	I need to defeat some Skelecogs in the Cashbot Bullion Mint.
+8215	1000	40	0	I need to finish a ToonTask.
+8215	1000	40	1	I need to see an HQ Officer.
+8215	1000	40	2	I need to go to a Toon HQ.
+8216	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Coin Mint.
+8216	1000	16	0	I need to finish a ToonTask.
+8216	1000	16	1	I need to see an HQ Officer.
+8216	1000	16	2	I need to go to a Toon HQ.
+8217	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Dollar Mint.
+8217	1000	14	0	I need to finish a ToonTask.
+8217	1000	14	1	I need to see an HQ Officer.
+8217	1000	14	2	I need to go to a Toon HQ.
+8218	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Bullion Mint.
+8218	1000	12	0	I need to finish a ToonTask.
+8218	1000	12	1	I need to see an HQ Officer.
+8218	1000	12	2	I need to go to a Toon HQ.
+8218	999	12	0	I need to finish a ToonTask.
+8218	999	12	1	I need to see a Tailor.
+8218	1001	12	0	I need to finish a ToonTask.
+8218	1001	12	1	I need to see Clerk Will.
+8218	1001	12	2	I need to go to Donald's Dock Playground.
+8218	1001	12	3	I need to visit Gag Shop.
+8218	1001	12	4	Where is Gag Shop?
+8218	1101	12	0	I need to finish a ToonTask.
+8218	1101	12	1	I need to see Billy Budd.
+8218	1101	12	2	I need to go to Barnacle Boulevard in Donald's Dock.
+8218	1101	12	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+8218	1101	12	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+8219	1000	0	0	I need to defeat some Cog C.F.O.'s in Cashbot HQ.
+8219	1000	2	0	I need to finish a ToonTask.
+8219	1000	2	1	I need to see an HQ Officer.
+8219	1000	2	2	I need to go to a Toon HQ.
 9101	1000	0	0	I need to defeat some Cogs.
 9101	1000	500	0	I need to finish a ToonTask.
 9101	1000	500	1	I need to see an HQ Officer.
@@ -7267,6 +7731,70 @@
 9209	1000	100	0	I need to finish a ToonTask.
 9209	1000	100	1	I need to see an HQ Officer.
 9209	1000	100	2	I need to go to a Toon HQ.
+9210	1000	0	0	I need to defeat some Cog Mints in the Cashbot Coin Mint.
+9210	1000	35	0	I need to finish a ToonTask.
+9210	1000	35	1	I need to see an HQ Officer.
+9210	1000	35	2	I need to go to a Toon HQ.
+9211	1000	0	0	I need to defeat some Cog Mints in the Cashbot Dollar Mint.
+9211	1000	30	0	I need to finish a ToonTask.
+9211	1000	30	1	I need to see an HQ Officer.
+9211	1000	30	2	I need to go to a Toon HQ.
+9212	1000	0	0	I need to defeat some Cog Mints in the Cashbot Bullion Mint.
+9212	1000	25	0	I need to finish a ToonTask.
+9212	1000	25	1	I need to see an HQ Officer.
+9212	1000	25	2	I need to go to a Toon HQ.
+9212	999	25	0	I need to finish a ToonTask.
+9212	999	25	1	I need to see a Tailor.
+9212	1001	25	0	I need to finish a ToonTask.
+9212	1001	25	1	I need to see Clerk Will.
+9212	1001	25	2	I need to go to Donald's Dock Playground.
+9212	1001	25	3	I need to visit Gag Shop.
+9212	1001	25	4	Where is Gag Shop?
+9212	1101	25	0	I need to finish a ToonTask.
+9212	1101	25	1	I need to see Billy Budd.
+9212	1101	25	2	I need to go to Barnacle Boulevard in Donald's Dock.
+9212	1101	25	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+9212	1101	25	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+9213	1000	0	0	I need to defeat some Skelecogs in the Cashbot Coin Mint.
+9213	1000	150	0	I need to finish a ToonTask.
+9213	1000	150	1	I need to see an HQ Officer.
+9213	1000	150	2	I need to go to a Toon HQ.
+9214	1000	0	0	I need to defeat some Skelecogs in the Cashbot Dollar Mint.
+9214	1000	100	0	I need to finish a ToonTask.
+9214	1000	100	1	I need to see an HQ Officer.
+9214	1000	100	2	I need to go to a Toon HQ.
+9215	1000	0	0	I need to defeat some Skelecogs in the Cashbot Bullion Mint.
+9215	1000	50	0	I need to finish a ToonTask.
+9215	1000	50	1	I need to see an HQ Officer.
+9215	1000	50	2	I need to go to a Toon HQ.
+9216	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Coin Mint.
+9216	1000	35	0	I need to finish a ToonTask.
+9216	1000	35	1	I need to see an HQ Officer.
+9216	1000	35	2	I need to go to a Toon HQ.
+9217	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Dollar Mint.
+9217	1000	30	0	I need to finish a ToonTask.
+9217	1000	30	1	I need to see an HQ Officer.
+9217	1000	30	2	I need to go to a Toon HQ.
+9218	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Bullion Mint.
+9218	1000	25	0	I need to finish a ToonTask.
+9218	1000	25	1	I need to see an HQ Officer.
+9218	1000	25	2	I need to go to a Toon HQ.
+9219	1000	0	0	I need to defeat some Cog C.F.O.'s in Cashbot HQ.
+9219	1000	3	0	I need to finish a ToonTask.
+9219	1000	3	1	I need to see an HQ Officer.
+9219	1000	3	2	I need to go to a Toon HQ.
+9219	999	3	0	I need to finish a ToonTask.
+9219	999	3	1	I need to see a Tailor.
+9219	1001	3	0	I need to finish a ToonTask.
+9219	1001	3	1	I need to see Clerk Will.
+9219	1001	3	2	I need to go to Donald's Dock Playground.
+9219	1001	3	3	I need to visit Gag Shop.
+9219	1001	3	4	Where is Gag Shop?
+9219	1101	3	0	I need to finish a ToonTask.
+9219	1101	3	1	I need to see Billy Budd.
+9219	1101	3	2	I need to go to Barnacle Boulevard in Donald's Dock.
+9219	1101	3	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+9219	1101	3	4	Where is Billy Budd's Big Bargain Binnacle Barn?
 9220	1000	0	0	I need to defeat some Cogs in the Cashbot Coin Mint.
 9220	1000	35	0	I need to finish a ToonTask.
 9220	1000	35	1	I need to see an HQ Officer.
@@ -7279,6 +7807,46 @@
 9222	1000	25	0	I need to finish a ToonTask.
 9222	1000	25	1	I need to see an HQ Officer.
 9222	1000	25	2	I need to go to a Toon HQ.
+9223	1000	0	0	I need to defeat some Skelecogs in Cashbot HQ.
+9223	1000	10	0	I need to finish a ToonTask.
+9223	1000	10	1	I need to see an HQ Officer.
+9223	1000	10	2	I need to go to a Toon HQ.
+9224	1000	0	0	I need to defeat some Cog Mints in the Cashbot Coin Mint.
+9224	1000	6	0	I need to finish a ToonTask.
+9224	1000	6	1	I need to see an HQ Officer.
+9224	1000	6	2	I need to go to a Toon HQ.
+9225	1000	0	0	I need to defeat some Cog Mints in the Cashbot Dollar Mint.
+9225	1000	4	0	I need to finish a ToonTask.
+9225	1000	4	1	I need to see an HQ Officer.
+9225	1000	4	2	I need to go to a Toon HQ.
+9226	1000	0	0	I need to defeat some Cog Mints in the Cashbot Bullion Mint.
+9226	1000	2	0	I need to finish a ToonTask.
+9226	1000	2	1	I need to see an HQ Officer.
+9226	1000	2	2	I need to go to a Toon HQ.
+9226	999	2	0	I need to finish a ToonTask.
+9226	999	2	1	I need to see a Tailor.
+9226	1001	2	0	I need to finish a ToonTask.
+9226	1001	2	1	I need to see Clerk Will.
+9226	1001	2	2	I need to go to Donald's Dock Playground.
+9226	1001	2	3	I need to visit Gag Shop.
+9226	1001	2	4	Where is Gag Shop?
+9226	1101	2	0	I need to finish a ToonTask.
+9226	1101	2	1	I need to see Billy Budd.
+9226	1101	2	2	I need to go to Barnacle Boulevard in Donald's Dock.
+9226	1101	2	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+9226	1101	2	4	Where is Billy Budd's Big Bargain Binnacle Barn?
+9227	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Coin Mint.
+9227	1000	6	0	I need to finish a ToonTask.
+9227	1000	6	1	I need to see an HQ Officer.
+9227	1000	6	2	I need to go to a Toon HQ.
+9228	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Dollar Mint.
+9228	1000	4	0	I need to finish a ToonTask.
+9228	1000	4	1	I need to see an HQ Officer.
+9228	1000	4	2	I need to go to a Toon HQ.
+9229	1000	0	0	I need to defeat some Mint Supervisors in the Cashbot Bullion Mint.
+9229	1000	2	0	I need to finish a ToonTask.
+9229	1000	2	1	I need to see an HQ Officer.
+9229	1000	2	2	I need to go to a Toon HQ.
 9500	1000	0	0	I need to defeat some Cogs in Donald's Dreamland.
 9500	1000	1000	0	I need to finish a ToonTask.
 9500	1000	1000	1	I need to see an HQ Officer.
@@ -7389,10 +7957,42 @@
 10140	1000	60	0	I need to finish a ToonTask.
 10140	1000	60	1	I need to see an HQ Officer.
 10140	1000	60	2	I need to go to a Toon HQ.
+10141	1000	0	0	I need to defeat some Cog Mints in Cashbot HQ.
+10141	1000	10	0	I need to finish a ToonTask.
+10141	1000	10	1	I need to see an HQ Officer.
+10141	1000	10	2	I need to go to a Toon HQ.
+10142	1000	0	0	I need to defeat some Mint Supervisors in Cashbot HQ.
+10142	1000	10	0	I need to finish a ToonTask.
+10142	1000	10	1	I need to see an HQ Officer.
+10142	1000	10	2	I need to go to a Toon HQ.
+10143	1000	0	0	I need to defeat some Cog C.F.O.'s in Cashbot HQ.
+10143	1000	2	0	I need to finish a ToonTask.
+10143	1000	2	1	I need to see an HQ Officer.
+10143	1000	2	2	I need to go to a Toon HQ.
+10143	999	2	0	I need to finish a ToonTask.
+10143	999	2	1	I need to see a Tailor.
+10143	1001	2	0	I need to finish a ToonTask.
+10143	1001	2	1	I need to see Clerk Will.
+10143	1001	2	2	I need to go to Donald's Dock Playground.
+10143	1001	2	3	I need to visit Gag Shop.
+10143	1001	2	4	Where is Gag Shop?
+10143	1101	2	0	I need to finish a ToonTask.
+10143	1101	2	1	I need to see Billy Budd.
+10143	1101	2	2	I need to go to Barnacle Boulevard in Donald's Dock.
+10143	1101	2	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+10143	1101	2	4	Where is Billy Budd's Big Bargain Binnacle Barn?
 10145	1000	0	0	I need to defeat some Cogs in Cashbot HQ.
 10145	1000	40	0	I need to finish a ToonTask.
 10145	1000	40	1	I need to see an HQ Officer.
 10145	1000	40	2	I need to go to a Toon HQ.
+10146	1000	0	0	I need to defeat some Cog Mints in Cashbot HQ.
+10146	1000	3	0	I need to finish a ToonTask.
+10146	1000	3	1	I need to see an HQ Officer.
+10146	1000	3	2	I need to go to a Toon HQ.
+10147	1000	0	0	I need to defeat some Mint Supervisors in Cashbot HQ.
+10147	1000	3	0	I need to finish a ToonTask.
+10147	1000	3	1	I need to see an HQ Officer.
+10147	1000	3	2	I need to go to a Toon HQ.
 10200	1000	0	0	I need to defeat some Cogs.
 10200	1000	100	0	I need to finish a ToonTask.
 10200	1000	100	1	I need to see an HQ Officer.
@@ -7789,22 +8389,54 @@
 12016	1000	0	1	I need to go to a Toon HQ.
 12016	1000	1	0	I need to see an HQ Officer.
 12016	1000	1	1	I need to go to a Toon HQ.
+12017	1000	0	0	I need to defeat a Version 2.0 Cog.
+12017	1000	1	0	I need to finish a ToonTask.
+12017	1000	1	1	I need to see an HQ Officer.
+12017	1000	1	2	I need to go to a Toon HQ.
 12018	1000	0	0	I need to see an HQ Officer.
 12018	1000	0	1	I need to go to a Toon HQ.
 12018	1000	1	0	I need to see an HQ Officer.
 12018	1000	1	1	I need to go to a Toon HQ.
+12019	1000	0	0	I need to defeat a Version 2.0 Cog.
+12019	1000	1	0	I need to finish a ToonTask.
+12019	1000	1	1	I need to see an HQ Officer.
+12019	1000	1	2	I need to go to a Toon HQ.
+12019	999	1	0	I need to finish a ToonTask.
+12019	999	1	1	I need to see a Tailor.
+12019	1001	1	0	I need to finish a ToonTask.
+12019	1001	1	1	I need to see Clerk Will.
+12019	1001	1	2	I need to go to Donald's Dock Playground.
+12019	1001	1	3	I need to visit Gag Shop.
+12019	1001	1	4	Where is Gag Shop?
+12019	1101	1	0	I need to finish a ToonTask.
+12019	1101	1	1	I need to see Billy Budd.
+12019	1101	1	2	I need to go to Barnacle Boulevard in Donald's Dock.
+12019	1101	1	3	I need to visit Billy Budd's Big Bargain Binnacle Barn.
+12019	1101	1	4	Where is Billy Budd's Big Bargain Binnacle Barn?
 12020	1000	0	0	I need to see an HQ Officer.
 12020	1000	0	1	I need to go to a Toon HQ.
 12020	1000	1	0	I need to see an HQ Officer.
 12020	1000	1	1	I need to go to a Toon HQ.
+12021	1000	0	0	I need to defeat a Version 2.0 Cog.
+12021	1000	1	0	I need to finish a ToonTask.
+12021	1000	1	1	I need to see an HQ Officer.
+12021	1000	1	2	I need to go to a Toon HQ.
 12022	1000	0	0	I need to see an HQ Officer.
 12022	1000	0	1	I need to go to a Toon HQ.
 12022	1000	1	0	I need to see an HQ Officer.
 12022	1000	1	1	I need to go to a Toon HQ.
+12023	1000	0	0	I need to defeat a Version 2.0 Cog.
+12023	1000	1	0	I need to finish a ToonTask.
+12023	1000	1	1	I need to see an HQ Officer.
+12023	1000	1	2	I need to go to a Toon HQ.
 12024	1000	0	0	I need to see an HQ Officer.
 12024	1000	0	1	I need to go to a Toon HQ.
 12024	1000	1	0	I need to see an HQ Officer.
 12024	1000	1	1	I need to go to a Toon HQ.
+12025	1000	0	0	I need to defeat a Version 2.0 Cog.
+12025	1000	1	0	I need to finish a ToonTask.
+12025	1000	1	1	I need to see an HQ Officer.
+12025	1000	1	2	I need to go to a Toon HQ.
 12026	1000	0	0	I need to see an HQ Officer.
 12026	1000	0	1	I need to go to a Toon HQ.
 12026	1000	1	0	I need to see an HQ Officer.
@@ -7827,14 +8459,26 @@
 12026	1101	1	1	I need to go to Barnacle Boulevard in Donald's Dock.
 12026	1101	1	2	I need to visit Billy Budd's Big Bargain Binnacle Barn.
 12026	1101	1	3	Where is Billy Budd's Big Bargain Binnacle Barn?
+12027	1000	0	0	I need to defeat a Version 2.0 Cog.
+12027	1000	1	0	I need to finish a ToonTask.
+12027	1000	1	1	I need to see an HQ Officer.
+12027	1000	1	2	I need to go to a Toon HQ.
 12028	1000	0	0	I need to see an HQ Officer.
 12028	1000	0	1	I need to go to a Toon HQ.
 12028	1000	1	0	I need to see an HQ Officer.
 12028	1000	1	1	I need to go to a Toon HQ.
+12029	1000	0	0	I need to defeat a Version 2.0 Cog.
+12029	1000	1	0	I need to finish a ToonTask.
+12029	1000	1	1	I need to see an HQ Officer.
+12029	1000	1	2	I need to go to a Toon HQ.
 12030	1000	0	0	I need to see an HQ Officer.
 12030	1000	0	1	I need to go to a Toon HQ.
 12030	1000	1	0	I need to see an HQ Officer.
 12030	1000	1	1	I need to go to a Toon HQ.
+12031	1000	0	0	I need to defeat a Version 2.0 Cog.
+12031	1000	1	0	I need to finish a ToonTask.
+12031	1000	1	1	I need to see an HQ Officer.
+12031	1000	1	2	I need to go to a Toon HQ.
 12032	1000	0	0	I need to see an HQ Officer.
 12032	1000	0	1	I need to go to a Toon HQ.
 12032	1000	1	0	I need to see an HQ Officer.

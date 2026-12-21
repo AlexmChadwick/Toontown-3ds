@@ -874,7 +874,12 @@ int scStrings(const QuestDef& q, uint16_t toNpc, uint32_t progress, char (*out)[
         return l.n;
     }
     case QuestType::Other:
-        return 0;
+        // Counted factory, mint and boss tasks have a fixed objective
+        // phrase until completion, even without a dedicated poster.
+        if (q.p[1] <= 0) return 0;
+        if (progress >= uint32_t(q.p[1])) break;
+        l.add(str(q.p[2]));
+        return l.n;
     }
     finishScStrings(toNpc, l); // the task is done: say so and where it goes back to
     return l.n;

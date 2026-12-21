@@ -286,6 +286,45 @@ def cpp_str(s):
     return ''.join(out)
 
 
+# These counted objectives have no dedicated 3DS task poster yet. Their
+# unfinished SpeedChat phrase depends only on the static quest parameters.
+# Reuse the normal visit phrases once the AI reports the required count.
+def extra_sc_phrase(cls, params, T, hood_map):
+    kind = cls.removesuffix('Quest').removesuffix('Newbie')
+    names = {
+        'Foreman': ('AForeman', 'ForemanP'),
+        'Supervisor': ('ASupervisor', 'SupervisorP'),
+        'CFO': ('ACogCFO', 'CogCFOs'),
+        'Skelecog': ('ASkeleton', 'SkeletonP'),
+        'SkeleRevive': ('Av2Cog', 'v2CogP'),
+    }
+    if kind not in names and kind not in ('Factory', 'Mint', 'SkelecogLevel'):
+        return None
+    loc, count = params[:2]
+    plural = count > 1
+    location = ''
+    if loc != ANY:
+        place = hood_map.get(loc) or T('GlobalStreetNames')[loc]
+        location = T('QuestInLocationString') % {
+            'inPhrase': place[1], 'location': place[-1] + T('QuestsLocationArticle')}
+    if kind in names:
+        return T('QuestsCogQuestSCStringP' if plural else 'QuestsCogQuestSCStringS') % {
+            'cogName': T(names[kind][plural]), 'cogLoc': location}
+    if kind == 'SkelecogLevel':
+        objective = T('QuestsCogLevelQuestDescI' if plural else 'QuestsCogLevelQuestDesc') % {
+            'level': params[2], 'name': T('SkeletonP' if plural else 'ASkeleton')}
+        template = T('QuestsCogLevelQuestSCString')
+    else:
+        prefix = 'Quests' + kind + 'Quest'
+        objective = T(prefix + ('DescI' if plural else 'Desc'))
+        if kind == 'Factory':
+            # All active factory objectives use the generic type at Sellbot HQ.
+            assert loc == 11000, params
+            objective = objective % {'type': T('Cog')}
+        template = T(prefix + 'SCString')
+    return template % {'objective': objective, 'location': location}
+
+
 def build():
     ttl, tg, tbg, q, npcmod = load_upstream()
     pool = Pool()
@@ -496,12 +535,20 @@ def build():
     }
     # Tuples of default lines
     tup = {n: [S(x) for x in T(n)] for n in TUPLE_NAMES}
-    # Dialog strings enter the pool last so their order does not disturb the above.
+    # Keep the order of existing dialog strings stable.
     dlg_rows = []
     dlg_idx = []
     for qid, st, options in dialogs:
         dlg_rows.append((qid, st, len(dlg_idx), len(options)))
         dlg_idx.extend(S(s) for s in options)
+    # Append the additional phrases after the existing pool, reusing the
+    # spare parameter slots in QuestDef without a second quest lookup.
+    for quest in quests:
+        if quest['type'] == 'Other':
+            cls, *params = qd[quest['id']][2]
+            phrase = extra_sc_phrase(cls.name, params, T, hood_map)
+            if phrase:
+                quest['p'][1:3] = [params[1], S(phrase)]
     return dict(pool=pool, named=named, quests=quests, dialogs=dlg_rows, dialog_idx=dlg_idx, rewards=rewards,
                 npcs=npcs, titles=titles, hoods=hoods, streets=streets, items=items, cogs=cog_rows,
                 gags=gag_rows, arrays=arrays, consts=consts, tup=tup, type_count=type_count)
@@ -536,7 +583,7 @@ def emit(data):
           '//                                                      holderKind (0 any, 1 fish, 2 cog type,',
           '//                                                      3 level, 4 track), holderValue',
           '//   DeliverGag   num, track, level                   TrackChoice trackA, trackB',
-          '//   Other        p0 = kStrings index of the upstream class name',
+          '//   Other        class name index, optional SpeedChat target count and phrase index',
           'struct QuestDef {', '    uint16_t id;', '    QuestType type;', '    uint8_t tier;',
           '    uint16_t fromNpc;   // npcId, kAny or kToonHQ', '    uint16_t toNpc;',
           '    uint16_t reward;    // reward id; kAny/kNA = none yet',

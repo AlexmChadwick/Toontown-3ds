@@ -6,8 +6,8 @@
 Runs the real toontown.quest.Quests (needs the Panda3D fork from tools/server/setup*.sh) with a
 stub `base` (config defaults, hoodMgr names from ToontownGlobals). One line per phrase:
     questId<TAB>toNpcId<TAB>progress<TAB>msgIndex<TAB>text
-plus "questId<TAB>toNpcId<TAB>progress<TAB>-<TAB>" for an empty list. Only the quest classes the
-3DS renders itself (tools/gen_quest_tables.py CLASS_TYPES) are listed.
+plus "questId<TAB>toNpcId<TAB>progress<TAB>-<TAB>" for an empty list. Also check tasks whose
+3DS poster uses a fallback but whose SpeedChat phrase is available.
 """
 import builtins
 import sys
@@ -43,7 +43,10 @@ from toontown.toon import NPCToons  # noqa: E402
 
 CLASSES = {'CogQuest', 'CogNewbieQuest', 'CogLevelQuest', 'CogTrackQuest', 'BuildingQuest',
            'BuildingNewbieQuest', 'VisitQuest', 'DeliverItemQuest', 'RecoverItemQuest', 'DeliverGagQuest',
-           'TrackChoiceQuest', 'FriendQuest', 'TrolleyQuest', 'PhoneQuest', 'MailboxQuest'}
+           'TrackChoiceQuest', 'FriendQuest', 'TrolleyQuest', 'PhoneQuest', 'MailboxQuest',
+           'FactoryQuest', 'FactoryNewbieQuest', 'MintQuest', 'MintNewbieQuest', 'ForemanQuest',
+           'ForemanNewbieQuest', 'SupervisorQuest', 'SupervisorNewbieQuest', 'CFOQuest',
+           'SkelecogQuest', 'SkelecogNewbieQuest', 'SkelecogLevelQuest', 'SkeleReviveQuest'}
 
 
 def pick_npcs():

@@ -41,7 +41,7 @@ constexpr int kNewbieHp = 25;        // Quests.NEWBIE_HP
 //                                                      holderKind (0 any, 1 fish, 2 cog type,
 //                                                      3 level, 4 track), holderValue
 //   DeliverGag   num, track, level                   TrackChoice trackA, trackB
-//   Other        p0 = kStrings index of the upstream class name
+//   Other        class name index, optional SpeedChat target count and phrase index
 struct QuestDef {
     uint16_t id;
     QuestType type;
