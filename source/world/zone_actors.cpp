@@ -1,4 +1,5 @@
 #include "world/zone_actors.h"
+#include "world/zone_slot.h"
 
 #include <cmath>
 #include <cstdio>
@@ -101,10 +102,7 @@ void ZoneActors::handleEvent(const net::Event& ev, const net::Client& client) {
             TT_LOG("zone: NPC %s has no anchor %s (interior NPC?)", src->name, anchor);
             return;
         }
-        Npc* n = nullptr;
-        for (Npc& s : npcs_) {
-            if (!s.active && !n) n = &s;
-        }
+        Npc* n = zoneSlot(npcs_, ev.doId);
         if (!n) return;
         n->active = true;
         n->doId = ev.doId;
@@ -135,10 +133,7 @@ void ZoneActors::handleEvent(const net::Event& ev, const net::Client& client) {
         for (int i = 0; i < net::kMaxTreasures; i++) {
             const net::Treasure& src = client.treasureSlot(i);
             if (!src.active || src.doId != ev.doId) continue;
-            Treasure* t = nullptr;
-            for (Treasure& s : treasures_) {
-                if (!s.active && !t) t = &s;
-            }
+            Treasure* t = zoneSlot(treasures_, ev.doId);
             if (!t) return;
             *t = Treasure{};
             t->active = true;
