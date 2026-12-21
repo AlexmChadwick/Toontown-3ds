@@ -7,6 +7,50 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-21, Old 60 detail and play-session timing, 308bb44
+
+Built c592bb9 and then 308bb44 with devkitARM. The toolchain warning about
+crtn.o remains. The second build includes both changes. The CIA and optional
+full 3DSX each matched 8,398 payload files. All three local artifact checksums
+passed. These runs used the extracted CIA title, full slider, no screenshot
+writes and muted Azahar. DSP mapped and NDSP started. The new full and
+development 3DSX files have only packaging checks on this revision.
+
+The performance suite and all 43 round host checks passed. An independent
+host replay extracted the main loop decisions and APT hook from 308bb44,
+including wake, restore, book, picker, zone changes, loading and captures.
+Only Old 60 reduced distant detail after sustained misses. All six view
+sweeps matched the previous output. Timing, memory and draw costs on hardware
+remain unknown. Profile tests used simulated clocks, including a stalled
+second with no submissions. The ordinary log suffix counts eligible gameplay
+intervals. A sample completed after a report can appear in the next report.
+
+Azahar FPS values summarize one-second samples outside startup and rate
+changes. Worst gap is in VBlanks. CPU and GPU are peak logged milliseconds.
+Heap is peak KB used. Linear and VRAM are minimum free KB. Memory and
+processor figures include startup. The rate row combines the two steady
+60 windows. The separate switches into 30 and back to 60 had 1/29 and
+1/57 late starts, each with a maximum gap of four VBlanks.
+
+| Run | Profile | Target | Mean | Min | Max | Submitted | Late / starts | Worst gap | Startup late | CPU ms | GPU ms | Heap | Linear | VRAM | Cmd % | Shots |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| battle | Old | 60 | 59.8 | 59.8 | 59.8 | 1080 | 0/1080 | 1 | 2/59 | 6.08 | 0.72 | 7760 | 10361 | 4194 | 10 | 0 |
+| battle-30 | Old | 30 | 29.9 | 29.9 | 29.9 | 570 | 0/570 | 2 | 1/31 | 8.4 | 0.72 | 7812 | 9552 | 4194 | 16 | 0 |
+| crowd-short | Old | 60 | 59.82 | 59.4 | 60.1 | 3542 | 0/3542 | 1 | 2/59 | 9.29 | 0.72 | 9215 | 10857 | 4194 | 20 | 0 |
+| hq | Old | 60 | 59.81 | 59.7 | 59.9 | 2220 | 0/2220 | 1 | 2/59 | 4.81 | 0.72 | 7927 | 11164 | 4194 | 9 | 0 |
+| move-new | New | 60 | 59.82 | 59.8 | 59.9 | 780 | 0/780 | 1 | 2/60 | 5.53 | 0.72 | 6781 | 8672 | 4194 | 11 | 0 |
+| rate | Old | 60 | 59.85 | 59.8 | 59.9 | 120 | 0/120 | 1 | 3/57 | 6.44 | 0.71 | 6473 | 10250 | 4194 | 12 | 0 |
+| travel | Old | 60 | 59.81 | 59.7 | 60.0 | 2580 | 0/2580 | 1 | 2/59 | 4.44 | 0.71 | 9213 | 11020 | 4194 | 9 | 0 |
+| mixed | Old | 60 | 59.82 | 59.5 | 60.0 | 3541 | 0/3541 | 1 | 2/59 | 7.79 | 0.72 | 9217 | 10467 | 4194 | 15 | 0 |
+
+Loopy Lane and Punchline Place each returned to Central with 702 ms of
+loading before the animation. Both visits to HQ zone 2520 loaded in 23 ms. Central
+returns took 888 and 872 ms. The crowd run returned in 719 and 703 ms.
+The local mixed district used a browser with simulated VR changes and
+three desktop and mobile protocol peers. Each saw the compiled client and
+the browser. Both street transitions completed and the district shut down.
+Real hardware, actual audio output and non-local connections need checks.
+
 ### 2026-12-21, full 3DSX using the f576c6d executable
 
 The new build path embeds the same 8,398 files as the CIA. Both the

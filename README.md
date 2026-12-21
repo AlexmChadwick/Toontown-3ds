@@ -296,8 +296,9 @@ longest gap in VBlanks. Divide 1000 times the submissions by the duration
 for recorded FPS. Combine counts and durations only for the same target.
 The `frames` field counts main loop iterations in a separate CPU sample.
 Travel, picker, book, capture and resume windows are excluded from the
-gameplay totals. A rate change starts a new aggregate. Reports arrive about
-every five seconds and can omit the final few seconds of a session.
+gameplay totals. The first eligible sample at a different target replaces
+any unreported counts for the old target. Reports arrive about every five
+seconds and can omit the final few seconds of a session.
 Neither counter can detect every repeated image on the physical display.
 
 For scripted checks, put `only ratecheck` on its own line in the world
