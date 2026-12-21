@@ -29,10 +29,13 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 PATH_STEP = 0.1  # seconds between baked Mopath samples (hpr changes <= 9 deg/s)
 
 
-def sample_paths(res):
+def sample_paths(res, boat, zone):
     from direct.directutil import Mopath
-    from panda3d.core import NodePath, PandaNode
-    probe = NodePath(PandaNode('probe'))
+    # DistributedBoat drives the model relative to its authored parent.
+    # Use zone-space samples for the renderer, deck, riders and sound anchors.
+    parent = boat.getParent()
+    if any(abs(v - 1) > 1e-5 for v in parent.getScale(zone)) or abs(parent.getP(zone)) + abs(parent.getR(zone)) > 1e-4:
+        raise ValueError('boat parent requires more than a heading and translation')
     out = {}
     for key, stem in (('ew', 'dd-e-w'), ('we', 'dd-w-e')):
         mp = Mopath.Mopath()
@@ -42,11 +45,12 @@ def sample_paths(res):
         pts = []
         for k in range(n + 1):
             t = min(k * PATH_STEP, duration)
-            mp.goTo(probe, t)
-            p, hpr = probe.getPos(), probe.getHpr()
+            mp.goTo(boat, t)
+            p, hpr = boat.getPos(zone), boat.getHpr()
             if abs(hpr[1]) > 1e-3 or abs(hpr[2]) > 1e-3:
                 sys.exit(f'{stem}: pitch/roll in path ({tuple(hpr)}); the runtime only stores heading')
-            pts.append((p[0], p[1], p[2], hpr[0]))
+            # Keep the original continuous heading as the path crosses 180.
+            pts.append((p[0], p[1], p[2], parent.getH(zone) + hpr[0]))
         out[key] = (duration, pts)
     return out
 
@@ -84,6 +88,7 @@ def main():
     from direct.showbase.ShowBase import ShowBase
     import assemble
     import collide
+    import dna
     import extract
     import ttm
 
@@ -109,7 +114,14 @@ def main():
     ex = extract.Extractor(max_tex=args.max_tex, layer_rules=assemble.LAYER_RULES)
     ex.add(boat)
     stats = ttm.write(os.path.join(args.out, '1000_boat.ttm'), ex.textures, ex.batches())
-    paths = sample_paths(args.resources)
+    # Only the detached geometry and collision stay boat-local. Place the
+    # original model as Assembler._t_prop does before sampling the two sails.
+    tree = dna.parse_file(os.path.join(args.resources, 'phase_6/dna/donalds_dock_sz.dna'))
+    dock = next(node for node in tree.walk() if node.kind == 'prop' and node.get('code') == 'donalds_dock')
+    zone = NodePath('dock_zone')
+    model.reparentTo(zone)
+    model.setPosHprScale(dock.vec('pos', (0, 0, 0)), assemble._hpr(dock), dock.vec('scale', (1, 1, 1)))
+    paths = sample_paths(args.resources, src, zone)
     write_header(args.header, paths)
     print(json.dumps({'ttm': stats, 'ttc': cstats,
                       'paths': {k: {'duration': v[0], 'samples': len(v[1]), 'start': v[1][0], 'end': v[1][-1]}

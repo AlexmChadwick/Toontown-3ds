@@ -47,15 +47,22 @@ The AI starts with `b_setState('DockedEast')`. A full cycle is 60 s. Mopath dura
   `exitdonalds_boat_floor` -> `DDPlayground.activityFsm` `OnBoat` -> `localAvatar.b_setParent(SPDonaldsBoat)`
   (parent token 3) so the toon's position becomes boat-local.
 
-### Mopath poses (sampled with `Mopath.goTo`, z is always -3.85, pitch/roll 0)
+### Mopath poses relative to the boat parent (Z -3.85, pitch and roll zero)
 
 | Path | t = 0 | t = 10 s | t = 20 s |
 |---|---|---|---|
 | dd-e-w | (49.58, 26.04) h 180 | (10.22, -49.30) h 90 | (-49.72, -10.71) h 0 |
 | dd-w-e | (-49.72, -10.71) h 0 | (-15.61, 62.37) h -89.7 | (49.52, 26.14) h -179.8 |
 
-Docked East = end of dd-w-e, Docked West = end of dd-e-w. The boat goes around the south of the
-playground sailing west and around the north sailing east.
+The dock DNA and the model's parent put these samples at (-25, 10, 5.667)
+with heading 180 in zone 1000. The path bake applies that transform once,
+giving boat Z 1.817 and deck Z 5.747. Docked East is the end of dd-w-e
+near (-74.52, -16.14). Docked West is the end of dd-e-w near (24.72, 20.71).
+Boat meshes, collision and rider broadcasts remain boat-local.
+
+Run `.venv/bin/python -I -B tools/boat_test/check_paths.py` after rebaking.
+This checks both directions against the assembled playground, including an
+off-centre rider point, without a server or device.
 
 ### Donald at the wheel
 
