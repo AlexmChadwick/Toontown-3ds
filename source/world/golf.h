@@ -37,6 +37,7 @@ private:
     BasicAssetBatch<5> assetBatch_;
     void loadHole(int holeId);
     void setText();
+    void acceptShot(net::Client& client, const net::GolfHole& hole, uint32_t nowMs);
 
     bool active_ = false;
     bool sentCourseReady_ = false;
@@ -56,7 +57,9 @@ private:
     float ballX_ = 0.0f, ballY_ = 0.0f, ballZ_ = 0.25f;
     golf::Ball ball_;
     golf::Physics physics_;
-    float recordedCycle_ = -1.0f;
+    uint32_t holeId_ = 0, recordedSeq_ = 0, playedSeq_ = 0;
+    uint32_t retryMs_ = 0;
+    bool canSwing_ = false;
     render::Model hole_;
     render::Model kart_;
     render::Model ballModel_;

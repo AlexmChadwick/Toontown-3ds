@@ -914,13 +914,13 @@ struct GolfHole {
     // assignRecordSwing is sent only to the elected recorder.  The native client
     // records the supplied shot and answers with ballMovie2AI; it never invents
     // ballInHole.
-    uint32_t recordAvatar = 0;
-    float recordCycle = 0, recordDirX = 0, recordDirY = 0;
+    uint32_t recordAvatar = 0, recordCycleMs = 0, recordSeq = 0;
+    float recordDirX = 0, recordDirY = 0;
     int32_t recordPower = 0;
     uint16_t recordCommonBytes = 0;
     uint8_t recordCommon[512] = {};
-    bool recordPending = false;
-    uint32_t swingSeq = 0;
+    bool recordPending = false, choosingTee = false, turnOpen = false;
+    uint32_t swingSeq = 0, movieAvatar = 0;
     bool active = false;
 };
 // DistributedMinigame (any of the 17 games; the DO lives in the dynamic zone the trolley
@@ -1739,7 +1739,7 @@ public:
     bool sendGolfDoneReward();
     bool sendGolfTee(uint8_t tee);
     bool sendGolfSwing(float cycleTime, int32_t power, float x, float y, float z, float dirX, float dirY);
-    bool sendGolfMovie(float cycleTime, uint32_t avatar, const golf::Movie& movie);
+    bool sendGolfMovie(uint32_t cycleMs, uint32_t avatar, const golf::Movie& movie);
     bool sendGolfTurnDone();
     bool sendGolfBallInHole();
     // DistributedMinigame base protocol (all clsend; docs/design/trolley.md 2.2).

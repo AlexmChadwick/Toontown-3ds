@@ -150,24 +150,35 @@ bool Client::applyGolfHoleField(GolfHole& h, DatagramReader& r, uint16_t fieldId
         readU32Array(r, h.golfers, kGolfMaxGolfers, h.numGolfers);
     } else if (fieldId == G::k_golfersTurn || fieldId == G::k_golferChooseTee) {
         h.currentGolfer = r.u32();
+        h.choosingTee = fieldId == G::k_golferChooseTee;
+        h.turnOpen = !h.choosingTee;
+        h.recordPending = false;
     } else if (fieldId == G::k_ballMovie2Client) {
-        const uint32_t cycle = r.u32();
-        (void)cycle;
-        r.u32();
+        r.u32(); // cycle
+        h.movieAvatar = r.u32();
         const uint16_t movieBytes = r.u16();
         const uint32_t end = r.pos() + movieBytes;
+        // DistributedGolfHoleAI.ballMovie2AI keeps the penultimate position.
+        // The trailing frame is a hold, except in a single-frame recording.
         while (r.ok() && r.pos() < end) {
-            r.i16(); h.ballX = fixed(r, 100000.0f); h.ballY = fixed(r, 100000.0f); h.ballZ = fixed(r, 100000.0f);
+            r.i16();
+            const float x = fixed(r, 100000.0f), y = fixed(r, 100000.0f), z = fixed(r, 100000.0f);
+            if (movieBytes == 14 || end - r.pos() == 14) {
+                h.ballX = x;
+                h.ballY = y;
+                h.ballZ = z;
+            }
         }
         if (r.pos() != end) r.fail();
         const uint16_t spinBytes = r.u16(); r.skip(spinBytes);
         r.u16(); r.u16(); r.u16();
         const uint16_t commonBytes = r.u16(); r.skip(commonBytes);
-        h.swingSeq++;
+        h.recordPending = h.turnOpen = h.choosingTee = false;
+        if (r.ok() && movieBytes) ++h.swingSeq;
         TT_LOG("golf: movie received hole %u frames %u", unsigned(h.doId), unsigned(movieBytes / 14));
     } else if (fieldId == G::k_assignRecordSwing) {
         h.recordAvatar = r.u32();
-        h.recordCycle = r.u32() / 1000.0f;
+        h.recordCycleMs = r.u32();
         h.recordPower = r.i32();
         h.ballX = fixed(r, 1000.0f); h.ballY = fixed(r, 1000.0f); h.ballZ = fixed(r, 1000.0f);
         h.recordDirX = fixed(r, 1000.0f); h.recordDirY = fixed(r, 1000.0f);
@@ -177,6 +188,8 @@ bool Client::applyGolfHoleField(GolfHole& h, DatagramReader& r, uint16_t fieldId
         h.recordCommonBytes = static_cast<uint16_t>(common.len);
         if (common.len) memcpy(h.recordCommon, common.data, common.len);
         h.recordPending = r.ok();
+        h.turnOpen = h.choosingTee = false;
+        if (h.recordPending) ++h.recordSeq;
         TT_LOG("golf: recorder assigned hole %u av %u power %ld", unsigned(h.doId), unsigned(h.recordAvatar), long(h.recordPower));
     } else {
         skipField(r, fieldId);
@@ -344,11 +357,11 @@ bool Client::sendGolfTurnDone() {
     return finish(w);
 }
 
-bool Client::sendGolfMovie(float cycleTime, uint32_t avatar, const golf::Movie& movie) {
+bool Client::sendGolfMovie(uint32_t cycleMs, uint32_t avatar, const golf::Movie& movie) {
     if (!golfHole_.active || !movie.count) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, golfHole_.doId, DistributedGolfHole, ballMovie2AI);
-    w.u32(static_cast<uint32_t>(cycleTime * 1000.0f)); w.u32(avatar);
+    w.u32(cycleMs); w.u32(avatar);
     const uint16_t bytes = static_cast<uint16_t>(movie.count * 14);
     w.u16(bytes);
     for (uint16_t i = 0; i < movie.count; ++i) {
