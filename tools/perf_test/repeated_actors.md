@@ -26,3 +26,8 @@ and floor should appear on both visits. Neither view should show the
 dark oval that used to float at the center of the back wall after the
 reward lineup left. Return to the playground and check that the shadow
 is back under the Toon.
+
+Generate an anchored NPC, then send the same ID with an origin missing
+from the current place. Check that there is no visible actor, retained
+look or speech for that ID. Regenerate with a valid origin and expect
+one active actor again.

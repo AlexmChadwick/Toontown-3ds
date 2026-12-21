@@ -99,6 +99,9 @@ void ZoneActors::handleEvent(const net::Event& ev, const net::Client& client) {
         static const Point kFlippyBlocker = {"flippy_blocker", 207.4f, 18.81f, -0.475f, 90.0f};
         if (src->classId == dc::DistributedNPCBlocker::kClassId) p = &kFlippyBlocker;
         if (!p) {
+            // A refresh can move an existing NPC to an unresolvable
+            // origin. Retire the stale pose and appearance together.
+            despawnLocalNpc(ev.doId);
             TT_LOG("zone: NPC %s has no anchor %s (interior NPC?)", src->name, anchor);
             return;
         }
