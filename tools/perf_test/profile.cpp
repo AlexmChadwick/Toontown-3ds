@@ -91,5 +91,30 @@ int main() {
     logWindow("no trace", false);
     noteLate(7);
     lap(kWait);
+    // CPU updates and GPU submissions have independent counts. Report only
+    // completed, eligible samples from the latest target, including a stall.
+    init();
+    frameBegin();
+    constexpr uint64_t hz = 268111856;
+    auto second = [] {
+        for (int i = 0; i < 25; ++i) {
+            ticks += 10724475; // 40 ms, no hitch
+            frameBegin();
+            logWindow("play", false);
+        }
+    };
+    notePacing(true, hz, 30, 30, 30, 1, 6);
+    second();
+    notePacing(true, hz + hz / 1600, 60, 59, 58, 2, 4);
+    second();
+    notePacing(false, hz * 8, 60, 77, 77, 77, 99);
+    second();
+    notePacing(true, hz + hz / 1600, 60, 56, 56, 3, 3);
+    second();
+    notePacing(true, hz, 60, 0, 0, 0, 0);
+    second();
+    // The next report must contain no carry-over, even with a partial sample.
+    notePacing(true, hz - 1, 60, 33, 33, 2, 7);
+    for (int i = 0; i < kLogPeriodSec; ++i) second();
     std::puts("Exclusive profiler, early-owner tail, names and busy/wait accounting PASS");
 }

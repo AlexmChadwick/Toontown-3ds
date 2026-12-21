@@ -288,6 +288,18 @@ starts met their refresh deadline. Check movement, crowds, stereo and battles
 separately. Heavy scenes and loading can miss refreshes. Choose 30 again
 for more time per frame and a longer view on Old 3DS.
 
+For a hardware check, play for at least 15 seconds, quit through the book
+and copy `sdmc:/3ds/toontown3ds/log.txt` before launching again. Each
+ordinary profile report with eligible gameplay samples includes a `pace`
+duration in milliseconds, target, submissions, starts, late starts and
+longest gap in VBlanks. Divide 1000 times the submissions by the duration
+for recorded FPS. Combine counts and durations only for the same target.
+The `frames` field counts main loop iterations in a separate CPU sample.
+Travel, picker, book, capture and resume windows are excluded from the
+gameplay totals. A rate change starts a new aggregate. Reports arrive about
+every five seconds and can omit the final few seconds of a session.
+Neither counter can detect every repeated image on the physical display.
+
 For scripted checks, put `only ratecheck` on its own line in the world
 autotest file. This toggles by D-Pad and touch, ending at the original rate.
 Use `only ratetoggle` for a single change that persists across launches.

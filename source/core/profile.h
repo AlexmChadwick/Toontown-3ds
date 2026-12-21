@@ -83,6 +83,10 @@ int windowFrames();
 // Call once per frame after frameBegin(): once kLogPeriodSec windows have completed,
 // writes the averages and maxima as "prof: [label] ..." lines.
 void logWindow(const char* label, bool detailed = true);
+// Completed GPU samples since the last report. The caller excludes transitions,
+// suspend and mixed-rate samples. Starts count intervals between successful begins.
+void notePacing(bool eligible, uint64_t elapsedTicks, unsigned target, uint32_t submitted,
+                uint32_t starts, uint32_t late, uint32_t longest);
 // A GPU frame sync inside a section: `ticks` waited, called from `caller`.
 // A hitch line adds the frame's sync total, count and the longest caller.
 void noteSync(uint64_t ticks, uintptr_t caller);
@@ -105,6 +109,7 @@ inline float totalAvgMs() { return 0.0f; }
 inline float busyAvgMs() { return 0.0f; }
 inline int windowFrames() { return 0; }
 inline void logWindow(const char*, bool = true) {}
+inline void notePacing(bool, uint64_t, unsigned, uint32_t, uint32_t, uint32_t, uint32_t) {}
 inline void noteSync(uint64_t, uintptr_t) {}
 inline void noteLate(uint32_t) {}
 #endif

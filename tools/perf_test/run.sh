@@ -19,6 +19,9 @@ rg -q "second wait.*hitch total 65.00 busy 30.00 ms largest loads 30.00 wait 35.
 rg -q 'compact.*peak ui 3.00' "$OUT/profile.log"
 test "$(grep -c 'prof: .compact.' "$OUT/profile.log")" = 1
 test "$(grep -c 'prof: .verbose.' "$OUT/profile.log")" = 14
+test "$(grep -c 'prof: \[play\]' "$OUT/profile.log")" = 2
+test "$(grep -c ' pace ' "$OUT/profile.log")" = 1
+rg -q 'prof: \[play\] frames 25 .* pace 3001 ms target 60 submitted 115 starts 114 late 5 longest 4 vblanks$' "$OUT/profile.log"
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/sfx_stage.cpp -o "$OUT/sfx_stage"
 "$OUT/sfx_stage" romfs/baked/audio/*.tsnd
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" -Itools/anim_test/stubs tools/perf_test/batch_bounds.cpp -o "$OUT/batch_bounds"

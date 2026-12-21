@@ -818,7 +818,6 @@ int main() {
         if (secondElapsed) {
             pacing = tt::gpu::takeFramePacing();
             fps = pacing.submitted * static_cast<float>(SYSCLOCK_ARM11) / (now - fpsTick);
-            fpsTick = now;
         }
 
         hidScanInput();
@@ -843,6 +842,10 @@ int main() {
             applyRateProfile(false);
         if (secondElapsed) {
             const bool pacingEligible = pressure.endWindow();
+            if (!profileRun)
+                tt::prof::notePacing(pacingEligible, now - fpsTick, uiState.highFrameRate ? 60u : 30u,
+                                     pacing.submitted, pacing.intervals, pacing.missed, pacing.longest);
+            fpsTick = now;
             if (tt::render::baseQuality().fast && pacingEligible &&
                 pressure.observe(pacing.intervals, pacing.missed)) {
                 applyRateProfile(true);

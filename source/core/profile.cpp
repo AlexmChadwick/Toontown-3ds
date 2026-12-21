@@ -17,7 +17,7 @@ namespace tt::prof {
 
 namespace {
 
-constexpr double kTickHz = 268111856.0; // SYSCLOCK_ARM11
+constexpr uint64_t kTickHz = 268111856; // SYSCLOCK_ARM11
 
 const char* const kNames[kCount] = {
     "input",  "player",   "place",    "net",      "remote",   "actors",    "dplace", "dshadow",
@@ -48,6 +48,12 @@ int append(char* buf, size_t cap, int n, const char* fmt, const char* a, double 
         return n;
     return static_cast<size_t>(n + w) >= cap ? static_cast<int>(cap) - 1 : n + w;
 }
+
+struct Pacing {
+    uint64_t ticks = 0;
+    unsigned target = 0;
+    uint32_t submitted = 0, starts = 0, late = 0, longest = 0;
+};
 
 struct State {
     // A refresh interval starts *after* the previous GPU wait. It
@@ -81,6 +87,7 @@ struct State {
     int framesShown = 0;
     uint32_t windows = 0;
     uint32_t loggedWindows = 0;
+    Pacing pacing;
 };
 State gS;
 
@@ -144,7 +151,7 @@ void frameBegin() {
     }
     if (s.windowStart == 0)
         s.windowStart = now;
-    if (now - s.windowStart >= static_cast<uint64_t>(kTickHz) && s.frames > 0) {
+    if (now - s.windowStart >= kTickHz && s.frames > 0) {
         s.lateReports = 0;
         const double inv = 1.0 / s.frames;
         for (int i = 0; i < kCount; i++) {
@@ -233,6 +240,19 @@ int windowFrames() {
     return gS.framesShown;
 }
 
+void notePacing(bool eligible, uint64_t elapsedTicks, unsigned target, uint32_t submitted,
+                uint32_t starts, uint32_t late, uint32_t longest) {
+    if (!eligible || elapsedTicks < kTickHz || (target != 30 && target != 60)) return;
+    Pacing& p = gS.pacing;
+    if (p.target != target) p = {};
+    p.target = target;
+    p.ticks += elapsedTicks;
+    p.submitted += submitted;
+    p.starts += starts;
+    p.late += late;
+    if (longest > p.longest) p.longest = longest;
+}
+
 void logWindow(const char* label, bool detailed) {
     State& s = gS;
     if (s.detailed != detailed) {
@@ -254,6 +274,8 @@ void logWindow(const char* label, bool detailed) {
     if (s.windows == 0 || s.windows - s.loggedWindows < static_cast<uint32_t>(kLogPeriodSec))
         return;
     s.loggedWindows = s.windows;
+    const Pacing p = s.pacing;
+    s.pacing = {};
     if (!detailed) {
         // During ordinary play avoid formatting 74 floats and emitting 14
         // lines on one frame. Keep immediate hitch diagnostics above.
@@ -261,8 +283,19 @@ void logWindow(const char* label, bool detailed) {
         for (int i = 1; i < kCount; ++i) {
             if (i != kWait && s.max[i] > s.max[peak]) peak = i;
         }
-        log::write("prof: [%s] frames %d total %.2f busy %.2f ms peak %s %.2f", label,
-                   s.framesShown, double(s.totalAvg), double(s.busyAvg), kNames[peak], double(s.max[peak]));
+        // The timing prefix covers the last CPU window. Combine only completed
+        // GPU samples and convert their total duration once to preserve fractions.
+        if (p.target) {
+            log::write("prof: [%s] frames %d total %.2f busy %.2f ms peak %s %.2f"
+                       " pace %lu ms target %u submitted %lu starts %lu late %lu longest %lu vblanks",
+                       label, s.framesShown, double(s.totalAvg), double(s.busyAvg), kNames[peak], double(s.max[peak]),
+                       static_cast<unsigned long>(p.ticks * 1000 / kTickHz), p.target,
+                       static_cast<unsigned long>(p.submitted), static_cast<unsigned long>(p.starts),
+                       static_cast<unsigned long>(p.late), static_cast<unsigned long>(p.longest));
+        } else {
+            log::write("prof: [%s] frames %d total %.2f busy %.2f ms peak %s %.2f", label,
+                       s.framesShown, double(s.totalAvg), double(s.busyAvg), kNames[peak], double(s.max[peak]));
+        }
         return;
     }
     char line[200];

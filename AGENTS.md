@@ -188,7 +188,10 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
 - Place reads the anchor sidecar once for NPCs, doors and fishing. Save the
   latest load profile to SD at orderly shutdown to keep the write outside
   travel. Frame diagnostics report actual submissions separately from zone
-  estimates. Run `tools/perf_test/view_sweep.cpp` against a full data set
+  estimates. In ordinary play, append gameplay pacing totals to the existing
+  five-window profile record. Use complete eligible intervals at one target,
+  independent of the CPU loop count. Keep detailed autotest output separate.
+  Run `tools/perf_test/view_sweep.cpp` against a full data set
   after changes to detail or streaming.
 - Keep 64 part records within the 4 MiB linear Toon cache cap. Select
   ordinary name tags with the visible remote Toons. Keep live speech, map
