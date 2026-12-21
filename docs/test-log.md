@@ -7,6 +7,71 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-21, Crowd, travel and crossplay at 26d6dab
+
+Azahar at 60 FPS in full stereo, hidden with host audio muted, no
+captures. Use the extracted CIA title except for the full 3DSX row.
+FPS is mean submission rate over complete windows after startup and
+rate switches. Gap is in VBlanks. Heap is peak sampled KB used. Linear
+and VRAM are minimum sampled free KB.
+
+| Route | Model | FPS | Low | Late / starts | Gap | Startup late | Heap KB | Linear free KB | VRAM free KB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Street returns | Old | 59.81 | 59.7 | 0/2580 | 1 | 2/59 | 9212 | 11020 | 4194 |
+| 48 peers | Old | 59.82 | 59.4 | 0/3542 | 1 | 2/59 | 9215 | 10857 | 4194 |
+| HQ twice | Old | 59.81 | 59.7 | 0/2220 | 1 | 2/59 | 7927 | 11164 | 4194 |
+| Sound | Old | 59.81 | 59.7 | 0/3180 | 1 | 2/60 | 7999 | 9099 | 4194 |
+| Laff reconnect | Old | 59.8 | 59.8 | 0/1080 | 1 | 2/60 | 8489 | 12061 | 4194 |
+| 48 peers and HQ | Old | 59.81 | 59.4 | 0/5163 | 1 | 2/59 | 9256 | 10374 | 4194 |
+| Forced draw stress | Old | 51.92 | 29.7 | 221/1461 | 2 | 2/59 | 6492 | 11188 | 4194 |
+| Mixed district | Old | 59.82 | 59.5 | 0/3541 | 1 | 2/59 | 9220 | 10467 | 4194 |
+| Book switches | Old | 59.85 | 59.8 | 0/120 | 1 | 3/57 | 6473 | 10250 | 4194 |
+| Ferry | New | 59.82 | 59.7 | 0/1081 | 1 | 2/59 | 9660 | 10083 | 4194 |
+| HQ full 3DSX | Old | 59.81 | 59.7 | 0/2221 | 1 | 2/60 | 7847 | 11676 | 4194 |
+
+The Sound row repeats the Old 60 result above. The first street test
+returned to Central from 2226 and 2301 in 718 and 719 ms to playable,
+excluding arrival animation. Both Central HQ entrances reached 2520 and
+returned to 2000. Interior loads took 24 and 22 ms to playable. The
+return loads took 888 and 872 ms. A deliberate disconnect at minus one
+Laff retained Sad. The client reported Happy at one and recovered to 27.
+The two rate changes each missed one start in their switch windows,
+1/29 entering 30 and 1/57 returning to 60. The table counts only the two
+stable windows for this test. The New ferry test placed the Toon on a
+moving deck. Local coordinates and height followed the ferry.
+
+The forced draw test failed its 60 FPS target. It draws a grid directly
+in front of the player in addition to normal world rendering. The 8 and
+16 Toon windows stayed on time. The 32 Toon windows had 46 late starts,
+the 48 Toon windows had 85 and the 64 Toon windows had 90. The adaptive
+detail reduction engaged once at 32. Drawing Toons dominated the late
+reports. The normal network path tracks 48 peers and selects up to eight
+bodies. Keep the forced draw failure separate from the peer tests.
+
+The longer crowd_travel.py run with --hq traversed both street tunnels,
+the four Loopy Lane HQ door transitions and both returns to Central.
+A headless browser and three simulated protocol peers shared a local
+district with the handheld client. The browser tracked both departures
+and returns. The peers saw both simulated VR badge changes. The test
+district stopped. Live service and real device parity remain unverified.
+
+The full 3DSX loaded bundled data over an old SD copy and completed both
+HQ visits. Its audio check failed because Azahar reported DSP memory
+unavailable at 1FF00000. The CIA mapped DSP memory. Physical frame
+delivery, stereo and sound still need hardware checks.
+
+Host portability check for d826a47. An absolute TT_DATA produced a
+101-byte cue path that exceeded the 95-byte console limit. Reproduced
+the failed ticket assertion. Running from the audio directory keeps
+the test on short file names. The full host suite passed with an
+absolute data directory. No device code changed.
+
+| File | SHA256 |
+| --- | --- |
+| Complete CIA | `c4b42a2b4548b01fdcf7a0020d1bc48fd71a4cb00de9c31a9ce06690387d2389` |
+| Full 3DSX | `5448c9648d703fdaa11df18d6c4a30652382e818f932e8370cfb9b8cabee9538` |
+| Development 3DSX | `65ab21f9f2f068febeee64c62129c2daa44a0739d70a1c9eb5f2fd729751cef0` |
+
 ### 2026-12-21, Short effects at 60 FPS, 26d6dab
 
 Host check with TT_DATA set to the extracted CIA data directory. Run

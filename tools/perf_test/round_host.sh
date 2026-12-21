@@ -31,7 +31,10 @@ run() {
     elif [[ $test == ride_preview ]]; then
         "$out/$test" "$data/zones"
     elif [[ $test == audio_target ]]; then
-        "$out/$test" "$data"/audio/{SA_hangup,SA_rubber_stamp,Cog_Death,ENC_cogfall_apart,toon_hit,sound_*,mat_crash_*,boat_*}.tsnd
+        # Host checkout paths can exceed the console's 95-byte cue name limit.
+        local executable
+        executable="$(cd "$out" && pwd)/$test"
+        (cd "$data/audio" && "$executable" {SA_hangup,SA_rubber_stamp,Cog_Death,ENC_cogfall_apart,toon_hit,sound_*,mat_crash_*,boat_*}.tsnd)
     elif [[ $test == prefill ]]; then
         "$out/$test" "$data/audio/encntr_general_bg.tsnd" "$data/audio/st_2000.tsnd" "$data/audio/in_2000.tsnd" romfs/baked/audio/ttc_nbrhood.tsnd
     elif [[ $test == zone_open ]]; then
