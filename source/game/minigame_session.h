@@ -75,10 +75,10 @@ public:
     void shutdown();
     // setMinigameZone: go there (no vis list) and remember the playground to return to.
     void begin(net::Client& client, u32 zone, u16 gameId, u32 homeHood, u32 nowMs);
-    bool photoScene() const { return isPhoto_; }
-    int photoSubjects() const { return isPhoto_ && inScene() ? photo_.numSubjects() : 0; }
+    bool photoScene() const { return isPhoto_ && !onStage(); }
+    int photoSubjects() const { return photoScene() && inScene() ? photo_.numSubjects() : 0; }
     bool photoSubjectPose(int i, float* x, float* y, float* z, float* h, const char** clip) const {
-        return isPhoto_ && photo_.subjectPose(i, x, y, z, h, clip);
+        return photoScene() && photo_.subjectPose(i, x, y, z, h, clip);
     }
     // The Cogs to draw this frame; 0 when the game has none.
     int cogs(MinigameCog* out, int max) const;
@@ -99,7 +99,7 @@ public:
     bool active() const { return phase_ != Phase::Off; }
     // A minigame stage is shown instead of the playground (from the rules until cleanup).
     bool inScene() const {
-        // Purchase and Leaving keep the game's last scene (the purchase panel is on the bottom screen).
+        // Purchase and Leaving replace the game with the reward and shop stages.
         return (isCatch_ || isCannon_ || isTug_ || isRing_ || isMaze_ || isPairing_ || isDiving_ || isVine_ ||
                 isTarget_ || isCogThief_ || isTwoD_ || isTag_ || isPattern_ || isIce_ || isRace_ || isPhoto_) &&
                (phase_ == Phase::Rules || phase_ == Phase::WaitStart || phase_ == Phase::Play ||

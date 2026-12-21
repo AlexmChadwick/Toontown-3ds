@@ -31,3 +31,10 @@ Generate an anchored NPC, then send the same ID with an origin missing
 from the current place. Check that there is no visible actor, retained
 look or speech for that ID. Regenerate with a valid origin and expect
 one active actor again.
+
+## Photo Fun
+
+Choose Photo Fun and verify that its playground, subjects and viewfinder
+are present in play. Transition through reward, shop and leaving without
+restarting. All three elements must be absent throughout those stages.
+The next session must still create its subjects on entering play.
