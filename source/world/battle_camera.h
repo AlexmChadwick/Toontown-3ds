@@ -94,6 +94,11 @@ public:
                 float* eyeX, float* eyeY, float* eyeZ,
                 float* tgtX, float* tgtY, float* tgtZ) const;
 
+    // A named shot or attack camera uses the world lens.
+    float inputFovY() const {
+        return currentMode_ == BattleCamShotKind::WaitForInput && numShots_ == 0 ? 68.0f : 0.0f;
+    }
+
     // Shot count and inspection (for host tests)
     int numShots() const { return numShots_; }
     const BattleCameraShot& shot(int idx) const { return shots_[idx]; }

@@ -2650,6 +2650,15 @@ int main() {
             player.overrideCamera(eye, target);
         }
         remoteToons.clearBattlePoses();
+        // Change the lens in the same frame as the sampled camera, before
+        // culling. Release it on movies, travel and interrupted battles.
+        const float inputLens = battle.inBattle() ? battle.camera().inputFovY() : 0.0f;
+        struct InputLensGuard {
+            tt::render::Renderer& scene;
+            bool active;
+            ~InputLensGuard() { if (active) scene.setFovY(0); }
+        } inputLensGuard{renderer, inputLens > 0};
+        if (inputLens > 0) renderer.setFovY(inputLens);
         if (battle.inBattle()) {
             tt::world::BattleActorPose lp;
             if (battle.localPose(&lp)) player.reset(lp.x, lp.y, lp.z, lp.h);

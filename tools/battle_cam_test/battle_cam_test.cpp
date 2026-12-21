@@ -107,6 +107,7 @@ void testModeTransitions() {
 
     // 2. FaceOff
     cam.startFaceOff(200, 1000, 3500);
+    assert(cam.inputFovY() == 0);
     assert(cam.currentMode() == tt::world::BattleCamShotKind::FaceOffTaunt);
 
     // 3. Reward
@@ -299,8 +300,27 @@ void testSamplingAndFraming() {
     float dist = distance3d(eyeX, eyeY, eyeZ, tgtX, tgtY, tgtZ);
     assert(dist > 5.0f && dist < 50.0f);
 
+    // Frame the active formation at 400 x 240. Previous 40.2 degree lens
+    // cropped the Cog heads and local feet despite a valid eye distance.
+    const float angle = std::atan2(tgtZ - eyeZ, tgtY - eyeY);
+    const float focal = 120.0f / std::tan(cam.inputFovY() * (3.14159265f / 360.0f));
+    const auto inside = [&](float x, float y, float z) {
+        const float along = (y - eyeY) * std::cos(angle) + (z - eyeZ) * std::sin(angle);
+        const float up = (z - eyeZ) * std::cos(angle) - (y - eyeY) * std::sin(angle);
+        assert(along > 0 && std::isfinite(focal));
+        const float pixelY = 120 - focal * up / along;
+        assert(pixelY >= 20 && pixelY <= 222);
+        assert(std::fabs((x - eyeX) * focal / along) < 181);
+    };
+    inside(2, 6.3f, 9.34f);
+    inside(-6, 4.4f, 9.34f);
+    inside(1.5f, -7.5f, 0);
+    inside(-4.5f, -7, 0);
+    inside(4.5f, -7, 5.5f);
+
     // 2. FaceOff Taunt sampling
     cam.startFaceOff(200, 1000, 3500);
+    assert(cam.inputFovY() == 0);
     cam.sample(1500, battle, &eyeX, &eyeY, &eyeZ, &tgtX, &tgtY, &tgtZ);
     // Should frame Cog 200 (at y=6.0f)
     assert(std::isfinite(eyeX) && std::isfinite(eyeY) && std::isfinite(eyeZ));

@@ -854,12 +854,13 @@ void BattleCamera::sample(uint32_t nowMs, const Battle& battle,
     }
 
     // 3. Default WaitForInput camera (BattleCamDefaultPos = (0, -8.6, 16.5), BattleCamDefaultHpr = (0, -61, 0))
-    // Pulled back slightly (0, -9.5, 17.0) to frame 4 toons and 4 Cogs on 55 deg vertical FOV
+    // Keep the eye inside the arena. The active formation spans elevations
+    // from -83.3 degrees (nearest feet) to -25.9 (tallest head).
     const float rad = bh * kDegToRad;
     constexpr float defX = 0.0f;
     constexpr float defY = -9.5f;
     constexpr float defZ = 17.0f;
-    constexpr float defP = -61.0f;
+    const float defP = inputFovY() > 0 ? -54.0f : -61.0f;
 
     *eyeX = bx + (defX * std::cos(rad) - defY * std::sin(rad));
     *eyeY = by + (defX * std::sin(rad) + defY * std::cos(rad));
