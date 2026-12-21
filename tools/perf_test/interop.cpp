@@ -295,6 +295,28 @@ static void doors(Client& c, Wire& wire) {
     assert(c.takeDoorAnswer(600, false, reply) && reply.rejected);
 }
 
+static void initialParent(Client& c, Wire& wire) {
+    enter(c, wire, 2000);
+    c.setState(State::EnterZone);
+    c.zoneReadyMs_ = c.now_;
+    c.uberDone_ = c.zoneDone_ = c.timeSynced_ = true;
+    wire.reject = true;
+    c.update(10010);
+    assert(c.state_ == State::EnterZone && !wire.count);
+    wire.reject = false;
+    PoseBroadcast motion;
+    motion.update(c, 10015, false, false, 1, 2, 3, 0);
+    assert(!wire.count);
+    c.update(10020);
+    assert(c.inZone() && wire.count == 1);
+    assert(wire.field(0, 123, tt::dc::DistributedNode::k_setParent).u32() == kParentRender);
+    motion.update(c, 10020, false, false, 1, 2, 3, 0);
+    assert(wire.field(1, 123, tt::dc::DistributedSmoothNode::k_setSmPosHpr).i16() == 10);
+    assert(wire.field(2, 123, tt::dc::DistributedSmoothNode::k_setSmStop).remaining() == 2);
+    c.update(10300);
+    assert(wire.count == 3);
+}
+
 static void busyStreet(Client& c, Wire& wire) {
     const uint16_t visible[] = {2200, 2225, 2226};
     for (int accepted : {0, 1}) {
@@ -887,6 +909,7 @@ int main() {
     goHome(c, wire);
     poses(c, wire);
     doors(c, wire);
+    initialParent(c, wire);
     busyStreet(c, wire);
     travel(c, wire);
     friends(c, wire);

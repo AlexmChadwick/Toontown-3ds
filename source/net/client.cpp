@@ -1588,7 +1588,9 @@ void Client::maybeFinishEnterZone() {
     // hold InZone until TimeManager answered (or kTimeSyncWaitMs passed).
     if (state_ != State::EnterZone || zoneReadyMs_ == 0) return;
     if (!timeSynced_ && now_ - zoneReadyMs_ < kTimeSyncWaitMs) return;
-    sendSetParent(kParentRender);
+    // EnterZone is pumped every tick and already has a deadline. Do not
+    // expose a pose to peers until the initial render parent was queued.
+    if (!sendSetParent(kParentRender)) return;
     backoffMs_ = 0;
     error_ = "";
     setState(State::InZone);
