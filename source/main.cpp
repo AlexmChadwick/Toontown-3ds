@@ -88,6 +88,7 @@
 #include "world/tutorial.h"
 #include "world/tutorial_reward.h"
 #include "world/tutorial_char.h"
+#include "ui/lesson_atlas.h"
 #include "ui/tutorial_art.h"
 
 namespace {
@@ -3327,7 +3328,10 @@ int main() {
             if (net.takeRelocation(&relocated)) {
                 TT_LOG("net: rejoined at zone %u; leaving place %u", unsigned(relocated), unsigned(place.zoneId()));
                 if (level.active()) level.shutdown();
-                if (minigame.active()) minigame.shutdown(); // its game and purchase objects are gone
+                if (minigame.active()) {
+                    minigame.shutdown(); // its game and purchase objects are gone
+                    tt::ui::cancelPurchaseArtPreparation();
+                }
                 if (battle.active()) battle.reset();
                 if (racing.active()) racing.shutdown();
                 if (golf.active()) golf.shutdown();
@@ -3887,12 +3891,16 @@ int main() {
                 u16 mgGame;
                 if (trolley.popMinigame(&mgZone, &mgGame)) {
                     minigame.begin(net, mgZone, mgGame, trolley.hood(), nowMs);
+                    tt::ui::preparePurchaseArt();
                     player.setCollision(nullptr); // the stage is flat; the playground stays loaded
                     remoteToons.clear();
                 }
                 minigame.setAutoPlay(autotest.active()); // test-only: run under the fruit
                 tt::prof::lap(tt::prof::kNet);
+                const bool wasInMinigame = minigame.active();
                 minigame.update(net, minigamePad, dt, nowMs);
+                // A disconnect can end the session without a return destination.
+                if (wasInMinigame && !minigame.active()) tt::ui::cancelPurchaseArtPreparation();
                 tt::prof::lap(tt::prof::kMinigame);
                 // ---- minigame Cogs: real suit actors through the shared Suits system ----
                 {

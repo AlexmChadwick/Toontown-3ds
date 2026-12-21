@@ -32,6 +32,18 @@ static_assert(sizeof(sheets) / sizeof(sheets[0]) == unsigned(LessonAtlas::Count)
 
 } // namespace
 
+void preparePurchaseArt() {
+    Sheet& gags = sheets[unsigned(LessonAtlas::Gags)];
+    if (gags.tried || gags.ticket || !AssetLoader::available()) return;
+    // Keep the same reserve as the lessons. A busy queue or tight budget
+    // leaves the normal first-draw path in charge.
+    if (mem::linearFreeBytes() >= 4u * 1024 * 1024) gags.prepare();
+}
+
+void cancelPurchaseArtPreparation() {
+    sheets[unsigned(LessonAtlas::Gags)].cancel();
+}
+
 void prepareTutorialArt(uint16_t quest) {
     if ((quest != 101 && quest != 110) || !AssetLoader::available()) return;
     // Once per lesson. Leave the 2 MiB reserve plus room for both 512 KiB

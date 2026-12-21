@@ -11,4 +11,8 @@ enum class LessonAtlas : u8 { Cards, Tabs, Gags, Tasks, Count };
 // regular book and shop draws outside the tutorial.
 C3D_Tex* lessonTexture(LessonAtlas atlas);
 
+// Main thread. Share the lesson's jar and sign texture with the trolley.
+void preparePurchaseArt();
+void cancelPurchaseArtPreparation();
+
 } // namespace tt::ui

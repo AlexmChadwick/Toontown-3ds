@@ -94,6 +94,7 @@ int main() {
     constexpr const char* cardFile = "romfs/baked/tutorial_gui.ttm";
     AssetLoader::init();
     assert(!AssetLoader::available());
+    preparePurchaseArt();
     prepareTutorialArt(101);
     assert(!step() && !opens);
     check(cards, cardFile);
@@ -103,6 +104,7 @@ int main() {
     gThread = &opens; // host threadCreate leaves the worker off; drive it via step()
     prepareTutorialArt(999);
     freeBytes = 3u << 20;
+    preparePurchaseArt();
     prepareTutorialArt(101);
     prepareTutorialArt(110);
     assert(!step());
@@ -113,10 +115,23 @@ int main() {
         assert(ticket);
     }
     prepareTutorialArt(101);
+    preparePurchaseArt();
     check(cards, cardFile); // no free ticket
     releaseTutorialArt();
     for (auto ticket : slots) AssetLoader::cancel(ticket);
     assert(!step() && !textures);
+
+    // The trolley preloads only the 128 KiB jar sheet. Both a dropped
+    // connection and returning before first draw must retire the ticket.
+    preparePurchaseArt();
+    preparePurchaseArt();
+    assert(AssetLoader::pending() == 1);
+    cancelPurchaseArtPreparation();
+    assert(!step() && !textures);
+    preparePurchaseArt();
+    assert(step() && !step() && textures == 1);
+    cancelPurchaseArtPreparation();
+    assert(!textures);
 
     // Cancel both queued and finished jobs without publishing any model.
     prepareTutorialArt(110);
@@ -149,16 +164,22 @@ int main() {
     releaseTutorialArt();
 
     before = opens;
+    preparePurchaseArt();
+    assert(step() && !step() && textures == 1 && opens == before + 1);
+    auto* gags = check(SheetId::Gags, "romfs/baked/purchase_gui.ttm");
+    cancelPurchaseArtPreparation();
+    preparePurchaseArt();
+    assert(gags && !step() && textures == 1 && opens == before + 1);
     for (int i = 0; i < 3; ++i) {
         prepareTutorialArt(101);
         prepareTutorialArt(110);
     }
-    assert(AssetLoader::pending() == 4 && opens == before);
+    assert(AssetLoader::pending() == 3 && opens == before + 1);
     while (step()) {}
     assert(textures == 4 && opens == before + 4);
     check(cards, cardFile);
     auto* tabs = check(SheetId::Tabs, "romfs/baked/book_tabs.ttm");
-    auto* gags = check(SheetId::Gags, "romfs/baked/purchase_gui.ttm");
+    assert(check(SheetId::Gags, "romfs/baked/purchase_gui.ttm") == gags);
     auto* tasks = check(SheetId::Tasks, "romfs/baked/quest_poster.ttm");
     prepareTutorialArt(110);
     releaseTutorialArt();
