@@ -1,6 +1,5 @@
 #include "core/gpu_sync.h"
 #include "audio/audio.h"
-#include "render/quality.h"
 #include "audio/prefill.h"
 #include "audio/music_preview.h"
 #include "audio/battle_opening.h"
@@ -603,7 +602,9 @@ void prepareSfx(const char* path) {
     // main-thread path when there is no worker or no spare loader slot.
     if (!gStage.path[0]) return;
     gReadAhead = false;
-    if (render::baseQuality().fast) {
+    // Both 60 fps profiles have one refresh to finish the frame. New 3DS
+    // keeps full scenery detail, but SD reads can still cost a refresh.
+    if (gpu::highFrameRate()) {
         gStageOpen = world::AssetLoader::requestRead(gStage.path);
         if (gStageOpen) { gReadAhead = true; return; }
     }

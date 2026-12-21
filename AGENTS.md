@@ -196,7 +196,9 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
 - Keep 64 part records within the 4 MiB linear Toon cache cap. Select
   ordinary name tags with the visible remote Toons. Keep live speech, map
   markers and network updates independent of that draw selection.
-- Old 60 can queue a short battle sound behind visible assets. The main
+- At 60 fps on either model, queue a short sound read behind visible assets.
+  Use the GPU frame target independently of the scenery profile. At 30 fps
+  keep the open-only preview and incremental main-thread reads. The main
   thread allocates 256 KiB plus 512 bytes on the regular heap. The worker
   owns the buffer through any in-flight cancellation and closes the file.
   Keep the backing bytes alive until the memory stream closes. Reuse the
