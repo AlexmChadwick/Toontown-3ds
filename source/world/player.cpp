@@ -177,7 +177,9 @@ void Player::locomote(const Input& in, float dt, const CollisionWorld* world, bo
                          ? (vz_ + 0.5f * kGravity * (dt - 1.0f / 30.0f)) * dt
                          : vz_ * dt;
 
-    const DynamicSolids* dyn = deck_ ? nullptr : dynamic_; // (never while aboard the boat)
+    // The deck stays loaded while the Toon walks on a pier. Only the
+    // boat-local simulation must skip world-space moving solids.
+    const DynamicSolids* dyn = onPlat_ ? nullptr : dynamic_;
     if (dyn && dyn->carry && grounded) { // ride the lift / platform we stand on
         float cx = 0, cy = 0, cz = 0;
         if (dyn->carry(dyn->user, x_, y_, z_, &cx, &cy, &cz)) x_ += cx, y_ += cy, z_ += cz, ground_ += cz;
