@@ -713,6 +713,7 @@ int main() {
     frontEnd.init(&toonCache);
     frontEnd.setServer(settings.host, settings.port, settings.online);
     bool inFrontEnd = !autotest.active() || autotest.frontEndScript();
+    u64 entryStart = 0; // keep drawing the menu until the foreground is ready
     bool releaseFrontEndArt = false; // FrontEnd::releaseArt at the next frame fence
     const u64 sceneryStart = osGetTime();
     // Initial Central bypasses syncZoneSystems. Use only time already spent
@@ -733,6 +734,9 @@ int main() {
     constexpr const char* titleMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_theme.tsnd";
     constexpr const char* createMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_create.tsnd";
     const bool previewMusic = bundled && heapRep.heap >= tt::mem::kHeapBudget;
+    auto startingZone = [&]() {
+        return netStarted && net.inZone() && !net.inTutorial() ? net.zoneId() : kStartZone;
+    };
     auto playFrontEndMusic = [&]() {
         using Track = tt::game::MenuTrack;
         const auto music = frontEnd.music();
@@ -746,7 +750,8 @@ int main() {
         if (previewMusic && frontEndMusic.preview != music.preview) {
             if (music.preview == Track::World) {
                 char path[80];
-                musicPath(path, place.zoneId(), place.kind());
+                const u32 dest = startingZone();
+                musicPath(path, dest, tt::world::placeKind(dest));
                 tt::audio::prepareMusic(path);
             } else if (music.preview == Track::None) {
                 tt::audio::cancelPreparedMusic();
@@ -850,7 +855,12 @@ int main() {
             tt::prof::lap(tt::prof::kNet);
             autotest.apply(dt, in.pad, in.held, in.down, touch, uiState.stressToons);
             if (autotest.pendingShot()) shotName = autotest.pendingShot();
-            const tt::game::Action action = frontEnd.update(in.down, in.held, touch, dt);
+            // Keep the regular APT, networking, audio and frame loop alive
+            // during a cold return from a previous Toon's street or interior.
+            if (entryStart && netStarted && (!net.inZone() || startingZone() != place.zoneId()))
+                entryStart = 0;
+            const auto action = entryStart ? tt::game::Action::EnterWorld
+                                           : frontEnd.update(in.down, in.held, touch, dt);
             playFrontEndMusic();
             if (action == tt::game::Action::StartOnline) {
                 if (startNet(true)) {
@@ -865,41 +875,52 @@ int main() {
                 }
                 // The picker and offline play start a new session. A previous
                 // Toon may have left a street or interior in memory.
-                const u32 start = netStarted && !net.inTutorial() ? net.zoneId() : kStartZone;
-                const bool reload = place.zoneId() != start;
-                if (reload) {
-                    tt::gpu::fenceForZoneLoad();
-                    player.setCollision(nullptr);
-                    if (!place.load(start)) {
-                        TT_LOG("place: could not restore starting zone %u", unsigned(start));
-                        if (netStarted) net.disconnect();
-                        frontEnd.reset();
-                        continue;
+                const u32 start = startingZone();
+                if (!entryStart) {
+                    const bool reload = place.zoneId() != start;
+                    if (reload) {
+                        tt::gpu::fenceForZoneLoad();
+                        player.setCollision(nullptr);
+                        if (!place.load(start)) {
+                            TT_LOG("place: could not restore starting zone %u", unsigned(start));
+                            if (netStarted) net.disconnect();
+                            frontEnd.reset();
+                            continue;
+                        }
+                        syncZoneSystems();
+                        loadAmbient(start, place.soundPreview());
                     }
-                    syncZoneSystems();
-                    loadAmbient(start, place.soundPreview());
+                    player.setCollision(&place.collision());
+                    if (start == kStartZone) {
+                        player.reset(kSpawnX, kSpawnY, 0.0f, 0.0f);
+                    } else {
+                        float x, y, z, h;
+                        place.arrival(0, &x, &y, &z, &h);
+                        player.reset(x, y, z, h);
+                    }
+                    if (reload || !place.streamReady()) {
+                        place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
+                        place.beginStreaming(player.x(), player.y(), player.z(), onStreetCell, nullptr);
+                    }
+                    entryStart = osGetTime();
                 }
-                inFrontEnd = false;
-                frontEndMusic = {};
-                playPlaceMusic(place.zoneId()); // the place's own track replaces the front end's
-                tt::audio::cancelPreparedMusic();
-                releaseFrontEndArt = true; // after this frame's C3D_FrameBegin fence
-                localLookFromServer = false;
-                player.setCollision(&place.collision());
-                if (start == kStartZone) {
-                    player.reset(kSpawnX, kSpawnY, 0.0f, 0.0f);
+                if (!place.streamReady() && osGetTime() - entryStart < 4000 && tt::gpu::vblankLive()) {
+                    place.update(player.x(), player.y(), player.z(), onStreetCell, nullptr);
+                    transition.pumpHqDoors();
                 } else {
-                    float x, y, z, h;
-                    place.arrival(0, &x, &y, &z, &h);
-                    player.reset(x, y, z, h);
+                    TT_LOG("entry: zone %u foreground ready=%d wait=%lu ms", unsigned(start),
+                           int(place.streamReady()), static_cast<unsigned long>(osGetTime() - entryStart));
+                    entryStart = 0;
+                    inFrontEnd = false;
+                    frontEndMusic = {};
+                    playPlaceMusic(place.zoneId()); // the place's own track replaces the front end's
+                    tt::audio::cancelPreparedMusic();
+                    releaseFrontEndArt = true; // after this frame's C3D_FrameBegin fence
+                    localLookFromServer = false;
+                    u32 relocated = 0;
+                    if (netStarted && net.zoneId() == start) net.takeRelocation(&relocated);
+                    tt::audio::playSfx(sfxClick);
                 }
-                if (reload) {
-                    place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
-                    place.beginStreaming(player.x(), player.y(), player.z(), onStreetCell, nullptr);
-                }
-                u32 relocated = 0;
-                if (netStarted && net.zoneId() == start) net.takeRelocation(&relocated);
-                tt::audio::playSfx(sfxClick);
             }
             if (in.down & (KEY_A | KEY_TOUCH)) tt::audio::playSfx(sfxClick);
             tt::prof::lap(tt::prof::kFrontUpdate);

@@ -269,6 +269,9 @@ const Step kScript[] = {
     // ---- end padnav ----
     {1.0f, 0, 0, 0, KEY_TOUCH, tabX(0), kTabY, 0, "tab: map (teleport)"},
     {8.0f, 0, 0, 0, KEY_TOUCH, 60, kHoodTapY, 0, "move: teleport", "move_teleport**"},
+    // Opt in after a fixture returns the Toon to the title from another zone.
+    {1.0f, 0, 0, 0, KEY_TOUCH, 160, 150, 0, "recover: offline"},
+    {4.0f, 0, 80, 0, 0, -1, -1, 0, "recover: move", "recovered"},
     {5.0f, 0, 0, 0, 0, -1, -1, 0, "see boat", "boat"},
     {20.0f, 0, 60, 0, 0, -1, -1, 0, "swim: harbor", "swim*"}, // includes a teleport to 1000
     {6.0f, 0, 0, 0, 0, -1, -1, 0, "ride boat", "ride"},
@@ -649,6 +652,7 @@ bool Runner::skipped(const char* label) const {
     if (!strncmp(label, "pose: ", 6) && atoi(label + 6) > numPoses_) return true;
     return only_[0] ? !selected(label) : !strncmp(label, "returning:", 10) || !strncmp(label, "speedway: race ", 15) ||
                                      !strncmp(label, "travel: ", 8) || !strncmp(label, "stride: ", 8) ||
+                                     !strncmp(label, "recover: ", 9) ||
                                      !strncmp(label, "streetturn: ", 12) || !strncmp(label, "ttc_hq: ", 8) ||
                                      !strncmp(label, "treasure: ", 10) || !strcmp(label, "offline: Home touch") ||
                                      !strncmp(label, "go zone ", 8) || // urban race / treasure / hood checks: opt-in
