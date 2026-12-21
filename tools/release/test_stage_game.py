@@ -1,12 +1,15 @@
 """Run with python3 -B tools/release/test_stage_game.py. No game data needed."""
 from pathlib import Path
+import shutil
 import struct
 import tempfile
 import unittest
 
 if __package__:
+    from . import build_full_3dsx as homebrew
     from . import stage_game as game
 else:
+    import build_full_3dsx as homebrew
     import stage_game as game
 
 
@@ -107,6 +110,37 @@ class StageGame(unittest.TestCase):
             self.stage()
         self.assertEqual(list(self.dest.iterdir()), [marker])
         self.assertEqual(marker.read_bytes(), b"keep")
+
+    def test_full_3dsx_preserves_existing_files(self):
+        output = self.data.parent / "existing.3dsx"
+        write(output, b"keep")
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            homebrew.build(self.data, output)
+        self.assertEqual(output.read_bytes(), b"keep")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            homebrew.build(self.data, self.data / "bad.3dsx")
+
+    @unittest.skipUnless(shutil.which("3dsxtool") and all(
+        (homebrew.ROOT / f"toontown3ds.{ext}").is_file() for ext in ("elf", "smdh", "3dsx")),
+                         "requires make and 3dsxtool")
+    def test_full_3dsx_round_trip(self):
+        output = self.data.parent / "full.3dsx"
+        developer = homebrew.ROOT / "toontown3ds.3dsx"
+        homebrew.build(self.data, output)
+        game.stage(self.data, homebrew.ROOT / "romfs/baked", self.dest)
+        homebrew.verify(output, developer, self.dest)
+        marker = self.dest / "full-game"
+        marker.write_bytes(b"0\n")
+        with self.assertRaisesRegex(ValueError, "byte mismatch"):
+            homebrew.verify(output, developer, self.dest)
+        marker.write_bytes(b"1\n")
+        with output.open("r+b") as f:
+            f.seek(homebrew.HEADER.size)
+            byte = f.read(1)[0]
+            f.seek(homebrew.HEADER.size)
+            f.write(bytes([byte ^ 1]))
+        with self.assertRaisesRegex(ValueError, "executable"):
+            homebrew.verify(output, developer, self.dest)
 
 
 if __name__ == "__main__":

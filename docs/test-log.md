@@ -7,6 +7,46 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-21, full 3DSX using the f576c6d executable
+
+The new build path embeds the same 8,398 files as the CIA. Both the
+prototype and a clean run of tools/release/build_full_3dsx.py produced
+1,260,952,576 bytes with SHA256
+`6e7a5ca9e1a59deebcfd12df745f3ae34f5bef4d893bd24220fa2b51b128b5c6`.
+The executable and SMDH matched the small make output. All seven staging
+tests passed, including a real 3dsxtool round trip and rejection of
+changed code and data. Plain make and the CIA packaging path are unchanged.
+
+Six separate hidden and muted Azahar launches used full stereo. The HQ
+and movement tests ran with the older development card. The street and
+four-Cog loopback runs had no external game data. The game selected its
+bundled assets every time. **All six failed the DSP check.** Azahar
+reported unavailable DSP memory and the program continued in silent mode.
+Pacing measurements below therefore omit active audio. No console was
+tested. The CIA remains the preferred installation.
+
+| Route | Profile | Mean / min FPS | Late / starts | Startup late | Worst gap | CPU / GPU ms | Heap | Linear | VRAM | Cmd % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HQ with old data | Old 60 | 59.81 / 59.7 | 0/2220 | 2/60 | 1 | 4.74 / 0.68 | 7847 | 11676 | 4194 | 9 |
+| Motion | Old 60 | 59.82 / 59.8 | 0/780 | 2/60 | 1 | 4.12 / 0.68 | 6413 | 11700 | 4194 | 8 |
+| Motion | New 60 | 59.82 / 59.8 | 0/780 | 2/59 | 1 | 5.48 / 0.68 | 6754 | 9186 | 4194 | 11 |
+| Street returns | Old 60 | 59.81 / 59.7 | 0/2580 | 2/60 | 1 | 4.34 / 0.69 | 8927 | 11533 | 4194 | 9 |
+| Battle | Old 60 | 59.80 / 59.8 | 0/1080 | 2/60 | 1 | 6.01 / 0.66 | 7681 | 10874 | 4194 | 10 |
+| Battle | Old 30 | 29.90 / 29.9 | 0/570 | 1/31 | 2 | 8.3 / 0.67 | 7732 | 10064 | 4194 | 16 |
+
+Mean and minimum use complete reporting windows after startup. Worst gap
+is in VBlanks after startup. The longest startup gap was 73 in each run.
+CPU and GPU are peak sampled milliseconds. Heap is peak used KiB, linear
+and VRAM are minimum free KiB, and Cmd is peak command buffer usage.
+No screenshot writes or late traces after startup were recorded. New 3DS
+requested higher CPU speed and L2. All launches restored emulator settings.
+
+The [earlier small 3DSX](dec21-golf-runs.md) on the same card spent
+2,442 and 2,458 ms loading Central after exiting HQ. The bundled 3DSX
+took 887 ms for each return. Both door directions completed. The two
+street teleports returned to Central in 701 ms of loading each, excluding
+animations. The travel fixture checked Laff and animation changes.
+
 ### 2026-12-21, packaged f576c6d, peer golf and submission timing
 
 [All 14 Azahar runs, memory, timing and issues](dec21-golf-runs.md) include

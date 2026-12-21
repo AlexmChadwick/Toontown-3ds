@@ -103,6 +103,29 @@ choose another name. Set `STAGE` to an unused path to retain the staged
 tree for inspection. No server configuration or DSP firmware belongs
 in the game data.
 
+### Build a full Homebrew Launcher file
+
+After `make`, use the same complete data directory with `3dsxtool` on PATH.
+Choose a new path on a host filesystem supporting hard links. The builder
+links the verified file into place without replacing another build. Allow
+about 2.5 GiB for the temporary staging tree and final package.
+
+```bash
+python3 -B tools/release/build_full_3dsx.py /path/to/complete/data toontown3ds-full.3dsx
+```
+
+The builder checks the executable and icon against the development 3DSX,
+then verifies every embedded file against staging. The output includes
+the fixed game data used by the CIA, so the game can read ahead while
+leaving a room. It ignores older external game data. Keep server settings
+and DSP firmware separate. To test with Homebrew Launcher, use the 3DSX
+path in step 1 below. Preserve the small development file if you use
+external data for testing.
+
+Azahar ran the full 3DSX in silent mode because DSP memory was unavailable.
+The full CIA initialized DSP in the same emulator. Prefer the CIA for
+installation. The full 3DSX still needs a console check.
+
 ### Assemble a developer SD card
 
 To assemble the SD-card tree (the 3DSX, the SD data set and a placeholder `server.txt`)

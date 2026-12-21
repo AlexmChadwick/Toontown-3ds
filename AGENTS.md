@@ -569,6 +569,10 @@ Lessons recorded for agents:
   - Overlapping runs once killed each other's emulator (it looked like app crashes) and left
     the user's config in test mode.
   - `make` does not repack RomFS when only a data file changes; delete the `.3dsx`.
+  - Plain `make` keeps the small development 3DSX. The optional
+    `tools/release/build_full_3dsx.py` uses the single CIA staging rules
+    and compares all embedded files. Keep read-ahead gated on the full-game
+    marker so mutable SD data retains the development path.
   - Never rebuild while Azahar runs the tree's `.3dsx`: the emulator reads RomFS from that
     file on demand, so a relink mid-run feeds the test shifted data. Copy it first
     (`cp toontown3ds.3dsx /tmp/run.3dsx; tools/dev/azahar_test.sh /tmp/run.3dsx ...`).
