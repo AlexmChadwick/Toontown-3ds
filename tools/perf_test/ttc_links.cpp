@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cmath>
 #include <initializer_list>
+#include <set>
 
 namespace tt::log { void write(const char*, ...) {} }
 using namespace tt::world;
@@ -60,7 +61,18 @@ static void checkWalkOut(const CollisionWorld& cw, unsigned zone, const CollTrig
     y += walk.endX * sinf(rad) - 6 * cosf(rad);
     bool found;
     const float floor = cw.groundHeight(x, y, z, &found);
-    assert(found && fabsf(floor - z) < (index < 0 ? kFloorReach + kFloorOffset : 2));
+    assert(found);
+    if (zone == 5300 && !strncmp(t.owner, "tb9:", 4)) {
+        // Fungi Clown School has a raised doorstep. Follow the sloping
+        // walkway instead of treating its entire descent as one step.
+        float last = z;
+        for (float d = 5; d > 0; d -= 1) {
+            const float step = cw.groundHeight(x - d * sinf(rad), y + d * cosf(rad), last, &found);
+            assert(found && fabsf(last - step) < 2);
+            last = step;
+        }
+        assert(fabsf(last - floor) < 2);
+    } else assert(fabsf(floor - z) < (index < 0 ? kFloorReach + kFloorOffset : 2));
     // Check control handoff at threshold height and the settled street level.
     for (float base : {z, floor}) {
         const Vec3 feet{x, y, base + kFloorOffset};
@@ -85,7 +97,9 @@ static void exterior(CollisionWorld& cw, unsigned zone) {
 }
 
 static void check(const CollisionWorld& cw, unsigned zone) {
-    int doors = 0, hq = 0, tunnels = 0;
+    const bool ttc = zone >= 2000 && zone <= 2300;
+    int doors = 0, hq = 0, triggers = 0, shops = 0;
+    std::set<unsigned> routes;
     for (int i = 0; i < cw.numTriggers(); i++) {
         const auto& t = cw.trigger(i);
         const Exit e = resolveExit(zone, false, t);
@@ -93,6 +107,10 @@ static void check(const CollisionWorld& cw, unsigned zone) {
             assert(e.kind == Exit::Tunnel);
             unsigned target = 0;
             assert(sscanf(t.owner, "linktunnel_%*[^_]_%u", &target) == 1 && target == e.targetZone);
+            // The Dock and Acorn Acres can have many trigger volumes at
+            // one mouth. Each route only needs one reverse-link check.
+            ++triggers;
+            if (!routes.insert(target).second) continue;
             CollisionWorld back;
             exterior(back, target / 100 * 100);
             bool paired = false;
@@ -101,7 +119,6 @@ static void check(const CollisionWorld& cw, unsigned zone) {
                 paired |= r.kind == Exit::Tunnel && r.targetZone / 100 == zone / 100;
             }
             assert(paired);
-            ++tunnels;
         } else if (strstr(t.name, "door") && strstr(t.name, "trigger")) {
             assert(e.kind == Exit::Door);
             unsigned block = 0;
@@ -110,7 +127,7 @@ static void check(const CollisionWorld& cw, unsigned zone) {
             char path[512];
             snprintf(path, sizeof(path), "%s/interiors/%u.ttc", data, e.targetZone);
             assert(inside.load(path));
-            const bool isHq = strstr(t.owner, "hqTT");
+            const bool isHq = strstr(t.owner, ttc ? "hqTT" : "hq");
             bool paired = false;
             for (int j = 0; j < inside.numTriggers(); j++) {
                 const Exit r = resolveExit(e.targetZone, true, inside.trigger(j));
@@ -121,28 +138,18 @@ static void check(const CollisionWorld& cw, unsigned zone) {
             assert(paired);
             checkWalkOut(cw, zone, t, e.doorIndex);
             hq += isHq;
+            shops += e.targetZone == 1717 || e.targetZone == 1718;
             ++doors;
         } else assert(e.kind == Exit::None);
     }
-    assert(hq == 2 && tunnels == (zone == 2000 ? 4 : 2));
-    printf("%u: %d doors (%d HQ), %d tunnels\n", zone, doors, hq, tunnels);
-}
-
-static void checkDock() {
-    for (unsigned zone : {1000, 1100, 1200, 1300}) {
-        CollisionWorld cw;
-        exterior(cw, zone);
-        int hq = 0, shops = 0;
-        for (int i = 0; i < cw.numTriggers(); ++i) {
-            const auto& t = cw.trigger(i);
-            const Exit e = resolveExit(zone, false, t);
-            if (e.kind != Exit::Door) continue;
-            checkWalkOut(cw, zone, t, e.doorIndex);
-            hq += e.doorIndex >= 0;
-            shops += e.targetZone == 1717 || e.targetZone == 1718;
-        }
-        assert(hq == 2 && shops == (zone == 1200 ? 2 : 0));
-    }
+    assert(hq == (zone == 6000 || zone == 8000 ? 0 : 2));
+    assert(shops == (zone == 1200 ? 2 : 0));
+    const size_t expected = zone == 1000 || zone == 2000 ? 4 :
+                            zone == 3000 || zone == 4000 || zone == 5000 ? 3 :
+                            zone == 8000 ? 1 : 2;
+    assert(routes.size() == expected);
+    if (ttc) assert(triggers == (zone == 2000 ? 4 : 2));
+    printf("%u: %d doors (%d HQ), %zu tunnels (%d triggers)\n", zone, doors, hq, routes.size(), triggers);
 }
 
 static void checkKartShop() {
@@ -177,7 +184,9 @@ static void checkKartShop() {
 int main(int argc, char** argv) {
     assert(argc == 2);
     data = argv[1];
-    for (unsigned zone : {2000, 2100, 2200, 2300}) {
+    for (unsigned zone : {1000, 1100, 1200, 1300, 2000, 2100, 2200, 2300,
+                          3000, 3100, 3200, 3300, 4000, 4100, 4200, 4300,
+                          5000, 5100, 5200, 5300, 6000, 8000, 9000, 9100, 9200}) {
         CollisionWorld cw;
         exterior(cw, zone);
         check(cw, zone);
@@ -185,6 +194,5 @@ int main(int argc, char** argv) {
     CollisionWorld fallback;
     assert(fallback.load("romfs/baked/ttc_sz.ttc"));
     check(fallback, 2000);
-    checkDock();
     checkKartShop();
 }
