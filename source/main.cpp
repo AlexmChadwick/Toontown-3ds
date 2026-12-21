@@ -2772,14 +2772,16 @@ int main() {
         // ---- end autotest poses ----
         if (player.onPlatform() != boatRider) boat.setRider(boatRider = player.onPlatform());
         float animRate = 1.0f;
-        tt::world::ToonAnim anim = player.animState(&animRate);
+        // A raised green is positioned by the course. Testing its height
+        // against the flat lobby floor would put the golfer into a jump.
+        tt::world::ToonAnim anim = golf.active() ? tt::world::kAnimNeutral : player.animState(&animRate);
         if (tutorial.toonPosed() && tutorial.toonAnim().name[0]) { // LOOP_ANIM localToon "run" / "neutral"
             anim = !strcmp(tutorial.toonAnim().name, "run") ? tt::world::kAnimRun : tt::world::kAnimNeutral;
             animRate = 1.0f;
         }
         // ---- water: swimming in Donald's Dock / Acorn Acres (world/water.*) ----
         if (place.zoneId() != water.zone()) water.setZone(place.zoneId(), renderer, place.soundPreview());
-        const bool swimming = !battle.inBattle() && !featureBusyForWater(fishing.active(), trolley.seated(),
+        const bool swimming = !golf.active() && !battle.inBattle() && !featureBusyForWater(fishing.active(), trolley.seated(),
                                                                        minigame.inScene(), transition.active()) &&
                               water.update(player.x(), player.y(), player.z(), player.cameraEye().z,
                                            anim != tt::world::kAnimNeutral, netStarted ? &net : nullptr, renderer);
