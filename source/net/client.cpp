@@ -3386,6 +3386,9 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     // World code always names baked/canonical places.  ZoneUtil.overrideOn makes only the
     // tutorial's four server zones dynamic, so translate at the network boundary.
     targetZone_ = tutorialZones_.toNetwork(zoneId);
+    // Retire the old street context even if the destination interest
+    // cannot be queued after the quiet zone acknowledgement.
+    zoneCtx_ = 0;
     streetInterestRetry_ = false;
     numVisZones_ = numVisZones < kMaxVisZones ? numVisZones : kMaxVisZones;
     for (int i = 0; i < numVisZones_; ++i) visZones_[i] = visZones[i];

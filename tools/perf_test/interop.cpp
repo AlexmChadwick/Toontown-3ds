@@ -360,6 +360,17 @@ static void busyStreet(Client& c, Wire& wire) {
         assert(pvs.u32() == 2200 && pvs.u32() == 2226 && pvs.u32() == 2225);
         assert(pvs.ok() && !pvs.remaining());
     }
+    // A late street acknowledgement cannot complete a destination whose
+    // interest failed to queue after the quiet zone.
+    const auto oldStreet = c.zoneCtx_;
+    assert(c.changeZone(2000));
+    wire.rejectAt = wire.count + 1;
+    c.handleInterestDone(c.quietCtx_, 3);
+    c.handleInterestDone(oldStreet, 3);
+    assert(c.changingZone());
+    wire.rejectAt = -1;
+    enter(c, wire, 2225);
+    assert(c.changeStreetCell(2226, visible, 3));
     // Same cell, new sight lines. A newer move replaces a blocked update.
     wire.rejectAt = wire.count;
     assert(!c.changeStreetCell(2226, visible, 2));
