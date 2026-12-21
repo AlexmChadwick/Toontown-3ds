@@ -1,5 +1,6 @@
 #include "core/gpu_sync.h"
 #include "world/golf.h"
+#include "game/golf_layouts.h"
 
 #include <cmath>
 #include <algorithm>
@@ -45,7 +46,16 @@ void GolfSession::loadHole(int holeId) {
     assetBatch_.load(hole_, path);
     snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/golf/hole_%d.gph", holeId);
     if (!physics_.load(path)) TT_LOG("golf: missing physics %s", path);
-    ballX_ = 0.0f; ballY_ = 0.0f; ballZ_ = 0.25f; aim_ = 0.0f; power_ = 50.0f; swung_ = false;
+    ballX_ = ballY_ = aim_ = 0;
+    ballZ_ = .25f;
+    power_ = 50;
+    swung_ = false;
+    if (const auto* layout = golf::layout(holeId)) {
+        ballX_ = layout->x;
+        ballY_ = layout->y;
+        ballZ_ = layout->z;
+        aim_ = atan2f(layout->cupX - ballX_, layout->cupY - ballY_) * (180.0f / 3.14159265f);
+    }
     TT_LOG("golf: hole %d loaded", holeId);
 }
 
@@ -84,9 +94,11 @@ void GolfSession::handleEvent(const net::Event& ev, net::Client& client, uint32_
     } else if (ev.type == net::EventType::GolfHoleState) {
         const net::GolfHole* h = client.golfHole();
         if (h) {
-            ballX_ = h->ballX;
-            ballY_ = h->ballY;
-            ballZ_ = h->ballZ;
+            if (h->swingSeq || h->recordPending) {
+                ballX_ = h->ballX;
+                ballY_ = h->ballY;
+                ballZ_ = h->ballZ;
+            }
             if (h->currentGolfer == static_cast<int>(client.avatarId()) && !sentTee_) {
                 sentTee_ = client.sendGolfTee(0);
                 TT_LOG("golf: tee selected=%d", int(sentTee_));
@@ -94,10 +106,11 @@ void GolfSession::handleEvent(const net::Event& ev, net::Client& client, uint32_
             if (h->recordPending && h->recordAvatar == client.avatarId() && h->recordCycle != recordedCycle_) {
                 golf::Movie movie;
                 golf::Ball start; start.x = h->ballX; start.y = h->ballY; start.z = h->ballZ;
-                // Cup contact is represented by the baked cup mesh; the final distance
-                // check remains the stock server's responsibility.
+                // The assignment carries the ball position, not the cup.
+                const auto* layout = golf::layout(h->holeId);
+                if (!layout) return;
                 golf::recordSwing(movie, physics_, start, static_cast<float>(h->recordPower), h->recordDirX,
-                                  h->recordDirY, ballX_, ballY_, ballZ_);
+                                  h->recordDirY, layout->cupX, layout->cupY, layout->cupZ);
                 if (client.sendGolfMovie(h->recordCycle, h->recordAvatar, movie)) {
                     recordedCycle_ = h->recordCycle;
                     TT_LOG("golf: recorder movie accepted frames %u", unsigned(movie.count));

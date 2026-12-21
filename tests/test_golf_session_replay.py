@@ -17,8 +17,10 @@ HOST = r"""
 constexpr unsigned KEY_A = 1, KEY_B = 2;
 struct circlePosition { int dx = 0, dy = 0; };
 namespace tt::gpu { void frameSync() {} }
+#include "game/golf_layouts.h"
 namespace tt::world {
 namespace golf {
+using ::tt::golf::layout;
 struct Movie { unsigned count = 0; };
 struct Ball { float x, y, z; };
 template <class... Args> void recordSwing(Args&&...) {}
@@ -29,7 +31,7 @@ enum class EventType { GolfKartUp, GolfKartState, GolfZone, GolfCourseUp, GolfHo
 struct Event { EventType type; uint32_t doId = 100; };
 struct GolfHole {
     int holeId = 3, currentGolfer = 42, recordPower = 50;
-    unsigned recordAvatar = 42;
+    unsigned recordAvatar = 42, swingSeq = 0;
     bool recordPending = true;
     float ballX = 0, ballY = 0, ballZ = 0, recordCycle = 0, recordDirX = 0, recordDirY = 1;
 };
@@ -95,6 +97,13 @@ int main() {
         ++failures;
     };
 
+    check("unknown hole", golf::layout(-1) == nullptr && golf::layout(36) == nullptr, 1);
+    for (int n = 0; n < 36; ++n) {
+        session.loadHole(n);
+        const auto* m = golf::layout(n);
+        check("tee", session.ballX_ == m->x && session.ballY_ == m->y && session.ballZ_ == m->z, 1);
+        check("initial aim", std::isfinite(session.aim_), 1);
+    }
     // Same course, same hole ID and cycle, but distinct hole generations.
     event(E::GolfZone);
     twice(E::GolfCourseUp);
@@ -150,7 +159,7 @@ class GolfSessionReplay(unittest.TestCase):
         methods = source[source.index('namespace tt::world {'):source.index('void GolfSession::draw(')]
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / 'golf-session'
-            subprocess.run(['c++', '-std=c++17', '-x', 'c++', '-', '-o', str(binary)],
+            subprocess.run(['c++', '-std=c++17', '-I', str(Path(__file__).resolve().parents[1] / 'source'), '-x', 'c++', '-', '-o', str(binary)],
                            input=HOST + methods + REPLAY, text=True, check=True)
             run = subprocess.run([str(binary)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr)
