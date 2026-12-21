@@ -392,10 +392,13 @@ void BoatActor::shutdown() {
     stopSounds();
     rider_ = false;
     if (model_.loaded()) {
-        ::tt::gpu::frameSync();
+        // BoatGone is consumed before FrameBegin. Retire after GX is done,
+        // then pace the next frame once, just like a normal zone load.
+        ::tt::gpu::fenceForZoneLoad();
         model_.unload();
     }
     deck_.unload();
+    if (active_) TT_LOG("boat: retired model and deck");
     active_ = false;
     state_ = net::BoatState::Off;
 }

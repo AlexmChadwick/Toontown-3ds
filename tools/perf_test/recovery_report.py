@@ -23,8 +23,8 @@ def check(text):
     tail = text.split('net: ejected')[1]
     if 'prof: late ' in tail:
         raise ValueError('late frame during or after the return to the title')
-    if "autotest: step " in text and "'ride boat'" in text:
-        if 'deck loaded' not in text or 'travel: released Dock ferry on disconnect' not in tail:
+    if "'ride boat'" in text:
+        if 'deck loaded' not in text or 'boat: retired model and deck' not in tail:
             raise ValueError('no ferry cleanup')
     elif 'travel: abandoned load card, controls released' not in tail:
         raise ValueError('no load card cleanup')
