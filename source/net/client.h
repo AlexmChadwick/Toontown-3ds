@@ -1985,18 +1985,19 @@ private:
     void beginUpdate(DatagramWriter& w, uint32_t doId, uint16_t fieldId);
     bool finish(DatagramWriter& w);
     void sendHello();
-    void sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone);
-    void sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n);
-    void sendPlaceInterest(uint32_t zone);
+    bool sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone);
+    bool sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n);
+    bool sendPlaceInterest(uint32_t zone);
     void dropZoneObjects();
     uint32_t targetZone_ = 0;
     uint32_t lastStaticZone_ = 0; // the latest zone below kDynamicZonesBegin we were in
     uint32_t relocatedZone_ = 0;  // see takeRelocation
     uint32_t visZones_[kMaxVisZones] = {};
     int numVisZones_ = 0;
+    bool streetInterestRetry_ = false;
     uint32_t quietCtx_ = 0;
     bool quietDone_ = false;
-    void sendSetLocation(uint32_t doId, uint32_t parent, uint32_t zone);
+    bool sendSetLocation(uint32_t doId, uint32_t parent, uint32_t zone);
     void sendRequestLogin();
     void sendRequestAvatarList();
     void sendCreateAvatar(const uint8_t* dna, uint8_t slot);

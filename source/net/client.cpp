@@ -684,6 +684,7 @@ void Client::resetWorld() {
     // ---- end tutorial ----
     timeSynced_ = false;
     districtCtx_ = uberCtx_ = zoneCtx_ = 0;
+    streetInterestRetry_ = false;
     districtsDone_ = uberDone_ = zoneDone_ = false;
     zoneReadyMs_ = 0;
     friendsReset(); // friends hook (client_friends.cpp)
@@ -3256,23 +3257,23 @@ void Client::sendHello() {
     finish(w);
 }
 
-void Client::sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone) {
+bool Client::sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone) {
     DatagramWriter w = beginMessage(msg::CLIENT_ADD_INTEREST);
     w.u32(nextContext_++);
     w.u16(handle);
     w.u32(parent);
     w.u32(zone);
-    finish(w);
+    return finish(w);
 }
 
-void Client::sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n) {
+bool Client::sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n) {
     DatagramWriter w = beginMessage(msg::CLIENT_ADD_INTEREST_MULTIPLE);
     w.u32(nextContext_++);
     w.u16(handle);
     w.u32(parent);
     w.u16(static_cast<uint16_t>(n));
     for (int i = 0; i < n; ++i) w.u32(zones[i]);
-    finish(w);
+    return finish(w);
 }
 
 void Client::dropZoneObjects() {
@@ -3327,7 +3328,7 @@ void Client::dropZoneObjects() {
     clearGolfObjects();
 }
 
-void Client::sendPlaceInterest(uint32_t cellZone) {
+bool Client::sendPlaceInterest(uint32_t cellZone) {
     // Street.doEnterZone (Astron): the branch zone comes first. It holds the street's
     // DistributedBuildings and suit planner, which would leave on every cell change otherwise.
     const uint32_t branchZone = placeBranch(cellZone);
@@ -3338,30 +3339,34 @@ void Client::sendPlaceInterest(uint32_t cellZone) {
     for (int i = 0; i < numVisZones_; ++i) {
         if (visZones_[i] != cellZone && visZones_[i] != branchZone) zones[n++] = visZones_[i];
     }
-    zoneCtx_ = nextContext_;
-    if (n == 1) sendAddInterest(kZoneInterest, shardId_, cellZone);
-    else sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
+    const uint32_t context = nextContext_;
+    const bool sent = n == 1 ? sendAddInterest(kZoneInterest, shardId_, cellZone)
+                             : sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
+    if (!sent) return false;
+    zoneCtx_ = context;
     if (isStreetCell(cellZone)) TT_LOG("net: street cell %u (%d zones in interest)", unsigned(cellZone), n);
+    return true;
 }
 
 bool Client::changeStreetCell(uint32_t cellZone, const uint16_t* visZones, int numVisZones) {
     if (state_ != State::InZone) return false;
     const int count = numVisZones < kMaxVisZones ? numVisZones : kMaxVisZones;
-    bool changed = count != numVisZones_;
+    // The street callback retries until both messages are queued. A full
+    // ring can accept the location but leave no room for the visibility list.
+    bool changed = streetInterestRetry_ || count != numVisZones_;
+    if (cellZone != cfg_.zoneId) {
+        if (!safeZoneLoader(cellZone)) setSafeZone(false);
+        if (!sendSetLocation(avatarId_, shardId_, cellZone)) return false;
+        cfg_.zoneId = cellZone;
+        changed = true;
+    }
     for (int i = 0; i < count; ++i) {
         changed |= visZones_[i] != visZones[i];
         visZones_[i] = visZones[i];
     }
     numVisZones_ = count;
-    if (cellZone != cfg_.zoneId) {
-        if (!safeZoneLoader(cellZone)) setSafeZone(false);
-        cfg_.zoneId = cellZone;
-        sendSetLocation(avatarId_, shardId_, cellZone);
-    } else if (!changed) {
-        return true;
-    }
-    sendPlaceInterest(cellZone);
-    return true;
+    if (changed) streetInterestRetry_ = !sendPlaceInterest(cellZone);
+    return !streetInterestRetry_;
 }
 
 bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZones) {
@@ -3370,6 +3375,7 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     // World code always names baked/canonical places.  ZoneUtil.overrideOn makes only the
     // tutorial's four server zones dynamic, so translate at the network boundary.
     targetZone_ = tutorialZones_.toNetwork(zoneId);
+    streetInterestRetry_ = false;
     numVisZones_ = numVisZones < kMaxVisZones ? numVisZones : kMaxVisZones;
     for (int i = 0; i < numVisZones_; ++i) visZones_[i] = visZones[i];
     numDoors_ = 0;
@@ -3389,12 +3395,12 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     return true;
 }
 
-void Client::sendSetLocation(uint32_t doId, uint32_t parent, uint32_t zone) {
+bool Client::sendSetLocation(uint32_t doId, uint32_t parent, uint32_t zone) {
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_LOCATION);
     w.u32(doId);
     w.u32(parent);
     w.u32(zone);
-    finish(w);
+    return finish(w);
 }
 
 void Client::sendRequestLogin() {

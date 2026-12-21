@@ -25,8 +25,9 @@ struct Wire : Transport {
     uint32_t sizes[32];
     int count = 0;
     bool reject = false;
+    int rejectAt = -1;
     bool sendMessage(const uint8_t* msg, uint32_t size) override {
-        if (reject) return false;
+        if (reject || count == rejectAt) return false;
         assert(count < 32 && size <= sizeof(data[0]));
         memcpy(data[count], msg, size);
         sizes[count++] = size;
@@ -292,6 +293,50 @@ static void doors(Client& c, Wire& wire) {
     c.forceReconnect("sleep at the HQ door");
     assert(!c.pendingDoorExit_);
     assert(c.takeDoorAnswer(600, false, reply) && reply.rejected);
+}
+
+static void busyStreet(Client& c, Wire& wire) {
+    const uint16_t visible[] = {2200, 2225, 2226};
+    for (int accepted : {0, 1}) {
+        enter(c, wire, 2225);
+        const uint32_t previous = c.zoneCtx_;
+        wire.rejectAt = accepted;
+        assert(!c.changeStreetCell(2226, visible, 3));
+        assert(c.zoneId() == (accepted ? 2226u : 2225u));
+        assert(c.zoneCtx_ == previous && wire.count == accepted);
+        wire.rejectAt = -1;
+        assert(c.changeStreetCell(2226, visible, 3));
+        assert(c.changeStreetCell(2226, visible, 3));
+        assert(wire.count == 2);
+        auto location = wire.read(0, msg::CLIENT_OBJECT_LOCATION);
+        assert(location.u32() == 123 && location.u32() == 321 && location.u32() == 2226);
+        auto pvs = wire.read(1, msg::CLIENT_ADD_INTEREST_MULTIPLE);
+        assert(pvs.u32() == c.zoneCtx_);
+        pvs.u16();
+        assert(pvs.u32() == 321 && pvs.u16() == 3);
+        assert(pvs.u32() == 2200 && pvs.u32() == 2226 && pvs.u32() == 2225);
+        assert(pvs.ok() && !pvs.remaining());
+    }
+    // Same cell, new sight lines. A newer move replaces a blocked update.
+    wire.rejectAt = wire.count;
+    assert(!c.changeStreetCell(2226, visible, 2));
+    wire.rejectAt = -1;
+    assert(c.changeStreetCell(2227, visible, 3));
+    auto pvs = wire.read(3, msg::CLIENT_ADD_INTEREST_MULTIPLE);
+    assert(pvs.u32() == c.zoneCtx_);
+    pvs.u16();
+    assert(pvs.u32() == 321 && pvs.u16() == 4);
+    assert(pvs.u32() == 2200 && pvs.u32() == 2227 && pvs.u32() == 2225 && pvs.u32() == 2226);
+    assert(wire.count == 4 && pvs.ok() && !pvs.remaining());
+    for (bool disconnect : {false, true}) {
+        enter(c, wire, 2226);
+        wire.reject = true;
+        assert(!c.changeStreetCell(2226, visible, 3));
+        wire.reject = false;
+        if (disconnect) c.forceReconnect("Wi-Fi down on street");
+        else assert(c.changeZone(2000));
+        assert(!c.streetInterestRetry_);
+    }
 }
 
 static void travel(Client& c, Wire& wire) {
@@ -842,6 +887,7 @@ int main() {
     goHome(c, wire);
     poses(c, wire);
     doors(c, wire);
+    busyStreet(c, wire);
     travel(c, wire);
     friends(c, wire);
     whispers(c, wire);
