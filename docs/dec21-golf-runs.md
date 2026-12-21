@@ -42,7 +42,7 @@ FPS is the number of frame submissions divided by elapsed time. The old loop
 counter could credit a second update at a zone handoff. Late counts compare
 frame begins to the intended VBlank interval. Neither measure proves that
 each frame appeared on the display. Mean, minimum and maximum describe
-one-second windows after startup, excluding rate switches. CPU and GPU are
+reporting windows after startup, excluding rate switches. CPU and GPU are
 peak sampled milliseconds. Heap is peak usage, linear and VRAM are minimum
 free KiB. Cmd is peak command buffer usage. Worst gap is in VBlanks.
 The screenshot column counts logged writes. Resource peaks and minima include
@@ -102,8 +102,9 @@ Both runs used a test card with 8,197 development data files. The Central
 zone file and the three HQ interior files matched the packaged versions.
 The standalone 3DSX (roll24-oldsd-sd) reached both exits but failed the
 pacing and audio checks. DSP memory was unavailable in Azahar. Unprepared
-Central returns took 2,442 and 2,458 ms to load. The longest gap was 72
-VBlanks and the lowest one-second reading was 13.7 FPS.
+Central returns took 2,442 and 2,458 ms to load. The longest gap after
+startup was 72 VBlanks. Startup reached 219 VBlanks. The lowest average
+was 13.7 FPS in a 1.537 second reporting window.
 
 With the same card, the extracted CIA (roll24-oldsd) selected bundled data
 and logged DSP initialization, music and sound effects. Both crossings
