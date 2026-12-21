@@ -110,7 +110,7 @@ int main() {
     assert(state.ok() && state.size() == sizeof(common));
 
     // Two assignments can have the same cycle time. The first fills the
-    // reduced movie limit, the second exercises single-sample playback.
+    // reduced movie limit, the second has a single sample after rewind.
     tt::golf::Movie movie;
     for (uint32_t seq = 1; seq <= 2; ++seq) {
         auto turn = [](DatagramWriter& w) { w.u32(kGolfer); };
@@ -142,14 +142,19 @@ int main() {
         const auto* body = r.cursor();
         const auto bodySize = r.remaining();
         assert(r.u32() == kCycleMs && r.u32() == kGolfer);
-        assert(r.u16() == movie.count * 14);
-        for (int i = 0; i < movie.count; ++i) {
-            assert(r.i16() == i * 7 && r.i32() == 100000 + i * 12500);
-            assert(r.i32() == -100000 + i * 6250 && r.i32() == 25000 + i * 3125);
+        // Stock startBallPlayback indexes entries 0 and 1 of both tracks.
+        // A one-point recovery therefore needs a stationary hold on the wire.
+        const int encoded = movie.count == 1 ? 2 : movie.count;
+        assert(r.u16() == encoded * 14);
+        for (int i = 0; i < encoded; ++i) {
+            const int sample = movie.count == 1 ? 0 : i;
+            assert(r.i16() == (movie.count == 1 ? i : i * 7));
+            assert(r.i32() == 100000 + sample * 12500);
+            assert(r.i32() == -100000 + sample * 6250 && r.i32() == 25000 + sample * 3125);
         }
-        assert(r.u16() == movie.count * 14);
-        for (int i = 0; i < movie.count; ++i)
-            assert(r.i16() == i * 7 && !r.i32() && !r.i32() && !r.i32());
+        assert(r.u16() == encoded * 14);
+        for (int i = 0; i < encoded; ++i)
+            assert(r.i16() == (movie.count == 1 ? i : i * 7) && !r.i32() && !r.i32() && !r.i32());
         assert(!r.u16() && !r.u16() && !r.u16());
         assert(r.u16() == sizeof(common));
         const Bytes echo = r.fixed(sizeof(common));
@@ -158,6 +163,7 @@ int main() {
         // The AI broadcasts the payload to everyone except the recorder.
         update(viewer, hole::k_ballMovie2Client, [&](DatagramWriter& w) { w.bytes(body, bodySize); });
         const auto& seen = *viewer.golfHole();
+        assert(seen.pathCount == encoded);
         assert(seen.swingSeq == seq && seen.movieAvatar == kGolfer && !seen.turnOpen);
         const auto& end = movie.frames[seq == 1 ? 118 : 0];
         assert(seen.ballX == end.x && seen.ballY == end.y && seen.ballZ == end.z);

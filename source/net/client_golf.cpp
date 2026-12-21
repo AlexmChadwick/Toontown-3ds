@@ -403,19 +403,29 @@ bool Client::sendGolfMovie(uint32_t cycleMs, uint32_t avatar, const golf::Movie&
     w.u16(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, golfHole_.doId, DistributedGolfHole, ballMovie2AI);
     w.u32(cycleMs); w.u32(avatar);
-    const uint16_t bytes = static_cast<uint16_t>(movie.count * kMovieEntryBytes);
+    // A short out-of-bounds rewind can leave only the origin. Stock
+    // startBallPlayback reads entries 0 and 1 from both tracks. Append a
+    // stationary hold so the scored penultimate point stays the origin.
+    const uint16_t count = movie.count == 1 ? 2 : movie.count;
+    const uint16_t bytes = static_cast<uint16_t>(count * kMovieEntryBytes);
     w.u16(bytes);
-    for (uint16_t i = 0; i < movie.count; ++i) {
-        w.i16(movie.frameIds[i]); w.i32(static_cast<int32_t>(movie.frames[i].x * 100000.0f));
-        w.i32(static_cast<int32_t>(movie.frames[i].y * 100000.0f)); w.i32(static_cast<int32_t>(movie.frames[i].z * 100000.0f));
+    for (uint16_t i = 0; i < count; ++i) {
+        const auto& ball = movie.frames[i < movie.count ? i : 0];
+        w.i16(movie.count == 1 ? i : movie.frameIds[i]);
+        w.i32(static_cast<int32_t>(ball.x * 100000.0f));
+        w.i32(static_cast<int32_t>(ball.y * 100000.0f));
+        w.i32(static_cast<int32_t>(ball.z * 100000.0f));
     }
     w.u16(bytes);
-    for (uint16_t i = 0; i < movie.count; ++i) { w.i16(movie.frameIds[i]); w.i32(0); w.i32(0); w.i32(0); }
+    for (uint16_t i = 0; i < count; ++i) {
+        w.i16(movie.count == 1 ? i : movie.frameIds[i]);
+        w.i32(0); w.i32(0); w.i32(0);
+    }
     w.u16(movie.ballInFrame); w.u16(0); w.u16(0);
     // Echo the assignment's moving-object state exactly, as GolfHoleBase does.
     w.u16(golfHole_.recordCommonBytes); w.bytes(golfHole_.recordCommon, golfHole_.recordCommonBytes);
     if (!finish(w)) return false;
-    TT_LOG("golf: movie sent hole %u frames %u in %u", unsigned(golfHole_.doId), unsigned(movie.count), unsigned(movie.ballInFrame));
+    TT_LOG("golf: movie sent hole %u frames %u in %u", unsigned(golfHole_.doId), unsigned(count), unsigned(movie.ballInFrame));
     return true;
 }
 
