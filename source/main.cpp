@@ -731,9 +731,10 @@ int main() {
     // (create_a_toon) from the SD set; the playground track if they are missing.
     tt::game::MenuMusic frontEndMusic;
     bool preparingIntro = false;
+    bool preparingCentral = false;
     constexpr const char* titleMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_theme.tsnd";
     constexpr const char* createMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_create.tsnd";
-    const bool previewMusic = bundled && heapRep.heap >= tt::mem::kHeapBudget;
+    const bool menuPreviews = bundled && heapRep.heap >= tt::mem::kHeapBudget;
     auto startingZone = [&]() {
         return netStarted && net.inZone() && !net.inTutorial() ? net.zoneId() : kStartZone;
     };
@@ -747,7 +748,7 @@ int main() {
         }
         // Pick and Entering play the same theme but need different previews.
         // Consume the incoming track before replacing its ticket.
-        if (previewMusic && frontEndMusic.preview != music.preview) {
+        if (menuPreviews && frontEndMusic.preview != music.preview) {
             if (music.preview == Track::World) {
                 char path[80];
                 const u32 dest = startingZone();
@@ -887,7 +888,9 @@ int main() {
                             frontEnd.reset();
                             continue;
                         }
-                        syncZoneSystems();
+                        // Keep the same streamed props as a normal return to
+                        // Central. The title stays visible while they load.
+                        syncZoneSystems(menuPreviews && start == kStartZone);
                         loadAmbient(start, place.soundPreview());
                     }
                     player.setCollision(&place.collision());
@@ -904,7 +907,11 @@ int main() {
                     }
                     entryStart = osGetTime();
                 }
-                if (!place.streamReady() && osGetTime() - entryStart < 4000 && tt::gpu::vblankLive()) {
+                const u64 elapsed = osGetTime() - entryStart;
+                const bool force = elapsed >= 4000 || !tt::gpu::vblankLive();
+                const bool wings = butterflies.finishLoading(force);
+                const bool props = animProps.finishLoading(force || elapsed >= 2000);
+                if (!force && (!place.streamReady() || !wings || !props)) {
                     place.update(player.x(), player.y(), player.z(), onStreetCell, nullptr);
                     transition.pumpHqDoors();
                 } else {
@@ -946,6 +953,17 @@ int main() {
             frontEnd.drawTop(renderer);
             // The creator room has just released its graphics. Use the
             // remaining account setup time without changing network state.
+            // A disconnect can leave a different map resident. Read the
+            // starting map on the worker while offline play is an option.
+            // Loading still resolves the actual destination on selection.
+            if (inFrontEnd && !entryStart && frontEnd.atTitle() &&
+                menuPreviews && place.zoneId() != kStartZone) {
+                place.preview(kStartZone, trolley.retainedZone(), tt::audio::available());
+                preparingCentral = true;
+            } else if (preparingCentral) {
+                place.preview(0);
+                preparingCentral = false;
+            }
             if (preparingIntro && !frontEnd.preparingTutorial()) {
                 tutorialChar.cancelPreview();
                 place.preview(0);

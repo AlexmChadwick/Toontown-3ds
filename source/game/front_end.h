@@ -57,6 +57,7 @@ public:
 
     Action update(u32 down, u32 held, const touchPosition& touch, float dt);
     MenuMusic music() const { return menuMusic(screen_); }
+    bool atTitle() const { return screen_ == Screen::Title; }
     bool preparingTutorial() const { return screen_ == Screen::Entering && creatingForTutorial_; }
     bool previewFemale() const { return choice_.gender == world::Gender::Female; }
     // Top screen: 3D toon preview, then a citro2d overlay. Call between C3D_FrameBegin/End.
