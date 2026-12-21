@@ -7,6 +7,44 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-21, Old 60 detail across a teleport and both Central HQ doors
+
+Azahar Old 3DS with stereo at 100 percent and muted output. Compare
+the CIA titles f576c6d and 308bb44 using the same local SailingWest boat
+fixture. Select tab: map (teleport), move: teleport, see boat and ride boat.
+Capture the teleport sequence to reproduce the SD stalls. Repeat with
+shots off to measure gameplay. FPS excludes startup. The worst gap is
+in VBlanks. Heap is peak KB used. Linear and VRAM are minimum free KB.
+
+| Build and route | FPS | Minimum | Late / starts | Worst gap | Startup late | Captures | Detail reductions | Heap | Linear | VRAM |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 308bb44 HQ capture | 58.45 | 50.7 | 6/2185 | 10 | 2/60 | 23 | 0 | 7927 | 11164 | 4194 |
+| 308bb44 HQ 3DSX | 59.81 | 59.7 | 0/2220 | 1 | 2/60 | 0 | 0 | 7847 | 11676 | 4194 |
+| f576c6d ferry capture | 46.82 | 28.4 | 34/953 | 10 | 2/60 | 107 | 2 | 10660 | 10977 | 4194 |
+| 308bb44 ferry capture | 46.92 | 28.0 | 34/958 | 10 | 2/60 | 107 | 0 | 9249 | 10977 | 4194 |
+| 308bb44 ferry | 59.81 | 59.7 | 0/1081 | 1 | 2/60 | 0 | 0 | 9405 | 10977 | 4194 |
+
+The previous build reduced detail twice during the capture sequence.
+308bb44 kept normal detail through the same 107 files. Both had 34 late
+starts during that workload. Capture stalls remain. The capture-free
+308bb44 run loaded Donald's Dock in 668 ms before the arrival animation.
+The autotest placed the Toon directly on the moving ferry in all three
+runs. The Toon retained deck height and sent a boat-relative position to
+the local fixture. Walking aboard was outside this test.
+
+The 308bb44 CIA rendered both exterior HQ doors in teal in both eyes.
+At each entrance the two leaf samples covered x 132 through 163 and
+236 through 267 at y 139 through 187 on the 400 by 240 top screen.
+All 12,544 sampled pixels had green and blue above 75 and at least
+20 above red. The ttc_doors.py check found the painted front surface
+in the near and far meshes at both entrances.
+
+The full 308bb44 3DSX used its bundled assets over earlier SD data.
+Both HQ routes completed, but the audio check failed. Azahar reported
+no DSP memory at 1FF00000 and entered silent mode. The CIA runs mapped
+DSP memory and started NDSP. Audio playback, physical frame delivery
+and the actual appearance on Old and New hardware still need checks.
+
 ### 2026-12-21, Old 60 detail and play-session timing, 308bb44
 
 Built c592bb9 and then 308bb44 with devkitARM. The toolchain warning about
