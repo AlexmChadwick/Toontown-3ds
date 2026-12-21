@@ -5,6 +5,7 @@
 #include <citro3d.h>
 #include <malloc.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -156,6 +157,7 @@ void onStreetCell(void*, uint16_t cell, const uint16_t* zones, int count) {
 // APT lifecycle (HOME menu, sleep): keep the log on the SD card and remember that the
 // console slept, because sockets do not survive sleep on hardware.
 volatile bool gWokeFromSleep = false;
+std::atomic<bool> gPacingInterrupted{false};
 aptHookCookie gAptCookie;
 // citro3d stops counting VBlanks on SUSPEND and resumes only on RESTORE; HOME -> Close goes
 // SUSPEND -> EXIT with no RESTORE, so every C3D_FrameSync after that would hang (see
@@ -169,6 +171,8 @@ void onApt(APT_HookType hook, void*) {
     }
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT) tt::log::flush();
     if (hook == APTHOOK_ONWAKEUP) gWokeFromSleep = true;
+    if (hook == APTHOOK_ONWAKEUP || hook == APTHOOK_ONRESTORE)
+        gPacingInterrupted.store(true, std::memory_order_relaxed);
 }
 
 struct Prop {
@@ -831,8 +835,15 @@ int main() {
         }
         touchPosition touch;
         hidTouchRead(&touch);
+        const bool pacingInterrupted = gPacingInterrupted.exchange(false, std::memory_order_relaxed);
+        // Runner::apply clears the preceding frame's capture request below.
+        const bool playing = !pacingInterrupted && !autotest.pendingShot() && !ui.book().isOpen() &&
+                             zonePhase == ZonePhase::Idle && !releaseZoneCard && transition.idle();
+        if (pressure.trackFrame(inFrontEnd ? 0 : place.zoneId(), playing) && tt::render::baseQuality().constrained)
+            applyRateProfile(false);
         if (secondElapsed) {
-            if (tt::render::baseQuality().fast && !inFrontEnd && zonePhase == ZonePhase::Idle &&
+            const bool pacingEligible = pressure.endWindow();
+            if (tt::render::baseQuality().fast && pacingEligible &&
                 pressure.observe(pacing.intervals, pacing.missed)) {
                 applyRateProfile(true);
                 TT_LOG("render: reducing distant detail after sustained late frames");

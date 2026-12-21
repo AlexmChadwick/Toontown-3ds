@@ -11,11 +11,36 @@ namespace tt::render {
 // vertically (Renderer::kFovYDeg; here so host-built streaming code can use it).
 constexpr float kTopFovYDeg = 40.2f;
 
-// Main thread, sampled once per second. Ignore isolated load and SD stalls.
+// Main thread. Only whole windows of sustained play count toward lower detail.
 // A sustained miss is expensive at one vblank per frame. Latch the lighter
 // tier until the next place or explicit frame-rate change to avoid LOD churn.
 struct DetailPressure {
     unsigned lateWindows = 0;
+    unsigned zone = 0;
+    bool steadyFrame = false;
+    bool eligible = false;
+
+    // Call on every loop, including the front end (place 0). A visit
+    // change clears the latch. Other interruptions only break a streak.
+    bool trackFrame(unsigned place, bool playing) {
+        const bool changed = place != zone;
+        zone = place;
+        steadyFrame = place && !changed && playing;
+        if (!steadyFrame) {
+            eligible = false;
+            if (changed || lateWindows < 2) lateWindows = 0;
+        }
+        return changed;
+    }
+
+    // FrameBegin records the next interval after this sample. A wake or
+    // loading frame at the boundary can therefore affect both windows.
+    bool endWindow() {
+        const bool complete = eligible;
+        eligible = steadyFrame;
+        return complete;
+    }
+
     bool observe(unsigned starts, unsigned missed) {
         if (lateWindows >= 2) return false;
         if (starts < 8 || missed < 3) lateWindows = 0;

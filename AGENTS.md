@@ -171,9 +171,11 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   budget across main place updates between fences. Keep the 8 ms budget
   at 30. Use the same baked meshes, collision and server interests as before.
   Do not depend on a second asset pack.
-- Two consecutive one-second windows with at least eight starts and three
-  late starts each tighten the radii to 28 / 44 / 16 and optional limits to
-  56 / 6,000. Keep this detail level until a place change or rate switch.
+- Two consecutive full one-second windows of play in one place at one rate
+  with at least eight starts and three late starts each tighten the radii to
+  28 / 44 / 16 and optional limits to 56 / 6,000. Exclude windows overlapping
+  the front end, book, travel, captures or a resume from HOME or sleep.
+  Keep this detail level until a place change, return to the front end or rate switch.
   Keep the horizon fixed and replan even if the camera is stationary.
   Report measured starts and late counts on Debug. No skipped simulation,
   player motion or input steps.

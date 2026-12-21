@@ -52,9 +52,57 @@ static void signFocusTest() {
     assert(!focus.contains(-1) && models[3].bias == 0 && models[3].restores == 1);
 }
 
+static void detailPressureTest() {
+    tt::render::DetailPressure pressure;
+    auto lateWindow = [&](unsigned place, bool expectedEligible, bool playing = true) {
+        pressure.trackFrame(place, playing);
+        const bool eligible = pressure.endWindow();
+        assert(eligible == expectedEligible);
+        return eligible && pressure.observe(8, 3);
+    };
+
+    // Enter from the picker. A load or menu midway through the next
+    // window breaks the streak even if the last frame is ordinary play.
+    assert(!lateWindow(0, false));
+    assert(pressure.trackFrame(2000, true));
+    assert(!lateWindow(2000, false));
+    assert(!lateWindow(2000, true));
+    assert(!pressure.trackFrame(2000, false));
+    assert(!lateWindow(2000, false));
+    assert(!lateWindow(2000, true));
+
+    // Resume on a boundary. The first new FrameBegin can span sleep.
+    assert(!lateWindow(2000, false, false));
+    assert(!lateWindow(2000, false));
+    assert(!lateWindow(2000, true));
+    assert(lateWindow(2000, true));
+    assert(!pressure.trackFrame(2000, false));
+    assert(pressure.lateWindows == 2);
+    assert(!lateWindow(2000, false));
+    assert(!lateWindow(2000, true));
+
+    // Even a return to the same zone through the picker is a new visit.
+    assert(pressure.trackFrame(0, false));
+    assert(pressure.lateWindows == 0);
+    assert(pressure.trackFrame(2000, true));
+    assert(!lateWindow(2000, false));
+    assert(!lateWindow(2000, true));
+    assert(lateWindow(2000, true));
+    assert(pressure.trackFrame(1000, true));
+    assert(pressure.lateWindows == 0);
+    assert(!lateWindow(1000, false));
+    assert(!lateWindow(1000, true));
+    pressure = {}; // rate switch
+    assert(pressure.trackFrame(1000, true));
+    assert(!lateWindow(1000, false));
+    assert(!lateWindow(1000, true));
+    assert(lateWindow(1000, true));
+}
+
 int main() {
     legacyGroundTest();
     signFocusTest();
+    detailPressureTest();
     using namespace tt::render;
     assert(!baseQuality().new3ds);
     for (bool isNew : {false, true, false}) {
