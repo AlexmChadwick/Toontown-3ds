@@ -275,12 +275,19 @@ int drawQuestPosters(PageText& text, const net::OwnQuests& q, float x, float y, 
         if (def->type == quest::QuestType::Visit) snprintf(line, sizeof line, "%s", returnToName(e.toNpc)); // captions[0]
         const int room = int((textBottom - ly) / 12.5f);
         const int objLines = room >= 3 ? 2 : 1;
+        int addressLines = 1;
         {
             char info[quest::kMaxText];
             int lines = objLines > 1 && text.wrapLines(theme::kTextSmall, tw, 2, line) > 1 ? 2 : 1;
             if (done) lines++;
-            if (quest::posterInfo(*def, static_cast<uint16_t>(e.toNpc), done, info, sizeof info) > 0) lines++;
             if (quest::rewardText(static_cast<uint16_t>(e.reward), true, info, sizeof info) > 0 && info[0]) lines++;
+            if (quest::posterInfo(*def, static_cast<uint16_t>(e.toNpc), done, info, sizeof info) > 0) {
+                // The two portraits on a completed card leave a narrow
+                // column. Use a spare row before shrinking a long address.
+                if (done && lines + 2 <= room && text.wrapLines(theme::kTextTiny, tw, 2, info) > 1)
+                    addressLines = 2;
+                lines += addressLines;
+            }
             const float block = lines * 12.5f;
             if (block < textBottom - ly) ly += (textBottom - ly - block) * 0.5f;
         }
@@ -292,8 +299,12 @@ int drawQuestPosters(PageText& text, const net::OwnQuests& q, float x, float y, 
         if (ly + 12 <= textBottom && quest::posterInfo(*def, static_cast<uint16_t>(e.toNpc), done, line, sizeof line) > 0) {
             char flat[160];
             flatten(line, flat, sizeof flat);
-            text.fit(tx, ly, theme::kTextTiny, kNormalInk, tw, "%s", flat);
-            ly += 12.0f;
+            if (addressLines == 2) {
+                ly += 12.0f * text.wrap(tx, ly, theme::kTextTiny, kNormalInk, tw, 12.0f, 2, flat);
+            } else {
+                text.fit(tx, ly, theme::kTextTiny, kNormalInk, tw, "%s", flat);
+                ly += 12.0f;
+            }
         }
         if (ly + 12 <= textBottom && quest::rewardText(static_cast<uint16_t>(e.reward), true, line, sizeof line) > 0 &&
             line[0]) {
