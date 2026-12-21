@@ -22,6 +22,7 @@ public:
 };
 }
 #include "world/battle.cpp"
+#include "ui/battle_target.h"
 bool tt::audio::canPrepareSfx() { return true; }
 bool tt::audio::preparedSfx(const char*, bool*) { return canPrepareSfx(); }
 void tt::audio::cancelPreparedSfx() {}
@@ -235,7 +236,61 @@ static void busyQueue() {
     assert(wire.sent == 3);
 }
 
+static void changingTargets() {
+    start(1000);
+    world::BattleView view{};
+    ui::BattleTarget target;
+    battle.fillView(client, 1000, &view);
+    assert(!target.matches(view, 0));
+    target.show(view);
+    assert(target.selected() == 1);
+    target.select(view, 3);
+    assert(target.selected() == 4);
+
+    // Two Cogs leave. The reticle follows Cog 4, but its new button
+    // cannot be activated by a press on the old second card.
+    nb.numSuits = 2;
+    nb.suits[1] = 4;
+    nb.suitsActive = 3;
+    battle.fillView(client, 1100, &view);
+    assert(target.slot(view) == 1 && !target.matches(view, 1));
+    assert(!target.matches(view, -1) && !target.matches(view, 3));
+    target.show(view);
+    assert(target.selected() == 4 && target.matches(view, 1));
+
+    nb.suits[1] = 5;
+    battle.fillView(client, 1200, &view);
+    target.select(view, 1);
+    assert(target.selected() == 4 && !target.matches(view, 1));
+    assert(view.cogs[target.slot(view)].doId != target.selected());
+    battle.perform(client, {Action::Fire, 0, 0, 4}, 1200);
+    battle.perform(client, {Action::Attack, world::kTrackThrow, 0, 4}, 1200);
+    assert(!wire.sent && battle.phase() == Phase::Input);
+    target.show(view);
+    assert(target.selected() == 1);
+    nb.suitsActive = 2;
+    battle.fillView(client, 1300, &view);
+    target.show(view);
+    assert(!target.matches(view, 0) && target.selected() == 5);
+    battle.perform(client, {Action::Attack, world::kTrackThrow, 0, 1}, 1300);
+    assert(!wire.sent);
+    battle.perform(client, {Action::Attack, world::kTrackThrow, 0, 5}, 1300);
+    assert(wire.sent == 1 && battle.phase() == Phase::Chosen);
+    nb.suitsActive = 0;
+    battle.fillView(client, 1400, &view);
+    target.show(view);
+    assert(!target.selected() && target.slot(view) == -1);
+
+    start(1500);
+    battle.perform(client, {Action::Attack, world::kTrackSound, 0, 0}, 1500);
+    assert(wire.sent == 1 && battle.phase() == Phase::Chosen);
+    start(1600);
+    battle.perform(client, {Action::Fire, 0, 0, 3}, 1600);
+    assert(wire.sent == 1 && battle.phase() == Phase::Chosen);
+}
+
 int main() {
+    changingTargets();
     busyQueue();
     healerRetry();
     healer();

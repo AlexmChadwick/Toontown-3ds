@@ -160,10 +160,8 @@ uint32_t BattlePanel::targetFor(const world::BattleView& v, int track) const {
             if (v.toons[i].active && !v.toons[i].running && !v.toons[i].local) return v.toons[i].doId;
         return 0;
     }
-    if (target_ < v.numCogs && v.cogs[target_].active) return v.cogs[target_].doId;
-    for (int i = 0; i < v.numCogs; i++)
-        if (v.cogs[i].active) return v.cogs[i].doId;
-    return 0;
+    const int slot = target_.slot(v);
+    return slot < 0 ? 0 : v.cogs[slot].doId;
 }
 
 bool BattlePanel::usable(const world::BattleView& v, const BattleGags& g, int track, int level) const {
@@ -206,8 +204,13 @@ u32 BattlePanel::handleInput(u32 keysDown, const touchPosition& touch, const wor
         padDetail_ = false;
         return kAllButtons;
     }
-    if (mode_ == Mode::Sos && !v.canSos) mode_ = Mode::Attack;
-    if (mode_ == Mode::Fire && !v.canFire) mode_ = Mode::Attack;
+    if ((mode_ == Mode::Sos && !v.canSos) || (mode_ == Mode::Fire && !v.canFire)) {
+        // A touch on the outgoing panel cannot also choose a gag underneath.
+        mode_ = Mode::Attack;
+        focus_.clear();
+        wantFocus_ = -1;
+        return kAllButtons;
+    }
     auto enter = [&](Mode m, int focusId) {
         mode_ = m;
         focus_.clear();
@@ -268,7 +271,8 @@ u32 BattlePanel::handleInput(u32 keysDown, const touchPosition& touch, const wor
             wantFocus_ = -1;
         }
         if (!focus_.hasFocus()) {
-            if (target_ < v.numCogs && ok[target_]) focus_.setFocusById(pad::battle::kIdCog0 + target_);
+            const int slot = target_.slot(v);
+            if (slot >= 0 && ok[slot]) focus_.setFocusById(pad::battle::kIdCog0 + slot);
             for (int i = 0; i < v.numCogs && !focus_.hasFocus(); i++)
                 if (ok[i]) focus_.setFocusById(pad::battle::kIdCog0 + i);
             if (!focus_.hasFocus()) focus_.setFocusById(pad::battle::kIdBack);
@@ -280,7 +284,7 @@ u32 BattlePanel::handleInput(u32 keysDown, const touchPosition& touch, const wor
             enter(Mode::Attack, returnFocus_);
         } else if (activated >= pad::battle::kIdCog0 && activated < pad::battle::kIdCog0 + pad::battle::kMaxCogs) {
             const int cog = activated - pad::battle::kIdCog0;
-            if (cog < v.numCogs && fireable(v, cog)) {
+            if (target_.matches(v, cog) && fireable(v, cog)) {
                 pending_.kind = world::BattleAction::Fire;
                 pending_.target = v.cogs[cog].doId;
                 TT_LOG("battle: fire cog %u (%d pink slips)", unsigned(v.cogs[cog].doId), v.pinkSlips);
@@ -321,11 +325,12 @@ u32 BattlePanel::handleInput(u32 keysDown, const touchPosition& touch, const wor
     // L / R cycle the target cog without leaving the gag grid.
     const int step = (keysDown & KEY_R) ? 1 : (keysDown & KEY_L) ? -1 : 0;
     if (step != 0 && v.numCogs > 1) {
+        const int current = target_.slot(v);
         for (int k = 1; k <= v.numCogs; k++) {
-            const int next = ((target_ + step * k) % v.numCogs + v.numCogs) % v.numCogs;
-            if (v.cogs[next].active) {
-                target_ = next;
-                TT_LOG("padnav: battle target %d", target_);
+            const int next = ((current + step * k) % v.numCogs + v.numCogs) % v.numCogs;
+            if (target_.matches(v, next)) {
+                target_.select(v, next);
+                TT_LOG("padnav: battle target %d", next);
                 break;
             }
         }
@@ -337,16 +342,21 @@ u32 BattlePanel::handleInput(u32 keysDown, const touchPosition& touch, const wor
     if (keysDown & (KEY_DUP | KEY_DDOWN | KEY_DLEFT | KEY_DRIGHT)) padDetail_ = true;
     if (activated == pad::battle::kIdSos || activated == pad::battle::kIdFire) returnFocus_ = before >= 0 ? before : activated;
     if (activated >= pad::battle::kIdCog0 && activated < pad::battle::kIdCog0 + pad::battle::kMaxCogs) {
-        target_ = activated - pad::battle::kIdCog0;
-        TT_LOG("padnav: battle target %d", target_);
+        const int slot = activated - pad::battle::kIdCog0;
+        if (!target_.matches(v, slot)) return kAllButtons;
+        target_.select(v, slot);
+        TT_LOG("padnav: battle target %d", slot);
     } else if (pad::battle::isGagId(activated)) {
         const int t = activated / 10;
         const int l = activated % 10;
         if (usable(v, g, t, l)) {
+            const bool group = world::attackAffectsGroup(t, l);
+            const uint32_t recipient = group ? 0 : targetFor(v, t);
+            if (!group && t != world::kTrackHeal && recipient != target_.selected()) return kAllButtons;
             pending_.kind = world::BattleAction::Attack;
             pending_.track = t;
             pending_.level = l;
-            pending_.target = world::attackAffectsGroup(t, l) ? 0 : targetFor(v, t);
+            pending_.target = recipient;
         }
     } else if (activated == pad::battle::kIdPass) {
         pending_.kind = world::BattleAction::Pass;
@@ -411,11 +421,12 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
     // The round timer is TownBattle's ToontownTimer in the top screen's top-right corner (ui/hud).
 
     // Cogs: name, head, level and the chest light's health. The target wears a red frame.
+    if (v.phase == world::BattlePhase::Input) target_.show(v);
     SuitHeadAtlas::instance().init(); // once; the Cog Gallery shares it
     for (int i = 0; i < v.numCogs && i < 4; i++) {
         const world::BattleCogView& c = v.cogs[i];
         const float x = 2 + i * (kCogW + 1);
-        const bool target = i == target_ && v.phase == world::BattlePhase::Input;
+        const bool target = v.phase == world::BattlePhase::Input && c.active && c.doId == target_.selected();
         theme::paper(x, kCogY, kCogW, kCogH, 5.0f, c.active ? theme::kPaper : theme::kGrey,
                      target ? theme::kRed : theme::kGreyDark);
         if (target) theme::roundRect(x + 1, kCogY + 1, kCogW - 2, 3, 1, theme::kRed);

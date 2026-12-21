@@ -9,6 +9,7 @@
 #include <citro2d.h>
 
 #include "ui/laff_meter.h"
+#include "ui/battle_target.h"
 #include "world/battle.h"
 
 namespace tt::ui {
@@ -54,7 +55,7 @@ private:
 
     render::TextCache textCache_;
     C2D_TextBuf buf_ = nullptr;
-    int target_ = 0; // index into BattleView::cogs
+    BattleTarget target_;
     // TownBattle's sub-panels while choosing: the attack panel, TownBattleSOSPanel, FireCogPanel.
     enum class Mode : uint8_t { Attack, Sos, Fire } mode_ = Mode::Attack;
     int sosView_ = 0; // which eight Rescued Toons the SOS panel shows

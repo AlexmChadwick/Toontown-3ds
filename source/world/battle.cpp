@@ -1119,6 +1119,14 @@ void Battle::autoPick(net::Client& client, const net::Battle& nb) {
     perform(client, act, nowMs_);
 }
 
+static bool activeCog(const net::Client& client, uint32_t id, uint32_t target) {
+    const net::Battle* nb = client.localBattle();
+    if (!nb || nb->doId != id || !target) return false;
+    for (int i = 0; i < nb->numSuits; ++i)
+        if (nb->suits[i] == target) return ((nb->suitsActive >> i) & 1) != 0;
+    return false;
+}
+
 void Battle::perform(net::Client& client, const BattleAction& a, uint32_t nowMs) {
     const uint32_t id = battleId_;
     if (id == 0) return;
@@ -1131,6 +1139,8 @@ void Battle::perform(net::Client& client, const BattleAction& a, uint32_t nowMs)
             nb = client.localBattle();
             if (!nb || nb->doId != id || (!group && !a.target) ||
                 !healPartner(*nb, localId_, group ? 0 : a.target)) return;
+        } else if (!group && !activeCog(client, id, a.target)) {
+            return;
         }
         if (client.sendBattleRequestAttack(id, int8_t(a.track), int8_t(a.level),
                                            group ? -1 : int32_t(a.target))) {
@@ -1152,6 +1162,7 @@ void Battle::perform(net::Client& client, const BattleAction& a, uint32_t nowMs)
     case BattleAction::NpcSos: // DistributedBattleBase.__handleInventoryResponse 'NPCSOS'
     case BattleAction::Fire:   // ... 'Fire': the cog's doId
         if (phase_ != BattlePhase::Input || chose_ || a.target == 0) return;
+        if (a.kind == BattleAction::Fire && !activeCog(client, id, a.target)) return;
         if (client.sendBattleRequestAttack(id, int8_t(a.kind == BattleAction::Fire ? kAttackFire : kAttackNpcSos), -1,
                                            int32_t(a.target))) {
             chose_ = true;
