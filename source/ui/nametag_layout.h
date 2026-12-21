@@ -33,14 +33,9 @@ inline float nameTop(NameRect box, const NameRect* nearer, int count, bool stere
     return box.y;
 }
 
-// If the higher row is off screen or too far away, try a small horizontal
-// adjustment at the original height. Only move if it clears every label in
-// both views. The same delta in each eye preserves the owner's disparity.
-inline void placeName(NameRect& box, const NameRect* nearer, int count, bool stereo, float screenW, float pad) {
-    bool blocked;
-    box.y = nameTop(box, nearer, count, stereo, &blocked);
-    if (!blocked) return;
-
+// Only move horizontally if it clears every plate on this row in both views.
+// The same delta in each eye preserves the owner's disparity.
+inline bool nudgeName(NameRect& box, const NameRect* nearer, int count, bool stereo, float screenW, float pad) {
     const float limit = std::min(16.0f, box.w * 0.25f);
     float roomLeft = std::min(limit, box.x - pad);
     float roomRight = std::min(limit, screenW - pad - box.w - box.x);
@@ -61,13 +56,44 @@ inline void placeName(NameRect& box, const NameRect* nearer, int count, bool ste
     };
     for (int i = 0; i < count; ++i) {
         const NameRect& r = nearer[i];
-        if (box.y >= r.y + r.h + 1 || r.y >= box.y + box.h + 1) continue;
+        // Use the same subtraction as the raised row. Adding a fractional height
+        // back to that row can make it collide with the plate it just cleared.
+        if (box.y >= r.y + r.h + 1 || box.y <= r.y - box.h - 1) continue;
         check(box.x, r.x, r.w);
         if (stereo) check(box.rightX, r.rightX, r.w);
-        if (left > roomLeft && right > roomRight) return;
+        if (left > roomLeft && right > roomRight) return false;
     }
     const float shift = left <= roomLeft ? -left : right;
     box.x += shift;
     if (stereo) box.rightX += shift;
+    return true;
+}
+
+// Return false only for a remote name with no readable spot close to its owner.
+inline bool placeName(NameRect& box, const NameRect* nearer, int count, bool stereo, float screenW, float pad,
+                      bool crowdName = false) {
+    bool blocked;
+    box.y = nameTop(box, nearer, count, stereo, &blocked);
+    if (!blocked) return true;
+    if (nudgeName(box, nearer, count, stereo, screenW, pad)) return true;
+    if (!crowdName) return true; // Keep the existing anchor fallback for required labels.
+
+    // Try a combined lift and nudge only when both ordinary placements failed.
+    // A new opening starts just above a nearer plate. Pick the lowest clear
+    // row within three single-line steps (52 px), regardless of depth order.
+    const NameRect anchor = box;
+    const float top = std::max(pad, anchor.y - 52.0f);
+    float best = -1;
+    for (int i = 0; i < count; ++i) {
+        const float above = nearer[i].y - box.h - 1;
+        if (above < top || above >= anchor.y || above <= best) continue;
+        NameRect candidate = anchor;
+        candidate.y = above;
+        if (nudgeName(candidate, nearer, count, stereo, screenW, pad)) {
+            box = candidate;
+            best = above;
+        }
+    }
+    return best >= 0;
 }
 } // namespace tt::ui

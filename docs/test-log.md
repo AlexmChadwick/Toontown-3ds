@@ -7,6 +7,23 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-20, crowded HQ nametags, host and ARM objects
+
+The 48-peer HQ back-door captures showed Runner 39 under Benny Gold and
+Runner 41 crossing Test Toon and Runner 40. A reconstruction from the
+fixture and font advances kept all nine names clear in both eyes.
+ASan and UBSan passed the nametag, edge, projection, Laff label and
+remote tests, including the shared-row and blocked-stack cases.
+
+A host replay of 3,600 synthetic frames at each of zero, half and full
+slider used the real balloon draw code with stubbed Citro2D. At full
+slider, frames with overlapping names fell from 3,457 to zero. The
+layout drew 32,009 of 32,400 labels. Farther names yielded when no row
+within 52 px fit. Speech through fade still submitted in both eyes.
+Both changed source objects compiled for ARMv6K at -O2 with -Werror.
+No new emulator, Old or New hardware, fps, heap, linear or VRAM results.
+Stereo comfort, movement and timing need a hardware check.
+
 ### 2026-12-15, 60 fps travel and low-memory Central HQ
 
 Built the full installer from 76aee0d and verified its 8,362 files.

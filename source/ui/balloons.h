@@ -45,8 +45,10 @@ public:
     // distance, from projectToScreen) orders drawing far-to-near. Extra speakers beyond
     // kMaxSpeakers are dropped (callers should add nearest first). reversed (chat flag CFReversed)
     // puts the bubble up-and-left of its tail instead of up-and-right, as ChatBalloon mirrors it.
+    // A crowd name may yield to closer tags if no nearby row fits. Speech bypasses this rule.
     void addSpeaker(float sx, float sy, const char* name, const char* phrase, float ageSec, float depth = 0.0f,
-                    u32 nameColor = kNameColorToon, bool reversed = false, u8 badge = 0);
+                    u32 nameColor = kNameColorToon, bool reversed = false, u8 badge = 0,
+                    bool crowdName = false);
     // Draws on the top target. Must be inside C3D_FrameBegin/End, after Renderer::endWorld()
     // and C2D_Prepare(). Stereo uses each eye's horizontal world projection.
     void draw(C3D_RenderTarget* top, C3D_RenderTarget* right = nullptr, const C3D_FVec* eyeRows = nullptr);
@@ -71,6 +73,7 @@ private:
         bool speech;
         bool reversed;
         u8 badge;
+        bool crowdName;
     };
     struct Layout {
         u8 order[kMaxSpeakers];

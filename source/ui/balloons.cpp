@@ -108,7 +108,7 @@ void Balloons::shutdown() {
 void Balloons::begin() { numSpeakers_ = 0; }
 
 void Balloons::addSpeaker(float sx, float sy, const char* name, const char* phrase, float ageSec, float depth,
-                          u32 nameColor, bool reversed, u8 badge) {
+                          u32 nameColor, bool reversed, u8 badge, bool crowdName) {
     if (full()) return;
     Speaker& s = speakers_[numSpeakers_++];
     s.sx = sx;
@@ -120,6 +120,7 @@ void Balloons::addSpeaker(float sx, float sy, const char* name, const char* phra
     s.nameColor = nameColor;
     if (!s.text) s.entry = -1;
     s.reversed = reversed;
+    s.crowdName = crowdName;
     s.badge = badge >= 1 && badge <= kBadgeCount ? badge : 0;
 }
 
@@ -289,7 +290,11 @@ void Balloons::draw(C3D_RenderTarget* top, C3D_RenderTarget* right, const C3D_FV
         NameRect box{tagX(stereo ? stereoShift(eyeRows[0], s.depth) : 0.0f),
                      clampf(s.sy - h, kScreenPad, kTopH - kScreenPad - h), w, h,
                      stereo ? tagX(stereoShift(eyeRows[1], s.depth)) : 0.0f};
-        placeName(box, layout.tags, layout.tagCount, stereo, kTopW, kScreenPad);
+        if (!placeName(box, layout.tags, layout.tagCount, stereo, kTopW, kScreenPad, s.crowdName)) {
+            // Skip the same speaker in both eyes without losing its cached text slot.
+            order[oi] = kMaxSpeakers;
+            continue;
+        }
         layout.tags[layout.tagCount++] = box;
     }
 
@@ -309,6 +314,7 @@ void Balloons::drawEye(C3D_RenderTarget* top, const Layout& layout, const C3D_FV
     const u32 kInk = C2D_Color32(0x00, 0x00, 0x00, 0xFF);
 
     for (int oi = 0; oi < numSpeakers_; oi++) {
+        if (layout.order[oi] == kMaxSpeakers) continue;
         const Speaker& s = speakers_[layout.order[oi]];
         if (s.entry < 0) continue;
         const Entry& e = cache_[s.entry];

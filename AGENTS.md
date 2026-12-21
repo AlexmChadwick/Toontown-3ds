@@ -456,6 +456,10 @@ Tab and destination faces share a 32 KiB linear atlas painted once during
 UI setup. Standard single-line name labels use a 1 KiB three-slice sprite
 inside the shared stereo layout. Both have geometry fallbacks if the
 texture allocation fails. Keep speech and multiline labels independent.
+For ordinary remote names, try the lowest clear row within 52 pixels
+above the anchor if both the normal lift and lateral nudge fail. Keep
+the same row and horizontal adjustment in both eyes. If no row fits,
+omit that name for this frame. Keep the body, map and live speech.
 
 **Top screen (400×240).** Shows only the 3D world, nametags over toons, and a minimal
 HUD (laff meter, a toast for incoming chat).
