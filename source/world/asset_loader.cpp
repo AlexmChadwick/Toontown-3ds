@@ -130,6 +130,7 @@ void loaderMain(void*) {
 LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {}, size_t prefixBytes = 0,
                    data::ModelSnapshot* snapshot = nullptr) {
     if (!gInit) AssetLoader::init();
+    if (gQuit) return kNoTicket;
     LoadTicket t = kNoTicket;
     LightLock_Lock(&gLock);
     for (int i = 0; i < AssetLoader::kSlots && t == kNoTicket; i++) {
@@ -145,7 +146,13 @@ LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {
         t = makeTicket(i);
     }
     LightLock_Unlock(&gLock);
-    if (t != kNoTicket) LightEvent_Signal(&gWake);
+    if (t != kNoTicket) {
+        if (gThread) LightEvent_Signal(&gWake);
+        // Thread creation can fail under memory pressure. Requests are
+        // main-thread only. Complete this one required model or clip in
+        // staging, preserving the ordinary take/cancel and GPU fence paths.
+        else step();
+    }
     return t;
 }
 

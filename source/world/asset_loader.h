@@ -38,6 +38,7 @@ public:
     static void shutdown();
 
     // Queue a file; kNoTicket when every slot is busy (try again next frame).
+    // With no worker, stage this file synchronously under the same ticket.
     static LoadTicket requestModel(const char* path);
     // Transfer matching bytes only when a slot accepts this exact path.
     // A queued or in-flight ticket owns the bytes through cancellation.

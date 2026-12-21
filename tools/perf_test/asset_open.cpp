@@ -252,4 +252,30 @@ int main(int argc, char** argv) {
         printf("Worker reads matched %d short sound effects\n",compared);
     }
     Loader::shutdown();
+
+    // Required models and clips must settle without an external pump.
+    // Optional lookahead stays disabled until the worker returns.
+    failLoaderThread = true;
+    Loader::init();
+    assert(!Loader::available() && !Loader::requestOpen(path) && !Loader::requestRead(path));
+    assert(!Loader::requestPrefix(path, 12));
+    for (int i = 0; i < Loader::kSlots * 2; ++i) {
+        const auto m = Loader::requestModel("stage");
+        const auto a = Loader::requestAnim("neutral");
+        assert(m && a && !Loader::pending());
+        assert(Loader::poll(m) == LoadStatus::Ready && Loader::poll(a) == LoadStatus::Ready);
+        tt::render::Model stage;
+        tt::render::Anim neutral;
+        assert(Loader::takeModel(m, stage));
+        if (i % 2) Loader::cancel(a);
+        else assert(Loader::takeAnim(a, neutral));
+        assert(Loader::poll(m) == LoadStatus::Invalid && Loader::poll(a) == LoadStatus::Invalid);
+    }
+    Loader::shutdown();
+    failLoaderThread = false;
+    Loader::init();
+    const auto restored = Loader::requestModel("worker");
+    assert(Loader::available() && Loader::poll(restored) == LoadStatus::Pending);
+    assert(step() && Loader::poll(restored) == LoadStatus::Ready);
+    Loader::shutdown();
 }

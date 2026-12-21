@@ -7,7 +7,8 @@ using u16 = uint16_t;
 using u32 = uint32_t;
 using s32 = int32_t;
 using Thread = void (*)(void*);
-inline Thread threadCreate(Thread entry, void*, int, int, int, bool) { return entry; }
+inline bool failLoaderThread = false;
+inline Thread threadCreate(Thread entry, void*, int, int, int, bool) { return failLoaderThread ? nullptr : entry; }
 
 struct LightLock { bool held = false; };
 inline void LightLock_Init(LightLock*) {}
