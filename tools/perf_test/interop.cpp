@@ -103,6 +103,69 @@ static void beforeQuiet(Client& c, Wire& wire) {
     }
 }
 
+static void goHome(Client& c, Wire& wire) {
+    constexpr uint32_t manager = 500;
+    auto reply = [&](uint32_t owner, uint32_t zone, int missing = 0) {
+        uint8_t bytes[16];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(manager);
+        w.u16(tt::dc::EstateManager::k_setEstateZone);
+        w.u32(owner);
+        w.u32(zone);
+        assert(w.ok());
+        DatagramReader r(bytes, w.size() - missing);
+        c.handleMessage(r);
+        assert(r.ok() == (missing == 0));
+    };
+    enter(c, wire, 2000);
+    assert(!c.requestHome());
+    c.estateManagerDoId_ = manager;
+    wire.reject = true;
+    assert(!c.requestHome());
+    wire.reject = false;
+    reply(123, 61000);
+    assert(c.inZone() && !wire.count);
+    assert(c.requestHome() && c.requestHome() && wire.count == 1);
+    assert(wire.field(0, manager, tt::dc::EstateManager::k_getEstateZone).u32() == 123);
+    for (int missing = 1; missing <= 8; ++missing) reply(123, 61000, missing);
+    reply(456, 61000);
+    assert(c.inZone() && c.homePending_);
+    reply(123, 61000);
+    assert(c.changingZone() && c.targetZone_ == 61000 && !c.homePending_);
+    c.handleInterestDone(c.quietCtx_, 3);
+    c.handleInterestDone(c.zoneCtx_, 3);
+    reply(123, 61000);
+    assert(c.inZone() && c.zoneId() == 61000);
+
+    enter(c, wire, 2000);
+    c.estateManagerDoId_ = manager;
+    for (uint32_t zone : {0u, 1u, 1000u, 60999u, 1u << 20}) {
+        assert(c.requestHome());
+        reply(zone ? 123 : 0, zone);
+        assert(c.inZone() && !c.homePending_);
+    }
+    assert(c.requestHome());
+    c.cancelHome();
+    reply(123, 61000);
+    assert(c.inZone());
+    assert(c.requestHome());
+    assert(c.changeZone(1000));
+    c.handleInterestDone(c.quietCtx_, 3);
+    c.handleInterestDone(c.zoneCtx_, 3);
+    reply(123, 61000);
+    assert(c.inZone() && c.zoneId() == 1000);
+    assert(c.requestHome());
+    c.handleLeaving(manager);
+    assert(!c.requestHome() && !c.homePending_);
+    c.estateManagerDoId_ = manager;
+    reply(123, 61000);
+    assert(c.inZone() && c.zoneId() == 1000);
+    assert(c.requestHome());
+    c.forceReconnect("Go Home interrupted");
+    assert(!c.homePending_);
+}
+
 static void travel(Client& c, Wire& wire) {
     // The scene changes before the first quiet-zone interest is acknowledged.
     // A dying district must not reattach the new street's PVS to the old hood.
@@ -648,6 +711,7 @@ int main() {
     static Client c;
     Wire wire;
     beforeQuiet(c, wire);
+    goHome(c, wire);
     travel(c, wire);
     friends(c, wire);
     whispers(c, wire);

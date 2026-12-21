@@ -2917,7 +2917,13 @@ int main() {
                 }
             }
         }
-        if (uiState.homeRequest && transition.idle()) {
+        if (transition.active() || battle.active() || trolley.seated() || minigame.active() ||
+            racing.active() || golf.active() || cogInterior.active() || level.active()) {
+            // Do not queue a tap during a movie or honor a late estate reply
+            // after a door, tunnel or other activity has taken over.
+            uiState.homeRequest = false;
+            if (netStarted) net.cancelHome();
+        } else if (uiState.homeRequest) {
             if (!netStarted || !net.requestHome()) {
                 // Stock Open Toontown never generates an EstateManager (its estate AI classes
                 // are empty stubs), so there is no home to go to on that server.

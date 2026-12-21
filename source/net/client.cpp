@@ -58,6 +58,8 @@ constexpr uint32_t placeBranch(uint32_t zone) {
 #define TT_SIG(cls, field, expect) \
     static_assert(dc::sigEq(dc::cls::sig_##field, expect), #cls "." #field " layout changed")
 TT_SIG(DistributedSmoothNode, clearSmoothing, "i8");
+TT_SIG(EstateManager, getEstateZone, "u32,string");
+TT_SIG(EstateManager, setEstateZone, "u32,u32");
 TT_SIG(AstronLoginManager, requestLogin, "string");
 TT_SIG(AstronLoginManager, loginResponse, "blob");
 TT_SIG(AstronLoginManager, requestAvatarList, "");
@@ -1029,6 +1031,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
         return;
     }
     if (classId == dc::EstateManager::kClassId) {
+        if (estateManagerDoId_ != doId) cancelHome();
         estateManagerDoId_ = doId;
         return;
     }
@@ -1249,9 +1252,18 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
     }
     if (estateManagerDoId_ && doId == estateManagerDoId_ && fieldId == dc::EstateManager::k_setEstateZone) {
         const uint32_t owner = r.u32();
-        estateZone_ = r.u32();
-        if (owner == avatarId_ && estateZone_ != 0) changeZone(estateZone_);
-        pushEvent(EventType::EstateZone, estateZone_);
+        const uint32_t destination = r.u32();
+        // Place.getEstateZoneAndGoHome accepts one answer. A late reply
+        // cannot interrupt another trip or belong to a replacement Toon.
+        if (!r.ok() || !homePending_ || state_ != State::InZone) return;
+        if (owner == 0 && destination == 0) {
+            cancelHome();
+            return;
+        }
+        if (owner != avatarId_) return;
+        cancelHome();
+        if (destination < kDynamicZonesBegin || destination >= world::kDynamicZonesEnd) return;
+        if (changeZone(destination)) pushEvent(EventType::EstateZone, destination);
         return;
     }
     if (fieldId == dc::DistributedNPCClerk::k_setMovie) {
@@ -1424,7 +1436,7 @@ void Client::handleLeaving(uint32_t doId) {
     if (estateManagerDoId_ && doId == estateManagerDoId_) {
         // Disable Go Home immediately. The estate itself has a separate lifetime.
         estateManagerDoId_ = 0;
-        estateZone_ = 0;
+        cancelHome();
         return;
     }
     if (estate_.active && estate_.doId == doId) { estate_ = Estate{}; pushEvent(EventType::EstateGone, doId); return; }
@@ -3350,6 +3362,7 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     // Door, tunnel and activity travel bypass the book's map controls.
     // A late reply to a previous Join must not take us away again.
     groupsCancelTravel();
+    cancelHome();
     dropZoneObjects();
     setState(State::ChangingZone);
     return true;
@@ -5788,18 +5801,21 @@ bool Client::handleEstateField(DatagramReader& r, uint32_t doId, uint16_t fieldI
 }
 
 void Client::clearEstateObjects() {
-        estateManagerDoId_ = 0; estateZone_ = 0; estate_ = Estate{}; houseInterior_ = HouseInterior{};
+        estateManagerDoId_ = 0; cancelHome(); estate_ = Estate{}; houseInterior_ = HouseInterior{};
         closet_ = Closet{}; mailboxDoId_ = 0; bankDoId_ = 0; houseDoorDoId_ = 0;
         for (EstateFurniture& f : furniture_) f = EstateFurniture{};
         for (Pet& p : pets_) p = Pet{};
 }
 
 bool Client::requestHome() {
-        if (state_ != State::InZone || !estateManagerDoId_) return false;
-        DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
-        TT_NET_UPDATE(w, estateManagerDoId_, EstateManager, getEstateZone);
-        w.u32(avatarId_); w.string(ownName_);
-        return finish(w);
+    if (state_ != State::InZone || !avatarId_ || !estateManagerDoId_) return false;
+    if (homePending_) return true;
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    TT_NET_UPDATE(w, estateManagerDoId_, EstateManager, getEstateZone);
+    w.u32(avatarId_);
+    w.string(ownName_);
+    homePending_ = finish(w);
+    return homePending_;
 }
 
 bool Client::sendEstateClientReady(uint32_t doId) {
