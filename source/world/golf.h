@@ -48,6 +48,7 @@ private:
     unsigned missed_ = 0, seconds_ = 60;
     std::unique_ptr<golf::Movie> movie_;
     golf::Recording recording_;
+    golf::Reduction reduction_;
     uint32_t preparingSeq_ = 0;
     bool processing_ = false;
     uint32_t playbackMs_ = 0;

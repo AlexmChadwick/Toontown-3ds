@@ -404,47 +404,92 @@ bool Physics::takeOutOfBoundsReset() {
 }
 void step(Ball& b,float dt){if(b.resting)return;b.vz+=kGravity*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;if(b.z<=kRadius){b.z=kRadius;if(std::fabs(b.vz)>.25f)b.vz=-b.vz*.15f;else b.vz=0;b.vx*=.986f;b.vy*=.986f;if(std::fabs(b.vx)+std::fabs(b.vy)+std::fabs(b.vz)<.03f){b.vx=b.vy=b.vz=0;b.resting=true;}}}
 bool inCup(const Ball&b,float x,float y,float z){float dx=b.x-x,dy=b.y-y,dz=b.z-z;return dx*dx+dy*dy+dz*dz<=.375f*.375f;}
-static bool predictable(const Movie& movie, uint16_t previous, uint16_t index, double error) {
-    const uint16_t first = movie.frameIds[previous];
-    const uint16_t last = movie.frameIds[index + 1];
+static bool predictable(const Movie& m, uint16_t prev, uint16_t cur, uint16_t next,
+                        double error, bool angular) {
+    const int first = m.frameIds[prev], last = m.frameIds[next];
     if (last <= first) return false;
-    const double from = double(last - movie.frameIds[index]) / double(last - first);
+    const double from = double(last - m.frameIds[cur]) / double(last - first);
     const double to = 1.0 - from;
-    const Ball& a = movie.frames[previous];
-    const Ball& b = movie.frames[index];
-    const Ball& c = movie.frames[index + 1];
-    return std::fabs(a.x * from + c.x * to - b.x) <= error &&
-           std::fabs(a.y * from + c.y * to - b.y) <= error &&
-           std::fabs(a.z * from + c.z * to - b.z) <= error;
+    auto near = [=](float a, float b, float c) {
+        return std::fabs(a * from + c * to - b) <= error;
+    };
+    const Ball& a = m.frames[prev];
+    const Ball& b = m.frames[cur];
+    const Ball& c = m.frames[next];
+    if (angular) return near(a.wx, b.wx, c.wx) && near(a.wy, b.wy, c.wy) && near(a.wz, b.wz, c.wz);
+    return near(a.x, b.x, c.x) && near(a.y, b.y, c.y) && near(a.z, b.z, c.z);
+}
+
+bool Reduction::advance(Movie& m, unsigned budget) {
+    if (done_ || !budget) return done_;
+    if (!m.count) {
+        m.spinCount = 0;
+        done_ = true;
+        return true;
+    }
+    while (budget) {
+        if (!count_) {
+            count_ = m.count;
+            m.retained[0] = 0;
+        }
+        // GolfHoleBase removes elements while iterating a Python list. Each
+        // removal therefore skips the next entry for this pass. Keep indices
+        // so both tracks can sample the original motion before compacting it.
+        while (read_ < count_ && budget) {
+            --budget;
+            const uint16_t cur = firstPass_ ? read_ : m.retained[read_];
+            ++read_;
+            if (!keepNext_ && read_ < count_ &&
+                predictable(m, m.retained[write_ - 1], cur, firstPass_ ? read_ : m.retained[read_],
+                            tolerance_, angular_)) {
+                keepNext_ = true;
+                continue;
+            }
+            keepNext_ = false;
+            m.retained[write_++] = cur;
+        }
+        if (read_ < count_) return false;
+        const unsigned removed = count_ - write_;
+        count_ = write_;
+        read_ = write_ = 1;
+        firstPass_ = keepNext_ = false;
+        if (removed > 5) {
+            // Only the position reducer resets its tolerance after a big pass.
+            if (!angular_) tolerance_ = 0.05;
+            continue;
+        }
+        if (count_ > (angular_ ? kMaxSpinFrames : 120)) {
+            tolerance_ *= 1.25;
+            continue;
+        }
+        if (angular_) {
+            m.spinCount = count_;
+            for (unsigned i = 0; i < count_; ++i) {
+                const unsigned j = m.retained[i];
+                const Ball& b = m.frames[j];
+                m.spin[i] = {b.wx, b.wy, b.wz, m.frameIds[j]};
+            }
+            angular_ = false;
+            firstPass_ = true;
+            count_ = 0;
+            tolerance_ = 0.05;
+            continue;
+        }
+        for (unsigned i = 0; i < count_; ++i) {
+            const unsigned j = m.retained[i];
+            m.frames[i] = m.frames[j];
+            m.frameIds[i] = m.frameIds[j];
+        }
+        m.count = count_;
+        done_ = true;
+        return true;
+    }
+    return false;
 }
 
 void reduceMovie(Movie& movie) {
-    // GolfHoleBase.processRecording removes from a Python list during
-    // iteration. A removal skips its successor for that pass. Compact in
-    // place without shifting the entire tail after every deletion.
-    double multiplier = 1.0;
-    while (movie.count > 2) {
-        uint16_t write = 1;
-        bool keepNext = false;
-        for (uint16_t read = 1; read < movie.count; ++read) {
-            if (!keepNext && read + 1 < movie.count &&
-                predictable(movie, write - 1, read, 0.05 * multiplier)) {
-                keepNext = true;
-                continue;
-            }
-            keepNext = false;
-            if (write != read) {
-                movie.frames[write] = movie.frames[read];
-                movie.frameIds[write] = movie.frameIds[read];
-            }
-            ++write;
-        }
-        const int removed = movie.count - write;
-        movie.count = write;
-        if (removed > 5) multiplier = 1.0;
-        else if (movie.count > 120) multiplier *= 1.25;
-        else break;
-    }
+    Reduction reduction;
+    while (!reduction.advance(movie, kMaxMovieFrames)) {}
 }
 
 void Recording::start(Movie& m, Physics& p, const Ball& initial, float power, float x, float y,
@@ -456,7 +501,7 @@ void Recording::start(Movie& m, Physics& p, const Ball& initial, float power, fl
     cupZ_ = cupZ;
     // Only the prefix below count is valid. Each recorded sample writes
     // the ball and frame ID together, including after a rewind.
-    m.count = m.ballInFrame = 0;
+    m.count = m.spinCount = m.ballInFrame = m.touchedFrame = m.firstTouchedFrame = 0;
     Ball& b = ball_;
     b = initial;
     b.resting = false;
@@ -501,6 +546,10 @@ bool Recording::advance(Movie& m, Physics& p, unsigned steps) {
             }
         }
         p.simulate(b);
+        if (p.touchingCup()) {
+            m.touchedFrame = m.count;
+            if (m.firstTouchedFrame < lastGrass_) m.firstTouchedFrame = m.count;
+        }
         if (p.belowBallCup() && !m.ballInFrame) m.ballInFrame = m.count;
         if (p.touchingCup() && !didHoleBreak_ && inCup(b, cupX_, cupY_, cupZ_)) {
             b.vx *= 0.5f; b.vy *= 0.5f; b.vz *= 0.5f;
@@ -508,7 +557,10 @@ bool Recording::advance(Movie& m, Physics& p, unsigned steps) {
             didHoleBreak_ = true;
             continue;
         }
-        if (p.touchingGrass()) m.ballInFrame = 0;
+        if (p.touchingGrass()) {
+            m.ballInFrame = 0;
+            lastGrass_ = m.count;
+        }
         if (p.rayHit()) ++inCount_;
         else inCount_ = 0;
         if (ballRocket_ && inCount_ > 1) {
@@ -544,6 +596,8 @@ bool Recording::advance(Movie& m, Physics& p, unsigned steps) {
             }
             // GolfHoleBase slices both recordings and resets self.frame here.
             m.count = uint16_t(greenIn_);
+            if (m.firstTouchedFrame > m.count) m.firstTouchedFrame = 0;
+            if (lastGrass_ > m.count) lastGrass_ = 0;
             resetAt_ = greenIn_;
         }
     }

@@ -95,6 +95,45 @@ void checkNearby() {
     }
 }
 
+void checkSpinSlices() {
+    // The angular track has breakpoints where the position track is flat.
+    // Compare small slices and the full reducer including long recordings.
+    for (unsigned budget : {1u, 7u, 64u, 2100u}) {
+        Movie m;
+        m.count = tt::golf::kMaxMovieFrames;
+        for (int i = 0; i < m.count; ++i) {
+            m.frameIds[i] = i;
+            auto& b = m.frames[i];
+            b.wx = i % 2 ? 120.0f : -100.0f;
+            b.wy = i % 37;
+            b.wz = i % 19;
+        }
+        tt::golf::Reduction reduction;
+        assert(!reduction.advance(m, 0));
+        unsigned calls = 0;
+        while (!reduction.advance(m, budget)) assert(++calls < 200000);
+        assert(reduction.advance(m, 0));
+        assert(m.spinCount >= 2 && m.spinCount <= tt::golf::kMaxSpinFrames);
+        assert(!m.spin[0].frame && m.spin[m.spinCount - 1].frame == 2099);
+        for (int i = 0; i < m.spinCount; ++i) {
+            const auto& v = m.spin[i];
+            assert(!i || m.spin[i - 1].frame < v.frame);
+            assert(v.x == (v.frame % 2 ? 120.0f : -100.0f));
+            assert(v.y == v.frame % 37 && v.z == v.frame % 19);
+        }
+        assert(m.frameIds[0] == 0 && m.frameIds[m.count - 1] == 2099);
+    }
+    Movie m;
+    m.count = 9;
+    for (int i = 0; i < 9; ++i) m.frameIds[i] = i;
+    m.frames[4].wz = 60;
+    tt::golf::reduceMovie(m);
+    bool found = false;
+    for (int i = 0; i < m.spinCount; ++i)
+        if (m.spin[i].frame == 4 && m.spin[i].z == 60) found = true;
+    assert(found);
+}
+
 void checkReduction() {
     Movie a, b;
     for (int n : {0, 1, 2, 3, 17, 119, 120, 121, 256, tt::golf::kMaxMovieFrames}) {
@@ -185,6 +224,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     checkReduction();
+    checkSpinSlices();
     checkStagedLayout();
     checkNearby();
     tt::golf::Ball b;
@@ -240,11 +280,13 @@ int main(int argc, char** argv) {
     assert(cup.addTriangle(floor));
     start.z = 2;
     tt::golf::recordRaw(movie, cup, start, 0, 0, 1, 0, 0, 0);
+    // postStep records contact before the final disabled sample is trimmed.
+    assert(movie.touchedFrame == movie.count && movie.firstTouchedFrame == 0);
     assert(movie.ballInFrame > 0 && movie.ballInFrame < movie.count);
     assert(cup.rayHitGrass() && !cup.touchingGrass());
     checkSlices(cup, movie, start, 0, 0);
     tt::golf::recordRaw(movie, physics, start, 0, 0, 1, 0, 0, 0);
-    assert(!movie.ballInFrame);
+    assert(!movie.ballInFrame && !movie.firstTouchedFrame && !movie.touchedFrame && !movie.spinCount);
     start.z = -0.1f;
     start.resting = false;
     physics.simulate(start);

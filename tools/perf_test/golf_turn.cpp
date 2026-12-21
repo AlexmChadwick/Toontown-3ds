@@ -137,6 +137,16 @@ int main() {
             movie.frames[i].y = -1 + i / 16.0f;
             movie.frames[i].z = .25f + i / 32.0f;
         }
+        if (seq == 1) {
+            movie.spinCount = 3;
+            movie.spin[0] = {0, 0, 0, 0};
+            movie.spin[1] = {1.5f, -2.25f, 3.0f, 5};
+            movie.spin[2] = {0, 0, 0, 833};
+            movie.firstTouchedFrame = 610;
+            movie.touchedFrame = 629;
+        } else {
+            movie.spinCount = movie.firstTouchedFrame = movie.touchedFrame = 0;
+        }
         assert(recorder.sendGolfMovie(h.recordCycleMs, h.recordAvatar, movie));
         auto r = outgoing.take(hole::k_ballMovie2AI);
         const auto* body = r.cursor();
@@ -152,10 +162,18 @@ int main() {
             assert(r.i32() == 100000 + sample * 12500);
             assert(r.i32() == -100000 + sample * 6250 && r.i32() == 25000 + sample * 3125);
         }
-        assert(r.u16() == encoded * 14);
-        for (int i = 0; i < encoded; ++i)
-            assert(r.i16() == (movie.count == 1 ? i : i * 7) && !r.i32() && !r.i32() && !r.i32());
-        assert(!r.u16() && !r.u16() && !r.u16());
+        if (seq == 1) {
+            assert(r.u16() == 3 * 14);
+            assert(!r.i16() && !r.i32() && !r.i32() && !r.i32());
+            assert(r.i16() == 5 && r.i32() == 150000 && r.i32() == -225000 && r.i32() == 300000);
+            assert(r.i16() == 833 && !r.i32() && !r.i32() && !r.i32());
+            assert(!r.u16() && r.u16() == 629 && r.u16() == 610);
+        } else {
+            assert(r.u16() == 2 * 14);
+            for (int i = 0; i < 2; ++i)
+                assert(r.i16() == i && !r.i32() && !r.i32() && !r.i32());
+            assert(!r.u16() && !r.u16() && !r.u16());
+        }
         assert(r.u16() == sizeof(common));
         const Bytes echo = r.fixed(sizeof(common));
         assert(r.ok() && !r.remaining() && !std::memcmp(echo.data, common, sizeof(common)));

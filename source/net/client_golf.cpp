@@ -393,10 +393,10 @@ bool Client::sendGolfTurnDone() {
 }
 
 bool Client::sendGolfMovie(uint32_t cycleMs, uint32_t avatar, const golf::Movie& movie) {
-    // reduceMovie retains up to 120 samples. Each has a position and a
-    // spin entry, both 14 bytes. The normal 1 KiB writer fits only 35.
+    // The normal 1 KiB writer cannot fit both tracks. A caller without
+    // a reduced spin track can still send the retained samples directly.
     if (!golfHole_.active || !movie.count || movie.count > kGolfMovieSamples ||
-        golfHole_.recordCommonBytes > sizeof(golfHole_.recordCommon)) return false;
+        movie.spinCount > golf::kMaxSpinFrames || golfHole_.recordCommonBytes > sizeof(golfHole_.recordCommon)) return false;
     uint8_t packet[28 + 2 * kMovieEntryBytes * kGolfMovieSamples + sizeof(golfHole_.recordCommon)];
     static_assert(sizeof(packet) + 2 <= Connection::kSendRingSize);
     DatagramWriter w(packet, sizeof(packet));
@@ -416,12 +416,28 @@ bool Client::sendGolfMovie(uint32_t cycleMs, uint32_t avatar, const golf::Movie&
         w.i32(static_cast<int32_t>(ball.y * 100000.0f));
         w.i32(static_cast<int32_t>(ball.z * 100000.0f));
     }
-    w.u16(bytes);
-    for (uint16_t i = 0; i < count; ++i) {
-        w.i16(movie.count == 1 ? i : movie.frameIds[i]);
-        w.i32(0); w.i32(0); w.i32(0);
+    const bool reduced = movie.spinCount >= 2;
+    const uint16_t spins = reduced ? movie.spinCount : count;
+    w.u16(spins * kMovieEntryBytes);
+    auto angular = [](float value) {
+        const float scaled = value * 100000.0f;
+        if (!std::isfinite(scaled)) return int32_t(0);
+        if (scaled >= float(INT32_MAX)) return int32_t(INT32_MAX);
+        if (scaled <= float(INT32_MIN)) return int32_t(INT32_MIN);
+        return static_cast<int32_t>(scaled);
+    };
+    for (uint16_t i = 0; i < spins; ++i) {
+        if (reduced) {
+            const auto& spin = movie.spin[i];
+            w.i16(spin.frame);
+            w.i32(angular(spin.x)); w.i32(angular(spin.y)); w.i32(angular(spin.z));
+        } else {
+            const auto& ball = movie.frames[i < movie.count ? i : 0];
+            w.i16(movie.count == 1 ? i : movie.frameIds[i]);
+            w.i32(angular(ball.wx)); w.i32(angular(ball.wy)); w.i32(angular(ball.wz));
+        }
     }
-    w.u16(movie.ballInFrame); w.u16(0); w.u16(0);
+    w.u16(movie.ballInFrame); w.u16(movie.touchedFrame); w.u16(movie.firstTouchedFrame);
     // Echo the assignment's moving-object state exactly, as GolfHoleBase does.
     w.u16(golfHole_.recordCommonBytes); w.bytes(golfHole_.recordCommon, golfHole_.recordCommonBytes);
     if (!finish(w)) return false;

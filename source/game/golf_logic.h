@@ -71,11 +71,31 @@ private:
 // GolfHoleBase records at most 2,100 90 Hz samples, then reduces the movie to
 // the visible trajectory points before sending it to the AI.
 constexpr int kMaxMovieFrames = 2100;
+constexpr int kMaxSpinFrames = 80;
+struct Spin {
+    float x, y, z;
+    uint16_t frame;
+};
+
 struct Movie {
     Ball frames[kMaxMovieFrames] = {};
     uint16_t frameIds[kMaxMovieFrames] = {};
     uint16_t count = 0;
-    uint16_t ballInFrame = 0;
+    uint16_t ballInFrame = 0, touchedFrame = 0, firstTouchedFrame = 0;
+    Spin spin[kMaxSpinFrames] = {};
+    uint16_t spinCount = 0;
+    // Part of the session's heap allocation. Shared by the two passes.
+    uint16_t retained[kMaxMovieFrames] = {};
+};
+
+// Match the stock independent angular and position tracks. A slice is
+// bounded even for a long recording with many changes in angular velocity.
+struct Reduction {
+    bool advance(Movie& movie, unsigned budget);
+private:
+    double tolerance_ = 1.5;
+    uint16_t count_ = 0, read_ = 1, write_ = 1;
+    bool angular_ = true, firstPass_ = true, keepNext_ = false, done_ = false;
 };
 
 // Keep the same movie and physics world between slices. start settles the
@@ -89,7 +109,7 @@ private:
     Ball ball_{}, lastGrassVelocity_{};
     float cupX_ = 0, cupY_ = 0, cupZ_ = 0;
     int greenIn_ = 0, resetAt_ = kMaxMovieFrames;
-    uint16_t inCount_ = 0;
+    uint16_t inCount_ = 0, lastGrass_ = 0;
     uint8_t resetCount_ = 0, ballRocket_ = 0;
     bool haveGreenIn_ = false, didHoleBreak_ = false, done_ = true;
 };

@@ -185,6 +185,7 @@ void GolfSession::acceptShot(net::Client& client, const net::GolfHole& h, uint32
             start.x = h.ballX;
             start.y = h.ballY;
             start.z = h.ballZ;
+            reduction_ = {};
             recording_.start(movie, physics_, start, static_cast<float>(h.recordPower), h.recordDirX,
                              h.recordDirY, layout->cupX, layout->cupY, layout->cupZ);
         }
@@ -193,9 +194,8 @@ void GolfSession::acceptShot(net::Client& client, const net::GolfHole& h, uint32
             // Never redo a finished shot when the transport is full.
             const uint32_t startMs = net::plat::nowMs();
             do {
-                if (recording_.advance(movie, physics_, 8)) {
+                if (recording_.advance(movie, physics_, 8) && reduction_.advance(movie, 64)) {
                     processing_ = false;
-                    golf::reduceMovie(movie);
                     break;
                 }
             } while (net::plat::nowMs() - startMs < 2);
