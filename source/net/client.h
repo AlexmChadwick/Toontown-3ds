@@ -904,7 +904,7 @@ struct GolfCourse {
     int8_t numHoles = 0, par = 0;
     bool reward = false, exiting = false, active = false;
 };
-constexpr uint16_t kGolfMovieSamples = 120;
+constexpr uint16_t kGolfMovieSamples = 120, kGolfSpinSamples = 80;
 struct GolfSample {
     uint16_t frame;
     float x, y, z;
@@ -927,8 +927,9 @@ struct GolfHole {
     uint8_t recordCommon[512] = {};
     bool recordPending = false, choosingTee = false, turnOpen = false;
     uint32_t swingSeq = 0, movieAvatar = 0;
-    GolfSample path[kGolfMovieSamples] = {};
-    uint16_t pathCount = 0;
+    GolfSample path[kGolfMovieSamples] = {}, spin[kGolfSpinSamples] = {};
+    uint16_t pathCount = 0, spinCount = 0;
+    uint16_t ballInFrame = 0, touchedFrame = 0, firstTouchedFrame = 0;
     bool active = false;
 };
 // DistributedMinigame (any of the 17 games; the DO lives in the dynamic zone the trolley

@@ -185,8 +185,26 @@ bool Client::applyGolfHoleField(GolfHole& h, DatagramReader& r, uint16_t fieldId
             if (i < kGolfMovieSamples) h.path[i] = sample;
             if (count == 1 || i + 2 == count) landing = sample;
         }
-        const uint16_t spinBytes = r.u16(); r.skip(spinBytes);
-        r.u16(); r.u16(); r.u16();
+        static_assert(kGolfSpinSamples == golf::kMaxSpinFrames);
+        const uint16_t spinBytes = r.u16();
+        // Older handhelds send one zero spin per position, sometimes 120.
+        // Keep the trajectory even when there is no usable angular track.
+        h.spinCount = 0;
+        if (spinBytes % kMovieEntryBytes || spinBytes > kGolfSpinSamples * kMovieEntryBytes) {
+            r.skip(spinBytes);
+        } else {
+            h.spinCount = spinBytes / kMovieEntryBytes;
+            bool ordered = true;
+            for (unsigned i = 0; r.ok() && i < h.spinCount; ++i) {
+                h.spin[i] = {static_cast<uint16_t>(r.i16()), fixed(r, 100000.0f),
+                             fixed(r, 100000.0f), fixed(r, 100000.0f)};
+                if (i && h.spin[i].frame <= h.spin[i - 1].frame) ordered = false;
+            }
+            if (!ordered) h.spinCount = 0;
+        }
+        h.ballInFrame = r.u16();
+        h.touchedFrame = r.u16();
+        h.firstTouchedFrame = r.u16();
         const uint16_t commonBytes = r.u16(); r.skip(commonBytes);
         if (!r.ok() || !count) return r.ok();
         h.pathCount = count < kGolfMovieSamples ? count : kGolfMovieSamples;

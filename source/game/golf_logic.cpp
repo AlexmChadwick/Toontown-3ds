@@ -487,6 +487,17 @@ bool Reduction::advance(Movie& m, unsigned budget) {
     return false;
 }
 
+Spin spinAt(const Movie& m, float frame) {
+    if (m.spinCount < 2 || frame < m.spin[0].frame || frame >= m.spin[m.spinCount - 1].frame) return {};
+    unsigned i = 1;
+    while (i < m.spinCount && frame >= m.spin[i].frame) ++i;
+    if (i == m.spinCount) return {};
+    const Spin& a = m.spin[i - 1];
+    const Spin& b = m.spin[i];
+    const float t = (frame - a.frame) / (b.frame - a.frame);
+    return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.frame};
+}
+
 void reduceMovie(Movie& movie) {
     Reduction reduction;
     while (!reduction.advance(movie, kMaxMovieFrames)) {}

@@ -138,9 +138,6 @@ void GolfSession::handleEvent(const net::Event& ev, net::Client& client, uint32_
         preparingSeq_ = 0;
         ready(client);
         setText();
-    } else if (ev.type == net::EventType::GolfHoleState) {
-        const net::GolfHole* h = client.golfHole();
-        if (h && h->doId == ev.doId && ev.doId == holeId_) acceptShot(client, *h, nowMs);
     } else if (ev.type == net::EventType::GolfCourseExit) {
         if (ev.doId == courseId_) {
             returnPending_ = returnZone_;
@@ -218,6 +215,14 @@ void GolfSession::acceptShot(net::Client& client, const net::GolfHole& h, uint32
         playedSeq_ = h.swingSeq;
         originX_ = ballX_; originY_ = ballY_; originZ_ = ballZ_;
         movie_->count = h.pathCount;
+        movie_->spinCount = h.spinCount;
+        for (unsigned i = 0; i < h.spinCount; ++i) {
+            const auto& v = h.spin[i];
+            movie_->spin[i] = {v.x, v.y, v.z, v.frame};
+        }
+        movie_->ballInFrame = h.ballInFrame;
+        movie_->touchedFrame = h.touchedFrame;
+        movie_->firstTouchedFrame = h.firstTouchedFrame;
         for (unsigned i = 0; i < h.pathCount; ++i) {
             const auto& sample = h.path[i];
             movie_->frameIds[i] = sample.frame;
@@ -238,6 +243,8 @@ void GolfSession::acceptShot(net::Client& client, const net::GolfHole& h, uint32
     swingMs_ = nowMs;
     const unsigned end = movie_->count ? movie_->frameIds[movie_->count - 1] : 0;
     playbackMs_ = std::max(1200u, (std::min(end, 2100u) * 1000 + 89) / 90);
+    rotation_ = Quat_Identity();
+    spinStep_ = 0;
     playback(0);
 }
 
@@ -245,6 +252,18 @@ void GolfSession::playback(uint32_t elapsed) {
     if (!movie_->count) return;
     const auto& m = *movie_;
     const float frame = elapsed * 0.09f;
+    // Advance once per 90 Hz physics step, before drawing either eye. Bound
+    // catch-up after suspend and leave scoring entirely on the position path.
+    const unsigned step = std::min(unsigned(frame), unsigned(m.frameIds[m.count - 1]));
+    if (step > spinStep_ + 9) spinStep_ = step - 9;
+    while (spinStep_ < step) {
+        const auto v = golf::spinAt(m, spinStep_++ + 0.5f);
+        const float speed = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+        if (speed > 0.0001f && std::isfinite(speed)) {
+            const auto axis = FVec3_New(v.x / speed, v.y / speed, v.z / speed);
+            rotation_ = Quat_Normalize(Quat_Rotate(rotation_, axis, speed / 90.0f, false));
+        }
+    }
     unsigned i = 0;
     while (i + 1 < m.count && m.frameIds[i + 1] <= frame) ++i;
     view_ = m.frames[i];
@@ -260,7 +279,9 @@ void GolfSession::update(net::Client& client, const circlePosition& pad, uint32_
     if (!sentCourseReady_ || !sentHoleReady_) ready(client);
     const auto* h = client.golfHole();
     if (h && (h->doId != holeId_ || !sentHoleReady_)) h = nullptr;
-    if (h && (processing_ || retryMs_ || (h->choosingTee && !sentTee_))) acceptShot(client, *h, nowMs);
+    // Several hole fields can arrive together. Consume the latest snapshot
+    // once per update so event dispatch cannot spend a second physics slice.
+    if (h) acceptShot(client, *h, nowMs);
     const bool turn = h && h->turnOpen && h->currentGolfer == static_cast<int>(client.avatarId()) &&
                       !swung_ && !waitingMovie_ && !processing_;
     if (turn && !canSwing_) aimStart_ = nowMs;
@@ -306,8 +327,9 @@ void GolfSession::draw(render::Renderer& renderer) {
     const float diameter = std::max(hi[0] - lo[0], std::max(hi[1] - lo[1], hi[2] - lo[2]));
     if (diameter <= 0) return;
     const float scale = 0.5f / diameter;
+    if (waitingMovie_) Mtx_FromQuat(&m, rotation_);
     Mtx_Translate(&m, waitingMovie_ ? view_.x : ballX_, waitingMovie_ ? view_.y : ballY_,
-                  waitingMovie_ ? view_.z : ballZ_, true);
+                  waitingMovie_ ? view_.z : ballZ_, false);
     Mtx_Scale(&m, scale, scale, scale);
     Mtx_Translate(&m, -0.5f * (lo[0] + hi[0]), -0.5f * (lo[1] + hi[1]), -0.5f * (lo[2] + hi[2]), true);
     renderer.drawModel(ballModel_, m);

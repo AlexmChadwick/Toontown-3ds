@@ -53,6 +53,8 @@ private:
     bool processing_ = false;
     uint32_t playbackMs_ = 0;
     golf::Ball view_;
+    C3D_FQuat rotation_ = Quat_Identity();
+    unsigned spinStep_ = 0;
     float originX_ = 0, originY_ = 0, originZ_ = 0;
     void playback(uint32_t elapsed);
     void acceptShot(net::Client& client, const net::GolfHole& hole, uint32_t nowMs);

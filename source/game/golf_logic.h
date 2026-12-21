@@ -120,6 +120,8 @@ void step(Ball& ball, float dt);
 bool inCup(const Ball& ball, float cupX, float cupY, float cupZ);
 // Compact an existing recording in place. The first and last samples remain.
 void reduceMovie(Movie& movie);
+// Linearly interpolated world angular velocity in radians per second.
+Spin spinAt(const Movie& movie, float frame);
 void recordRaw(Movie& movie, Physics& physics, const Ball& start, float power, float dirX, float dirY,
                float cupX, float cupY, float cupZ);
 void recordSwing(Movie& movie, Physics& physics, const Ball& start, float power, float dirX, float dirY,

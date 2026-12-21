@@ -109,10 +109,10 @@ int main() {
     state.i32(0); state.i32(0); state.i32(0);
     assert(state.ok() && state.size() == sizeof(common));
 
-    // Two assignments can have the same cycle time. The first fills the
-    // reduced movie limit, the second has a single sample after rewind.
+    // Reuse the cycle time for a full recording, a rewind and the old
+    // handheld format with a zero spin for every retained position.
     tt::golf::Movie movie;
-    for (uint32_t seq = 1; seq <= 2; ++seq) {
+    for (uint32_t seq = 1; seq <= 3; ++seq) {
         auto turn = [](DatagramWriter& w) { w.u32(kGolfer); };
         update(recorder, hole::k_golfersTurn, turn);
         update(viewer, hole::k_golfersTurn, turn);
@@ -130,7 +130,7 @@ int main() {
         assert(h.recordDirX == .8f && h.recordDirY == .6f);
         assert(h.recordCommonBytes == sizeof(common) && !std::memcmp(h.recordCommon, common, sizeof(common)));
 
-        movie.count = seq == 1 ? 120 : 1;
+        movie.count = seq == 2 ? 1 : 120;
         for (int i = 0; i < movie.count; ++i) {
             movie.frameIds[i] = i * 7;
             movie.frames[i].x = 1 + i / 8.0f;
@@ -138,10 +138,12 @@ int main() {
             movie.frames[i].z = .25f + i / 32.0f;
         }
         if (seq == 1) {
-            movie.spinCount = 3;
+            movie.spinCount = 80;
             movie.spin[0] = {0, 0, 0, 0};
             movie.spin[1] = {1.5f, -2.25f, 3.0f, 5};
-            movie.spin[2] = {0, 0, 0, 833};
+            for (uint16_t i = 2; i < 79; ++i)
+                movie.spin[i] = {0, 0, 0, uint16_t(10 * i)};
+            movie.spin[79] = {0, 0, 0, 833};
             movie.firstTouchedFrame = 610;
             movie.touchedFrame = 629;
         } else {
@@ -163,15 +165,17 @@ int main() {
             assert(r.i32() == -100000 + sample * 6250 && r.i32() == 25000 + sample * 3125);
         }
         if (seq == 1) {
-            assert(r.u16() == 3 * 14);
+            assert(r.u16() == 80 * 14);
             assert(!r.i16() && !r.i32() && !r.i32() && !r.i32());
             assert(r.i16() == 5 && r.i32() == 150000 && r.i32() == -225000 && r.i32() == 300000);
+            for (int i = 2; i < 79; ++i)
+                assert(r.i16() == 10 * i && !r.i32() && !r.i32() && !r.i32());
             assert(r.i16() == 833 && !r.i32() && !r.i32() && !r.i32());
             assert(!r.u16() && r.u16() == 629 && r.u16() == 610);
         } else {
-            assert(r.u16() == 2 * 14);
-            for (int i = 0; i < 2; ++i)
-                assert(r.i16() == i && !r.i32() && !r.i32() && !r.i32());
+            assert(r.u16() == encoded * 14);
+            for (int i = 0; i < encoded; ++i)
+                assert(r.i16() == (seq == 2 ? i : i * 7) && !r.i32() && !r.i32() && !r.i32());
             assert(!r.u16() && !r.u16() && !r.u16());
         }
         assert(r.u16() == sizeof(common));
@@ -182,8 +186,14 @@ int main() {
         update(viewer, hole::k_ballMovie2Client, [&](DatagramWriter& w) { w.bytes(body, bodySize); });
         const auto& seen = *viewer.golfHole();
         assert(seen.pathCount == encoded);
+        assert(seen.spinCount == (seq == 1 ? 80 : seq == 2 ? 2 : 0));
+        assert(seen.touchedFrame == movie.touchedFrame && seen.firstTouchedFrame == movie.firstTouchedFrame);
+        if (seq == 1) {
+            assert(seen.spin[1].x == 1.5f && seen.spin[1].y == -2.25f && seen.spin[1].z == 3);
+            assert(seen.spin[1].frame == 5 && seen.spin[79].frame == 833);
+        }
         assert(seen.swingSeq == seq && seen.movieAvatar == kGolfer && !seen.turnOpen);
-        const auto& end = movie.frames[seq == 1 ? 118 : 0];
+        const auto& end = movie.frames[seq == 2 ? 0 : 118];
         assert(seen.ballX == end.x && seen.ballY == end.y && seen.ballZ == end.z);
         done(recorder, outgoing);
         done(viewer, playback);

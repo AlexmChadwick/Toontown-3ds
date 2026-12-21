@@ -132,6 +132,17 @@ void checkSpinSlices() {
     for (int i = 0; i < m.spinCount; ++i)
         if (m.spin[i].frame == 4 && m.spin[i].z == 60) found = true;
     assert(found);
+    Movie track;
+    assert(tt::golf::spinAt(track, 0).x == 0);
+    track.spinCount = 3;
+    track.spin[0] = {0, 0, 0, 0};
+    track.spin[1] = {10, -5, 2, 5};
+    track.spin[2] = {0, 0, 0, 15};
+    const auto half = tt::golf::spinAt(track, 2.5f);
+    assert(half.x == 5 && half.y == -2.5f && half.z == 1);
+    assert(tt::golf::spinAt(track, 5).x == 10);
+    assert(tt::golf::spinAt(track, 10).x == 5);
+    assert(tt::golf::spinAt(track, 15).x == 0);
 }
 
 void checkReduction() {
@@ -183,6 +194,8 @@ void checkSlices(tt::golf::Physics& physics, const Movie& expected, const Ball& 
         assert(recording.advance(sliced, physics, 0));
         assert(recording.advance(sliced, physics, 1));
         assert(sliced.count == expected.count && sliced.ballInFrame == expected.ballInFrame);
+        assert(sliced.touchedFrame == expected.touchedFrame);
+        assert(sliced.firstTouchedFrame == expected.firstTouchedFrame);
         for (int i = 0; i < sliced.count; ++i) {
             assert(sliced.frameIds[i] == expected.frameIds[i]);
             const Ball& a = sliced.frames[i];
