@@ -22,6 +22,8 @@ public:
 };
 }
 #include "world/battle.cpp"
+bool tt::audio::canPrepareSfx() { return true; }
+bool tt::audio::preparedSfx(const char*, bool*) { return canPrepareSfx(); }
 void tt::audio::cancelPreparedSfx() {}
 
 using namespace tt;

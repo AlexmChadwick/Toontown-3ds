@@ -72,6 +72,8 @@ SfxId loadSfx(const char* path);
 SfxId loadSfx(const char* path, data::SnapshotBytes* preview);
 // Hint only. loadSfx still owns playback time and synchronously handles misses.
 void prepareSfx(const char* path);
+// The one preview can still belong to a preceding effect.
+bool canPrepareSfx();
 // True only for the owner of the current hint. A ready file can be
 // consumed by loadSfx without waiting for a read.
 bool preparedSfx(const char* path, bool* ready = nullptr);

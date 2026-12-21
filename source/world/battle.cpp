@@ -894,7 +894,8 @@ void Battle::addPopup(const Actor& a, const char* text, uint32_t color, uint32_t
 void Battle::clearFx() {
     // A replaced or interrupted movie won't reach the hit that consumes
     // its staged sound. Release the single preview before the next movie.
-    if (hitCueRequested_) audio::cancelPreparedSfx();
+    if (hitCueRequested_ && audio::preparedSfx("sdmc:/3ds/toontown3ds/data/audio/toon_hit.tsnd"))
+        audio::cancelPreparedSfx();
     hitCueRequested_ = false;
     numFx_ = fxCursor_ = 0;
 }
@@ -1027,7 +1028,10 @@ void Battle::runFx(uint32_t nowMs) {
     if (battleFx_ && !hitCueRequested_ && fxCursor_ < numFx_) {
         const Fx& next = fx_[fxCursor_];
         const uint32_t lead = movieStartMs_ + next.at - nowMs;
-        if (next.kind == kFxHit && next.track < 0 && lead >= 100 && lead <= 300) {
+        // ClipOnTie holds the preview until 140 ms before contact. Keep
+        // checking until the throw plays. Even at 30 Hz two more ticks
+        // allow the worker to open it and audio::update to read the prefix.
+        if (next.kind == kFxHit && next.track < 0 && lead >= 67 && lead <= 300 && audio::canPrepareSfx()) {
             hitCueRequested_ = true;
             battleFx_->prepareCue("toon_hit");
         }

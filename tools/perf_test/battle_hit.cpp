@@ -10,6 +10,7 @@
 
 namespace {
 unsigned cancelled;
+bool previewBusy;
 }
 
 namespace tt::world {
@@ -19,7 +20,7 @@ public:
     void reset() { audio::cancelPreparedSfx(); }
     void prepareCue(const char* name) {
         assert(!strcmp(name, "toon_hit"));
-        ++requests;
+        if (!previewBusy) ++requests;
     }
     void onAttack(uint32_t, uint32_t, int track, int, uint32_t, uint32_t, uint32_t, const Battle*) {
         if (track < 0) ++attacks;
@@ -38,6 +39,8 @@ public:
 
 #include "world/battle.cpp"
 void tt::log::write(const char*, ...) {}
+bool tt::audio::canPrepareSfx() { return !previewBusy; }
+bool tt::audio::preparedSfx(const char*, bool*) { return canPrepareSfx(); }
 void tt::audio::cancelPreparedSfx() { ++cancelled; }
 const char* tt::net::Client::avatarName(uint32_t) const { return "Test"; }
 
@@ -71,7 +74,28 @@ static void startRound(world::Battle& b, world::BattleFx& fx, uint32_t start, bo
     assert(b.numFx_ == 17 && b.numMovieSteps() == 5 && b.movieEndMs_ - start == 29678);
 }
 
+static void clipOnTie(unsigned hz) {
+    // The Flunky throws at 3170 ms. The Toon takes damage 140 ms later.
+    // CogAttacks consumes the single preview after Battle::runFx that frame.
+    world::Battle battle;
+    world::BattleFx fx;
+    battle.setFx(&fx);
+    battle.startMovie(client, {}, 0);
+    battle.addFx(3310, world::Battle::kFxHit, 1, 2, 1, -1);
+    previewBusy = true;
+    for (unsigned frame = 3 * hz; frame * 1000 / hz < 3310; ++frame) {
+        const unsigned ms = frame * 1000 / hz;
+        battle.runFx(ms);
+        assert(fx.requests == unsigned(!previewBusy) && !fx.hits);
+        if (ms >= 3170) previewBusy = false;
+    }
+    battle.runFx(3310);
+    assert(fx.requests == 1 && fx.hits == 1);
+}
+
 int main() {
+    clipOnTie(30);
+    clipOnTie(60);
     // Sound starts at 300 and lasts 3500. PoundKey's impact follows 2710 ms later.
     constexpr uint32_t hit = 300 + 3500 + 2710;
     for (unsigned hz : {30u, 60u}) {
@@ -117,7 +141,7 @@ int main() {
     }
     // A late update with no useful lead goes directly to the normal hit.
     startRound(b, fx, 60000);
-    b.runFx(60000 + hit - 99);
+    b.runFx(60000 + hit - 66);
     b.runFx(60000 + hit);
     assert(fx.requests == 4 && fx.hits == 1);
 

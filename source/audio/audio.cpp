@@ -594,8 +594,10 @@ void setMusicVolume(float v) {
     if (gOk && gMusic.file) applyMusicGain();
 }
 
+bool canPrepareSfx() { return gOk && !gStage.path[0]; }
+
 void prepareSfx(const char* path) {
-    if (!gOk || gStage.path[0]) return;
+    if (!canPrepareSfx()) return;
     gStage.queue(path);
     // The SD open alone can take 20 ms. Keep the existing incremental
     // main-thread path when there is no worker or no spare loader slot.
