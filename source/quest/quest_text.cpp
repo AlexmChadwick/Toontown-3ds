@@ -54,6 +54,8 @@ const ItemDef* findItem(int id) { return id < 0 || id > 0xFFFF ? nullptr : bsear
 
 bool isLocationBased(QuestType t) {
     switch (t) {
+    case QuestType::CountedCog:
+    case QuestType::CountedFacility:
     case QuestType::Cog:
     case QuestType::CogNewbie:
     case QuestType::CogLevel:
@@ -274,6 +276,8 @@ int format(char* out, int cap, const char* tmpl, const Arg* args, int numArgs) {
 // ============================================================ quest strings
 bool isComplete(const QuestDef& q, uint32_t progress) {
     switch (q.type) {
+    case QuestType::CountedCog:
+    case QuestType::CountedFacility:
     case QuestType::Cog:
     case QuestType::CogNewbie:
     case QuestType::CogLevel:
@@ -295,6 +299,8 @@ bool isComplete(const QuestDef& q, uint32_t progress) {
 
 int numQuestItems(const QuestDef& q) {
     switch (q.type) {
+    case QuestType::CountedCog:
+    case QuestType::CountedFacility:
     case QuestType::Cog:
     case QuestType::CogNewbie:
     case QuestType::CogLevel:
@@ -360,6 +366,9 @@ void recoverStrings(const QuestDef& q, char* item, int itemCap, char* holder, in
 int objective(const QuestDef& q, char* out, int cap) {
     Buf none(out, cap);
     switch (q.type) {
+    case QuestType::CountedCog:
+    case QuestType::CountedFacility:
+        return copyStr(out, cap, str(q.p[3]));
     case QuestType::Cog:
     case QuestType::CogNewbie: {
         const char* name = cogName(q, false);
@@ -425,6 +434,10 @@ int questString(const QuestDef& q, char* out, int cap) {
     objective(q, obj, sizeof(obj));
     const Arg one[] = {{nullptr, obj, 0}};
     switch (q.type) {
+    case QuestType::CountedCog:
+    case QuestType::CountedFacility:
+        if (q.p[4]) return newbieString(q.p[4], obj, out, cap);
+        [[fallthrough]];
     case QuestType::Cog: return format(out, cap, str(kS_QuestsCogQuestDefeat), one, 1);
     case QuestType::CogNewbie: return newbieString(q.p[3], obj, out, cap);
     case QuestType::CogLevel: return format(out, cap, str(kS_QuestsCogLevelQuestDefeat), one, 1);
@@ -474,6 +487,8 @@ int headline(const QuestDef& q, bool complete, char* out, int cap) {
         h = str(kS_QuestPosterComplete);
     } else {
         switch (q.type) {
+        case QuestType::CountedCog:
+        case QuestType::CountedFacility: h = str(q.p[5]); break;
         case QuestType::Cog: h = str(kS_QuestsCogQuestHeadline); break;
         case QuestType::CogNewbie:
         case QuestType::BuildingNewbie: h = str(kS_QuestsNewbieQuestHeadline); break;
@@ -504,6 +519,8 @@ int progressString(const QuestDef& q, uint32_t progress, char* out, int cap) {
     long shown = long(progress);
     switch (q.type) {
     case QuestType::Cog:
+    case QuestType::CountedCog:
+    case QuestType::CountedFacility:
     case QuestType::CogNewbie: tmpl = kS_QuestsCogQuestProgress; break;
     case QuestType::CogLevel: tmpl = kS_QuestsCogLevelQuestProgress; break;
     case QuestType::CogTrack: tmpl = kS_QuestsCogTrackQuestProgress; break;
@@ -873,10 +890,9 @@ int scStrings(const QuestDef& q, uint16_t toNpc, uint32_t progress, char (*out)[
         l.add(str(s));
         return l.n;
     }
-    case QuestType::Other:
-        // Counted factory, mint and boss tasks have a fixed objective
-        // phrase until completion, even without a dedicated poster.
-        if (q.p[1] <= 0) return 0;
+    case QuestType::Other: return 0;
+    case QuestType::CountedCog:
+    case QuestType::CountedFacility:
         if (progress >= uint32_t(q.p[1])) break;
         l.add(str(q.p[2]));
         return l.n;

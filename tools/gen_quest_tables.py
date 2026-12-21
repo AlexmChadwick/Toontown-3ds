@@ -20,8 +20,8 @@ Sources (docs/design/quests.md section 5):
   toontown/battle/SuitBattleGlobals.py SuitAttributes[code] singular/plural names
   toontown/toonbase/ToontownGlobals.py hoodNameMap / StreetNames (via TTLocalizer)
 
-Quest classes the runtime renders itself are mapped to a QuestType; every other class becomes
-QuestType::Other (the runtime shows a generic fallback line).
+Quest classes are mapped to a QuestType. Counted Cog and facility tasks share a compact
+parameter layout. Unrecognized classes retain the generic fallback.
 """
 import argparse
 import ast
@@ -178,7 +178,7 @@ def ttl_eval(ttl, node):
 # Mirrors enum class QuestType in source/quest/quest_data.h.
 QUEST_TYPES = ['Other', 'Cog', 'CogNewbie', 'CogLevel', 'CogTrack', 'Building', 'BuildingNewbie', 'Visit',
                'DeliverItem', 'RecoverItem', 'DeliverGag', 'TrackChoice', 'Friend', 'Trolley', 'Phone',
-               'Mailbox']
+               'Mailbox', 'CountedCog', 'CountedFacility']
 CLASS_TO_TYPE = {'CogQuest': 'Cog', 'CogNewbieQuest': 'CogNewbie', 'CogLevelQuest': 'CogLevel',
                  'CogTrackQuest': 'CogTrack', 'BuildingQuest': 'Building',
                  'BuildingNewbieQuest': 'BuildingNewbie', 'VisitQuest': 'Visit',
@@ -286,10 +286,9 @@ def cpp_str(s):
     return ''.join(out)
 
 
-# These counted objectives have no dedicated 3DS task poster yet. Their
-# unfinished SpeedChat phrase depends only on the static quest parameters.
-# Reuse the normal visit phrases once the AI reports the required count.
-def extra_sc_phrase(cls, params, T, hood_map):
+# The counted objectives use a fixed poster caption and SpeedChat phrase.
+# Only the numerator and return destination depend on the active assignment.
+def counted_text(cls, params, T, hood_map):
     kind = cls.removesuffix('Quest').removesuffix('Newbie')
     names = {
         'Foreman': ('AForeman', 'ForemanP'),
@@ -308,11 +307,16 @@ def extra_sc_phrase(cls, params, T, hood_map):
         location = T('QuestInLocationString') % {
             'inPhrase': place[1], 'location': place[-1] + T('QuestsLocationArticle')}
     if kind in names:
-        return T('QuestsCogQuestSCStringP' if plural else 'QuestsCogQuestSCStringS') % {
-            'cogName': T(names[kind][plural]), 'cogLoc': location}
+        name = T(names[kind][plural])
+        caption = T('QuestsCogQuestDefeatDesc') % {'numCogs': count, 'cogName': name} if plural else name
+        phrase = T('QuestsCogQuestSCStringP' if plural else 'QuestsCogQuestSCStringS') % {
+            'cogName': name, 'cogLoc': location}
+        return phrase, caption
     if kind == 'SkelecogLevel':
         objective = T('QuestsCogLevelQuestDescI' if plural else 'QuestsCogLevelQuestDesc') % {
             'level': params[2], 'name': T('SkeletonP' if plural else 'ASkeleton')}
+        caption = T('QuestsCogLevelQuestDescC') % {
+            'count': count, 'level': params[2], 'name': T('SkeletonP')} if plural else objective
         template = T('QuestsCogLevelQuestSCString')
     else:
         prefix = 'Quests' + kind + 'Quest'
@@ -321,8 +325,9 @@ def extra_sc_phrase(cls, params, T, hood_map):
             # All active factory objectives use the generic type at Sellbot HQ.
             assert loc == 11000, params
             objective = objective % {'type': T('Cog')}
+        caption = T(prefix + 'DescC') % {'count': count, 'type': T('Cog')} if plural else objective
         template = T(prefix + 'SCString')
-    return template % {'objective': objective, 'location': location}
+    return template % {'objective': objective, 'location': location}, caption
 
 
 def build():
@@ -559,14 +564,30 @@ def build():
     for qid, st, options in dialogs:
         dlg_rows.append((qid, st, len(dlg_idx), len(options)))
         dlg_idx.extend(S(s) for s in options)
-    # Append the additional phrases after the existing pool, reusing the
-    # spare parameter slots in QuestDef without a second quest lookup.
+    # Keep all existing SpeedChat indices stable. Append just the distinct
+    # captions and headlines. No new per-quest table is needed on the 3DS.
+    counted = []
     for quest in quests:
-        if quest['type'] == 'Other':
-            cls, *params = qd[quest['id']][2]
-            phrase = extra_sc_phrase(cls.name, params, T, hood_map)
-            if phrase:
-                quest['p'][1:3] = [params[1], S(phrase)]
+        if quest['type'] != 'Other':
+            continue
+        cls, *params = qd[quest['id']][2]
+        text = counted_text(cls.name, params, T, hood_map)
+        if not text:
+            continue
+        phrase, caption = text
+        family = cls.name.removesuffix('Quest').removesuffix('Newbie')
+        facility = family in ('Factory', 'Mint')
+        laff = params[2] if cls.name.endswith('NewbieQuest') else 0
+        # Cog-derived newbie classes inherit CogQuest.getHeadlineString.
+        headline = ('Newbie' if laff else family) if facility else 'Cog'
+        kind = 'CountedFacility' if facility else 'CountedCog'
+        quest['type'] = kind
+        type_count['Other'] -= 1
+        type_count[kind] = type_count.get(kind, 0) + 1
+        quest['p'][:3] = [params[0], params[1], S(phrase)]
+        counted.append((quest, caption, laff, T('Quests' + headline + 'QuestHeadline')))
+    for quest, caption, laff, headline in counted:
+        quest['p'][3:] = [S(caption), laff, S(headline)]
     return dict(pool=pool, named=named, quests=quests, dialogs=dlg_rows, dialog_idx=dlg_idx, rewards=rewards,
                 npcs=npcs, titles=titles, hoods=hoods, streets=streets, items=items, cogs=cog_rows,
                 gags=gag_rows, arrays=arrays, consts=consts, tup=tup, type_count=type_count)
@@ -601,7 +622,8 @@ def emit(data):
           '//                                                      holderKind (0 any, 1 fish, 2 cog type,',
           '//                                                      3 level, 4 track), holderValue',
           '//   DeliverGag   num, track, level                   TrackChoice trackA, trackB',
-          '//   Other        class name index, optional SpeedChat target count and phrase index',
+          '//   CountedCog / CountedFacility: loc, num, speech index, caption index, newbie laff, headline index',
+          '//   Other        class name index',
           'struct QuestDef {', '    uint16_t id;', '    QuestType type;', '    uint8_t tier;',
           '    uint16_t fromNpc;   // npcId, kAny or kToonHQ', '    uint16_t toNpc;',
           '    uint16_t reward;    // reward id; kAny/kNA = none yet',

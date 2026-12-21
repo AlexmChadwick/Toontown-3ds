@@ -69,7 +69,7 @@ int posterInfo(const QuestDef& q, uint16_t toNpc, bool complete, char* out, int 
 constexpr int kMaxScStrings = 8; // TrackChoice: 3 + four visit lines
 constexpr int kScLen = 128;
 // Quest.getSCStrings(toNpcId, progress): the phrases a toon can say about this task, in msgIndex
-// order. Counted tasks can have speech even when the poster uses a fallback.
+// order. Returns the number of available phrases.
 int scStrings(const QuestDef& q, uint16_t toNpc, uint32_t progress, char (*out)[kScLen], int max);
 // TTSCToontaskTerminal.decodeTTSCToontaskMsg: one received phrase; false when unknown.
 bool decodeScToontask(uint32_t taskId, uint32_t toNpc, uint32_t progress, int msgIndex, char* out, int cap);

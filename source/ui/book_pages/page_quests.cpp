@@ -90,7 +90,9 @@ Icon questIcon(const quest::QuestDef& d, u32* frame) {
         }
         break;
     }
+    case quest::QuestType::CountedCog:
     case quest::QuestType::CogLevel: break;
+    case quest::QuestType::CountedFacility: ic.art = QuestArt::Building; break;
     case quest::QuestType::CogTrack: {
         // p[2]: 0..3 = c l m s, the medallion tinted with the department colour.
         static constexpr QuestArt kDept[4] = {QuestArt::CorpIcon, QuestArt::LegalIcon, QuestArt::MoneyIcon,
@@ -200,9 +202,37 @@ int drawQuestPosters(PageText& text, const net::OwnQuests& q, float x, float y, 
             text.draw(px + 4, cy + 8, theme::kTextBody, ink, "ToonTask %u", unsigned(e.questId));
             continue;
         }
+        const bool counted = def->type == quest::QuestType::CountedCog ||
+                             def->type == quest::QuestType::CountedFacility;
+        // With three or four cards, a headline and bar can consume the
+        // full card. Keep the objective and hand-in visible at any height.
+        if (counted && cardH < 72.0f) {
+            const bool twoLines = cardH >= 28.0f;
+            const float ty = cy + (cardH - (twoLines ? 24.0f : 12.0f)) * 0.5f;
+            quest::objective(*def, line, sizeof line);
+            if (done) {
+                text.fit(px, ty, theme::kTextTiny, ink, pw, "Return to %s  (%s)", returnToName(e.toNpc), line);
+            } else {
+                text.fit(px, ty, theme::kTextTiny, ink, pw, "%s   %u / %d", line, unsigned(e.progress),
+                         quest::numQuestItems(*def));
+            }
+            if (twoLines) {
+                quest::posterInfo(*def, static_cast<uint16_t>(e.toNpc), done, line, sizeof line);
+                char flat[160];
+                flatten(line, flat, sizeof flat);
+                if (!done && def->p[4])
+                    text.fit(px, ty + 12, theme::kTextTiny, ink, pw, "%s   Help a Toon up to %d Laff", flat, int(def->p[4]));
+                else
+                    text.fit(px, ty + 12, theme::kTextTiny, ink, pw, "%s", flat);
+            }
+            continue;
+        }
         float ly = cy + cardH * 0.08f;
         const float bottom = cy + cardH * 0.92f;
-        quest::headline(*def, done, line, sizeof line);
+        if (counted && !done && def->p[4])
+            snprintf(line, sizeof line, "Help a Toon with %d Laff or less", int(def->p[4]));
+        else
+            quest::headline(*def, done, line, sizeof line);
         text.centered(cx + cw * 0.5f, ly, theme::kTextBody, ink, pw, "%s", line);
         ly += 15;
 

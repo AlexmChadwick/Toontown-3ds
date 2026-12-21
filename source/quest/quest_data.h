@@ -24,6 +24,8 @@ enum class QuestType : uint8_t {
     Trolley,
     Phone,
     Mailbox,
+    CountedCog,
+    CountedFacility,
 };
 
 constexpr uint16_t kAny = 1;        // Quests.Any: any NPC / any cog
@@ -41,7 +43,8 @@ constexpr int kNewbieHp = 25;        // Quests.NEWBIE_HP
 //                                                      holderKind (0 any, 1 fish, 2 cog type,
 //                                                      3 level, 4 track), holderValue
 //   DeliverGag   num, track, level                   TrackChoice trackA, trackB
-//   Other        class name index, optional SpeedChat target count and phrase index
+//   CountedCog / CountedFacility: loc, num, speech index, caption index, newbie laff, headline index
+//   Other        class name index
 struct QuestDef {
     uint16_t id;
     QuestType type;
