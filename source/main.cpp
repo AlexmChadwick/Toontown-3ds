@@ -700,6 +700,7 @@ int main() {
         zoneLoad.release();
         releaseZoneCard = false;
         zonePhase = ZonePhase::Idle;
+        TT_LOG("travel: abandoned load card, controls released");
     };
     bool autotestGrabbed = false;
     bool autotestClerk = false, autotestBoarded = false, autotestBoardedTrolley = false, autotestBought = false;
