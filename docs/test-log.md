@@ -7,6 +7,16 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-20, handheld recovery, golf, camera and compatibility
+
+[Reproduction, timings, earlier failures and reruns](dec20-frame-runs.md)
+cover 109 completed Azahar runs across the tested revisions, including
+17 on 2b3ca67. Old and New denote emulated profiles. Both displays,
+actual frame pacing, DSP playback, sleep and return need hardware checks.
+All 18 primary and 24 additional host suites and four Python checks
+passed for this source. No network descriptor changed. The measured
+60 fps option remains opt-in and the default remains 30.
+
 ### 2026-12-20, crowded HQ nametags, host and ARM objects
 
 The 48-peer HQ back-door captures showed Runner 39 under Benny Gold and
