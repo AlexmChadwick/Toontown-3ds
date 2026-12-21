@@ -82,7 +82,13 @@ static void retryGolfBall() {
     assert(batch.loadOrRetry(ball, "golf_ball.ttm") && batch.loading());
     batch.pump();
     assert(nextTicket == first + 1);
+    status[nextTicket] = LoadStatus::Failed;
+    assert(batch.loadOrRetry(ball, "golf_ball.ttm"));
+    assert(!active && batch.loading());
+    batch.pump();
+    assert(nextTicket == first + 2 && active == 1);
     status[nextTicket] = LoadStatus::Ready;
+    assert(batch.loadOrRetry(ball, "golf_ball.ttm"));
     batch.pump();
     assert(ball.loaded() && !batch.loading());
     assert(batch.loadOrRetry(ball, "golf_ball.ttm") && !batch.loading());

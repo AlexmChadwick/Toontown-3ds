@@ -118,7 +118,12 @@ private:
             if (previous.model != model || previous.anim != anim)
                 continue;
             if (!std::strcmp(previous.path, path)) {
-                if (retry && previous.done && model && !model->loaded()) {
+                if (retry && previous.ticket && AssetLoader::poll(previous.ticket) == LoadStatus::Failed) {
+                    // The event can precede this frame's pump. The outstanding
+                    // job is still counted, so only release its failed ticket.
+                    AssetLoader::cancel(previous.ticket);
+                    previous.ticket = 0;
+                } else if (retry && previous.done && model && !model->loaded()) {
                     previous.done = false;
                     ++remaining_;
                 }
