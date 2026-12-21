@@ -73,6 +73,7 @@
 #include "world/fishing.h"
 #include "world/golf.h"
 #include "world/place.h"
+#include "world/place_handoff.h"
 #include "world/player.h"
 #include "world/remote_toons.h"
 #include "world/shadow.h"
@@ -649,6 +650,7 @@ int main() {
         systemsZone = canonical; // the tutorial keeps its own subset
         float x, y, z, h;
         place.arrival(0, &x, &y, &z, &h);
+        player.setCollision(&place.collision());
         player.reset(x, y, z, h);
         TT_LOG("tutorial: loaded canonical zone %lu for server zone %lu", static_cast<unsigned long>(canonical),
                static_cast<unsigned long>(networkZone));
@@ -676,6 +678,7 @@ int main() {
     const char* shotName = nullptr;
     enum class ZonePhase : u8 { Idle, PrepareCard, Cover, Streaming };
     ZonePhase zonePhase = ZonePhase::Idle;
+    tt::world::PlaceHandoff handoff;
     // Keep the latest snapshot. Closing a small SD file at the instant the
     // loading card drops can cost several vblanks.
     static char latestLoadProfile[640]{};
@@ -691,6 +694,16 @@ int main() {
     bool zoneShotArmed = false;
     static tt::ui::ZoneLoadScreen zoneLoad;
     bool releaseZoneCard = false; // zoneLoad.release() after the next play frame's fence
+    auto abandonZoneLoad = [&]() {
+        if (zonePhase == ZonePhase::Idle && !releaseZoneCard) return;
+        place.zone().resumeReads();
+        animProps.finishLoading(true);
+        butterflies.finishLoading(true);
+        ::tt::gpu::frameSync();
+        zoneLoad.release();
+        releaseZoneCard = false;
+        zonePhase = ZonePhase::Idle;
+    };
     bool autotestGrabbed = false;
     bool autotestClerk = false, autotestBoarded = false, autotestBoardedTrolley = false, autotestBought = false;
     unsigned netInBps = 0, netOutBps = 0;
@@ -852,13 +865,42 @@ int main() {
                     net.disconnect();
                     netStarted = false;
                 }
+                // The picker and offline play start a new session. A previous
+                // Toon may have left a street or interior in memory.
+                const u32 start = netStarted && !net.inTutorial() ? net.zoneId() : kStartZone;
+                const bool reload = place.zoneId() != start;
+                if (reload) {
+                    tt::gpu::fenceForZoneLoad();
+                    player.setCollision(nullptr);
+                    if (!place.load(start)) {
+                        TT_LOG("place: could not restore starting zone %u", unsigned(start));
+                        if (netStarted) net.disconnect();
+                        frontEnd.reset();
+                        continue;
+                    }
+                    syncZoneSystems();
+                    loadAmbient(start, place.soundPreview());
+                }
                 inFrontEnd = false;
                 frontEndMusic = {};
                 playPlaceMusic(place.zoneId()); // the place's own track replaces the front end's
                 tt::audio::cancelPreparedMusic();
                 releaseFrontEndArt = true; // after this frame's C3D_FrameBegin fence
                 localLookFromServer = false;
-                player.reset(kSpawnX, kSpawnY, 0.0f, 0.0f);
+                player.setCollision(&place.collision());
+                if (start == kStartZone) {
+                    player.reset(kSpawnX, kSpawnY, 0.0f, 0.0f);
+                } else {
+                    float x, y, z, h;
+                    place.arrival(0, &x, &y, &z, &h);
+                    player.reset(x, y, z, h);
+                }
+                if (reload) {
+                    place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
+                    place.beginStreaming(player.x(), player.y(), player.z(), onStreetCell, nullptr);
+                }
+                u32 relocated = 0;
+                if (netStarted && net.zoneId() == start) net.takeRelocation(&relocated);
                 tt::audio::playSfx(sfxClick);
             }
             if (in.down & (KEY_A | KEY_TOUCH)) tt::audio::playSfx(sfxClick);
@@ -924,7 +966,25 @@ int main() {
         // pick from the new roster. A fatal disconnect returns to the title.
         if (netStarted && (net.fatal() || net.avatarListReady())) {
             remoteToons.clear();
-            transition.reset(); // a transition in progress is abandoned with the session
+            // The picker bypasses the world loop, including its normal card
+            // cleanup. Leaving a card open here would mask all title input.
+            transition.reset();
+            handoff.cancel();
+            abandonZoneLoad();
+            if (musicDestination) tt::audio::cancelPreparedMusic();
+            musicDestination = 0;
+            gStreetCell.pending = false;
+            lastExitZone = 0;
+            uiState.teleportRequest = 0;
+            uiState.teleportFromMap = uiState.playgroundRequest = uiState.homeRequest = false;
+            player.setPlatform(nullptr, 0, 0, 0, 0);
+            player.setCollision(nullptr);
+            if (level.active()) level.shutdown();
+            if (cogInterior.active()) cogInterior.shutdown();
+            if (minigame.active()) minigame.shutdown();
+            if (racing.active()) racing.shutdown();
+            if (golf.active()) golf.shutdown();
+            if (estate.active()) estate.shutdown();
             cancelRewardMusic();
             sky.preview(0);
             talk.reset();
@@ -2985,7 +3045,7 @@ int main() {
                     place.arrival(zoneFrom, &zoneAx, &zoneAy, &zoneAz, &zoneAh);
                     player.setCollision(&place.collision());
                     player.reset(zoneAx, zoneAy, zoneAz, zoneAh);
-                    if (netStarted) net.changeZone(zoneDest);
+                    if (netStarted) handoff.loaded(net, zoneDest);
                     zoneStreamT0 = osGetTime();
                     place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
                     place.beginStreaming(zoneAx, zoneAy, zoneAz, onStreetCell, nullptr);
@@ -3028,13 +3088,7 @@ int main() {
                 }
             }
         } else if (zonePhase != ZonePhase::Idle) {
-            // The transition was abandoned (disconnect, relocation). Don't leave the load screen up.
-            place.zone().resumeReads();
-            animProps.finishLoading(true);
-            butterflies.finishLoading(true);
-            ::tt::gpu::frameSync();
-            zoneLoad.release();
-            zonePhase = ZonePhase::Idle;
+            abandonZoneLoad();
         }
         if (!transition.active()) {
             lastExitZone = exitHere.kind != tt::world::Exit::None ? exitHere.targetZone : 0;
@@ -3168,10 +3222,14 @@ int main() {
                 if (golf.active()) golf.shutdown();
                 if (estate.active()) estate.shutdown();
                 transition.reset();
+                handoff.cancel();
+                abandonZoneLoad();
                 uiState.teleportRequest = relocated; // taken next frame
                 toast = "The connection dropped, so you're back outside.";
                 toastAge = -4.0f; // 7 s: still up for a while after the ~4 s teleport
             }
+            // A server relocation wins over any pending static scene.
+            handoff.resume(net, place.zoneId());
             // ---- clerks: ordered replies retain COMPLETE even when CLEAR follows ----
             serviceClerks.update(net, nowMs);
             if (serviceClerks.active())

@@ -7,6 +7,7 @@
 #undef private
 #include "net/connection.h"
 #include "net/msg_types.h"
+#include "world/place_handoff.h"
 
 using namespace tt::net;
 
@@ -55,6 +56,51 @@ static void enter(Client& c, Wire& wire, uint32_t zone) {
     c.numVisZones_ = 0;
     c.now_ = 10000;
     wire.count = 0;
+}
+
+static void beforeQuiet(Client& c, Wire& wire) {
+    tt::world::PlaceHandoff handoff;
+    auto drop = [&](uint32_t destination) {
+        enter(c, wire, 2000);
+        c.forceReconnect("Wi-Fi down during departure");
+        handoff.loaded(c, destination);
+        handoff.resume(c, destination);
+        assert(!wire.count && c.state_ == State::Backoff);
+    };
+    auto rejoin = [&]() {
+        c.avatarId_ = 123;
+        c.shardId_ = 321;
+        c.setState(State::InZone);
+    };
+    for (uint32_t destination : {1000u, 2226u, 2520u, 2000u}) {
+        drop(destination);
+        rejoin();
+        handoff.resume(c, destination);
+        if (destination != 2000) {
+            assert(c.changingZone() && c.targetZone_ == destination);
+            c.handleInterestDone(c.quietCtx_, 3);
+            c.handleInterestDone(c.zoneCtx_, 3);
+            assert(wire.count == 4);
+            auto location = wire.read(2, msg::CLIENT_OBJECT_LOCATION);
+            assert(location.u32() == 123 && location.u32() == 321 && location.u32() == destination);
+        }
+        handoff.resume(c, destination);
+        assert(c.inZone() && c.zoneId() == destination);
+    }
+    // Discard a stale load if the session, owning place or tutorial changed.
+    for (int reason = 0; reason < 6; ++reason) {
+        drop(1000);
+        if (reason == 0) handoff.cancel(); // explicit relocation
+        if (reason == 1) c.state_ = State::ChooseAvatar;
+        if (reason == 2) c.state_ = State::Failed;
+        if (reason == 3) c.tutorialZones_ = {62000, 62001, 62002, 62003};
+        if (reason == 4) handoff.loaded(c, 62000);
+        handoff.resume(c, reason == 5 ? 2226 : 1000);
+        c.tutorialZones_.clear();
+        rejoin();
+        handoff.resume(c, 1000);
+        assert(c.inZone() && !wire.count);
+    }
 }
 
 static void travel(Client& c, Wire& wire) {
@@ -601,6 +647,7 @@ static void busyBoard(Client& c, Wire& wire) {
 int main() {
     static Client c;
     Wire wire;
+    beforeQuiet(c, wire);
     travel(c, wire);
     friends(c, wire);
     whispers(c, wire);
