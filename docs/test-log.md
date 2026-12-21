@@ -7,6 +7,16 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-20 to 21, repeated trolley purchases and 60 FPS checks
+
+[All 23 runs, profile, memory, failures and reproduction](dec20-trolley-runs.md)
+include eight Azahar launches on 9a50f54. Old 60 averaged 59.84 FPS,
+with 0 late starts in 20,343 measured intervals and 12 in 358 startup
+intervals. The first purchase stall seen at 99662c9 did not recur.
+Old 30 averaged 29.90 FPS and New 60 averaged 59.82 FPS. The 43 host
+checks and jar texture sanitizer test passed. Physical timing, installation
+and live server behavior still need device testing.
+
 ### 2026-12-20, handheld recovery, golf, camera and compatibility
 
 [Reproduction, timings, earlier failures and reruns](dec20-frame-runs.md)
