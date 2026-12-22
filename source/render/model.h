@@ -153,7 +153,8 @@ public:
     // Optional broad phase for a batch or subrange. A null bound means
     // use the complete test. Skip only when the callback returns false.
     using HideBatch = bool (*)(void* user, const BatchBounds* bounds);
-    void setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare = nullptr);
+    // A failed backup leaves the original mesh and revision available for retry.
+    bool setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare = nullptr);
     u32 hiddenRevision() const { return hideRevision_; }
 
 private:

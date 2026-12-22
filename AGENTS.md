@@ -1250,3 +1250,14 @@ restore original counts and indices before the next mask. Never submit
 collapsed triangles for hidden Toon buildings. Run the sanitized replay
 in tools/perf_test/round_host.sh with TT_REBAKED_ZONES pointing to fresh
 street sidecars when validating legacy placement changes.
+
+### Street replacement admission, QA-20261119-861
+
+Before either eye draws the street, plan the replacement batches for both
+frusta. Keep inside runs indexed and reserve shared scratch only for visible
+near crossings. Reject zero-area triangles after quantization. Cache by
+batch, placement and plane for this frame only. If the plan or any mask
+backup fails, restore the original street for both eyes and retry on the
+next frame. Validate ordered block IDs, counts and all local permutations
+before repairing any legacy flat. Run the zone 3200 stereo regression
+with the full SD bake through tools/perf_test/round_host.sh.

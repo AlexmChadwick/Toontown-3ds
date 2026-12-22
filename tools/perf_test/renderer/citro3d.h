@@ -24,7 +24,8 @@ struct C3D_FVec {
     union { struct { float w, z, y, x; }; float c[4]; };
 };
 union C3D_Mtx { C3D_FVec r[4]; float m[16]; };
-struct C3D_Tex { int fmt; };
+struct C3D_Tex { int fmt; void* data = nullptr; u32 size = 0, maxLevel = 0; };
+inline u32 C3D_TexCalcTotalSize(u32 size, u32) { return size; }
 struct C3D_TexEnv { int rgb, alpha, rgbOp, alphaOp; };
 struct C3D_RenderTarget {};
 struct C3D_FogLut {};

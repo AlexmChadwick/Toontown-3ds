@@ -283,12 +283,14 @@ static void prepareMasks() {
     zone.prepareStreetMask(1);
     auto& z = plan(zone, 5);
     for (int i = 0; i < 4; ++i) resident(z, i, i == 1);
-    struct Probe { unsigned revision, visits; } probe{17, 0};
+    struct Probe { unsigned revision, visits; tt::render::Model* fail; } probe{17, 0, nullptr};
     zone.setDrawHook([](void* data, tt::render::Model& m, bool far) {
         auto& p = *static_cast<Probe*>(data);
         assert(m.submitted < tt::render::epoch && far == (m.bytes == 28));
         ++p.visits;
+        if (p.fail == &m) return false;
         m.revision = p.revision;
+        return true;
     }, &probe);
     z.parked[2] = true;
     z.desired[3] = false;
@@ -318,6 +320,15 @@ static void prepareMasks() {
     zone.prepareStreetMask(probe.revision);
     assert(probe.visits == 5 && z.models[0].revision == 18);
     assert(!z.models[2].revision && !z.models[3].revision);
+    probe.revision = 19;
+    probe.fail = &z.models[1];
+    assert(!zone.applyStreetMask(true));
+    assert(!z.models[0].revision && !z.models[1].revision);
+    probe.fail = nullptr;
+    assert(zone.applyStreetMask(true));
+    assert(z.models[0].revision == 19 && z.models[1].revision == 19);
+    assert(!zone.applyStreetMask(false));
+    assert(!z.models[0].revision && !z.models[1].revision);
     z.parked[2] = false;
     std::puts("Arrival masks: one eligible mesh per frame, GPU fence, parking, replacement and owner change PASS");
 }

@@ -4018,6 +4018,8 @@ int main() {
                 zoneLoad.drawCard(renderer, player.cameraEye(), player.cameraTarget());
                 continue;
             }
+            if (e == 0 && netStarted && place.kind() == tt::world::PlaceKind::Street)
+                cogBuildings.prepareStreet(place, renderer, net, drawMs);
             if (e == 0) suits.selectStreetWalkers(renderer, player.x(), player.y(), stereoActive);
 
             if (golf.active()) {

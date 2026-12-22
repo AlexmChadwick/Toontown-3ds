@@ -179,7 +179,7 @@ void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C
     eye_ = eye;
     if (eyeSign <= 0) {
         scratchUsed_ = 0;
-        numClipped_ = 0;
+        numClipped_ = numRuns_ = 0;
     }
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, fogOn_ ? fogClear_ : background_, 0);
     C3D_FrameDrawOn(target);
@@ -227,6 +227,18 @@ void Renderer::beginWorld(C3D_RenderTarget* target, const C3D_FVec& eye, const C
     frustum_[3] = normalizePlane(FVec4_Subtract(r3, r1));
     frustum_[4] = normalizePlane(FVec4_Negate(r2)); // reversed depth, far at z = 0
     frustum_[kNearPlane] = normalizePlane(FVec4_Add(r3, r2)); // near at z = -w
+    // Only the horizontal projection row changes between eyes.
+    memcpy(otherEye_, frustum_, sizeof(frustum_));
+    if (eyeSign && slider > 0) {
+        C3D_Mtx other = projection_;
+        applyStereo(other, slider, -eyeSign, kNear);
+        C3D_FVec row;
+        for (int i = 0; i < 4; ++i)
+            row.c[i] = other.r[1].x*view.r[0].c[i] + other.r[1].y*view.r[1].c[i] +
+                       other.r[1].z*view.r[2].c[i] + other.r[1].w*view.r[3].c[i];
+        otherEye_[2] = normalizePlane(FVec4_Add(r3, row));
+        otherEye_[3] = normalizePlane(FVec4_Subtract(r3, row));
+    }
 }
 
 void Renderer::setFarPlane(float far) {
@@ -342,6 +354,31 @@ void Renderer::drawModel(Model& model, const C3D_Mtx& world, const Tints* tints,
     drawStatic(model, world, tints, slotTex, bounds, nullptr);
 }
 
+static C3D_FVec localPlane(const C3D_FVec& n, const C3D_Mtx& q) {
+    C3D_FVec plane;
+    for (int i = 0; i < 4; ++i)
+        plane.c[i] = n.x*q.r[0].c[i] + n.y*q.r[1].c[i] + n.z*q.r[2].c[i];
+    plane.w += n.w;
+    return plane;
+}
+
+void Renderer::beginExteriorPlan() {
+    planStart_ = scratchUsed_;
+    planning_ = true;
+    planFailed_ = false;
+}
+
+bool Renderer::endExteriorPlan() {
+    planning_ = false;
+    if (planFailed_) {
+        // The street will use the original facades. Nothing from this
+        // plan was submitted, so additive effects can use the whole tail.
+        scratchUsed_ = planStart_;
+        numClipped_ = numRuns_ = 0;
+    }
+    return !planFailed_;
+}
+
 void Renderer::drawExterior(Model& model, const C3D_Mtx& world) {
     if (!model.loaded()) return;
     // Pull the normalized world plane back through placement and TTM
@@ -349,17 +386,22 @@ void Renderer::drawExterior(Model& model, const C3D_Mtx& world) {
     const auto& n = frustum_[kNearPlane];
     C3D_Mtx q;
     dequantizeWorld(q.m, world.m, model.posScale(), model.posOffset());
-    C3D_FVec plane;
-    for (int i = 0; i < 4; ++i)
-        plane.c[i] = n.x*q.r[0].c[i] + n.y*q.r[1].c[i] + n.z*q.r[2].c[i];
-    plane.w += n.w - 0.03125f;
+    auto plane = localPlane(n, q);
+    plane.w -= 0.03125f;
     const float radius = 32768.f * (fabsf(plane.x) + fabsf(plane.y) + fabsf(plane.z));
     if (!std::isfinite(radius) || !std::isfinite(plane.w) || plane.w < -radius) return;
-    drawStatic(model, world, nullptr, nullptr, nullptr, plane.w < radius ? &plane : nullptr);
+    if (planning_) {
+        if (plane.w >= radius) return;
+        const auto range = batchRange(model);
+        for (u32 i = range.first; !planFailed_ && i < range.end; ++i)
+            if (!prepareClip(model, model.batch(i), q)) planFailed_ = true;
+        return;
+    }
+    drawStatic(model, world, nullptr, nullptr, nullptr, plane.w < radius ? &q : nullptr);
 }
 
 void Renderer::drawStatic(Model& model, const C3D_Mtx& world, const Tints* tints, const C3D_Tex* const* slotTex,
-                          const BatchBounds* bounds, const C3D_FVec* clip) {
+                          const BatchBounds* bounds, const C3D_Mtx* clip) {
     if (!model.loaded()) return;
     auto range = batchRange(model);
     range.clip = clip;
@@ -560,53 +602,96 @@ bool Renderer::drawAdditive(const C3D_Mtx& world, const float (*xyz)[3], const u
     return true;
 }
 
-void Renderer::drawClipped(const Model& model, const Batch& batch, const C3D_FVec& plane) {
-    auto submit = [&](const void* vertices, u32 count) {
-        C3D_BufInfo* buf = C3D_GetBufInfo();
-        BufInfo_Init(buf);
-        BufInfo_Add(buf, vertices, kVertexStride, 3, 0x210);
-        batchState_.geometryValid = false;
-        ++stats_.bufferBinds;
-        C3D_DrawArrays(GPU_TRIANGLES, 0, count);
-        ++stats_.drawCalls;
-        stats_.triangles += count / 3;
-    };
-    for (int i = 0; i < numClipped_; ++i) {
-        const auto& run = clippedRuns_[i];
-        if (run.batch == &batch && !memcmp(&run.plane, &plane, sizeof(plane))) {
-            submit(run.vertices, run.count);
-            return;
-        }
+const Renderer::ClipBatch* Renderer::prepareClip(const Model& model, const Batch& batch, const C3D_Mtx& q) {
+    auto near = localPlane(frustum_[kNearPlane], q);
+    near.w -= 0.03125f;
+    // Side rejection depends on placement too. Parallel walls can share
+    // the same near plane while appearing on opposite sides of the screen.
+    for (unsigned i = 0; i < numClipped_; ++i) {
+        const auto& entry = clipBatches_[i];
+        if (entry.batch == &batch && !memcmp(&entry.plane, &near, sizeof(near)) &&
+            !memcmp(&entry.placement, &q, sizeof(q))) return &entry;
     }
-    if (batch.firstIndex > model.numTriangles() * 3 ||
-        batch.numIndices > model.numTriangles() * 3 - batch.firstIndex) return;
+    if (numClipped_ == sizeof(clipBatches_)/sizeof(ClipBatch) ||
+        batch.firstIndex > model.numTriangles()*3 ||
+        batch.numIndices > model.numTriangles()*3 - batch.firstIndex) return nullptr;
+    C3D_FVec sides[7];
+    for (int i = 0; i < 5; ++i) sides[i] = localPlane(frustum_[i], q);
+    sides[5] = localPlane(otherEye_[2], q);
+    sides[6] = localPlane(otherEye_[3], q);
     const auto* src = static_cast<const u8*>(model.vertices());
     const u32 base = model.absoluteIndices() ? 0 : batch.firstVertex;
+    if (base > model.numVertices()) return nullptr;
     const auto* indices = model.indices() + batch.firstIndex;
-    const u32 available = (kScratchBytes - scratchUsed_) / kVertexStride;
-    u32 count = 0;
+    unsigned end = numRuns_;
+    u32 bytes = 0;
     for (u32 i = 0; i + 2 < batch.numIndices; i += 3) {
-        ClipVertex tri[3], clipped[6];
+        ClipVertex tri[3];
+        int inside = 0;
+        auto distance = [](const C3D_FVec& plane, const ClipVertex& v) {
+            return plane.x*v.pos[0] + plane.y*v.pos[1] + plane.z*v.pos[2] + plane.w;
+        };
         for (int j = 0; j < 3; ++j) {
+            if (indices[i + j] >= model.numVertices() - base) return nullptr;
             const u32 index = base + indices[i + j];
-            if (index >= model.numVertices()) return;
-            memcpy(&tri[j], src + index * kVertexStride, kVertexStride);
+            memcpy(&tri[j], src + index*kVertexStride, kVertexStride);
+            inside += distance(near, tri[j]) >= 0;
         }
-        const unsigned n = clipTriangle(plane, tri, clipped);
-        if (!n) continue;
-        if (!scratch_ || n > available - count) {
-            ++stats_.modelsSkipped;
-            return;
+        if (!inside) continue;
+        auto outside = [&](int k) {
+            for (const auto& v : tri) if (distance(sides[k], v) >= -0.5f) return false;
+            return true;
+        };
+        if (outside(0) || outside(1) || outside(4) ||
+            ((outside(2) || outside(3)) && (outside(5) || outside(6)))) continue;
+        ClipRun* last = end > numRuns_ ? &clipRuns_[end-1] : nullptr;
+        if (inside == 3) {
+            if (!hasArea(tri[0], tri[1], tri[2])) continue;
+            if (last && last->indices && last->indices + last->count == indices + i) {
+                last->count += 3;
+                continue;
+            }
+            if (end == sizeof(clipRuns_)/sizeof(ClipRun)) return nullptr;
+            clipRuns_[end++] = {indices + i, src + base*kVertexStride, 3};
+        } else {
+            ClipVertex clipped[6];
+            const u32 n = clipTriangle(near, tri, clipped);
+            if (!n) continue;
+            if (!scratch_ || n*kVertexStride > kScratchBytes - scratchUsed_ - bytes) return nullptr;
+            u8* dst = scratch_ + scratchUsed_ + bytes;
+            if (last && !last->indices) last->count += n;
+            else {
+                if (end == sizeof(clipRuns_)/sizeof(ClipRun)) return nullptr;
+                clipRuns_[end++] = {nullptr, dst, n};
+            }
+            memcpy(dst, clipped, n*kVertexStride);
+            bytes += n*kVertexStride;
         }
-        memcpy(scratch_ + scratchUsed_ + count * kVertexStride, clipped, n * kVertexStride);
-        count += n;
     }
-    if (!count) return;
-    u8* vertices = scratch_ + scratchUsed_;
-    scratchUsed_ += count * kVertexStride;
-    GSPGPU_FlushDataCache(vertices, count * kVertexStride);
-    if (numClipped_ < kClippedRuns) clippedRuns_[numClipped_++] = {&batch, plane, vertices, count};
-    submit(vertices, count);
+    if (bytes) GSPGPU_FlushDataCache(scratch_ + scratchUsed_, bytes);
+    scratchUsed_ += bytes;
+    auto& entry = clipBatches_[numClipped_++];
+    entry = {&batch, q, near, numRuns_, end};
+    numRuns_ = end;
+    return &entry;
+}
+
+void Renderer::drawClipped(const Model& model, const Batch& batch, const C3D_Mtx& q) {
+    const auto* plan = prepareClip(model, batch, q);
+    if (!plan) { ++stats_.modelsSkipped; return; }
+    for (unsigned i = plan->first; i < plan->end; ++i) {
+        if (!hasCommandSpace()) { ++stats_.modelsSkipped; return; }
+        const auto& run = clipRuns_[i];
+        C3D_BufInfo* buf = C3D_GetBufInfo();
+        BufInfo_Init(buf);
+        BufInfo_Add(buf, run.vertices, kVertexStride, 3, 0x210);
+        batchState_.geometryValid = false;
+        ++stats_.bufferBinds;
+        if (run.indices) C3D_DrawElements(GPU_TRIANGLES, run.count, C3D_UNSIGNED_SHORT, run.indices);
+        else C3D_DrawArrays(GPU_TRIANGLES, 0, run.count);
+        ++stats_.drawCalls;
+        stats_.triangles += run.count / 3;
+    }
 }
 
 void Renderer::drawBatches(Model& model, BatchRange range, const Tints* tints, const C3D_Tex* const* slotTex,

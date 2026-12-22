@@ -392,6 +392,23 @@ static void checkDetailRange(Renderer& r) {
 }
 
 static void checkExterior(Renderer& r) {
+    // A cut within a fraction of a quantization step merges one
+    // intersection with the origin. Either fan half can be the survivor.
+    ClipVertex thin[3]{}, result[6];
+    thin[1].pos[0] = 10;
+    thin[2].pos[0] = -10;
+    thin[2].pos[1] = 10;
+    for (int sign : {1, -1}) {
+        assert(clipTriangle(FVec4_New(1,0,0,.01f), thin, result) == 3);
+        const auto *a = result[0].pos, *b = result[1].pos, *c = result[2].pos;
+        assert(sign*((b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])) > 0);
+        std::swap(thin[0], thin[1]);
+    }
+    thin[2].pos[1] = 0;
+    assert(!clipTriangle(FVec4_New(0,0,1,0), thin, result));
+    thin[0].pos[0] = thin[0].pos[1] = thin[1].pos[1] = thin[2].pos[0] = -32768;
+    thin[1].pos[0] = thin[2].pos[1] = 32767;
+    assert(clipTriangle(FVec4_New(0,0,1,0), thin, result) == 3);
     // Every combination of inside, outside and exactly on the plane.
     for (int a = -1; a <= 1; ++a) for (int b = -1; b <= 1; ++b) for (int c = -1; c <= 1; ++c) {
         ClipVertex in[3]{}, out[6];
@@ -464,18 +481,20 @@ static void checkExterior(Renderer& r) {
             r.endWorld();
         }
     }
-    // Force the fixed scratch limit. No partial batch or wrap into a
-    // previously submitted run, and a fresh frame can use the ring again.
+    // Exhaust the placement table during planning. No GPU call can
+    // escape a failed plan. A fresh frame can use the ring again.
     eye(r, 0);
     C3D_Mtx world;
     Mtx_Identity(&world);
     world.r[2].z = 20;
     const auto skipped = r.stats().modelsSkipped;
+    r.beginExteriorPlan();
+    clippedCount = 0;
     for (int i = 0; i < 700; ++i) {
         world.r[2].w = -2.f - i * .001f;
         r.drawExterior(m, world);
     }
-    assert(r.stats().modelsSkipped > skipped);
+    assert(!r.endExteriorPlan() && !clippedCount && r.stats().modelsSkipped == skipped);
     r.endWorld();
     eye(r, 0);
     clippedCount = 0;

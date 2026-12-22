@@ -331,6 +331,16 @@ void CogBuildings::draw(render::Renderer& renderer, const net::Client& client, u
         Mtx_RotateZ(&m, e.h * kDegToRad, true);
         renderer.drawModel(const_cast<render::Model&>(kart_), m);
     }
+    if (streetReady_) drawReplacements(renderer, client, drawMs);
+}
+
+void CogBuildings::prepareStreet(Place& place, render::Renderer& renderer, const net::Client& client, uint32_t drawMs) {
+    renderer.beginExteriorPlan();
+    drawReplacements(renderer, client, drawMs);
+    streetReady_ = place.zone().applyStreetMask(renderer.endExteriorPlan());
+}
+
+void CogBuildings::drawReplacements(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const {
     for (int i = 0; i < numHidden_; ++i) {
         const bool office = hiddenDept_[i] == kFieldOffice;
         if (renderer.inView(landmarkBounds_[i])) {
@@ -491,19 +501,36 @@ void CogBuildings::loadExterior(uint32_t zone, data::SnapshotBytes* exterior) {
     for (const auto& street : legacy::streets) {
         if (zone != street.zone || flats != street.count) continue;
         uint32_t checksum = 2166136261u;
-        const auto* bytes = reinterpret_cast<const uint8_t*>(flats_);
-        for (size_t i = 0; i < flats * sizeof(Flat); ++i)
-            checksum = (checksum ^ bytes[i]) * 16777619u;
-        if (checksum != street.checksum) break;
+        auto hash = [&](const void* data, size_t size) {
+            const auto* bytes = static_cast<const uint8_t*>(data);
+            for (size_t i = 0; i < size; ++i) checksum = (checksum ^ bytes[i]) * 16777619u;
+        };
+        // Placement indices are relative to each block. Check the entire
+        // partition and every permutation before moving even the first row.
+        bool valid = size_t(street.first) + flats <= sizeof(legacy::placement);
+        for (int i = 0; valid && i < count; ++i) {
+            const Block& b = blocks_[i];
+            hash(&b.block, 2);
+            hash(&b.numFlats, 2);
+            hash(flats_ + b.firstFlat, b.numFlats * sizeof(Flat));
+            bool used[48]{};
+            valid = b.numFlats <= 48;
+            for (int j = 0; valid && j < b.numFlats; ++j) {
+                const unsigned src = legacy::placement[street.first + b.firstFlat + j];
+                valid = src < b.numFlats && !used[src];
+                if (valid) used[src] = true;
+            }
+        }
+        if (!valid || checksum != street.checksum) break;
         Flat saved[48];
         for (int i = 0; i < count; ++i) {
             const Block& b = blocks_[i];
-            if (!b.numFlats || b.numFlats > 48) continue;
+            if (!b.numFlats) continue;
             Flat* dst = flats_ + b.firstFlat;
             memcpy(saved, dst, b.numFlats * sizeof(Flat));
             for (int j = 0; j < b.numFlats; ++j) {
                 const int src = legacy::placement[street.first + b.firstFlat + j];
-                if (src == j || src >= b.numFlats) continue;
+                if (src == j) continue;
                 auto* rows = dst[j].rows;
                 memcpy(rows, saved[src].rows, sizeof(dst[j].rows));
                 // Keep the full rotation, including slightly tilted walls.
@@ -531,6 +558,7 @@ void CogBuildings::unloadExterior() {
     flats_ = nullptr;
     boxes_ = nullptr;
     numBlocks_ = 0;
+    streetReady_ = false;
     numHidden_ = 0;
     hideRevision_ = 0;
     for (render::Model& m : landmarks_) m.unload();
@@ -668,20 +696,18 @@ bool overlapsBox(const render::BatchBounds& bounds, const float* rows, const flo
 }
 } // namespace
 
-void CogBuildings::zoneDrawHook(void* user, render::Model& model, bool far) {
+bool CogBuildings::zoneDrawHook(void* user, render::Model& model, bool far) {
     CogBuildings& self = *static_cast<CogBuildings*>(user);
-    if (model.hiddenRevision() == self.hideRevision_) return;
+    if (model.hiddenRevision() == self.hideRevision_) return true;
     if (!self.numHidden_) {
-        model.setHidden(0, nullptr, nullptr);
-        return;
+        return model.setHidden(0, nullptr, nullptr);
     }
     const float* lo = model.boundsMin();
     const float* hi = model.boundsMax();
     bool overlap = true;
     for (int k = 0; k < 3; ++k) overlap = overlap && lo[k] <= self.hideHi_[k] + 0.1f && self.hideLo_[k] - 0.1f <= hi[k];
     if (!overlap) {
-        model.setHidden(self.hideRevision_, nullptr, nullptr);
-        return;
+        return model.setHidden(self.hideRevision_, nullptr, nullptr);
     }
     auto prepare = [](void* user, const render::BatchBounds* region) {
         auto& test = *static_cast<HideCandidates*>(user);
@@ -722,7 +748,7 @@ void CogBuildings::zoneDrawHook(void* user, render::Model& model, bool far) {
     test.owner = &self;
     test.spans = spans;
     self.hideFar_ = far;
-    model.setHidden(self.hideRevision_, &CogBuildings::hideTest, &test, prepare);
+    return model.setHidden(self.hideRevision_, &CogBuildings::hideTest, &test, prepare);
 }
 
 // bake_cog_exterior.py: three corners in one hide box, not all within 0.4 of the building's

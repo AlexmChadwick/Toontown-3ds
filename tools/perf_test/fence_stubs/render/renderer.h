@@ -15,6 +15,7 @@ public:
     unsigned bytes = 0, submitted = 0;
     unsigned revision = 0;
     unsigned hiddenRevision() const { return revision; }
+    void setHidden(unsigned rev, void*, void*) { assert(submitted < epoch); revision = rev; }
     ~Model() { unload(); }
     bool loaded() const { return bytes != 0; }
     unsigned linearBytes() const { return bytes; }

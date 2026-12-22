@@ -237,8 +237,8 @@ void Model::swap(Model& o) {
     std::swap(hideCount_, o.hideCount_);
 }
 
-void Model::setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare) {
-    if (revision == hideRevision_ || !indices_) return;
+bool Model::setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare) {
+    if (revision == hideRevision_ || !indices_) return true;
     const size_t bytes = numIndices_ * sizeof(u16);
     const bool restored = hideCount_ != 0;
     if (restored) {
@@ -246,7 +246,6 @@ void Model::setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare
         for (u16 b = 0; b < numBatches_; ++b) batches_[b].numIndices = hideSaved_[b];
     }
     hideCount_ = 0;
-    hideRevision_ = revision;
     if (hide) {
         const s16* v = static_cast<const s16*>(vertices_);
         const auto* bounds = boundsData();
@@ -282,7 +281,7 @@ void Model::setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare
                     // Copy only on the first actual hit in a resident chunk.
                     if (!hideSaved_) {
                         hideSaved_ = static_cast<u32*>(malloc(numBatches_ * sizeof(u32) + bytes));
-                        if (!hideSaved_) return;
+                        if (!hideSaved_) return false;
                         for (u16 j = 0; j < numBatches_; ++j) hideSaved_[j] = batches_[j].numIndices;
                         memcpy(hideSaved_ + numBatches_, indices_, bytes);
                     }
@@ -298,10 +297,12 @@ void Model::setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare
             }
         }
     }
-    if (!hideCount_ && !restored) return;
+    hideRevision_ = revision;
+    if (!hideCount_ && !restored) return true;
 #ifdef __3DS__
     GSPGPU_FlushDataCache(indices_, numIndices_ * sizeof(u16));
 #endif
+    return true;
 }
 
 void Model::setSignLodBias(float bias) {

@@ -34,7 +34,8 @@ The assembler records the NodePath of each DNA flat by node identity. Repeated
 names in a block make Panda search order ambiguous. Loopy Lane block 4 had
 a 20-unit wall where the DNA called for 10 and left a gap at the next join.
 For existing TSB2 files the loader checks the street, flat count and checksum
-of the flat records before applying the old placement permutation. It keeps
+of each block ID, row count and flat records in file order. It verifies
+every block has a complete permutation before moving any rows. It keeps
 each DNA entry's width, height, wall and door while recovering the placement.
 The table uses one byte per flat. Regenerate it with
 `python3 -I tools/pipeline/legacy_cog_flats.py OLD/zones NEW/zones` after
@@ -43,8 +44,13 @@ as inputs. Corrected and unknown arrays pass through unchanged.
 
 The renderer draws both sides of the replacement wall cards and landmark
 shells. The camera can see their backs around street corners. Each eye
-still tests placed bounds independently and clips replacement triangles
-against the near plane. Signs and elevator decals retain facing tests.
+still tests placed bounds independently. Before masking the street the
+renderer checks both frusta and prepares a single ordered list of runs for
+each batch crossing the near plane. Inside triangles use the original
+indices. Only crossings that survive side and far rejection need vertices
+in the shared 64 KiB ring. A 64-bit cross product rejects each collapsed
+triangle after rounding, including either half of a clipped quad. Signs
+and elevator decals retain facing tests.
 
 The street mesh is baked flat. The Zone hook tests each original Toon
 triangle against the hide boxes, excluding the base and keep boxes around
@@ -53,7 +59,11 @@ meshes use the centroid. On the first hit, Model::setHidden saves the
 chunk's indices and batch counts on the heap (two bytes per index and four
 per batch). It packs surviving triangles in their original order, skips
 empty draws and restores the saved data before applying a new mask.
-Replacement models never pass through this hook.
+The revision changes only after success. If a backup allocation fails or
+the renderer runs out of vertices or run records, the zone restores every
+eligible chunk and draws the original street for both eyes. The next frame
+can retry the same ownership revision. Replacement models never pass
+through this hook.
 
 Door exits of a Cog-owned block are ignored,
 and boarding uses the elevator. The Toon block's collision stays (the Cog landmark covers

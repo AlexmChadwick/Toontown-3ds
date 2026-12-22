@@ -1,46 +1,5 @@
 // Run with tools/perf_test/hidden_replay.sh <data>/zones/*.tsb
-#include <citro3d.h>
-#include <citro2d.h>
-#include <algorithm>
-#include <cassert>
-#include <cstdio>
-#include <cstring>
-#include <ctime>
-#include <string>
-#include <vector>
-
-// Unused drawing functions in cog_buildings.cpp are stripped at link time.
-struct C3D_FogLut {};
-struct C3D_RenderTarget {};
-struct shaderProgram_s {};
-struct DVLB_s {};
-u64 osGetTime();
-void Mtx_Identity(C3D_Mtx*);
-void Mtx_Translate(C3D_Mtx*, float, float, float, bool);
-void Mtx_RotateZ(C3D_Mtx*, float, bool);
-void C2D_TextBufDelete(C2D_TextBuf);
-C2D_TextBuf C2D_TextBufNew(unsigned);
-void C2D_TextGetDimensions(const C2D_Text*, float, float, float*, float*);
-constexpr int C2D_WithColor = 1;
-u32 C2D_Color32f(float, float, float, float);
-void C2D_DrawText(const C2D_Text*, int, float, float, float, float, float, u32);
-
-#define private public
-#include "render/model.h"
-#include "world/cog_buildings.h"
-#include "core/read_snapshot.h"
-#undef private
-#include "model_host.h"
-#include "world/asset_loader.h"
-#include "world/cog_buildings.cpp"
-
-void tt::world::AssetLoader::cancel(tt::world::LoadTicket) {
-    assert(false && "geometry replay has no queued asset tickets");
-}
-
-using tt::render::Model;
-using tt::render::ModelStaging;
-using tt::world::CogBuildings;
+#include "exterior_fixture.h"
 
 void Mtx_Identity(C3D_Mtx* m) {
     *m = {};
@@ -55,17 +14,6 @@ void tt::render::Renderer::drawExterior(Model& model, const C3D_Mtx&) {
     for (unsigned i = 0; i < model.numBatches(); ++i)
         assert(model.batch(i).numIndices && (model.batch(i).flags & 1));
     ++submissions;
-}
-
-static void geometry(Model& model, const std::string& path) {
-    FILE* f = fopen(path.c_str(), "rb");
-    assert(f && !fseek(f, 0, SEEK_END));
-    ModelStaging job;
-    assert(job.read(f, 0, ftell(f), nullptr, true));
-    fclose(f);
-    job.numTextures_ = 0;
-    while (job.pump(model, 10000) == ModelStaging::Result::Pending) {}
-    assert(model.loaded());
 }
 
 // The DNA has small seam overlaps (up to 0.2 units). A larger overlap
@@ -232,6 +180,79 @@ struct Chunk {
 };
 static_assert(sizeof(Chunk) == 104);
 
+static void allocationFailure() {
+    for (bool absolute : {false, true}) {
+        Model m;
+        m.numVertices_ = 4;
+        m.vertices_ = calloc(4, 16);
+        m.numBatches_ = 1;
+        m.batches_ = static_cast<tt::render::Batch*>(calloc(1, sizeof(tt::render::Batch)));
+        auto& b = m.batches_[0];
+        b.firstVertex = 1;
+        b.numVertices = 3;
+        b.numIndices = m.numIndices_ = 999*3;
+        m.absoluteIndices_ = absolute;
+        m.indices_ = static_cast<u16*>(malloc(m.numIndices_*2));
+        for (u32 i = 0; i < m.numIndices_; ++i) m.indices_[i] = i%3 + absolute;
+        std::vector<u16> original(m.indices_, m.indices_ + m.numIndices_);
+        auto hide = [](void*, const float*, const float*, const float*) { return true; };
+        tt::render::failAllocation = true;
+        assert(!m.setHidden(17, hide, nullptr));
+        assert(!tt::render::failAllocation && !m.hiddenRevision() && !m.hideCount_);
+        assert(b.numIndices == m.numIndices_ && std::equal(original.begin(), original.end(), m.indices_));
+        assert(m.setHidden(17, hide, nullptr) && m.hiddenRevision() == 17);
+        assert(m.hideCount_ == 999 && !b.numIndices);
+        assert(m.setHidden(0, nullptr, nullptr) && b.numIndices == m.numIndices_);
+        assert(std::equal(original.begin(), original.end(), m.indices_));
+    }
+    puts("Mask allocation failure and retry of revision 17 passed for both index formats");
+}
+
+// Split the first two rows from block 4, retaining the original sequence
+// of flat bytes. Also try changing only the final block ID.
+static void checkPartition(const std::string& path) {
+    for (bool split : {true, false}) {
+        tt::data::SnapshotBytes input;
+        assert(input.read(path.c_str()));
+        auto* raw = static_cast<u8*>(input.bytes_);
+        std::vector<u8> original;
+        size_t pos = 8, block4 = 0, last = 0;
+        u16 count;
+        memcpy(&count, raw+6, 2);
+        for (int i = 0; i < count; ++i) {
+            u16 h[5];
+            memcpy(h, raw+pos, sizeof(h));
+            if (h[0] == 4) block4 = pos;
+            last = pos;
+            pos += 84;
+            original.insert(original.end(), raw+pos, raw+pos+52*h[2]);
+            pos += 52*h[2]+72*(h[3]+h[4]);
+        }
+        assert(block4 && pos == input.size_);
+        if (split) {
+            std::vector<u8> data(raw, raw+input.size_);
+            const size_t boundary = block4+84+104;
+            data.insert(data.begin()+boundary, raw+block4, raw+block4+84);
+            const u16 prefix[] = {999, 0, 2, 0, 0};
+            memcpy(data.data()+block4, prefix, sizeof(prefix));
+            ++count;
+            memcpy(data.data()+6, &count, 2);
+            data[boundary+4] -= 2;
+            input.size_ = data.size();
+            free(input.bytes_);
+            input.bytes_ = malloc(input.size_);
+            memcpy(input.bytes_, data.data(), input.size_);
+        } else raw[last] ^= 64;
+        strcpy(input.path_, "sdmc:/3ds/toontown3ds/data/zones/2200.tsb");
+        CogBuildings changed;
+        changed.exteriorOk_ = true;
+        changed.loadExterior(2200, &input);
+        assert(changed.numBlocks_ == count && !memcmp(changed.flats_, original.data(), original.size()));
+        changed.unloadExterior();
+    }
+    puts("Loopy split block and altered last ID kept all flat rows unchanged");
+}
+
 static void street(std::string path) {
     const auto base = path.substr(0, path.size() - 4);
     const auto zone = std::stoi(base.substr(base.find_last_of('/') + 1));
@@ -264,6 +285,7 @@ static void street(std::string path) {
         }
         expected.unloadExterior();
     }
+    if (zone == 2200) checkPartition(path);
     if (zone == 2200) checkFacades(cog, base.substr(0, base.find_last_of('/') + 1) + "../cogbldg/");
     FILE* f = fopen((base + ".tz").c_str(), "rb");
     u32 header[16];
@@ -326,6 +348,7 @@ static void street(std::string path) {
 
 int main(int argc, char** argv) {
     assert(argc > 1);
+    allocationFailure();
     for (int i = 1; i < argc; ++i) street(argv[i]);
     printf("%d street files, %u near + %u far models, %u cases, %llu triangles, %llu omitted\n",
            argc - 1, nearModels, farModels, cases, triangles, omitted);

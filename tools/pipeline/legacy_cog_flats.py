@@ -61,9 +61,11 @@ constexpr uint8_t placement[] = {''')
         indices = []
         for (a, before), (b, after) in zip(blocks(old / path.name), blocks(path), strict=True):
             assert a == b and len(before) == len(after)
-            for byte in before:
+            order = list(permutation(before, after))
+            assert sorted(order) == list(range(len(order)))
+            for byte in struct.pack('<HH', a, len(order)) + before:
                 checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
-            indices.extend(permutation(before, after))
+            indices.extend(order)
         print('    //', path.stem)
         for i in range(0, len(indices), 28):
             print('    ' + ', '.join(map(str, indices[i:i+28])) + ',')
