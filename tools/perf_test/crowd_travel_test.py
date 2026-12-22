@@ -14,13 +14,16 @@ from loopy import Fixture, fake
 
 def capture(hq=False, target=60):
     lines = ['boot: Old 3DS, romfs 00000000', 'boot: game data bundled', 'audio: DSP memory mapped',
-             f'[0] display: {target} fps target', 'autotest: start world script', 'stereo: enabled (slider 0.00)',
+             f'display: {target} fps target', 'autotest: start world script (30 steps)', 'stereo: enabled (slider 0.00)',
              'net: playing as 100000100 "Test Toon" laff 27/42', 'net: in zone 2000 of district 1 with 48 toons']
+    lines = ['[0] ' + line for line in lines]
     tick = 0
 
-    def step(label, windows, remote):
-        nonlocal tick
+    def step(label):
         lines.append(f"[{tick * 1000}] autotest: step {tick} '{label}'")
+
+    def sample(label, windows, remote):
+        nonlocal tick
         for _ in range(windows):
             tick += 1
             pace = 'late 2 longest 70' if tick == 1 else f'late 0 longest {60 // target}'
@@ -34,27 +37,32 @@ def capture(hq=False, target=60):
     def cross(kind, zone):
         events = [f'transition: {kind} out start -> zone {zone}', f'load: cover zone {zone}',
                   f'net: now in zone {zone}', f'transition: {kind} in complete in zone {zone}']
+        if kind != 'teleport':
+            events[0] += (' (doId 123, start: -1.00, 2.00)' if kind == 'door'
+                          else ' (start: -1.00, 2.00, dur: 1.00)')
+            events[3] += ' (pos: -1.00, 2.00, 0.00, h: 90.0)'
         lines.extend(f'[{tick * 1000}] {event}' for event in events)
 
     for label in travel.MOTION:
-        step(label, 3, 48)
+        step(label)
+        sample(label, 3, 48)
     for lane, zone, control in [('Loopy Lane', 2226, 'touch'), ('Punchline Place', 2301, 'pad')]:
         label = 'travel: ' + lane
-        step(label, 0, 48)
+        step(label)
         cross('tunnel', zone)
-        step(label, 11, 0)
+        sample(label, 11, 0)
         if hq and zone == 2226:
             for side, zone in zip(travel.DOORS, (2742, 2200, 2742, 2200)):
-                step('travel: ' + side, 0, 0)
+                step('travel: ' + side)
                 cross('door', zone)
-                step('travel: ' + side, 7, 0)
+                sample('travel: ' + side, 7, 0)
         label = 'travel: Playground ' + control
-        step(label, 0, 0)
+        step(label)
         if control == 'pad':
-            lines.append('padnav: tab_map activate 100')
-        lines.append(f'map: playground from {zone} -> 2000')
+            lines.append(f'[{tick * 1000}] padnav: tab_map activate 100')
+        lines.append(f'[{tick * 1000}] map: playground from {zone} -> 2000')
         cross('teleport', 2000)
-        step(label, 8, 48)
+        sample(label, 8, 48)
     return '\n'.join(lines + [f'[{tick * 1000 + 500}] autotest: finished windows {tick} '
                              f'starts {tick * target} late 2 ticks {tick * 268111856}'])
 
@@ -92,6 +100,31 @@ class Route(unittest.TestCase):
             self.assertTrue(all(s.startswith(selected) for s in travel.STREETS))
             self.assertEqual('travel: inside front'.startswith(selected), extended)
             self.assertEqual('stride: run'.startswith(selected), not extended)
+
+    def test_route_records(self):
+        for target in (30, 60):
+            for hq in (False, True):
+                log = capture(hq, target)
+                options = dict(hq=hq, target=target)
+                count = self.check(log, **options)
+                for marker in ('net: now in zone 2226', 'padnav: tab_map activate 100',
+                               'map: playground from 2301 -> 2000', 'net: in zone 2000 of district 1 with 48 toons',
+                               'transition: teleport in complete in zone 2000', 'autotest: step 21 \'travel: Loopy Lane\''):
+                    line = next(x for x in log.splitlines() if x.endswith(marker))
+                    for bad in (line.replace(marker, f'net: district 1 "{marker}"'), marker, line + '.5'):
+                        with self.subTest(bad=bad, **options), self.assertRaises(ValueError):
+                            self.check(log.replace(line, bad, 1), **options)
+                before = '[2000] pacing:'
+                for quote in ('prof: late example', 'toons 0 remote 0 pos x', 'cmdbuf 1% skipped 1 x',
+                              'shot: image', 'net: ejected', 'net: now in zone 2226'):
+                    extra = f'[2000] net: district 1 "{quote}"\n'
+                    self.assertEqual(self.check(log.replace(before, extra + before), **options), count)
+                for old, bad in ((before, '[2000] prof: late 2 vblanks\n' + before),
+                                 (before, '[1000]] stats: bad\n' + before),
+                                 ('cpu 4.00', 'cpu 4.0'), ('gpu 1.00', 'gpu ' + '9' * 41 + '.00'),
+                                 ('dur: 1.00)', 'dur: 1.00) extra')):
+                    with self.subTest(bad=bad, **options), self.assertRaises(ValueError):
+                        self.check(log.replace(old, bad, 1), **options)
 
     def test_bad_runs(self):
         original = capture(True)

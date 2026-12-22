@@ -23,7 +23,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/perf_test'))
-from frame_report import MOTION, STREETS, paired_windows
+from frame_report import MOTION, STREETS, paired_windows, require_events
 
 PEERS = 48
 FIRST = 100001000
@@ -46,7 +46,7 @@ def selection(hq):
     return result
 
 
-def check_route(log, hq):
+def check_route(run, hq):
     zones = [('tunnel', 2226)]
     if hq:
         zones += [('door', 2742), ('door', 2200)] * 2
@@ -55,63 +55,60 @@ def check_route(log, hq):
     for kind, number in zones:
         expected.extend([f'transition: {kind} out start -> zone {number}', f'load: cover zone {number}',
                          f'net: now in zone {number}', f'transition: {kind} in complete in zone {number}'])
-    crossings = re.findall(r'(?:transition: \w+ (?:out start ->|in complete in)|load: cover|net: now in) zone \d+',
-                           log)
-    require(crossings == expected, 'incomplete, extra or out-of-order zone crossings')
+    crossings = run.crossings
+    require([line for _, line in crossings] == expected, 'incomplete, extra or out-of-order zone crossings')
 
-    # The table can partially fill before the network announces a zone. Only
-    # require stable counts after arrival, until the next departure starts.
-    sections = re.split(r'transition: \w+ in complete in zone \d+', log)
+    joined = [pos for pos, line in run.events
+              if re.fullmatch(r'net: in zone 2000 of district [0-9]+ with 48 toons', line)]
+    require(len(joined) == 1, 'missing or duplicate initial crowd')
+    labels = ['Loopy Lane', *(DOORS if hq else ()), 'Playground touch', 'Punchline Place', 'Playground pad']
+    # Use file positions even when a step, a transition and a sample share a timestamp.
+    start, zone = joined[0], 2000
     full = []
-    for zone, section in zip([2000] + [z for _, z in zones], sections):
-        stable = re.split(r'transition: \w+ out start', section, maxsplit=1)[0]
-        counts = [int(n) for n in re.findall(r' remote (\d+) pos ', stable)]
+    for i in range(len(zones) + 1):
+        stop = crossings[4 * i][0] if i < len(zones) else run.finish
+        counts = [remote for pos, _, _, remote in run.diagnostics if start < pos < stop]
         want = PEERS if zone == 2000 else 0
         require(len(counts) >= 2 and all(n == want for n in counts),
                 f'expected {want} remote slots in zone {zone}, got {counts}')
         if want:
             full.append(len(counts))
-
-    markers = ['net: in zone 2000 of district', 'with 48 toons', " 'travel: Loopy Lane'",
-               'transition: tunnel in complete in zone 2226']
-    if hq:
-        for direction, (_, zone) in zip(DOORS, zones[1:5]):
-            markers.extend([f" 'travel: {direction}'", f'transition: door in complete in zone {zone}'])
-    markers.extend([" 'travel: Playground touch'", f'map: playground from {2200 if hq else 2226} -> 2000',
-                    'transition: teleport in complete in zone 2000', " 'travel: Punchline Place'",
-                    'transition: tunnel in complete in zone 2301', " 'travel: Playground pad'",
-                    'padnav: tab_map activate 100', 'map: playground from 2301 -> 2000',
-                    'transition: teleport in complete in zone 2000', 'autotest: finished'])
-    for marker in markers:
-        _, found, log = log.partition(marker)
-        require(found, 'missing or out of order: ' + marker)
+        if i == len(zones):
+            break
+        arrival = crossings[4 * i + 3][0]
+        label = 'travel: ' + labels[i]
+        steps = [pos for pos, _, name in run.steps if start < pos < arrival and name == label]
+        require(steps, 'missing or out of order: ' + label)
+        if zones[i][0] == 'teleport':
+            pad = ['padnav: tab_map activate 100'] if zone == 2301 else []
+            require_events(run.events, steps[0], stop, [*pad, f'map: playground from {zone} -> 2000'])
+        start, zone = arrival, zones[i][1]
     return full
 
 
 def check(log, *, hq=False, stereo=False, new=False, target=60):
-    for error in ('PANIC:', 'load: failed', 'net: PARSE', 'net: ejected', 'reconnect wait',
-                  'ndspInit failed', 'audio: cannot open', 'not enough linear memory', 'shot: ',
-                  'autotest: TIMEOUT', 'assets: batch failed'):
-        require(error not in log, error)
     profile = 'New' if new else 'Old'
-    for marker in (f'boot: {profile} 3DS,', 'boot: game data bundled', 'audio: DSP memory mapped',
-                   'laff 27/42', 'autotest: start world script'):
-        require(log.count(marker) == 1, 'missing or duplicate: ' + marker)
-    require(re.findall(r'stereo: (.*)', log) == [f'enabled (slider {int(stereo)}.00)'], 'wrong stereo mode')
     run = paired_windows(log)
+    run.check_route_errors(audio=True)
+    run.check_no_shots()
+    messages = [line for _, line in run.events]
+    for marker in (f'boot: {profile} 3DS, romfs 00000000', 'boot: game data bundled', 'audio: DSP memory mapped'):
+        require(messages.count(marker) == 1, 'missing or duplicate: ' + marker)
+    for pattern in (r'net: playing as [0-9]+ ".*" laff 27/42', r'autotest: start world script \([0-9]+ steps\)'):
+        require(sum(bool(re.fullmatch(pattern, line)) for line in messages) == 1, 'missing or duplicate: ' + pattern)
+    require([line for line in messages if line.startswith('stereo:')] ==
+            [f'stereo: enabled (slider {int(stereo)}.00)'], 'wrong stereo mode')
     require(run.targets == [target], 'unexpected frame rate or switch')
     rows = [row for _, _, row in run.windows]
     require(rows and rows[0][0] == 'idle' and rows[0][-1] == 'startup', 'missing startup sample')
     require(all(r[2] and r[4] and r[5] for r in rows), 'empty frame measurement')
-    skipped = re.findall(r'cmdbuf \d+% skipped (\d+) ', log)
-    slots = re.findall(r' toons (\d+) remote (\d+) pos ', log)
-    require(len(rows) == len(skipped) == len(slots), 'missing sample data')
-    require(all(int(n) == 0 for n in skipped), 'skipped model submissions')
-    require(all(int(n) == 0 and int(count) <= PEERS for n, count in slots), 'invalid stress or remote count')
+    for _, skipped, toons, remote in run.diagnostics:
+        require(skipped == 0, 'skipped model submissions')
+        require(toons == 0 and remote <= PEERS, 'invalid stress or remote count')
     require(run.steps and run.steps[0][1:] == (0, 'idle') and run.steps[0][0] < run.windows[0][0],
             'missing initial idle step')
     require(all(elapsed < 1800 for _, elapsed, _ in run.windows[1:]), 'gap in one-second counters')
-    full = check_route(log, hq)
+    full = check_route(run, hq)
     first, *rest = rows
     measured = set(r[0] for r in rest)
     required = [*MOTION[1:], *STREETS]
@@ -130,7 +127,7 @@ def check(log, *, hq=False, stereo=False, new=False, target=60):
     require(not late, 'late starts in ' + ', '.join(r[0] for r in rest if r[3]))
     # A missed start near the end of the route may fall after the last
     # complete counter. Reject it even though no next sample was emitted.
-    require('prof: late ' not in log[run.windows[0][0]:], 'late trace outside measured windows')
+    require(not run.late_after_startup(), 'late trace outside measured windows')
     require(all(target - 2 <= r[2] <= target + 2 and target - 2 <= r[5] <= target + 2 for r in rest),
             'frame counts or measured rate outside the target cadence')
     return starts
@@ -247,6 +244,6 @@ if __name__ == '__main__':
         require(args.run or not args.runner, '--runner needs --run')
         require(args.seconds > 0, 'expected a positive timeout')
         log_path = asyncio.run(run(args)) if args.run else args.path
-        check(log_path.read_text(), hq=args.hq, stereo=args.stereo, new=args.new, target=args.target)
+        check(log_path.read_bytes().decode(), hq=args.hq, stereo=args.stereo, new=args.new, target=args.target)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))

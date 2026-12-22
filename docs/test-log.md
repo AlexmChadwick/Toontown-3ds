@@ -4305,3 +4305,20 @@ The clean locked devkitARM 3DSX build passed without C++ warnings.
 Four assembler newline warnings and the crtn.o GNU-stack warning remain.
 Logs were synthetic. Azahar was unavailable. No console run or device
 FPS, heap, linear or VRAM measurements.
+
+### 2026-12-22 - QA-20261119-871 route and diagnostic checks
+
+Linux on 6e7f6b7d with the parser changes passed 16 frame tests and
+six crowd tests. All 256 CLI probes returned the expected status for
+motion, street, HQ and both crowd routes at both crowd rates. They
+covered quoted markers, misplaced crossings and boot, damaged timestamps
+and invalid numeric fields. The street and HQ sweep accepted 70 intact
+captures and rejected all 2,753 single-window deletions.
+
+The locked round_host.sh passed 40 native checks against the 37-zone
+bake. The locked run.sh passed the sanitizer and LevelSpec checks.
+The view sweep still found three texture budget overruns at each
+New rate. The clean locked devkitARM 3DSX build had no C++ warnings.
+Four assembler newline warnings and the crtn.o GNU-stack warning remain.
+All captures were synthetic. No Azahar or hardware run, and no device
+FPS, heap, linear memory or VRAM measurements.

@@ -43,7 +43,8 @@ def street_steps():
         cell = 2226 if i < 4 else 2301
         events = ''
         if name in ('Loopy Lane', 'Punchline Place'):
-            events = f'net: now in zone {cell}\ntransition: tunnel in complete in zone {cell}\n'
+            events = (f'net: now in zone {cell}\n'
+                      f'transition: tunnel in complete in zone {cell} (pos: 1.00, -2.00, 0.00, h: 90.0)\n')
         if name.startswith('Playground'):
             if name == 'Playground pad':
                 events += 'padnav: tab_map activate 100\n'
@@ -61,8 +62,9 @@ def hq_steps():
             events = ''
             if i in (2, 4):
                 zone = 2520 if i == 2 else 2000
-                events = (f'transition: door out start -> zone {zone}\nload: cover zone {zone}\n'
-                          f'transition: door in complete in zone {zone}\n')
+                events = (f'transition: door out start -> zone {zone} (doId 123, start: 1.00, -2.00)\n'
+                          f'load: cover zone {zone}\n'
+                          f'transition: door in complete in zone {zone} (pos: 1.00, -2.00, 0.00, h: 90.0)\n')
             yield 'ttc_hq: ' + step, seconds, events
 
 
@@ -164,7 +166,7 @@ class FrameReportTest(unittest.TestCase):
 
     def test_hq_completion_boundary(self):
         log = capture(hq_steps)
-        self.assertEqual(check_hq(log + '[38401] shutdown: complete\n'), 2220)
+        self.assertEqual(check_hq(log + '[38401] net: in zone -> idle\n[38401] shutdown: complete\n'), 2220)
         lines = log.splitlines(keepends=True)
         start = next(i for i, line in enumerate(lines) if 'autotest: step 9 ' in line)
         for moved in ([start + 3], range(start, start + 4)):
@@ -187,6 +189,56 @@ class FrameReportTest(unittest.TestCase):
             for prefix in ('', '[2025x] ', '[20250 ', '20250] ', '[20250]  ', '[20250]', '[20 250] '):
                 with self.subTest(prefix=prefix), self.assertRaises(ValueError):
                     check(log.replace(completion, prefix + 'stats: bad\n' + completion))
+
+    def test_damaged_timestamp(self):
+        log = capture(hq_steps)
+        for prefix in ('[38401:0]', '[1000]]', '[[1000]]', '[1000]:', '[１０００]', '[1000.0]', '[1000]  '):
+            with self.subTest(prefix=prefix):
+                with self.assertRaisesRegex(ValueError, 'timestamp'):
+                    check_hq(log + f"{prefix} autotest: step 42 'extra'\n")
+                with self.assertRaisesRegex(ValueError, 'timestamp'):
+                    check_hq(log.replace('[38400] autotest:', prefix + ' stats: bad\n[38400] autotest:'))
+
+    def test_diagnostic_and_crossing_fields(self):
+        log = capture(hq_steps)
+        huge = '9' * 41
+        self.rejected(check_hq, log, [
+            ('cmdbuf 12%', 'cmdbuf 101%'), ('cpu 5.00', 'cpu 5.0'), ('gpu 2.10', 'gpu 2.100'),
+            ('gpu 2.10', f'gpu {huge}.00'),
+            ('pos -1.0', 'pos -1.00'), ('pos -1.0', f'pos {huge}.0'), ('h 0 window', f'h {huge} window'),
+            ('load: cover zone 2520', 'load: cover zone 2520.5'), ('zone 2520', 'zone 4294967296'),
+            ('doId 123', 'doId 4294967296'), ('start: 1.00', 'start: 1.0'),
+            ('h: 90.0)', 'h: 90.0) extra'), (' (doId 123, start: 1.00, -2.00)', '')])
+        self.assertEqual(check_hq(log.replace('h 0 window', 'h -0 window')), 2220)
+
+    def test_hq_crossing_intervals(self):
+        # Equal timestamps isolate file order from the monotonic clock check.
+        lines = re.sub(r'^\[[0-9]+\]', '[0]', capture(hq_steps), flags=re.M).splitlines(True)
+        events = [line for line in lines if line.startswith(('[0] transition:', '[0] load:'))]
+        base = [line for line in lines if line not in events]
+        with self.assertRaises(ValueError):
+            check_hq(''.join(base[:-1] + events + base[-1:]))
+        with self.assertRaises(ValueError):
+            check_hq(''.join(lines[1:] + lines[:1]))
+        for approach, dest in ((0, 2), (3, 4), (5, 7), (8, 9)):
+            first = next(j for j, x in enumerate(lines) if f'step {dest} ' in x) + 1
+            rest = lines[:first] + lines[first + 3:]
+            begin = next(j for j, x in enumerate(rest) if f'step {approach} ' in x)
+            with self.assertRaises(ValueError):
+                check_hq(''.join(rest[:first - 1] + lines[first:first + 3] + rest[first - 1:]))
+            # Start during input, finish in the destination step.
+            self.assertEqual(check_hq(''.join(rest[:begin + 1] + lines[first:first + 2]
+                                              + rest[begin + 1:first] + [lines[first + 2]] + rest[first:])), 2220)
+            with self.assertRaises(ValueError):
+                check_hq(''.join(rest[:begin] + lines[first:first + 3] + rest[begin:]))
+
+    def test_street_route_evidence(self):
+        log = capture(street_steps)
+        for marker in ('net: now in zone 2226', 'padnav: tab_map activate 100',
+                       'map: playground from 2301 -> 2000', 'transition: teleport in complete in zone 2000'):
+            line = next(x for x in log.splitlines() if x.endswith(marker))
+            self.rejected(check_streets, log, [(marker, f'net: district 1 "{marker}"'),
+                                               (line, marker), (marker, marker + '.5')])
 
     def test_motion(self):
         motion = boot + window(1000, 1, 'idle', starts=58, late=1, longest=71)

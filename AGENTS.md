@@ -180,8 +180,10 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   pacing, FPS and memory by number and label. Log exact system ticks per
   window and verify elapsed time and FPS against them. Reconcile the final
   window count, starts, late starts and ticks before excluding startup.
-  Use file timestamps only for write order. Keep route steps and crossings
-  within the completed run.
+  Use file timestamps only for write order. Read route events, late traces
+  and occupancy from complete timestamped records. Require boot before the
+  run. Keep each HQ crossing between its approach and the end of its
+  destination step, with arrival during that step.
   Report measured starts and late counts on Debug. No skipped simulation,
   player motion or input steps.
 - Old hardware prepares conservative batch boxes from original indices on

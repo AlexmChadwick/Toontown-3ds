@@ -8,19 +8,39 @@ import struct
 from typing import NamedTuple
 
 CLOCK = 268111856  # libctru SYSCLOCK_ARM11
-MARKERS = ('pacing:', 'stats:', 'autotest: finished', 'autotest: step', 'display:')
-RECORD = re.compile(r'\[([0-9]+)\] (.*)')
-# Recognize a damaged timestamp only at the start, before the message kind.
-CANDIDATE = re.compile(r'\s*(?:\[[^\]:]*\]|[^:\s]*\]|\[[^:\s]*|[0-9]+)?\s*')
+BOOT = re.compile(r'boot: (Old|New) 3DS, romfs 00000000')
+ROUTE_ERRORS = ('PANIC:', 'load: failed', 'travel: cannot approach', 'cannot approach', 'autotest: TIMEOUT',
+                'assets: batch failed', 'net: PARSE', 'net: ejected', 'reconnect wait')
+AUDIO_ERRORS = ('audio: ndspInit failed', 'ndspInit failed', 'audio: cannot open', 'not enough linear memory')
+RECONNECT = re.compile(r'net: (?:reconnect wait -> |[a-zA-Z ]+ -> reconnect wait$)')
+CONTEXT = (*ROUTE_ERRORS, *AUDIO_ERRORS, 'boot: game data ', 'audio: DSP memory mapped', 'autotest: start ', 'stereo:',
+           'net: playing as ', 'shot:', 'prof: late ')
+MARKERS = ('boot: Old 3DS,', 'boot: New 3DS,', 'pacing:', 'stats:', 'autotest: finished',
+           'autotest: step', 'display:', 'load: cover zone', 'net: now in zone',
+           'map: playground from', 'padnav: tab_map activate', *CONTEXT)
+TIMESTAMP = re.compile(r'\[([0-9]+)\] ')
+# Only inspect the leading timestamp token. A colon can be damage inside
+# brackets, but a message such as net: district owns the rest of its line.
+PREFIX = re.compile(r'\s*(?:\[+[^\[\]]*\]+|[^\s\[]+\]+|\[[^\s\]]*|\d+)?[\s\]:]*')
 STEP = re.compile(r"autotest: step ([0-9]+) '([^']*)'")
-CROSSING = re.compile(r'(?:transition: \w+ (?:out start ->|in complete in)|load: cover) zone [0-9]+\b')
+JOIN = re.compile(r'net: in zone ([0-9]+) of district ([0-9]+) with ([0-9]+) toons')
+TRANSITION = re.compile(r'transition: \w+ (?:out start|in complete)\b')
+CROSSING = re.compile(r'(transition: (?:door|tunnel|teleport) (?:out start ->|in complete in)'
+                      r'|load: cover|net: now in) zone ([0-9]+)(.*)')
+POINT = r'(-?[0-9]+\.[0-9]{2})'
+DOOR = re.compile(r' \(doId ([0-9]+), start: ' + POINT + ', ' + POINT + r'\)')
+TUNNEL = re.compile(r' \(start: ' + POINT + ', ' + POINT + ', dur: ' + POINT + r'\)')
+ARRIVAL = re.compile(r' \(pos: ' + ', '.join([POINT] * 3) + r', h: (-?[0-9]+\.[0-9])\)')
+SUFFIX = {'transition: door out start ->': DOOR, 'transition: tunnel out start ->': TUNNEL,
+          'transition: door in complete in': ARRIVAL, 'transition: tunnel in complete in': ARRIVAL}
+CONTROL = re.compile(r'map: playground from ([0-9]+) -> ([0-9]+)|padnav: tab_map activate ([0-9]+)')
 PACE = re.compile(r'pacing: \[([^\]]*)\] target (30|60) starts (\d+) late (\d+) longest (\d+)'
                   r' vblanks window (\d+) elapsed (\d+) ms ticks (\d+)', re.ASCII)
-RATE = re.compile(r'stats: \[([^\]]*)\] fps (\d+\.\d) cpu \d+\.\d+'
-                  r' gpu \d+\.\d+ cmdbuf (\d+)% skipped (\d+) draws (\d+) tris (\d+)'
+RATE = re.compile(r'stats: \[([^\]]*)\] fps (\d+\.\d) cpu (\d+\.\d{2})'
+                  r' gpu (\d+\.\d{2}) cmdbuf (\d+)% skipped (\d+) draws (\d+) tris (\d+)'
                   r' uniforms (\d+) texbinds (\d+) vbo (\d+) window (\d+)', re.ASCII)
 MEMORY = re.compile(r'stats: \[([^\]]*)\] heap (\d+)K linfree (\d+)K vramfree (\d+)K toons (\d+) remote (\d+)'
-                    r' pos -?\d+\.\d+,-?\d+\.\d+,-?\d+\.\d+ h -?\d+ window (\d+)', re.ASCII)
+                    r' pos (-?\d+\.\d),(-?\d+\.\d),(-?\d+\.\d) h (-?\d+) window (\d+)', re.ASCII)
 FINISH = re.compile(r'autotest: finished windows (\d+) starts (\d+) late (\d+) ticks (\d+)', re.ASCII)
 TARGET = re.compile(r'display: (30|60) fps target(?: \((?:saved|session only)\))?')
 MOTION = ('idle', 'run forward', 'run + turn right', 'running jump',
@@ -40,19 +60,51 @@ def float32(value):
     return struct.unpack('f', struct.pack('f', value))[0]
 
 
+def check_decimal(field, places):
+    # Round-trip through the client's float before applying its printf precision.
+    try:
+        formatted = f'{float32(float(field)):.{places}f}'
+    except OverflowError as exc:
+        raise ValueError('float out of range: ' + field) from exc
+    if formatted != field:
+        raise ValueError('invalid float: ' + field)
+
+
+def crossing_message(match):
+    kind, zone, suffix = match.groups()
+    unsigned(zone)
+    pattern = SUFFIX.get(kind)
+    if pattern:
+        detail = pattern.fullmatch(suffix)
+        if not detail:
+            raise ValueError('invalid crossing details: ' + match[0])
+        fields = detail.groups()
+        if pattern is DOOR:
+            unsigned(fields[0])
+            fields = fields[1:]
+        if pattern is ARRIVAL:
+            check_decimal(fields[-1], 1)
+            fields = fields[:-1]
+        for field in fields:
+            check_decimal(field, 2)
+    elif suffix:
+        raise ValueError('unexpected crossing details: ' + match[0])
+    return f'{kind} zone {zone}'
+
+
 def records(log):
     previous = -1
-    position = 0
-    for raw in log.splitlines(keepends=True):
-        line = raw.rstrip('\r\n')
-        record = RECORD.fullmatch(line)
-        message = record[2] if record else line[CANDIDATE.match(line).end():]
-        if message.lstrip().startswith(MARKERS) or CROSSING.match(message.lstrip()):
-            if not record or message != message.lstrip() or unsigned(record[1], 64) < previous:
+    for raw in re.finditer(r'[^\n]+', log):
+        line = raw[0].removesuffix('\r')
+        end = PREFIX.match(line).end()
+        message = line[end:]
+        if (message.startswith(MARKERS) or TRANSITION.match(message) or RECONNECT.match(message)
+                or JOIN.fullmatch(message)):
+            record = TIMESTAMP.fullmatch(line[:end])
+            if not record or unsigned(record[1], 64) < previous:
                 raise ValueError('invalid or out-of-order timestamp: ' + line)
             previous = int(record[1])
-            yield position, message
-        position += len(raw)
+            yield raw.start(), message
 
 
 class Run(NamedTuple):
@@ -60,21 +112,48 @@ class Run(NamedTuple):
     targets: list[int]
     steps: list[tuple[int, int, str]]
     crossings: list[tuple[int, str]]
+    events: list[tuple[int, str]]
+    diagnostics: list[tuple[int, int, int, int]]
     finish: int
+
+    def check_no_shots(self):
+        if any(line.startswith('shot:') for _, line in self.events):
+            raise ValueError('repeat with shots off for timing')
+
+    def check_route_errors(self, *, audio=False):
+        errors = ROUTE_ERRORS + AUDIO_ERRORS if audio else ROUTE_ERRORS
+        for _, line in self.events:
+            if line.startswith(errors) or RECONNECT.match(line):
+                raise ValueError(line)
+
+    def late_after_startup(self):
+        return bool(self.windows) and any(pos > self.windows[0][0] and line.startswith('prof: late ')
+                                          for pos, line in self.events)
 
 
 def paired_windows(log):
     """Verify the entire run before granting the first window its startup exemption."""
-    if len(re.findall(r'^(?:\[[0-9]+\] )?boot: (?:Old|New) 3DS, romfs 00000000\b', log, re.M)) != 1:
-        raise ValueError('expected a single boot')
+    events, diagnostics = [], []
     targets, steps, crossings, windows = [], [], [], []
     boundary = ''
     finished = None
     total_starts = total_late = total_ticks = 0
     rows = records(log)
+    first = next(rows, None)
+    if not first or not BOOT.fullmatch(first[1]):
+        raise ValueError('expected a single boot before the run')
+    events.append(first)
     for position, line in rows:
         if finished is not None:
             raise ValueError('unexpected record after completion')
+        control = CONTROL.fullmatch(line) or JOIN.fullmatch(line)
+        if control:
+            for field in control.groups():
+                if field is not None:
+                    unsigned(field)
+        if control or line.startswith(CONTEXT) or RECONNECT.match(line):
+            events.append((position, line))
+            continue
         setting = TARGET.fullmatch(line)
         if setting:
             boundary = 'switch' if targets else 'startup'
@@ -84,9 +163,11 @@ def paired_windows(log):
         if step:
             steps.append((position, unsigned(step[1], 31), step[2]))
             continue
-        crossing = CROSSING.match(line)
+        crossing = CROSSING.fullmatch(line)
         if crossing:
-            crossings.append((position, crossing[0]))
+            event = crossing_message(crossing)
+            events.append((position, event))
+            crossings.append((position, event))
             continue
         finish = FINISH.fullmatch(line)
         if finish:
@@ -112,13 +193,23 @@ def paired_windows(log):
         expected = float32(float32(float32(starts) * float32(CLOCK)) / float32(ticks))
         if fps[2] != f'{expected:.1f}':
             raise ValueError(f'inconsistent FPS for window {number}')
-        memory = MEMORY.fullmatch(next(rows, (None, ''))[1])
+        memory_pos, memory_line = next(rows, (None, ''))
+        memory = MEMORY.fullmatch(memory_line)
         if not memory or memory[1] != label or unsigned(memory.groups()[-1]) != number:
             raise ValueError(f'malformed or unpaired memory for window {number}')
-        for field in fps.groups()[2:-1] + memory.groups()[1:4]:
+        _, _, cpu, gpu, usage, skipped, *draw_stats, _ = fps.groups()
+        _, heap, linear, vram, toons, remote, x, y, z, heading, _ = memory.groups()
+        check_decimal(cpu, 2)
+        check_decimal(gpu, 2)
+        check_decimal(usage, 0)
+        if unsigned(usage) > 100:
+            raise ValueError('invalid command buffer percentage')
+        for coordinate in (x, y, z):
+            check_decimal(coordinate, 1)
+        check_decimal(heading, 0)
+        for field in (*draw_stats, heap, linear, vram):
             unsigned(field)
-        for field in memory.groups()[4:6]:
-            unsigned(field, 31)
+        diagnostics.append((memory_pos, unsigned(skipped), unsigned(toons, 31), unsigned(remote, 31)))
         total_starts += starts
         total_late += late
         total_ticks += ticks
@@ -126,7 +217,7 @@ def paired_windows(log):
         boundary = ''
     if finished is None:
         raise ValueError('missing completion with final window totals')
-    return Run(windows, targets, steps, crossings, finished)
+    return Run(windows, targets, steps, crossings, events, diagnostics, finished)
 
 
 def samples(log):
@@ -134,14 +225,13 @@ def samples(log):
         yield sample
 
 
-def check_timing(log, run, required, *, route=None, minimum=0, offset=0):
+def check_timing(run, required, *, route=None, minimum=0, offset=0):
     """Check every measured window after boot, including any extra stress steps."""
     if run.targets != [60]:
         raise ValueError('expected a single 60 fps target with no switches')
-    if re.search(r'^(?:\[[0-9]+\] )?shot: ', log, re.M):
-        raise ValueError('repeat with shots off for timing')
+    run.check_no_shots()
     windows = run.windows
-    if windows and re.search(r'^(?:\[[0-9]+\] )?prof: late ', log[windows[0][0]:], re.M):
+    if run.late_after_startup():
         raise ValueError('late frame trace after startup, including the final partial window')
     measured = set()
     count = route_windows = 0
@@ -170,41 +260,49 @@ def check_timing(log, run, required, *, route=None, minimum=0, offset=0):
 
 
 def check_motion(log):
-    return check_timing(log, paired_windows(log), MOTION)
+    return check_timing(paired_windows(log), MOTION)
 
 
 def check_hq(log):
     """Require a cold Central round trip through both HQ entrances."""
-    for error in ('PANIC:', 'load: failed', 'cannot approach', 'autotest: TIMEOUT', 'assets: batch failed',
-                  'net: PARSE', 'net: ejected', 'reconnect wait'):
-        if error in log:
-            raise ValueError(error)
     hq = 'approach sz20:toon_landmark_hqTT_DNARoot/door_'
     steps = (hq + '0', 'enter front', 'inside front', 'approach door_origin_1', 'outside back',
              hq + '1', 'enter back', 'inside back', 'approach door_origin_0', 'outside front')
     run = paired_windows(log)
+    run.check_route_errors()
     if ([name for _, _, name in run.steps] != ['ttc_hq: ' + s for s in steps]
             or any(a[1] >= b[1] for a, b in zip(run.steps, run.steps[1:]))):
         raise ValueError('expected only the Central HQ route in order')
     offset = run.steps[0][0]
-    expected = []
-    for zone in (2520, 2000, 2520, 2000):
-        expected.extend([f'transition: door out start -> zone {zone}', f'load: cover zone {zone}',
-                         f'transition: door in complete in zone {zone}'])
-    actual = [event for _, event in run.crossings]
-    if actual != expected or not (offset < run.crossings[0][0] < run.crossings[-1][0] < run.finish):
-        raise ValueError('incomplete, extra or out-of-order crossings')
+    crossings = [(pos, line) for pos, line in run.crossings if not line.startswith('net:')]
+    if len(crossings) != 12:
+        raise ValueError('expected four HQ crossings')
+    # A door can start during input and finish during the destination step.
+    for i, (approach, destination, zone) in enumerate(((0, 2, 2520), (3, 4, 2000),
+                                                       (5, 7, 2520), (8, 9, 2000))):
+        start = run.steps[approach][0]
+        stop = run.steps[destination + 1][0] if destination + 1 < len(steps) else run.finish
+        crossing = crossings[3 * i:3 * i + 3]
+        expected = [f'transition: door out start -> zone {zone}', f'load: cover zone {zone}',
+                    f'transition: door in complete in zone {zone}']
+        if ([event for _, event in crossing] != expected or crossing[0][0] <= start
+                or not run.steps[destination][0] < crossing[-1][0] < stop):
+            raise ValueError('invalid crossing for ' + steps[destination])
     required = ['ttc_hq: ' + steps[i] for i in (0, 2, 4, 5, 7, 9)]
-    return check_timing(log, run, required, route='HQ', minimum=37, offset=offset)
+    return check_timing(run, required, route='HQ', minimum=37, offset=offset)
+
+
+def require_events(events, start, stop, expected):
+    messages = (message for position, message in events if start < position < stop)
+    for marker in expected:
+        if marker not in messages:
+            raise ValueError('missing or out of order: ' + marker)
 
 
 def check_streets(log):
     """Require both live journeys, including arrival and both return controls."""
-    for error in ('PANIC:', 'load: failed', 'cannot approach', 'autotest: TIMEOUT', 'assets: batch failed',
-                  'net: PARSE', 'net: ejected', 'reconnect wait'):
-        if error in log:
-            raise ValueError(error)
     run = paired_windows(log)
+    run.check_route_errors()
     steps = [step for step in run.steps if step[2].startswith('travel: ')]
     expected = ['map', 'approach linktunnel_tt_2226_DNARoot_origin', 'Loopy Lane', 'Playground touch',
                 'approach linktunnel_tt_2301_DNARoot_origin', 'Punchline Place', 'focus map',
@@ -216,17 +314,14 @@ def check_streets(log):
     # A tunnel can start during the approach. Bound each crossing by its
     # controls so a later arrival cannot stand in for a missing one.
     for cell, approach, back, stop in ((2226, 1, 3, steps[4][0]), (2301, 4, 8, run.finish)):
-        outbound = log[steps[approach][0]:steps[back][0]]
-        inbound = log[steps[back][0]:stop]
-        if not re.search(rf'net: now in zone {cell}\b.*?transition: tunnel in complete in zone {cell}\b',
-                         outbound, re.S):
-            raise ValueError(f'missing tunnel arrival in {cell}')
-        pad = r'padnav: tab_map activate 100\b.*?' if cell == 2301 else ''
-        if not re.search(pad + rf'map: playground from {cell} -> 2000\b.*?net: now in zone 2000\b'
-                         r'.*?transition: teleport in complete in zone 2000\b', inbound, re.S):
-            raise ValueError(f'missing playground return from {cell}')
+        require_events(run.events, steps[approach][0], steps[back][0],
+                       [f'net: now in zone {cell}', f'transition: tunnel in complete in zone {cell}'])
+        pad = ['padnav: tab_map activate 100'] if cell == 2301 else []
+        require_events(run.events, steps[back][0], stop,
+                       [*pad, f'map: playground from {cell} -> 2000', 'net: now in zone 2000',
+                        'transition: teleport in complete in zone 2000'])
     # The selected steps total 42.5 seconds, with partial windows at both ends.
-    return check_timing(log, run, STREETS, route='street', minimum=41, offset=steps[0][0])
+    return check_timing(run, STREETS, route='street', minimum=41, offset=steps[0][0])
 
 
 def report(log):
@@ -254,7 +349,7 @@ if __name__ == '__main__':
                         help='require both Central HQ doors from startup and no subsequent late frames')
     args = parser.parse_args()
     try:
-        log = args.log.read_text(errors='replace')
+        log = args.log.read_bytes().decode(errors='replace')
         report(log)
         if args.check_60:
             print(f'{check_motion(log)} measured frame starts on time after startup')
