@@ -139,7 +139,8 @@ static void checkRewards(Client& c) {
         w.u16(id);
         w.i16(hp);
     };
-    int serverHp = 42, enters = 0;
+    int serverHp = 42, serverMax = 43, enters = 0;
+    uint32_t managerId = 901;
     uint32_t due = 0;
     auto step = [&](uint32_t ms, uint32_t offset, uint32_t count, uint32_t queued) {
         if (count) assert(send(peer, bytes + offset, count, 0) == ssize_t(count));
@@ -160,19 +161,47 @@ static void checkRewards(Client& c) {
             assert(recv(peer, reply, sizeof(reply), MSG_WAITALL) == sizeof(reply));
             DatagramReader r(reply, sizeof(reply));
             assert(r.u16() == 8 && r.u16() == msg::CLIENT_OBJECT_SET_FIELD);
-            assert(r.u32() == 901 && r.u16() == manager::k_enterSafeZone);
+            assert(r.u32() == managerId && r.u16() == manager::k_enterSafeZone);
             ++enters;
-            if (serverHp < 43) due = ms + 30000;
+            if (serverHp < serverMax) due = ms + 30000;
         }
     };
     auto deliver = [&](uint32_t ms) { step(ms, 0, w.size(), w.size()); };
-    enum Mode { Split, PumpLimit, Delayed, ExistingJob };
+    auto leaveForStreet = [&] {
+        assert(c.changeZone(2200));
+        uint8_t exit[10];
+        assert(recv(peer, exit, sizeof(exit), MSG_WAITALL) == sizeof(exit));
+        DatagramReader r(exit, sizeof(exit));
+        assert(r.u16() == 8 && r.u16() == msg::CLIENT_OBJECT_SET_FIELD);
+        assert(r.u32() == managerId && r.u16() == manager::k_exitSafeZone);
+        due = 0;
+        for (uint32_t zone : {1, 2200}) {
+            uint8_t travel[16 + 18];
+            assert(recv(peer, travel, sizeof(travel), MSG_WAITALL) == sizeof(travel));
+            DatagramReader t(travel, sizeof(travel));
+            assert(t.u16() == 14 && t.u16() == msg::CLIENT_OBJECT_LOCATION);
+            assert(t.u32() == 123 && t.u32() == 456 && t.u32() == zone);
+            assert(t.u16() == 16 && t.u16() == msg::CLIENT_ADD_INTEREST);
+            const auto context = t.u32();
+            assert(t.u16() == 3 && t.u32() == 456 && t.u32() == zone);
+            c.handleInterestDone(context, 3);
+        }
+        assert(c.inZone() && c.zoneId() == 2200);
+        w.reset();
+        field(toon::k_setHp, serverHp);
+        deliver(c.now_ + 100);
+        step(60350, 0, 0, 0);
+        assert(!due && enters == 1 && c.ownStats().hp == serverHp);
+    };
+    enum Mode { Split, PumpLimit, Delayed, ExistingJob, Damage, Replacement, InTransit, SecondReward };
     auto run = [&](int hp, Mode mode, uint32_t split = 12) {
         c.resetWorld();
         c.avatarId_ = 123;
         c.cfg_.zoneId = 2000;
         c.state_ = State::InZone;
-        c.safeZoneManagerId_ = 901;
+        c.shardId_ = 456;
+        c.safeZoneManagerId_ = managerId = 901;
+        serverMax = 43;
         c.ownStats_.hp = c.ownStats_.maxHp = 42;
         due = enters = 0;
         const bool active = mode == ExistingJob;
@@ -189,33 +218,83 @@ static void checkRewards(Client& c) {
         w.reset();
         if (mode == PumpLimit)
             for (int i = 0; i < 255; ++i) field(toon::k_setHp, 42);
+        if (mode == Damage) field(toon::k_setHp, 41);
+        const auto prefix = w.size();
         field(toon::k_setMaxHp, 43);
         field(toon::k_toonUp, 43);
         field(toon::k_setHp, 43);
-        const uint32_t first = mode == PumpLimit ? w.size() : split;
+        const uint32_t first = mode == PumpLimit ? w.size() : prefix + split;
         step(100, 0, first, first);
-        assert(c.ownStats().hp == 42 && c.ownStats().maxHp == 43 && enters == int(active));
-        if (mode == Delayed) {
-            step(400, 0, 0, 0);
-            assert(enters == 1 && !due);
+        assert(c.ownStats().hp == (mode == Damage ? 41 : 42) && c.ownStats().maxHp == 43);
+        assert(enters == int(active || mode == Damage));
+        if (mode == Replacement) {
+            w.reset();
+            w.u16(6);
+            w.u16(msg::CLIENT_OBJECT_LEAVING);
+            w.u32(901);
+            deliver(110);
+            w.reset();
+            w.u16(16);
+            w.u16(msg::CLIENT_ENTER_OBJECT_REQUIRED);
+            w.u32(managerId = 902);
+            w.u32(456);
+            w.u32(2);
+            w.u16(manager::kClassId);
+            deliver(120);
+            assert(!enters);
+            w.reset();
+            field(toon::k_toonUp, 43);
+            field(toon::k_setHp, 43);
+            deliver(133);
+        } else if (mode == InTransit || mode == SecondReward) {
+            // Either damage is in transit or the first cap had no refill.
+            // In both cases the AI starts a real job at the fallback.
+            serverHp = mode == InTransit ? hp : 42;
+            step(350, 0, 0, 0);
+            assert(enters == 1 && due == 30350);
+            if (mode == InTransit) {
+                step(600, first, 24, 24);
+                assert(c.ownStats().hp == 43 && !c.safeZoneEntered_);
+                leaveForStreet();
+                return;
+            }
+            w.reset();
+            field(toon::k_setMaxHp, serverMax = 44);
+            field(toon::k_toonUp, 44);
+            field(toon::k_setHp, serverHp = 44);
+            deliver(600);
+        } else {
+            if (mode == Delayed) {
+                step(400, 0, 0, 0);
+                assert(enters == 1 && !due);
+            }
+            step(mode == Delayed ? 600 : 133, first, w.size() - first, 24);
         }
-        step(mode == Delayed ? 600 : 133, first, w.size() - first, 24);
-        assert(c.ownStats().hp == 43 && c.safeZoneEntered_ == active);
+        const bool subscribed = active || mode == SecondReward;
+        assert(c.ownStats().hp == serverMax && c.safeZoneEntered_ == subscribed);
         w.reset();
         field(toon::k_setHp, serverHp = hp);
         deliver(5100);
-        assert(enters == 1 + (mode == Delayed));
-        assert(due == (active ? 30001u : 35100u));
+        const int expected = 1 + (mode == Delayed || mode == Damage);
+        assert(enters == expected);
+        assert(due == (active ? 30001u : mode == SecondReward ? 30350u : 35100u));
         step(due - 1, 0, 0, 0);
         assert(c.ownStats().hp == hp);
         w.reset();
         field(toon::k_toonUp, 1);
         field(toon::k_setHp, ++serverHp);
         deliver(due);
-        assert(c.ownStats().hp == hp + 1 && enters == 1 + (mode == Delayed));
+        assert(c.ownStats().hp == hp + 1 && enters == expected);
+        if (mode == SecondReward) leaveForStreet();
     };
     for (int hp : {42, 0}) {
-        for (int split = 12; split <= 23; ++split) run(hp, Split, split);
+        for (int split = 12; split <= 23; ++split) {
+            run(hp, Split, split);
+            run(hp, Damage, split);
+        }
+        run(hp, Replacement);
+        run(hp, InTransit);
+        run(hp, SecondReward);
         run(hp, PumpLimit);
         run(hp, Delayed);
         run(hp, ExistingJob);
@@ -233,7 +312,7 @@ static void checkQuit(Client& c) {
     c.session_ = conn.session();
     c.state_ = State::InZone;
     c.safeZoneManagerId_ = 901;
-    c.safeZoneEntered_ = true;
+    c.safeZoneEntered_ = c.safeZoneExitDue_ = true;
     c.stop();
     conn.shutdown();
     c.transport_ = nullptr;
@@ -472,6 +551,26 @@ int main() {
         pump({{toon::k_setHp, 1}, {toon::k_setMaxHp, 44}});
         assert(out.enters == 1 && !out.exits);
     }
+    // Even after rearming, a rejected exit must block travel or quit.
+    for (bool quit : {false, true}) {
+        fullVisit();
+        pump({{toon::k_setMaxHp, 43}});
+        pump({}, 250);
+        pump({{toon::k_toonUp, 43}, {toon::k_setHp, 43}});
+        assert(out.enters == 1 && !c.safeZoneEntered_);
+        out.rejectExit = 2;
+        if (quit) {
+            c.disconnect();
+            assert(out.exitsAtDisconnect == 1 && out.disconnects == 1);
+        } else {
+            assert(c.changeZone(2200));
+            c.update(c.now_ + 1);
+            assert(!out.locations && !out.exits);
+            c.update(c.now_ + 1);
+            assert(out.exits == 1 && out.location == 1);
+        }
+    }
+    fullVisit();
     // Only an accepted interest with a missing reply should time out.
     assert(c.changeZone(3000) && c.quietCtx_);
     c.update(c.now_ + 20001);

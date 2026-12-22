@@ -86,9 +86,12 @@ on 2026-10-23.
   6000, 8000, 9000 or 17000. Check HP and max HP after the incoming batch
   until entry succeeds. Defer entry after a capped pump. If raising max HP
   alone creates the deficit, wait 250 ms for the reward refill. A delayed
-  refill rearms only the provisional entry made for that deficit. Preserve
-  earlier subscriptions. Repeated enters reset the AI's 30-second timer. Only
-  the server grants Laff. Queue exit before the quiet-zone location.
+  refill rearms only an entry made for that cap, including immediate
+  entry after damage. A smaller healing tick confirms the subscription.
+  Keep pending rewards across manager replacement within a visit. Clear
+  the old manager's entry and exit flags. Repeated enters reset the AI's
+  30-second timer. Only the server grants Laff. Every accepted enter
+  requires exit before quiet-zone travel or orderly quit, even after rearming.
   Retry each travel send in order and time each interest from acceptance.
   On orderly quit allow 200 ms to queue exit then disconnect and 200 ms
   for the worker to flush before shutdown. Loss skips the quit sequence.

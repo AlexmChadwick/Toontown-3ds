@@ -4341,3 +4341,29 @@ The Laff self-test and four frame report tests passed. The generated DC
 header matched byte for byte. The devkitARM build produced a 15,647,056
 byte 3DSX with only the toolchain crtn.o linker warning. No live shard,
 Azahar or hardware run. Device FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-22, QA-20261119-872, playground reward and exit ordering
+
+Linux host, fix/safezone-laff based on 3fa3abe7. The paired client and
+pinned AI methods passed 157 host cases and 471 localhost TCP trials
+with a simulated clock. Both damage sequences passed all 12 reward
+splits at 42 and zero HP. Replacing the manager before refill preserved
+recovery. A second reward kept the original 30,350 ms deadline. With
+injury in transit, exit preceded quiet-zone travel or orderly disconnect.
+No job remained and street HP stayed unchanged through 60,350 ms.
+
+The standalone safe_zone test covered blocked exits after rearming.
+The Panda3D Laff self-test passed and the regenerated DC header matched
+byte for byte. A clean devkitARM build produced a 15,646,736-byte 3DSX
+with four assembler newline warnings and the toolchain crtn.o warning.
+No C++ source warnings.
+
+All 40 round_host targets and four frame report tests passed with QA's
+SD fixtures. Loopy retained the three over-budget samples each on New30
+and New60 with no foreground loss or mismatch.
+
+Old 3DS Azahar passed laff_loopback.py travel with the 3ds-visual SD
+bake and zero panics. The client exited before both street trips and
+entered on each playground return. A Punchline Place sample reported
+30.0 fps, 6121 KiB heap, 12323 KiB linear free and 4194 KiB VRAM free.
+No live shard or hardware test.

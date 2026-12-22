@@ -482,7 +482,7 @@ void Client::disconnect() {
         const uint32_t start = plat::nowMs();
         while (transport_->status() == Transport::Status::Connected && plat::nowMs() - start < 200) {
             sendExitSafeZone();
-            if (!safeZoneEntered_) {
+            if (!safeZoneExitDue_) {
                 DatagramWriter w = beginMessage(msg::CLIENT_DISCONNECT);
                 if (finish(w)) break;
             }
@@ -510,6 +510,13 @@ void Client::setState(State s) {
     groupsEnsure(s == State::InZone);
 }
 
+void Client::setSafeZoneManager(uint32_t id) {
+    safeZoneManagerId_ = id;
+    safeZoneEntered_ = safeZoneExitDue_ = false;
+    provisionalCap_ = 0;
+    safeZonePending_ = id != 0;
+}
+
 // Repeating enter restarts the AI's 30-second Toon-Up timer. Only commit
 // a change after the transport accepts it, so a full queue can be retried.
 void Client::sendEnterSafeZone() {
@@ -525,19 +532,20 @@ void Client::sendEnterSafeZone() {
     TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, enterSafeZone);
     safeZonePending_ = !finish(w);
     if (safeZonePending_) return;
-    safeZoneEntered_ = true;
+    safeZoneEntered_ = safeZoneExitDue_ = true;
+    provisionalCap_ = pendingCap_;
     TT_LOG("net: safe zone enter");
 }
 
 void Client::sendExitSafeZone() {
-    capOnlyDeficit_ = false;
-    safeZonePending_ = false;
-    if (!safeZoneEntered_) return;
+    pendingCap_ = provisionalCap_ = 0;
+    capOnlyDeficit_ = safeZonePending_ = false;
+    if (!safeZoneExitDue_) return;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, exitSafeZone);
     safeZonePending_ = !finish(w);
     if (safeZonePending_) return;
-    safeZoneEntered_ = false;
+    safeZoneEntered_ = safeZoneExitDue_ = false;
     TT_LOG("net: safe zone exit");
 }
 
@@ -684,8 +692,9 @@ void Client::resetWorld() {
     ownTutorialAck_ = -1;
     shardId_ = 0;
     timeManagerId_ = 0;
-    safeZoneManagerId_ = 0;
-    safeZoneEntered_ = safeZonePending_ = capOnlyDeficit_ = false;
+    setSafeZoneManager(0);
+    pendingCap_ = 0;
+    capOnlyDeficit_ = false;
     tutorialManagerId_ = 0;
     // ---- tutorial ----
     resetTutorialSession();
@@ -1028,9 +1037,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
         // The management interest normally arrives before the place is ready.
         // A late or replacement manager must also see the current location.
         if (doId && shardId_ && parent == shardId_ && zone == kManagementZone && doId != safeZoneManagerId_) {
-            safeZoneManagerId_ = doId;
-            safeZoneEntered_ = false;
-            safeZonePending_ = true;
+            setSafeZoneManager(doId);
         }
         return;
     }
@@ -1380,15 +1387,19 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
         const int maxHp = ownStats_.maxHp;
         if (!applyOwnField(r, fieldId)) return;
         if (laff && state_ == State::InZone) safeZonePending_ = true;
-        // MaxHpReward sends the new cap before its refill. Only a previously
-        // full, unsubscribed Toon can mistake that gap for an injury.
-        if (fieldId == dc::DistributedToon::k_setMaxHp && hp == maxHp && ownStats_.maxHp > maxHp &&
-            !safeZoneEntered_ && isSafePlayground(cfg_.zoneId)) {
-            capOnlyDeficit_ = true;
+        // Damage warrants immediate entry, but the AI may already have
+        // applied a refill that has not reached us yet.
+        if (ownStats_.maxHp != maxHp && isSafePlayground(cfg_.zoneId)) {
+            pendingCap_ = ownStats_.maxHp > maxHp ? ownStats_.maxHp : 0;
+            capOnlyDeficit_ = pendingCap_ && hp == maxHp;
             capRaisedMs_ = now_;
-        } else if (capOnlyDeficit_ && (ownStats_.hp != hp || ownStats_.hp >= ownStats_.maxHp)) {
-            // A delayed refill means the AI could have ignored our fallback.
-            if (ownStats_.hp >= ownStats_.maxHp) safeZoneEntered_ = false;
+        } else if (pendingCap_ && ownStats_.hp == pendingCap_) {
+            // Only this reward's enter could have been ignored at full HP.
+            // Keep the exit obligation in case damage was still in transit.
+            if (provisionalCap_ == pendingCap_) safeZoneEntered_ = false;
+            pendingCap_ = provisionalCap_ = 0;
+            capOnlyDeficit_ = false;
+        } else if (ownStats_.hp != hp) {
             capOnlyDeficit_ = false;
         }
         return;
@@ -1502,8 +1513,7 @@ void Client::handleLeaving(uint32_t doId) {
     }
     if (doId == timeManagerId_) timeManagerId_ = 0;
     if (doId == safeZoneManagerId_) {
-        safeZoneManagerId_ = 0;
-        safeZoneEntered_ = safeZonePending_ = capOnlyDeficit_ = false;
+        setSafeZoneManager(0);
     }
     if (doId == tutorialManagerId_) tutorialManagerId_ = 0;
     for (NpcToon& n : npcs_) {
@@ -1904,7 +1914,10 @@ bool Client::applyOwnField(DatagramReader& r, uint16_t fieldId) {
         if (fieldId == dc::DistributedToon::k_toonUp) {
             // A normal healing tick confirms the fallback subscription.
             // MaxHpReward instead sends the entire cap as the gain.
-            if (v > 0 && v < ownStats_.maxHp) capOnlyDeficit_ = false;
+            if (v > 0 && v < ownStats_.maxHp) {
+                pendingCap_ = provisionalCap_ = 0;
+                capOnlyDeficit_ = false;
+            }
             // DistributedToon.toonUp keeps the signed deficit until it is
             // cleared. The first +1 from -1 reaches zero with no popup.
             const int hp = before + v <= 0 ? before + v : std::min(old + v, int(ownStats_.maxHp));
@@ -3400,7 +3413,7 @@ void Client::pumpTravel() {
     if (travelStep_ == TravelStep::Waiting) return;
     if (travelStep_ == TravelStep::Location) {
         sendExitSafeZone();
-        if (safeZoneEntered_) return;
+        if (safeZoneExitDue_) return;
         if (!sendSetLocation(avatarId_, shardId_, quietDone_ ? targetZone_ : kQuietZone)) return;
         travelStep_ = TravelStep::Interest;
     }

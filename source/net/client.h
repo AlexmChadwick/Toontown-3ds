@@ -1932,6 +1932,7 @@ public:
 
 private:
     void setState(State s);
+    void setSafeZoneManager(uint32_t id);
     void syncSafeZone();
     void sendEnterSafeZone();
     void sendExitSafeZone();
@@ -2233,7 +2234,10 @@ private:
     uint32_t safeZoneManagerId_ = 0; // management interest, survives place changes
     bool safeZoneEntered_ = false;
     bool safeZonePending_ = false;
-    // While true, any accepted enter is provisional until the next HP change.
+    bool safeZoneExitDue_ = false; // even a rearmed enter may have started a job
+    int16_t provisionalCap_ = 0;
+    // Owner reward state survives a manager change during this visit.
+    int16_t pendingCap_ = 0;
     bool capOnlyDeficit_ = false;
     uint32_t capRaisedMs_ = 0;
     uint32_t tutorialManagerId_ = 0;
