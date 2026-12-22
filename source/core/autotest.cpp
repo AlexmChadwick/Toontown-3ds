@@ -673,7 +673,8 @@ bool Runner::apply(float dt, circlePosition& pad, u32& held, u32& down, touchPos
         step_++; // "only" filter; "returning:" steps need one; "pose: N" needs N pose lines
     if (step_ >= numSteps_) {
         active_ = false;
-        TT_LOG("autotest: finished windows %u", windows_);
+        TT_LOG("autotest: finished windows %u starts %llu late %llu ticks %llu",
+               windows_, starts_, late_, ticks_);
         return false;
     }
     const Step& s = script_[step_];

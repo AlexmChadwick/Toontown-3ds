@@ -177,8 +177,11 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   Keep the horizon fixed and replan even if the camera is stationary.
   Count only successful GPU starts for FPS and pacing in the same window.
   Number autotest windows from one per run across rate changes. Match
-  pacing, FPS and memory by number and label and log the count at finish.
-  Use system ticks for elapsed time and file timestamps for write order.
+  pacing, FPS and memory by number and label. Log exact system ticks per
+  window and verify elapsed time and FPS against them. Reconcile the final
+  window count, starts, late starts and ticks before excluding startup.
+  Use file timestamps only for write order. Keep route steps and crossings
+  within the completed run.
   Report measured starts and late counts on Debug. No skipped simulation,
   player motion or input steps.
 - Old hardware prepares conservative batch boxes from original indices on

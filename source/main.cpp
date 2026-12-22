@@ -800,11 +800,12 @@ int main() {
             }
         }
         if (autotest.active() && secondElapsed) {
-            const unsigned window = autotest.nextWindow();
+            const unsigned window = autotest.completeWindow(pacing.starts, pacing.missed, windowTicks);
             const unsigned elapsedMs = static_cast<unsigned>(windowTicks * 1000 / SYSCLOCK_ARM11);
-            TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks window %u elapsed %u ms",
+            TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks window %u elapsed %u ms ticks %llu",
                    autotest.label(), uiState.highFrameRate ? 60u : 30u, (unsigned long)pacing.starts,
-                   (unsigned long)pacing.missed, (unsigned long)pacing.longest, window, elapsedMs);
+                   (unsigned long)pacing.missed, (unsigned long)pacing.longest, window, elapsedMs,
+                   static_cast<unsigned long long>(windowTicks));
             TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu window %u",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
                    static_cast<unsigned long>(lastStats.modelsSkipped),

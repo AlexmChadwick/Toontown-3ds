@@ -282,8 +282,10 @@ shots off
 Afterward remove the autotest file to resume normal play. Run
 `python3 tools/perf_test/frame_report.py path/to/log.txt` on the captured log.
 Use a fresh capture. The report requires numbered pacing, FPS and memory
-lines and the matching window count at completion. Older logs cannot
-establish whether the first or last sample was lost. Each sample uses
+lines. It checks elapsed milliseconds and FPS against each window's exact
+system ticks, then reconciles the window count, starts, late starts and
+ticks with the completion record. File timestamps establish write order.
+Older logs lack the required totals. Each sample uses
 the step active at its end. While waiting or finishing, the step can be
 blank. After startup, those samples count toward frame totals and cannot
 satisfy a required step. The report separates startup and target changes.

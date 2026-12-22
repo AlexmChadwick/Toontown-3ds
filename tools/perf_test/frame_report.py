@@ -4,18 +4,24 @@ from collections import defaultdict
 from pathlib import Path
 import re
 from statistics import mean
+import struct
+from typing import NamedTuple
 
-MARKERS = ('pacing:', 'stats:', 'autotest: finished', 'autotest: step ', 'display: ')
+CLOCK = 268111856  # libctru SYSCLOCK_ARM11
+MARKERS = ('pacing:', 'stats:', 'autotest: finished', 'autotest: step', 'display:')
 RECORD = re.compile(r'\[([0-9]+)\] (.*)')
-STEP = re.compile(r"autotest: step \d+ '[^']*'")
+# Recognize a damaged timestamp only at the start, before the message kind.
+CANDIDATE = re.compile(r'\s*(?:\[[^\]:]*\]|[^:\s]*\]|\[[^:\s]*|[0-9]+)?\s*')
+STEP = re.compile(r"autotest: step ([0-9]+) '([^']*)'")
+CROSSING = re.compile(r'(?:transition: \w+ (?:out start ->|in complete in)|load: cover) zone [0-9]+\b')
 PACE = re.compile(r'pacing: \[([^\]]*)\] target (30|60) starts (\d+) late (\d+) longest (\d+)'
-                  r' vblanks window (\d+) elapsed (\d+) ms')
-RATE = re.compile(r'stats: \[([^\]]*)\] fps (\d+\.\d+) cpu \d+\.\d+'
-                  r' gpu \d+\.\d+ cmdbuf \d+% skipped \d+ draws \d+ tris \d+'
-                  r' uniforms \d+ texbinds \d+ vbo \d+ window (\d+)')
-MEMORY = re.compile(r'stats: \[([^\]]*)\] heap \d+K linfree \d+K vramfree \d+K toons \d+ remote \d+'
-                    r' pos -?\d+\.\d+,-?\d+\.\d+,-?\d+\.\d+ h -?\d+ window (\d+)')
-FINISH = re.compile(r'autotest: finished windows (\d+)')
+                  r' vblanks window (\d+) elapsed (\d+) ms ticks (\d+)', re.ASCII)
+RATE = re.compile(r'stats: \[([^\]]*)\] fps (\d+\.\d) cpu \d+\.\d+'
+                  r' gpu \d+\.\d+ cmdbuf (\d+)% skipped (\d+) draws (\d+) tris (\d+)'
+                  r' uniforms (\d+) texbinds (\d+) vbo (\d+) window (\d+)', re.ASCII)
+MEMORY = re.compile(r'stats: \[([^\]]*)\] heap (\d+)K linfree (\d+)K vramfree (\d+)K toons (\d+) remote (\d+)'
+                    r' pos -?\d+\.\d+,-?\d+\.\d+,-?\d+\.\d+ h -?\d+ window (\d+)', re.ASCII)
+FINISH = re.compile(r'autotest: finished windows (\d+) starts (\d+) late (\d+) ticks (\d+)', re.ASCII)
 TARGET = re.compile(r'display: (30|60) fps target(?: \((?:saved|session only)\))?')
 MOTION = ('idle', 'run forward', 'run + turn right', 'running jump',
           'walk (B)', 'camera orbit (L)', 'reverse')
@@ -23,80 +29,119 @@ STREETS = ('travel: Loopy Lane', 'travel: Playground touch',
            'travel: Punchline Place', 'travel: Playground pad')
 
 
+def unsigned(field, bits=32):
+    value = int(field)
+    if not 0 <= value < 1 << bits:
+        raise ValueError(f'field outside uint{bits}: {field}')
+    return value
+
+
+def float32(value):
+    return struct.unpack('f', struct.pack('f', value))[0]
+
+
 def records(log):
-    """Find measurements even when their timestamp prefix is damaged."""
     previous = -1
     position = 0
     for raw in log.splitlines(keepends=True):
         line = raw.rstrip('\r\n')
-        if any(marker in line for marker in MARKERS):
-            record = RECORD.fullmatch(line)
-            if not record or int(record[1]) < previous:
+        record = RECORD.fullmatch(line)
+        message = record[2] if record else line[CANDIDATE.match(line).end():]
+        if message.lstrip().startswith(MARKERS) or CROSSING.match(message.lstrip()):
+            if not record or message != message.lstrip() or unsigned(record[1], 64) < previous:
                 raise ValueError('invalid or out-of-order timestamp: ' + line)
             previous = int(record[1])
-            if not STEP.fullmatch(record[2]):
-                yield position, record[2]
+            yield position, message
         position += len(raw)
+
+
+class Run(NamedTuple):
+    windows: list
+    targets: list[int]
+    steps: list[tuple[int, int, str]]
+    crossings: list[tuple[int, str]]
+    finish: int
 
 
 def paired_windows(log):
     """Verify the entire run before granting the first window its startup exemption."""
-    if log.count('3DS, romfs 00000000') != 1:
+    if len(re.findall(r'^(?:\[[0-9]+\] )?boot: (?:Old|New) 3DS, romfs 00000000\b', log, re.M)) != 1:
         raise ValueError('expected a single boot')
-    target = None
+    targets, steps, crossings, windows = [], [], [], []
     boundary = ''
-    windows = []
-    finished = False
+    finished = None
+    total_starts = total_late = total_ticks = 0
     rows = records(log)
     for position, line in rows:
-        if finished:
+        if finished is not None:
             raise ValueError('unexpected record after completion')
         setting = TARGET.fullmatch(line)
         if setting:
-            boundary = 'startup' if target is None else 'switch'
-            target = int(setting[1])
+            boundary = 'switch' if targets else 'startup'
+            targets.append(int(setting[1]))
+            continue
+        step = STEP.fullmatch(line)
+        if step:
+            steps.append((position, unsigned(step[1], 31), step[2]))
+            continue
+        crossing = CROSSING.match(line)
+        if crossing:
+            crossings.append((position, crossing[0]))
             continue
         finish = FINISH.fullmatch(line)
         if finish:
-            if int(finish[1]) != len(windows):
-                raise ValueError('wrong final window count')
-            finished = True
+            totals = tuple(unsigned(field, 64) for field in finish.groups()[1:])
+            if unsigned(finish[1]) != len(windows) or totals != (total_starts, total_late, total_ticks):
+                raise ValueError('wrong final window count or totals')
+            finished = position
             continue
         timing = PACE.fullmatch(line)
         if not timing:
             raise ValueError('malformed or unpaired measurement: ' + line)
         label = timing[1]
-        rate, starts, late, longest, number, elapsed = map(int, timing.groups()[1:])
-        if number != len(windows) + 1 or elapsed < 1000:
+        rate, starts, late, longest, number, elapsed = map(unsigned, timing.groups()[1:-1])
+        ticks = unsigned(timing[8], 64)
+        if number != len(windows) + 1 or elapsed < 1000 or ticks * 1000 // CLOCK != elapsed:
             raise ValueError('missing or invalid pacing window')
-        if rate != target or late > starts or (late > 0) != (longest > 60 // rate):
+        if not targets or rate != targets[-1] or late > starts or (late > 0) != (longest > 60 // rate):
             raise ValueError('inconsistent pacing window')
         fps = RATE.fullmatch(next(rows, (None, ''))[1])
-        if not fps or fps[1] != label or int(fps[3]) != number:
+        if not fps or fps[1] != label or unsigned(fps.groups()[-1]) != number:
             raise ValueError(f'malformed or unpaired FPS for window {number}')
+        # Match the client's single-precision product, division and %.1f output.
+        expected = float32(float32(float32(starts) * float32(CLOCK)) / float32(ticks))
+        if fps[2] != f'{expected:.1f}':
+            raise ValueError(f'inconsistent FPS for window {number}')
         memory = MEMORY.fullmatch(next(rows, (None, ''))[1])
-        if not memory or memory[1] != label or int(memory[2]) != number:
+        if not memory or memory[1] != label or unsigned(memory.groups()[-1]) != number:
             raise ValueError(f'malformed or unpaired memory for window {number}')
+        for field in fps.groups()[2:-1] + memory.groups()[1:4]:
+            unsigned(field)
+        for field in memory.groups()[4:6]:
+            unsigned(field, 31)
+        total_starts += starts
+        total_late += late
+        total_ticks += ticks
         windows.append((position, elapsed, (label, rate, starts, late, longest, float(fps[2]), boundary)))
         boundary = ''
-    if not finished:
-        raise ValueError('missing completion with final window count')
-    return windows
+    if finished is None:
+        raise ValueError('missing completion with final window totals')
+    return Run(windows, targets, steps, crossings, finished)
 
 
 def samples(log):
-    for _, _, sample in paired_windows(log):
+    for _, _, sample in paired_windows(log).windows:
         yield sample
 
 
-def check_timing(log, required, *, route=None, minimum=0, offset=0):
+def check_timing(log, run, required, *, route=None, minimum=0, offset=0):
     """Check every measured window after boot, including any extra stress steps."""
-    if TARGET.findall(log) != ['60']:
+    if run.targets != [60]:
         raise ValueError('expected a single 60 fps target with no switches')
-    if 'shot: ' in log:
+    if re.search(r'^(?:\[[0-9]+\] )?shot: ', log, re.M):
         raise ValueError('repeat with shots off for timing')
-    windows = paired_windows(log)
-    if windows and 'prof: late ' in log[windows[0][0]:]:
+    windows = run.windows
+    if windows and re.search(r'^(?:\[[0-9]+\] )?prof: late ', log[windows[0][0]:], re.M):
         raise ValueError('late frame trace after startup, including the final partial window')
     measured = set()
     count = route_windows = 0
@@ -125,7 +170,7 @@ def check_timing(log, required, *, route=None, minimum=0, offset=0):
 
 
 def check_motion(log):
-    return check_timing(log, MOTION)
+    return check_timing(log, paired_windows(log), MOTION)
 
 
 def check_hq(log):
@@ -137,18 +182,20 @@ def check_hq(log):
     hq = 'approach sz20:toon_landmark_hqTT_DNARoot/door_'
     steps = (hq + '0', 'enter front', 'inside front', 'approach door_origin_1', 'outside back',
              hq + '1', 'enter back', 'inside back', 'approach door_origin_0', 'outside front')
-    if re.findall(r"autotest: step \d+ '([^']+)'", log) != ['ttc_hq: ' + s for s in steps]:
+    run = paired_windows(log)
+    if ([name for _, _, name in run.steps] != ['ttc_hq: ' + s for s in steps]
+            or any(a[1] >= b[1] for a, b in zip(run.steps, run.steps[1:]))):
         raise ValueError('expected only the Central HQ route in order')
+    offset = run.steps[0][0]
     expected = []
     for zone in (2520, 2000, 2520, 2000):
         expected.extend([f'transition: door out start -> zone {zone}', f'load: cover zone {zone}',
                          f'transition: door in complete in zone {zone}'])
-    actual = re.findall(r'(?:transition: \w+ (?:out start ->|in complete in)|load: cover) zone \d+', log)
-    if actual != expected:
+    actual = [event for _, event in run.crossings]
+    if actual != expected or not (offset < run.crossings[0][0] < run.crossings[-1][0] < run.finish):
         raise ValueError('incomplete, extra or out-of-order crossings')
     required = ['ttc_hq: ' + steps[i] for i in (0, 2, 4, 5, 7, 9)]
-    offset = log.index('autotest: step ')
-    return check_timing(log, required, route='HQ', minimum=37, offset=offset)
+    return check_timing(log, run, required, route='HQ', minimum=37, offset=offset)
 
 
 def check_streets(log):
@@ -157,20 +204,20 @@ def check_streets(log):
                   'net: PARSE', 'net: ejected', 'reconnect wait'):
         if error in log:
             raise ValueError(error)
-    steps = list(re.finditer(r"autotest: step (\d+) 'travel: ([^']+)'", log))
+    run = paired_windows(log)
+    steps = [step for step in run.steps if step[2].startswith('travel: ')]
     expected = ['map', 'approach linktunnel_tt_2226_DNARoot_origin', 'Loopy Lane', 'Playground touch',
                 'approach linktunnel_tt_2301_DNARoot_origin', 'Punchline Place', 'focus map',
                 'focus Playground', 'Playground pad']
-    if ([s[2] for s in steps] != expected
-            or any(int(a[1]) >= int(b[1]) for a, b in zip(steps, steps[1:]))):
+    if ([s[2] for s in steps] != ['travel: ' + name for name in expected]
+            or any(a[1] >= b[1] for a, b in zip(steps, steps[1:]))):
         raise ValueError('expected both street routes in order')
 
     # A tunnel can start during the approach. Bound each crossing by its
     # controls so a later arrival cannot stand in for a missing one.
-    end = log.index('autotest: finished')
-    for cell, approach, back, stop in ((2226, 1, 3, steps[4].start()), (2301, 4, 8, end)):
-        outbound = log[steps[approach].end():steps[back].start()]
-        inbound = log[steps[back].end():stop]
+    for cell, approach, back, stop in ((2226, 1, 3, steps[4][0]), (2301, 4, 8, run.finish)):
+        outbound = log[steps[approach][0]:steps[back][0]]
+        inbound = log[steps[back][0]:stop]
         if not re.search(rf'net: now in zone {cell}\b.*?transition: tunnel in complete in zone {cell}\b',
                          outbound, re.S):
             raise ValueError(f'missing tunnel arrival in {cell}')
@@ -179,7 +226,7 @@ def check_streets(log):
                          r'.*?transition: teleport in complete in zone 2000\b', inbound, re.S):
             raise ValueError(f'missing playground return from {cell}')
     # The selected steps total 42.5 seconds, with partial windows at both ends.
-    return check_timing(log, STREETS, route='street', minimum=41, offset=steps[0].start())
+    return check_timing(log, run, STREETS, route='street', minimum=41, offset=steps[0][0])
 
 
 def report(log):

@@ -47,7 +47,12 @@ public:
     u32 battleHoldMs() const { return battleHoldMs_; }
     // Overrides input for this frame. Returns false when the script is finished.
     bool apply(float dt, circlePosition& pad, u32& held, u32& down, touchPosition& touch, int& stressToons);
-    unsigned nextWindow() { return ++windows_; }
+    unsigned completeWindow(u32 starts, u32 late, unsigned long long ticks) {
+        starts_ += starts;
+        late_ += late;
+        ticks_ += ticks;
+        return ++windows_;
+    }
     const char* label() const;
     // A script started part-way ("from <label>") holds still until the game is in a zone.
     void setReady() { ready_ = true; }
@@ -75,6 +80,7 @@ private:
     bool shotsEnabled_ = true;
     bool traceOrbit_ = false;
     unsigned windows_ = 0;
+    unsigned long long starts_ = 0, late_ = 0, ticks_ = 0;
     bool active_ = false;
     bool frontEnd_ = false;
     bool tutorial_ = false;

@@ -8,20 +8,31 @@ samples = module['samples']
 check_motion = module['check_motion']
 check_streets = module['check_streets']
 check_hq = module['check_hq']
+CLOCK = 268111856
+
+
+def ticks(ms):
+    return (ms * CLOCK + 999) // 1000
+
+
 boot = '[0] boot: Old 3DS, romfs 00000000\n[0] display: 60 fps target\n'
 
 
 def window(t, number, label, *, target=60, starts=60, late=0, longest=1, elapsed=1000):
     stats = f'[{t}] stats: [{label}] '
     return (f'[{t}] pacing: [{label}] target {target} starts {starts} late {late} longest {longest}'
-            f' vblanks window {number} elapsed {elapsed} ms\n'
+            f' vblanks window {number} elapsed {elapsed} ms ticks {ticks(elapsed)}\n'
             f'{stats}fps {starts * 1000 / elapsed:.1f} cpu 5.00 gpu 2.10 cmdbuf 12% skipped 0 draws 88'
             f' tris 12500 uniforms 23 texbinds 12 vbo 34 window {number}\n'
             f'{stats}heap 12K linfree 34K vramfree 56K toons 0 remote 0 pos -1.0,0.0,0.0 h 0 window {number}\n')
 
 
-def finish(t, count):
-    return f'[{t}] autotest: finished windows {count}\n'
+def finish(t, count, *, starts=None, late=0, duration=None):
+    if starts is None:
+        starts = count * 60
+    if duration is None:
+        duration = count * CLOCK
+    return f'[{t}] autotest: finished windows {count} starts {starts} late {late} ticks {duration}\n'
 
 
 def street_steps():
@@ -65,13 +76,15 @@ def capture(steps, *, first=1000, interval=1000, before=(), empty_final=False):
         log += window(clock, number, label)
     tick = clock + first
     for i, (label, seconds, events) in enumerate(steps()):
-        log += f"[{clock}] autotest: step {i} '{label}'\n" + events
+        log += f"[{clock}] autotest: step {i} '{label}'\n"
+        log += ''.join(f'[{clock}] {event}\n' for event in events.splitlines())
         clock += int(seconds * 1000)
         while tick <= clock:
             number += 1
             log += window(tick, number, '' if empty_final and tick == clock else label, elapsed=interval)
             tick += interval
-    return log + finish(clock, number)
+    duration = len(before) * CLOCK + (number - len(before)) * ticks(interval)
+    return log + finish(clock, number, duration=duration)
 
 
 routes = [(street_steps, check_streets, 42500), (hq_steps, check_hq, 38400)]
@@ -88,7 +101,7 @@ class FrameReportTest(unittest.TestCase):
     def test_switch(self):
         log = (boot.replace('60', '30') + window(1000, 1, 'idle', target=30, starts=30, late=1, longest=80)
                + '[1100] display: 60 fps target (saved)\n' + window(2100, 2, 'idle', starts=6)
-               + window(3100, 3, 'stride: run', starts=59, late=1, longest=2) + finish(3200, 3))
+               + window(3100, 3, 'stride: run', starts=59, late=1, longest=2) + finish(3200, 3, starts=95, late=2))
         self.assertEqual(list(samples(log)), [
             ('idle', 30, 30, 1, 80, 30.0, 'startup'),
             ('idle', 60, 6, 0, 1, 6.0, 'switch'),
@@ -108,15 +121,85 @@ class FrameReportTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 next(samples(bad))
 
+    def test_completion_totals(self):
+        for steps, check, end in routes:
+            log = capture(steps)
+            rows = triple.findall(log)
+            n = len(rows)
+            # One fewer window still meets the route minimum.
+            shortened = log.replace(rows[-1], '').replace(f'windows {n}', f'windows {n - 1}')
+            with self.assertRaisesRegex(ValueError, 'totals'):
+                check(shortened)
+            for changed in (finish(end, n, starts=n * 60 - 1), finish(end, n, late=1),
+                            finish(end, n, duration=n * CLOCK + 1)):
+                with self.assertRaisesRegex(ValueError, 'totals'):
+                    next(samples(log.replace(finish(end, n), changed)))
+
+    def test_elapsed_and_fps(self):
+        for steps, check, end in routes:
+            log = capture(steps)
+            rows = triple.findall(log)
+            n = len(rows)
+            for ms in (1500, 1799, 1800):
+                row = rows[19].replace(f'1000 ms ticks {CLOCK}', f'{ms} ms ticks {ticks(ms)}')
+                done = finish(end, n, duration=(n - 1) * CLOCK + ticks(ms))
+                bad = log.replace(rows[19], row).replace(finish(end, n), done)
+                with self.assertRaisesRegex(ValueError, 'inconsistent FPS'):
+                    check(bad)
+                corrected = bad.replace(row, row.replace('fps 60.0', f'fps {60000 / ms:.1f}'))
+                self.assertEqual(len(list(samples(corrected))), n)
+                with self.assertRaisesRegex(ValueError, 'cadence'):
+                    check(corrected)
+
+        # Both samples truncate to 1000 ms but straddle the 59.95 rounding boundary.
+        for extra, rate in ((200000, '60.0'), (250000, '59.9')):
+            row = window(1000, 1, 'idle').replace(str(CLOCK), str(CLOCK + extra)).replace('60.0', rate)
+            log = boot + row + finish(1000, 1, duration=CLOCK + extra)
+            self.assertEqual(next(samples(log))[5], float(rate))
+            self.rejected(lambda s: next(samples(s)), log, [
+                ('elapsed 1000', 'elapsed 1001'), ('fps ' + rate, 'fps 60.00'),
+                ('starts 60', 'starts 4294967296'), ('draws 88', 'draws 4294967296'),
+                ('remote 0', 'remote 2147483648'), ('[1000]', '[18446744073709551616]'),
+                ('ticks ' + str(CLOCK + extra), 'ticks 18446744073709551616')])
+
+    def test_hq_completion_boundary(self):
+        log = capture(hq_steps)
+        self.assertEqual(check_hq(log + '[38401] shutdown: complete\n'), 2220)
+        lines = log.splitlines(keepends=True)
+        start = next(i for i, line in enumerate(lines) if 'autotest: step 9 ' in line)
+        for moved in ([start + 3], range(start, start + 4)):
+            late = ''.join(line for i, line in enumerate(lines) if i not in moved)
+            late += ''.join('[38401] ' + lines[i].split('] ', 1)[1] for i in moved)
+            with self.assertRaises(ValueError):
+                check_hq(late)
+        with self.assertRaises(ValueError):
+            check_hq(log + "[38401] autotest: step 10 'idle'\n")
+
+    def test_marker_prefixes(self):
+        for steps, check, end in routes:
+            log = capture(steps)
+            completion = finish(end, end // 1000)
+            for marker in ('stats: test', 'pacing:', 'display: 30 fps target', 'autotest: finished',
+                           'prof: late 2 vblanks', 'shot: test', 'boot: Old 3DS, romfs 00000000',
+                           "autotest: step 1 'idle'", 'transition: door in complete in zone 2000'):
+                district = f'[{end}] net: district 1 "{marker}"\n'
+                self.assertEqual(check(log.replace(completion, district + completion)), check(log))
+            for prefix in ('', '[2025x] ', '[20250 ', '20250] ', '[20250]  ', '[20250]', '[20 250] '):
+                with self.subTest(prefix=prefix), self.assertRaises(ValueError):
+                    check(log.replace(completion, prefix + 'stats: bad\n' + completion))
+
     def test_motion(self):
         motion = boot + window(1000, 1, 'idle', starts=58, late=1, longest=71)
         motion += ''.join(window(i * 1000, i, label) for i, label in enumerate(module['MOTION'], 2))
-        log = motion + finish(8500, 8)
+        done = finish(8500, 8, starts=478, late=1)
+        log = motion + done
         self.assertEqual(check_motion(log), 420)
-        self.rejected(check_motion, log, [(boot, log + boot), (finish(8500, 8), ''),
+        extra = window(9000, 9, 'stress', starts=59, late=1, longest=2)
+        self.rejected(check_motion, log, [(boot, log + boot), (done, ''),
                       ('starts 60 late 0 longest 1', 'starts 0 late 0 longest 0'),
-                      (finish(8500, 8), 'shot: path ok\n' + finish(8500, 8)),
-                      (finish(8500, 8), window(9000, 9, 'stress', starts=59, late=1, longest=2) + finish(9500, 9))])
+                      ('window 2 elapsed 1000', 'window 2 elapsed 4294967296'),
+                      ('fps 60.0', 'fps 59.9'), (done, 'shot: path ok\n' + done),
+                      (done, extra + finish(9500, 9, starts=537, late=2))])
         for label in ('idle', 'reverse'):
             with self.assertRaises(ValueError):
                 check_motion(log.replace(f'[{label}]', '[]'))

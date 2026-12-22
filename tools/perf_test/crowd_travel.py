@@ -23,7 +23,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/perf_test'))
-from frame_report import MOTION, STREETS, TARGET, samples
+from frame_report import MOTION, STREETS, paired_windows
 
 PEERS = 48
 FIRST = 100001000
@@ -98,22 +98,19 @@ def check(log, *, hq=False, stereo=False, new=False, target=60):
                    'laff 27/42', 'autotest: start world script'):
         require(log.count(marker) == 1, 'missing or duplicate: ' + marker)
     require(re.findall(r'stereo: (.*)', log) == [f'enabled (slider {int(stereo)}.00)'], 'wrong stereo mode')
-    require(TARGET.findall(log) == [str(target)], 'unexpected frame rate or switch')
-    rows = list(samples(log))
+    run = paired_windows(log)
+    require(run.targets == [target], 'unexpected frame rate or switch')
+    rows = [row for _, _, row in run.windows]
     require(rows and rows[0][0] == 'idle' and rows[0][-1] == 'startup', 'missing startup sample')
     require(all(r[2] and r[4] and r[5] for r in rows), 'empty frame measurement')
-    times = [int(t) for t in re.findall(r'^\[(\d+)\] pacing: ', log, re.M)]
     skipped = re.findall(r'cmdbuf \d+% skipped (\d+) ', log)
     slots = re.findall(r' toons (\d+) remote (\d+) pos ', log)
-    require(len(rows) == len(times) == len(skipped) == len(slots), 'missing sample data')
+    require(len(rows) == len(skipped) == len(slots), 'missing sample data')
     require(all(int(n) == 0 for n in skipped), 'skipped model submissions')
     require(all(int(n) == 0 and int(count) <= PEERS for n, count in slots), 'invalid stress or remote count')
-    # A missing first row would silently relabel a measured window as startup.
-    start = re.search(r"^\[(\d+)\] autotest: step 0 'idle'", log, re.M)
-    end = re.search(r'^\[(\d+)\] autotest: finished', log, re.M)
-    require(start and end and 0 <= times[0] - int(start[1]) < 1500 and 0 <= int(end[1]) - times[-1] < 1200,
-            'missing start or end of counters')
-    require(all(800 < b - a < 1800 for a, b in zip(times, times[1:])), 'gap in one-second counters')
+    require(run.steps and run.steps[0][1:] == (0, 'idle') and run.steps[0][0] < run.windows[0][0],
+            'missing initial idle step')
+    require(all(elapsed < 1800 for _, elapsed, _ in run.windows[1:]), 'gap in one-second counters')
     full = check_route(log, hq)
     first, *rest = rows
     measured = set(r[0] for r in rest)
@@ -133,7 +130,7 @@ def check(log, *, hq=False, stereo=False, new=False, target=60):
     require(not late, 'late starts in ' + ', '.join(r[0] for r in rest if r[3]))
     # A missed start near the end of the route may fall after the last
     # complete counter. Reject it even though no next sample was emitted.
-    require('prof: late ' not in log.partition('pacing: ')[2], 'late trace outside measured windows')
+    require('prof: late ' not in log[run.windows[0][0]:], 'late trace outside measured windows')
     require(all(target - 2 <= r[2] <= target + 2 and target - 2 <= r[5] <= target + 2 for r in rest),
             'frame counts or measured rate outside the target cadence')
     return starts

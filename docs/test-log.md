@@ -4282,3 +4282,26 @@ The locked devkitARM 3DSX build passed with no C++ warnings. Four assembler
 newline warnings and the crtn.o GNU-stack linker warning remain. Timing
 logs were synthetic. Azahar was unavailable and no hardware run was made.
 Device FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-22 - QA-20261119-866 frame capture checks
+
+On 1c56c6ae plus this fix, the locked Linux round_host.sh suite passed
+40 native checks and 12 frame report tests with the 37-zone bake. The
+view sweep still reported three texture budget overruns at each New rate.
+The street and HQ checks accepted 70 intact synthetic captures at 1,000
+through 1,034 ms and rejected all 2,753 single-window deletions. Both CLIs
+rejected a lowered count after losing the last window and an inconsistent
+1,500 ms sample. Both accepted district names containing stats markers.
+HQ rejected the final arrival and the entire final step moved past finish.
+
+The locked run.sh suite passed with Python 3.12 after an environment
+without NumPy stopped at the factory test. All five crowd tests passed,
+including delayed writes at both rates. A separate locked sanitizer
+harness used the runner, logger and client format strings with simulated
+inputs. The HQ checker reconciled 38 windows, 2,278 starts, two late
+starts and 10,256,360,788 ticks, counting 2,220 starts after startup.
+
+The clean locked devkitARM 3DSX build passed without C++ warnings.
+Four assembler newline warnings and the crtn.o GNU-stack warning remain.
+Logs were synthetic. Azahar was unavailable. No console run or device
+FPS, heap, linear or VRAM measurements.

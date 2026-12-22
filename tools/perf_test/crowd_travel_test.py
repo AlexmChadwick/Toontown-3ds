@@ -1,6 +1,7 @@
 """Offline tests. Run .venv/bin/python -I -B tools/perf_test/crowd_travel_test.py."""
 from contextlib import redirect_stdout
 import io
+import re
 from pathlib import Path
 import struct
 import sys
@@ -23,15 +24,17 @@ def capture(hq=False, target=60):
         for _ in range(windows):
             tick += 1
             pace = 'late 2 longest 70' if tick == 1 else f'late 0 longest {60 // target}'
-            lines.extend([f'[{tick * 1000}] pacing: [{label}] target {target} starts {target} {pace} vblanks window {tick} elapsed 1000 ms',
+            lines.extend([f'[{tick * 1000}] pacing: [{label}] target {target} starts {target} {pace} '
+                          f'vblanks window {tick} elapsed 1000 ms ticks 268111856',
                           f'[{tick * 1000}] stats: [{label}] fps {target}.0 cpu 4.00 gpu 1.00 cmdbuf 15% skipped 0 draws 100 '
                           f'tris 12500 uniforms 23 texbinds 12 vbo 34 window {tick}',
                           f'[{tick * 1000}] stats: [{label}] heap 8000K linfree 8000K vramfree 4000K toons 0 remote {remote} '
                           f'pos 0.0,0.0,0.0 h 0 window {tick}'])
 
     def cross(kind, zone):
-        lines.extend([f'transition: {kind} out start -> zone {zone}', f'load: cover zone {zone}',
-                      f'net: now in zone {zone}', f'transition: {kind} in complete in zone {zone}'])
+        events = [f'transition: {kind} out start -> zone {zone}', f'load: cover zone {zone}',
+                  f'net: now in zone {zone}', f'transition: {kind} in complete in zone {zone}']
+        lines.extend(f'[{tick * 1000}] {event}' for event in events)
 
     for label in travel.MOTION:
         step(label, 3, 48)
@@ -52,7 +55,8 @@ def capture(hq=False, target=60):
         lines.append(f'map: playground from {zone} -> 2000')
         cross('teleport', 2000)
         step(label, 8, 48)
-    return '\n'.join(lines + [f'[{tick * 1000 + 500}] autotest: finished windows {tick}'])
+    return '\n'.join(lines + [f'[{tick * 1000 + 500}] autotest: finished windows {tick} '
+                             f'starts {tick * target} late 2 ticks {tick * 268111856}'])
 
 
 class Route(unittest.TestCase):
@@ -64,6 +68,19 @@ class Route(unittest.TestCase):
         self.assertEqual(self.check(capture()), 3480)
         self.assertEqual(self.check(capture(True), hq=True), 5160)
         self.assertEqual(self.check(capture(target=30), target=30), 1740)
+
+    def test_sample_clock(self):
+        for target in (30, 60):
+            for hq in (False, True):
+                log = capture(hq, target)
+                options = dict(hq=hq, target=target)
+                shifted = re.sub(r'^\[(\d+)\]', lambda m: f'[{int(m[1]) + (5000 if int(m[1]) >= 20000 else 0)}]',
+                                 log, flags=re.M)
+                self.assertEqual(self.check(shifted, **options), self.check(log, **options))
+                for old, new in [('window 20 elapsed 1000', 'window 20 elapsed 1800'),
+                                 (f'fps {target}.0', f'fps {target - 1}.9')]:
+                    with self.subTest(target=target, hq=hq, field=old), self.assertRaises(ValueError):
+                        self.check(log.replace(old, new, 1), **options)
 
     def test_routes(self):
         with self.assertRaises(ValueError):
@@ -80,7 +97,7 @@ class Route(unittest.TestCase):
         original = capture(True)
         for old, new in [
                 ('late 0 longest 1', 'late 1 longest 2'),
-                ('[3000] pacing:', '[2000] pacing:'),
+                ('[3000] pacing:', '[1999] pacing:'),
                 ('starts 60', 'starts 0'), ('skipped 0', 'skipped 1'),
                 ('remote 48', 'remote 47'), ('remote 0', 'remote 48'),
                 ('from 2200', 'from 2226'), ('padnav:', 'missing:'),
