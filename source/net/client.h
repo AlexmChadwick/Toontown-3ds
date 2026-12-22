@@ -2233,6 +2233,9 @@ private:
     uint32_t safeZoneManagerId_ = 0; // management interest, survives place changes
     bool safeZoneEntered_ = false;
     bool safeZonePending_ = false;
+    // While true, any accepted enter is provisional until the next HP change.
+    bool capOnlyDeficit_ = false;
+    uint32_t capRaisedMs_ = 0;
     uint32_t tutorialManagerId_ = 0;
     // Survive reconnects (not reset by resetWorld): which toon to re-play, and the
     // once-per-new-toon tutorial skip.
@@ -2288,8 +2291,9 @@ private:
         uint16_t lookups = 0;        // ids sent since the last full watch refresh
     };
     PlatformState platform_;
-    // Handles queued messages; false once one ended the session (eject, fatal error).
-    bool pumpMessages();
+    // A capped pump can leave complete frames queued. Stopped means the session ended.
+    enum class PumpResult { Drained, Capped, Stopped };
+    PumpResult pumpMessages();
     void platformReset();
     void platformUpdate();
     void platformNoteToon(uint32_t avId);

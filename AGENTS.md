@@ -84,7 +84,10 @@ on 2026-10-23.
 - **Passive Laff.** Track the district's generated SafeZoneManager in zone 2.
   Enter once when injured in playground 1000, 2000, 3000, 4000, 5000,
   6000, 8000, 9000 or 17000. Check HP and max HP after the incoming batch
-  until entry succeeds. Repeated enters reset the AI's 30-second timer. Only
+  until entry succeeds. Defer entry after a capped pump. If raising max HP
+  alone creates the deficit, wait 250 ms for the reward refill. A delayed
+  refill rearms only the provisional entry made for that deficit. Preserve
+  earlier subscriptions. Repeated enters reset the AI's 30-second timer. Only
   the server grants Laff. Queue exit before the quiet-zone location.
   Retry each travel send in order and time each interest from acceptance.
   On orderly quit allow 200 ms to queue exit then disconnect and 200 ms

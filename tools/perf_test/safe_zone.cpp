@@ -99,8 +99,7 @@ struct Capture : Transport {
     }
 };
 
-// Match Book quit: shut down immediately after stop, then inspect the wire.
-static void checkQuit(Client& c) {
+static int connectPeer(Connection& conn) {
     int listener = socket(AF_INET, SOCK_STREAM, 0);
     assert(listener >= 0);
     sockaddr_in addr{};
@@ -110,7 +109,6 @@ static void checkQuit(Client& c) {
     assert(bind(listener, reinterpret_cast<sockaddr*>(&addr), size) == 0);
     assert(getsockname(listener, reinterpret_cast<sockaddr*>(&addr), &size) == 0);
     assert(listen(listener, 1) == 0);
-    Connection conn;
     assert(conn.init());
     conn.connect("127.0.0.1", ntohs(addr.sin_port));
     const uint32_t start = plat::nowMs();
@@ -121,6 +119,116 @@ static void checkQuit(Client& c) {
     int peer = accept(listener, nullptr, nullptr);
     assert(peer >= 0);
     close(listener);
+    timeval timeout{3, 0};
+    assert(setsockopt(peer, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
+    return peer;
+}
+// Pair the real receive ring with a peer using SafeZoneManagerAI's rule.
+// A full Toon gets no job. Each accepted injured enter restarts the clock.
+static void checkRewards(Client& c) {
+    Connection conn;
+    int peer = connectPeer(conn);
+    c.transport_ = &conn;
+    c.session_ = conn.session();
+    uint8_t bytes[4096];
+    DatagramWriter w(bytes, sizeof(bytes));
+    auto field = [&](uint16_t id, int hp) {
+        w.u16(10);
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(123);
+        w.u16(id);
+        w.i16(hp);
+    };
+    int serverHp = 42, enters = 0;
+    uint32_t due = 0;
+    auto step = [&](uint32_t ms, uint32_t offset, uint32_t count, uint32_t queued) {
+        if (count) assert(send(peer, bytes + offset, count, 0) == ssize_t(count));
+        const uint32_t start = plat::nowMs();
+        for (;;) {
+            {
+                plat::LockGuard lock(conn.recvLock_);
+                if (conn.recv_.used() == queued) break;
+            }
+            assert(plat::nowMs() - start < 3000);
+            plat::sleepMs(1);
+        }
+        const auto before = c.msgsOut_;
+        c.update(ms);
+        assert(c.inZone());
+        for (auto i = before; i != c.msgsOut_; ++i) {
+            uint8_t reply[10];
+            assert(recv(peer, reply, sizeof(reply), MSG_WAITALL) == sizeof(reply));
+            DatagramReader r(reply, sizeof(reply));
+            assert(r.u16() == 8 && r.u16() == msg::CLIENT_OBJECT_SET_FIELD);
+            assert(r.u32() == 901 && r.u16() == manager::k_enterSafeZone);
+            ++enters;
+            if (serverHp < 43) due = ms + 30000;
+        }
+    };
+    auto deliver = [&](uint32_t ms) { step(ms, 0, w.size(), w.size()); };
+    enum Mode { Split, PumpLimit, Delayed, ExistingJob };
+    auto run = [&](int hp, Mode mode, uint32_t split = 12) {
+        c.resetWorld();
+        c.avatarId_ = 123;
+        c.cfg_.zoneId = 2000;
+        c.state_ = State::InZone;
+        c.safeZoneManagerId_ = 901;
+        c.ownStats_.hp = c.ownStats_.maxHp = 42;
+        due = enters = 0;
+        const bool active = mode == ExistingJob;
+        if (active) {
+            w.reset();
+            field(toon::k_setHp, serverHp = 41);
+            deliver(1);
+            assert(due == 30001);
+            w.reset();
+            field(toon::k_setHp, serverHp = 42);
+            deliver(50);
+        }
+        serverHp = 43;
+        w.reset();
+        if (mode == PumpLimit)
+            for (int i = 0; i < 255; ++i) field(toon::k_setHp, 42);
+        field(toon::k_setMaxHp, 43);
+        field(toon::k_toonUp, 43);
+        field(toon::k_setHp, 43);
+        const uint32_t first = mode == PumpLimit ? w.size() : split;
+        step(100, 0, first, first);
+        assert(c.ownStats().hp == 42 && c.ownStats().maxHp == 43 && enters == int(active));
+        if (mode == Delayed) {
+            step(400, 0, 0, 0);
+            assert(enters == 1 && !due);
+        }
+        step(mode == Delayed ? 600 : 133, first, w.size() - first, 24);
+        assert(c.ownStats().hp == 43 && c.safeZoneEntered_ == active);
+        w.reset();
+        field(toon::k_setHp, serverHp = hp);
+        deliver(5100);
+        assert(enters == 1 + (mode == Delayed));
+        assert(due == (active ? 30001u : 35100u));
+        step(due - 1, 0, 0, 0);
+        assert(c.ownStats().hp == hp);
+        w.reset();
+        field(toon::k_toonUp, 1);
+        field(toon::k_setHp, ++serverHp);
+        deliver(due);
+        assert(c.ownStats().hp == hp + 1 && enters == 1 + (mode == Delayed));
+    };
+    for (int hp : {42, 0}) {
+        for (int split = 12; split <= 23; ++split) run(hp, Split, split);
+        run(hp, PumpLimit);
+        run(hp, Delayed);
+        run(hp, ExistingJob);
+    }
+    conn.shutdown();
+    close(peer);
+    c.transport_ = nullptr;
+}
+
+// Match Book quit: shut down immediately after stop, then inspect the wire.
+static void checkQuit(Client& c) {
+    Connection conn;
+    int peer = connectPeer(conn);
     c.transport_ = &conn;
     c.session_ = conn.session();
     c.state_ = State::InZone;
@@ -338,10 +446,28 @@ int main() {
         pump({{toon::k_setHp, 0}});
         assert(out.enters == 1 && !out.exits);
     }
+    // The refill wait has elapsed, but the pump still has a frame queued.
+    fullVisit();
+    pump({{toon::k_setMaxHp, 43}});
+    Capture::Field backlog[257];
+    for (auto& f : backlog) f = {toon::k_setHp, 42};
+    backlog[256].value = 43;
+    out.next = backlog;
+    out.remaining = 257;
+    c.update(c.now_ + 500);
+    assert(out.remaining == 1 && !out.enters && c.safeZonePending_);
+    c.update(c.now_ + 33);
+    assert(!out.remaining && !out.enters && !c.safeZonePending_);
+
     for (int16_t hp : {41, 0, 42}) {
         fullVisit();
-        if (hp == 42) pump({{toon::k_setMaxHp, 43}});
-        else pump({{toon::k_setHp, hp}});
+        if (hp == 42) {
+            pump({{toon::k_setMaxHp, 43}});
+            pump({}, 249);
+            assert(!out.enters);
+            pump({});
+            pump({{toon::k_toonUp, 1}, {toon::k_setHp, 43}}, 30000);
+        } else pump({{toon::k_setHp, hp}});
         assert(out.enters == 1);
         pump({{toon::k_setHp, 1}, {toon::k_setMaxHp, 44}});
         assert(out.enters == 1 && !out.exits);
@@ -350,6 +476,7 @@ int main() {
     assert(c.changeZone(3000) && c.quietCtx_);
     c.update(c.now_ + 20001);
     assert(c.state_ == State::Backoff && c.zoneId() == 3000);
+    checkRewards(c);
     checkQuit(c);
     puts("SafeZoneManager playgrounds, travel, grabs, retry, disconnect and district switch passed");
 }

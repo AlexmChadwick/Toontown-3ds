@@ -29,6 +29,7 @@ constexpr uint32_t kBackoffMinMs = 1000;
 constexpr uint32_t kBackoffMaxMs = 30000;
 constexpr uint32_t kRxBufferSize = 0x10000;
 constexpr int kMaxMessagesPerUpdate = 256;
+constexpr uint32_t kRewardRefillWaitMs = 250;
 constexpr uint16_t kEjectLoggedInElsewhere = 100;
 constexpr uint16_t kEjectBadDcHash = 124;       // CLIENT_DISCONNECT_BAD_DCHASH
 constexpr uint16_t kEjectBadVersion = 125;      // CLIENT_DISCONNECT_BAD_VERSION
@@ -516,6 +517,10 @@ void Client::sendEnterSafeZone() {
     if (!avatarId_ || !safeZoneManagerId_ || safeZoneEntered_) return;
     // The AI schedules no healing task for a full Toon.
     if (ownStats_.hp >= ownStats_.maxHp) return;
+    if (capOnlyDeficit_ && now_ - capRaisedMs_ < kRewardRefillWaitMs) {
+        safeZonePending_ = true;
+        return;
+    }
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, enterSafeZone);
     safeZonePending_ = !finish(w);
@@ -525,6 +530,7 @@ void Client::sendEnterSafeZone() {
 }
 
 void Client::sendExitSafeZone() {
+    capOnlyDeficit_ = false;
     safeZonePending_ = false;
     if (!safeZoneEntered_) return;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
@@ -679,7 +685,7 @@ void Client::resetWorld() {
     shardId_ = 0;
     timeManagerId_ = 0;
     safeZoneManagerId_ = 0;
-    safeZoneEntered_ = safeZonePending_ = false;
+    safeZoneEntered_ = safeZonePending_ = capOnlyDeficit_ = false;
     tutorialManagerId_ = 0;
     // ---- tutorial ----
     resetTutorialSession();
@@ -733,19 +739,19 @@ void Client::update(uint32_t nowMs) {
     if (transport_->status() != Transport::Status::Connected || transport_->session() != session_) {
         // Astron sends CLIENT_EJECT and closes at once: the eject (its code and reason) is still
         // queued from this session, so handle what arrived before failing on the close.
-        if (transport_->session() == session_ && !pumpMessages()) return;
+        if (transport_->session() == session_ && pumpMessages() == PumpResult::Stopped) return;
         fail(transport_->lastError()[0] ? transport_->lastError() : "connection lost", true);
         return;
     }
 
-    if (!pumpMessages()) return;
+    const PumpResult pump = pumpMessages();
+    if (pump == PumpResult::Stopped) return;
 
     friendsUpdate(); // friends hook (client_friends.cpp)
     maybeFinishEnterZone();
-    // A max HP reward can refill the Toon later in the same pump. Only
-    // request healing for the final totals, including on a send retry.
+    // A capped pump can leave a refill queued behind the max HP update.
     if (state_ == State::ChangingZone) pumpTravel();
-    else if (safeZonePending_) syncSafeZone();
+    else if (safeZonePending_ && pump == PumpResult::Drained) syncSafeZone();
     if (cfg_.groups && state_ == State::InZone &&
         (groups_.watchWanted != groups_.subscribed || groups_.refreshPending)) groupsEnsure();
     platformUpdate(); // platform badges (client_platform.cpp)
@@ -757,18 +763,18 @@ void Client::update(uint32_t nowMs) {
     }
 }
 
-bool Client::pumpMessages() {
+Client::PumpResult Client::pumpMessages() {
     for (int i = 0; i < kMaxMessagesPerUpdate; ++i) {
         int n = transport_->recvMessage(rx_, kRxBufferSize);
-        if (n == 0) break;
+        if (n == 0) return PumpResult::Drained;
         if (n < 0) { TT_LOG("net: dropped oversize message"); continue; }
         bytesIn_ += uint32_t(n);
         ++msgsIn_;
         DatagramReader r(rx_, uint32_t(n));
         handleMessage(r);
-        if (state_ == State::Backoff || state_ == State::Failed || state_ == State::Idle) return false;
+        if (state_ == State::Backoff || state_ == State::Failed || state_ == State::Idle) return PumpResult::Stopped;
     }
-    return true;
+    return PumpResult::Capped;
 }
 
 // A handler that reads part of a message but not all of it (or reads past its end) has a field
@@ -1370,7 +1376,21 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
         return;
     }
     if (doId == avatarId_ && avatarId_ != 0) {
-        if (applyOwnField(r, fieldId) && laff && state_ == State::InZone) safeZonePending_ = true;
+        const int hp = ownStats_.hp;
+        const int maxHp = ownStats_.maxHp;
+        if (!applyOwnField(r, fieldId)) return;
+        if (laff && state_ == State::InZone) safeZonePending_ = true;
+        // MaxHpReward sends the new cap before its refill. Only a previously
+        // full, unsubscribed Toon can mistake that gap for an injury.
+        if (fieldId == dc::DistributedToon::k_setMaxHp && hp == maxHp && ownStats_.maxHp > maxHp &&
+            !safeZoneEntered_ && isSafePlayground(cfg_.zoneId)) {
+            capOnlyDeficit_ = true;
+            capRaisedMs_ = now_;
+        } else if (capOnlyDeficit_ && (ownStats_.hp != hp || ownStats_.hp >= ownStats_.maxHp)) {
+            // A delayed refill means the AI could have ignored our fallback.
+            if (ownStats_.hp >= ownStats_.maxHp) safeZoneEntered_ = false;
+            capOnlyDeficit_ = false;
+        }
         return;
     }
     if (RemoteToon* t = toonById(doId)) {
@@ -1483,7 +1503,7 @@ void Client::handleLeaving(uint32_t doId) {
     if (doId == timeManagerId_) timeManagerId_ = 0;
     if (doId == safeZoneManagerId_) {
         safeZoneManagerId_ = 0;
-        safeZoneEntered_ = safeZonePending_ = false;
+        safeZoneEntered_ = safeZonePending_ = capOnlyDeficit_ = false;
     }
     if (doId == tutorialManagerId_) tutorialManagerId_ = 0;
     for (NpcToon& n : npcs_) {
@@ -1882,6 +1902,9 @@ bool Client::applyOwnField(DatagramReader& r, uint16_t fieldId) {
         const int before = ownStats_.hp;
         const int old = std::max(before, 0);
         if (fieldId == dc::DistributedToon::k_toonUp) {
+            // A normal healing tick confirms the fallback subscription.
+            // MaxHpReward instead sends the entire cap as the gain.
+            if (v > 0 && v < ownStats_.maxHp) capOnlyDeficit_ = false;
             // DistributedToon.toonUp keeps the signed deficit until it is
             // cleared. The first +1 from -1 reaches zero with no popup.
             const int hp = before + v <= 0 ? before + v : std::min(old + v, int(ownStats_.maxHp));

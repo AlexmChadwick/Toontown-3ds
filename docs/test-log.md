@@ -4321,3 +4321,23 @@ The devkitARM 3DSX build passed with four shader assembler newline
 warnings and a linker warning for toolchain crtn.o. No source warnings.
 No live shard, Azahar or hardware run. Device FPS, heap, linear and
 VRAM were unmeasured.
+
+### 2026-12-22, QA-20261119-865, split Laff rewards
+
+Linux host, fix/safezone-laff based on ea74fc2e. The safe_zone TCP test
+passed every first read from 12 through 23 bytes and a max HP field at
+message 256. A separate backlog test kept entry pending when the 250 ms
+refill wait expired with a frame still queued.
+
+Paired localhost TCP checks used the pinned reward, avatar and manager
+methods with a simulated clock. All 240 split trials and 20 pump-limit
+trials created a job after injury at 5 seconds. HP rose from 42 to 43
+or zero to one at 35 seconds. The zero HP cases reached two at 65 seconds.
+Six controls covered late refill, a standalone increase and an existing
+job at both injury levels. Existing jobs kept their original deadline.
+
+All 40 round_host targets passed with packaged release fixtures.
+The Laff self-test and four frame report tests passed. The generated DC
+header matched byte for byte. The devkitARM build produced a 15,647,056
+byte 3DSX with only the toolchain crtn.o linker warning. No live shard,
+Azahar or hardware run. Device FPS, heap, linear and VRAM were unmeasured.
