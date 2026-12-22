@@ -775,12 +775,12 @@ int main() {
         float dt = static_cast<float>(now - lastTick) / SYSCLOCK_ARM11;
         lastTick = now;
         if (dt > 0.1f) dt = 0.1f; // after HOME menu / sleep
-        bool secondElapsed = false;
-        if (now - fpsTick >= SYSCLOCK_ARM11) {
+        const u64 windowTicks = now - fpsTick;
+        const bool secondElapsed = windowTicks >= SYSCLOCK_ARM11;
+        if (secondElapsed) {
             pacing = tt::gpu::takeFramePacing();
-            fps = pacing.starts * static_cast<float>(SYSCLOCK_ARM11) / (now - fpsTick);
+            fps = pacing.starts * static_cast<float>(SYSCLOCK_ARM11) / windowTicks;
             fpsTick = now;
-            secondElapsed = true;
         }
 
         hidScanInput();
@@ -800,21 +800,23 @@ int main() {
             }
         }
         if (autotest.active() && secondElapsed) {
-            TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks",
+            const unsigned window = autotest.nextWindow();
+            const unsigned elapsedMs = static_cast<unsigned>(windowTicks * 1000 / SYSCLOCK_ARM11);
+            TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks window %u elapsed %u ms",
                    autotest.label(), uiState.highFrameRate ? 60u : 30u, (unsigned long)pacing.starts,
-                   (unsigned long)pacing.missed, (unsigned long)pacing.longest);
-            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu",
+                   (unsigned long)pacing.missed, (unsigned long)pacing.longest, window, elapsedMs);
+            TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu window %u",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
                    static_cast<unsigned long>(lastStats.modelsSkipped),
                    static_cast<unsigned long>(lastStats.drawCalls), static_cast<unsigned long>(lastStats.triangles),
                    static_cast<unsigned long>(lastStats.uniformUploads),
                    static_cast<unsigned long>(lastStats.textureBinds),
-                   static_cast<unsigned long>(lastStats.bufferBinds));
-            TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f",
+                   static_cast<unsigned long>(lastStats.bufferBinds), window);
+            TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f window %u",
                    autotest.label(), static_cast<unsigned>(mallinfo().uordblks / 1024),
                    static_cast<unsigned long>(tt::mem::linearFreeBytes() / 1024),
                    static_cast<unsigned long>(vramSpaceFree() / 1024), uiState.stressToons, remoteToons.count(),
-                   player.x(), player.y(), player.z(), player.headingDeg());
+                   player.x(), player.y(), player.z(), player.headingDeg(), window);
         }
         tt::prof::lap(tt::prof::kInput);
         if (inFrontEnd) {

@@ -281,9 +281,14 @@ shots off
 
 Afterward remove the autotest file to resume normal play. Run
 `python3 tools/perf_test/frame_report.py path/to/log.txt` on the captured log.
-Each sample is labeled by the step active at its end. The report separates
-startup and target changes. The late count measures frames spanning more
-than one display refresh at 60 or more than two at 30.
+Use a fresh capture. The report requires numbered pacing, FPS and memory
+lines and the matching window count at completion. Older logs cannot
+establish whether the first or last sample was lost. Each sample uses
+the step active at its end. While waiting or finishing, the step can be
+blank. After startup, those samples count toward frame totals and cannot
+satisfy a required step. The report separates startup and target changes.
+The late count measures frames spanning more than one display refresh at
+60 or more than two at 30.
 
 For a strict check of the 60 fps motion route above, run
 `python3 tools/perf_test/frame_report.py --check-60 path/to/log.txt`.

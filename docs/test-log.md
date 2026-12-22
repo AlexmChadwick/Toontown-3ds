@@ -4266,3 +4266,19 @@ Deleting each of 42 pairs at 1,000, 1,008, 1,010 and 1,011 ms intervals
 produced 168 rejections. The 41-window control passed with 999 ms left
 and failed with 1,000 ms left. Synthetic logs only. No device or emulator
 run, so FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-22 - QA-20261119-850 frame window validation
+
+On fd160883 plus this fix, the locked Linux round_host.sh suite passed
+all 40 native checks with the 37-zone SD bake and eight frame report tests.
+Both CLI checks accepted empty waiting and final labels and a 1 ms write
+delay. They rejected missing first and final windows, stale stats, damaged
+prefixes and FPS lines cut after CPU. At intervals of 1,000 through 1,034 ms
+all 1,447 street and 1,306 HQ single-window deletions failed as expected.
+The locked perf_test/run.sh suite passed, including the sanitizer checks,
+runner counter reset, completion counts and four crowd travel tests.
+
+The locked devkitARM 3DSX build passed with no C++ warnings. Four assembler
+newline warnings and the crtn.o GNU-stack linker warning remain. Timing
+logs were synthetic. Azahar was unavailable and no hardware run was made.
+Device FPS, heap, linear and VRAM were unmeasured.

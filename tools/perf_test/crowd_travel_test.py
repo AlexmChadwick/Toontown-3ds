@@ -13,7 +13,7 @@ from loopy import Fixture, fake
 
 def capture(hq=False, target=60):
     lines = ['boot: Old 3DS, romfs 00000000', 'boot: game data bundled', 'audio: DSP memory mapped',
-             f'display: {target} fps target', 'autotest: start world script', 'stereo: enabled (slider 0.00)',
+             f'[0] display: {target} fps target', 'autotest: start world script', 'stereo: enabled (slider 0.00)',
              'net: playing as 100000100 "Test Toon" laff 27/42', 'net: in zone 2000 of district 1 with 48 toons']
     tick = 0
 
@@ -23,9 +23,11 @@ def capture(hq=False, target=60):
         for _ in range(windows):
             tick += 1
             pace = 'late 2 longest 70' if tick == 1 else f'late 0 longest {60 // target}'
-            lines.extend([f'[{tick * 1000}] pacing: [{label}] target {target} starts {target} {pace} vblanks',
-                          f'stats: [{label}] fps {target}.0 cpu 4 gpu 1 cmdbuf 15% skipped 0 draws 100',
-                          f'stats: [{label}] heap 8000K linfree 8000K vramfree 4000K toons 0 remote {remote} pos 0'])
+            lines.extend([f'[{tick * 1000}] pacing: [{label}] target {target} starts {target} {pace} vblanks window {tick} elapsed 1000 ms',
+                          f'[{tick * 1000}] stats: [{label}] fps {target}.0 cpu 4.00 gpu 1.00 cmdbuf 15% skipped 0 draws 100 '
+                          f'tris 12500 uniforms 23 texbinds 12 vbo 34 window {tick}',
+                          f'[{tick * 1000}] stats: [{label}] heap 8000K linfree 8000K vramfree 4000K toons 0 remote {remote} '
+                          f'pos 0.0,0.0,0.0 h 0 window {tick}'])
 
     def cross(kind, zone):
         lines.extend([f'transition: {kind} out start -> zone {zone}', f'load: cover zone {zone}',
@@ -50,7 +52,7 @@ def capture(hq=False, target=60):
         lines.append(f'map: playground from {zone} -> 2000')
         cross('teleport', 2000)
         step(label, 8, 48)
-    return '\n'.join(lines + [f'[{tick * 1000 + 500}] autotest: finished'])
+    return '\n'.join(lines + [f'[{tick * 1000 + 500}] autotest: finished windows {tick}'])
 
 
 class Route(unittest.TestCase):

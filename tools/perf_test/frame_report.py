@@ -5,61 +5,83 @@ from pathlib import Path
 import re
 from statistics import mean
 
-RECORD = re.compile(r'^(?:\[(\d+)\] )?((?:display|pacing|stats):[^\r\n]*)', re.M)
-PACE = re.compile(r'pacing: \[([^\]]+)\] target (30|60) starts (\d+) late (\d+) longest (\d+) vblanks')
-RATE = re.compile(r'stats: \[([^\]]+)\] fps (\d+\.\d+) cpu \d+(?:\.\d+)?'
-                  r'(?: gpu \d+\.\d+ cmdbuf \d+% skipped \d+ draws \d+ tris \d+'
-                  r' uniforms \d+ texbinds \d+ vbo \d+)?')
-MEMORY = re.compile(r'stats: \[([^\]]+)\] heap \d+K linfree \d+K vramfree \d+K toons \d+ remote \d+'
-                    r' pos -?\d+\.\d+,-?\d+\.\d+,-?\d+\.\d+ h -?\d+')
-TARGET = re.compile(r'display: (30|60) fps target')
+MARKERS = ('pacing:', 'stats:', 'autotest: finished', 'autotest: step ', 'display: ')
+RECORD = re.compile(r'\[([0-9]+)\] (.*)')
+STEP = re.compile(r"autotest: step \d+ '[^']*'")
+PACE = re.compile(r'pacing: \[([^\]]*)\] target (30|60) starts (\d+) late (\d+) longest (\d+)'
+                  r' vblanks window (\d+) elapsed (\d+) ms')
+RATE = re.compile(r'stats: \[([^\]]*)\] fps (\d+\.\d+) cpu \d+\.\d+'
+                  r' gpu \d+\.\d+ cmdbuf \d+% skipped \d+ draws \d+ tris \d+'
+                  r' uniforms \d+ texbinds \d+ vbo \d+ window (\d+)')
+MEMORY = re.compile(r'stats: \[([^\]]*)\] heap \d+K linfree \d+K vramfree \d+K toons \d+ remote \d+'
+                    r' pos -?\d+\.\d+,-?\d+\.\d+,-?\d+\.\d+ h -?\d+ window (\d+)')
+FINISH = re.compile(r'autotest: finished windows (\d+)')
+TARGET = re.compile(r'display: (30|60) fps target(?: \((?:saved|session only)\))?')
 MOTION = ('idle', 'run forward', 'run + turn right', 'running jump',
           'walk (B)', 'camera orbit (L)', 'reverse')
 STREETS = ('travel: Loopy Lane', 'travel: Playground touch',
            'travel: Punchline Place', 'travel: Playground pad')
 
 
+def records(log):
+    """Find measurements even when their timestamp prefix is damaged."""
+    previous = -1
+    position = 0
+    for raw in log.splitlines(keepends=True):
+        line = raw.rstrip('\r\n')
+        if any(marker in line for marker in MARKERS):
+            record = RECORD.fullmatch(line)
+            if not record or int(record[1]) < previous:
+                raise ValueError('invalid or out-of-order timestamp: ' + line)
+            previous = int(record[1])
+            if not STEP.fullmatch(record[2]):
+                yield position, record[2]
+        position += len(raw)
+
+
 def paired_windows(log):
-    """Pair timings from the same window. Keep startup and mode changes visible."""
-    if log.count('autotest: finished') != 1 or log.count('3DS, romfs 00000000') != 1:
-        raise ValueError('expected a single completed run')
-    pending = target = None
+    """Verify the entire run before granting the first window its startup exemption."""
+    if log.count('3DS, romfs 00000000') != 1:
+        raise ValueError('expected a single boot')
+    target = None
     boundary = ''
-    memory_label = None
-    for record in RECORD.finditer(log):
-        line = record[2]
-        setting = TARGET.search(line)
+    windows = []
+    finished = False
+    rows = records(log)
+    for position, line in rows:
+        if finished:
+            raise ValueError('unexpected record after completion')
+        setting = TARGET.fullmatch(line)
         if setting:
             boundary = 'startup' if target is None else 'switch'
             target = int(setting[1])
-        if line.startswith('pacing:'):
-            timing = PACE.fullmatch(line)
-            if not timing:
-                raise ValueError('malformed pacing measurement: ' + line)
-            rate, starts, late, longest = map(int, timing.groups()[1:])
-            if pending or rate != target or late > starts or (late > 0) != (longest > 60 // rate):
-                raise ValueError('inconsistent pacing window')
-            pending = (timing[1], rate, starts, late, longest)
-            position = record.start()
-            timestamp = int(record[1]) if record[1] else None
-            memory_label = None
-        elif line.startswith('stats:'):
-            # The device also logs memory after the FPS line.
-            memory = MEMORY.fullmatch(line)
-            if memory and memory[1] == memory_label:
-                memory_label = None
-                continue
-            fps = RATE.fullmatch(line)
-            if not fps:
-                raise ValueError('malformed or unpaired stats: ' + line)
-            if not pending or pending[0] != fps[1]:
-                raise ValueError('missing pacing measurement for ' + fps[1])
-            yield position, timestamp, (*pending, float(fps[2]), boundary)
-            memory_label = fps[1]
-            pending = None
-            boundary = ''
-    if pending:
-        raise ValueError('unterminated pacing window')
+            continue
+        finish = FINISH.fullmatch(line)
+        if finish:
+            if int(finish[1]) != len(windows):
+                raise ValueError('wrong final window count')
+            finished = True
+            continue
+        timing = PACE.fullmatch(line)
+        if not timing:
+            raise ValueError('malformed or unpaired measurement: ' + line)
+        label = timing[1]
+        rate, starts, late, longest, number, elapsed = map(int, timing.groups()[1:])
+        if number != len(windows) + 1 or elapsed < 1000:
+            raise ValueError('missing or invalid pacing window')
+        if rate != target or late > starts or (late > 0) != (longest > 60 // rate):
+            raise ValueError('inconsistent pacing window')
+        fps = RATE.fullmatch(next(rows, (None, ''))[1])
+        if not fps or fps[1] != label or int(fps[3]) != number:
+            raise ValueError(f'malformed or unpaired FPS for window {number}')
+        memory = MEMORY.fullmatch(next(rows, (None, ''))[1])
+        if not memory or memory[1] != label or int(memory[2]) != number:
+            raise ValueError(f'malformed or unpaired memory for window {number}')
+        windows.append((position, elapsed, (label, rate, starts, late, longest, float(fps[2]), boundary)))
+        boundary = ''
+    if not finished:
+        raise ValueError('missing completion with final window count')
+    return windows
 
 
 def samples(log):
@@ -73,30 +95,32 @@ def check_timing(log, required, *, route=None, minimum=0, offset=0):
         raise ValueError('expected a single 60 fps target with no switches')
     if 'shot: ' in log:
         raise ValueError('repeat with shots off for timing')
-    if 'prof: late ' in log.partition('pacing: ')[2]:
+    windows = paired_windows(log)
+    if windows and 'prof: late ' in log[windows[0][0]:]:
         raise ValueError('late frame trace after startup, including the final partial window')
     measured = set()
-    count = 0
-    times = []
-    for position, timestamp, sample in paired_windows(log):
+    count = route_windows = 0
+    for position, elapsed, sample in windows:
         if route and position >= offset:
-            if timestamp is None:
-                raise ValueError(f'missing {route} pacing timestamp')
-            times.append(timestamp)
+            route_windows += 1
         label, _, starts, late, longest, fps, boundary = sample
         if boundary == 'startup':
             continue
+        name = label or 'Unlabeled window'
         if late:
-            raise ValueError(f'{label} missed {late} of {starts} frame starts, worst gap {longest} VBlanks')
+            raise ValueError(f'{name} missed {late} of {starts} frame starts, worst gap {longest} VBlanks')
         if not (58 <= starts <= 62 and 58 <= fps <= 62 and longest == 1):
-            raise ValueError('outside the 60 fps cadence for ' + label)
-        measured.add(label)
+            raise ValueError('outside the 60 fps cadence for ' + name)
+        if route and elapsed >= 1800:
+            raise ValueError(f'interrupted {route} timing data')
+        if label and position >= offset:
+            measured.add(label)
         count += starts
     missing = [label for label in required if label not in measured]
     if missing:
         raise ValueError('missing post-startup samples for ' + ', '.join(missing))
-    if route:
-        check_windows(log[offset:], times, minimum, route)
+    if route_windows < minimum:
+        raise ValueError(f'insufficient {route} timing data')
     return count
 
 
@@ -123,17 +147,8 @@ def check_hq(log):
     if actual != expected:
         raise ValueError('incomplete, extra or out-of-order crossings')
     required = ['ttc_hq: ' + steps[i] for i in (0, 2, 4, 5, 7, 9)]
-    return check_timing(log, required, route='HQ', minimum=37)
-
-
-def check_windows(log, times, minimum, route):
-    # At one full second the main loop reports again before completing the test.
-    start = re.search(r'^\[(\d+)\] autotest: step ', log, re.M)
-    end = re.search(r'^\[(\d+)\] autotest: finished', log, re.M)
-    if (len(times) < minimum or not start or not end or not 0 <= times[0] - int(start[1]) < 1500
-            or not 0 <= int(end[1]) - times[-1] < 1000
-            or any(not 800 < b - a < 1800 for a, b in zip(times, times[1:]))):
-        raise ValueError(f'missing or interrupted {route} timing data')
+    offset = log.index('autotest: step ')
+    return check_timing(log, required, route='HQ', minimum=37, offset=offset)
 
 
 def check_streets(log):
@@ -164,8 +179,7 @@ def check_streets(log):
                          r'.*?transition: teleport in complete in zone 2000\b', inbound, re.S):
             raise ValueError(f'missing playground return from {cell}')
     # The selected steps total 42.5 seconds, with partial windows at both ends.
-    offset = log.rfind('\n', 0, steps[0].start()) + 1
-    return check_timing(log, STREETS, route='street', minimum=41, offset=offset)
+    return check_timing(log, STREETS, route='street', minimum=41, offset=steps[0].start())
 
 
 def report(log):

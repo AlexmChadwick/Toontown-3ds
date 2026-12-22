@@ -6,176 +6,199 @@ import unittest
 module = runpy.run_path(str(Path(__file__).with_name('frame_report.py')))
 samples = module['samples']
 check_motion = module['check_motion']
-log = """boot: Old 3DS, romfs 00000000
-display: 30 fps target
-pacing: [idle] target 30 starts 30 late 1 longest 80 vblanks
-stats: [idle] fps 29.8 cpu 5
-display: 60 fps target (saved)
-pacing: [idle] target 60 starts 6 late 0 longest 1 vblanks
-stats: [idle] fps 34.1 cpu 5
-pacing: [stride: run] target 60 starts 59 late 1 longest 2 vblanks
-stats: [stride: run] fps 58.8 cpu 6
-autotest: finished
-"""
-assert list(samples(log)) == [
-    ('idle', 30, 30, 1, 80, 29.8, 'startup'),
-    ('idle', 60, 6, 0, 1, 34.1, 'switch'),
-    ('stride: run', 60, 59, 1, 2, 58.8, ''),
-]
-for bad in (log * 2, log.replace('finished', 'interrupted'), log.replace('stats: [stride', 'stats: [walk'),
-            log.replace('58.8', 'bad'), log.replace('late 0', 'late 7'), log.replace('target 60', 'target 30'),
-            log.replace('longest 2', 'longest 1')):
-    try:
-        list(samples(bad))
-    except ValueError:
-        continue
-    raise AssertionError('accepted inconsistent frame data')
-print('Frame pacing report passed startup, switch, late and invalid window cases')
-
-
-def window(label, counts='starts 60 late 0 longest 1'):
-    return (f'pacing: [{label}] target 60 {counts} vblanks\n'
-            f'stats: [{label}] fps 59.8 cpu 5\n')
-
-
-startup = ('boot: Old 3DS, romfs 00000000\ndisplay: 60 fps target\n' +
-           window('idle', 'starts 58 late 1 longest 71'))
-finish = 'autotest: finished\n'
-motion = startup + ''.join(window(step) for step in module['MOTION']) + finish
-assert check_motion(motion) == 420
-for bad in (log, motion + motion, motion.replace(finish, ''), motion.replace(window('idle'), ''),
-            motion.replace(window('reverse'), ''), motion.replace('60 late 0 longest 1', '0 late 0 longest 0'),
-            motion.replace(finish, 'shot: path ok\n' + finish),
-            motion.replace(finish, window('stress 64 toons', 'starts 59 late 1 longest 2') + finish)):
-    try:
-        check_motion(bad)
-    except ValueError:
-        continue
-    raise AssertionError('classified a late or incomplete run as on time')
-print('60 fps motion check passed coverage, late, screenshot and incomplete run cases')
-
 check_streets = module['check_streets']
-streets = startup
-route = [('map', .5), ('approach linktunnel_tt_2226_DNARoot_origin', 1.5), ('Loopy Lane', 10),
-         ('Playground touch', 9), ('approach linktunnel_tt_2301_DNARoot_origin', 1.5),
-         ('Punchline Place', 10), ('focus map', .5), ('focus Playground', .5), ('Playground pad', 9)]
-clock = 0
-next_sample = 1000
-records = []
-for i, (name, seconds) in enumerate(route):
-    label = 'travel: ' + name
-    records.append(f"[{clock}] autotest: step {i} '{label}'\n")
-    streets += records[-1]
-    cell = 2226 if i < 4 else 2301
-    if name in ('Loopy Lane', 'Punchline Place'):
-        streets += f'net: now in zone {cell}\ntransition: tunnel in complete in zone {cell}\n'
-    if name.startswith('Playground'):
-        if name == 'Playground pad':
-            streets += 'padnav: tab_map activate 100\n'
-        streets += (f'map: playground from {cell} -> 2000\nnet: now in zone 2000\n'
-                    'transition: teleport in complete in zone 2000\n')
-    clock += int(1000 * seconds)
-    while next_sample <= clock:
-        streets += f'[{next_sample}] ' + window(label)
-        next_sample += 1000
-streets += f'[{clock}] ' + finish
-assert check_streets(streets) == 42 * 60
-assert check_streets(motion.replace(finish, streets[len(startup):])) == 49 * 60
-for bad in (motion, streets.replace('2226', '2301'), streets.replace('padnav:', 'missing:'),
-            'autotest: TIMEOUT\n' + streets,
-            streets.replace('net: now in zone 2226', 'net: now in zone 22260'),
-            streets.replace('zone 2000', 'zone 20000'),
-            streets.replace('focus map', 'TEMP').replace('focus Playground', 'focus map').replace('TEMP', 'focus Playground'),
-            streets.replace('step 7 ', 'step 6 '),
-            *(streets.replace(record, '') for record in records),
-            *(re.sub(rf'\[{t}\] pacing: [^\n]+\nstats: [^\n]+\n', '', streets)
-              for t in range(1000, clock + 1, 1000)),
-            streets.replace('net: now in zone 2000', 'reconnect wait', 1),
-            streets.replace('transition: teleport in complete in zone 2000', '', 1),
-            streets.replace(window('travel: Playground pad'), ''),
-            streets.replace(" 'travel: Playground touch'", ''),
-            streets.replace('-> 2000', '-> 3000'), 'PANIC:\n' + streets,
-            streets.replace(finish, 'shot: path ok\n' + finish),
-            streets.replace('starts 60 late 0 longest 1', 'starts 58 late 2 longest 2', 1)):
-    try:
-        check_streets(bad)
-    except ValueError:
-        continue
-    raise AssertionError('accepted a late, disconnected or incomplete street test')
-print('60 fps street check passed timing, coverage, controls and live return cases')
-
 check_hq = module['check_hq']
-hq = startup.split('pacing:')[0]
-clock = 0
-for visit, (door, opposite) in enumerate((('front', 'back'), ('back', 'front'))):
-    for i, (step, seconds) in enumerate((
-            (f'approach sz20:toon_landmark_hqTT_DNARoot/door_{visit}', 4),
-            ('enter ' + door, 1), ('inside ' + door, 7),
-            ('approach door_origin_' + str(1 - visit), 0), ('outside ' + opposite, 7))):
-        label = 'ttc_hq: ' + step
-        hq += f"[{clock}] autotest: step {visit*5+i} '{label}'\n"
-        if i in (2, 4):
-            zone = 2520 if i == 2 else 2000
-            hq += (f'transition: door out start -> zone {zone}\nload: cover zone {zone}\n'
-                   f'transition: door in complete in zone {zone}\n')
-        for _ in range(seconds):
-            clock += 1000
-            hq += f'[{clock}] ' + window(label)
-hq += f'[{clock+400}] ' + finish
-assert check_hq(hq) == 37 * 60
-for bad in (hq.replace('zone 2520', 'zone 2000', 1), hq.replace('enter back', 'enter front'),
-            hq.replace('60 late 0', '30 late 0'), hq.replace('59.8', '35.0'),
-            hq.replace(finish, 'prof: late 2 vblanks\n' + finish),
-            hq.replace('transition: door in complete in zone 2000', ''),
-            hq.replace('autotest: finished', 'PANIC: failed\n' + finish),
-            *(re.sub(rf'\[{t}\] pacing: [^\n]+\nstats: [^\n]+\n', '', hq)
-              for t in range(1000, clock + 1, 1000))):
-    try:
-        check_hq(bad)
-    except ValueError:
-        continue
-    raise AssertionError('accepted a late or incomplete HQ test')
-print('Central HQ check passed route, both exits, partial window and missing counter cases')
+boot = '[0] boot: Old 3DS, romfs 00000000\n[0] display: 60 fps target\n'
 
 
-class StreetTimingTest(unittest.TestCase):
-    def test_drifting_cadence(self):
-        for interval in (1008, 1010, 1011):
-            with self.subTest(interval=interval):
-                full = re.sub(r'\[(\d+)\] pacing:', lambda m: f'[{int(m[1]) * interval // 1000}] pacing:',
-                              streets).replace('59.8', f'{60000 / interval:.1f}')
-                self.assertEqual(check_streets(full), 2520)
-                last = f'[{42 * interval}] ' + window('travel: Playground pad')
-                last = last.replace('59.8', f'{60000 / interval:.1f}')
-                with self.assertRaises(ValueError):
-                    check_streets(full.replace(last, ''))
+def window(t, number, label, *, target=60, starts=60, late=0, longest=1, elapsed=1000):
+    stats = f'[{t}] stats: [{label}] '
+    return (f'[{t}] pacing: [{label}] target {target} starts {starts} late {late} longest {longest}'
+            f' vblanks window {number} elapsed {elapsed} ms\n'
+            f'{stats}fps {starts * 1000 / elapsed:.1f} cpu 5.00 gpu 2.10 cmdbuf 12% skipped 0 draws 88'
+            f' tris 12500 uniforms 23 texbinds 12 vbo 34 window {number}\n'
+            f'{stats}heap 12K linfree 34K vramfree 56K toons 0 remote 0 pos -1.0,0.0,0.0 h 0 window {number}\n')
 
-    def test_final_partial_second(self):
-        # A slower cadence can legitimately fit only 41 complete windows.
-        full = streets.replace('[42000] ' + window('travel: Playground pad'), '')
-        full = re.sub(r'\[(\d+)\] pacing:', lambda m: f'[{int(m[1]) * 1013 // 1000}] pacing:', full)
-        full = full.replace('59.8', '59.2').replace('[42500]', '[42532]')
-        self.assertEqual(check_streets(full), 2460)
+
+def finish(t, count):
+    return f'[{t}] autotest: finished windows {count}\n'
+
+
+def street_steps():
+    route = [('map', .5), ('approach linktunnel_tt_2226_DNARoot_origin', 1.5), ('Loopy Lane', 10),
+             ('Playground touch', 9), ('approach linktunnel_tt_2301_DNARoot_origin', 1.5),
+             ('Punchline Place', 10), ('focus map', .5), ('focus Playground', .5), ('Playground pad', 9)]
+    for i, (name, seconds) in enumerate(route):
+        cell = 2226 if i < 4 else 2301
+        events = ''
+        if name in ('Loopy Lane', 'Punchline Place'):
+            events = f'net: now in zone {cell}\ntransition: tunnel in complete in zone {cell}\n'
+        if name.startswith('Playground'):
+            if name == 'Playground pad':
+                events += 'padnav: tab_map activate 100\n'
+            events += (f'map: playground from {cell} -> 2000\nnet: now in zone 2000\n'
+                       'transition: teleport in complete in zone 2000\n')
+        yield 'travel: ' + name, seconds, events
+
+
+def hq_steps():
+    for visit, (door, opposite) in enumerate((('front', 'back'), ('back', 'front'))):
+        for i, (step, seconds) in enumerate((
+                (f'approach sz20:toon_landmark_hqTT_DNARoot/door_{visit}', 4),
+                ('enter ' + door, 1), ('inside ' + door, 7),
+                ('approach door_origin_' + str(1 - visit), 0), ('outside ' + opposite, 7.2))):
+            events = ''
+            if i in (2, 4):
+                zone = 2520 if i == 2 else 2000
+                events = (f'transition: door out start -> zone {zone}\nload: cover zone {zone}\n'
+                          f'transition: door in complete in zone {zone}\n')
+            yield 'ttc_hq: ' + step, seconds, events
+
+
+def capture(steps, *, first=1000, interval=1000, before=(), empty_final=False):
+    log = boot
+    clock = 0
+    number = 0
+    for label in before:
+        clock += 1000
+        number += 1
+        log += window(clock, number, label)
+    tick = clock + first
+    for i, (label, seconds, events) in enumerate(steps()):
+        log += f"[{clock}] autotest: step {i} '{label}'\n" + events
+        clock += int(seconds * 1000)
+        while tick <= clock:
+            number += 1
+            log += window(tick, number, '' if empty_final and tick == clock else label, elapsed=interval)
+            tick += interval
+    return log + finish(clock, number)
+
+
+routes = [(street_steps, check_streets, 42500), (hq_steps, check_hq, 38400)]
+triple = re.compile(r'^\[\d+\] pacing: .*\n.*stats: .*\n.*stats: .*\n', re.M)
+
+
+class FrameReportTest(unittest.TestCase):
+    def rejected(self, check, log, changes):
+        for old, new in changes:
+            self.assertIn(old, log)
+            with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+                check(log.replace(old, new, 1))
+
+    def test_switch(self):
+        log = (boot.replace('60', '30') + window(1000, 1, 'idle', target=30, starts=30, late=1, longest=80)
+               + '[1100] display: 60 fps target (saved)\n' + window(2100, 2, 'idle', starts=6)
+               + window(3100, 3, 'stride: run', starts=59, late=1, longest=2) + finish(3200, 3))
+        self.assertEqual(list(samples(log)), [
+            ('idle', 30, 30, 1, 80, 30.0, 'startup'),
+            ('idle', 60, 6, 0, 1, 6.0, 'switch'),
+            ('stride: run', 60, 59, 1, 2, 59.0, ''),
+        ])
+        self.rejected(lambda s: list(samples(s)), log, [
+            ('finished', 'interrupted'), ('stats: [stride', 'stats: [walk'),
+            ('59.0', 'bad'), ('late 0', 'late 7'), ('target 60', 'target 30'), ('longest 2', 'longest 1')])
         with self.assertRaises(ValueError):
-            check_streets(full.replace('[42532]', '[42533]'))
+            check_motion(log)
 
-    def test_incomplete_middle_window(self):
-        pair = '[21000] ' + window('travel: Playground touch')
-        pace, stats = pair.splitlines(keepends=True)
-        for bad in (pace.split('starts')[0] + 'starts\n', pace, stats,
-                    pace.replace('starts 60', 'starts bad') + stats,
-                    pace + stats.replace('59.8', 'bad'), pace + stats + stats,
-                    pair + '[21001] pacing: broken\n', pair + '[21001] stats: broken\n'):
-            with self.subTest(record=bad), self.assertRaises(ValueError):
-                check_streets(streets.replace(pair, bad))
+    def test_validate_before_startup(self):
+        log = capture(street_steps, before=['idle'])
+        for bad in (log.replace('windows 43', 'windows 42'), log.replace(' windows 43', ''),
+                    log.replace('window 2 ', 'window 1 '), log.replace('window 3 ', 'window 4 '),
+                    log.replace('window 1 elapsed 1000 ms', ''), log + window(44000, 44, 'idle')):
+            with self.assertRaises(ValueError):
+                next(samples(bad))
 
-    def test_device_stats(self):
-        label = 'travel: Playground touch'
-        pair = window(label)
-        heap = f'[21001] stats: [{label}] heap 12K linfree 34K vramfree 56K toons 0 remote 0 pos 0.0,0.0,0.0 h 0\n'
-        counters = 'cpu 5.00 gpu 2.10 cmdbuf 12% skipped 0 draws 88 tris 12500 uniforms 23 texbinds 12 vbo 34'
-        device = pair.replace('stats:', '[21000] stats:').replace('cpu 5', counters) + heap
-        self.assertEqual(check_streets(streets.replace('[21000] ' + pair, '[21000] ' + device)), 2520)
+    def test_motion(self):
+        motion = boot + window(1000, 1, 'idle', starts=58, late=1, longest=71)
+        motion += ''.join(window(i * 1000, i, label) for i, label in enumerate(module['MOTION'], 2))
+        log = motion + finish(8500, 8)
+        self.assertEqual(check_motion(log), 420)
+        self.rejected(check_motion, log, [(boot, log + boot), (finish(8500, 8), ''),
+                      ('starts 60 late 0 longest 1', 'starts 0 late 0 longest 0'),
+                      (finish(8500, 8), 'shot: path ok\n' + finish(8500, 8)),
+                      (finish(8500, 8), window(9000, 9, 'stress', starts=59, late=1, longest=2) + finish(9500, 9))])
+        for label in ('idle', 'reverse'):
+            with self.assertRaises(ValueError):
+                check_motion(log.replace(f'[{label}]', '[]'))
+
+    def test_routes(self):
+        streets = capture(street_steps, before=['idle'])
+        self.assertEqual(check_streets(streets), 2520)
+        self.assertEqual(check_streets(capture(street_steps, before=['idle', *module['MOTION']])), 2940)
+        self.rejected(check_streets, streets, [
+            ('2226', '2301'), ('padnav:', 'missing:'), (boot, 'autotest: TIMEOUT\n' + boot),
+            ('net: now in zone 2226', 'net: now in zone 22260'), ('zone 2000', 'zone 20000'),
+            ('step 7 ', 'step 6 '), ('net: now in zone 2000', 'reconnect wait'),
+            ('transition: teleport in complete in zone 2000', ''), ('-> 2000', '-> 3000'),
+            (boot, 'PANIC:\n' + boot), (boot, 'shot: path ok\n' + boot),
+            *((line, '') for line in streets.splitlines() if 'autotest: step ' in line)])
+        with self.assertRaises(ValueError):
+            check_streets(streets.replace('focus map', 'TEMP').replace('focus Playground', 'focus map')
+                          .replace('TEMP', 'focus Playground'))
+        hq = capture(hq_steps)
+        self.assertEqual(check_hq(hq), 2220)
+        self.rejected(check_hq, hq, [('zone 2520', 'zone 2000'), ('enter back', 'enter front'),
+                      ('transition: door in complete in zone 2000', ''), (boot, 'PANIC:\n' + boot)])
+
+    def test_deletions(self):
+        for steps, check, end in routes:
+            for interval in (1000, 1008, 1010, 1011, 1012, 1013):
+                log = capture(steps, first=interval, interval=interval)
+                self.assertEqual(check(log), (end // interval - 1) * 60)
+                for row in triple.finditer(log):
+                    with self.subTest(interval=interval, row=row.start()), self.assertRaises(ValueError):
+                        check(log[:row.start()] + log[row.end():])
+
+    def test_shifted_start(self):
+        for steps, check, end in routes:
+            log = capture(steps, first=250)
+            self.assertEqual(check(log), end // 1000 * 60)
+            first, second = triple.findall(log)[:2]
+            late = second.replace('60 late 0 longest 1', '59 late 1 longest 2').replace('fps 60.', 'fps 59.')
+            log = log.replace(second, '[1249] prof: late 2 vblanks\n' + late)
+            with self.assertRaises(ValueError):
+                check(log)
+            with self.assertRaises(ValueError):
+                check(log.replace(first, ''))
+
+    def test_completion_and_waiting(self):
+        for steps, check, end in routes:
+            count = end // 1000 * 60
+            self.assertEqual(check(capture(steps, before=[''] * 3)), count + 120)
+            log = capture(steps, first=end % 1000 + 1)
+            self.assertEqual(check(log.replace(f'[{end}]', f'[{end + 1}]')), count - 60)
+            for empty in (True, False):
+                log = capture(steps, first=end % 1000, empty_final=empty)
+                log = log.replace(f'[{end - 1000}]', f'[{end - 999}]')
+                self.assertEqual(check(log), count)
+                last = triple.findall(log)[-1]
+                self.assertEqual('[]' in last, empty)
+                self.rejected(check, log, [(last, ''), (last, last.replace('late 0 longest 1', 'late 1 longest 2')),
+                              (last, last.replace('starts 60', 'starts 30')),
+                              (f'[{end}] autotest: finished', f'[{end}] prof: late 2 vblanks\n'
+                               f'[{end}] autotest: finished')])
+
+    def test_device_records(self):
+        for steps, check, end in routes:
+            log = capture(steps, first=250)
+            row = triple.findall(log)[20]
+            pace, fps, memory = row.splitlines(keepends=True)
+            delayed = pace + (fps + memory).replace('[20250]', '[20251]')
+            self.assertEqual(check(log.replace(row, delayed).replace('\n', '\r\n')), end // 1000 * 60)
+            for bad in (pace, fps, memory, row + pace, row + fps, row + memory,
+                        pace + fps + memory.replace('remote 0', 'remote bad'),
+                        row.replace('fps 60.0', 'fps 35.0'), row.replace('elapsed 1000', 'elapsed 1800'),
+                        row.replace('elapsed 1000', 'elapsed 999'), row.replace('[20250] ', ''),
+                        pace.split('starts')[0] + 'starts\n', pace.replace('starts 60', 'starts bad') + fps + memory,
+                        pace + fps.replace('60.0', 'bad') + memory, pace + fps + memory.split(' pos')[0] + '\n',
+                        pace + fps.replace('20250', '19250') + memory, pace + fps + memory.replace('20250', '19250'),
+                        pace + fps.replace('window 21', 'window 20') + memory,
+                        pace + fps + memory.replace('window 21', 'window 20'),
+                        row + pace.replace('] pacing:', ']  pacing:'), row + '[20251] stats: broken\n',
+                        *(row + part.replace('20250', '2025x') for part in (pace, fps, memory)),
+                        *(pace + fps.split(cut)[0] + '\n' + memory for cut in (' cpu', ' gpu', ' vbo'))):
+                with self.subTest(record=bad), self.assertRaises(ValueError):
+                    check(log.replace(row, bad))
 
 
 if __name__ == '__main__':
