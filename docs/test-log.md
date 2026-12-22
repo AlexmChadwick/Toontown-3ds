@@ -7,6 +7,43 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-22, Cog Building wall joins and masks
+
+Runtime 2b28e82. Compared the installed TSB2 files with a new bake of all
+17 streets. Repeated names paired 2,287 of 3,395 placements with a different
+width, height or door. Within a block, parallel flats on the same line
+overlapped by more than 0.01 units in 358 pairs before and three after.
+The remaining joins overlap by at most 0.2 units in the source data.
+Loopy Lane went from 17 pairs to zero and Punchline Place from 38 to zero.
+
+The locked Linux host round passed. With TT_REBAKED_ZONES set, all repaired
+placements agreed with the new DNA bake to 0.0001 per matrix component.
+The sanitized replay checked 42,208 masks against independent ordered
+triangle lists across 660 near and 660 far chunks. It also checked both
+sides of the Loopy Lane flats and all four landmark shells. The recording
+renderer checked culling on clipped and indexed replacements and its
+restoration for ordinary geometry. The locked devkitARM build produced
+the 3DSX with no game source warnings. Four shader assembly newline
+warnings and the crtn.o stack note remain.
+
+Old 3DS Azahar, Linux loopback loopy.py, 60 fps target, installed SD bake.
+The isolated runner set fps.txt to 60, enabled captures and used maximum
+separation for the stereo repeat. Samples cover all travel steps including
+loads and captures. Memory is in KiB.
+
+| Route | Median fps | Min fps | Peak heap | Min linear free | Min VRAM free | Peak command % |
+|---|---:|---:|---:|---:|---:|---:|
+| Occupied | 59.8 | 8.1 | 7746 | 11740 | 4194 | 7 |
+| Turnover | 59.8 | 8.1 | 7746 | 11072 | 4194 | 7 |
+| Packed | 59.75 | 6.6 | 7746 | 11708 | 4194 | 22 |
+| Packed stereo | 59.05 | 6.3 | 7746 | 11708 | 4194 | 43 |
+
+All four runs returned from both streets with no reported skips or
+emulator panics. Both eyes showed continuous wall runs in the packed
+Loopy Lane and Punchline Place captures. The cameras differ from Alex's
+photos. No stretched dark triangle appeared in these stills. Alex still
+needs to check both original views and intermittent flicker on Old 3DS.
+
 ### 2026-12-19, Cog Building street rendering
 
 Runtime through 2382b2b. Linux host round with the full SD bake passed.
