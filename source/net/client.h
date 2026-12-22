@@ -2232,7 +2232,7 @@ private:
     uint32_t timeManagerId_ = 0;
     uint32_t safeZoneManagerId_ = 0; // management interest, survives place changes
     bool safeZoneEntered_ = false;
-    bool safeZoneRetry_ = false;
+    bool safeZonePending_ = false;
     uint32_t tutorialManagerId_ = 0;
     // Survive reconnects (not reset by resetWorld): which toon to re-play, and the
     // once-per-new-toon tutorial skip.

@@ -2,6 +2,7 @@
 #include <cassert>
 #include <initializer_list>
 #include <cstdio>
+#include <cstdlib>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -12,6 +13,7 @@
 #include "net/msg_types.h"
 
 using namespace tt::net;
+namespace toon = tt::dc::DistributedToon;
 namespace manager = tt::dc::SafeZoneManager;
 
 struct Capture : Transport {
@@ -21,7 +23,22 @@ struct Capture : Transport {
     Status status() const override { return link; }
     uint32_t session() const override { return 1; }
     const char* lastError() const override { return ""; }
-    int recvMessage(uint8_t*, uint32_t) override { return 0; }
+
+    struct Field { uint16_t id; int16_t value; };
+    const Field* next = nullptr;
+    size_t remaining = 0;
+    int recvMessage(uint8_t* bytes, uint32_t capacity) override {
+        if (!remaining) return 0;
+        DatagramWriter w(bytes, capacity);
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(123);
+        w.u16(next->id);
+        w.i16(next->value);
+        assert(w.ok());
+        ++next;
+        --remaining;
+        return w.size();
+    }
     void setHeartbeat(bool) override {}
 
     int enters = 0, exits = 0, grabs = 0, disconnects = 0, exitsAtDisconnect = 0;
@@ -149,6 +166,7 @@ int main() {
         assert(w.ok());
         DatagramReader r(bytes, w.size());
         c.handleMessage(r);
+        if (c.inZone()) c.update(c.now_);
         assert(r.ok() && !r.remaining());
     };
     auto travel = [&](uint32_t zone) {
@@ -157,13 +175,14 @@ int main() {
         c.handleInterestDone(c.quietCtx_, 3);
         assert(out.enters == before && !c.inZone());
         c.handleInterestDone(c.zoneCtx_, 3);
+        c.update(c.now_);
         assert(c.inZone() && c.zoneId() == zone);
     };
     session();
     c.ownStats_.hp = -1;
     generate(901);
     assert(!out.enters);
-    c.maybeFinishEnterZone();
+    c.update(c.now_);
     assert(c.inZone() && out.enters == 1 && out.lastManager == 901);
     generate(901);
     c.update(30001);
@@ -224,7 +243,7 @@ int main() {
     assert(out.exits == 1 && out.lastManager == 902);
 
     session();
-    c.maybeFinishEnterZone();
+    c.update(c.now_);
     assert(c.inZone() && out.enters == 1);
     out.reject = true;
     generate(903);
@@ -259,6 +278,7 @@ int main() {
     c.update(116005);
     assert(c.changingZone() && out.interests == 2 && out.interest == 2200);
     c.handleInterestDone(c.zoneCtx_, 3);
+    c.update(c.now_);
     assert(out.exits == 2 && out.locations == 2 && c.inZone() && c.zoneId() == 2200);
     out.space = UINT32_MAX;
 
@@ -266,11 +286,11 @@ int main() {
     c.disconnect();
     c.disconnect();
     assert(out.enters == 3 && out.exits == 3 && out.disconnects == 1 && out.exitsAtDisconnect == 3);
-    assert(!c.safeZoneManagerId_ && !c.safeZoneEntered_ && !c.safeZoneRetry_);
+    assert(!c.safeZoneManagerId_ && !c.safeZoneEntered_ && !c.safeZonePending_);
     session();
     c.avatarId_ = 124;
     c.shardId_ = 457;
-    c.maybeFinishEnterZone();
+    c.update(c.now_);
     generate(903); // previous district
     assert(out.enters == 3);
     generate(904, 457);
@@ -279,33 +299,51 @@ int main() {
     c.update(116006);
     assert(c.state_ == State::Backoff && out.exits == 3 && out.disconnects == 1);
     out.link = Transport::Status::Connected;
-    assert(!c.safeZoneManagerId_ && !c.safeZoneEntered_ && !c.safeZoneRetry_);
+    assert(!c.safeZoneManagerId_ && !c.safeZoneEntered_ && !c.safeZonePending_);
     session();
     generate(905);
-    c.maybeFinishEnterZone();
+    c.update(c.now_);
     out.rejectExit = out.rejectDisconnect = 2;
     c.stop();
     assert(out.enters == 5 && out.exits == 4 && out.disconnects == 2 && out.exitsAtDisconnect == 4);
-    auto stat = [&](uint16_t field, int16_t value) {
-        uint8_t bytes[2];
-        DatagramWriter w(bytes, sizeof(bytes));
-        w.i16(value);
-        DatagramReader r(bytes, w.size());
-        c.handleSetField(r, c.avatarId_, field);
-        assert(r.ok() && !r.remaining());
+    c.rx_ = static_cast<uint8_t*>(malloc(65536));
+    assert(c.rx_);
+    auto pump = [&](std::initializer_list<Capture::Field> fields, uint32_t elapsed = 1) {
+        out.next = fields.begin();
+        out.remaining = fields.size();
+        c.update(c.now_ + elapsed);
+        assert(!out.remaining && c.inZone());
+        out.next = nullptr;
     };
-    for (int hp : {41, 0, 42}) {
+    auto fullVisit = [&] {
         session();
         out = Capture{};
         c.ownStats_.hp = c.ownStats_.maxHp = 42;
         generate(901);
-        c.maybeFinishEnterZone();
+        c.update(c.now_);
         assert(c.inZone() && !out.enters);
-        if (hp == 42) stat(tt::dc::DistributedToon::k_setMaxHp, 43);
-        else stat(tt::dc::DistributedToon::k_setHp, hp);
+    };
+    for (int16_t hp : {42, 0}) {
+        fullVisit();
+        // MaxHpReward raises the cap and immediately refills the Toon.
+        pump({{toon::k_setMaxHp, 43}, {toon::k_toonUp, 43}, {toon::k_setHp, 43}});
+        assert(c.ownStats().hp == 43 && c.ownStats().maxHp == 43 && !out.enters);
+        pump({{toon::k_setHp, hp}}, 5000);
+        assert(out.enters == 1 && out.lastManager == 901);
+        pump({}, 29999);
+        assert(c.ownStats().hp == hp);
+        // The first tick comes from the server 30 seconds after injury.
+        pump({{toon::k_toonUp, 1}, {toon::k_setHp, int16_t(hp + 1)}});
+        assert(c.ownStats().hp == hp + 1);
+        pump({{toon::k_setHp, 0}});
+        assert(out.enters == 1 && !out.exits);
+    }
+    for (int16_t hp : {41, 0, 42}) {
+        fullVisit();
+        if (hp == 42) pump({{toon::k_setMaxHp, 43}});
+        else pump({{toon::k_setHp, hp}});
         assert(out.enters == 1);
-        stat(tt::dc::DistributedToon::k_setHp, 1);
-        stat(tt::dc::DistributedToon::k_setMaxHp, 44);
+        pump({{toon::k_setHp, 1}, {toon::k_setMaxHp, 44}});
         assert(out.enters == 1 && !out.exits);
     }
     // Only an accepted interest with a missing reply should time out.

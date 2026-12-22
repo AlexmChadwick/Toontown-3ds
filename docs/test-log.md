@@ -4300,3 +4300,24 @@ updates did not repeat entry. All nine playgrounds entered and 22000,
 
 No live server, Azahar or hardware run. Device FPS, heap, linear and VRAM
 were unmeasured.
+
+### 2026-12-22, QA-20261119-859, safe zone reward batch
+
+Linux host, fix/safezone-laff based on e0c9103. The new three-message
+reward test caught an enter at 43/43 before the fix. After the fix,
+safe_zone passed 100/100 runs including TCP shutdown. The full SD bake
+with 236,032-byte trolley models passed all 40 round_host targets and
+four frame report tests. The Panda3D Laff self-test passed and dcgen
+reproduced the checked-in header.
+
+The QA TCP probes used the pinned AI methods and a simulated clock.
+In 10/10 trials per refill case, the client sent no enter at 43/43
+and one on injury at 5 seconds. HP reached 43/43 from 42 and 1/43
+from zero by 60 seconds. Ten more trials per case checked the first
+tick at 35 seconds and the next at 65. Both max-only controls kept
+their 30 and 60 second ticks despite the update at 5 seconds.
+
+The devkitARM 3DSX build passed with four shader assembler newline
+warnings and a linker warning for toolchain crtn.o. No source warnings.
+No live shard, Azahar or hardware run. Device FPS, heap, linear and
+VRAM were unmeasured.

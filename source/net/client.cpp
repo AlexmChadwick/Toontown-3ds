@@ -505,32 +505,32 @@ void Client::setState(State s) {
     TT_LOG("net: %s -> %s", stateName(state_), stateName(s));
     state_ = s;
     stateSince_ = now_;
-    if (s == State::InZone) syncSafeZone();
+    if (s == State::InZone) safeZonePending_ = true;
     groupsEnsure(s == State::InZone);
 }
 
 // Repeating enter restarts the AI's 30-second Toon-Up timer. Only commit
 // a change after the transport accepts it, so a full queue can be retried.
 void Client::sendEnterSafeZone() {
-    safeZoneRetry_ = false;
+    safeZonePending_ = false;
     if (!avatarId_ || !safeZoneManagerId_ || safeZoneEntered_) return;
     // The AI schedules no healing task for a full Toon.
     if (ownStats_.hp >= ownStats_.maxHp) return;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, enterSafeZone);
-    safeZoneRetry_ = !finish(w);
-    if (safeZoneRetry_) return;
+    safeZonePending_ = !finish(w);
+    if (safeZonePending_) return;
     safeZoneEntered_ = true;
     TT_LOG("net: safe zone enter");
 }
 
 void Client::sendExitSafeZone() {
-    safeZoneRetry_ = false;
+    safeZonePending_ = false;
     if (!safeZoneEntered_) return;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, exitSafeZone);
-    safeZoneRetry_ = !finish(w);
-    if (safeZoneRetry_) return;
+    safeZonePending_ = !finish(w);
+    if (safeZonePending_) return;
     safeZoneEntered_ = false;
     TT_LOG("net: safe zone exit");
 }
@@ -679,7 +679,7 @@ void Client::resetWorld() {
     shardId_ = 0;
     timeManagerId_ = 0;
     safeZoneManagerId_ = 0;
-    safeZoneEntered_ = safeZoneRetry_ = false;
+    safeZoneEntered_ = safeZonePending_ = false;
     tutorialManagerId_ = 0;
     // ---- tutorial ----
     resetTutorialSession();
@@ -742,8 +742,10 @@ void Client::update(uint32_t nowMs) {
 
     friendsUpdate(); // friends hook (client_friends.cpp)
     maybeFinishEnterZone();
+    // A max HP reward can refill the Toon later in the same pump. Only
+    // request healing for the final totals, including on a send retry.
     if (state_ == State::ChangingZone) pumpTravel();
-    else if (safeZoneRetry_) syncSafeZone();
+    else if (safeZonePending_) syncSafeZone();
     if (cfg_.groups && state_ == State::InZone &&
         (groups_.watchWanted != groups_.subscribed || groups_.refreshPending)) groupsEnsure();
     platformUpdate(); // platform badges (client_platform.cpp)
@@ -1022,7 +1024,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
         if (doId && shardId_ && parent == shardId_ && zone == kManagementZone && doId != safeZoneManagerId_) {
             safeZoneManagerId_ = doId;
             safeZoneEntered_ = false;
-            syncSafeZone();
+            safeZonePending_ = true;
         }
         return;
     }
@@ -1368,7 +1370,7 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
         return;
     }
     if (doId == avatarId_ && avatarId_ != 0) {
-        if (applyOwnField(r, fieldId) && laff && state_ == State::InZone) syncSafeZone();
+        if (applyOwnField(r, fieldId) && laff && state_ == State::InZone) safeZonePending_ = true;
         return;
     }
     if (RemoteToon* t = toonById(doId)) {
@@ -1481,7 +1483,7 @@ void Client::handleLeaving(uint32_t doId) {
     if (doId == timeManagerId_) timeManagerId_ = 0;
     if (doId == safeZoneManagerId_) {
         safeZoneManagerId_ = 0;
-        safeZoneEntered_ = safeZoneRetry_ = false;
+        safeZoneEntered_ = safeZonePending_ = false;
     }
     if (doId == tutorialManagerId_) tutorialManagerId_ = 0;
     for (NpcToon& n : npcs_) {
