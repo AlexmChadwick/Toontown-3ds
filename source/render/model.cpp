@@ -174,7 +174,7 @@ void Model::unload() {
     signFonts_ = 0;
     free(hideSaved_);
     hideSaved_ = nullptr;
-    hideCount_ = hideCapacity_ = hideRevision_ = 0;
+    hideCount_ = hideRevision_ = 0;
 }
 
 bool Model::load(const char* path) {
@@ -235,24 +235,24 @@ void Model::swap(Model& o) {
     std::swap(hideRevision_, o.hideRevision_);
     std::swap(hideSaved_, o.hideSaved_);
     std::swap(hideCount_, o.hideCount_);
-    std::swap(hideCapacity_, o.hideCapacity_);
 }
 
 void Model::setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare) {
     if (revision == hideRevision_ || !indices_) return;
-    for (u32 k = 0; k < hideCount_; ++k) {
-        const u32 at = hideSaved_[2 * k];
-        indices_[at + 1] = static_cast<u16>(hideSaved_[2 * k + 1]);
-        indices_[at + 2] = static_cast<u16>(hideSaved_[2 * k + 1] >> 16);
-    }
+    const size_t bytes = numIndices_ * sizeof(u16);
     const bool restored = hideCount_ != 0;
+    if (restored) {
+        memcpy(indices_, hideSaved_ + numBatches_, bytes);
+        for (u16 b = 0; b < numBatches_; ++b) batches_[b].numIndices = hideSaved_[b];
+    }
     hideCount_ = 0;
     hideRevision_ = revision;
     if (hide) {
         const s16* v = static_cast<const s16*>(vertices_);
         const auto* bounds = boundsData();
         for (u16 b = 0; b < numBatches_; ++b) {
-            const Batch& bt = batches_[b];
+            Batch& bt = batches_[b];
+            u32 kept = bt.firstIndex, start = bt.firstIndex;
             if (bounds && prepare && !prepare(user, &bounds[b])) continue;
             const u32 base = absoluteIndices_ ? 0 : bt.firstVertex;
             const u32 end = bt.firstIndex + bt.numIndices;
@@ -278,18 +278,23 @@ void Model::setHidden(u32 revision, HideTest hide, void* user, HideBatch prepare
                         for (int k = 0; k < 3; ++k) p[c][k] = v[vi * 8 + k] * posScale_[k] + posOffset_[k];
                     }
                     if (!ok || !hide(user, p[0], p[1], p[2])) continue;
-                    if (hideCount_ == hideCapacity_) {
-                        const u32 cap = hideCapacity_ ? hideCapacity_ * 2 : 256;
-                        u32* grown = static_cast<u32*>(realloc(hideSaved_, cap * 2 * sizeof(u32)));
-                        if (!grown) { limit = end; break; }
-                        hideSaved_ = grown;
-                        hideCapacity_ = cap;
+                    // Never send collapsed points through the PICA clipper.
+                    // Copy only on the first actual hit in a resident chunk.
+                    if (!hideSaved_) {
+                        hideSaved_ = static_cast<u32*>(malloc(numBatches_ * sizeof(u32) + bytes));
+                        if (!hideSaved_) return;
+                        for (u16 j = 0; j < numBatches_; ++j) hideSaved_[j] = batches_[j].numIndices;
+                        memcpy(hideSaved_ + numBatches_, indices_, bytes);
                     }
-                    hideSaved_[2 * hideCount_] = i;
-                    hideSaved_[2 * hideCount_ + 1] = u32(indices_[i + 1]) | u32(indices_[i + 2]) << 16;
+                    if (kept != start) memmove(indices_ + kept, indices_ + start, (i - start) * sizeof(u16));
+                    kept += i - start;
+                    start = i + 3;
                     ++hideCount_;
-                    indices_[i + 1] = indices_[i + 2] = indices_[i];
                 }
+            }
+            if (start != kept) {
+                if (start < end) memmove(indices_ + kept, indices_ + start, (end - start) * sizeof(u16));
+                bt.numIndices -= start - kept;
             }
         }
     }

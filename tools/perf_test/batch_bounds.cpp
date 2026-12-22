@@ -47,8 +47,10 @@ static void checkLegacyHide(Model& model, bool finite) {
     model.setHidden(1, hide, &probe, prepare);
     model.setHidden(1, hide, &probe, prepare); // second eye and subsequent frames
     assert(probe.batches == 2 && probe.triangles == (finite ? 1 : 2));
-    assert(model.indices()[4] == 6 && model.indices()[5] == 6);
+    assert(model.batch(0).numIndices == (finite ? 3u : 0u));
+    assert(model.batch(1).numIndices == 0);
     model.setHidden(0, nullptr, nullptr);
+    assert(model.batch(0).numIndices == 3 && model.batch(1).numIndices == 3);
     assert(model.indices()[1] == 1 && model.indices()[2] == 2);
     assert(model.indices()[4] == 4 && model.indices()[5] == 5);
 }

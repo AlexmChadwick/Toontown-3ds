@@ -411,6 +411,7 @@ static void checkExterior(Renderer& r) {
     }
     Model m;
     assert(m.load("exterior"));
+    m.makeTwoSided();
     m.ensureDecalLayer();
     r.setOnlyBatch(0);
     r.setBlendPass(0);
@@ -429,6 +430,7 @@ static void checkExterior(Renderer& r) {
             world.r[2].z = 20;
             world.r[2].w = -1.03125f;
             r.drawExterior(m, world);
+            assert(activeCull == GPU_CULL_NONE);
             assert(clippedCount == 6 && depthBias > 0 && bound == m.texture(0));
             ClipVertex v[6];
             memcpy(v, clippedBuffer, sizeof(v));
@@ -453,6 +455,12 @@ static void checkExterior(Renderer& r) {
             expected.push_back({m.texture(0), m.indices(), 3});
             r.drawExterior(m, world);
             assert(!clippedCount && seen == 1 && activeBuffers.data[0] == m.vertices());
+            assert(activeCull == GPU_CULL_NONE);
+            Model street;
+            assert(street.load("street"));
+            expected.push_back({street.texture(0), street.indices(), 3});
+            r.drawModel(street, world);
+            assert(seen == 2 && activeCull == GPU_CULL_BACK_CCW);
             r.endWorld();
         }
     }

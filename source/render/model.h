@@ -102,6 +102,9 @@ public:
 
     u32 numBatches() const { return numBatches_; }
     const Batch& batch(u32 i) const { return batches_[i]; }
+    void makeTwoSided() {
+        for (u32 i = 0; i < numBatches_; ++i) batches_[i].flags |= 1;
+    }
     // At publication, for standalone decals from packs with no authored bias.
     void ensureDecalLayer() {
         for (u32 i = 0; i < numBatches_; ++i)
@@ -141,8 +144,8 @@ public:
     // Applies kAnisoLodBias to the textures of batches with flags bit1 (done by both loads).
     void applyAnisoLodBias();
 
-    // Street Cog buildings (world/cog_buildings.*): collapse every triangle `hide` accepts
-    // into a degenerate one, after restoring the set a previous call collapsed. The test
+    // Street Cog buildings (world/cog_buildings.*): omit triangles accepted by `hide`
+    // after restoring any previous mask. Keep each batch in original order. The test
     // gets the three corners in model space. A call with the revision already applied
     // does nothing; revision 0 with no test restores the model. Main thread only, before
     // the frame's draws of this model are submitted. The originals are kept on the heap.
@@ -176,9 +179,8 @@ private:
     }
     u32 signFonts_ = 0; // bit i: texture i is a sign-letter font (first 32 textures)
     u32 hideRevision_ = 0;
-    u32* hideSaved_ = nullptr; // per collapsed triangle: first index position, then i1 | i2 << 16
+    u32* hideSaved_ = nullptr; // original batch counts followed by the original u16 indices
     u32 hideCount_ = 0;
-    u32 hideCapacity_ = 0;
 
     friend class ModelStaging;
 };

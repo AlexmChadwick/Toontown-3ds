@@ -116,7 +116,9 @@ inline int shaderProgramSetVsh(shaderProgram_s* p, ...) { p->vertexShader = 1; r
 STUB(C3D_FogGasMode) STUB(C3D_FogColor) STUB(C3D_FogLutBind) STUB(FogLut_FromArray)
 inline float depthBias;
 inline void C3D_DepthMap(bool, float, float offset) { depthBias = offset; }
-STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend) STUB(C3D_CullFace)
+STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend)
+inline GPU_CULLMODE activeCull;
+inline void C3D_CullFace(GPU_CULLMODE mode) { activeCull = mode; }
 #undef STUB
 inline C3D_TexEnv env{};
 inline C3D_Tex* bound;

@@ -68,6 +68,7 @@ class Assembler:
     def __init__(self, storage, seed=1):
         self.storage = storage
         self.rng = random.Random(seed)
+        self.flat_nodes = {}  # DNA node identity survives duplicate building names
         self.unresolved = Counter()   # code -> uses that failed to resolve
         self.skipped = Counter()      # feature -> count
         self.wall_height = 0.0
@@ -312,6 +313,7 @@ class Assembler:
         self.wall_height = 0.0
         width = float(d.get('width', 10.0))
         bnp = parent.attachNewNode(PandaNode(d.name or 'flat_building'))
+        self.flat_nodes[d] = bnp
         inner = bnp.attachNewNode(PandaNode((d.name or 'flat_building') + '-internal'))
         inner.setScale(width, 1, 1)
         bnp.setPosHpr(d.vec('pos', (0, 0, 0)), _hpr(d))

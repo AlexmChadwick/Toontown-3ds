@@ -616,6 +616,7 @@ void Renderer::drawBatches(Model& model, BatchRange range, const Tints* tints, c
 
     for (u32 i = range.first; i < range.end; i++) {
         const Batch& b = model.batch(i);
+        if (!b.numIndices) continue; // completely masked street batch
         // The first batch has already passed both tests before model setup.
         if (i != range.first) {
             if (!inBlendPass(b, blendPass_)) continue;

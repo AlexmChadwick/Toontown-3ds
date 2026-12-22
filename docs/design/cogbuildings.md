@@ -29,11 +29,33 @@ landmark's `*_door_origin`.
 `cog_icon_{c,l,m,s}.ttm`, `cogdo_wall_{0..9}.ttm`, `suit_exterior.bin` TCX1 anchors) and
 per street `data/zones/<zone>.tsb` (TSB1 version 2: per takeable block the suit origin, the Cog flats and
 hide / keep boxes) plus `<zone>_cogsign.ttm` (every block's sign for each department and its field office sign).
-The street mesh is baked flat, so `world::CogBuildings` hides the Toon block through a
-`Zone` draw hook: `Model::setHidden` collapses each chunk triangle whose corners lie in a
-hide box (not on its floor, not inside a keep box around a DNA prop or a neighbouring
-building) into a degenerate one, keeping the original indices on the heap. No draws are
-added; far meshes test the triangle centroid. Door exits of a Cog-owned block are ignored,
+
+The assembler records the NodePath of each DNA flat by node identity. Repeated
+names in a block make Panda search order ambiguous. Loopy Lane block 4 had
+a 20-unit wall where the DNA called for 10 and left a gap at the next join.
+For existing TSB2 files the loader checks the street, flat count and checksum
+of the flat records before applying the old placement permutation. It keeps
+each DNA entry's width, height, wall and door while recovering the placement.
+The table uses one byte per flat. Regenerate it with
+`python3 -I tools/pipeline/legacy_cog_flats.py OLD/zones NEW/zones` after
+running `bake_cog_exterior.py --zone streets` into NEW. Keep the old files
+as inputs. Corrected and unknown arrays pass through unchanged.
+
+The renderer draws both sides of the replacement wall cards and landmark
+shells. The camera can see their backs around street corners. Each eye
+still tests placed bounds independently and clips replacement triangles
+against the near plane. Signs and elevator decals retain facing tests.
+
+The street mesh is baked flat. The Zone hook tests each original Toon
+triangle against the hide boxes, excluding the base and keep boxes around
+props and neighboring buildings. Near meshes use all three corners and far
+meshes use the centroid. On the first hit, Model::setHidden saves the
+chunk's indices and batch counts on the heap (two bytes per index and four
+per batch). It packs surviving triangles in their original order, skips
+empty draws and restores the saved data before applying a new mask.
+Replacement models never pass through this hook.
+
+Door exits of a Cog-owned block are ignored,
 and boarding uses the elevator. The Toon block's collision stays (the Cog landmark covers
 it). `tools/cog_preview.py` (agent tooling) compares the bake with a stock-style render.
 

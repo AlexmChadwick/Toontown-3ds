@@ -16,7 +16,7 @@ shows the ``cb<block>:`` flats instead: a random ``cogdo_wall`` per Toon flat (p
 the same suit origin, its ``field_office_sign`` reading "<title> Field Office" (or
 "COG Field Office"). Every piece is colour scaled 0.6.
 
-The street meshes are baked flat, so the runtime hides the Toon block by collapsing the
+The street meshes are baked flat, so the runtime hides the Toon block by omitting the
 triangles that lie inside its boxes (``source/world/cog_buildings.cpp``). This tool writes:
 
   --global  data/cogbldg/suit_landmark_{c,l,m,s}.ttm, suit_wall_{0..9}.ttm, suit_door.ttm,
@@ -237,13 +237,13 @@ def bake_zone(base, resources, zone, out):
     for s in storages:
         store.load(str(Path(resources) / s))
     tree = dna.parse_file(Path(resources) / src, [])
-    root, _ = assemble.assemble(tree, store, seed=1)
+    root, assembly = assemble.assemble(tree, store, seed=1)
 
     # DNA facts per block: the takeable landmark (building_type '': not an HQ, shop or
     # pet / kart shop) with its title, and the flats.
-    # DNA reuses flat names inside a block ("tb10:random20_DNARoot" three times), so each
-    # DNA flat is matched to the assembled node of the same name by occurrence order.
-    landmarks, flats, seen, matches = {}, {}, {}, {}
+    # Panda search order can reverse siblings with identical names. Keep
+    # each placement paired with its own width, height and door.
+    landmarks, flats = {}, {}
     for d in tree.walk():
         block = _block_of(d.name)
         if block is None:
@@ -251,12 +251,7 @@ def bake_zone(base, resources, zone, out):
         if d.kind in TAKEABLE and d.get('building_type', '') in ('', None):
             landmarks[block] = (d.name, str(d.get('title', '') or ''))
         elif d.kind == 'flat_building':
-            if d.name not in matches:
-                matches[d.name] = list(root.findAllMatches(f'**/{d.name}'))
-            k = seen.get(d.name, 0)
-            seen[d.name] = k + 1
-            if k < len(matches[d.name]):
-                flats.setdefault(block, []).append((d, matches[d.name][k]))
+            flats.setdefault(block, []).append((d, assembly.flat_nodes[d]))
 
     tb_nodes = {}
     for n in root.findAllMatches('**/tb*:*'):

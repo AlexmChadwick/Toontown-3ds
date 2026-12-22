@@ -1237,3 +1237,16 @@ original street camera solids do not track these meshes. Clip crossing
 triangles before submission, retaining the shared near plane and the
 existing frame scratch budget. Reuse a clipped run only within the frame
 and for the same batch and quantized plane.
+
+### Street wall coverage, December 22
+
+Pair each DNA flat with its assembled node by identity. Name searches can
+reverse equal-name siblings and swap widths, heights and doors. Keep the
+TSB2 correction limited to the known legacy flat arrays. Draw both sides
+of replacement walls and landmark shells, retaining the per-eye bounds
+and near clip. Facing rejection is still valid for signs and cab decals.
+Compact visible street triangles in batch order on mask changes and
+restore original counts and indices before the next mask. Never submit
+collapsed triangles for hidden Toon buildings. Run the sanitized replay
+in tools/perf_test/round_host.sh with TT_REBAKED_ZONES pointing to fresh
+street sidecars when validating legacy placement changes.
