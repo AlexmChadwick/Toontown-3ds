@@ -82,10 +82,13 @@ on 2026-10-23.
   `CLIENT_OBJECT_LOCATION(avId, shard, 2000)`, then interest (shard, 2), then
   interest (shard, 2000).
 - **Passive Laff.** Track the district's generated SafeZoneManager in zone 2.
-  Enter once when both manager and playground are ready. Exit before quiet-zone
-  travel or orderly disconnect. Interiors, trolley instances and Cog HQs stay
-  outside. Repeated enters reset the AI's 30-second timer. Only the server
-  grants Laff.
+  Enter once when injured in playground 1000, 2000, 3000, 4000, 5000,
+  6000, 8000, 9000 or 17000. Recheck owner HP and max HP until that
+  enter succeeds. Repeated enters reset the AI's 30-second timer. Only
+  the server grants Laff. Queue exit before the quiet-zone location.
+  Retry each travel send in order and time each interest from acceptance.
+  On orderly quit allow 200 ms to queue exit then disconnect and 200 ms
+  for the worker to flush before shutdown. Loss skips the quit sequence.
 - **Movement.** These fields are `ownsend broadcast`:
   - `setSmPosHpr` (90): X/Y/Z as `int16/10`, H/P/R as `int16%360/10`, T in 16-bit
     centiseconds. Send it at **5 Hz** while moving.

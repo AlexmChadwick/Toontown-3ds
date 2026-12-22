@@ -4282,3 +4282,21 @@ Deleting each of 42 pairs at 1,000, 1,008, 1,010 and 1,011 ms intervals
 produced 168 rejections. The 41-window control passed with 999 ms left
 and failed with 1,000 ms left. Synthetic logs only. No device or emulator
 run, so FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-22 - QA-20261119-853 passive Laff and travel
+
+Host build from 3d9c71b with the safe-zone fixes. All 40 targets in
+`tools/perf_test/round_host.sh` passed with the SD bake using 236,032-byte
+trolley models. The first bake's 304,512-byte models failed ride preview.
+The Panda3D 1.10.15 Laff fixture self-test passed.
+
+The final safe_zone test passed 50 consecutive runs. Each local TCP peer
+received the 10-byte exit then the 4-byte disconnect on immediate shutdown.
+The capture rejected both quit messages in turn, stalled both travel legs
+past 20 seconds, and checked timeout after queueing and abrupt loss.
+Full HP deferred entry until injury, zero HP or a max HP increase. Later
+updates did not repeat entry. All nine playgrounds entered and 22000,
+23000, 24000 and 60000 stayed outside.
+
+No live server, Azahar or hardware run. Device FPS, heap, linear and VRAM
+were unmeasured.

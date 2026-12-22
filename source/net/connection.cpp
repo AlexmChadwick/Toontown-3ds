@@ -238,10 +238,13 @@ void Connection::run() {
 #ifdef __3DS__
     tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
 #endif
-    while (!quit_) {
+    for (;;) {
         bool connectNow, disconnectNow;
         {
             plat::LockGuard g(cmdLock_);
+            // stop() can be followed immediately by shutdown(). Finish a
+            // requested drain before honoring quit, even on that last wake.
+            if (quit_ && !wantDisconnect_) break;
             connectNow = wantConnect_;
             disconnectNow = wantDisconnect_;
             wantDisconnect_ = false;

@@ -1,6 +1,10 @@
 // Exercise the real management generate and place-interest paths without a server.
 #include <cassert>
+#include <initializer_list>
 #include <cstdio>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
 #define private public
 #include "net/client.h"
 #undef private
@@ -13,7 +17,8 @@ namespace manager = tt::dc::SafeZoneManager;
 struct Capture : Transport {
     void connect(const char*, uint16_t) override {}
     void disconnect() override {}
-    Status status() const override { return Status::Connected; }
+    Status link = Status::Connected;
+    Status status() const override { return link; }
     uint32_t session() const override { return 1; }
     const char* lastError() const override { return ""; }
     int recvMessage(uint8_t*, uint32_t) override { return 0; }
@@ -22,10 +27,34 @@ struct Capture : Transport {
     int enters = 0, exits = 0, grabs = 0, disconnects = 0, exitsAtDisconnect = 0;
     uint32_t lastManager = 0;
     bool reject = false;
+    uint32_t space = UINT32_MAX;
+    int locations = 0, interests = 0;
+    uint32_t location = 0, interest = 0;
+    int rejectExit = 0, rejectDisconnect = 0;
     bool sendMessage(const uint8_t* msg, uint32_t len) override {
         DatagramReader r(msg, len);
         const auto type = r.u16();
+        assert(link == Status::Connected);
+        if (reject || space < len + 2) return false;
+        space -= len + 2;
+        if (type == msg::CLIENT_OBJECT_LOCATION) {
+            ++locations;
+            r.u32();
+            r.u32();
+            location = r.u32();
+        }
+        if (type == msg::CLIENT_ADD_INTEREST) {
+            ++interests;
+            r.u32();
+            assert(r.u16() == 3 && r.u32() == 456);
+            interest = r.u32();
+        }
         if (type == msg::CLIENT_DISCONNECT) {
+            assert(!rejectExit);
+            if (rejectDisconnect) {
+                --rejectDisconnect;
+                return false;
+            }
             ++disconnects;
             exitsAtDisconnect = exits;
         }
@@ -34,7 +63,6 @@ struct Capture : Transport {
         const uint16_t field = r.u16();
         if (id == 123 || id == 124) return true; // owner setParent
         assert(id && r.ok() && !r.remaining());
-        if (reject) return false;
         if (field == tt::dc::DistributedTreasure::k_requestGrab) {
             assert(id == 777);
             ++grabs;
@@ -44,11 +72,56 @@ struct Capture : Transport {
         if (field == manager::k_enterSafeZone) ++enters;
         else {
             assert(field == manager::k_exitSafeZone);
+            if (rejectExit) {
+                --rejectExit;
+                return false;
+            }
             ++exits;
         }
         return true;
     }
 };
+
+// Match Book quit: shut down immediately after stop, then inspect the wire.
+static void checkQuit(Client& c) {
+    int listener = socket(AF_INET, SOCK_STREAM, 0);
+    assert(listener >= 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t size = sizeof(addr);
+    assert(bind(listener, reinterpret_cast<sockaddr*>(&addr), size) == 0);
+    assert(getsockname(listener, reinterpret_cast<sockaddr*>(&addr), &size) == 0);
+    assert(listen(listener, 1) == 0);
+    Connection conn;
+    assert(conn.init());
+    conn.connect("127.0.0.1", ntohs(addr.sin_port));
+    const uint32_t start = plat::nowMs();
+    while (conn.status() != Transport::Status::Connected) {
+        assert(plat::nowMs() - start < 3000);
+        plat::sleepMs(1);
+    }
+    int peer = accept(listener, nullptr, nullptr);
+    assert(peer >= 0);
+    close(listener);
+    c.transport_ = &conn;
+    c.session_ = conn.session();
+    c.state_ = State::InZone;
+    c.safeZoneManagerId_ = 901;
+    c.safeZoneEntered_ = true;
+    c.stop();
+    conn.shutdown();
+    c.transport_ = nullptr;
+    uint8_t bytes[15];
+    int n = recv(peer, bytes, sizeof(bytes), MSG_WAITALL);
+    close(peer);
+    assert(n == 14);
+    DatagramReader r(bytes, n);
+    assert(r.u16() == 8 && r.u16() == msg::CLIENT_OBJECT_SET_FIELD);
+    assert(r.u32() == 901 && r.u16() == manager::k_exitSafeZone);
+    assert(r.u16() == 2 && r.u16() == msg::CLIENT_DISCONNECT);
+    assert(r.ok() && !r.remaining());
+}
 
 int main() {
     static Client c;
@@ -56,6 +129,7 @@ int main() {
     c.transport_ = &out;
     auto session = [&] {
         c.resetWorld();
+        c.ownStats_.hp = 10;
         c.avatarId_ = 123;
         c.shardId_ = 456;
         c.session_ = 1;
@@ -112,6 +186,10 @@ int main() {
     travel(20000);
     travel(7000);
     travel(22521);
+    travel(22000);
+    travel(23000);
+    travel(24000);
+    travel(60000);
     assert(out.enters == 2 && out.exits == 2);
 
     // A minigame and purchase manager can overlap in the trolley instance.
@@ -124,7 +202,7 @@ int main() {
     c.handleLeaving(911);
     assert(out.enters == 2 && out.exits == 2);
 
-    const unsigned playgrounds[] = {1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 17000, 22000, 23000};
+    const unsigned playgrounds[] = {1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 17000};
     for (unsigned zone : playgrounds) {
         const int before = out.enters;
         travel(zone);
@@ -155,15 +233,34 @@ int main() {
     c.update(31000);
     c.update(32000);
     assert(out.enters == 2 && out.lastManager == 903);
-    out.reject = true;
+    // Only release one frame of space at a time. A blocked send must
+    // survive longer than the reply timeout without advancing or repeating.
+    out.locations = out.interests = 0;
+    out.space = 9;
     assert(c.changeZone(2200));
-    assert(out.exits == 1);
-    out.reject = false;
-    c.update(32001);
-    assert(out.exits == 2);
+    c.update(53000);
+    assert(c.changingZone() && out.exits == 1 && !out.locations && !out.interests);
+    out.space = 10;
+    c.update(53001);
+    assert(out.exits == 2 && !out.locations && !out.interests);
+    out.space = 16;
+    c.update(53002);
+    assert(out.locations == 1 && out.location == 1 && !out.interests && !c.quietCtx_);
+    c.handleInterestDone(c.nextContext_ - 1, 3);
+    out.space = 18;
+    c.update(74003);
+    assert(c.changingZone() && out.locations == 1 && out.interests == 1 && out.interest == 1);
     c.handleInterestDone(c.quietCtx_, 3);
+    assert(out.locations == 1 && !c.zoneCtx_);
+    out.space = 16;
+    c.update(95004);
+    assert(out.locations == 2 && out.location == 2200 && out.interests == 1);
+    out.space = 18;
+    c.update(116005);
+    assert(c.changingZone() && out.interests == 2 && out.interest == 2200);
     c.handleInterestDone(c.zoneCtx_, 3);
-    assert(out.exits == 2 && c.inZone());
+    assert(out.exits == 2 && out.locations == 2 && c.inZone() && c.zoneId() == 2200);
+    out.space = UINT32_MAX;
 
     travel(2000);
     c.disconnect();
@@ -178,12 +275,43 @@ int main() {
     assert(out.enters == 3);
     generate(904, 457);
     assert(out.enters == 4 && out.lastManager == 904);
-    c.resetWorld(); // abrupt loss cannot send exit
+    out.link = Transport::Status::Disconnected;
+    c.update(116006);
+    assert(c.state_ == State::Backoff && out.exits == 3 && out.disconnects == 1);
+    out.link = Transport::Status::Connected;
     assert(!c.safeZoneManagerId_ && !c.safeZoneEntered_ && !c.safeZoneRetry_);
     session();
     generate(905);
     c.maybeFinishEnterZone();
+    out.rejectExit = out.rejectDisconnect = 2;
     c.stop();
     assert(out.enters == 5 && out.exits == 4 && out.disconnects == 2 && out.exitsAtDisconnect == 4);
+    auto stat = [&](uint16_t field, int16_t value) {
+        uint8_t bytes[2];
+        DatagramWriter w(bytes, sizeof(bytes));
+        w.i16(value);
+        DatagramReader r(bytes, w.size());
+        c.handleSetField(r, c.avatarId_, field);
+        assert(r.ok() && !r.remaining());
+    };
+    for (int hp : {41, 0, 42}) {
+        session();
+        out = Capture{};
+        c.ownStats_.hp = c.ownStats_.maxHp = 42;
+        generate(901);
+        c.maybeFinishEnterZone();
+        assert(c.inZone() && !out.enters);
+        if (hp == 42) stat(tt::dc::DistributedToon::k_setMaxHp, 43);
+        else stat(tt::dc::DistributedToon::k_setHp, hp);
+        assert(out.enters == 1);
+        stat(tt::dc::DistributedToon::k_setHp, 1);
+        stat(tt::dc::DistributedToon::k_setMaxHp, 44);
+        assert(out.enters == 1 && !out.exits);
+    }
+    // Only an accepted interest with a missing reply should time out.
+    assert(c.changeZone(3000) && c.quietCtx_);
+    c.update(c.now_ + 20001);
+    assert(c.state_ == State::Backoff && c.zoneId() == 3000);
+    checkQuit(c);
     puts("SafeZoneManager playgrounds, travel, grabs, retry, disconnect and district switch passed");
 }
