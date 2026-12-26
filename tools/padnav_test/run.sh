@@ -19,4 +19,12 @@ ${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions \
 status=0
 "$OUT/padnav_test" > "$OUT/padnav_test.log" || status=$?
 grep -E "^FAIL|padnav_test:" "$OUT/padnav_test.log"
-exit $status
+if ((status != 0)); then exit "$status"; fi
+
+for test in tabs_test panels; do
+    src="$DIR/$test.cpp"
+    if [[ $test == panels ]]; then src="$ROOT/tools/qafix_test/panels.cpp"; fi
+    ${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions \
+        -fsanitize=address,undefined -fno-omit-frame-pointer -I"$ROOT/source" "$src" -o "$OUT/$test"
+    "$OUT/$test"
+done

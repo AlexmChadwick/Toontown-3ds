@@ -1,23 +1,45 @@
 #include "ui/panel_owner.h"
+
 #include <cassert>
+#include <cstdio>
 #include <cstring>
+
+using namespace tt::ui;
+
 int main() {
-    using namespace tt::ui;
-    for (unsigned mask = 0; mask < 1024; ++mask) {
-        PanelRequests r;
-        r.battle = mask & 1; r.purchase = mask & 2; r.info = mask & 4;
-        r.talk = mask & 8; r.clerk = mask & 16; r.shop = mask & 32;
-        r.tailor = mask & 64; r.closet = mask & 128; r.fishing = mask & 256; r.book = mask & 512;
-        unsigned first = 0;
-        while (first < 10 && !(mask & (1u << first))) ++first;
-        assert(choosePanel(r) == (first == 10 ? PanelOwner::Tabs : PanelOwner(first + 1)));
-        assert(std::strlen(panelName(choosePanel(r))));
+    struct Panel {
+        bool PanelRequests::*request;
+        PanelOwner owner;
+        const char* name;
+    };
+    constexpr Panel priority[] = {
+        {&PanelRequests::battle, PanelOwner::Battle, "battle"},
+        {&PanelRequests::purchase, PanelOwner::Purchase, "purchase"},
+        {&PanelRequests::info, PanelOwner::Info, "trolley/minigame"},
+        {&PanelRequests::talk, PanelOwner::Talk, "quest"},
+        {&PanelRequests::clerk, PanelOwner::Clerk, "clerk"},
+        {&PanelRequests::shop, PanelOwner::Shop, "shop"},
+        {&PanelRequests::tailor, PanelOwner::Tailor, "tailor"},
+        {&PanelRequests::closet, PanelOwner::Closet, "closet"},
+        {&PanelRequests::fishing, PanelOwner::Fishing, "fishing"},
+        {&PanelRequests::book, PanelOwner::Book, "book"},
+    };
+    constexpr unsigned count = sizeof(priority) / sizeof(priority[0]);
+    for (unsigned mask = 0; mask < (1u << count); ++mask) {
+        PanelRequests requests;
+        PanelOwner expected = PanelOwner::Tabs;
+        const char* name = "tabs";
+        for (unsigned i = count; i > 0; --i) {
+            const Panel& panel = priority[i - 1];
+            if (mask & (1u << (i - 1))) {
+                requests.*panel.request = true;
+                expected = panel.owner;
+                name = panel.name;
+            }
+        }
+        const PanelOwner owner = choosePanel(requests);
+        assert(owner == expected);
+        assert(std::strcmp(panelName(owner), name) == 0);
     }
-    PanelRequests stale;
-    stale.fishing = stale.book = stale.info = true;
-    assert(choosePanel(stale) == PanelOwner::Info);
-    stale.info = false;
-    assert(choosePanel(stale) == PanelOwner::Fishing);
-    stale.fishing = false;
-    assert(choosePanel(stale) == PanelOwner::Book);
+    std::puts("panel ownership: 1024 request combinations passed");
 }

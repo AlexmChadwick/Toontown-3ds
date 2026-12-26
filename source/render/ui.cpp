@@ -44,13 +44,12 @@ const unsigned kTeleportHoods[kNumTeleportHoods] = {2000, 1000, 5000, 4000, 3000
 
 namespace {
 
-constexpr float kW = 320.0f;
+constexpr float kW = pad::kScreenW;
 // Map tab: the teleport row under the map, then Home and the place label beside the laff pocket.
 constexpr float kHoodRowY = pad::hoods::kRowY, kHoodRowH = pad::hoods::kRowH, kHoodW = pad::hoods::kHoodW;
 constexpr float kHomeX = pad::hoods::kTabHomeX, kHomeY = pad::hoods::kHomeY, kHomeW = pad::hoods::kHomeW,
                 kHomeH = pad::hoods::kHomeH;
-constexpr float kTabH = 32.0f;
-constexpr float kTabY = 240.0f - kTabH;
+constexpr float kTabY = pad::kTabBarY, kTabH = 240.0f - kTabY;
 // Our Laff meter sits in a pocket at the binder's left end, as upstream's sits at the screen's
 // bottom left; the tabs share the rest of the bar. Panels keep the pocket's corner clear.
 constexpr float kPocketW = pad::kLaffPocketW, kPocketTop = pad::kLaffPocketTop;
@@ -76,7 +75,7 @@ constexpr float kSwX = 8, kSwY = 44, kSwSize = 30, kSwGap = 4;
 constexpr int kSwCols = 9;
 
 // ---- padnav: the focus tables (ui/pad_tables.h) must match this layout ----
-static_assert(pad::hoods::kCount == kNumTeleportHoods && pad::kTabBarY == kTabY,
+static_assert(pad::hoods::kCount == kNumTeleportHoods,
               "Map tab focus table / tab bar");
 static_assert(pad::toon::kNumColors == kNumToonColors && pad::toon::kSwCols == kSwCols && pad::toon::kSwX == kSwX &&
                   pad::toon::kSwY == kSwY && pad::toon::kSwSize == kSwSize && pad::toon::kSwGap == kSwGap,
@@ -268,19 +267,9 @@ u32 Ui::handleInput(u32 down, u32 held, const touchPosition& t, State& s) {
     }
     // ---- end qafix ----
     // The Debug tab leaves the bar when the book's Options page turns debug off.
-    if (s.tab < 0 || s.tab >= numTabs(s)) s.tab = kTabMap;
-    // SELECT shows / hides the Debug tab (AGENTS.md controls: "SELECT: debug overlay").
-    if (down & KEY_SELECT) {
-        s.debugOverlay = !s.debugOverlay;
-        s.tab = s.debugOverlay ? kTabDebug : kTabMap;
-        TT_LOG("ui: debug %s", s.debugOverlay ? "on" : "off");
-    }
-    // The Toontorial: a tab it obscures is skipped; with none shown the bar is empty.
-    if (!tabShown(s.tab)) {
-        const int first = firstShownTab(s);
-        if (first < 0) return 0;
-        s.tab = first;
-    }
+    const bool visible = prepareTab(s.tab, s.debugOverlay, hudBook_, hudChat_, down);
+    if (down & KEY_SELECT) TT_LOG("ui: debug %s", s.debugOverlay ? "on" : "off");
+    if (!visible) return 0;
     // ---- padnav: D-Pad / A / B on a focused Map, Toon or Book tab ----
     if (const u32 padUsed = handleTabPad(down, t, s)) return padUsed;
     // ---- end padnav ----
@@ -288,25 +277,7 @@ u32 Ui::handleInput(u32 down, u32 held, const touchPosition& t, State& s) {
         if (hudBook_) book_.open(); // the book button, obscured in the Toontorial until Harry's lesson
         return KEY_START;
     }
-    const int tabs = numTabs(s);
-    const int fromTab = s.tab;
-    if (down & KEY_DLEFT) {
-        do s.tab = (s.tab + tabs - 1) % tabs;
-        while (!tabShown(s.tab) && s.tab != fromTab);
-    }
-    if (down & KEY_DRIGHT) {
-        do s.tab = (s.tab + 1) % tabs;
-        while (!tabShown(s.tab) && s.tab != fromTab);
-    }
-    if ((down & KEY_X) && tabShown(kTabChat)) s.tab = kTabChat;
-    if ((down & KEY_Y) && tabShown(kTabMap)) s.tab = kTabMap;
-    if ((down & KEY_TOUCH) && t.px < kPocketW && t.py >= kPocketTop) {
-        if (tabShown(kTabToon)) s.tab = kTabToon; // the laff pocket: our Toon
-    } else if ((down & KEY_TOUCH) && t.py >= kTabY) {
-        int touched = static_cast<int>((t.px - kPocketW) / ((kW - kPocketW) / tabs));
-        if (touched >= tabs) touched = tabs - 1;
-        if (tabShown(touched)) s.tab = touched;
-    }
+    s.tab = switchTab(s.tab, s.debugOverlay, hudBook_, hudChat_, down, t);
     if (s.tab != lastTab_) {
         chat_.blur(); // the highlight (and A/B capture) never survives a tab change
         tabFocus_.blur(); // padnav
@@ -503,7 +474,7 @@ void Ui::drawTutorialArrows(PanelOwner owner, const State& s) const {
         }
     } else if (owner == PanelOwner::Tabs && tabShown(kTabChat)) {
         // tutorial_blocker "open SpeedChat": the Chat tab.
-        const float tw = (kW - kPocketW) / numTabs(s);
+        const float tw = tabWidth(s.debugOverlay);
         const float x = kPocketW + kTabChat * tw + 2, w = tw - 4;
         drawTutorialArrow(x + w * 0.5f, kTabY + 3, 90, kSize, a);
         drawTutorialArrow(x + w + 2, kTabY + kTabH * 0.5f + 2, 180, kSize, a);
@@ -620,21 +591,16 @@ void Ui::drawChatLog(float y0, float y1) {
 
 // Shtiker-Book-style tabs on the binder: the open tab is yellow and stands taller.
 bool Ui::tabShown(int tab) const {
-    if (tab == kTabChat) return hudChat_;
-    if (tab == kTabMap || tab == kTabToon || tab == kTabGags || tab == kTabBook) return hudBook_;
-    return true;
+    return isTabShown(tab, hudBook_, hudChat_);
 }
 
 int Ui::firstShownTab(const State& s) const {
-    for (int i = 0; i < numTabs(s); i++) {
-        if (tabShown(i)) return i;
-    }
-    return -1;
+    return firstVisibleTab(s.debugOverlay, hudBook_, hudChat_);
 }
 
 void Ui::drawTabs(const State& s, const Context& c) {
     const int tabs = numTabs(s);
-    const float tw = (kW - kPocketW) / tabs;
+    const float tw = tabWidth(s.debugOverlay);
     C2D_DrawRectSolid(0, kTabY, 0.5f, kW, kTabH, theme::kBinderDark);
     C2D_DrawRectSolid(kPocketW, kTabY, 0.5f, kW - kPocketW, 2, theme::kPaperEdge);
     // The laff pocket: the binder rises at its left end and holds our meter.
