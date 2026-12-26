@@ -1255,7 +1255,8 @@ street sidecars when validating legacy placement changes.
 
 Before either eye draws the street, plan the replacement batches for both
 frusta. Keep inside runs indexed and reserve shared scratch only for visible
-near crossings. Reject zero-area triangles after quantization. Cache by
+near crossings. After quantization keep only fan halves with the source
+winding on the dominant axis of its normal. Cache by
 batch, placement and plane for this frame only. If the plan or any mask
 backup fails, restore the original street for both eyes and retry on the
 next frame. Validate ordered block IDs, counts and all local permutations

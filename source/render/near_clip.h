@@ -13,10 +13,14 @@ struct ClipVertex {
 };
 static_assert(sizeof(ClipVertex) == 16);
 
+inline int64_t normalComponent(const ClipVertex& a, const ClipVertex& b, const ClipVertex& c, int axis) {
+    const int x = (axis + 1) % 3, y = (axis + 2) % 3;
+    const int64_t dx = b.pos[x] - a.pos[x], dy = b.pos[y] - a.pos[y];
+    return dx * (c.pos[y] - a.pos[y]) - dy * (c.pos[x] - a.pos[x]);
+}
+
 inline bool hasArea(const ClipVertex& a, const ClipVertex& b, const ClipVertex& c) {
-    const int64_t x = b.pos[0]-a.pos[0], y = b.pos[1]-a.pos[1], z = b.pos[2]-a.pos[2];
-    const int64_t u = c.pos[0]-a.pos[0], v = c.pos[1]-a.pos[1], w = c.pos[2]-a.pos[2];
-    return y*w != z*v || z*u != x*w || x*v != y*u;
+    return normalComponent(a, b, c, 0) || normalComponent(a, b, c, 1) || normalComponent(a, b, c, 2);
 }
 
 // Clip one triangle against a plane expressed in quantized coordinates.
@@ -50,9 +54,23 @@ unsigned clipTriangle(const Plane& plane, const ClipVertex v[3], ClipVertex out[
         }
         if (d[i] >= 0) poly[count++] = v[i];
     }
+    // Rounding can fold either fan half back across a retained edge.
+    // Compare signs in the source triangle's largest projection. Multiplying
+    // two full-range cross components could overflow even int64_t.
+    int axis = 0;
+    int64_t source = 0;
+    for (int k = 0; k < 3; ++k) {
+        const auto component = normalComponent(v[0], v[1], v[2], k);
+        if (std::abs(component) > std::abs(source)) {
+            axis = k;
+            source = component;
+        }
+    }
+    if (!source) return 0;
     unsigned n = 0;
     for (unsigned i = 2; i < count; ++i) {
-        if (!hasArea(poly[0], poly[i-1], poly[i])) continue;
+        const auto area = normalComponent(poly[0], poly[i-1], poly[i], axis);
+        if (!area || (area < 0) != (source < 0)) continue;
         out[n++] = poly[0];
         out[n++] = poly[i-1];
         out[n++] = poly[i];
