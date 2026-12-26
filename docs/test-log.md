@@ -4367,3 +4367,21 @@ bake and zero panics. The client exited before both street trips and
 entered on each playground return. A Punchline Place sample reported
 30.0 fps, 6121 KiB heap, 12323 KiB linear free and 4194 KiB VRAM free.
 No live shard or hardware test.
+
+### 2026-12-25, safe zone reconnect and travel stress
+
+Linux host at de5bfb0. Six ASan and UBSan runs of safe_zone passed with
+128 rapid zone changes per run. Checks covered loss before and after entry,
+manager replacement across the 250 ms reward deadline and clock wrap,
+stale replies, travel timeouts and quit while an exit was blocked.
+
+All 40 round_host targets, four frame report tests, network tests and
+the Panda3D Laff self-test passed. The separate crowd_travel_test.py
+test_counts fixture failed on a malformed stats line on both this branch
+and base f4da030. The regenerated DC header matched byte for byte.
+
+Native builds used the shared lock. Clang with -Wall -Wextra -Werror
+and devkitARM emitted zero C++ warnings. The 3DSX and CIA built with
+four assembler newline warnings and one crtn.o linker warning.
+No emulator or hardware run on either model. FPS, heap, linear memory
+and VRAM were unmeasured.
