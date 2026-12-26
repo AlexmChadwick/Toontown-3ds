@@ -4367,3 +4367,18 @@ Deleting each of 42 pairs at 1,000, 1,008, 1,010 and 1,011 ms intervals
 produced 168 rejections. The 41-window control passed with 999 ms left
 and failed with 1,000 ms left. Synthetic logs only. No device or emulator
 run, so FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-26 Toon DNA and mesh assembly, Linux build 0f0eb60
+
+The host DNA comparison passed 46,106 wire cases and 19,584 Make-A-Toon
+builds using the cached Open Toontown Python reference. The loopback
+network suite passed, including short, long and invalid local and remote
+updates. ASan and UBSan animation tests covered both LODs, the 100/120
+switch thresholds, static and animated heads, missing joints, fallback
+label height and both motion cache modes. Host cache peak was 4,000,128
+bytes. The animation reader checked 348 frame pairs in 15 RomFS clips.
+Nametag layout, edge, laff label and projection tests passed.
+
+The 3DSX and CIA built without source warnings. The devkitARM linker
+warned about a missing .note.GNU-stack in crtn.o. No Azahar or hardware
+run on Linux. Device FPS, heap, linear memory and VRAM were unmeasured.
