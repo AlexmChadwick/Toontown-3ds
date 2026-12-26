@@ -340,7 +340,7 @@ int main() {
         c.cfg_.zoneId = 2000;
         c.state_ = State::EnterZone;
         c.timeSynced_ = true;
-        c.zoneReadyMs_ = 1;
+        c.uberDone_ = c.zoneDone_ = true;
     };
     auto generate = [&](uint32_t id, uint32_t shard = 456, uint32_t zone = 2) {
         uint8_t bytes[16];

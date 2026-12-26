@@ -666,10 +666,13 @@ bool Client::setLevelVisibility(uint32_t levelZone, const uint32_t* zones, int c
         for (int j = 0; j < n; ++j) dup = dup || ids[j] == zones[i];
         if (!dup) ids[n++] = zones[i];
     }
+    if (!sendSetLocation(avatarId_, shardId_, levelZone)) return false;
     cfg_.zoneId = levelZone;
-    sendSetLocation(avatarId_, shardId_, levelZone);
-    zoneCtx_ = nextContext_;
-    sendAddInterestMultiple(kZoneInterest, shardId_, ids, n);
+    const uint32_t context = nextContext_;
+    if (!sendAddInterestMultiple(kZoneInterest, shardId_, ids, n)) return false;
+    zoneCtx_ = context;
+    zoneDone_ = false;
+    zoneSentMs_ = now_;
     TT_LOG("net: level %u visibility: %d zones", unsigned(levelZone), n);
     return true;
 }

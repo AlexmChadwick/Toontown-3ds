@@ -702,7 +702,7 @@ void Client::resetWorld() {
     timeSynced_ = false;
     districtCtx_ = uberCtx_ = zoneCtx_ = 0;
     districtsDone_ = uberDone_ = zoneDone_ = false;
-    zoneReadyMs_ = 0;
+    streetInterestPending_ = false;
     friendsReset(); // friends hook (client_friends.cpp)
     platformReset(); // platform badges (client_platform.cpp)
     groupsReset();
@@ -748,7 +748,7 @@ void Client::update(uint32_t nowMs) {
     if (transport_->status() != Transport::Status::Connected || transport_->session() != session_) {
         // Astron sends CLIENT_EJECT and closes at once: the eject (its code and reason) is still
         // queued from this session, so handle what arrived before failing on the close.
-        if (transport_->session() == session_ && pumpMessages() == PumpResult::Stopped) return;
+        if (transport_->session() == session_ && pumpMessages() != PumpResult::Drained) return;
         fail(transport_->lastError()[0] ? transport_->lastError() : "connection lost", true);
         return;
     }
@@ -766,6 +766,10 @@ void Client::update(uint32_t nowMs) {
     platformUpdate(); // platform badges (client_platform.cpp)
     if (state_ == State::InZone && cfg_.zoneId < kDynamicZonesBegin) lastStaticZone_ = cfg_.zoneId;
     if (state_ == State::ChangingZone && travelStep_ != TravelStep::Waiting) return;
+    if (state_ == State::InZone && zoneCtx_ && !zoneDone_ && now_ - zoneSentMs_ > kStepTimeoutMs) {
+        fail("visibility interest timed out", true);
+        return;
+    }
     // ChooseAvatar waits for the player; the heartbeat keeps the session alive.
     if (state_ != State::InZone && state_ != State::ChooseAvatar && now_ - stateSince_ > kStepTimeoutMs) {
         fail("server did not answer (timeout)", true);
@@ -776,7 +780,7 @@ Client::PumpResult Client::pumpMessages() {
     for (int i = 0; i < kMaxMessagesPerUpdate; ++i) {
         int n = transport_->recvMessage(rx_, kRxBufferSize);
         if (n == 0) return PumpResult::Drained;
-        if (n < 0) { TT_LOG("net: dropped oversize message"); continue; }
+        if (n < 0) { TT_LOG("net: dropped short or oversized message"); continue; }
         bytesIn_ += uint32_t(n);
         ++msgsIn_;
         DatagramReader r(rx_, uint32_t(n));
@@ -821,6 +825,7 @@ void Client::handleMessage(DatagramReader& r) {
         uint16_t code = r.u16();
         char reason[96];
         r.string(reason, sizeof(reason));
+        if (!r.ok()) return;
         TT_LOG("net: ejected (%u): %s", unsigned(code), reason);
         platformHandleEject(code, reason); // platform badges: a server without the manager
         // Retrying cannot fix these; everything else (e.g. 122 from the login
@@ -1562,13 +1567,14 @@ void Client::handleLeaving(uint32_t doId) {
 }
 
 void Client::handleInterestDone(uint32_t context, uint16_t handle) {
-    if (context == districtCtx_ && !districtsDone_) {
+    if (!context) return; // No request outstanding for an unset context.
+    if (handle == kDistrictInterest && context == districtCtx_ && !districtsDone_) {
         districtsDone_ = true;
         if (state_ == State::Districts) {
             sendRequestAvatarList();
             setState(State::AvatarList);
         }
-    } else if (context == uberCtx_) {
+    } else if (handle == kUberInterest && context == uberCtx_ && !uberDone_) {
         uberDone_ = true;
     } else if (state_ == State::ChangingZone) {
         if (travelStep_ != TravelStep::Waiting || handle != kZoneInterest) return;
@@ -1586,11 +1592,13 @@ void Client::handleInterestDone(uint32_t context, uint16_t handle) {
         TT_LOG("net: now in zone %u", unsigned(cfg_.zoneId));
         pushEvent(EventType::EnteredZone, avatarId_);
         return;
-    } else if (context == zoneCtx_) {
+    } else if (handle == kZoneInterest && context == zoneCtx_ && !zoneDone_) {
         zoneDone_ = true;
+    } else {
+        return;
     }
-    if (state_ == State::EnterZone && uberDone_ && zoneDone_ && zoneReadyMs_ == 0) {
-        zoneReadyMs_ = now_ ? now_ : 1;
+    if (state_ == State::EnterZone && uberDone_ && zoneDone_) {
+        stateSince_ = now_; // Clock sync gets its own wait, even at tick zero.
         if (timeManagerId_ != 0 && !timeSynced_) TT_LOG("net: waiting for clock sync");
     }
     maybeFinishEnterZone();
@@ -1599,8 +1607,8 @@ void Client::handleInterestDone(uint32_t context, uint16_t handle) {
 void Client::maybeFinishEnterZone() {
     // Movement timestamps are only meaningful once the clock is synced, so
     // hold InZone until TimeManager answered (or kTimeSyncWaitMs passed).
-    if (state_ != State::EnterZone || zoneReadyMs_ == 0) return;
-    if (!timeSynced_ && now_ - zoneReadyMs_ < kTimeSyncWaitMs) return;
+    if (state_ != State::EnterZone || !uberDone_ || !zoneDone_) return;
+    if (!timeSynced_ && now_ - stateSince_ < kTimeSyncWaitMs) return;
     sendSetParent(kParentRender);
     backoffMs_ = 0;
     error_ = "";
@@ -1629,7 +1637,10 @@ void Client::handleLoginManagerField(DatagramReader& r, uint16_t fieldId) {
         }
         if (state_ != State::Login) return;
         districtCtx_ = nextContext_;
-        sendAddInterest(kDistrictInterest, kGameRootId, kDistrictsZone);
+        if (!sendAddInterest(kDistrictInterest, kGameRootId, kDistrictsZone)) {
+            fail("could not queue district interest", true);
+            return;
+        }
         setState(State::Districts);
     } else if (fieldId == dc::AstronLoginManager::k_avatarListResponse) {
         Bytes list = r.blob();
@@ -3150,17 +3161,24 @@ void Client::enterZone() {
         // TutorialManager lives) until enterTutorial names our zone (client_tutorial.cpp).
         TT_LOG("net: entering district %u \"%s\" for the Toontorial", unsigned(shardId_), districtName());
         uberCtx_ = nextContext_;
-        sendAddInterest(kUberInterest, shardId_, kManagementZone);
+        if (!sendAddInterest(kUberInterest, shardId_, kManagementZone)) {
+            fail("could not queue management interest", true);
+            return;
+        }
+        stateSince_ = now_;
         maybeRequestTutorial();
         return;
     }
     // ---- end tutorial ----
     TT_LOG("net: entering district %u \"%s\" zone %u", unsigned(shardId_), districtName(),
            unsigned(cfg_.zoneId));
-    sendSetLocation(avatarId_, shardId_, cfg_.zoneId);
     uberCtx_ = nextContext_;
-    sendAddInterest(kUberInterest, shardId_, kManagementZone);
-    sendPlaceInterest(cfg_.zoneId);
+    if (!sendSetLocation(avatarId_, shardId_, cfg_.zoneId) ||
+        !sendAddInterest(kUberInterest, shardId_, kManagementZone) || !sendPlaceInterest(cfg_.zoneId)) {
+        fail("could not queue zone entry", true);
+        return;
+    }
+    stateSince_ = now_;
 }
 
 const char* Client::districtName() const {
@@ -3279,6 +3297,7 @@ void Client::sendHello() {
 bool Client::sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone) {
     DatagramWriter w = beginMessage(msg::CLIENT_ADD_INTEREST);
     w.u32(nextContext_++);
+    if (!nextContext_) nextContext_ = 1;
     w.u16(handle);
     w.u32(parent);
     w.u32(zone);
@@ -3288,6 +3307,7 @@ bool Client::sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone) {
 bool Client::sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n) {
     DatagramWriter w = beginMessage(msg::CLIENT_ADD_INTEREST_MULTIPLE);
     w.u32(nextContext_++);
+    if (!nextContext_) nextContext_ = 1;
     w.u16(handle);
     w.u32(parent);
     w.u16(static_cast<uint16_t>(n));
@@ -3363,6 +3383,8 @@ bool Client::sendPlaceInterest(uint32_t cellZone) {
                              : sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
     if (!sent) return false;
     zoneCtx_ = context;
+    zoneDone_ = false;
+    zoneSentMs_ = now_;
     if (isStreetCell(cellZone)) TT_LOG("net: street cell %u (%d zones in interest)", unsigned(cellZone), n);
     return true;
 }
@@ -3370,21 +3392,23 @@ bool Client::sendPlaceInterest(uint32_t cellZone) {
 bool Client::changeStreetCell(uint32_t cellZone, const uint16_t* visZones, int numVisZones) {
     if (state_ != State::InZone) return false;
     const int count = numVisZones < kMaxVisZones ? numVisZones : kMaxVisZones;
+    const bool moved = cellZone != cfg_.zoneId;
+    if (moved && !sendSetLocation(avatarId_, shardId_, cellZone)) return false;
     bool changed = count != numVisZones_;
     for (int i = 0; i < count; ++i) {
         changed |= visZones_[i] != visZones[i];
         visZones_[i] = visZones[i];
     }
     numVisZones_ = count;
-    if (cellZone != cfg_.zoneId) {
+    if (moved) {
         cfg_.zoneId = cellZone;
         syncSafeZone();
-        sendSetLocation(avatarId_, shardId_, cellZone);
-    } else if (!changed) {
+    } else if (!changed && !streetInterestPending_) {
         return true;
     }
-    sendPlaceInterest(cellZone);
-    return true;
+    // The caller keeps the visibility list pending until the ring accepts it.
+    streetInterestPending_ = !sendPlaceInterest(cellZone);
+    return !streetInterestPending_;
 }
 
 bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZones) {
@@ -3397,6 +3421,7 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     for (int i = 0; i < numVisZones_; ++i) visZones_[i] = visZones[i];
     numDoors_ = 0;
     TT_LOG("net: changing zone %u -> %u (%d vis zones)", unsigned(cfg_.zoneId), unsigned(targetZone_), numVisZones_);
+    streetInterestPending_ = false;
     quietDone_ = zoneDone_ = false;
     quietCtx_ = zoneCtx_ = 0;
     travelStep_ = TravelStep::Location;

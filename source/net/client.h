@@ -2035,7 +2035,8 @@ private:
     uint32_t nextContext_ = 1;
     uint32_t districtCtx_ = 0, uberCtx_ = 0, zoneCtx_ = 0;
     bool districtsDone_ = false, uberDone_ = false, zoneDone_ = false;
-    uint32_t zoneReadyMs_ = 0;
+    bool streetInterestPending_ = false;
+    uint32_t zoneSentMs_ = 0;
     District districts_[kMaxDistricts];
     PotentialAvatar avatars_[kMaxAvatars];
     int numAvatars_ = 0;

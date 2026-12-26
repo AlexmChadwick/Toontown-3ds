@@ -100,6 +100,14 @@ on 2026-10-23.
     centiseconds. Send it at **5 Hz** while moving.
   - `setSmStop` (81): send it when movement stops.
   - `setAnimState("run"|"walk"|"neutral", int16/1000 multiplier, T)` (479).
+- **Interest replies.** Match both handle and nonzero context. Time out
+  the latest accepted street or level visibility request after 20 seconds.
+  Retry rejected visibility sends. Allow three seconds for clock sync
+  after both entry replies, including when the millisecond clock wraps.
+- **Framing and reconnect.** Drop complete bodies shorter than the message
+  type and preserve incomplete frames. Drain a closed session in batches
+  of 256 before reporting loss so a final eject can decide retry policy.
+  Discard socket results superseded by a newer connect or disconnect.
 - **Heartbeat.** Send `CLIENT_HEARTBEAT(5)` every 10 s. The server times out at 60 s.
 - **Anti-cheat.** Sending any field that is not `clsend`, or not `ownsend` on our own
   object, gets us disconnected. The client must whitelist outgoing fields at compile

@@ -68,10 +68,14 @@ void Client::enterTutorialZone() {
     // The uber interest is open (that is where the TutorialManager lives); now the shop.
     cfg_.zoneId = tutorialZones_.shop;
     TT_LOG("net: entering the Toontorial: Tutorial Tom's interior, zone %u", unsigned(cfg_.zoneId));
-    sendSetLocation(avatarId_, shardId_, cfg_.zoneId);
     zoneCtx_ = nextContext_;
     zoneDone_ = false;
-    sendAddInterest(kZoneInterest, shardId_, cfg_.zoneId);
+    if (!sendSetLocation(avatarId_, shardId_, cfg_.zoneId) ||
+        !sendAddInterest(kZoneInterest, shardId_, cfg_.zoneId)) {
+        fail("could not queue tutorial entry", true);
+        return;
+    }
+    stateSince_ = now_;
 }
 
 void Client::sendRequestTutorial() {
