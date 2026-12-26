@@ -4322,3 +4322,47 @@ New rate. The clean locked devkitARM 3DSX build had no C++ warnings.
 Four assembler newline warnings and the crtn.o GNU-stack warning remain.
 All captures were synthetic. No Azahar or hardware run, and no device
 FPS, heap, linear memory or VRAM measurements.
+
+### 2026-12-26 - Old 3DS memory pools, d28c584
+
+Linux host, devkitARM and Old 3DS Azahar. See
+[the audit](design/memory_audit.md) for the admission rules and commands.
+
+* Built 3DSX and CIA. ELF text, data and BSS total 4,051,988 bytes, 142,316
+  below 4 MiB. No source warnings. The toolchain linker warned about a
+  missing GNU stack note on crtn.o. The ARM memory call audit passed.
+  CIA profile verified legacy 268 MHz, 64 MB and the DSP and VRAM mappings.
+* ASan and UBSan passed the page sweep, exact minimum retries, direct and
+  staged allocation faults, texture mismatch cleanup and mip accounting.
+  The animation suite checked 2,026 clips, all 72 stream allocation failures,
+  256 mixed LRU cycles and admission recovery. Peak tracked linear payload
+  in the host cache fixture was 4,000,128 bytes.
+* The performance suite passed, including hidden mesh eviction after the
+  stereo fence. Audio checks covered 162 mono effects and 34 complete
+  streams. Zone conformance passed for 2000 and 2100. Retain and TTC orbit
+  passed with no missing resident chunks across 3,600 orbit samples.
+* The full view sweep exited 1 on the cached 4c78298 data. New60 lost one
+  foreground chunk at Loopy Lane. The sweep and all 20 local dependencies
+  match base 2bd4b28 byte for byte. Old30, Old60 and Low60 showed zero
+  foreground losses, accounting mismatches or simulated budget overruns.
+* Offline 3DSX, shots off, idle, run and 8 through 64 synthetic Toons.
+  Both heaps received 24,576 KiB with zero retries. The emulator reported
+  94,324 KiB available at startup, so the constrained split was tested on
+  host. The script finished 20 windows with 601 starts and one late start.
+  DSP memory was unavailable in the 3DSX and the cached data lacked six
+  butterfly wing sets. No physical hardware measurements.
+
+| Old Azahar 3DSX | FPS | Heap used KiB | Linear free KiB | VRAM free KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Idle, window 2 | 29.9 | 4667 | 14836 | 4194 |
+| Run, window 5 | 29.9 | 4667 | 14835 | 4194 |
+| 64 Toons, windows 18 to 20 | 29.8 to 30.0 | 4691 | 14835 | 4194 |
+
+Installed development CIA, same offline data, Old Azahar. Startup reported
+61,312 KiB available and allocated 24,576 KiB per heap without retries.
+Idle window 2 and run window 5 both showed 29.9 fps, 4,667 KiB heap used
+and 4,194 KiB VRAM free. Linear free was 14,836 and 14,835 KiB respectively.
+The script completed five windows with 151 starts and one late start.
+DSP memory mapped but ndspInit returned 0xD880A7FA. Both emulator runs
+used silent fallback, so audio playback and the live DSP ring remain unverified.
+CIA capture checks passed for both screens at boot and during movement.
