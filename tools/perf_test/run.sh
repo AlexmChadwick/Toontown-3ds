@@ -6,7 +6,7 @@ mkdir -p "$OUT"
 python3 -I -B tools/perf_test/frame_report_test.py
 .venv/bin/python -I -B tools/perf_test/crowd_travel_test.py
 FLAGS=(-std=c++17 -O2 -g -Wall -Wextra -Werror -Isource)
-SANITIZERS=(-fsanitize=address,undefined -fno-omit-frame-pointer)
+SANITIZERS=("-fsanitize=address,undefined" -fno-omit-frame-pointer)
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" -Itools/anim_test/stubs tools/perf_test/ttc_mask.cpp -o "$OUT/ttc_mask"
 python3 -I -B tools/perf_test/ttc_doors.py --runtime "$OUT/ttc_mask" romfs/baked/ttc_sz.ttm
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/profile.cpp source/core/profile.cpp tools/nettest/log_host.cpp -o "$OUT/profile"
@@ -36,7 +36,7 @@ clang++ "${FLAGS[@]}" tools/perf_test/hood.cpp source/quest/quest_{data,text}.cp
 "$OUT/hood"
 clang++ -Itools/perf_test/stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/text_cache.cpp -o "$OUT/text_cache"
 "$OUT/text_cache"
-clang++ -Itools/perf_test/stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/asset_batch.cpp tools/nettest/log_host.cpp -o "$OUT/asset_batch"
+clang++ -Itools/perf_test/stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/asset_batch.cpp source/game/catch_logic.cpp tools/nettest/log_host.cpp -o "$OUT/asset_batch"
 "$OUT/asset_batch"
 clang++ -Itools/perf_test/loader_stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/asset_open.cpp -o "$OUT/asset_open"
 "$OUT/asset_open" romfs/baked/audio/*.tsnd

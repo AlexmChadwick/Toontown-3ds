@@ -31,21 +31,21 @@ bool IceGame::init(const char* root, int players, int slot, uint32_t doId, uint3
     scoreTimer_ = 0.0f;
 
     char path[256];
-    std::snprintf(path, sizeof(path), "%s/ice_arena.ttm", root);
+    std::snprintf(path, sizeof(path), "%sice_arena.ttm", root);
     assetBatch_.load(arenaModel_, path);
-    std::snprintf(path, sizeof(path), "%s/ice_backdrop.ttm", root);
+    std::snprintf(path, sizeof(path), "%sice_backdrop.ttm", root);
     assetBatch_.load(backdropModel_, path);
-    std::snprintf(path, sizeof(path), "%s/ice_tire.ttm", root);
+    std::snprintf(path, sizeof(path), "%sice_tire.ttm", root);
     assetBatch_.load(tireModel_, path);
-    std::snprintf(path, sizeof(path), "%s/ice_score_circle.ttm", root);
+    std::snprintf(path, sizeof(path), "%sice_score_circle.ttm", root);
     assetBatch_.load(scoreCircleModel_, path);
-    std::snprintf(path, sizeof(path), "%s/ice_barrel.ttm", root);
+    std::snprintf(path, sizeof(path), "%sice_barrel.ttm", root);
     assetBatch_.load(barrelModel_, path);
-    std::snprintf(path, sizeof(path), "%s/ice_tnt.ttm", root);
+    std::snprintf(path, sizeof(path), "%sice_tnt.ttm", root);
     assetBatch_.load(tntModel_, path);
     // IceGameGlobals.ObstacleShapes: crates in TTC / DD / DG / MM, tire stacks in BR / DL.
     cubicObstacles_ = !(hood == 3000 || hood == 9000);
-    std::snprintf(path, sizeof(path), "%s/%s.ttm", root, cubicObstacles_ ? "ice_crate" : "ice_tirestack");
+    std::snprintf(path, sizeof(path), "%s%s.ttm", root, cubicObstacles_ ? "ice_crate" : "ice_tirestack");
     assetBatch_.load(obstacleModel_, path);
 
     return true;

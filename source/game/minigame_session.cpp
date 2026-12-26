@@ -55,19 +55,10 @@ void MinigameSession::setPhase(Phase p) {
     phaseMs_ = 0;
 }
 
-void MinigameSession::unloadCatch() {
-    assetBatch_.clear();
-    ::tt::gpu::frameSync();
-    ground_.unload();
-    for (auto& o : objects_) o.unload();
-}
-
 void MinigameSession::unloadCurrent() {
     ::tt::gpu::frameSync();
-    rewardStage_.unload();
-    roomStage_.unload();
+    assets_.clear();
     stageTime_ = -1.0f;
-    if (isCatch_) unloadCatch();
     if (isCannon_) cannon_.shutdown();
     if (isTug_) tug_.shutdown();
     if (isRing_) ring_.shutdown();
@@ -151,24 +142,16 @@ void MinigameSession::begin(net::Client& client, u32 zone, u16 gameId, u32 homeH
            static_cast<unsigned long>(zone), static_cast<unsigned long>(homeHood));
 }
 
-void MinigameSession::loadCatch(int numPlayers) {
-    char path[96];
-    snprintf(path, sizeof(path), "%scatch_ground_%d.ttm", kDir, numPlayers < 2 ? 2 : numPlayers > 4 ? 4 : numPlayers);
-    assetBatch_.load(ground_, path);
-    for (int i = 0; i < catchgame::kNumDropTypes; i++) {
-        snprintf(path, sizeof(path), "%scatch_%s.ttm", kDir, catchgame::dropTypeName(i));
-        assetBatch_.load(objects_[i], path);
-    }
-}
-
 void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32 nowMs) {
     using net::EventType;
-    if (phase_ == Phase::Off) return;
+    if (phase_ == Phase::Off || phase_ == Phase::Leaving) return;
+    // Late game events must not restart a retired scene.
+    if (onStage() && ev.type != EventType::PurchaseUp && ev.type != EventType::PurchaseExit) return;
     const net::Minigame* mg = client.minigame();
 
     switch (ev.type) {
     case EventType::MinigameUp:
-        if (!mg) break;
+        if (!mg || phase_ != Phase::Joining) break;
         if (!joinedSent_ && client.sendMinigameJoined()) joinedSent_ = true;
 
         if (isCatch_) {
@@ -179,7 +162,7 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
                 if (kSafeZones[i] == hood) diff = i / 5.0;
             if (mg->difficultyOverride != net::kNoDifficultyOverride) diff = mg->difficultyOverride / 65536.0;
             sched_.init(mg->doId, hood ? hood : home_, mg->numParticipants, diff);
-            loadCatch(mg->numParticipants);
+            assets_.loadCatch(mg->numParticipants);
             nextDrop_ = 0;
             for (Live& l : live_) l = Live{};
             int idx = 0;
@@ -290,6 +273,7 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         break;
 
     case EventType::MinigameStart:
+        if (phase_ != Phase::Rules && phase_ != Phase::WaitStart) break;
         startedGame_ = true;
         TT_LOG("mgpass: start id %u", unsigned(gameId_));
         setPhase(Phase::Play);
@@ -308,18 +292,19 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         TT_LOG("mgpass: result id %u: %.70s / %.70s", unsigned(gameId_), line(0), line(1));
         TT_LOG("mgpass: end id %u aborted %u", unsigned(gameId_), unsigned(ev.type == EventType::MinigameAbort));
         if (ev.type == EventType::MinigameExit && !exitedSent_ && client.sendMinigameExited()) exitedSent_ = true;
-        // The game's scene stays resident through the purchase (upstream keeps the last frame
-        // until the purchase step is over); it is unloaded when we leave (Phase::Leaving).
+        // An abort can arrive with reads still pending. Retire them before
+        // queuing the purchase sets. Normal exits keep the game until departure.
+        if (ev.type == EventType::MinigameAbort) unloadCurrent();
         setPhase(Phase::Purchase);
         phaseMs_ = nowMs;
         snprintf(lines_[1], sizeof(lines_[1]), "Counting jellybeans...");
         stageTime_ = -1.0f;
         celebrate_ = false;
-        if (!rewardStage_.loaded()) assetBatch_.load(rewardStage_, "sdmc:/3ds/toontown3ds/data/minigames/purchase_reward.ttm");
-        if (!roomStage_.loaded()) assetBatch_.load(roomStage_, "sdmc:/3ds/toontown3ds/data/minigames/purchase_room.ttm");
+        assets_.loadPurchase();
         break;
 
     case EventType::PurchaseUp: {
+        if (!onStage()) assets_.loadPurchase();
         const net::Purchase* p = client.purchase();
         uint32_t earnedBeans = 0;
         if (p) {
@@ -1039,6 +1024,7 @@ const char* MinigameSession::line(int i) const {
 }
 
 void MinigameSession::draw2D(const net::Client& client, C3D_RenderTarget* target) {
+    if (onStage()) return;
     if (isTarget_ && inScene()) {
         // DistributedTargetGame's FogOverlay: a white screen card, opaque by fogVis * 0.5 in a cloud.
         const float a = target_.fogOverlay();
@@ -1064,7 +1050,7 @@ void MinigameSession::draw(render::Renderer& renderer) {
     if (!inScene()) return;
     if (onStage()) {
         // Purchase: the game's scene is gone (offstage); the reward street, then the purchase room.
-        render::Model& stage = rewardStage() ? rewardStage_ : roomStage_;
+        render::Model& stage = rewardStage() ? assets_.reward : assets_.room;
         if (stage.loaded()) {
             C3D_Mtx m;
             Mtx_Identity(&m);
@@ -1137,10 +1123,10 @@ void MinigameSession::draw(render::Renderer& renderer) {
     if (isCatch_) {
         C3D_Mtx m;
         Mtx_Identity(&m);
-        if (ground_.loaded()) renderer.drawModel(ground_, m);
+        if (assets_.ground.loaded()) renderer.drawModel(assets_.ground, m);
         for (const Live& l : live_) {
             if (l.num < 0 || l.caught) continue;
-            render::Model& model = objects_[sched_.drops[l.num].type];
+            render::Model& model = assets_.objects[sched_.drops[l.num].type];
             if (!model.loaded()) continue;
             Mtx_Identity(&m);
             Mtx_Translate(&m, l.x, l.y, l.z, true);
@@ -1151,7 +1137,7 @@ void MinigameSession::draw(render::Renderer& renderer) {
 }
 
 void MinigameSession::drawHeld(render::Renderer& renderer, const world::ToonAvatar& toon) {
-    if (isTarget_) target_.drawHeld(renderer, toon);
+    if (isTarget_ && !onStage()) target_.drawHeld(renderer, toon);
 }
 
 const char* MinigameSession::toonNetworkState() const {

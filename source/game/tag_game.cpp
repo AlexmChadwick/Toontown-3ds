@@ -36,13 +36,13 @@ bool TagGame::init(const char* root, uint32_t itAvId) {
     std::snprintf(itName_, sizeof(itName_), "Toon");
 
     char path[256];
-    std::snprintf(path, sizeof(path), "%s/tag_arena.ttm", root);
+    std::snprintf(path, sizeof(path), "%stag_arena.ttm", root);
     assetBatch_.load(arenaModel_, path);
     // DistributedTagTreasure.modelPath: the playground ice cream cone.
     assetBatch_.load(treasureModel_, "romfs:/baked/icecream.ttm");
-    std::snprintf(path, sizeof(path), "%s/minigame_sky.ttm", root);
+    std::snprintf(path, sizeof(path), "%sminigame_sky.ttm", root);
     assetBatch_.load(skyModel_, path);
-    std::snprintf(path, sizeof(path), "%s/tag_pointer.ttm", root);
+    std::snprintf(path, sizeof(path), "%stag_pointer.ttm", root);
     assetBatch_.load(pointerModel_, path);
 
     return true;

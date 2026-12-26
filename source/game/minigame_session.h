@@ -3,16 +3,11 @@
 // setAvatarReady, setGameStart, setGameExit -> setAvatarExited), the game itself, then the
 // PurchaseManager (requestExit, setInventory done=1 on setPurchaseExit) and home.
 //
-// Supported games:
-// - Catching (DistributedCatchGame, id 8)
-// - Cannon (DistributedCannonGame, id 2)
-// - Tug of War (DistributedTugOfWarGame, id 7)
-// - Ring (DistributedRingGame, id 5)
-// Any other game is aborted at once with requestExit, which the AI pays 1..7 jellybeans for (trolley.md 2.6).
+// Unknown game IDs request an exit and continue to purchase.
 #pragma once
 
 #include "game/minigame_cog.h"
-#include "world/asset_batch.h"
+#include "game/minigame_assets.h"
 
 #include <3ds.h>
 #include <citro3d.h>
@@ -45,7 +40,7 @@ namespace tt::game {
 class MinigameSession {
 public:
     void pumpAssets() {
-        assetBatch_.pump();
+        assets_.pump();
         cannon_.pumpAssets();
         tug_.pumpAssets();
         ring_.pumpAssets();
@@ -63,7 +58,7 @@ public:
         photo_.pumpAssets();
     }
     bool loadingAssets() const {
-        return assetBatch_.loading() || cannon_.loadingAssets() || tug_.loadingAssets() ||
+        return assets_.loading() || cannon_.loadingAssets() || tug_.loadingAssets() ||
                ring_.loadingAssets() || maze_.loadingAssets() || pairing_.loadingAssets() ||
                diving_.loadingAssets() || vine_.loadingAssets() || target_.loadingAssets() ||
                cogThief_.loadingAssets() || twoD_.loadingAssets() || tag_.loadingAssets() ||
@@ -75,10 +70,10 @@ public:
     void shutdown();
     // setMinigameZone: go there (no vis list) and remember the playground to return to.
     void begin(net::Client& client, u32 zone, u16 gameId, u32 homeHood, u32 nowMs);
-    bool photoScene() const { return isPhoto_; }
-    int photoSubjects() const { return isPhoto_ && inScene() ? photo_.numSubjects() : 0; }
+    bool photoScene() const { return isPhoto_ && inScene() && !onStage(); }
+    int photoSubjects() const { return photoScene() ? photo_.numSubjects() : 0; }
     bool photoSubjectPose(int i, float* x, float* y, float* z, float* h, const char** clip) const {
-        return isPhoto_ && photo_.subjectPose(i, x, y, z, h, clip);
+        return photoScene() && photo_.subjectPose(i, x, y, z, h, clip);
     }
     // The Cogs to draw this frame; 0 when the game has none.
     int cogs(MinigameCog* out, int max) const;
@@ -99,7 +94,7 @@ public:
     bool active() const { return phase_ != Phase::Off; }
     // A minigame stage is shown instead of the playground (from the rules until cleanup).
     bool inScene() const {
-        // Purchase and Leaving keep the game's last scene (the purchase panel is on the bottom screen).
+        // Purchase and Leaving use the reward street and purchase room.
         return (isCatch_ || isCannon_ || isTug_ || isRing_ || isMaze_ || isPairing_ || isDiving_ || isVine_ ||
                 isTarget_ || isCogThief_ || isTwoD_ || isTag_ || isPattern_ || isIce_ || isRace_ || isPhoto_) &&
                (phase_ == Phase::Rules || phase_ == Phase::WaitStart || phase_ == Phase::Play ||
@@ -124,7 +119,7 @@ public:
     // The purchase room: exitReward detaches the Toons.
     bool toonHidden() const { return onStage() && !rewardStage(); }
     // Nametags sit behind a scene card that covers the view (Race Game's chance card).
-    bool nametagsCovered() const { return isRace_ && inScene() && race_.cardUp(); }
+    bool nametagsCovered() const { return isRace_ && inScene() && !onStage() && race_.cardUp(); }
     void applyAnimation(world::ToonAvatar& avatar) const;
     bool toonRunning() const;
     const char* toonNetworkState() const;
@@ -137,7 +132,7 @@ public:
 
 private:
     bool startedGame_ = false, endedGame_ = false, completedPurchase_ = false;
-    world::BasicAssetBatch<32> assetBatch_;
+    MinigameAssets assets_;
     enum class Phase : u8 { Off, Joining, Rules, WaitStart, Play, Done, Purchase, Leaving };
     struct Live {
         int num = -1;     // drop index (objNum)
@@ -146,8 +141,6 @@ private:
         bool caught = false;
     };
     void setPhase(Phase p);
-    void loadCatch(int numPlayers);
-    void unloadCatch();
     void unloadCurrent();
 
     Phase phase_ = Phase::Off;
@@ -183,9 +176,7 @@ private:
     int fruitsCaught_ = 0, anvilsHit_ = 0;
     float stunned_ = 0.0f, eating_ = 0.0f;
     float tx_ = 0, ty_ = 0, th_ = 0, speed_ = 0;
-    render::Model ground_;
     // Purchase.load's sets: the reward street (enterReward) and the purchase room (enterPurchase).
-    render::Model rewardStage_, roomStage_;
     float stageTime_ = -1.0f; // seconds since the purchase screen came up (PurchaseUp), < 0 before
     bool celebrate_ = false;  // ours were the winning points: the 'jump' at the celebrate task
     bool onStage() const { return phase_ == Phase::Purchase || phase_ == Phase::Leaving; }
@@ -194,7 +185,6 @@ private:
     // COUNT_DOWN_DURATION 0.5 (celebrate) + DELAY_AFTER_CELEBRATE 2.6, then 'purchase'.
     static constexpr float kCelebrateSeconds = 3.0f;
     static constexpr float kRewardSeconds = 5.6f;
-    render::Model objects_[catchgame::kNumDropTypes];
 
     // Other minigames
     CannonGame cannon_;

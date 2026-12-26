@@ -1,4 +1,4 @@
-#include "world/asset_batch.h"
+#include "game/minigame_assets.h"
 #include <cassert>
 #include <cstdio>
 using namespace tt::world;
@@ -43,6 +43,52 @@ bool AssetLoader::takeAnim(LoadTicket ticket, tt::render::Anim &anim) {
     anim.ready = true;
     return true;
 }
+static void testMinigameAssets() {
+    tt::game::MinigameAssets scene;
+    // Abort Catch with one published model, one ready, others queued or in flight.
+    scene.loadCatch(4);
+    scene.pump();
+    assert(active == 4);
+    status[nextTicket - 3] = LoadStatus::Ready;
+    scene.pump();
+    assert(scene.ground.loaded() && active == 4);
+    status[nextTicket] = LoadStatus::Ready;
+    scene.clear();
+    scene.pump();
+    assert(!scene.loading() && !scene.ground.loaded() && active == 0);
+    for (auto& object : scene.objects) assert(!object.loaded());
+
+    // Consecutive non-Catch rides reuse both destinations and paths. Leave
+    // during admission, during publication, after failure and after success.
+    for (int ride = 0; ride < 5; ++ride) {
+        scene.loadPurchase();
+        scene.loadPurchase();
+        scene.pump();
+        assert(scene.loading() && active == 2);
+        if (ride > 0) {
+            status[nextTicket - 1] = LoadStatus::Ready;
+            if (ride >= 2) status[nextTicket] = ride == 2 ? LoadStatus::Failed : LoadStatus::Ready;
+            scene.pump();
+            assert(scene.reward.loaded() && scene.room.loaded() == (ride >= 3));
+            assert(scene.loading() == (ride == 1));
+        }
+        scene.clear();
+        scene.clear();
+        scene.pump();
+        assert(active == 0 && !scene.loading() && !scene.reward.loaded() && !scene.room.loaded());
+    }
+
+    AssetLoader::worker = false;
+    const int before = tt::render::directLoads;
+    scene.loadCatch(1);
+    scene.loadPurchase();
+    scene.pump();
+    assert(!scene.loading() && active == 0 && scene.ground.loaded() && scene.reward.loaded() && scene.room.loaded());
+    assert(tt::render::directLoads == before + 3 + tt::game::catchgame::kNumDropTypes);
+    scene.clear();
+    AssetLoader::worker = true;
+}
+
 int main() {
     AssetBatch batch;
     tt::render::Model models[160];
@@ -128,6 +174,7 @@ int main() {
     for (int i = 0; i < 7; ++i)
         assert(models[i].ready);
     batch.clear();
+    testMinigameAssets();
     std::printf("AssetBatch 160 destinations: direct main-thread loads 160 -> 0, peak staging 4, "
                 "admissions/publications spread over %d frames; cancellation/failure/full/reuse PASS; "
                 "descriptor bytes %zu\n",
