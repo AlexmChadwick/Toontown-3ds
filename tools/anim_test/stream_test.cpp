@@ -1,5 +1,8 @@
 // Compile the real Anim window reader and ToonCache against an instrumented host GPU/allocator.
+#include <3ds.h>
+#define private public
 #include "world/toon_cache.h"
+#undef private
 #include "render/toon_eye_slots.h"
 #include "world/toon_anim.h"
 #include "world/toon_playback.h"
@@ -15,7 +18,11 @@
 static std::map<void*,size_t> blocks;
 static size_t live=0,peak=0,allocations=0,syncs=0;
 static bool gpuBusy=false;
-void* linearAlloc(size_t n) {n=(n+127)&~size_t(127);void* p=std::malloc(n);assert(p);blocks[p]=n;live+=n;if(live>peak)peak=live;++allocations;return p;}
+static int failAfter = -1;
+void* linearAlloc(size_t n) {
+    if (failAfter == 0) return nullptr;
+    if (failAfter > 0) --failAfter;
+    n=(n+127)&~size_t(127);void* p=std::malloc(n);assert(p);blocks[p]=n;live+=n;if(live>peak)peak=live;++allocations;return p;}
 void linearFree(void* p) {if(!p)return;assert(!gpuBusy && blocks.count(p));live-=blocks[p];blocks.erase(p);std::free(p);}
 void C3D_FrameSync() {gpuBusy=false;++syncs;}
 void C3D_TexDelete(C3D_Tex* t) {linearFree(t->data);*t={};}
@@ -229,7 +236,63 @@ static void checkCrowd(bool motion) {
     std::printf("PASS 64 distinct peer clips plus local, stereo sharing and recycling, motion=%d\n",motion);
 }
 
+static void checkPressure() {
+    using namespace tt::world;
+    // Fail each of the paired stream buffers in turn, including the last.
+    for (int i = 0; i < ToonCache::kStreamGroups * 6; ++i) {
+        ToonCache cache;
+        failAfter = i;
+        assert(!cache.init() && !cache.linearBytes() && blocks.empty());
+    }
+    failAfter = -1;
+    ToonCache cache;
+    assert(cache.init());
+    const u32 room = ToonCache::kBudgetBytes - cache.linearBytes();
+    for (int pass = 0; pass < 256; ++pass) {
+        auto& part = cache.parts_[0];
+        auto& cloth = cache.clothes_[0];
+        part.state = cloth.state = SlotState::Ready;
+        part.bytes = cloth.bytes = 128;
+        cloth.tex.data = linearAlloc(128);
+        part.lastUsed = ++cache.clock_;
+        cloth.lastUsed = ++cache.clock_;
+        if (pass % 2) std::swap(part.lastUsed, cloth.lastUsed);
+        cloth.pinned = true;
+        assert(!cache.admit(room) && cache.linearBytes() == ToonCache::kStreamBytes + 256);
+        cloth.pinned = false;
+        part.refs = 1;
+        cloth.retiredFrame = cache.frame_;
+        assert(!cache.admit(room - 128));
+        part.refs = 0;
+        hostFrame(cache);
+        assert(cache.admit(room - 128));
+        assert((part.state == SlotState::Free) == (pass % 2 == 0));
+        assert((cloth.state == SlotState::Free) == (pass % 2 == 1));
+        assert(cache.admit(room) && !cloth.tex.data);
+        assert(cache.linearBytes() == ToonCache::kStreamBytes);
+        assert(!cache.admit(UINT32_MAX));
+    }
+    // Fill both tables and pin their oldest entries. Replacement queues
+    // must leave those entries alone even after their references drop.
+    for (auto& p : cache.parts_) p.state = SlotState::Ready;
+    for (auto& c : cache.clothes_) c.state = SlotState::Ready;
+    cache.parts_[0].lastUsed = cache.clothes_[0].lastUsed = 0;
+    cache.parts_[0].pinned = cache.clothes_[0].pinned = true;
+    assert(cache.bookPart("replacement", false) == &cache.parts_[1]);
+    cache.clothesFile_ = tmpfile();
+    assert(cache.clothesFile_);
+    cache.clothesMap_ = static_cast<u16*>(calloc(1, sizeof(u16)));
+    cache.numClothesTex_ = cache.clothesCounts_[0] = 1;
+    assert(!cache.bookClothing(1, 0));
+    cache.clothes_[1].tex.data = linearAlloc(128);
+    assert(cache.bookClothing(0, 0) == &cache.clothes_[1]);
+    cache.shutdown();
+    assert(!live && blocks.empty());
+    puts("PASS stream OOM, mixed LRU, pins, fence, queued replacement shutdown");
+}
+
 int main() {
+    checkPressure();
     checkCrowd(false);
     checkCrowd(true);
     checkMotion();
@@ -372,7 +435,15 @@ int main() {
     }
     assert(!pose.parts[2] && !shared.parts[2] && pose.blend[2]==0 && shared.blend[2]==0);
     assert(allocations==beforeSwitch);
-    for(auto& heldLook:held)cache.release(&heldLook);
+    int retry = 4;
+    while (retry < 32 && held[retry].ready()) ++retry;
+    assert(retry < 32 && held[retry].head && held[retry].head->state == SlotState::Failed);
+    for (auto& heldLook : held) cache.release(&heldLook);
+    hostFrame(cache);
+    auto retryDna = defaultToonDna();
+    retryDna.head = static_cast<u8>(retry);
+    assert(cache.acquire(retryDna, ToonLod::High, &held[retry]) && held[retry].ready());
+    cache.release(&held[retry]);
     hostFrame(cache);cache.shutdown();assert(live==0 && blocks.empty() && syncs>200);
     std::printf("PASS real stream/cache: atomic generations, coherent vertex/attach pairs, sparse fallback, no frame allocations, cap admission; peak=%zu bytes\n",peak);
 }

@@ -360,7 +360,10 @@ Key decisions:
      order and authored slots. Legacy open-only lashes hide during a blink.
    - Runtime animation catalog: 67 stable clip IDs (52-66 are the battle gag clips of the Movie*.py tracks), shared model/clothing cache,
      bounded two-frame active/staging windows (12 three-part groups, 576 KiB).
-     The linear Toon cache has a hard 4 MiB admission limit. Call `ToonCache::pump`
+     The linear Toon cache has a hard 4 MiB admission limit. Compare parts
+     and clothing on their shared LRU clock. Skip pins, references, pending
+     loads and releases since the last fence. Refuse impossible requests
+     before evicting and allow new bookings to retry a budget denial. Call `ToonCache::pump`
      after the previous frame's fence and before drawing. With a full regular
      heap, an optional 1,600 KiB arena plus its index holds neutral, walk and
      run files for loaded parts. Only the loader adds bytes. Rotate a window

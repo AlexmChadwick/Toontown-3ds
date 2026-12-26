@@ -32,6 +32,8 @@ struct TtxHeader {
 };
 static_assert(sizeof(TtxHeader) == 32, "must match bake_toon.py write_ttx");
 
+u32 textureCost(const render::TexEntry& entry);
+
 bool fileExists(const char* path) {
     struct stat st;
     return stat(path, &st) == 0;
@@ -154,6 +156,10 @@ bool ToonCache::init(bool cacheMotion) {
             TT_LOG("toon: bad clothes pack %s; models keep their own clothing", path);
             if (clothesFile_) fclose(clothesFile_);
             clothesFile_ = nullptr;
+            free(clothesMap_);
+            free(clothesEntries_);
+            clothesMap_ = nullptr;
+            clothesEntries_ = nullptr;
             numClothesTex_ = 0;
         }
     } else {
@@ -187,8 +193,10 @@ void ToonCache::loadEyes() {
               fread(entries, sizeof(render::TexEntry), kEyeTexCount, f) == kEyeTexCount;
     int loaded = 0;
     for (; ok && loaded < kEyeTexCount; loaded++) {
-        ok = map[loaded] < kEyeTexCount && render::loadTexture(f, entries[map[loaded]], &eyeTex_[loaded]);
-        if (ok) eyesBytes_ += C3D_TexCalcTotalSize(eyeTex_[loaded].size, eyeTex_[loaded].maxLevel);
+        const u32 cost = map[loaded] < kEyeTexCount ? textureCost(entries[map[loaded]]) : 0;
+        ok = cost && cost <= kBudgetBytes - streamBytes_ - eyesBytes_ &&
+             render::loadTexture(f, entries[map[loaded]], &eyeTex_[loaded]);
+        if (ok) eyesBytes_ += cost;
     }
     if (f) fclose(f);
     if (!ok) {
@@ -236,13 +244,16 @@ void ToonCache::shutdown() {
         for (auto& source : p.motion) source = nullptr;
         p.key[0] = '\0';
         p.refs = 0;
+        p.pinned = false;
+        p.retiredFrame = 0;
         p.bytes = 0;
         p.state = SlotState::Free;
     }
     delete motion_;
     motion_ = nullptr;
     for (ToonClothing& c : clothes_) {
-        if (c.state == SlotState::Ready) {
+        // A queued replacement can still own the previous texture.
+        if (c.tex.data) {
             mem::LinearGuard g;
             C3D_TexDelete(&c.tex);
         }
@@ -309,7 +320,8 @@ ToonPart* ToonCache::bookPart(const char* key, bool animated) {
     }
     if (!slot) {
         for (ToonPart& p : parts_) {
-            if (p.refs == 0 && p.retiredFrame < frame_ && p.state != SlotState::Queued && (!slot || p.lastUsed < slot->lastUsed)) slot = &p;
+            if (p.refs || p.pinned || p.retiredFrame >= frame_ || p.state == SlotState::Queued) continue;
+            if (!slot || clock_ - p.lastUsed > clock_ - slot->lastUsed) slot = &p;
         }
     }
     if (!slot) {
@@ -327,7 +339,7 @@ ToonPart* ToonCache::bookPart(const char* key, bool animated) {
 }
 
 ToonClothing* ToonCache::bookClothing(u8 table, u8 index) {
-    if (!clothesFile_ || table >= 4) return nullptr;
+    if (!clothesFile_ || table >= 4 || !clothesCounts_[table]) return nullptr;
     u32 base = 0;
     for (u8 t = 0; t < table; t++) base += clothesCounts_[t];
     if (index >= clothesCounts_[table]) index = 0; // upstream falls back to entry 0
@@ -349,7 +361,8 @@ ToonClothing* ToonCache::bookClothing(u8 table, u8 index) {
     }
     if (!slot) {
         for (ToonClothing& c : clothes_) {
-            if (c.refs == 0 && c.retiredFrame < frame_ && c.state != SlotState::Queued && (!slot || c.lastUsed < slot->lastUsed)) slot = &c;
+            if (c.refs || c.pinned || c.retiredFrame >= frame_ || c.state == SlotState::Queued) continue;
+            if (!slot || clock_ - c.lastUsed > clock_ - slot->lastUsed) slot = &c;
         }
     }
     if (!slot) return nullptr;
@@ -464,25 +477,50 @@ bool ToonCache::loaderStep() {
 }
 
 bool ToonCache::admit(u32 bytes) {
-    while (linearBytes()+bytes > kBudgetBytes) {
+    if (bytes > kBudgetBytes) return false;
+    while (linearBytes() > kBudgetBytes - bytes) {
         ToonPart* victim = nullptr;
         ToonClothing* cloth = nullptr;
         {
             Lock lock(lock_);
-            for (auto& p : parts_) if (p.state==SlotState::Ready && !p.refs && !p.pinned && p.retiredFrame<frame_ &&
-                (!victim || p.lastUsed<victim->lastUsed)) victim=&p;
-            if (victim) { victim->state=SlotState::Free; victim->key[0]=0; }
-            else for (auto& c : clothes_) if (c.state==SlotState::Ready && !c.refs && !c.pinned && c.retiredFrame<frame_ &&
-                (!cloth || c.lastUsed<cloth->lastUsed)) cloth=&c;
-            if (cloth) cloth->state=SlotState::Free;
+            u32 retained = streamBytes_ + eyesBytes_;
+            u32 oldest = 0;
+            // Both tables use the same booking clock. Include protected and
+            // queued bytes before discarding anything for an impossible load.
+            auto eligible = [&](const auto& item) {
+                if (item.state != SlotState::Ready || item.refs || item.pinned || item.retiredFrame >= frame_) {
+                    retained += item.bytes;
+                    return false;
+                }
+                const u32 age = clock_ - item.lastUsed;
+                if (!item.bytes || ((victim || cloth) && age <= oldest)) return false;
+                oldest = age;
+                return true;
+            };
+            for (auto& p : parts_) if (eligible(p)) victim = &p;
+            for (auto& c : clothes_) if (eligible(c)) cloth = &c;
+            if (retained > kBudgetBytes - bytes || (!victim && !cloth)) return false;
+            if (cloth) {
+                cloth->state = SlotState::Free;
+            } else {
+                victim->state = SlotState::Free;
+                victim->key[0] = 0;
+            }
         }
-        if (victim) {
-            victim->model.unload(); victim->neutral.unload();
-            Lock lock(lock_); victim->bytes=0;
-        } else if (cloth) {
-            { mem::LinearGuard guard; C3D_TexDelete(&cloth->tex); }
-            Lock lock(lock_); cloth->bytes=0;
-        } else { TT_LOG("toon: admission denied (%lu + %lu bytes)",static_cast<unsigned long>(linearBytes()),static_cast<unsigned long>(bytes)); return false; }
+        if (cloth) {
+            {
+                mem::LinearGuard guard;
+                C3D_TexDelete(&cloth->tex);
+                cloth->tex = {};
+            }
+            Lock lock(lock_);
+            cloth->bytes = 0;
+        } else {
+            victim->model.unload();
+            victim->neutral.unload();
+            Lock lock(lock_);
+            victim->bytes = 0;
+        }
     }
     return true;
 }
@@ -535,7 +573,8 @@ void ToonCache::loadPart(ToonPart& p) {
     { Lock lock(lock_); p.bytes=0; }
     bool ok = findFile(file,path,sizeof(path));
     const u32 cost=ok?partCost(path,p.animated):0;
-    ok = cost && admit(cost) && p.model.load(path);
+    const bool denied = cost && !admit(cost);
+    ok = cost && !denied && p.model.load(path);
     for (auto& source : p.motion) source = nullptr;
     if (ok && p.animated) {
         const u32 vertices = p.model.numVertices();
@@ -558,14 +597,20 @@ void ToonCache::loadPart(ToonPart& p) {
     }
     if (!ok) { p.model.unload(); p.neutral.unload(); }
     const u32 bytes=ok?cost:0;
-    { Lock lock(lock_); p.bytes=bytes; }
-    __sync_synchronize(); // model/clip data visible before the state flips
-    p.state = ok ? SlotState::Ready : SlotState::Failed;
+    {
+        Lock lock(lock_);
+        p.bytes = bytes;
+        // Existing holders keep their fallback. Allow a later booking to
+        // retry budget pressure without retrying missing files every frame.
+        if (denied) p.key[0] = 0;
+        __sync_synchronize();
+        p.state = ok ? SlotState::Ready : SlotState::Failed;
+    }
     if (ok) {
         TT_LOG("toon: loaded %s in %lu ms (%lu KB)", key, static_cast<unsigned long>(msSince(t0)),
                static_cast<unsigned long>(bytes / 1024));
     } else {
-        TT_LOG("toon: missing part %s", key);
+        TT_LOG("toon: %s part %s", denied ? "budget denied" : "missing", key);
     }
 }
 
@@ -577,8 +622,11 @@ void ToonCache::loadClothing(ToonClothing& c) {
     c.tex = C3D_Tex{};
     { Lock lock(lock_); c.bytes=0; }
     const u32 cost=textureCost(clothesEntries_[c.texIndex]);
-    const bool ok = cost && admit(cost) && render::loadTexture(clothesFile_, clothesEntries_[c.texIndex], &c.tex);
-    { Lock lock(lock_); c.bytes=ok?cost:0; }
+    const bool denied = cost && !admit(cost);
+    const bool ok = cost && !denied && render::loadTexture(clothesFile_, clothesEntries_[c.texIndex], &c.tex);
+    Lock lock(lock_);
+    c.bytes = ok ? cost : 0;
+    if (denied) c.texIndex = 0xFFFF;
     __sync_synchronize();
     c.state = ok ? SlotState::Ready : SlotState::Failed;
 }
