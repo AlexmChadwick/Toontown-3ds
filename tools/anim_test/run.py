@@ -47,4 +47,7 @@ for prefix in ('cat','horse','mouse','rabbit','duck','monkey','bear','pig'):
         code={'cat':'c','horse':'h','mouse':'m','rabbit':'r','duck':'f','monkey':'p','bear':'b','pig':'s'}[prefix]+style
         model(DATA/('head_'+code+'_500.ttm'),True)
 (OUT/'bad.tta').write_bytes(b'TTA1')
+overflow = bytearray((OUT/'run.tta').read_bytes())
+struct.pack_into('<I', overflow, 48, 0x20000018)  # eight frames wrap to 192 bytes
+(OUT/'overflow.tta').write_bytes(overflow)
 subprocess.run([str(OUT/'stream')],check=True,cwd=OUT)

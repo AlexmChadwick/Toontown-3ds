@@ -49,6 +49,11 @@ bool signFontTexture(const TexEntry& e) {
     return strstr(name, "palette_2tmlc") != nullptr;
 }
 
+bool geometryFits(const Header& h) {
+    return h.numVertices <= mem::kLinearBudget / kVertexSize &&
+           h.numIndices <= (mem::kLinearBudget - h.numVertices * kVertexSize) / sizeof(u16);
+}
+
 bool readAt(FILE* f, u32 offset, void* dst, u32 size) {
     return fseek(f, offset, SEEK_SET) == 0 && fread(dst, 1, size, f) == size;
 }
@@ -325,7 +330,8 @@ bool Model::loadFrom(FILE* f, u32 base, const char* label, FILE* pool) {
     Header h;
     TexEntry* texEntries = nullptr;
     bool ok = readAt(f, base, &h, sizeof(h)) && memcmp(h.magic, "TTM1", 4) == 0 &&
-              (h.version == kVersion || (h.version == kPooledVersion && pool)) && (h.flags & ~u16{1}) == 0;
+              (h.version == kVersion || (h.version == kPooledVersion && pool)) && (h.flags & ~u16{1}) == 0 &&
+              geometryFits(h);
     if (!ok) {
         TT_LOG("model: bad header in %s", path);
         return false;
@@ -388,12 +394,15 @@ bool Model::loadFrom(FILE* f, u32 base, const char* label, FILE* pool) {
     constexpr u32 kOneReadCap = 6u * 1024u * 1024u;
     if (ok && spanBytes > 0 && spanBytes <= kOneReadCap) {
         blob = static_cast<uint8_t*>(malloc(spanBytes));
-        const u64 t0 = loadprof::nowUs();
-        ok = blob && readAt(f, spanLo, blob, spanBytes);
-        loadprof::addRead(spanBytes, static_cast<u32>(loadprof::nowUs() - t0));
+        // Scratch is optional. On a fragmented heap use the direct reads below.
+        if (blob) {
+            const u64 t0 = loadprof::nowUs();
+            ok = readAt(f, spanLo, blob, spanBytes);
+            loadprof::addRead(spanBytes, static_cast<u32>(loadprof::nowUs() - t0));
+        }
     }
     auto fromBlob = [&](u32 fileOff, u32 bytes) -> const uint8_t* {
-        if (!blob || fileOff < spanLo || fileOff + bytes > spanHi) return nullptr;
+        if (!blob || fileOff < spanLo || fileOff > spanHi || bytes > spanHi - fileOff) return nullptr;
         return blob + (fileOff - spanLo);
     };
     {
@@ -479,7 +488,7 @@ bool Model::loadFrom(FILE* f, u32 base, const char* label, FILE* pool) {
             loadprof::addRead(texEntries[i].dataSize, static_cast<u32>(loadprof::nowUs() - tr));
         }
         loadprof::addTexUpload(static_cast<u32>(loadprof::nowUs() - t0));
-        if (ok) linearBytes_ += textures_[i].size;
+        if (ok) linearBytes_ += texEntries[i].dataSize;
         if (ok && i < 32 && signFontTexture(texEntries[i])) signFonts_ |= 1u << i;
     }
     free(blob);
@@ -537,7 +546,7 @@ bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool, bool comp
     Header h;
     if (!readAt(f, base, &h, sizeof(h)) || memcmp(h.magic, "TTM1", 4) ||
         (h.version != kVersion && h.version != kPooledVersion) ||
-        (h.version == kPooledVersion && !pool) || (h.flags & ~u16{1}) != 0) {
+        (h.version == kPooledVersion && !pool) || (h.flags & ~u16{1}) != 0 || !geometryFits(h)) {
         return false;
     }
     version_ = h.version;
@@ -571,6 +580,10 @@ bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool, bool comp
     u32 bytes = 0;
     for (u16 i = 0; i < numTextures_; i++) {
         if (texFile == f) tex_[i].dataOffset += base;
+        if (tex_[i].dataSize > mem::kLinearBudget - bytes) {
+            reset();
+            return false;
+        }
         texOff_[i] = bytes;
         bytes += tex_[i].dataSize;
     }
@@ -601,12 +614,14 @@ bool ModelStaging::read(FILE* f, u32 base, u32 chunkBytes, FILE* pool, bool comp
     bool spanned = false;
     if (spanBytes > 0 && spanBytes <= kOneReadCap) {
         blob = static_cast<uint8_t*>(malloc(spanBytes));
-        const u64 t0 = loadprof::nowUs();
-        spanned = blob && readAt(f, spanLo, blob, spanBytes);
-        loadprof::addRead(spanBytes, static_cast<u32>(loadprof::nowUs() - t0));
+        if (blob) {
+            const u64 t0 = loadprof::nowUs();
+            spanned = readAt(f, spanLo, blob, spanBytes);
+            loadprof::addRead(spanBytes, static_cast<u32>(loadprof::nowUs() - t0));
+        }
     }
     auto fromBlob = [&](u32 fileOff, u32 n) -> const uint8_t* {
-        if (!spanned || fileOff < spanLo || fileOff + n > spanHi) return nullptr;
+        if (!spanned || fileOff < spanLo || fileOff > spanHi || n > spanHi - fileOff) return nullptr;
         return blob + (fileOff - spanLo);
     };
     bool ok = true;
@@ -799,9 +814,7 @@ ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
                 }
                 const u32 total = C3D_TexCalcTotalSize(tex->size, tex->maxLevel);
                 if (total != e.dataSize || !texBytes_) {
-                    mem::LinearGuard g;
-                    C3D_TexDelete(tex);
-                    *tex = C3D_Tex{};
+                    // unload owns the current texture and acquires LinearGuard.
                     dst.unload();
                     reset();
                     return Result::Error;
@@ -822,7 +835,7 @@ ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
             if (tex->maxLevel > 0) C3D_TexSetFilterMipmap(tex, GPU_LINEAR);
             C3D_TexSetWrap(tex, static_cast<GPU_TEXTURE_WRAP_PARAM>(e.wrapS),
                            static_cast<GPU_TEXTURE_WRAP_PARAM>(e.wrapT));
-            dst.linearBytes_ += tex->size;
+            dst.linearBytes_ += e.dataSize;
             if (texDone_ < 32 && signFontTexture(e)) dst.signFonts_ |= 1u << texDone_;
             texDone_++;
             texReady_ = false;

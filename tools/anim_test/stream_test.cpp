@@ -45,6 +45,8 @@ static void hostFrame(tt::world::ToonCache& cache) {
 
 static void checkResidentClip() {
     tt::render::Anim unloaded;
+    const size_t before = allocations;
+    assert(!unloaded.load("overflow.tta") && allocations == before);
     u32 first=1,second=1;
     float weight=1;
     tt::render::sampleClip(unloaded,0,&first,&second,&weight);

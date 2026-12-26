@@ -96,7 +96,9 @@ bool Anim::load(const char* path) {
     }
     AnimHeader h;
     bool ok = readAt(f, 0, &h, sizeof(h)) && memcmp(h.magic, "TTA1", 4) == 0 && h.version == kVersion &&
-              h.numFrames > 0 && h.fps > 0.0f;
+              h.numFrames > 0 && h.fps > 0.0f && h.numVertices > 0 &&
+              h.frameStride <= mem::kLinearBudget / h.numFrames &&
+              h.numVertices <= h.frameStride / 8;
     if (ok) {
         attachEnabled_ = (h.flags & 1) != 0;
         numVertices_ = h.numVertices;
