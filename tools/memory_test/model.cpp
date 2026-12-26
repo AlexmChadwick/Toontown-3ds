@@ -2,6 +2,7 @@
 #include <cassert>
 #include <citro3d.h>
 #include <cstring>
+#include "core/log.h"
 #include "render/model.h"
 
 static int failAt, attempts, blocks;
