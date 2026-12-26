@@ -1001,7 +1001,7 @@ ref/resources/*.jpg ─┘      ├─ dna.py        DNA text parser + storage r
 | `tools/pipeline/bake_golf_physics.py` | golf BAM collision nodes → versioned `.gph` meshes (grass, slick, cup, hard) |
 | `tools/gen_suit_tables.py` | upstream cog tables → `source/world/suit_tables.h` |
 | `tools/shop_test/` | gag shop rules and inventory blob vs the real upstream `InventoryBase` (`docs/design/shop.md`) |
-| Host tests | `tools/suit_test/` (suit paths vs the real libtoontown), `tools/nettest/`, `tools/collision_test/`, `tools/toon_dna_test/`, `tools/padnav_test/` (focus model and panel focus tables), `source/ui/test/` |
+| Host tests | `tools/suit_test/` (suit paths vs the real libtoontown), `tools/nettest/`, `tools/collision_test/`, `tools/toon_dna_test/`, `tools/padnav_test/` (focus model and panel focus tables), `tools/hygiene_test/` (zero em/en dashes in tracked text files, pinned `.dc` SHA-256 checksums), `source/ui/test/` |
 
 ## 9. Verification rules
 
@@ -1024,6 +1024,10 @@ ref/resources/*.jpg ─┘      ├─ dna.py        DNA text parser + storage r
   in per-frame paths. Use fixed pools and arenas, all in `namespace tt`. 4-space indent.
 - Files are named `snake_case`. Types are `PascalCase`, functions `camelCase`,
   constants `kName`.
+- **ASCII punctuation.** No em dashes (U+2014) or en dashes (U+2013) in code,
+  comments, UI strings, docs, tests or commit messages; use plain hyphens.
+  `tools/hygiene_test/run.sh` enforces this on every tracked text file and pins
+  the SHA-256 of each tracked `.dc` file in `tools/hygiene_test/dc_sha256.txt`.
 - **Licensing.** `ref/` holds pinned submodules: never vendor their files into the
   tree. Baked Disney assets may be committed under `romfs/baked/` (the owner's
   decision, 2026-10-23). They stay outside the MIT license; keep

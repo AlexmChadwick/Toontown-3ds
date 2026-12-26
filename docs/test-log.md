@@ -4322,3 +4322,25 @@ New rate. The clean locked devkitARM 3DSX build had no C++ warnings.
 Four assembler newline warnings and the crtn.o GNU-stack warning remain.
 All captures were synthetic. No Azahar or hardware run, and no device
 FPS, heap, linear memory or VRAM measurements.
+
+### 2026-12-26 - repo hygiene gate and doc dash cleanup
+
+Linux host on a91e411 (branch vibe/ov-cross-01-3ds-hygiene-check).
+`tools/hygiene_test/run.sh` scanned 1,188 tracked text files (binary
+files and the `ref/` submodules skipped) and found zero em dashes
+(U+2014) or en dashes (U+2013); all three tracked `.dc` files match
+the pinned SHA-256 manifest (`tools/groups/groups.dc`,
+`tools/platform/platform.dc`, `tools/server/platform/platform.dc`).
+Negative checks confirmed the gate exits 1 on an injected em dash, a
+mismatched pin and an unpinned new `.dc` file. 155 lines across
+AGENTS.md, README.md and docs/ had U+2013/U+2014 replaced with ASCII
+hyphens (heading separators, table empty cells, numeric ranges); no
+wording or decision changed. shellcheck on `run.sh`,
+`python3 -m py_compile` on `check_hygiene.py` and `git diff --check`
+were clean.
+
+Host only: no emulator or server run. A devkitARM build was queued
+under `flock /workspace/.native-build.lock` but did not start within
+this session (the shared lock was held by other tenants' builds) and
+was stopped; no C++ or build input changed on this branch. No device
+FPS, heap, linear memory or VRAM measurements.
