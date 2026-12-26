@@ -51,7 +51,7 @@ start_server() {
 stop_server() { kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null; }
 
 step "single client"
-start_server
+start_server --bad-dna
 "$OUT/nettest" client --fake-server --port "$PORT" --token alice --seconds 25 --expect-zone > "$OUT/client1.log" 2>&1 || fail=1
 stop_server
 grep -E "ENTERED ZONE|SPAWN|SUIT|summary|client test" "$OUT/client1.log"

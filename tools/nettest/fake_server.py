@@ -480,6 +480,11 @@ class ClientConn:
             self.send(msg(CLIENT_OBJECT_LEAVING, struct.pack('<I', ESTATE_MANAGER_ID)))
         elif (parent, zone) == (DISTRICT_ID, TTC):
             self.send(enter_walker())
+            if getattr(self.args, 'bad_dna', False):
+                # Each prefix could decode as a different Toon if copied over old bytes.
+                for bad in (STANDER_DNA[:4], STANDER_DNA + b'!', STANDER_DNA[:-1] + b'\xff'):
+                    for target in (self.avatar.doId, WALKER_ID):
+                        self.send(set_field(target, TOON, 'setDNAString', f'({dna_hex(bad)})'))
             self.send(msg(CLIENT_ENTER_OBJECT_REQUIRED, struct.pack('<IIIH', STANDER_ID, DISTRICT_ID, TTC,
                                                                      TOON.getNumber()) +
                           world.stander.required(False)))
@@ -580,6 +585,7 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--host', default='127.0.0.1', help='bind address for the local fixture')
     ap.add_argument('--port', type=int, default=7298)
+    ap.add_argument('--bad-dna', action='store_true', help='send malformed local and remote DNA updates')
     ap.add_argument('--estate', action='store_true', help='simulate Go Home and manager removal')
     ap.add_argument('--clerks', choices=('stock', 'offers'), default='', help='opt-in service-clerk fixtures')
     ap.add_argument('--drop-after', type=float, default=0,

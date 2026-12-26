@@ -339,6 +339,10 @@ int runClient(const Options& o) {
                 CHECK(t);
                 if (t) {
                     const int32_t ageMs = int32_t(now - t->emoteMs);
+                    if (o.fakeServer && t->doId == 100000001) {
+                        CHECK(t->hasDna && t->dna[1] == 4 && t->dna[14] == 6);
+                        CHECK(!memcmp(client.avatarDna(), cfg.dna, kDnaSize));
+                    }
                     CHECK(validEmote(o.fakeServer, t->doId, t->emoteId, ageMs));
                     TT_LOG("test: emote %u id %d age %d ms", unsigned(t->doId), int(t->emoteId), int(ageMs));
                     ++emotes;
