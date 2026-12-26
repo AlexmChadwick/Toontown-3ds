@@ -1788,7 +1788,15 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             // pending upload or retired mesh to clear before exceeding the
             // zone budget. When only shown meshes remain, allow a swap so
             // the new mesh can publish before the old one goes away.
-            if (room==Room::Full && (z.inflightGeom || z.inflightTex) && overBudget(d.geom,d.tex)) return 2;
+            if (room==Room::Full && overBudget(d.geom,d.tex)) {
+                if (z.inflightGeom || z.inflightTex) return 2;
+                // A pinned mesh behind the camera can outlive its plan.
+                // Keep existing far cover if even the completed upgrade
+                // would exceed a hard cap. Retry as the pins age out.
+                if (lod==0 && z.resident[i] && z.lod[i]==1 && cur.size &&
+                    (z.geom-cur.geom+d.geom>kGeometryBudget ||
+                     z.tex-cur.tex+d.tex>kTextureBudget)) return 2;
+            }
         }
 #ifdef __3DS__
         if (!essential) {

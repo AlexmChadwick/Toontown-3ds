@@ -143,6 +143,10 @@ per frame on the top screen. When a camera is set, world chunks spend the
 in view and nearer first (`Quality::lodMust` is that near band: 48 Old at 30, 24 or 16 Old at 60, 64 New),
 so a chunk behind the toon cannot take Toon Hall's budget. Memory caps still
 cover the whole cell. With no camera the same caps cover the cell (host tests).
+Among visible far meshes, give coverage inside lodMust priority by distance
+to the planned player position before sorting by stand-in status and screen
+area. Keep far cover while a near upgrade would still exceed a resident cap
+after the swap. The host sweep rejects resident overruns at both rates.
 The playground and Cog HQ baker raises the grid until the far view fits 130 draws.
 - **CPU per frame:** ≤ 6 ms for animation and skinning, ≤ 3 ms for networking.
 - **Draw distance:** `source/render/quality.h`. Old 3DS at 30 draws to 440 and fogs from
@@ -424,7 +428,9 @@ Key decisions:
    Take only the exact destination after the scene fence. Keep collision
    checks on the main thread and synchronous fallback on a miss.
    An exterior preview can prepare ride models (384 KiB), sounds (192 KiB)
-   and a matched HQ pair (96 KiB per pair) in ordinary memory. Validate
+   and a matched HQ pair (96 KiB per pair) in ordinary memory. A trolley
+   above 256 KiB uses the regular model loader. The boat and piers can
+   still stage independently. Validate
    both doors together. On a miss read at most one 12 KiB part per covered
    frame. Reopen a fresh read-only cursor for repeat visits. Discard rejected
    parts. The sky must be ready before the first reveal.

@@ -341,6 +341,32 @@ static void foregroundCover(bool rate60) {
     fence(zone);
 }
 
+static void pinnedUpgrade(bool texture) {
+    profile(true, true);
+    Zone zone;
+    auto& z = plan(zone, 2);
+    zone.setCamera({}, {1, 0, 0});
+    resident(z, 0, true);
+    resident(z, 1, false);
+    z.inCone[0] = true;
+    z.order[1] = 1;
+    z.numOrder = 2;
+    z.chunks[1].min[0] = z.chunks[1].max[0] = -100;
+    // One byte too large even after replacing chunk 0's far mesh.
+    if (texture) {
+        z.chunks[1].tex = Zone::kTextureBudget - 1024;
+        z.chunks[0].tex = 1025;
+    } else {
+        z.chunks[1].geom = Zone::kGeometryBudget - 63;
+    }
+    assert(zone.update({}) && !zone.loadsQueued());
+    assert(zone.chunkLod(0) == 1 && zone.chunkLod(1) == 0 && !z.keepHigh[0]);
+    z.tick = 120;
+    assert(zone.update({}) && zone.loadsQueued() == 1);
+    assert(zone.chunkLod(0) == 1 && zone.chunkLod(1) == -1);
+    assert(z.jobs[0].chunk == 0 && z.jobs[0].lod == 0);
+}
+
 static void prepareMasks() {
     Zone zone;
     zone.prepareStreetMask(1);
@@ -418,6 +444,8 @@ int main() {
     viewBudgets();
     foregroundCover(false);
     foregroundCover(true);
+    pinnedUpgrade(false);
+    pinnedUpgrade(true);
     coveredDeparture();
     uploadBudget(false, true, true);
     uploadBudget(false, true, true, true);

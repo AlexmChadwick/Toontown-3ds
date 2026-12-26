@@ -5,8 +5,8 @@
 // Old30 and Ref60 run the original Old profile. Loss and demotion counts
 // compare each frame with that profile at the same cadence, so a publication
 // one refresh later during a turn isn't mistaken for a profile regression.
-// The last column counts simulated host memory peaks. completeLoads() can
-// publish multiple meshes without the device's admission and GPU fences.
+// The last column counts frames over either resident memory cap. Host
+// publication simulates loader slots but does not measure GPU allocations.
 #include "world/zone.h"
 #include <algorithm>
 #include <array>
@@ -246,7 +246,7 @@ int main(int argc,char** argv) {
     bool failed=false;
     for (size_t m=0;m<std::size(modes);m++) {
         all[m].show("Total",modes[m]);
-        if (all[m].closeLost || all[m].mismatch) failed=true;
+        if (all[m].closeLost || all[m].mismatch || all[m].overBudget) failed=true;
     }
     if (trace) std::fclose(trace);
     return failed ? 1 : 0;
