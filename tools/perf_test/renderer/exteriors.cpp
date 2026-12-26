@@ -108,6 +108,21 @@ int main(int argc, char** argv) {
     r.drawExterior(wall, world);
     assert(!r.endExteriorPlan() && !indexed && !expanded);
     r.endWorld();
+    // A second placement fails after the first has already reserved a run.
+    // Roll back only this plan, leaving earlier frame allocations intact.
+    r.beginWorld(r.topLeft(), FVec3_New(11.03120f,.3f,5), {}, 1, -1);
+    r.scratchUsed_ = 65536 - 96;
+    r.scratch_[r.scratchUsed_ - 1] = 0x5a;
+    r.beginExteriorPlan();
+    r.drawExterior(wall, world);
+    assert(r.scratchUsed_ == 65536 && r.numRuns_ && r.numClipped_);
+    auto shifted = world;
+    shifted.r[1].w = .01f;
+    r.drawExterior(wall, shifted);
+    assert(!r.endExteriorPlan() && !indexed && !expanded);
+    assert(!r.numRuns_ && !r.numClipped_ && r.scratchUsed_ == 65536 - 96);
+    assert(r.scratch_[r.scratchUsed_ - 1] == 0x5a);
+    r.endWorld();
     for (int sign : {-1, 1}) {
         r.beginWorld(r.topLeft(), FVec3_New(11.03120f,.3f,5), {}, 1, sign);
         if (sign < 0) {

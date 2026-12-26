@@ -329,6 +329,23 @@ static void prepareMasks() {
     assert(z.models[0].revision == 19 && z.models[1].revision == 19);
     assert(!zone.applyStreetMask(false));
     assert(!z.models[0].revision && !z.models[1].revision);
+    // The far current cell can still draw after leaving the desired set.
+    // Failure there must undo earlier masks and permit a same-revision retry.
+    z.cell = 3;
+    z.models[3].unload();
+    resident(z, 3, true);
+    z.desired[3] = false;
+    z.models[0].revision = probe.revision;
+    probe.fail = &z.models[3];
+    assert(!zone.applyStreetMask(true));
+    for (int i : {0, 1, 3}) assert(!z.models[i].revision);
+    probe.fail = nullptr;
+    assert(zone.applyStreetMask(true));
+    for (int i : {0, 1, 3}) assert(z.models[i].revision == probe.revision);
+    const auto visits = probe.visits;
+    assert(!zone.applyStreetMask(false) && probe.visits == visits);
+    for (int i : {0, 1, 3}) assert(!z.models[i].revision);
+    assert(!z.models[2].revision);
     z.parked[2] = false;
     std::puts("Arrival masks: one eligible mesh per frame, GPU fence, parking, replacement and owner change PASS");
 }

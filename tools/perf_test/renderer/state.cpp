@@ -391,6 +391,24 @@ static void checkDetailRange(Renderer& r) {
     puts("Street elevator detail: reverse depth, mono, both eyes, fog and four quality profiles passed");
 }
 
+static void checkStereoPlan(Renderer& r) {
+    // With the tilted projection from checkDetailRange these points sit
+    // just outside opposite edges at depth 100, within one eye's shift.
+    const BatchBounds left{{61,0,-100}, {61,0,-100}};
+    const BatchBounds right{{-61,0,-100}, {-61,0,-100}};
+    const BatchBounds outside{{65,0,-100}, {65,0,-100}};
+    for (int sign : {-1, 1}) {
+        r.beginWorld(r.topLeft(), {}, {}, 1, sign);
+        assert(r.inView(left) == (sign < 0) && r.inView(right) == (sign > 0));
+        if (sign < 0) {
+            r.beginExteriorPlan();
+            assert(r.inView(left) && r.inView(right) && !r.inView(outside));
+            assert(r.endExteriorPlan() && !r.inView(right));
+        }
+        r.endWorld();
+    }
+}
+
 static void checkObliqueWinding() {
     // QA-20261119-867, zone 3200 block 3, shell batch 2 triangle 282.
     // Rounding adds a reversed half with XY cross +412 beside the valid -861492.
@@ -598,6 +616,7 @@ int main(int argc, char** argv) {
     checkMorphBuffers(r);
     checkZone(r, m);
     checkDetailRange(r);
+    checkStereoPlan(r);
     checkExterior(r);
     r.shutdown();
 }
