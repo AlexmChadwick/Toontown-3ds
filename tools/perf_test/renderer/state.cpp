@@ -2,6 +2,7 @@
 // zone at both LODs with all its meshes in view. No claim about a specific camera.
 #include "render/renderer.h"
 #include "render/near_clip.h"
+#include "world/sky_profile.h"
 #include <cassert>
 #include <vector>
 #include <memory>
@@ -360,6 +361,53 @@ static void checkZone(Renderer& r, Model& m) {
          "empty passes, placement and command limit checked");
 }
 
+static void checkStreetFog(Renderer& r) {
+    using namespace tt::world;
+    for (bool newer : {false, true}) for (bool fast : {false, true}) {
+        setActiveQuality(newer, fast);
+        auto enter = [&](unsigned zone, const char* name, u32 rgb, float far = 0) {
+            const auto* sky = skyFor(zone);
+            assert(sky && !strcmp(sky->name, name));
+            assert(sky->world == (zone == 12000 || zone == 13000));
+            assert(cameraFar(zone) == far);
+            setPlaceFar(cameraFar(zone));
+            r.setFarPlane(0);
+            assert(r.farPlane() == (far ? far + 80 : baseQuality().farPlane));
+            const auto* h = sky->horizon;
+            const float hz[] = {h[0]/255.f, h[1]/255.f, h[2]/255.f};
+            r.setBackground(rgb << 8 | 255);
+            r.applyPlaceFog(hz, false, false);
+            for (int sign : {-1, 1}) {
+                eye(r, sign);
+                assert(clearColor == (rgb << 8 | 255));
+                assert(fogMode == (far ? GPU_NO_FOG : GPU_FOG));
+                if (!far) assert(fogColor == ((rgb & 255) << 16 | (rgb & 0xff00) | rgb >> 16));
+                r.endWorld();
+            }
+        };
+        // White fog belongs to the Dock playground. The street keeps its
+        // grey dome and resumes distance fog even when the model is reused.
+        const float grey[] = {.69f, .72f, .78f};
+        r.setFog(.8f, .8f, .8f, 0, 400);
+        r.applyPlaceFog(grey, false, true);
+        eye(r, 0);
+        assert(fogMode == GPU_FOG && clearColor == 0xccccccff);
+        r.endWorld();
+        enter(1127, "br", 0xb0b7c7);
+        enter(2340, "tt", 0xa2ccf4);
+        enter(4101, "mm", 0xfbd87e);
+        enter(9150, "dl", 0x4a5182);
+        enter(12000, "hq12000", 0x050404, 2000);
+        enter(9200, "dl", 0x4a5182);
+        enter(13000, "hq13000", 0x2d2c2c, 3000);
+        enter(3300, "br", 0xb0b7c7);
+        enter(11000, "cog", 0x585858, 900);
+        enter(5316, "tt", 0xa2ccf4);
+        r.applyPlaceFog(grey, true, false);
+        assert(!r.fogEnabled());
+    }
+}
+
 static void checkDetailRange(Renderer& r) {
     // Right-handed Mtx_PerspTilt uses reverse depth. Near is z=-w, far
     // is z=0. An identity projection would never catch swapping them.
@@ -378,6 +426,12 @@ static void checkDetailRange(Renderer& r) {
         r.setFog(.6f, .7f, .8f, q.fogStart, q.fogEnd);
         for (int sign : {-1,0,1}) {
             r.beginWorld(r.topLeft(), {}, {}, 1, sign);
+            // A tunnel lip can straddle the eye. Reject a sphere wholly
+            // before the near plane, but retain even a small intersection.
+            static_assert(Renderer::kNear == 1.f);
+            assert(!r.inView(FVec4_New(0, 0, -.74f, 1), .25f));
+            assert(r.inView(FVec4_New(0, 0, -.76f, 1), .25f));
+            assert(r.inView(BatchBounds{{-.1f,-.1f,-1.01f}, {.1f,.1f,.1f}}));
             assert(r.inView(close) && r.inView(crosses) && r.inView(far));
             assert(r.inDetailRange(close) && r.inDetailRange(crosses));
             assert(r.inDetailRange(far) == !q.fast);
@@ -574,6 +628,7 @@ int main(int argc, char** argv) {
     checkTints(r,m,a);
     checkMorphBuffers(r);
     checkZone(r, m);
+    checkStreetFog(r);
     checkDetailRange(r);
     checkExterior(r);
     r.shutdown();

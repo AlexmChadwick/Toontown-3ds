@@ -106,6 +106,14 @@ public:
     void setBackground(u32 rgba8) { background_ = rgba8; }
     void setFog(float r, float g, float b, float start, float end);
     void clearFog() { fogOn_ = false; }
+    void applyPlaceFog(const float horizon[3], bool indoors, bool waterFog) {
+        const auto& q = activeQuality();
+        if (indoors) clearFog();
+        else if (!waterFog) {
+            if (fogDisabled(q)) clearFog();
+            else setFog(horizon[0], horizon[1], horizon[2], q.fogStart, q.fogEnd);
+        }
+    }
 
     const FrameStats& stats() const { return stats_; }
     void resetStats() { stats_ = FrameStats{}; }

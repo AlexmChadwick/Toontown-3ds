@@ -4006,13 +4006,9 @@ int main() {
                 // keep the flat grey clear. Stereo uses this same LUT for both eyes.
                 // Hoods with an upstream camera far (Cog HQs, Acorn Acres, Goofy Speedway) have no
                 // draw-distance fog; Acorn Acres' underwater fog stays.
-                const tt::render::Quality& q = tt::render::activeQuality();
                 if (racing.active() && racing.urban())
                     renderer.setFog(0.6f, 0.7f, 0.8f, 200.0f, 650.0f); // DistributedRace.loadFog TrackFog
-                else if (indoors) renderer.clearFog();
-                else if (water.fogActive()) {
-                } else if (tt::render::fogDisabled(q)) renderer.clearFog();
-                else renderer.setFog(hz[0], hz[1], hz[2], q.fogStart, q.fogEnd); // no-op when unchanged
+                else renderer.applyPlaceFog(hz, indoors, water.fogActive());
             }
             renderer.beginWorld(target, player.cameraEye(), player.cameraTarget(), slider, eyeSign);
             eyeRows[e] = renderer.horizontalProjection();

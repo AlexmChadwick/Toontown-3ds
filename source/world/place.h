@@ -30,8 +30,6 @@ enum class PlaceKind : u8 { Playground, Street, Interior };
 PlaceKind placeKind(u32 zoneId);
 // ZoneUtil.getSafeZoneId: the hood, with a Cog HQ mapped to its neighbour (HQToSafezone).
 u32 safeZoneOf(u32 zoneId);
-// Upstream camera far of a Cog HQ hood (ToontownGlobals *HQCameraFar), 0 elsewhere.
-float cameraFar(u32 zoneId);
 
 class Place {
 public:

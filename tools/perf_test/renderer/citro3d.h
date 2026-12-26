@@ -110,11 +110,16 @@ inline int BufInfo_Add(C3D_BufInfo* buf, const void* data, u32 stride, int attri
     return i;
 }
 #define STUB(name) inline void name(...) {}
-STUB(C3D_RenderTargetClear) STUB(C3D_RenderTargetDelete) STUB(C3D_RenderTargetSetOutput) STUB(C3D_FrameDrawOn)
+inline u32 clearColor, fogColor;
+inline int fogMode;
+inline void C3D_RenderTargetClear(C3D_RenderTarget*, int, u32 color, u32) { clearColor = color; }
+inline void C3D_FogGasMode(int mode, int, bool) { fogMode = mode; }
+inline void C3D_FogColor(u32 color) { fogColor = color; }
+STUB(C3D_RenderTargetDelete) STUB(C3D_RenderTargetSetOutput) STUB(C3D_FrameDrawOn)
 STUB(C3D_BindProgram) STUB(shaderProgramFree) STUB(DVLB_Free)
 inline int shaderProgramInit(shaderProgram_s*) { return 0; }
 inline int shaderProgramSetVsh(shaderProgram_s* p, ...) { p->vertexShader = 1; return 0; }
-STUB(C3D_FogGasMode) STUB(C3D_FogColor) STUB(C3D_FogLutBind) STUB(FogLut_FromArray)
+STUB(C3D_FogLutBind) STUB(FogLut_FromArray)
 inline float depthBias;
 inline void C3D_DepthMap(bool, float, float offset) { depthBias = offset; }
 STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend)
