@@ -24,48 +24,49 @@ float clamp01(float f) { return f < 0 ? 0 : f > 1 ? 1 : f; }
 
 void CogInterior::handleEvent(const net::Event& ev, net::Client& client, uint32_t) {
     if (ev.type == net::EventType::CogInteriorGone) {
-        shutdown();
+        if (ev.doId == interiorDoId_) shutdown();
         return;
     }
     if (ev.type != net::EventType::CogInteriorUp && ev.type != net::EventType::CogInteriorState) return;
     const net::CogInterior* i = client.cogInterior();
-    if (!i) return;
+    if (!i || i->doId != ev.doId) return;
+    syncInterior(client, *i);
+}
+
+void CogInterior::syncInterior(net::Client& client, const net::CogInterior& i) {
+    if (active_ && interiorDoId_ != i.doId) shutdown();
     active_ = true;
-    if (interiorDoId_ != i->doId) {
-        interiorDoId_ = i->doId;
-        floor_ = -1;
+    interiorDoId_ = i.doId;
+    if (!joined_) joined_ = client.sendCogInteriorAvatarJoined(interiorDoId_);
+    numFloors_ = i.numFloors;
+    const bool newFloor = floor_ != i.floor;
+    if (newFloor) {
+        clearElevator();
         spawned_ = false;
+        floor_ = i.floor;
+        TT_LOG("cog_interior: floor %d/%d", floor_ + 1, int(numFloors_));
+        loadFloor(floor_);
     }
-    const bool newState = !stateInitialized_ || strcmp(state_, i->state) != 0 ||
-                          lastStateStartMs_ != i->stateStartMs;
-    const char* previousState = state_;
-    if (newState && !strcmp(i->state, "Elevator") && strcmp(previousState, "Elevator") && floor_ + 1 < i->numFloors) {
-        ++floor_;
-        TT_LOG("cog_interior: floor %d/%d", floor_ + 1, int(i->numFloors));
-    }
-    zoneId_ = i->zoneId;
-    memcpy(state_, i->state, sizeof(state_) - 1);
-    state_[sizeof(state_) - 1] = 0;
+    const bool newState = newFloor || !stateInitialized_ || strcmp(state_, i.state) != 0 ||
+                          lastStateStartMs_ != i.stateStartMs;
+    zoneId_ = i.zoneId;
     if (newState) {
+        memcpy(state_, i.state, sizeof(state_));
         TT_LOG("cog_interior: state %s floor %d", state_, floor_ + 1);
         if (!strcmp(state_, "Reward")) {
-            victoryZone_ = i->extZoneId;
-            victoryBuilding_ = i->buildingDoId;
+            victoryZone_ = i.extZoneId;
+            victoryBuilding_ = i.buildingDoId;
             TT_LOG("cog_interior: reward, back to zone %u (building %u)", unsigned(victoryZone_),
                    unsigned(victoryBuilding_));
         }
-        sentElevatorDone_ = false;
         sentReserveDone_ = false;
         elevatorRidePending_ = !strcmp(state_, "Elevator");
         // ElevatorUtils.getRideElevatorInterval (normal): 4.5 s, followed by
         // the 2 s normal door-open interval; ElevatorConstants.py.
-        elevatorRideDoneMs_ = i->stateStartMs + 6500;
+        elevatorRideDoneMs_ = i.stateStartMs + 6500;
         stateInitialized_ = true;
     }
-    lastStateStartMs_ = i->stateStartMs;
-    numFloors_ = i->numFloors;
-    if (floor_ >= 0) loadFloor(floor_);
-    if (ev.type == net::EventType::CogInteriorUp) client.sendCogInteriorAvatarJoined(interiorDoId_);
+    lastStateStartMs_ = i.stateStartMs;
 }
 
 void CogInterior::loadFloor(int floor) {
@@ -147,8 +148,12 @@ int CogInterior::countdown(const net::Client& client, uint32_t nowMs) const {
 
 void CogInterior::update(net::Client& client, float x, float y, float z, uint32_t nowMs) {
     const net::CogInterior* i = client.cogInterior();
-    if (!i) { active_ = false; room_.unload(); return; }
-    numFloors_ = i->numFloors;
+    // A local zone change clears the snapshot without a leaving event.
+    if (!i) {
+        if (active_) shutdown();
+        return;
+    }
+    syncInterior(client, *i);
     if (!boardingLogged_) {
         for (int n = 0; n < net::kMaxCogElevators; ++n) {
             const net::CogElevator& elevator = client.cogElevatorSlot(n);
@@ -163,7 +168,8 @@ void CogInterior::update(net::Client& client, float x, float y, float z, uint32_
             if (boardingLogged_) break;
         }
     }
-    const net::CogElevator* e = elevator(client);
+    const net::CogElevator* e = stateIs(state_, "Resting") ? elevator(client) : nullptr;
+    if (elevatorDoId_ && (!e || e->doId != elevatorDoId_)) clearElevator();
     if (e) {
         elevatorDoId_ = e->doId;
         if (strcmp(elevatorState_, e->state) != 0)
@@ -212,32 +218,12 @@ void CogInterior::update(net::Client& client, float x, float y, float z, uint32_
     }
     else inElevatorSphere_ = false;
     if (requestedBoard_ && nowMs - requestedBoardMs_ >= kBoardRetryMs) requestedBoard_ = false;
-    if (i->zoneId != zoneId_ || strcmp(i->state, state_) != 0 ||
-        i->stateStartMs != lastStateStartMs_) {
-        char previous[sizeof(state_)];
-        memcpy(previous, state_, sizeof(previous));
-        zoneId_ = i->zoneId;
-        memcpy(state_, i->state, sizeof(state_) - 1);
-        state_[sizeof(state_) - 1] = 0;
-        if (!strcmp(state_, "Elevator") && strcmp(previous, "Elevator") &&
-            floor_ + 1 < i->numFloors) {
-            ++floor_;
-            TT_LOG("cog_interior: floor %d/%d", floor_ + 1, int(i->numFloors));
-        }
-        sentElevatorDone_ = false;
-        sentReserveDone_ = false;
-        loadFloor(floor_);
-        lastStateStartMs_ = i->stateStartMs;
-        stateInitialized_ = true;
-        elevatorRidePending_ = !strcmp(state_, "Elevator");
-        elevatorRideDoneMs_ = i->stateStartMs + 6500;
-        TT_LOG("cog_interior: state %s floor %d", state_, floor_ + 1);
-    }
 
-    if (elevatorRidePending_ && int32_t(nowMs - elevatorRideDoneMs_) >= 0 && !sentElevatorDone_) {
-        sentElevatorDone_ = client.sendCogInteriorElevatorDone(i->doId);
-        elevatorRidePending_ = false;
-        if (sentElevatorDone_) TT_LOG("cog_interior: elevatorDone floor %d", floor_ + 1);
+    if (elevatorRidePending_ && int32_t(nowMs - elevatorRideDoneMs_) >= 0) {
+        if (client.sendCogInteriorElevatorDone(i->doId)) {
+            elevatorRidePending_ = false;
+            TT_LOG("cog_interior: elevatorDone floor %d", floor_ + 1);
+        }
     } else if (!strcmp(state_, "ReservesJoining") && !sentReserveDone_) {
         sentReserveDone_ = client.sendCogInteriorReserveJoinDone(i->doId);
         if (sentReserveDone_) TT_LOG("cog_interior: reserveJoinDone floor %d", floor_ + 1);
@@ -281,7 +267,7 @@ bool CogInterior::elevatorSeatPose(float* x, float* y, float* z, float* h) const
 }
 
 bool CogInterior::spawnPose(float* x, float* y, float* z, float* h) {
-    if (!active_ || spawned_) return false;
+    if (!active_ || floor_ < 0 || spawned_) return false;
     spawned_ = true;
     if (elevatorIn_.valid) {
         const float c = cosf(elevatorIn_.h * kRadians), s = sinf(elevatorIn_.h * kRadians);
@@ -353,7 +339,11 @@ void CogInterior::shutdown() {
     if (room_.loaded())
         ::tt::gpu::frameSync();
     active_ = false;
-    sentElevatorDone_ = false;
+    joined_ = false;
+    interiorDoId_ = zoneId_ = 0;
+    floor_ = -1;
+    state_[0] = 0;
+    elevatorIn_ = elevatorOut_ = {};
     sentReserveDone_ = false;
     room_.unload();
     collision_.unload();
@@ -362,14 +352,21 @@ void CogInterior::shutdown() {
     stateInitialized_ = false;
     elevatorRidePending_ = false;
     boardingLogged_ = false;
-    inElevatorSphere_ = false;
-    requestedBoard_ = false;
-    elevatorSeat_ = -1;
-    elevatorDoId_ = 0;
+    clearElevator();
     elevatorCab_.unload();
     elevatorLeft_.unload();
     elevatorRight_.unload();
     for (render::Model& light : elevatorFloorLights_) light.unload();
+}
+
+void CogInterior::clearElevator() {
+    elevatorState_[0] = 0;
+    seenReject_ = 0;
+    inElevatorSphere_ = false;
+    requestedBoard_ = false;
+    elevatorSeat_ = -1;
+    elevatorDoId_ = 0;
+    message_ = nullptr;
 }
 
 const char* CogInterior::popMessage() {

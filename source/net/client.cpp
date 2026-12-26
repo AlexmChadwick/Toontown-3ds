@@ -5516,8 +5516,15 @@ bool Client::applyCogInteriorField(CogInterior& i, DatagramReader& r, uint16_t f
         for (uint8_t n = 0; n < i.numSuits && a.remaining() >= 2; ++n) i.suitHp[n] = a.u16();
         if (!a.ok()) r.fail();
     } else if (fieldId == dc::DistributedSuitInterior::k_setState) {
-        r.string(i.state, sizeof(i.state));
+        char state[sizeof(i.state)] = {};
+        r.string(state, sizeof(state));
         const int16_t ts = r.i16();
+        if (!r.ok()) return false;
+        // Events reference the latest snapshot. Count ride edges here so a
+        // Resting -> Elevator pair in one network pump still advances once.
+        if (!strcmp(state, "Elevator") && strcmp(i.state, state) && i.floor + 1 < i.numFloors)
+            ++i.floor;
+        memcpy(i.state, state, sizeof(state));
         i.stateStartMs = timeSynced_ ? networkToLocal(ts, now_) : now_;
     } else return skipField(r, fieldId);
     return r.ok();

@@ -26,6 +26,7 @@ const char* kDept[] = {"c", "l", "m", "s"};
 
 void CogBuildings::setZone(uint32_t zone, data::SnapshotBytes* exterior) {
     zone_ = zone;
+    pendingDest_ = lastDest_ = 0;
     requestedElevator_ = 0;
     requestMs_ = 0;
     for (Anchor& a : anchors_) a = Anchor{};
@@ -214,12 +215,13 @@ void CogBuildings::update(net::Client& client, float x, float y, float z, uint32
     for (int n = 0; n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
         if (!e.active) continue;
+        if (e.classId == dc::DistributedElevatorInt::kClassId) continue;
         // rejectBoard: ElevatorNotifier's line (the interior elevator's is CogInterior's).
         if (rejectSeen_[n].doId != e.doId) {
             rejectSeen_[n] = {e.doId, e.rejectSerial};
         } else if (rejectSeen_[n].serial != e.rejectSerial) {
             rejectSeen_[n].serial = e.rejectSerial;
-            if (e.rejectAvatar == client.avatarId() && e.classId != dc::DistributedElevatorInt::kClassId) {
+            if (e.rejectAvatar == client.avatarId()) {
                 if (const char* text = elevatorRejectText(e, rejectText_, sizeof(rejectText_))) message_ = text;
                 TT_LOG("cog buildings: rejectBoard elevator %lu reason %u", static_cast<unsigned long>(e.doId),
                        unsigned(e.rejectReason));
@@ -254,7 +256,8 @@ void CogBuildings::update(net::Client& client, float x, float y, float z, uint32
             }
         }
         if (requestedElevator_ && nowMs - requestMs_ > 5000) requestedElevator_ = 0;
-        if (e.buildingDoId == 0) continue;
+        if (aboard || !e.buildingDoId || (strcmp(e.state, "waitEmpty") && strcmp(e.state, "waitCountdown")))
+            continue;
         const net::CogBuilding* b = client.findCogBuilding(e.buildingDoId);
         if (!b) continue;
         Anchor* a = nullptr;

@@ -3587,9 +3587,10 @@ int main() {
                 static u32 victorBuilding = 0, victorZone = 0, victorSinceMs = 0;
                 static bool victorPlaced = false;
                 u32 vz = 0, vb = 0;
-                if (cogInterior.popVictory(&vz, &vb) && vz && vb) {
+                if (transition.idle() && !battle.active() && !uiState.teleportRequest &&
+                    cogInterior.popVictory(&vz, &vb) && vz && vb) {
                     victorZone = vz, victorBuilding = vb, victorSinceMs = nowMs, victorPlaced = false;
-                    if (!uiState.teleportRequest) uiState.teleportRequest = vz;
+                    uiState.teleportRequest = vz;
                 }
                 if (victorBuilding && transition.idle() && !cogInterior.active() &&
                     place.zoneId() - place.zoneId() % 100 == victorZone - victorZone % 100) {
@@ -4726,6 +4727,7 @@ int main() {
     tt::ui::cancelTutorialArtPreparation();
     tt::audio::cancelPreparedMusic();
     animProps.shutdown();
+    cogInterior.shutdown();
     cogBuildings.shutdown();
     tt::world::AssetLoader::shutdown();
     suits.shutdown();

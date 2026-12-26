@@ -458,6 +458,7 @@ constexpr int kMaxCogElevators = 32;
 struct CogInterior {
     uint32_t doId = 0, zoneId = 0, extZoneId = 0, buildingDoId = 0;
     int8_t numFloors = 0;
+    int8_t floor = -1; // Zero based, before the first Elevator until the ride starts.
     uint32_t toons[8] = {};
     uint8_t numToons = 0;
     uint32_t suits[8] = {};

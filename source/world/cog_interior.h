@@ -56,7 +56,7 @@ private:
     int floor_ = -1;
     int numFloors_ = 0;
     char state_[24] = {};
-    bool sentElevatorDone_ = false;
+    bool joined_ = false;
     bool sentReserveDone_ = false;
     render::Model room_;
     // ElevatorUtils' elevatorModelIn/elevatorModelOut, plus the separate leaves
@@ -84,6 +84,8 @@ private:
     char elevatorState_[20] = {};
     uint32_t elevatorStateStartMs_ = 0;
 
+    void syncInterior(net::Client& client, const net::CogInterior& interior);
+    void clearElevator();
     bool loadMetadata();
     bool accepting(const net::CogElevator& elevator) const;
     const net::CogElevator* elevator(const net::Client& client) const;

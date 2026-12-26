@@ -1214,6 +1214,14 @@ Require verified account and game transports before any device integration.
 See `docs/design/device_pairing.md` and `bash tools/device_pairing_test/run.sh`.
 
 
+### Cog building rides and street return
+Count entries into Elevator in the network decoder before events can
+share the latest snapshot. Spawn once per floor and release the old
+car when it disappears. Local interest changes can clear the interior
+without a leaving event. Reset the destination latch on street load.
+Run tools/cogbldg_test/run.sh with TT_DATA set to the installed SD data
+to check repeat rides and restored street geometry.
+
 ### Street replacements and stereo, December 14
 
 The network controls ownership, boarding and rewards. Keep exterior presentation
