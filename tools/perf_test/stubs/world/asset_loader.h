@@ -34,6 +34,9 @@ using LoadTicket = uint32_t;
 enum class LoadStatus { Invalid, Pending, Ready, Failed };
 class AssetLoader {
 public:
+    inline static bool worker = true;
+    static void init() {}
+    static bool available() { return worker; }
     static LoadTicket requestModel(const char *);
     static LoadTicket requestAnim(const char *);
     static LoadStatus poll(LoadTicket);

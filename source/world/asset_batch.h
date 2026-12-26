@@ -59,6 +59,15 @@ public:
     void pump() {
         if (!loading())
             return;
+        // A queued ticket cannot complete if thread creation failed. Keep
+        // lazy initialization for callers that pump before explicit startup.
+        if (!AssetLoader::available()) {
+            AssetLoader::init();
+            if (!AssetLoader::available()) {
+                finishNow();
+                return;
+            }
+        }
         int active = 0;
         for (int i = 0; i < count_; ++i) {
             Job &job = jobs_[i];
