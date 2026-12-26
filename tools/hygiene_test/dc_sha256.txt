@@ -1,0 +1,8 @@
+# SHA-256 pins for every tracked .dc file outside ref/.
+# The hygiene gate (tools/hygiene_test/run.sh) fails if a .dc file changes
+# without this manifest being updated in the same commit, or if a new
+# .dc file appears unpinned. Regenerate deliberately with:
+#   sha256sum $(git ls-files "*.dc" | grep -v "^ref/") > tools/hygiene_test/dc_sha256.txt
+7430afc3ffd9cd9beb9ef1b8e7e135fccf16b4a283200ca19601551eabbd5039  tools/groups/groups.dc
+d67f97647a0b8b45df5e8fde7788f9ed81a832c425df64dae2458574b0f6e217  tools/platform/platform.dc
+6043a28cfc9cfc26181b870a7fc36dcbde842905236e28a324ada2408838d6a8  tools/server/platform/platform.dc
