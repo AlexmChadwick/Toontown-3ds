@@ -220,6 +220,17 @@ bool Fishing::nearestSpot(float x, float y, float* sx, float* sy, float* sz, flo
     return true;
 }
 
+void Fishing::cancelInput() {
+    touch_ = {};
+    touchCharge_ = false;
+    dpadAimHeld_ = 0;
+    if (state_ == State::Charging) {
+        power_ = 0;
+        setState(State::Ready);
+        setStatus("Hold A, then let go to cast!");
+    }
+}
+
 void Fishing::setState(State s) {
     if (s==State::Entering || s==State::Casting || s==State::Reeling || s==State::Leaving) {
         toonPhase_=s==State::Entering?ToonPhase::Equip:s==State::Casting?ToonPhase::Cast:s==State::Reeling?ToonPhase::Reel:ToonPhase::Exit;

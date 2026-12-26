@@ -139,11 +139,13 @@ public:
     // Tab switching (touch, D-pad left/right, X = chat, Y = map) and panel touches.
     // Returns the buttons the UI consumed this frame; clear them from the world's input
     // (`in.down &= ~ui.handleInput(...)`) so A/B used by the Chat tab do not also jump.
-    // keysHeld is needed for touch drags/taps; the 3-argument form reads hidKeysHeld().
     u32 handleInput(u32 keysDown, u32 keysHeld, const touchPosition& touch, State& state);
-    u32 handleInput(u32 keysDown, const touchPosition& touch, State& state);
-    // Oldest SpeedChat phrase the player chose: send DistributedPlayer.setSC(uint16 msgIndex).
+    void cancelInput() {
+        chat_.blur();
+        fishingPanel_.cancelInput();
+    }
     void setEmoteAccess(const uint8_t* access) { chat_.setEmoteAccess(access); }
+    // Oldest SpeedChat phrase the player chose: send DistributedPlayer.setSC(uint16 msgIndex).
     bool popSpeech(int& msgIndex) { return chat_.popSpeech(msgIndex); }
     // SpeedChat TOONTASKS > MY TASKS: rebuilt when our quests change (null = offline).
     void setChatTasks(const net::OwnQuests* quests) { chat_.setTasks(quests); }

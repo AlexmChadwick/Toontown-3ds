@@ -442,6 +442,17 @@ screen. Tabs along the bottom edge:
 
 The game must be fully playable without the New 3DS extras.
 
+Filter hardware samples once in the main loop before scripted input.
+A simultaneous D-Pad diagonal gives one vertical navigation step and
+keeps both held directions. Opposites cancel. Ignore invalid stylus
+coordinates until a valid point arrives, then retain the last valid
+point until lift. Front end buttons and fishing Exit allow eight pixels
+of travel and require both endpoints on the button. Fishing Cast still
+uses the full drag. HOME restore and sleep wake cancel pending gestures
+and charges, restart frame timing, and block held controls until release
+or stick centering. Only sleep wake forces a socket reconnect. Exercise
+these input rules with `bash tools/padnav_test/run.sh` under the build lock.
+
 **Pad navigation** (`docs/design/pad_navigation.md`). Every bottom-screen control is reachable
 with buttons through `ui/focus.*` and the per-panel focus tables in `ui/pad_tables.*` (host
 tested by `tools/padnav_test/`).

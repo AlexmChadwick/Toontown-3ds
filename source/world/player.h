@@ -26,6 +26,7 @@ struct Input {
     circlePosition cstick{}; // New 3DS C-stick; always zero on Old 3DS
     u32 held = 0;
     u32 down = 0;
+    bool resumed = false; // cancel pending charges before processing button releases
 };
 
 class Player {

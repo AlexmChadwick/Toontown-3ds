@@ -1,5 +1,6 @@
 // Toontown 3DS - Phase 1 client: TTC playground scene, controllable toon, bottom-screen UI.
 #include "core/gpu_sync.h"
+#include "core/input.h"
 #include <3ds.h>
 #include <citro2d.h>
 #include <citro3d.h>
@@ -151,20 +152,23 @@ void onStreetCell(void*, uint16_t cell, const uint16_t* zones, int count) {
 
 // APT lifecycle (HOME menu, sleep): keep the log on the SD card and remember that the
 // console slept, because sockets do not survive sleep on hardware.
-volatile bool gWokeFromSleep = false;
+tt::input::ResumeState gResume;
 aptHookCookie gAptCookie;
 // citro3d stops counting VBlanks on SUSPEND and resumes only on RESTORE; HOME -> Close goes
 // SUSPEND -> EXIT with no RESTORE, so every C3D_FrameSync after that would hang (see
 // core/gpu_sync.h). Track it so the exit path skips those waits.
 void onApt(APT_HookType hook, void*) {
     if (hook == APTHOOK_ONSUSPEND) tt::gpu::setVblankLive(false);
-    if (hook == APTHOOK_ONRESTORE) tt::gpu::setVblankLive(true);
+    if (hook == APTHOOK_ONRESTORE) {
+        tt::gpu::setVblankLive(true);
+        gResume.restore();
+    }
     if (hook == APTHOOK_ONEXIT) {
         tt::gpu::setVblankLive(false);
         TT_LOG("apt: exit requested (HOME Close / power), shutting down");
     }
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT) tt::log::flush();
-    if (hook == APTHOOK_ONWAKEUP) gWokeFromSleep = true;
+    if (hook == APTHOOK_ONWAKEUP) gResume.wake();
 }
 
 struct Prop {
@@ -711,6 +715,7 @@ int main() {
     if (inFrontEnd) playFrontEndMusic(1);
     else playHoodMusic(2000);
 
+    tt::input::Filter inputFilter;
     u64 lastTick = svcGetSystemTick();
     u64 fpsTick = lastTick;
     int fpsFrames = 0;
@@ -735,9 +740,25 @@ int main() {
         tt::prof::frameBegin();
         tt::prof::logWindow(autotest.active() ? autotest.label() : "play", profileRun);
         const u64 now = svcGetSystemTick();
+        const auto event = gResume.take();
+        const bool resumed = event != tt::input::Resume::None;
+        if (resumed) {
+            frontEnd.cancelInput();
+            ui.cancelInput();
+            fishing.cancelInput();
+            fpsTick = lastTick = now;
+            fpsFrames = 0;
+        }
+        if (event == tt::input::Resume::Wake) {
+            // The socket died with Wi-Fi during sleep and the server has (or soon will have)
+            // timed us out. Reconnect now instead of waiting for the step timeout; manual
+            // mode re-plays the toon we chose.
+            TT_LOG("apt: woke from sleep");
+            if (netStarted) net.forceReconnect("woke from sleep");
+        }
         float dt = static_cast<float>(now - lastTick) / SYSCLOCK_ARM11;
         lastTick = now;
-        if (dt > 0.1f) dt = 0.1f; // after HOME menu / sleep
+        if (dt > 0.1f) dt = 0.1f;
         fpsFrames++;
         bool secondElapsed = false;
         if (now - fpsTick >= SYSCLOCK_ARM11) {
@@ -749,18 +770,23 @@ int main() {
 
         hidScanInput();
         tt::world::Input in;
+        in.resumed = resumed;
         in.held = hidKeysHeld();
         in.down = hidKeysDown();
         hidCircleRead(&in.pad);
         if (isNew3ds) hidCstickRead(&in.cstick);
+        touchPosition touch{};
+        hidTouchRead(&touch);
+        inputFilter.sample(resumed, in.held, in.down, touch, in.pad, in.cstick);
         if (zonePhase != ZonePhase::Idle) {
             // The loading screen owns this frame. Don't walk into the next tunnel under it.
             in.held = in.down = 0;
             in.pad.dx = in.pad.dy = 0;
             in.cstick.dx = in.cstick.dy = 0;
         }
-        touchPosition touch;
-        hidTouchRead(&touch);
+        // Minigames own their buttons even when the world UI consumes them.
+        const u32 gameDown = in.down, gameHeld = in.held;
+        const touchPosition gameTouch = touch;
         if (autotest.active() && secondElapsed) {
             TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu",
                    autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
@@ -839,14 +865,6 @@ int main() {
         }
         if ((in.down & KEY_START) && (in.held & KEY_SELECT)) break;
         if (uiState.quitRequested) break;
-        if (gWokeFromSleep) {
-            // The socket died with Wi-Fi during sleep and the server has (or soon will have)
-            // timed us out. Reconnect now instead of waiting for the step timeout; manual
-            // mode re-plays the toon we chose.
-            gWokeFromSleep = false;
-            TT_LOG("apt: woke from sleep");
-            if (netStarted) net.forceReconnect("woke from sleep");
-        }
         if (netStarted && autotest.active() && autotest.dropNow()) {
             TT_LOG("autotest: dropping the connection at '%s'", autotest.label());
             net.forceReconnect("autotest drop");
@@ -3560,7 +3578,7 @@ int main() {
                 }
                 minigame.setAutoPlay(autotest.active()); // test-only: run under the fruit
                 tt::prof::lap(tt::prof::kNet);
-                minigame.update(net, minigamePad, dt, nowMs);
+                minigame.update(net, minigamePad, gameDown, gameHeld, gameTouch, dt, nowMs);
                 tt::prof::lap(tt::prof::kMinigame);
                 // ---- minigame Cogs: real suit actors through the shared Suits system ----
                 {

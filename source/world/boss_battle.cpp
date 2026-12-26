@@ -1091,6 +1091,10 @@ void BossBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t no
 }
 
 bool BossBattle::frame(BossFrame& frame) {
+    if (frame.input.resumed) {
+        charging_ = false;
+        charge_ = 0;
+    }
     static CeoBattle bossbot;
     if (bossbot.frame(frame)) return true;
     static CjBattle lawbot;

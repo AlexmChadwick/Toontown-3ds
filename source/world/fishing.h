@@ -47,6 +47,7 @@ public:
     // circle pad, A and B from `in` (so the toon does not walk or jump). canEnter is false while
     // a zone transition runs.
     void handleInput(Input& in, float dt, u32 nowMs, bool canEnter);
+    void cancelInput();
     // This frame's touch gesture from the bottom-screen panel (call before handleInput).
     void setTouch(const ui::FishingTouch& t) {
         const bool started = touch_.started, released = touch_.released, exit = touch_.exit;

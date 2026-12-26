@@ -793,6 +793,10 @@ void CjBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t nowM
 }
 
 bool CjBattle::frame(BossFrame& frame) {
+    if (frame.input.resumed) {
+        charging_ = false;
+        charge_ = 0;
+    }
     const uint32_t nowMs = net::plat::nowMs();
     if (!active_) {
         board(frame, nowMs);

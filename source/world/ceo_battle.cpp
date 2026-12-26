@@ -1060,6 +1060,10 @@ void CeoBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t now
 }
 
 bool CeoBattle::frame(BossFrame& frame) {
+    if (frame.input.resumed) {
+        charging_ = false;
+        charge_ = 0;
+    }
     const uint32_t nowMs = net::plat::nowMs();
 
     if (!active_) {

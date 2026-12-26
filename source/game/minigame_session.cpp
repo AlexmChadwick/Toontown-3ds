@@ -447,7 +447,8 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
     }
 }
 
-void MinigameSession::update(net::Client& client, const circlePosition& pad, float dt, u32 nowMs) {
+void MinigameSession::update(net::Client& client, const circlePosition& pad, u32 kDown, u32 held,
+                             const touchPosition& touch, float dt, u32 nowMs) {
     if (phase_ == Phase::Off) return;
     const float inPhase = static_cast<s32>(nowMs - phaseMs_) / 1000.0f;
     if (client.state() == net::State::Backoff || client.state() == net::State::Failed ||
@@ -457,7 +458,6 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
         return;
     }
     if (onStage() && stageTime_ >= 0.0f) stageTime_ += dt;
-    u32 kDown = hidKeysDown();
     // Test-only physical button presses: use each game's regular input/sender path.
     if (autoPlay_ && (isTarget_ || isCogThief_ || isTwoD_ || isTag_ || isIce_ || isRace_ || isPhoto_) &&
         phase_ == Phase::Play && int(inPhase * 2) != int((inPhase - dt) * 2))
@@ -623,7 +623,7 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
         }
 
         if (isPhoto_) {
-            photo_.update(client, pad, kDown, hidKeysHeld(), dt, nowMs, autoPlay_);
+            photo_.update(client, pad, kDown, held, dt, nowMs, autoPlay_);
             if (photo_.isDone() && !doneSent_) {
                 doneSent_ = true;
                 setPhase(Phase::Done);
@@ -734,8 +734,6 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
         if (autoPlay_ && inPhase > 3 && purchasePanel_.active()) purchasePanel_.finish(false);
         purchasePanel_.update(client, nowMs);
         if (purchasePanel_.active()) {
-            touchPosition touch;
-            hidTouchRead(&touch);
             purchasePanel_.handleInput(kDown, touch);
         }
         break;
