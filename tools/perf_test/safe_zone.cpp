@@ -21,7 +21,8 @@ struct Capture : Transport {
     void disconnect() override {}
     Status link = Status::Connected;
     Status status() const override { return link; }
-    uint32_t session() const override { return 1; }
+    uint32_t generation = 1;
+    uint32_t session() const override { return generation; }
     const char* lastError() const override { return ""; }
 
     struct Field { uint16_t id; int16_t value; };
@@ -45,7 +46,7 @@ struct Capture : Transport {
     uint32_t lastManager = 0;
     bool reject = false;
     uint32_t space = UINT32_MAX;
-    int locations = 0, interests = 0;
+    int locations = 0, interests = 0, hellos = 0;
     uint32_t location = 0, interest = 0;
     int rejectExit = 0, rejectDisconnect = 0;
     bool sendMessage(const uint8_t* msg, uint32_t len) override {
@@ -54,6 +55,7 @@ struct Capture : Transport {
         assert(link == Status::Connected);
         if (reject || space < len + 2) return false;
         space -= len + 2;
+        if (type == msg::CLIENT_HELLO) ++hellos;
         if (type == msg::CLIENT_OBJECT_LOCATION) {
             ++locations;
             r.u32();
@@ -331,16 +333,19 @@ int main() {
     static Client c;
     Capture out;
     c.transport_ = &out;
-    auto session = [&] {
-        c.resetWorld();
+    auto enterPlayground = [&] {
         c.ownStats_.hp = 10;
         c.avatarId_ = 123;
         c.shardId_ = 456;
-        c.session_ = 1;
-        c.cfg_.zoneId = 2000;
         c.state_ = State::EnterZone;
         c.timeSynced_ = true;
         c.zoneReadyMs_ = 1;
+    };
+    auto session = [&] {
+        c.resetWorld();
+        c.session_ = out.session();
+        c.cfg_.zoneId = 2000;
+        enterPlayground();
     };
     auto generate = [&](uint32_t id, uint32_t shard = 456, uint32_t zone = 2) {
         uint8_t bytes[16];
@@ -503,13 +508,84 @@ int main() {
         out.next = nullptr;
     };
     auto fullVisit = [&] {
-        session();
         out = Capture{};
+        session();
         c.ownStats_.hp = c.ownStats_.maxHp = 42;
         generate(901);
         c.update(c.now_);
         assert(c.inZone() && !out.enters);
     };
+    // Lose the link during the reward wait, after entry, or with a blocked
+    // travel exit. Reuse the same manager number on the next connection.
+    enum class Loss { RewardWait, Entered, BlockedExit };
+    for (Loss loss : {Loss::RewardWait, Loss::Entered, Loss::BlockedExit}) {
+        fullVisit();
+        pump({{toon::k_setMaxHp, 43}});
+        if (loss != Loss::RewardWait) pump({}, 250);
+        if (loss == Loss::BlockedExit) {
+            out.rejectExit = 1;
+            assert(c.changeZone(3000) && !out.locations && c.safeZoneExitDue_);
+        }
+        const int before = loss == Loss::RewardWait ? 0 : 1;
+        assert(out.enters == before);
+        out.link = Transport::Status::Disconnected;
+        c.update(c.now_ + 1);
+        assert(c.state_ == State::Backoff && !out.exits && !out.disconnects);
+        assert(!c.safeZoneManagerId_ && !c.safeZoneEntered_ && !c.safeZoneExitDue_);
+        assert(!c.safeZonePending_ && !c.pendingCap_ && !c.provisionalCap_ && !c.capOnlyDeficit_);
+        c.update(c.backoffUntil_ - 1);
+        assert(c.state_ == State::Backoff);
+        c.update(c.backoffUntil_);
+        out.link = Transport::Status::Connected;
+        c.update(c.now_ + 1);
+        assert(c.state_ == State::Connecting && !out.hellos);
+        ++out.generation;
+        c.update(c.now_ + 1);
+        assert(c.state_ == State::Hello && out.hellos == 1);
+        // Stand in for login and owner generation without resetting the client.
+        enterPlayground();
+        c.ownStats_.maxHp = 43;
+        pump({});
+        assert(c.zoneId() == (loss == Loss::BlockedExit ? 3000u : 2000u));
+        assert(out.enters == before && !out.locations && !out.interests);
+        generate(901);
+        generate(901);
+        assert(out.enters == before + 1 && out.lastManager == 901);
+        c.disconnect();
+        assert(out.exits == 1 && out.exitsAtDisconnect == 1 && out.disconnects == 1);
+    }
+
+    // Replace the manager with and without a gap across the millisecond
+    // counter wrap. The original reward deadline still applies.
+    for (bool leaveFirst : {false, true}) {
+        fullVisit();
+        c.now_ = UINT32_MAX - 125;
+        pump({{toon::k_setMaxHp, 43}});
+        pump({}, 200);
+        if (leaveFirst) c.handleLeaving(901);
+        generate(902);
+        if (!leaveFirst) c.handleLeaving(901);
+        pump({}, 49);
+        assert(!out.enters && !out.exits);
+        pump({});
+        assert(out.enters == 1 && out.lastManager == 902);
+        // A new manager needs its own entry even after the old one accepted.
+        if (leaveFirst) c.handleLeaving(902);
+        out.reject = true;
+        generate(903);
+        if (!leaveFirst) c.handleLeaving(902);
+        assert(!c.safeZoneEntered_ && !c.safeZoneExitDue_ && c.safeZonePending_);
+        out.reject = false;
+        pump({});
+        assert(out.enters == 2 && out.lastManager == 903 && !out.exits);
+        pump({{toon::k_toonUp, 43}, {toon::k_setHp, 43}});
+        assert(!c.safeZoneEntered_ && c.safeZoneExitDue_);
+        pump({{toon::k_setHp, 41}});
+        generate(903);
+        assert(out.enters == 3 && out.lastManager == 903);
+        travel(2200);
+        assert(out.exits == 1 && out.lastManager == 903);
+    }
     for (int16_t hp : {42, 0}) {
         fullVisit();
         // MaxHpReward raises the cap and immediately refills the Toon.
