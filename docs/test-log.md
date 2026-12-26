@@ -7,6 +7,32 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-25, Linux street view budget audit
+
+Host tools f2b343b, prebuilt Linux view_sweep, Old and New profiles at
+30 and 60 Hz. Each installed data set passed 669 far-set checks across
+17 streets. All 2,700 Silly, Loopy and Punch orbit frames per set fit
+6 MiB geometry, 8 MiB textures, 150 draws and 15,000 triangles for the
+submitted meshes. The resident counters matched all 14,400 frames per set.
+
+- With 2200.tz SHA-256 prefix b582deb14f26, only Loopy exceeded simulated
+  resident texture limits. New30 at 72, 76 and 80 degrees peaked at
+  9,278,208 bytes. New60 at 72, 74 and 76 degrees peaked at 8,575,808.
+  The largest submitted texture set on these frames was 7,163,296 bytes.
+  No geometry overruns. The sweep passed and strict residency failed as expected.
+- With prefix 27e15f4f064b, no resident overruns. The original sweep
+  failed one Loopy New60 foreground comparison at 40 degrees. Far chunk
+  10 needed 341 triangles with only 315 left. The runner preserves that
+  failure. No planner or data changes.
+
+Run `python3 -I -B tools/perf_test/view_budget.py ZONES TRACE.csv SUMMARY.log`
+using the CSV and stdout from the same sweep. Add `--strict-resident` to
+fail on host residency peaks. The simulator omits device upload admission
+and retirement fences. No measured FPS, heap, linear or VRAM samples.
+Five budget tests, six zone format tests, frame report tests, Ruff, mypy
+and ShellCheck passed. The shared native build lock blocked a fresh
+build and full round_host run. No emulator or hardware run.
+
 ### 2026-12-22, QA-20261119-861 street replacements
 
 Runtime 942c65c. The locked devkitARM 3DSX build and the full Linux
