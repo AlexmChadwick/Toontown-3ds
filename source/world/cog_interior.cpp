@@ -327,10 +327,15 @@ void CogInterior::drawElevator(render::Renderer& renderer, const Anchor& a, floa
         Mtx_Translate(&door, (side ? -1.0f : 1.0f) * 3.5f * (1.0f - open), 0, 0, true);
         renderer.drawModel(leaf, door);
     }
-    // ElevatorUtils lights the numbered floor button.  The nodes are baked
-    // separately so the inactive lights are absent rather than merely dimmed.
-    render::Model& light = const_cast<render::Model&>(elevatorFloorLights_[floor_ % 5]);
-    if (light.loaded()) renderer.drawModel(light, cab);
+    // DistributedSuitInterior shows only the installed floors in each cab.
+    for (int i = 0; i < 5 && i < numFloors_; ++i) {
+        auto& light = const_cast<render::Model&>(elevatorFloorLights_[i]);
+        if (!light.loaded()) continue;
+        const float tint = i == floor_ ? 1.0f : 0.5f;
+        renderer.setBaseTint(tint, tint, tint, 1);
+        renderer.drawModel(light, cab);
+    }
+    renderer.setBaseTint(1, 1, 1, 1);
 }
 
 void CogInterior::shutdown() {

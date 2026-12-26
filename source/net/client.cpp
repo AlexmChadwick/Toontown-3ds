@@ -5445,7 +5445,11 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
 
 bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t fieldId) {
     if (fieldId == dc::DistributedElevator::k_setBldgDoId) e.buildingDoId = r.u32();
-    else if (fieldId == dc::DistributedElevator::k_setState) {
+    else if (fieldId == dc::DistributedElevatorExt::k_setFloor) {
+        const int8_t floor = r.i8();
+        if (!r.ok()) return false;
+        e.floor = floor;
+    } else if (fieldId == dc::DistributedElevator::k_setState) {
         char state[sizeof(e.state)];
         r.string(state, sizeof(state));
         const int16_t ts = r.i16();

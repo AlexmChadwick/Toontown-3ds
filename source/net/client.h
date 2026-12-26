@@ -442,6 +442,7 @@ struct CogElevator {
     // (set*InteriorZone, sent to the riders when it leaves; 0 until then).
     uint16_t classId = 0;
     int8_t origin = -1;
+    int8_t floor = -1; // Exterior floor indicator, -1 when all lamps are off.
     uint32_t destZone = 0;
     // DistributedCogKart (Bossbot HQ golf karts to the country clubs): placed by setPosHpr.
     float x = 0, y = 0, z = 0, h = 0;
