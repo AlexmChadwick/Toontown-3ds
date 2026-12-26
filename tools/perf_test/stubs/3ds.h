@@ -4,6 +4,3 @@
 using u16 = uint16_t;
 
 using s16 = int16_t;
-struct circlePosition {
-    s16 dx = 0, dy = 0;
-};

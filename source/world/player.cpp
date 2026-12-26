@@ -1,3 +1,4 @@
+#include "core/input.h"
 #include "world/player.h"
 
 #include <cmath>
@@ -24,8 +25,6 @@ constexpr float kJumpVelocity = 24.0f;
 constexpr float kStepDown = 1.5f; // largest drop followed without falling (stairs, kerbs)
 constexpr float kGravity = 64.348f; // direct/controls/GravityWalker.py
 
-constexpr float kPadDeadzone = 24.0f;
-constexpr float kPadMax = 150.0f;
 // LocalAvatar.initCameraPositions, position 0: camHeight = max(toon height, 3), the eye at
 // (0, -3 camHeight, camHeight) and the look-at at (0, 1.5, camHeight), level with the head.
 constexpr float kCamBackPerHeight = 3.0f;
@@ -53,13 +52,6 @@ constexpr float kDegToRad = 3.14159265f / 180.0f;
 // otp/otpbase/OTPGlobals.py WalkCutOff / RunCutOff.
 constexpr float kWalkCutOff = 0.5f;
 constexpr float kRunCutOff = 8.0f;
-
-float axis(s16 v) {
-    float f = static_cast<float>(v);
-    if (fabsf(f) < kPadDeadzone) return 0.0f;
-    f = (f > 0 ? f - kPadDeadzone : f + kPadDeadzone) / (kPadMax - kPadDeadzone);
-    return f > 1.0f ? 1.0f : (f < -1.0f ? -1.0f : f);
-}
 
 } // namespace
 
@@ -147,8 +139,8 @@ void Player::update(const Input& in, float dt) {
 }
 
 void Player::locomote(const Input& in, float dt, const CollisionWorld* world) {
-    const float fwd = axis(in.pad.dy);
-    const float turn = axis(in.pad.dx);
+    const float fwd = input::axis(in.pad.dy);
+    const float turn = input::axis(in.pad.dx);
 
     const bool slow = (in.held & KEY_B) != 0;
     turnRate_ = -turn * (slow || disguised_ ? kRotateSlow : kRotateSpeed);
@@ -228,9 +220,9 @@ void Player::camera(const Input& in, float dt) {
     float orbit = 0.0f;
     if (in.held & KEY_L) orbit += kCamOrbitSpeed;
     if (in.held & KEY_R) orbit -= kCamOrbitSpeed;
-    orbit -= axis(in.cstick.dx) * kCamOrbitSpeed;
+    orbit -= input::axis(in.cstick.dx) * kCamOrbitSpeed;
     camYawOffset_ += orbit * dt;
-    camPitch_ += axis(in.cstick.dy) * 60.0f * dt;
+    camPitch_ += input::axis(in.cstick.dy) * 60.0f * dt;
     camPitch_ = camPitch_ < -5.0f ? -5.0f : (camPitch_ > 60.0f ? 60.0f : camPitch_);
     if (orbit == 0.0f && speed_ != 0.0f) camYawOffset_ -= camYawOffset_ * (1.0f - expf(-kCamRecenterRate * dt));
 

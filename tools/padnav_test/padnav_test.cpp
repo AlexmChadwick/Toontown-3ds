@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "core/input.h"
 #include "core/log.h"
 #include "ui/focus.h"
 #include "ui/pad_tables.h"
@@ -42,6 +43,115 @@ int tap(FocusGroup& group, int x, int y) {
 
 bool lastLogIs(const char* line) {
     return std::strcmp(tt::log::recent(0), line) == 0;
+}
+
+void testSticksAndResume() {
+    using namespace tt::input;
+    ResumeState events;
+    CHECK(events.take() == Resume::None);
+    events.restore();
+    CHECK(events.take() == Resume::Home);
+    CHECK(events.take() == Resume::None);
+    events.wake();
+    events.restore();
+    CHECK(events.take() == Resume::Wake);
+    CHECK(events.take() == Resume::None);
+    events.restore();
+    events.wake();
+    CHECK(events.take() == Resume::Wake);
+
+    CHECK(axis(-32768) == -1 && axis(32767) == 1);
+    CHECK(axis(150) == 1 && axis(-150) == -1);
+    CHECK(axis(24) == 0 && axis(-24) == 0 && axis(0) == 0);
+    CHECK(axis(25) > 0 && axis(-25) == -axis(25));
+    CHECK(axis(87) == .5f && axis(-87) == -.5f);
+
+    Filter filter;
+    touchPosition point{12, 34};
+    circlePosition pad{100, -120}, camera{0, 65};
+    const u32 stale = KEY_START | KEY_SELECT | KEY_TOUCH | KEY_DDOWN | KEY_A;
+    u32 held = stale, down = stale;
+    filter.sample(true, held, down, point, pad, camera);
+    CHECK(!held && !down && !point.px && !point.py);
+    CHECK(!pad.dx && !pad.dy && !camera.dx && !camera.dy);
+
+    // The sticks rearm independently. B is new even while A stays held.
+    pad = {24, -24};
+    camera = {25, 0};
+    held = down = stale | KEY_B;
+    filter.sample(false, held, down, point, pad, camera);
+    CHECK(held == KEY_B && down == KEY_B && !camera.dx);
+    pad = {-110, 90};
+    held = down = KEY_A;
+    filter.sample(false, held, down, point, pad, camera);
+    CHECK(!held && !down && pad.dx == -110 && pad.dy == 90);
+    camera = {0, -150};
+    held = down = KEY_DDOWN;
+    filter.sample(false, held, down, point, pad, camera);
+    CHECK(camera.dy == -150 && down == KEY_DDOWN);
+    held = down = KEY_A;
+    filter.sample(false, held, down, point, pad, camera);
+    CHECK(held == KEY_A && down == KEY_A);
+
+    // Old hardware has no camera sample. A neutral resume needs no extra frame.
+    pad = camera = {};
+    held = down = 0;
+    filter.sample(true, held, down, point, pad, camera);
+    pad = {0, 150};
+    filter.sample(false, held, down, point, pad, camera);
+    CHECK(pad.dy == 150 && !camera.dx && !camera.dy);
+}
+
+void testDirectionEdges() {
+    u32 held = KEY_DUP | KEY_DRIGHT | KEY_A, down = held;
+    tt::input::filterDirections(held, down);
+    CHECK(down == (KEY_DUP | KEY_A));
+    CHECK(held == (KEY_DUP | KEY_DRIGHT | KEY_A));
+    down = KEY_DRIGHT;
+    tt::input::filterDirections(held, down);
+    CHECK(down == KEY_DRIGHT);
+    held = down = kDpadKeys | KEY_B;
+    tt::input::filterDirections(held, down);
+    CHECK(held == KEY_B && down == KEY_B);
+}
+
+void testStylus() {
+    using namespace tt::input;
+    Filter filter;
+    Tap tap;
+    circlePosition pad{}, camera{};
+    auto scan = [&](u32 keys, touchPosition point, bool resume = false) {
+        u32 down = keys;
+        filter.sample(resume, keys, down, point, pad, camera);
+        if (resume) tap = {};
+        tap.update(down, keys, point);
+        return down;
+    };
+    CHECK(!scan(KEY_TOUCH, {0, 0}));
+    CHECK(!scan(KEY_TOUCH, {320, 1}));
+    CHECK(scan(KEY_TOUCH, {20, 20}) == KEY_TOUCH);
+    CHECK(!scan(KEY_TOUCH, {28, 20}));
+    CHECK(!scan(KEY_TOUCH, {1, 240}));
+    CHECK(tap.tracking && tap.last.px == 28);
+    scan(0, {});
+    CHECK(tap.released && tap.inside(20, 20, 9, 1));
+    CHECK(!tap.inside(21, 20, 9, 1) && !tap.inside(20, 20, 8, 1));
+    scan(0, {});
+    CHECK(!tap.released);
+    scan(KEY_TOUCH, {20, 20});
+    scan(KEY_TOUCH, {26, 26});
+    scan(KEY_TOUCH, {20, 20});
+    scan(0, {});
+    CHECK(!tap.released);
+    scan(KEY_TOUCH, {20, 20});
+    scan(0, {}, true);
+    CHECK(!tap.released);
+    scan(KEY_TOUCH, {319, 239}, true);
+    CHECK(!scan(KEY_TOUCH, {319, 239}) && !tap.tracking);
+    scan(0, {});
+    CHECK(!tap.released && scan(KEY_TOUCH, {319, 239}) == KEY_TOUCH);
+    scan(0, {});
+    CHECK(tap.released);
 }
 
 void testList() {
@@ -391,6 +501,9 @@ void testBookTables() {
 } // namespace
 
 int main() {
+    testSticksAndResume();
+    testDirectionEdges();
+    testStylus();
     testList();
     testDisabledSkipped();
     testGridAndWrap();
