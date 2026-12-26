@@ -259,16 +259,11 @@ void SuitActors::drawReal(render::Renderer& renderer, const Actor& a, const C3D_
     const render::Anim* battle = losing ? &body.loseClip
                                  : battleName && a.pose.anim != 13 ? battleClip(b, battleName) : nullptr;
     const render::Anim& clip = battle ? *battle : a.pose.anim == kSuitWalk && body.walk.loaded() ? body.walk : body.neutral;
-    float t = a.animTime;
-    if (battle) {
-        t = static_cast<s32>(nowMs_ - a.clipStartMs) / 1000.0f;
-        const float last = (clip.numFrames() - 1) / clip.fps();
-        t = t < 0 ? 0 : t > last ? last : t;
-    }
+    const float t = battle ? static_cast<s32>(nowMs_ - a.clipStartMs) / 1000.0f : a.animTime;
     if (clip.loaded() && clip.numVertices() == model.numVertices()) {
         u32 fa, fb;
         float blend;
-        render::sampleClip(clip, t, &fa, &fb, &blend);
+        render::sampleClip(clip, t, &fa, &fb, &blend, !battle);
         renderer.drawMorph(model, clip, fa, fb, blend, m, &tints, deptLoaded_ ? slot : nullptr);
         if (clip.hasAttach() && !a.skelecog) { // a skelecog has no head of its own
             if (Head* h = head(info->code)) {

@@ -504,10 +504,7 @@ void CfoMechanics::draw(BossFrame& frame, render::Model* models, uint32_t nowMs)
             float blend = 0;
             const float seconds = (nowMs - child.stateMs) / 1000.0f;
             if (clipIndex) {
-                const float sample = std::min(seconds * clip.fps(), float(clip.numFrames() - 1));
-                first = static_cast<u32>(sample);
-                second = std::min(first + 1, clip.numFrames() - 1);
-                blend = sample - first;
+                render::sampleClip(clip, seconds, &first, &second, &blend, false);
             } else {
                 render::sampleClip(clip, seconds * child.velocity / std::max(.1f, 4 * child.scale), &first, &second, &blend);
             }

@@ -75,12 +75,6 @@ float wrap180(float h) {
     return h;
 }
 
-// Once-only clips hold their last frame.
-float clampOnce(const render::Anim& clip, float t) {
-    const float last = (clip.numFrames() - 1) / clip.fps();
-    return t < 0 ? 0 : (t > last ? last : t);
-}
-
 } // namespace
 
 bool CCharActors::loadGraph(Actor& a, const char* path) {
@@ -407,7 +401,7 @@ void CCharActors::sample(Actor& a, float t, const CollisionWorld* collision) {
     const float startLen = walkStart.loaded() ? walkStart.duration() : 0.0f;
     if (t < startLen) {
         a.clip = kWalkStart;
-        a.clipTime = clampOnce(walkStart, t);
+        a.clipTime = t;
         if (a.numSeg) a.x = a.seg[0].start[0], a.y = a.seg[0].start[1], a.z = a.seg[0].start[2];
         return;
     }
@@ -449,7 +443,7 @@ void CCharActors::sample(Actor& a, float t, const CollisionWorld* collision) {
     const render::Anim& stop = a.clips[kNeutralStart];
     if (stop.loaded() && t < stop.duration()) {
         a.clip = kNeutralStart;
-        a.clipTime = clampOnce(stop, t);
+        a.clipTime = t;
     } else {
         a.clip = kNeutral;
         a.clipTime = (t - (stop.loaded() ? stop.duration() : 0.0f)) * a.info->neutralRate;
@@ -626,7 +620,8 @@ void CCharActors::draw(render::Renderer& renderer) {
         if (clip->loaded() && clip->numVertices() == a.model.numVertices()) {
             u32 fa, fb;
             float blend;
-            render::sampleClip(*clip, a.clipTime, &fa, &fb, &blend);
+            const bool looping = clip == &a.clips[kNeutral] || clip == &a.clips[kWalk];
+            render::sampleClip(*clip, a.clipTime, &fa, &fb, &blend, looping);
             renderer.drawMorph(a.model, *clip, fa, fb, blend, m);
         } else {
             renderer.drawModel(a.model, m);

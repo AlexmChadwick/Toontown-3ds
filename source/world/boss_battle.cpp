@@ -954,14 +954,7 @@ void BossBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t no
                 float blend = 0;
                 const bool looping = std::strstr(currentClip_, "neutral") || !std::strcmp(currentClip_, "Ff_speech") ||
                                      !std::strcmp(currentClip_, "wave");
-                if (looping) {
-                    render::sampleClip(animation, clipTime_, &first, &second, &blend);
-                } else {
-                    const float sample = std::min(clipTime_ * animation.fps(), float(animation.numFrames() - 1));
-                    first = static_cast<u32>(sample);
-                    second = std::min(first + 1, animation.numFrames() - 1);
-                    blend = sample - first;
-                }
+                render::sampleClip(animation, clipTime_, &first, &second, &blend, looping);
                 frame.renderer.drawMorph(models_[part], animation, first, second, blend, partWorld);
                 if (animation.hasAttach() && part < 2) {
                     C3D_Mtx attachment;

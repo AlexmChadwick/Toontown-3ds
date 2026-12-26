@@ -1189,17 +1189,6 @@ constexpr float kGoonAnimWalkRate = 2.8f; // GoonGlobals.ANIM_WALK_RATE
 constexpr float kGoonStunTime = 4.0f;     // DistributedGoon.__startRecoverTask stunTime
 constexpr float kGoonHeadHeight = 3.0f;   // Goon.createHead headHeight (head sphere at +0.8)
 
-// A one-shot clip held on its last frame.
-void sampleOnce(const render::Anim& anim, float t, u32* a, u32* b, float* blend) {
-    const u32 n = anim.numFrames();
-    float f = t * anim.fps();
-    if (f < 0) f = 0;
-    if (f > float(n - 1)) f = float(n - 1);
-    *a = u32(f);
-    *b = *a + 1 < n ? *a + 1 : n - 1;
-    *blend = f - float(*a);
-}
-
 } // namespace
 
 // PathEntity.makePathTrack(goon, velocity, turnTime=T_TURN): per leg a 3 s LerpHpr to the leg's
@@ -1383,10 +1372,10 @@ void Level::drawGoons(render::Renderer& renderer) const {
         float blend = 0;
         if (g.mode == GoonMode::Stunned) { // collapse, held (pose 'collapse', 48)
             clip = &goonClips_[k][kGoonCollapse];
-            if (clip->loaded()) sampleOnce(*clip, t, &a, &b, &blend);
+            if (clip->loaded()) render::sampleClip(*clip, t, &a, &b, &blend, false);
         } else if (g.mode == GoonMode::Recovery) {
             clip = &goonClips_[k][kGoonRecovery];
-            if (clip->loaded()) sampleOnce(*clip, t, &a, &b, &blend);
+            if (clip->loaded()) render::sampleClip(*clip, t, &a, &b, &blend, false);
         } else if (clip->loaded()) {
             // setPlayRate(velocity / (ANIM_WALK_RATE * scale), 'walk'); paused while attacking.
             const float rate = spec_.number(*e, "velocity", 4.0f) / (kGoonAnimWalkRate * scale);

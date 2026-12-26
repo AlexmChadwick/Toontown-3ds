@@ -610,14 +610,9 @@ void CjBattle::drawBoss(BossFrame& frame, const net::BossState& state) {
         u32 first = 0;
         u32 second = 0;
         float blend = 0;
-        if (std::strstr(assets_.currentClip, "neutral") || !std::strcmp(assets_.currentClip, "Ff_speech")) {
-            render::sampleClip(animation, assets_.clipTime, &first, &second, &blend);
-        } else {
-            const float sample = std::min(assets_.clipTime * animation.fps(), float(animation.numFrames() - 1));
-            first = static_cast<u32>(sample);
-            second = std::min(first + 1, animation.numFrames() - 1);
-            blend = sample - first;
-        }
+        const bool looping = std::strstr(assets_.currentClip, "neutral") ||
+                             !std::strcmp(assets_.currentClip, "Ff_speech");
+        render::sampleClip(animation, assets_.clipTime, &first, &second, &blend, looping);
         frame.renderer.drawMorph(assets_.models[part], animation, first, second, blend, partWorld);
         if (animation.hasAttach() && part < 2) {
             C3D_Mtx attachment;
