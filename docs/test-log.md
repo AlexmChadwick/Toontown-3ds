@@ -7,6 +7,33 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-26, audio lifecycle and zone changes, 6d056b9
+
+Linux `tools/perf_test/run.sh` passed, including the real audio worker with
+a host DSP stand-in under ASan and UBSan. Tested allocation failures, bad
+TSND spans, stale handles, voice stealing, zone loop cleanup, interrupted
+fades, pending replacement, reinit and a simulated join timeout. Checked
+215 cached TSND layouts and compared 18 RomFS effect prefixes. ShellCheck,
+3DSX, CIA and CIA profile checks passed. No source warnings. The linker
+warned about the missing GNU stack note in devkitARM crtn.o.
+
+Old 3DS Azahar, offline, Linux Null output. Samples through script completion,
+including loads. Memory columns are KiB.
+
+| Run | FPS range | Peak heap | Min free linear | Min free VRAM |
+| --- | --- | --- | --- | --- |
+| 3DSX, DSP unmapped, silent | 10.0 to 30.7 | 4802 | 10956 | 4194 |
+| Installed CIA, no firmware, silent | 11.3 to 30.7 | 3776 | 10956 | 4194 |
+| Installed CIA, emulator DSP placeholder | 0.7 to 30.8 | 4830 | 10444 | 4194 |
+
+All ran forward and reached Donald's Dock. The 3DSX returned to TTC and
+also visited 10000 through prefix matching. Both CIA runs passed boot and
+run captures on both screens. The placeholder run logged NDSP initialization,
+DSP music and SFX playback, and requests for the Dock and TTC tracks.
+The 0.7 fps sample on return preceded the TTC music request. Place loading
+took 1240 ms of that 1337 ms frame. Settled TTC samples were 29.9 to 30.0 fps.
+No emulator panics. No audible output, hardware or HOME close verification.
+
 ### 2026-12-15, QA-20261119-671 club floor door limit and record tests
 
 Host and build checks on Linux only. No emulator or hardware run, so no new
