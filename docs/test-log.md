@@ -3531,3 +3531,12 @@ and XYH packet produced (1, -2), 30 degrees and neutral on the next frame.
 The truncated reset emitted no event. ARMv6K -O2 compilation of the
 remote unit passed with warnings as errors. No console, emulator, live
 crossplay, FPS, heap, linear or VRAM measurement in this pass.
+
+### 2026-12-25 Bottom-screen GUI host coverage
+
+Host and ARM syntax checks passed for tab switching, panel priority and
+Groups input. The Groups Python suite passed all 68 tests against the
+pinned upstream revision. ShellCheck and Bash syntax checks passed for both
+updated runners. Native executable tests and 3DS packaging were waiting
+for the shared build lock when these results were recorded. Emulator and
+hardware FPS and memory readings are unavailable for this pass.
