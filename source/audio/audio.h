@@ -54,11 +54,13 @@ bool available();
 
 // Music. path e.g. "romfs:/baked/audio/ttc_nbrhood.tsnd". loop=true uses the
 // file's loop points (whole track for the baked music). Replaces any current
-// track immediately. Returns false on a missing/invalid file (logged).
-// fadeInMs > 0 ramps the volume up from silence over that time (zone-change crossfade:
+// track immediately unless stopMusic requested a fade. During fade-out the
+// latest validated request starts at silence when the old track stops.
+// Returns false on a missing/invalid file (logged).
+// fadeInMs > 0 ramps the volume up from silence over that time (zone change:
 // the old track is faded out with stopMusic(fadeMs) first, there is one music stream).
 bool playMusic(const char* path, bool loop = true, int fadeInMs = 0);
-// fadeMs = 0 stops now; otherwise fades out linearly, then stops.
+// fadeMs = 0 stops now; otherwise fades out linearly, then stops. Cancels any pending track.
 void stopMusic(int fadeMs = 0);
 bool musicPlaying();
 void setMusicVolume(float v); // 0..1, default 0.8 (upstream base.playMusic volume)
@@ -73,6 +75,8 @@ void freeSfx(SfxId id); // stops any voice playing it
 // (used for the upstream footstep loops). With all voices busy the oldest
 // non-looping voice is stolen (or the oldest voice if all loop).
 VoiceHandle playSfx(SfxId id, float volume = 1.0f, float pan = 0.0f, bool loop = false);
+// Retire old place loops and lookahead. Let transition one-shots finish.
+void stopZoneLoops();
 void stopVoice(VoiceHandle v);
 bool voicePlaying(VoiceHandle v);
 void setVoiceVolume(VoiceHandle v, float volume, float pan = 0.0f);

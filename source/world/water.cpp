@@ -75,11 +75,11 @@ void Water::setZone(uint32_t zoneId, render::Renderer& renderer) {
         active_ = false;
         hasWhiteFog_ = false;
     }
-    if (active_ && sfxStroke_ == audio::kInvalidSfx) {
-        sfxStroke_ = audio::loadSfx(kSfxStroke);
-        sfxUnderwater_ = audio::loadSfx(kSfxUnderwater);
-        sfxSubmerge_ = audio::loadSfx(kSfxSubmerge);
-    } else if (!active_) {
+    if (active_) {
+        if (sfxStroke_ == audio::kInvalidSfx) sfxStroke_ = audio::loadSfx(kSfxStroke);
+        if (sfxUnderwater_ == audio::kInvalidSfx) sfxUnderwater_ = audio::loadSfx(kSfxUnderwater);
+        if (sfxSubmerge_ == audio::kInvalidSfx) sfxSubmerge_ = audio::loadSfx(kSfxSubmerge);
+    } else {
         unloadSounds();
     }
     applyFog(renderer);
@@ -105,13 +105,15 @@ bool Water::update(float toonX, float toonY, float toonZ, float cameraZ, bool mo
         cameraSubmerged_ = cameraUnder;
         // __submergeCamera / __emergeCamera: underwater fog and the looping water ambience.
         audio::stopVoice(underwaterVoice_);
-        underwaterVoice_ = cameraUnder ? audio::playSfx(sfxUnderwater_, 0.8f, 0.0f, true) : audio::kNoVoice;
+        underwaterVoice_ = audio::kNoVoice;
         applyFog(renderer);
     }
+    if (cameraUnder && !audio::voicePlaying(underwaterVoice_))
+        underwaterVoice_ = audio::playSfx(sfxUnderwater_, 0.8f, 0.0f, true);
     // Walk.__swim: the stroke loop plays while moving, and only with the camera underwater
     // (setSwimSoundAudible).
     const bool stroke = toonSubmerged_ && cameraSubmerged_ && moving;
-    if (stroke && strokeVoice_ == audio::kNoVoice) {
+    if (stroke && !audio::voicePlaying(strokeVoice_)) {
         strokeVoice_ = audio::playSfx(sfxStroke_, 1.0f, 0.0f, true);
     } else if (!stroke && strokeVoice_ != audio::kNoVoice) {
         audio::stopVoice(strokeVoice_);

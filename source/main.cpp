@@ -331,6 +331,7 @@ int main() {
     // Streets play the hood's town music (TownLoader.musicFile), interiors its activity
     // music (activityMusicFile); docs/design/audio.md. Falls back to the playground track.
     auto playPlaceMusic = [&](u32 zone) {
+        if (!tt::audio::available()) return;
         const tt::world::PlaceKind kind = tt::world::placeKind(zone);
         if (kind == tt::world::PlaceKind::Playground) {
             playHoodMusic(zone);
@@ -358,9 +359,13 @@ int main() {
                                    tt::audio::kInvalidSfx};
     int numAmbient = 0;
     float ambientTimer = 6.0f;
-    auto loadAmbient = [&](u32 zone) {
+    auto clearAmbient = [&]() {
         for (int i = 0; i < numAmbient; i++) tt::audio::freeSfx(ambient[i]);
         numAmbient = 0;
+        ambientTimer = 6.0f;
+    };
+    auto loadAmbient = [&](u32 zone) {
+        clearAmbient();
         if (tt::world::placeKind(zone) != tt::world::PlaceKind::Playground) return;
         static const char* const kTt[] = {"romfs:/baked/audio/amb_tt_bird1.tsnd", "romfs:/baked/audio/amb_tt_bird2.tsnd",
                                           "romfs:/baked/audio/amb_tt_bird3.tsnd"};
@@ -386,7 +391,6 @@ int main() {
             if (id != tt::audio::kInvalidSfx) ambient[numAmbient++] = id;
         }
     };
-    loadAmbient(2000);
     const tt::audio::SfxId sfxDecompress = tt::audio::loadSfx("sdmc:/3ds/toontown3ds/data/audio/toon_decompress.tsnd");
     float squishAge = -1.0f; // Toon.enterSquish / stunToon after a factory stomper (world/level.*)
     float zapStunAge = -1.0f; // stunToon after a goon's zap
@@ -396,6 +400,18 @@ int main() {
     const tt::audio::SfxId sfxClick = tt::audio::loadSfx("romfs:/baked/audio/gui_click.tsnd");
     tt::audio::VoiceHandle footsteps = tt::audio::kNoVoice;
     tt::world::ToonAnim footstepAnim = tt::world::kAnimNeutral;
+    auto leaveZoneAudio = [&]() {
+        tt::audio::stopZoneLoops();
+        footsteps = tt::audio::kNoVoice;
+        footstepAnim = tt::world::kAnimNeutral;
+        clearAmbient();
+    };
+    auto enterZoneAudio = [&](u32 from, u32 dest) {
+        if (tt::world::hoodOf(dest) != tt::world::hoodOf(from) ||
+            tt::world::placeKind(dest) != tt::world::placeKind(from))
+            playPlaceMusic(dest);
+        loadAmbient(dest);
+    };
 
     C3D_RenderTarget* bottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
 
@@ -644,6 +660,8 @@ int main() {
         cchars.setZone(canonical);
         fishing.setZone(canonical, place.pointsPath());
         suits.setZone(canonical);
+        leaveZoneAudio();
+        enterZoneAudio(systemsZone, canonical);
         systemsZone = canonical; // the tutorial keeps its own subset
         float x, y, z, h;
         place.arrival(0, &x, &y, &z, &h);
@@ -709,7 +727,10 @@ int main() {
             playHoodMusic(2000);
     };
     if (inFrontEnd) playFrontEndMusic(1);
-    else playHoodMusic(2000);
+    else {
+        playHoodMusic(2000);
+        loadAmbient(2000);
+    }
 
     u64 lastTick = svcGetSystemTick();
     u64 fpsTick = lastTick;
@@ -798,6 +819,7 @@ int main() {
                 }
                 inFrontEnd = false;
                 frontEndMusic = 0;
+                loadAmbient(place.zoneId());
                 playPlaceMusic(place.zoneId()); // the place's own track replaces the front end's
                 releaseFrontEndArt = true; // after this frame's C3D_FrameBegin fence
                 localLookFromServer = false;
@@ -855,6 +877,7 @@ int main() {
         if (netStarted && net.fatal()) {
             remoteToons.clear();
             transition.reset(); // a transition in progress is abandoned with the session
+            leaveZoneAudio();
             frontEnd.reset();
             inFrontEnd = true;
             continue;
@@ -1121,6 +1144,8 @@ int main() {
         if (place.zoneId() != systemsZone) {
             TT_LOG("place: zone %lu loaded outside a transition; syncing zone systems",
                    static_cast<unsigned long>(place.zoneId()));
+            leaveZoneAudio();
+            enterZoneAudio(systemsZone, place.zoneId());
             syncZoneSystems();
         }
         if (autotest.active() && !strncmp(autotest.label(), "book: ", 6)) {
@@ -2599,7 +2624,7 @@ int main() {
                    double(player.z()), double(player.groundZ()));
             loggedAnim = anim;
         }
-        if (anim != footstepAnim) {
+        if (anim != footstepAnim || (footsteps && !tt::audio::voicePlaying(footsteps))) {
             // LocalAvatar: looping walk/run footsteps follow the motion state; none while airborne.
             tt::audio::stopVoice(footsteps);
             footsteps = tt::audio::kNoVoice;
@@ -2781,11 +2806,7 @@ int main() {
             auto finishZoneStream = [&]() {
                 const tt::world::Exit arrivalExit = place.exitAt(zoneAx, zoneAy, zoneAz);
                 lastExitZone = arrivalExit.kind != tt::world::Exit::None ? arrivalExit.targetZone : zoneFrom;
-                if (tt::world::hoodOf(zoneDest) != tt::world::hoodOf(zoneFrom) ||
-                    tt::world::placeKind(zoneDest) != tt::world::placeKind(zoneFrom)) {
-                    playPlaceMusic(zoneDest);
-                }
-                loadAmbient(zoneDest);
+                enterZoneAudio(zoneFrom, zoneDest);
                 transition.notifyLoaded(zoneDest, place, player, netStarted ? &net : nullptr);
                 const u32 playable = static_cast<u32>(osGetTime() - zoneT0);
                 const u32 streamMs = static_cast<u32>(osGetTime() - zoneStreamT0);
@@ -2814,6 +2835,7 @@ int main() {
                 zonePhase = ZonePhase::Cover;
                 TT_LOG("load: cover zone %lu", static_cast<unsigned long>(zoneDest));
             } else if (zonePhase == ZonePhase::Cover) {
+                leaveZoneAudio();
                 remoteToons.clear();
                 const u32 previous = place.zoneId();
                 if (place.load(zoneDest)) {
@@ -2839,6 +2861,7 @@ int main() {
                     // there, or keep a pointer into a collision world just unloaded.
                     player.setCollision(nullptr);
                     if (place.load(previous)) {
+                        loadAmbient(previous);
                         syncZoneSystems();
                         place.arrival(zoneDest, &zoneAx, &zoneAy, &zoneAz, &zoneAh);
                         player.setCollision(&place.collision());
@@ -2865,6 +2888,7 @@ int main() {
             }
         } else if (zonePhase != ZonePhase::Idle) {
             // The transition was abandoned (disconnect, relocation). Don't leave the load screen up.
+            if (zonePhase == ZonePhase::Streaming) enterZoneAudio(zoneFrom, place.zoneId());
             animProps.finishLoading(true);
             ::tt::gpu::frameSync();
             zoneLoad.release();

@@ -124,13 +124,31 @@ struct Music {
     // Main-thread volume state.
     float volume = 0.8f;
     float fade = 1.0f;
-    float fadePerMs = 0.0f; // > 0 while fading out
-    float fadeInPerMs = 0.0f; // > 0 while fading in
-    u64 lastTick = 0;
+    float fadeStart = 1.0f;
+    bool fadingOut = false;
+    int durationMs = 0;
+    u64 fadeTick = 0;
     float appliedGain = -1.0f;
 };
 
 Music gMusic;
+
+// Only the main thread owns a pending track. Keep the validated file open
+// through the fade so a missing destination can still trigger caller fallback.
+struct Track {
+    FILE* file = nullptr;
+    TsndHeader hdr{};
+    TsndChannel ch[2]{};
+    bool loop = false;
+    int fadeInMs = 0;
+    int slots = 0;
+};
+Track gNext;
+
+void discardNext() {
+    if (gNext.file) fclose(gNext.file);
+    gNext = Track{};
+}
 
 void applyMusicGain() {
     float g = gMusic.volume * gMusic.fade;
@@ -318,8 +336,8 @@ void sendCmd(Cmd c) {
 void releaseMusicFile() {
     if (gMusic.file) fclose(gMusic.file);
     gMusic.file = nullptr;
-    gMusic.fadePerMs = 0.0f;
-    gMusic.fadeInPerMs = 0.0f;
+    gMusic.durationMs = 0;
+    gMusic.fadingOut = false;
     gMusic.eof = false;
 }
 
@@ -450,6 +468,7 @@ bool init() {
 void shutdown() {
     if (!gOk) return;
     gOk = false;
+    discardNext();
     if (gMusic.thread) {
         // A stalled read still owns the file, ring and DSP channels. Leave
         // them intact for process teardown if the exit deadline expires.
@@ -472,9 +491,41 @@ void shutdown() {
 
 bool available() { return gOk; }
 
+static bool startNext() {
+    stopMusicNow();
+    Music& m = gMusic;
+    m.file = gNext.file;
+    m.hdr = gNext.hdr;
+    memcpy(m.ch, gNext.ch, sizeof(m.ch));
+    m.numSlots = gNext.slots;
+    m.loop = gNext.loop && (m.hdr.flags & kFlagLoop);
+    const int fadeInMs = gNext.fadeInMs;
+    gNext = Track{};
+    m.filePos = -1;
+    m.cursor = 0;
+    m.eof = false;
+    m.nextSlot = 0;
+    m.ioError = false;
+    memset(m.wb, 0, sizeof(m.wb));
+    m.fade = fadeInMs > 0 ? 0.0f : 1.0f;
+    m.fadeStart = m.fade;
+    m.fadingOut = false;
+    m.durationMs = fadeInMs;
+    setupMusicChannels();
+    sendCmd(Cmd::Start);
+    if (!m.streaming) {
+        TT_LOG("audio: music startup read error");
+        releaseMusicFile();
+        m.ioError = false;
+        return false;
+    }
+    m.fadeTick = osGetTime();
+    return true;
+}
+
 bool playMusic(const char* path, bool loop, int fadeInMs) {
     if (!gOk || !gMusic.thread || !gMusic.ring || !path || !*path) return false;
-    stopMusicNow();
+    discardNext();
 
     FILE* f = fopen(path, "rb");
     if (!f) {
@@ -482,7 +533,7 @@ bool playMusic(const char* path, bool loop, int fadeInMs) {
         return false;
     }
     setvbuf(f, nullptr, _IONBF, 0); // fread straight into linear memory, no stdio buffer
-    Music& m = gMusic;
+    Track& m = gNext;
     if (!readHeader(f, path, m.hdr, m.ch)) {
         fclose(f);
         return false;
@@ -496,41 +547,27 @@ bool playMusic(const char* path, bool loop, int fadeInMs) {
         return false;
     }
     m.file = f;
-    m.filePos = -1;
-    m.numSlots = slots;
-    m.loop = loop && (m.hdr.flags & kFlagLoop);
-    m.cursor = 0;
-    m.eof = false;
-    m.nextSlot = 0;
-    m.ioError = false;
-    memset(m.wb, 0, sizeof(m.wb));
-    m.fade = fadeInMs > 0 ? 0.0f : 1.0f;
-    m.fadePerMs = 0.0f;
-    m.fadeInPerMs = fadeInMs > 0 ? 1.0f / float(fadeInMs) : 0.0f;
-    m.lastTick = osGetTime();
-    setupMusicChannels();
-    sendCmd(Cmd::Start);
-    if (!m.streaming) {
-        TT_LOG("audio: %s: read error", path);
-        fclose(m.file);
-        m.file = nullptr;
-        m.ioError = false;
-        return false;
-    }
+    m.slots = slots;
+    m.loop = loop;
+    m.fadeInMs = fadeInMs;
     TT_LOG("audio: music %s (%lu Hz, %u ch, %d slots)", path, (unsigned long)m.hdr.sampleRate,
            unsigned(m.hdr.channels), slots);
-    return true;
+    if (gMusic.fadingOut && gMusic.streaming) return true;
+    return startNext();
 }
 
 void stopMusic(int fadeMs) {
+    discardNext();
     if (!gOk || !gMusic.file) return;
-    if (fadeMs <= 0) {
+    if (fadeMs <= 0 || gMusic.fade <= 0.0f || !gMusic.streaming) {
         stopMusicNow();
         return;
     }
-    gMusic.fadePerMs = 1.0f / float(fadeMs);
-    gMusic.fadeInPerMs = 0.0f;
-    gMusic.lastTick = osGetTime();
+    if (gMusic.fadingOut) return;
+    gMusic.fadeStart = gMusic.fade;
+    gMusic.fadingOut = true;
+    gMusic.durationMs = fadeMs;
+    gMusic.fadeTick = osGetTime();
 }
 
 bool musicPlaying() { return gOk && gMusic.streaming; }
@@ -749,6 +786,13 @@ VoiceHandle playSfx(SfxId id, float volume, float pan, bool loop) {
     return (VoiceHandle(vo.gen) << 8) | VoiceHandle(pick + 1);
 }
 
+void stopZoneLoops() {
+    if (!gOk) return;
+    cancelPreparedSfx();
+    for (int v = 0; v < kNumSfxVoices; ++v)
+        if (gVoices[v].sfx != kInvalidSfx && gVoices[v].loop) stopVoiceIndex(v);
+}
+
 void stopVoice(VoiceHandle h) {
     if (!gOk) return;
     int v = voiceFromHandle(h);
@@ -797,32 +841,19 @@ void update() {
         m.ioError = false;
         TT_LOG("audio: music read error, stream stopped");
     }
-    if (m.file && m.fadeInPerMs > 0.0f) {
-        u64 now = osGetTime();
-        float dt = float(now - m.lastTick);
-        m.lastTick = now;
-        m.fade += dt * m.fadeInPerMs;
-        if (m.fade >= 1.0f) {
-            m.fade = 1.0f;
-            m.fadeInPerMs = 0.0f;
-        }
+    if (!m.file) return;
+    if (m.streaming && m.durationMs > 0) {
+        const u64 now = osGetTime();
+        if (now < m.fadeTick) m.fadeTick = now;
+        const u64 elapsed = now - m.fadeTick;
+        const float t = elapsed >= u64(m.durationMs) ? 1.0f : float(elapsed) / m.durationMs;
+        m.fade = m.fadingOut ? m.fadeStart * (1.0f - t) : t;
         applyMusicGain();
+        if (t == 1.0f) m.durationMs = 0;
     }
-    if (m.file && m.fadePerMs > 0.0f) {
-        u64 now = osGetTime();
-        float dt = float(now - m.lastTick);
-        m.lastTick = now;
-        m.fade -= dt * m.fadePerMs;
-        if (m.fade <= 0.0f) {
-            m.fade = 0.0f;
-            stopMusicNow();
-            return;
-        }
-        applyMusicGain();
-    }
-    // A finished non-looping track: release the file on the main thread.
-    if (m.file && !m.streaming) {
-        stopMusicNow();
+    if (!m.streaming || (m.fadingOut && !m.durationMs)) {
+        if (gNext.file) startNext();
+        else stopMusicNow();
     }
 }
 
