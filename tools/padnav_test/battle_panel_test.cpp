@@ -10,6 +10,7 @@
 #include "ui/suit_heads_atlas.h"
 #include "ui/tutorial_art.h"
 #include "world/battle_fx.h"
+#include "world/suit_tables.h"
 
 using namespace tt::world;
 using namespace tt::ui;
@@ -84,7 +85,11 @@ bool drawTutorialArrow(float, float, float, float, float, float) {
     ++frame.arrows;
     return true;
 }
-float LaffPulse::update(int) { return 1; }
+float LaffPulse::update(int hp) {
+    lastHp_ = hp;
+    startMs_ = osGetTime();
+    return change_;
+}
 bool drawLaffMeter(const LaffFace&, float, float, float, const C2D_Text*, const C2D_Text*, float) {
     return true;
 }
@@ -170,6 +175,10 @@ void testInventory() {
     f.tap(150, y);
     f.tap(80, frame.rows[6].y + 5);
     f.count[4][1] = 2;
+    f.input(KEY_DRIGHT);
+    f.draw();
+    assert(frame.shows("Fruit Pie Slice 2/5  Accuracy: Medium  Damage: 8  One Cog"));
+    f.input(KEY_A, BattleAction::Attack, 101, 4, 1);
     f.tap(115, y, BattleAction::Attack, 101, 4, 1);
 }
 
@@ -181,10 +190,20 @@ void testCogCard() {
     assert(frame.cards.size() == 1 && frame.cards[0].color == theme::kRed);
     assert(frame.shows("Money Bags") && frame.shows("Level 6"));
     assert(frame.heads.size() == 1 && frame.heads[0] == 21);
+    for (int i = 0; i < kNumSuitTypes; ++i) {
+        const auto& suit = kSuitTypes[i];
+        std::snprintf(cog.name, sizeof cog.name, "%s", suit.name);
+        std::snprintf(cog.code, sizeof cog.code, "%s", suit.code);
+        cog.level = suit.baseLevel + 1;
+        cog.hp = cog.maxHp = suit.hp[0];
+        f.draw();
+        assert(frame.shows(suit.name));
+        assert(frame.heads.size() == 1 && frame.heads[0] == i);
+    }
     cog.lured = true;
     cog.skelecog = true;
     f.draw();
-    assert(frame.heads.empty() && frame.shows("Lured") && !frame.shows("Level 6"));
+    assert(frame.heads.empty() && frame.shows("Lured") && !frame.shows("Level 8"));
     cog.skelecog = false;
     cog.code[0] = 0;
     f.draw();
