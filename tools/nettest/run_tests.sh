@@ -81,15 +81,17 @@ stop_server
 grep -E "ENTERED ZONE|CHECK FAILED|client test" "$OUT/estate.log"
 
 step reconnect
-start_server --drop-after 4
+start_server --drop-after 4 --partial-drop prefix
 "$OUT/nettest" client --fake-server --port "$PORT" --token dave --seconds 12 --expect-zone --expect-reconnect > "$OUT/client3.log" 2>&1 || fail=1
 stop_server
+grep -q "partial prefix queued" "$OUT/server.log" || fail=1
 grep -E "error in|retry in|ENTERED ZONE|LEFT ZONE|client test" "$OUT/client3.log"
 
 step "reconnect from a dynamic zone"
-start_server --drop-after 4
+start_server --drop-after 4 --partial-drop body
 "$OUT/nettest" client --fake-server --port "$PORT" --token erin --seconds 12 --dynamic-hop --expect-reconnect > "$OUT/client4.log" 2>&1 || fail=1
 stop_server
+grep -q "partial body queued" "$OUT/server.log" || fail=1
 grep -E "changing zone|dynamic|RELOCATED|ENTERED ZONE|client test" "$OUT/client4.log"
 
 if [ $fail -eq 0 ]; then echo "ALL NET TESTS PASSED"; else echo "NET TESTS FAILED"; fi

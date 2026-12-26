@@ -584,7 +584,11 @@ async def main():
     ap.add_argument('--clerks', choices=('stock', 'offers'), default='', help='opt-in service-clerk fixtures')
     ap.add_argument('--drop-after', type=float, default=0,
                     help='close the first in-zone connection after this many seconds (reconnect test)')
+    ap.add_argument('--partial-drop', choices=('prefix', 'body'),
+                    help='leave a partial heartbeat on the first connection before closing')
     args = ap.parse_args()
+    if args.partial_drop and not args.drop_after:
+        ap.error('--partial-drop requires --drop-after')
     if args.estate and args.host != '127.0.0.1':
         ap.error('The estate fixture requires loopback')
     dropped = [False]
@@ -596,6 +600,10 @@ async def main():
 
             async def dropper():
                 await asyncio.sleep(args.drop_after)
+                if args.partial_drop and not c.closed:
+                    frame = struct.pack('<HH', 2, CLIENT_HEARTBEAT)
+                    writer.write(frame[:1 if args.partial_drop == 'prefix' else 3])
+                    log(f'{c.peer} partial {args.partial_drop} queued')
                 log(f'{c.peer} dropping connection (--drop-after)')
                 c.close()
             asyncio.ensure_future(dropper())
