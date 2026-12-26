@@ -271,6 +271,8 @@ Use `only ratetoggle` for a single change that persists across launches.
 Use a test SD card. The first pacing sample can include startup work and
 writing screenshots can stall the game, so use `shots off` for timing.
 
+See the [physical Old 3DS capture checklist](docs/old-3ds-capture.md) for a complete run.
+
 For a repeatable on-device motion check, select a target in the game, then
 use the following world autotest file in an offline test session.
 
