@@ -115,7 +115,7 @@ Body names are `suitA`, `suitB`, `suitC`; suffixes are `_full` and `_low`. Full
 ordinary bodies preserve source triangles. A deterministic short-edge collapse
 reduces each ordinary low body to at most 327 triangles, leaving room for the
 largest head. All 32 static heads are shared across full and low bodies: they are
-already only 7–72 triangles. Low LOD begins **beyond 45 world units**. Head atlas
+already only 7-72 triangles. Low LOD begins **beyond 45 world units**. Head atlas
 resolution is the largest of 256/128/64 that fits a 64 KiB head-texture allowance;
 complete body-plus-head texture use is checked against 96 KiB. This retains source
 face detail where palette texture dimensions and formats allow it.
@@ -231,10 +231,10 @@ Tart's 0.5 scale and lips' -3.04 Z offset are baked through an identity holder.
 The manifest supplies the source splat variant scales and colors for the first
 three Throw gags and splash-from-splat (BattleProps.py:198-205,300-312).
 
-Toon-Up levels 0–2 (player levels 1–3) are feather, joke/megaphone and smooch:
+Toon-Up levels 0-2 (player levels 1-3) are feather, joke/megaphone and smooch:
 MovieHeal.py:34-44,133-161,232-252. The joke itself is chat text. Hat/cane are also
 provided for the next dance gag, eliminating ambiguity around level numbering.
-Throw and Squirt levels 0–2 use their listed first three props; the next Squirt
+Throw and Squirt levels 0-2 use their listed first three props; the next Squirt
 bottle is included too. Particle sprays, sound-wave particles and procedural object
 trajectories are runtime movie effects, not positions baked into these prop models.
 
@@ -354,7 +354,7 @@ across unrelated body variants.
 | **Total / 4096 KiB limit** | **2723.8** |
 | Remaining | 1372.2 |
 
-## Offline verification — 2026-10-24
+## Offline verification - 2026-10-24
 
 All 181 meshes, 1,455 clips, 432 joint tracks, three texture packs and 28 audio files pass binary validation. All 234 pre-existing Toon outputs match their pre-change SHA-256 hashes. Independent fresh-process repeats match every Cog, Toon, prop/icon and audio output byte-for-byte: toon: 1414 files, props: 28 files, audio: 29 files, suit: 635 files. Six mid-walk source/full/low comparisons cover every body and multiple departments; the contact sheet and image metrics are under `sdmc-out/previews/cogs/`. No make, Azahar or hardware test was run.
 

@@ -6,13 +6,13 @@ Reference paths are relative to `ref/open-toontown/` unless specified.
 ## 1. Upstream Architecture & Flow
 
 In original Disney Toontown and Open Toontown, avatar creation and naming are managed across:
-1. `toontown/makeatoon/MakeAToon.py` — Orchestrates character creation steps (Gender, Body, Color, Clothes, Name).
-2. `toontown/makeatoon/NameShop.py` — The GUI for selecting or typing a name.
-3. `toontown/makeatoon/NameGenerator.py` — Parses `phase_3/etc/NameMasterEnglish.txt`, provides categorized lists and random name generation.
-4. `otp/namepanel/PickANamePattern.py` & `toontown/makeatoon/TTPickANamePattern.py` — Encodes and decodes pattern tuples `[(p1, f1), (p2, f2), (p3, f3), (p4, f4)]` with prefix capitalization rules.
-5. `otp/namepanel/NameCheck.py` — Client-side validation for typed names (16 rule checks).
-6. `otp/login/AstronLoginManagerUD.py` — Server-side handling of avatar creation, pattern naming, typed name moderation/judging, name acknowledgment, and avatar deletion.
-7. `toontown/login/AvatarChooser.py` & `AvatarChoice.py` — Pick-a-Toon UI showing name review/approval badges, name acknowledgment, and avatar deletion.
+1. `toontown/makeatoon/MakeAToon.py` - Orchestrates character creation steps (Gender, Body, Color, Clothes, Name).
+2. `toontown/makeatoon/NameShop.py` - The GUI for selecting or typing a name.
+3. `toontown/makeatoon/NameGenerator.py` - Parses `phase_3/etc/NameMasterEnglish.txt`, provides categorized lists and random name generation.
+4. `otp/namepanel/PickANamePattern.py` & `toontown/makeatoon/TTPickANamePattern.py` - Encodes and decodes pattern tuples `[(p1, f1), (p2, f2), (p3, f3), (p4, f4)]` with prefix capitalization rules.
+5. `otp/namepanel/NameCheck.py` - Client-side validation for typed names (16 rule checks).
+6. `otp/login/AstronLoginManagerUD.py` - Server-side handling of avatar creation, pattern naming, typed name moderation/judging, name acknowledgment, and avatar deletion.
+7. `toontown/login/AvatarChooser.py` & `AvatarChoice.py` - Pick-a-Toon UI showing name review/approval badges, name acknowledgment, and avatar deletion.
 
 ---
 

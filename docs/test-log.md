@@ -1030,14 +1030,14 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
 
 ## Entries
 
-### 2026-10-23 — Phase 0 skeleton
+### 2026-10-23 - Phase 0 skeleton
 - **Target:** none.
 - **Result:** not built. devkitPro was not installed on the dev machine.
 
-### 2026-10-23 — Phase 1, `.3dsx`
+### 2026-10-23 - Phase 1, `.3dsx`
 - **Target:** Azahar 2123.3, Old 3DS mode, 1× resolution, Vulkan.
 - **Result:** PASS. The full autotest passes, with no panics in the Azahar log.
-- **FPS (top):** locked at 29.9–30.0 for the whole run (`C3D_FrameRate(30)`).
+- **FPS (top):** locked at 29.9-30.0 for the whole run (`C3D_FrameRate(30)`).
 - **Memory:**
 
   | Pool | Measured |
@@ -1071,13 +1071,13 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
     `Renderer::endWorld()` to reset alpha test and depth map before citro2d.
   - Fixed: the Map arrow was too equilateral to read its direction.
   - Expected (Phase 1): no collision. The toon walks through the raised plaza
-    (z≈3–4) on a flat z=0 plane.
+    (z≈3-4) on a flat z=0 plane.
 - **Checks:**
   - Movement speeds match upstream: 20 units/s forward, 10 back, ×0.4 walking with B.
   - Tank turning, L/R orbit, touch tabs, D-pad tabs and the toon colour picker
     (tint uniforms) all verified via logs and render-target dumps.
 
-### 2026-10-23 — Phase 1, `.cia`
+### 2026-10-23 - Phase 1, `.cia`
 - **Target:** Azahar 2123.3, Old 3DS mode.
 - **Result:** PASS. It installs with `azahar -i`, boots from NAND, the RomFS loads,
   SD logging works, and the full autotest passes.
@@ -1085,13 +1085,13 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   `FileSystemAccess`, `RomFs: RootPath`, and a missing `MemoryType: Application`.
   Without that last one Azahar hit "Unreachable code" in kernel memory setup.
 
-### 2026-10-23 — Phase 1, `.3dsx`
+### 2026-10-23 - Phase 1, `.3dsx`
 - **Target:** Azahar 2126.2, Old 3DS mode.
 - **Result:** PASS. The regression pass after the emulator update ran clean.
 - **CPU:** 2.1 ms idle and 8.1 ms at 32 toons (vs 3.5 / 13.4 ms on 2123.3, with the
   same build).
 
-### 2026-10-23 — Phase 2 integration (DNA playground, animation, collision, audio, SpeedChat, ETC1)
+### 2026-10-23 - Phase 2 integration (DNA playground, animation, collision, audio, SpeedChat, ETC1)
 - **Target:** Azahar 2126.2, Old 3DS mode, `.3dsx`, run with `tools/dev/azahar_test.sh`.
 - **Result:** PASS. The full autotest passes, with no panics.
 - **Scene:** the whole TTC playground assembled from DNA (`ttc_sz.ttm`) plus the animated
@@ -1123,10 +1123,10 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   read hitch; watch for it.
 - **SpeedChat tab and nametag:** draw correctly. The "Toon" nametag sits over the head.
 
-### 2026-10-23 — Phase 4 (DNA toons, front end, NPCs/treasures, HUD, zone change)
+### 2026-10-23 - Phase 4 (DNA toons, front end, NPCs/treasures, HUD, zone change)
 - **Target:** Azahar 2126.2, Old 3DS mode, local Open Toontown server.
 - **DNA toons:** 4 bots of different species/gender/size render with their own heads,
-  clothing and lashes. Parts stream in on the loader thread at 29.9–30 fps (was 7.8 fps
+  clothing and lashes. Parts stream in on the loader thread at 29.9-30 fps (was 7.8 fps
   with synchronous loads). LOD 250 is used beyond ~45 units.
 - **Front end (`autotest_fe`):** a new account → Make-a-Toon (cat girl, colour,
   shirt) → "Brown Cat" created, tutorial skipped, in zone 2000. Every screen was checked
@@ -1138,12 +1138,12 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
 - **Zone change:** Gag Shop door → zone 2519 through the quiet zone on the real
   server, and the shop clerks generate. Tested with stand-in interior files; the real
   interiors are pending. Tunnel 2132 resolves, and "not installed" shows a toast.
-- **Performance:** 166–171 draws, 13.1–13.3k tris, 30 fps, heap 1.9 MB (incl. a 1 MB
+- **Performance:** 166-171 draws, 13.1-13.3k tris, 30 fps, heap 1.9 MB (incl. a 1 MB
   socket buffer), linear 18 MB free.
 
-### 2026-10-23 — Streets, interiors, all playgrounds, teleport
+### 2026-10-23 - Streets, interiors, all playgrounds, teleport
 - **Target:** Azahar 2126.2, Old 3DS mode, local server.
-- **TTC playground from `2000.tz`:** 87–89 draws (was 171 as one model).
+- **TTC playground from `2000.tz`:** 87-89 draws (was 171 as one model).
 - **Silly Street (2100):** in through the tunnel and confirmed by the server as zone
   2132. 41 draws / 5.6k tris at the entrance. The toon walks out of the tunnel mouth
   facing the street.
@@ -1154,7 +1154,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   Brrrgh runs at 139 draws / 10.3k tris.
 - **Caveat:** the host Mac was busy during these runs, so the fps samples are noisy.
 
-### 2026-10-23 — All interiors (Antigravity: 536 buildings)
+### 2026-10-23 - All interiors (Antigravity: 536 buildings)
 - **Target:** Azahar 2126.2, Old 3DS mode, local server.
 - **Interior zone formula fixed** to upstream `zone - zone % 100 + 500 + block`
   (`DistributedBuildingAI.getExteriorAndInteriorZoneId`). The exit target is
@@ -1165,20 +1165,20 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
 - **SD data set:** about 147 MB of interiors (536 zones; the 265 legacy aliases are
   not installed).
 
-### 2026-10-23 — All exterior zones from `.tz` v2 (Codex streets2)
+### 2026-10-23 - All exterior zones from `.tz` v2 (Codex streets2)
 - **Target:** Azahar 2126.2, Old 3DS mode, local server. Codex's bake of all 25
   exterior zones with budgeted near/far LOD and DNA sign text.
-- **TTC playground (`2000.tz` v2):** 88–90 draws / 10.4k tris. Sign lettering renders
+- **TTC playground (`2000.tz` v2):** 88-90 draws / 10.4k tris. Sign lettering renders
   on the landmark buildings.
 - **Gag Shop 2519:** in and back out.
 - **Silly Street (cell 2132):** 44 draws / 5.2k tris. Building 70 → interior 2670, and
   back to street 2100.
 - **Teleport:** Donald's Dock (`1000.tz`) at 79 draws / 13.7k tris, then Daisy Gardens
   and The Brrrgh load. No PANIC, and no command-buffer guard hits.
-- **Known issue (fixed below):** zone loads ran on the main thread, about 0.4–1.5 s
-  (2100.tz took 1.46 s). During a load the fps dropped to 6–18 for about a second.
+- **Known issue (fixed below):** zone loads ran on the main thread, about 0.4-1.5 s
+  (2100.tz took 1.46 s). During a load the fps dropped to 6-18 for about a second.
 
-### 2026-10-23 — Asynchronous chunk streaming
+### 2026-10-23 - Asynchronous chunk streaming
 - **What changed.** `Zone` reads chunks on a loader thread (core 0, priority 0x31) into
   staging models, and the main thread swaps them in. A chunk changing LOD keeps drawing
   its old LOD until the new one arrives. Per-index validation moved from an SD scan at
@@ -1186,13 +1186,13 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
 - **Header load (parse + validation):**
   - 2000.tz: 535 → 90 ms
   - 2100.tz: 1.46 s → 0.25 s
-  - 1000.tz, 5000.tz, 3000.tz: 127–145 ms
+  - 1000.tz, 5000.tz, 3000.tz: 127-145 ms
 - **Arrival.** `Place::finishLoading` blocks until the first visible set is resident,
-  which takes 0.36–0.80 s. Arrivals have no pop-in, and the whole transition is 0.4–0.9 s.
-- **Walking.** Running across TTC holds 29–30 fps; before, it dipped to 20–23 fps while
+  which takes 0.36-0.80 s. Arrivals have no pop-in, and the whole transition is 0.4-0.9 s.
+- **Walking.** Running across TTC holds 29-30 fps; before, it dipped to 20-23 fps while
   chunks streamed. Zone changes still drop the fps for about one second.
 
-### 2026-10-23 — Classic characters (Antigravity chars bake)
+### 2026-10-23 - Classic characters (Antigravity chars bake)
 - **Target:** Azahar 2126.2, Old 3DS mode, local server.
 - **TTC:** the AI generates DistributedMickey (class 67) with `setWalk a->b`. Mickey
   loads in 0.18 s (`mickey_800` plus neutral and walk clips) and walks his graph. The
@@ -1203,7 +1203,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   the boat it rides is not implemented.
 - No PANIC.
 
-### 2026-10-24 — Zone transition fades
+### 2026-10-24 - Zone transition fades
 - **What changed.** Every zone change (door, tunnel, teleport) now fades the top screen
   to black over 0.4 s. For a door or tunnel, the toon keeps walking forward during the
   fade. The zone loads behind a fully black frame, then the screen fades back in.
@@ -1213,7 +1213,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   - teleports to DD, DG and BR
 - No PANIC.
 
-### 2026-10-24 — Street cogs: path search and net parse (host only, no Azahar)
+### 2026-10-24 - Street cogs: path search and net parse (host only, no Azahar)
 - **Target:** PC (clang++, macOS arm64), not a 3DS build: `tools/suit_test/run.sh` and the
   `tools/nettest` single-client scenario. `make -j4` also builds with zero warnings in `source/`.
 - **suit_path vs libtoontown:** 17 streets, 6,800 random queries (5,329 with a path). All
@@ -1225,7 +1225,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
 - **Not tested:** cogs on screen (Azahar), frame cost, SD load, hardware. The runtime
   (`world/suits.*`) is untested beyond compiling.
 
-### 2026-10-24 — Boat, minimaps, Gags tab, stairs, street cogs, chatter merge
+### 2026-10-24 - Boat, minimaps, Gags tab, stairs, street cogs, chatter merge
 - **Target:** Azahar 2126.2, Old 3DS mode, local server.
 - **Boat (DD).** The AI's DistributedBoat state cycles, and the ship sails `dd-e-w` /
   `dd-w-e` with Donald at the wheel aboard. The static boat was removed from `1000.tz`.
@@ -1243,7 +1243,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   AI's chatter timer did not fire during the run.
 - No PANIC.
 
-### 2026-10-24 — Fishing, sounds, profiler, shop, boat riding (wave 2 merges)
+### 2026-10-24 - Fishing, sounds, profiler, shop, boat riding (wave 2 merges)
 - **Target:** Azahar 2126.2, Old 3DS mode, local server.
 - **Fishing (TTC pond).** The toon walks onto a fishing spot (`.pts` anchor), sits, and
   the rod appears with the fishing panel. A cast at 78 % power lands the bob 21.8 units
@@ -1261,7 +1261,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   autotest's deck drop missed (it landed in the water), so boarding is still untested.
 - No PANIC.
 
-### 2026-10-24 — First street battle against the stock AI
+### 2026-10-24 - First street battle against the stock AI
 - **Target:** Azahar 2126.2, Old 3DS mode, local server, Silly Street.
 - **Battle flow, all against the real AI:**
   - The toon bumps a walking Cold Caller (level 3), and requestBattle → DistributedBattle
@@ -1275,7 +1275,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
     15-laff toon against a level-3 cog.
 - **Display.** The bottom panel shows the cog (name, level, HP bar), the gag grid with
   counts, and Pass/Run. Damage numbers pop over the fighters (−6 on the toon).
-- **Performance.** 29.9 fps throughout; the main thread is busy for 3.0–3.1 ms of the
+- **Performance.** 29.9 fps throughout; the main thread is busy for 3.0-3.1 ms of the
   33.4 ms frame.
 - **Not yet:**
   - real cog models and animations: placeholder boxes until Codex's bake lands
@@ -1283,7 +1283,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   - multi-toon battles and joining someone else's fight
 - No PANIC.
 
-### 2026-10-24 — Trolley and the Catching game, end to end
+### 2026-10-24 - Trolley and the Catching game, end to end
 - **Target:** Azahar 2126.2, Old 3DS mode, local server started with
   `AI_MINIGAME_ID=8 tools/server/start.sh` (forces Catch).
 - **Flow, all against the stock AI:**
@@ -1303,14 +1303,14 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
 - **Rendering.** The treehouse stage draws at 1,870 tris with the fruit models;
   29.9 fps.
 - **Not yet:**
-  - other minigames: aborted at once, which pays 1–7 beans
+  - other minigames: aborted at once, which pays 1-7 beans
   - the trolley car does not drive (static in the zone bake)
   - sit/eat animations
   - cogs walking on the catch stage
   - the gag purchase screen
 - No PANIC.
 
-### 2026-10-24 — Cog HQ courtyards (Antigravity coghq bake)
+### 2026-10-24 - Cog HQ courtyards (Antigravity coghq bake)
 - **Target:** Azahar 2126.2, Old 3DS mode, local server.
 - **Autotest teleports into all four courtyards**, each confirmed by the server:
   - Sellbot HQ 11000
@@ -1318,8 +1318,8 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   - Lawbot HQ 13000
   - Bossbot HQ 10000
 
-  Each loads in 0.18–0.37 s (`.tz` v2, 25–147 chunks) and holds 29.9 fps at 41–44
-  draws / 3.7–4.1k tris.
+  Each loads in 0.18-0.37 s (`.tz` v2, 25-147 chunks) and holds 29.9 fps at 41-44
+  draws / 3.7-4.1k tris.
 - **Known issues:**
   - Cashbot HQ shows horizontal line artefacts near the drop point (−48 z). It looks
     like a thin far-LOD sliver; needs a look at the bake.
@@ -1328,7 +1328,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
     in `place.cpp` but not driven by the autotest yet.
 - No PANIC.
 
-### 2026-10-24 — ToonTasks from an HQ Officer
+### 2026-10-24 - ToonTasks from an HQ Officer
 - **Target:** Azahar 2126.2, Old 3DS mode, local server.
 - **Flow:**
   1. Teleport into TTC Toon HQ (2520), where 4 HQ Officers generate at their desk
@@ -1337,12 +1337,12 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   3. The AI answers setMovie ASSIGN (mode 4: quest, reward, toNpc), and the dialog
      pages show on the bottom screen and in the officer's balloon.
   4. Done sends setMovieDone, and the AI clears.
-  5. setQuests arrives, and the Toon tab lists the task: "WANTED — a Flunky".
+  5. setQuests arrives, and the Toon tab lists the task: "WANTED - a Flunky".
 - **Progress text.** The progress counter text is not shown yet for this quest type.
 - **Autotest.** It can now start mid-script: `AUTOTEST_FROM="toon hq" tools/dev/azahar_test.sh ...`.
 - No PANIC.
 
-### 2026-10-24 — Gag purchase, a won battle, riding the boat
+### 2026-10-24 - Gag purchase, a won battle, riding the boat
 - **Target:** Azahar 2126.2, Old 3DS mode, local server. Each case was started part-way
   with `AUTOTEST_FROM`.
 - **Gag Shop.**
@@ -1362,7 +1362,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
     y 2..18, not the origin.
 - No PANIC.
 
-### 2026-10-24 — Whispers with the PC bot
+### 2026-10-24 - Whispers with the PC bot
 - **Setup.** `tools/server/smoke_test.py --whisper 100` whispers phrase 100 to every toon in
   view every 5 s.
 - **Received.** The 3DS client receives every whisper (`net: whisper 100 from 100000039`)
@@ -1371,7 +1371,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   SpeedChat pick then goes as setWhisperSCFrom to that toon only, with no public balloon.
   Sending was not exercised by the autotest.
 
-### 2026-10-24 — All implemented minigames, real Cogs, tailor, toon battle clips
+### 2026-10-24 - All implemented minigames, real Cogs, tailor, toon battle clips
 - **Target:** Azahar 2126.2, Old 3DS mode (muted from now on), local server with
   `AI_MINIGAME_ID=<id>`. Every game was reached by riding the TTC trolley, and none
   crashed. Beans are the PurchaseManager payout.
@@ -1396,7 +1396,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
 - **Full regression.** All 55 steps passed with Cog buildings, the factory and the
   mint/office merged.
 
-### 2026-10-24 — Elevators into Cog HQ facilities; AI dev test mode
+### 2026-10-24 - Elevators into Cog HQ facilities; AI dev test mode
 - **Dev test mode.** `AI_DEV=1 tools/server/start.sh` uses `tools/server/ai_dev.py`, which
   patches the stock AI in memory and leaves `ref/` untouched:
   - relaxes ToontownAccessAI and the elevator laff and Cog suit checks
@@ -1415,7 +1415,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   - Cog building elevators now hand off when their doors close with us aboard (the
     interior zone from the building block), but that path has not been exercised.
 
-### 2026-10-24 — Estates: client merged, server side missing
+### 2026-10-24 - Estates: client merged, server side missing
 - **Server side missing.** Copilot's estate client is merged, but stock Open Toontown
   never generates an EstateManager. `toontown/estate/EstateManagerAI.py`,
   `DistributedEstateAI.py` and `DistributedHouseAI.py` are empty 5-line classes.
@@ -1430,7 +1430,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
 - Sleep/HOME-menu resume.
 
 
-### 2026-10-24 — animrt: streamed Toon clips and runtime feature hooks (host/build only)
+### 2026-10-24 - animrt: streamed Toon clips and runtime feature hooks (host/build only)
 
 - **Target/build:** branch `animrt`, devkitARM 3DSX build with
   `DEVKITPRO=$HOME/devkitpro DEVKITARM=$HOME/devkitpro/devkitARM make -j4`.
@@ -1469,7 +1469,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   teleport and battle clips. Precise new hand props, facial assets and teleport
   hole/clipping choreography remain separate asset work and are not claimed tested.
 
-## 2026-10-24 — merges (animrt, racing, golf, battlefx, shtiker) and the Sellbot factory as a real level
+## 2026-10-24 - merges (animrt, racing, golf, battlefx, shtiker) and the Sellbot factory as a real level
 
 Azahar, Old 3DS mode, muted, against the local stock server (`AI_DEV=1`). Builds at main
 `c7ecc22`…`HEAD` (this entry), zero warnings in `source/`.
@@ -1477,7 +1477,7 @@ Azahar, Old 3DS mode, muted, against the local stock server (`AI_DEV=1`). Builds
 - **15 fps regression (animrt) fixed.** `ToonCache::pump()` called `C3D_FrameSync()` at the
   loop top, a second vsync wait per frame next to `C3D_FrameBegin(SYNCDRAW)`: 15.0 fps with
   29 ms in the "audio" lap. pump now runs right after FrameBegin (which already fenced the
-  previous GPU frame): 29.9 fps in TTC; 26–30 fps during emote/clip shots (the dips are the
+  previous GPU frame): 29.9 fps in TTC; 26-30 fps during emote/clip shots (the dips are the
   ~100 ms shot dumps). Racing's own build held 29.9 fps.
 - **Emotes (animrt):** autotest `emote: 0 wave`, `6 dance`, `13 bow`, `12 belly flop`,
   `9 applause` all play (dev AI grants the 25 emotes); screenshots show each pose.
@@ -1488,13 +1488,13 @@ Azahar, Old 3DS mode, muted, against the local stock server (`AI_DEV=1`). Builds
   kapow. Effects are small at the current fixed battle camera (MovieCamera port pending,
   Antigravity task `battlecam`).
 - **Golf (golf):** Acorn Acres loads; the `golf: board` helper did not seat the toon in a
-  kart on the stock server (no golf log lines) — open; to re-test with the golf author's
+  kart on the stock server (no golf log lines) - open; to re-test with the golf author's
   checklist (`docs/design/golf.md`).
 - **Sellbot factory (`world/level.*`, bake_level.py):**
   - Interior is SelbotLegFactory as 94 zone chunks (worst visible set 10,065 tris / 84
     draws / 748 KB textures); entrance placement (20.7, 21.2, 3.7) matches
     FactoryLevelMgr's first InterestingLocation (20, 21, 0).
-  - Visibility interest follows the zone underfoot (4–6 zones); the entrance door
+  - Visibility interest follows the zone underfoot (4-6 zones); the entrance door
     (CogDoorHandShake, DistributedDoorEntity) opens on contact, blocks while closed, and its
     VisibilityExtender shows the Lobby; the Lobby desk collision stops the toon as upstream.
   - Lobby Cold Callers / Mover & Shaker / Name Dropper generate as DistributedFactorySuit,
@@ -1505,11 +1505,11 @@ Azahar, Old 3DS mode, muted, against the local stock server (`AI_DEV=1`). Builds
     vanish (a stale nametag fixed afterwards: cogs in a battle are left to world/battle.*).
   - The entrance-hall button (CogDoor_Button) is a floor the toon stands on; stepping on it
     sends requestInteract and the AI's "playing" state sinks it and turns it green.
-  - 26.9–29.9 fps inside, heap 2.9–3.9 MB, linear free 17.9 MB.
+  - 26.9-29.9 fps inside, heap 2.9-3.9 MB, linear free 17.9 MB.
   - Not yet: stompers, lifts, barrels, goons, crates, gears/conveyor/paint mixers, the
     foreman and the factory end; mint / DA office / country-club rooms on the same runtime.
 
-## 2026-10-24 — Sellbot factory, every entity and the end (world/level.*)
+## 2026-10-24 - Sellbot factory, every entity and the end (world/level.*)
 
 Azahar Old 3DS, muted, stock server with `AI_DEV=1` (plus `AI_DEV_STRONG=1` and
 `AI_DEV_WEAK_COGS=1` for the foreman run). `AUTOTEST_ONLY="go factory,factory: …"`.
@@ -1533,14 +1533,14 @@ Azahar Old 3DS, muted, stock server with `AI_DEV=1` (plus `AI_DEV_STRONG=1` and
   teleports to the Sellbot HQ courtyard 11000 (FactoryInterior.handleFactoryWinEvent).
   Without weak cogs a lone dev toon (137 laff, level-5 gags) lost to the foreman group,
   which is a four-toon fight upstream: sad → courtyard, also as upstream.
-- **Performance:** 26–30 fps throughout (the dips are the 1 s / 0.25 s screenshot series),
-  heap 3.9 MB, linear free 14–18 MB.
+- **Performance:** 26-30 fps throughout (the dips are the 1 s / 0.25 s screenshot series),
+  heap 3.9 MB, linear free 14-18 MB.
 - **Autotest:** helpers now trigger on a step's first frame (`stepBegan`) instead of
   `stepTime() < 0.05`, which a screenshot stall could skip.
 - **Still open in the factory:** crates and grids, crusher cells, cut scene, ambient sounds,
   the foreman-confronted message.
 
-## 2026-10-24 — Cashbot mint floors (multi-room levels, world/level.*)
+## 2026-10-24 - Cashbot mint floors (multi-room levels, world/level.*)
 
 Azahar Old 3DS, muted, stock server with `AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1`
 (weak Cogs now also revive with 1 HP). `AUTOTEST_ONLY="go mint,mint: …"`: board the Coin Mint
@@ -1553,7 +1553,7 @@ elevator in the Cashbot HQ courtyard (`elevator_origin_1`).
 - **Walk (floor 10).** The toon was teleported through all 17 pieces in order. Each room and
   hallway was detected from its floor (`toonEnterRoom`) and the ±1 / ±2 window followed.
   Hallways, door frames and the next room line up, as the bake predicted.
-- **Battles.** Mint skelecogs (level 11–12) on their battle cells, `MintReward`.
+- **Battles.** Mint skelecogs (level 11-12) on their battle cells, `MintReward`.
 - **The end (floor 17).** The supervisor's cell battle ends in `MintReward`; `setDefeated`
   sends the toon back to Cashbot HQ 12000 (`handleMintWinEvent`). Leaving the facility
   now works even when the target is the HQ still loaded underneath it.
@@ -1563,12 +1563,12 @@ elevator in the Cashbot HQ courtyard (`elevator_origin_1`).
   replaced our old "current hood" rule, which left a sad toon inside the facility.
 - **Performance.** Worst view 5,055 tris / 87 draws (floor 10). 26.7 fps mean over the
   walk with a screenshot every second; the 109 ms `dplace` maxima are the shot dumps (the
-  factory runs show the same). Heap 4.1 MB, linear free 10.5–15 MB.
+  factory runs show the same). Heap 4.1 MB, linear free 10.5-15 MB.
 - **Not yet run.** DA office (stage) and country-club floors: they are baked and load
   through the same code, but entering them (Lawbot lobby elevators, Bossbot golf karts)
   is untested.
 
-## 2026-10-24 — DA offices and country clubs (same floor runtime)
+## 2026-10-24 - DA offices and country clubs (same floor runtime)
 
 Azahar Old 3DS, `AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1` (strong toons now get every
 gag track; autoplay picks sound against groups).
@@ -1583,7 +1583,7 @@ gag track; autoplay picks sound against groups).
   `club_10600_3_0` (5 rooms). All 9 pieces were walked and detected, after piece detection
   switched to the floor nearest the feet (tunnel floors reach into rooms).
 
-### 2026-10-24 — bosses2 VP implementation (runtime 8b972d6)
+### 2026-10-24 - bosses2 VP implementation (runtime 8b972d6)
 
 - **Platform/build:** macOS host ASan/UBSan and devkitARM Old-3DS-target build.
   `DEVKITPRO=$HOME/devkitpro DEVKITARM=$HOME/devkitpro/devkitARM make -j4` passed,
@@ -1632,7 +1632,7 @@ gag track; autoplay picks sound against groups).
   regressions/results.json, collision/test.log, projection.log, vp_preview.png.
 
 
-### 2026-10-24 — bosses3 Cashbot CFO (runtime 9a6fc86)
+### 2026-10-24 - bosses3 Cashbot CFO (runtime 9a6fc86)
 
 - **Platform:** macOS host tests and devkitARM cross-build only. Azahar, hardware,
   a live CFO server session and a live victory were deliberately not run. FPS,
@@ -1690,7 +1690,7 @@ gag track; autoplay picks sound against groups).
   cfo_collision,asset_check,vp_asset_check,preview}.log, determinism.json,
   elf_size.txt, cfo_preview.png, cfo_arena_preview.png and regressions/results.json.
 
-### 2026-10-24 — bosses4 Lawbot CJ (runtime 26987be, final follow-up on branch)
+### 2026-10-24 - bosses4 Lawbot CJ (runtime 26987be, final follow-up on branch)
 
 - Platform: macOS host ASan/UBSan + devkitARM build only. **Azahar/hardware not
   run, per task instruction.** FPS, runtime heap/linear/VRAM and frame GPU/CPU
@@ -1745,7 +1745,7 @@ gag track; autoplay picks sound against groups).
   missing assets and eight-toon Old 3DS memory/frame/command peaks. Use autotest
   `from cj: board` for the four shot-series stages, then a manual production run.
 
-## 2026-10-24 — merges: battle cinematics, VP, room games, CFO, CJ, CEO (checkpoint)
+## 2026-10-24 - merges: battle cinematics, VP, room games, CFO, CJ, CEO (checkpoint)
 
 Azahar Old 3DS, muted, `AI_DEV=1 AI_DEV_STRONG=1` (+ `AI_DEV_WEAK_COGS=1` for bosses).
 
@@ -1772,7 +1772,7 @@ Azahar Old 3DS, muted, `AI_DEV=1 AI_DEV_STRONG=1` (+ `AI_DEV_WEAK_COGS=1` for bo
 - **CJ / CEO.** Merged; not yet run in Azahar. The CEO is Codex's checkpoint: it builds clean
   and the net and boss tests pass.
 
-## 2026-10-24 — transitions (doors, tunnels, teleports) after the merge
+## 2026-10-24 - transitions (doors, tunnels, teleports) after the merge
 
 Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
 
@@ -1801,7 +1801,7 @@ Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
   - Note: `make` does not repack RomFS when a data file changes; delete the `.3dsx` to
     force it.
 
-## 2026-10-25 — boss runs, the "crashes", test-harness fixes
+## 2026-10-25 - boss runs, the "crashes", test-harness fixes
 
 - **The VP "crashes" were the test harness.** Two `azahar_test.sh` runs overlapped. The older
   run's exit trap ran `pkill -9` on every Azahar, killing the newer run's emulator, and the
@@ -1823,7 +1823,7 @@ Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
   battle joined; the round was lost the same way. Antigravity's reviewed CEO is now merged
   (`42c9f14`); not yet re-run.
 
-## 2026-10-25 — Cogdominium runtime, branch cogdo (host/build only)
+## 2026-10-25 - Cogdominium runtime, branch cogdo (host/build only)
 
 - Build: prescribed devkitARM `make -j4`, based on 42c9f14; zero source warnings.
   External crtn.o emits the toolchain's GNU-stack linker warning.
@@ -1851,7 +1851,7 @@ Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
   does not naturally route to BarrelRoomIntro. Full controls, actual server flow,
   simplifications, budgets and the required Azahar checklist: docs/design/cogdo.md.
 
-## 2026-10-25 — Field offices end to end; street interest; polish merge runs (Azahar, Old 3DS)
+## 2026-10-25 - Field offices end to end; street interest; polish merge runs (Azahar, Old 3DS)
 
 - Build: main after 7c0045b plus this change; `make -j4`, zero warnings in `source/`. Azahar,
   Old 3DS mode, unattended `tools/dev/azahar_test.sh`; stock server with
@@ -1860,8 +1860,8 @@ Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
   `WaitForAllToonsInside` → maze (seed, 14 Cogs, 9 coolers; gags picked up and thrown, hits
   logged) → open maze exit → `setGameFinish` → executive suite battle won → `Reward` → back
   to street cell 2108 → `setVictorReady` sent at once (AI: no victor timeout).
-  26.2–27.1 fps average (shot series running), worst 148 draws / 13.7k tris on the street,
-  61 draws / 7.5k tris in the suite; heap 3.2–3.6 MB, linear free 14.3–17.4 MB.
+  26.2-27.1 fps average (shot series running), worst 148 draws / 13.7k tris on the street,
+  61 draws / 7.5k tris in the suite; heap 3.2-3.6 MB, linear free 14.3-17.4 MB.
 - Four bugs found and fixed on the way:
   - **Street interest lacked the branch zone.** `changeStreetCell` (and `changeZone` into a
     street cell) sent only the cell + vis list. Upstream `Street.doEnterZone` puts
@@ -1886,10 +1886,10 @@ Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
     autotest's own step, not a bounce; its doId 0 is because the cell change was 0.1 s earlier.
   - DA office lasers: `hit` per tile on two fields, hazard fired: PASS.
   - Country club: mole field `setGameStart` (60 s, target 7) and golf `acceptJoin`: PASS.
-  - fps: 27–30 on steps without screenshot series, about 20 with them (each dump costs about
+  - fps: 27-30 on steps without screenshot series, about 20 with them (each dump costs about
     100 ms; the ~113 ms "cpu" lines alternate with ~4 ms ones).
 
-## 2026-10-25 — Name shop merge (branch names), Azahar Old 3DS
+## 2026-10-25 - Name shop merge (branch names), Azahar Old 3DS
 
 - Build: main 3ceab52 (the `names` merge) plus a harness option; `make -j4`, zero warnings in
   `source/`. `tools/name_test/run_test.sh`, `tools/nettest/run_tests.sh` (twice, with the
@@ -1905,10 +1905,10 @@ Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
   `namePatternAnswer status=1`, the toon plays as "Frizzy" at once.
 - Name-shop screens: four columns with < / > and toggles, Shuffle, Type Name / Pick Name, the
   name in the header. Front-end UI steps log no stats lines; create / first world steps
-  27–30 fps, heap 3.4 MB, linear free 14.9 MB.
+  27-30 fps, heap 3.4 MB, linear free 14.9 MB.
 
 
-## 2026-10-25 — clerks branch: host/build/offscreen verification
+## 2026-10-25 - clerks branch: host/build/offscreen verification
 
 - **Scope:** native Pet/Kart/Fisherman/Party sessions, seed generation, owner pet/
   kart resends, exact ordinary/holiday fish quotes, confirmation UI, real-anchor
@@ -1960,7 +1960,7 @@ Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
   tab. Exact zones, DNA anchors, logs and unsupported positive paths are in
   `docs/design/clerks.md`. Do not expect stock adoption, fish credit or parties.
 
-### 2026-10-25 — perf host/build verification (no emulator/hardware)
+### 2026-10-25 - perf host/build verification (no emulator/hardware)
 
 - Native devkitARM make -j4 succeeds, zero source warnings; linker emits its
   existing third-party crtn.o executable-stack note.
@@ -1984,12 +1984,12 @@ Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
   exact labels and A/B procedure in docs/design/performance.md and append real
   fps, busy/max, heap/linear/VRAM, draw/state counters and visual comparison.
 
-### 2026-10-25 — padnav host/build verification (no emulator/hardware)
+### 2026-10-25 - padnav host/build verification (no emulator/hardware)
 
 - Branch `padnav`: button navigation for every bottom-screen panel
   (`docs/design/pad_navigation.md`). Native devkitARM `make -j4` succeeds with zero
   warnings in `source/` (only the toolchain's crtn.o executable-stack linker note).
-- `tools/padnav_test/run.sh` (ASan/UBSan): 118 checks, 0 failures — focus moves, wraps,
+- `tools/padnav_test/run.sh` (ASan/UBSan): 118 checks, 0 failures - focus moves, wraps,
   disabled skips, half-open touch, quiet rebuilds, and every panel's focus table.
 - All other host suites pass, except `tools/suit_test/run.sh`, which is UNAVAILABLE (77):
   it needs `tools/server/.venv` with panda3d.toontown, as in the perf entry.
@@ -1998,7 +1998,7 @@ Azahar Old 3DS, `AUTOTEST_FROM="move: door" AUTOTEST_UNTIL="see boat"`.
   unmeasured. The main agent must run the `pad:` steps and check the `padnav:` log lines
   listed in `docs/design/pad_navigation.md`.
 
-### 2026-10-25/26 — QA pass 2 and targeted passes (Azahar, Old 3DS mode)
+### 2026-10-25/26 - QA pass 2 and targeted passes (Azahar, Old 3DS mode)
 
 Build: main after the qafix/cogattacks/padnav merges (pass 2 ran the older 14:06 build).
 Server: stock Open Toontown with `AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1 AI_DEV_COGDO=1`.
@@ -2031,11 +2031,11 @@ Server: stock Open Toontown with `AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1 AI
   - From the Cog building step on, Azahar was CPU-starved by parallel agent builds. Astron ejected
     it four times for heartbeat timeouts (345), so the mint / DA office results are invalid and
     must be rerun alone.
-- Frame stats (emulator, not representative of hardware): factory battle 23.5–26.9 fps, busy 11–16 ms,
-  81–95 draws, 6.5–7.2k tris; heap 4.0 MB, linear free 12.5 MB, VRAM free 4.2 MB. TTC HQ
+- Frame stats (emulator, not representative of hardware): factory battle 23.5-26.9 fps, busy 11-16 ms,
+  81-95 draws, 6.5-7.2k tris; heap 4.0 MB, linear free 12.5 MB, VRAM free 4.2 MB. TTC HQ
   29.9 fps, busy 4.8 ms.
 
-## 2026-10-25 — racing2 host/build/asset verification (no Azahar)
+## 2026-10-25 - racing2 host/build/asset verification (no Azahar)
 
 Build: racing2 runtime corresponding to the commit containing this entry;
 ELF SHA-256 `edc611991c425d8d8a7fef20e1cc6c1c16e370dd370b28e57e34ef6a3403695c`.

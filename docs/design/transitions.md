@@ -268,10 +268,10 @@ public:
 |---|---|---|---|---|---|
 | Portal Quad | `romfs:/baked/portal.ttm` | 4 | 8 | 11.4 KB | Linear Heap |
 | Door Right Leaf | `romfs:/baked/door_right.ttm` | 50 | 28 | 23.0 KB | Linear Heap |
-| Teleport SFX | `romfs:/baked/audio/teleport.tsnd` | — | — | 43.9 KB | Linear Heap |
-| Door Open SFX | `romfs:/baked/audio/door_open.tsnd` | — | — | 38.8 KB | Linear Heap |
-| Door Close SFX | `romfs:/baked/audio/door_close.tsnd` | — | — | 36.5 KB | Linear Heap |
-| Death SFX | `romfs:/baked/audio/enc_lose.tsnd` | — | — | 48.0 KB | Linear Heap |
+| Teleport SFX | `romfs:/baked/audio/teleport.tsnd` | - | - | 43.9 KB | Linear Heap |
+| Door Open SFX | `romfs:/baked/audio/door_open.tsnd` | - | - | 38.8 KB | Linear Heap |
+| Door Close SFX | `romfs:/baked/audio/door_close.tsnd` | - | - | 36.5 KB | Linear Heap |
+| Death SFX | `romfs:/baked/audio/enc_lose.tsnd` | - | - | 48.0 KB | Linear Heap |
 
 Total transition asset footprint: **~200 KB**, strictly inside the 24 MB linear heap budget.
 Draw call impact: +1 draw call for the portal hole or swinging door during transition; 0 additional draw calls during regular gameplay.

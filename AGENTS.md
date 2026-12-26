@@ -1,4 +1,4 @@
-# AGENTS.md — Toontown 3DS
+# AGENTS.md - Toontown 3DS
 
 Guidance for humans and AI agents working on this repo. Read fully before changing
 code. When a decision here changes, update this file in the same change.
@@ -339,7 +339,7 @@ Key decisions:
    - Tiling and encoding happen offline (port the tex3ds approach; do not shell out to
      the runtime).
    - **Current:** textures are ETC1/ETC1A4 by default (`tools/pipeline/etc1.py`), and
-     1–2 channel textures stay L8/LA8/A8. `TT_ETC1=0` restores 16 bpp for A/B tests.
+     1-2 channel textures stay L8/LA8/A8. `TT_ETC1=0` restores 16 bpp for A/B tests.
    - **Phase 1 status (historical):** the baker (`tools/pipeline/ttm.py`) emitted 16 bpp formats only:
      RGB565, RGBA5551 (binary alpha), RGBA4, LA8, L8, A8. Each has a full mip chain down
      to 8×8. ETC1/ETC1A4 (4/8 bpp) is a planned Phase 2 follow-up, since TTC textures alone
@@ -512,12 +512,12 @@ tested by `tools/padnav_test/`).
 
 Each phase ends with a stop-and-report: test-log entries plus an update to this file.
 
-**Phase 0 — Analysis + skeleton.** Status: done.
+**Phase 0 - Analysis + skeleton.** Status: done.
 - This file.
 - A skeleton that clears both screens and shows memory stats.
 - The Makefile (3dsx + cia), the RSF and `dcgen`.
 
-**Phase 1 — Renderer skeleton.** Status: done in Azahar (Old 3DS mode). Not yet run on
+**Phase 1 - Renderer skeleton.** Status: done in Azahar (Old 3DS mode). Not yet run on
 hardware. See `docs/test-log.md`.
 - M1.1 ✅ The build runs in Azahar in Old 3DS mode. Baseline: 133 KB heap, about
   4 MB linear, 30 fps locked.
@@ -642,7 +642,7 @@ Lessons recorded for agents:
   worktree's metadata in the main checkout. Give Codex a standalone clone; the main agent reviews,
   commits and fetches the branch.
 
-**Phase 2 — Playground + movement.** Status: mostly done in Azahar (Old 3DS); see
+**Phase 2 - Playground + movement.** Status: mostly done in Azahar (Old 3DS); see
 `docs/test-log.md`.
 - ✅ M2.1 `bake_zone.py` (`dna.py` + `assemble.py`) builds the full TTC playground:
   12.7k tris, 157 batches, 1.5 MB ETC1 textures.
@@ -662,7 +662,7 @@ Lessons recorded for agents:
   - DNA-driven species and clothing for remote toons (the bake is done; the runtime
     still uses the default dog).
 
-**Phase 3 — Networking.** Status: M3.1–M3.4 work against the real Open Toontown server
+**Phase 3 - Networking.** Status: M3.1-M3.4 work against the real Open Toontown server
 from Azahar (`tools/server/`), with a PC bot as the second player:
 - login, auto-created toon, zone 2000
 - remote toons spawn, move, animate and get nametags
@@ -675,7 +675,7 @@ from Azahar (`tools/server/`), with a PC bot as the second player:
   `banManager` and takes the whole district down. `Client::sendAnimState` whitelists
   names.
 
-**Phase 4 — Playground life + front end.** Status: in Azahar (Old 3DS) against the real
+**Phase 4 - Playground life + front end.** Status: in Azahar (Old 3DS) against the real
 server.
 - ✅ **DNA-driven toons.** `world/toon_cache.*` shares parts and clothing by DNA, with
   LRU in the 4 MB budget. Loading runs on a **loader thread**: libctru's `linearAlloc`
@@ -837,7 +837,7 @@ server.
   going sad back to the playground.
 - ✅ **Trolley and minigames** (`world/trolley.*`, `game/minigame_session.*`,
   `game/catch_logic.*`): boarding, the minigame framework, the Catching game, and the
-  PurchaseManager exit. Other games are aborted (the AI pays 1–7 beans).
+  PurchaseManager exit. Other games are aborted (the AI pays 1-7 beans).
   `AI_MINIGAME_ID=<id> tools/server/start.sh` forces a game.
 - ✅ **Fishing** (practice mode; the stock AI spawns no spots), the **Gag Shop clerk**,
   **boat riding**, **minimaps**, the **Gags tab**, a **frame profiler** (Debug tab),
@@ -888,7 +888,7 @@ server.
   - finish the items above
   - a real hardware run
 
-**Phase 2 — original plan.**
+**Phase 2 - original plan.**
 - M2.1: A DNA baker for the TTC playground (`toontown_central_sz.dna` + storage files)
   that assembles props, landmarks and flat buildings, then merges, atlases and grids
   them.
@@ -900,7 +900,7 @@ server.
 - M2.5: Minimap image baked from a top-down render, plus the Map tab.
 - M2.6: Audio. NDSP and the TTC music, baked to IMA-ADPCM or PCM16 and streamed from SD.
 
-**Phase 3 — Networking.**
+**Phase 3 - Networking.**
 - M3.1: Socket thread, framing, HELLO and heartbeat. Connects to a local Open Toontown
   server.
 - M3.2: Login with a token, avatar list, create a toon from fixed DNA, play the avatar.
@@ -915,7 +915,7 @@ server.
 **Later:** more zones, street visgroup streaming, the tutorial path, SpeedChat,
 combat/gags, shops, tasks, pets, the full name shop, and stereo polish.
 
-## 7. Explicitly NOT in early phases (0–3)
+## 7. Explicitly NOT in early phases (0-3)
 
 - Panda3D, Python, any embedded interpreter, a runtime DNA/BAM/DC parser.
 - Battles, cogs, gags, toon-up, the inventory system, quests/ToonTasks, NPC
@@ -1047,7 +1047,7 @@ Panda's cross-process accumulation noise. The shared loader keeps one active
 four-part clip set and at most one pending set, publishing after the GPU fence.
 Geometry plus the largest clip pair is 5,409,224 bytes; textures are 364,000 bytes.
 
-This is host/build-verified work, **not Azahar- or hardware-verified**. CEO remains an implementation plan; CFO and CJ are covered in sections 12–13. Full
+This is host/build-verified work, **not Azahar- or hardware-verified**. CEO remains an implementation plan; CFO and CJ are covered in sections 12-13. Full
 contract, supported visual simplifications, asset manifest and mandatory Azahar
 checks are in `docs/design/bosses.md` and `docs/design/boss_assets.json`.
 

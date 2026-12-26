@@ -115,16 +115,16 @@ simplified rarity approximation.
 
 | Safezone | Cost range |
 |---:|---:|
-| TTC 2000 | 100–500 |
-| DD 1000 | 600–1700 |
-| DG 5000 | 1000–2500 |
-| MM 4000 | 1500–3000 |
-| BR 3000 | 2500–4000 |
-| DDL 9000 | 3000–5000 |
+| TTC 2000 | 100-500 |
+| DD 1000 | 600-1700 |
+| DG 5000 | 1000-2500 |
+| MM 4000 | 1500-3000 |
+| BR 3000 | 2500-4000 |
+| DDL 9000 | 3000-5000 |
 
 `tools/gen_clerk_tables.py` generates names, palette, body probabilities, prices
 and fish rarities from pinned modules. The name dictionary has 2,698 entries in
-IDs 0–2712 with holes. Source getName falls back to name zero for holes; native
+IDs 0-2712 with holes. Source getName falls back to name zero for holes; native
 matches that. Suggested names reproduce PetUtil, including its generated-gender
 convention; final pet gender is the server's index parity. The name picker permits
 all valid upstream IDs. Colour text includes PetDNA.ColorScales.
@@ -162,13 +162,13 @@ if capitalization differs here). There are 92 accessory IDs:
 
 | IDs | KartDNA field index |
 |---|---:|
-| Engine 0–10 | 3 |
-| Spoiler 11–18 | 4 |
-| Front wheel well 19–26 | 5 |
-| Back wheel well 27–39 | 6 |
-| Rims 40–54 | 7 |
-| Decals 55–64 | 8 |
-| Colours 65–91 | 1 (body colour) |
+| Engine 0-10 | 3 |
+| Spoiler 11-18 | 4 |
+| Front wheel well 19-26 | 5 |
+| Back wheel well 27-39 | 6 |
+| Rims 40-54 | 7 |
+| Decals 55-64 | 8 |
+| Colours 65-91 | 1 (body colour) |
 
 Field 2 is accessory colour; both colour slots are read from owner DNA. The
 catalogue, costs and all RGBA values are generated from KartDNA; no synthetic
@@ -282,8 +282,8 @@ never creates fake clerk objects or grants currency.
 
 | Clerk | Zone | Real NPC IDs and anchors | Autotest label |
 |---|---:|---|---|
-| TTC pet shop | 2522 | 2013–2015, npc_origin_0 / 1 / 2 | clerk: pet shop; clerk: adopt |
-| Speedway kart shop | 8501 | 8001–8004, npc_origin_0 / 1 / 2 / 3 | clerk: kart shop |
+| TTC pet shop | 2522 | 2013-2015, npc_origin_0 / 1 / 2 | clerk: pet shop; clerk: adopt |
+| Speedway kart shop | 8501 | 8001-8004, npc_origin_0 / 1 / 2 / 3 | clerk: kart shop |
 | TTC fisherman | 2000 | 2012, npc_fisherman_origin_0 | clerk: fisherman |
 | TTC party gate | 2000 | 2016/2017, party_person_left / right | clerk: party planner |
 

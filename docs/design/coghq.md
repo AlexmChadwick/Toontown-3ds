@@ -252,7 +252,7 @@ if (strstr(t.name, "door") && strstr(t.name, "trigger") &&
    };
    ```
 
-## Bakefix handoff — 2026-10-24
+## Bakefix handoff - 2026-10-24
 
 Only 12000 was rebaked in this task. Install this worktree's
 `sdmc-out/3ds/toontown3ds/data/zones/12000.{tz,pts,json}` together.

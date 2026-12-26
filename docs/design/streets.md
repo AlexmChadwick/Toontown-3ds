@@ -324,7 +324,7 @@ collision and anchor extraction remain intact. This work does not add interiors,
 animated boats/water, new gameplay, extra music, stereo polish or public-server
 support. No push or merge is performed.
 
-## Bakefix assets and budgets — 2026-10-24
+## Bakefix assets and budgets - 2026-10-24
 
 Reproduce the seven zones and all moving props (from this worktree root):
 

@@ -127,7 +127,7 @@ stock. Charge oscillation comes from `LocalToon.__getPiePower`; flight comes fro
 release offset. Fixed pools hold 16 pies and 16 gears; swept tests prevent tunneling.
 
 `BossCog` attack identities are named wire constants. A front/rear strafe opens
-its hatch and emits 4–10 gears; sweep duration falls from 5 to 1 seconds with
+its hatch and emits 4-10 gears; sweep duration falls from 5 to 1 seconds with
 damage. A low hatch hit stuns; body hits while stunned push the VP. Directed gears
 aim at the AI-selected toon, and area stomp checks airborne state at 1.21 s.
 The native body/hatch/swat volumes are conservative simple solids, not Panda's
@@ -222,7 +222,7 @@ membership/phase checks and ownership checks where applicable. Hash: 547155168.
 | CFO | Common BossCog fields, damage:u16 only, rewardId:u16 | Common entry/exit/barriers/zapToon; applyReward after explicit Epilogue confirmation |
 
 Controls: walk/jump normally; **A near a free crane** requests control. Circle Pad
-slides the arm (8–25) and rotates it (-45–45 degrees); **B toggles the magnet**,
+slides the arm (8-25) and rotates it (-45 to 45 degrees); **B toggles the magnet**,
 so switching it off requests a drop; **X releases the crane**. Only the AI's
 state-owner message grants ownership. The deterministic three-link cable uses
 at most four 1/60-second substeps, gravity 32, length constraints and bounded
@@ -237,7 +237,7 @@ goons use the collapse pose; walking/recovery clips and cone are loaded from the
 **existing** `level/props/goon_pg_full*` and `goon_cone.ttm` files. Safes use I/F/G/D/s
 states and server ownership; boss-owned G is the visible helmet. The AI decides
 whether a safe dons/removes the helmet or damages the stunned CFO, and whether a
-goon damages it. Health displays the server's 0–500 damage. Slow directed attack
+goon damages it. Health displays the server's 0-500 damage. Slow directed attack
 11 is a physical gear projectile; electric contact also uses the guarded zap path.
 
 The ending plays recovery, roll-out and the stock 15-car train timing. Reward
@@ -662,7 +662,7 @@ heap/linear/VRAM and command buffer peaks in test-log:
 5. Test real misses and slow/fast throws. A safe can become the helmet; another
    sufficiently directed throw removes it. Goons stun/damage an unhelmeted CFO;
    safes damage it while dizzy. Boss-owned dropped helmets must never self-damage.
-   Compare all 0–500 damage and local HP with the server/second client. Dodge attack
+   Compare all 0-500 damage and local HP with the server/second client. Dodge attack
    11 gears and test electric contact. The physical collision/throw calibration is
    unverified until this pass; inspect shot series if a throw never connects.
 6. Complete 500 damage: recovery/roll-out/train, Victory/Reward barriers, Resistance

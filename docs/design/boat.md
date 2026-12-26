@@ -172,7 +172,7 @@ Run from the repo root (the worktree's `ref/` may be empty; point `--resources` 
   the local server, expect log lines `net: boat <id> state <n>` and the ship moving through the cycle
   (state 1 DockedEast, 2 SailingWest, 3 DockedWest, 4 SailingEast) with Donald on deck.
 
-## Bakefix pier handoff — 2026-10-24
+## Bakefix pier handoff - 2026-10-24
 
 `bake_street.py --zone 1000 --separate-boat` now also excludes both pier subtrees
 from static render **and collision** data. Install these additional files beside
