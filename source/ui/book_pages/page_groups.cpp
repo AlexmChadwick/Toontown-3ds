@@ -11,7 +11,7 @@ namespace tt::ui {
 
 namespace {
 
-constexpr int kIdBoss = 1, kIdBuilding = 2, kIdTask = 3, kIdRow = 10, kIdBack = 40, kIdCell = 20;
+constexpr int kIdBoss = 1, kIdTask = 3, kIdRow = 10, kIdBack = 40, kIdCell = 20;
 
 const char* actionLabel(const groups::GroupView& g, uint32_t self, bool inGroup) {
     if (g.has(self)) return groups::kLeave;
