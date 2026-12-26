@@ -120,11 +120,11 @@ bool RaceGame::init(const char* root) {
     }
 
     char path[256];
-    std::snprintf(path, sizeof(path), "%s/race_track.ttm", root);
+    std::snprintf(path, sizeof(path), "%srace_track.ttm", root);
     assetBatch_.load(trackModel_, path);
-    std::snprintf(path, sizeof(path), "%s/race_chance_marker.ttm", root);
+    std::snprintf(path, sizeof(path), "%srace_chance_marker.ttm", root);
     assetBatch_.load(markerModel_, path);
-    std::snprintf(path, sizeof(path), "%s/race_chance_card.ttm", root);
+    std::snprintf(path, sizeof(path), "%srace_chance_card.ttm", root);
     assetBatch_.load(cardModel_, path);
     for (int i = 0; i < 4; ++i) markerPos_[i] = -1, markerHideIn_[i] = -1.0f;
 
@@ -376,7 +376,7 @@ void RaceGame::draw2D(C3D_RenderTarget* target, const char* (*nameOf)(int lane, 
 }
 
 void RaceGame::camera(C3D_FVec* eye, C3D_FVec* target) const {
-    const float t = camTime_ / kCameraMoveSeconds > 1.0f ? 1.0f : camTime_ / kCameraMoveSeconds;
+    const float t = std::clamp(camTime_ / kCameraMoveSeconds, 0.0f, 1.0f);
     float v[6];
     for (int i = 0; i < 6; ++i) v[i] = camFrom_[i] + (camTo_[i] - camFrom_[i]) * t;
     if (eye) *eye = FVec4_New(v[0], v[1], v[2], 1.0f);
@@ -384,40 +384,9 @@ void RaceGame::camera(C3D_FVec* eye, C3D_FVec* target) const {
 }
 
 void RaceGame::moveCamera() {
-    // DistributedRaceGame.moveCamera, positions in posHprArray units (render space, as upstream).
-    using racegame::kLanePosHpr;
-    using racegame::kNumberToWin;
-    int best = sim_.positions[0];
-    int bestLane = 0;
-    for (int lane = 0; lane < numRacers_ && lane < racegame::kNumLanes; ++lane) {
-        if (sim_.positions[lane] > best) {
-            best = sim_.positions[lane];
-            bestLane = lane;
-        }
-    }
-    best = best < kNumberToWin ? best : kNumberToWin;
-    const int own = sim_.positions[lane_];
-    const float* pos1 = kLanePosHpr[lane_][own < kNumberToWin - 4 ? own : kNumberToWin - 4];
-    const int bestLookAt = best + 1;
-    const int ownLookAt = own + 4;
-    const float* pos2;
-    if (ownLookAt >= bestLookAt) {
-        pos2 = kLanePosHpr[lane_][ownLookAt < kNumberToWin ? ownLookAt : kNumberToWin];
-    } else {
-        pos2 = kLanePosHpr[bestLane][bestLookAt < kNumberToWin ? bestLookAt : kNumberToWin];
-    }
-    constexpr float kDistanceMultiplier = 0.8f;
-    const float raceFraction = float(best) / float(kNumberToWin);
-    const float height = 10.0f * raceFraction + (1.0f - raceFraction) * 22.0f;
-    const float* lookAt = kLanePosHpr[lane_][own < kNumberToWin - 6 ? own : kNumberToWin - 6];
-    for (int i = 0; i < 6; ++i) camFrom_[i] = camFrom_[i] + (camTo_[i] - camFrom_[i]) *
-                                     (camTime_ / kCameraMoveSeconds > 1.0f ? 1.0f : camTime_ / kCameraMoveSeconds);
-    camTo_[0] = pos2[0] + kDistanceMultiplier * (pos2[0] - pos1[0]);
-    camTo_[1] = pos2[1] + kDistanceMultiplier * (pos2[1] - pos1[1]);
-    camTo_[2] = pos2[2] + height;
-    camTo_[3] = lookAt[0];
-    camTo_[4] = lookAt[1];
-    camTo_[5] = lookAt[2];
+    const float t = std::clamp(camTime_ / kCameraMoveSeconds, 0.0f, 1.0f);
+    for (int i = 0; i < 6; ++i) camFrom_[i] += (camTo_[i] - camFrom_[i]) * t;
+    racegame::boardCamera(sim_.positions, numRacers_, lane_, camTo_);
     camTime_ = 0.0f;
 }
 
@@ -431,7 +400,7 @@ void RaceGame::toonPose(float* x, float* y, float* z, float* h) const {
 }
 
 void RaceGame::lanePose(int lane, float* x, float* y, float* z, float* h) const {
-    if (lane < 0 || lane >= racegame::kNumLanes) lane = 0;
+    lane = racegame::validLane(lane);
     float position = lanePlace(lane);
     if (position < 0.0f) position = 0.0f;
     if (position > float(racegame::kNumPlaces - 1)) position = float(racegame::kNumPlaces - 1);

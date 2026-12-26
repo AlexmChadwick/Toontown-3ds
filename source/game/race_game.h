@@ -6,7 +6,7 @@
 #include <citro3d.h>
 
 #include "game/race_logic.h"
-#include "game/race_tables.h"
+#include "game/race_camera.h"
 #include "net/client.h"
 #include "render/model.h"
 #include "render/renderer.h"
@@ -34,7 +34,7 @@ public:
 
     void camera(C3D_FVec* eye, C3D_FVec* target) const;
     void toonPose(float* x, float* y, float* z, float* h) const;
-    void setLane(int lane) { lane_ = lane; }
+    void setLane(int lane) { lane_ = racegame::validLane(lane); }
     // Test hook (autotest): the next submitted move steps onto our chance square when it can.
     void setAutoAim(bool on) { autoAim_ = on; }
     // Where a lane's toon stands on the board (its current place), in scene units.

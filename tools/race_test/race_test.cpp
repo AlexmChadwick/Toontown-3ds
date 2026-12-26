@@ -1,7 +1,38 @@
 #include <cstdio>
-#include "game/race_logic.h"
+#include <cassert>
+#include <climits>
+#include "game/race_camera.h"
+
+static void testBoardCamera() {
+    using namespace tt::racegame;
+    int positions[kNumLanes] = {};
+    float view[6];
+    for (int lane = 0; lane < kNumLanes; ++lane) {
+        for (int own = 0; own <= kNumberToWin; ++own) {
+            for (int other = 0; other <= kNumberToWin; ++other) {
+                for (int& position : positions) position = other;
+                positions[lane] = own;
+                boardCamera(positions, kNumLanes, lane, view);
+                for (float v : view) assert(std::isfinite(v));
+                assert(view[2] >= 10.0f && view[2] < 23.0f);
+                assert(view[0] != view[3] || view[1] != view[4]);
+                const auto& target = kLanePosHpr[lane][std::min(own, kNumberToWin - 6)];
+                for (int i = 0; i < 3; ++i) assert(view[i + 3] == target[i]);
+            }
+        }
+    }
+    positions[0] = INT_MIN;
+    positions[1] = INT_MAX;
+    boardCamera(positions, INT_MAX, -1, view);
+    const auto& finish = kLanePosHpr[1][kNumberToWin];
+    assert(view[0] == finish[0] + 0.8f * (finish[0] - kLanePosHpr[0][0][0]));
+    assert(view[2] == finish[2] + 10.0f);
+    boardCamera(positions, 0, kNumLanes, view);
+    assert(view[2] == kLanePosHpr[0][4][2] + 22.0f);
+}
 
 int main() {
+    testBoardCamera();
     // Scenario 1: Solo run to finish
     tt::racegame::Simulation g1;
     g1.init(1);

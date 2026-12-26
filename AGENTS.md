@@ -875,6 +875,11 @@ server.
   barriers are seen in Azahar. Lap counting on the device is being verified.
 - ✅ **Multi-floor Cog buildings**: interior elevators (`DistributedElevatorInt`), countdown and
   boarding. Merged, not yet run in Azahar.
+- Retire an aborted trolley scene at the GPU fence before loading the reward
+  street and purchase room. Clear the shared batch on every departure, including
+  completed jobs. If the loader thread cannot start, finish asset batches at
+  the fence. Keep the Toon Escape camera within the course walls and reset it
+  while waiting for sections. Bound Race Game lookups before adding look-ahead.
 - ✅ **Toon Escape and Photo Fun** are real games (`games2`). All 16 trolley games run their
   lifecycle against the stock AI (`tools/dev/minigame_pass.sh`). A visual-fidelity pass per game is
   in progress.
