@@ -4,7 +4,7 @@ set -euo pipefail
 OUT=sdmc-out/perf
 mkdir -p "$OUT"
 FLAGS=(-std=c++17 -O2 -g -Wall -Wextra -Werror -Isource)
-SANITIZERS=(-fsanitize=address,undefined -fno-omit-frame-pointer)
+SANITIZERS=("-fsanitize=address,undefined" -fno-omit-frame-pointer)
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" -Itools/anim_test/stubs tools/perf_test/ttc_mask.cpp -o "$OUT/ttc_mask"
 python3 -I -B tools/perf_test/ttc_doors.py --runtime "$OUT/ttc_mask" romfs/baked/ttc_sz.ttm
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/profile.cpp source/core/profile.cpp tools/nettest/log_host.cpp -o "$OUT/profile"
@@ -15,6 +15,10 @@ rg -q "second wait.*hitch total 65.00 busy 30.00 ms largest loads 30.00 wait 35.
 rg -q 'compact.*peak ui 3.00' "$OUT/profile.log"
 test "$(grep -c 'prof: .compact.' "$OUT/profile.log")" = 1
 test "$(grep -c 'prof: .verbose.' "$OUT/profile.log")" = 14
+clang++ -Itools/perf_test/audio_stubs "${FLAGS[@]}" "${SANITIZERS[@]}" -pthread \
+    tools/perf_test/audio_lifecycle.cpp source/audio/audio.cpp tools/nettest/log_host.cpp -o "$OUT/audio_lifecycle"
+"$OUT/audio_lifecycle"
+"$OUT/audio_lifecycle" timeout
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/sfx_stage.cpp -o "$OUT/sfx_stage"
 "$OUT/sfx_stage" romfs/baked/audio/*.tsnd
 for NAME in prefill sfx_prefix hot_paths text nearest quality; do
