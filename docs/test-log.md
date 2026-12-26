@@ -7,6 +7,17 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-26, bottom-screen HUD audit on ar/ov-04-3ds-hud-scaling
+
+Linux source checks on the a6ae4d2 base with HUD changes. An independent
+Python check read Impress glyph advances for 524 distinct place names,
+2,814 purchase count cases, all byte-sized badges and Laff labels at
+three pulse sizes. At scale 0.36 the widest title needed 164.79 of 166 px
+and 30/30 needed 24.04 of 25 px. ShellCheck and bash syntax passed.
+The shared build lock and scratch directory were inaccessible, so the
+new C++ suite and devkitARM build remain unverified. No emulator or
+hardware run, FPS, heap, linear or VRAM measurements.
+
 ### 2026-12-15, QA-20261119-671 club floor door limit and record tests
 
 Host and build checks on Linux only. No emulator or hardware run, so no new

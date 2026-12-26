@@ -404,6 +404,11 @@ Key decisions:
 
 ## 5. Dual-screen and control design
 
+The Map, Toon and Book tabs use the same focus tables for touch and pad
+activation. Keep the Laff pocket, purchase counts and Map title geometry
+in `source/ui/hud_layout.h` and check both screen layouts with
+`tools/hud_test/run.sh` using the baked Impress font.
+
 The shared Map and Book key uses the same silhouettes as the map. Keep
 the marker footprint at eight pixels and preserve the touch and pad tables.
 Tab and destination faces share a 32 KiB linear atlas painted once during
