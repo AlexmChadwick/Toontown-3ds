@@ -105,6 +105,7 @@ void fades() {
     assert(channel(0).left == 0.25f);
     stopMusic(100);
     assert(playMusic(kEffect, false, 100)); // newest destination wins
+    assert(!playMusic("missing-audio.tsnd"));
     clockMs += 50;
     update();
     assert(musicPlaying() && !channel(1).count && channel(0).left == 0);
@@ -151,7 +152,7 @@ int main(int argc, char**) {
     shutdown();
     assert(!available());
     if (timeoutJoin) {
-        assert(dsp && !init() && linearBytesUsed() >= kMusicRingBytes);
+        assert(dsp && !init() && linearBytesUsed() == kMusicRingBytes);
         _exit(0); // simulate process teardown with an unjoined worker
     }
     assert(!dsp && !linearBytesUsed());

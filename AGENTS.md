@@ -596,6 +596,12 @@ Lessons recorded for agents:
   The CIA needs both `dsp::DSP` and the read/write 1ff00000..1ff7ffff
   mapping. Verify the packaged exheader with `tools/perf_test/cia_profile.py`.
   Audio logs mapping, ndsp initialization and first playing channels separately.
+  A music fade holds at most one validated replacement file. Start it after
+  fading out the old track on the shared ring. On exit join the stream worker
+  before closing its file, freeing the ring or stopping NDSP. A timeout leaves
+  those resources for process teardown. Zone changes cancel staged effects
+  and stop loops while transition one-shots finish. Test these paths with
+  the host DSP stand-in in `tools/perf_test/run.sh`.
 - Open:
   - M2.5 baked minimap image (the map shows markers only).
   - Per-visgroup chunking and atlasing of zones (TTC is one 157-batch model).

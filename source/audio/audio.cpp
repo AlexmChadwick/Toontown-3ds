@@ -469,6 +469,9 @@ void shutdown() {
     if (!gOk) return;
     gOk = false;
     discardNext();
+    for (int v = 0; v < kNumSfxVoices; ++v) stopVoiceIndex(v);
+    cancelPreparedSfx();
+    for (SfxId i = 0; i < kMaxSfx; ++i) freeSfx(i);
     if (gMusic.thread) {
         // A stalled read still owns the file, ring and DSP channels. Leave
         // them intact for process teardown if the exit deadline expires.
@@ -478,9 +481,6 @@ void shutdown() {
         gMusic.thread = nullptr;
     }
     releaseMusicFile();
-    for (int v = 0; v < kNumSfxVoices; ++v) stopVoiceIndex(v);
-    cancelPreparedSfx();
-    for (SfxId i = 0; i < kMaxSfx; ++i) freeSfx(i);
     gNdspUp = false;
     ndspExit();
     mem::LinearGuard guard;
@@ -525,7 +525,6 @@ static bool startNext() {
 
 bool playMusic(const char* path, bool loop, int fadeInMs) {
     if (!gOk || !gMusic.thread || !gMusic.ring || !path || !*path) return false;
-    discardNext();
 
     FILE* f = fopen(path, "rb");
     if (!f) {
@@ -533,7 +532,7 @@ bool playMusic(const char* path, bool loop, int fadeInMs) {
         return false;
     }
     setvbuf(f, nullptr, _IONBF, 0); // fread straight into linear memory, no stdio buffer
-    Track& m = gNext;
+    Track m;
     if (!readHeader(f, path, m.hdr, m.ch)) {
         fclose(f);
         return false;
@@ -550,6 +549,8 @@ bool playMusic(const char* path, bool loop, int fadeInMs) {
     m.slots = slots;
     m.loop = loop;
     m.fadeInMs = fadeInMs;
+    discardNext();
+    gNext = m;
     TT_LOG("audio: music %s (%lu Hz, %u ch, %d slots)", path, (unsigned long)m.hdr.sampleRate,
            unsigned(m.hdr.channels), slots);
     if (gMusic.fadingOut && gMusic.streaming) return true;
@@ -837,8 +838,7 @@ void update() {
             break;
         }
     }
-    if (m.ioError) {
-        m.ioError = false;
+    if (m.ioError.exchange(false)) {
         TT_LOG("audio: music read error, stream stopped");
     }
     if (!m.file) return;
