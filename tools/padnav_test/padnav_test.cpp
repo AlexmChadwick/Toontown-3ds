@@ -143,6 +143,41 @@ void testRebuildKeepsFocusQuietly() {
     CHECK(group.count() == 0);
 }
 
+void testBattleRows() {
+    namespace b = pad::battle;
+    FocusGroup group("battle");
+    bool usable[49] = {};
+    for (int mask = 0; mask < 128; ++mask) {
+        bool owned[7];
+        for (int t = 0; t < 7; ++t) owned[t] = mask & (1 << t);
+        pad::buildBattleInput(group, 0, nullptr, usable, false, false, false, owned);
+        float bottom = b::kGridY;
+        for (int t = 0; t < 7; ++t) {
+            const int first = group.indexOf(b::gagId(t, 0));
+            CHECK(first >= 0);
+            if (first < 0) continue;
+            const auto& row = group.item(first);
+            CHECK(row.y >= bottom - 0.001f);
+            CHECK(row.h <= b::kMaxRowH);
+            if (mask && !owned[t]) CHECK(row.h == b::kThinRowH);
+            else CHECK(row.h > b::kThinRowH);
+            bottom = row.y + row.h + b::kRowGap;
+            float right = b::kGridX;
+            for (int l = 0; l < 7; ++l) {
+                const int index = group.indexOf(b::gagId(t, l));
+                CHECK(index >= 0);
+                if (index < 0) continue;
+                const auto& cell = group.item(index);
+                CHECK(cell.y == row.y && cell.h == row.h);
+                CHECK(cell.x >= right && cell.w == b::kCellW);
+                right = cell.x + cell.w;
+            }
+            CHECK(right <= b::kRowX + b::kRowW);
+        }
+        CHECK(bottom <= b::kGridY + b::kGridH + 0.001f);
+    }
+}
+
 void testBattleTable() {
     namespace b = pad::battle;
     FocusGroup group("battle");
@@ -396,6 +431,7 @@ int main() {
     testGridAndWrap();
     testTouch();
     testRebuildKeepsFocusQuietly();
+    testBattleRows();
     testBattleTable();
     testQuestTables();
     testClosetAndTailor();
