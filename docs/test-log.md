@@ -3531,3 +3531,22 @@ and XYH packet produced (1, -2), 30 degrees and neutral on the next frame.
 The truncated reset emitted no event. ARMv6K -O2 compilation of the
 remote unit passed with warnings as errors. No console, emulator, live
 crossplay, FPS, heap, linear or VRAM measurement in this pass.
+
+### 2026-12-26 | Input and HOME recovery | 1.0.2 e601b53
+
+Linux devkitARM built the 3dsx and CIA with no source warnings. The linker
+warned about the missing GNU stack note in toolchain crtn.o. The sanitized
+pad navigation suite passed 192 checks including axis limits, D-Pad edges,
+touch jitter and drag cancellation, wake/restore ordering and independent
+control rearming. Fishing, book, all five UI tests, GPU sync and boss host
+tests passed.
+
+Both offline Azahar scripts finished with zero emulator panics. Old 3DS
+ran forward and navigated Map and Chat. The Hello activation sample was
+29.9 fps, heap 2430 KiB, linear free 11627 KiB and VRAM free 4194 KiB.
+New 3DS ran the fishing aim and touch drag steps. One cast released at
+power 0.69 and angle 32 degrees. A waiting sample was 29.9 fps, heap
+2428 KiB, linear free 11287 KiB and VRAM free 4194 KiB.
+
+The scripts inject controls after HID filtering. Physical stick response,
+HOME, lid sleep and live reconnect still need hardware checks.
