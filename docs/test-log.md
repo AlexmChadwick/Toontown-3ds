@@ -7,6 +7,28 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-26, trolley fallback and Loopy Lane coverage
+
+Linux host, 04987a2 against 1e99bea. Reproduced the 3ds-fbi trolley
+assertion. The 304,512-byte car uses direct loading, while the 236,032-byte
+3ds-visual car stages. Checked the 256 KiB boundary, parser rejection
+and cursor failure with synthetic files. No SD or DC changes.
+
+Both bakes passed all six sweep profiles (14,400 frames each) with zero
+close losses, count mismatches or resident overruns. At 40 degrees on
+Loopy Lane, 3ds-fbi New60 now submits chunk 10 at 14,351 total triangles.
+On 3ds-visual, delaying upgrades while hidden detail was pinned removed
+three texture overruns at each New rate. Both peaked at 8,133 KiB.
+Only Loopy Lane traces changed. Distant omissions and LOD reductions
+remain under the frame caps.
+
+Both round_host runs, retain, zone tests for 2000 and 2200, perf_test
+(including 26 Python tests), 3DSX and CIA builds, CIA profile and ARM
+memory checks passed. The factory test needed the pinned resource cache.
+Shader assembly warned about missing final newlines and the linker warned
+about the missing GNU stack note in crtn.o. No emulator or hardware run.
+Device FPS, heap, linear and VRAM were not measured.
+
 ### 2026-12-26, Old 3DS telemetry host checks
 
 Linux, ce532cd. All 26 Python tests and `tools/perf_test/run.sh` passed.
