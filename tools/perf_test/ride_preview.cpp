@@ -66,6 +66,18 @@ static void checkCar(RidePreview& rides, unsigned zone, bool staged, bool fail =
     reject = false;
 }
 
+// Full bakes use different texture sizes. Oversize cars must take the
+// normal file path while the boat and piers remain independently usable.
+static void checkBakedCar(RidePreview& rides, unsigned zone) {
+    char path[80];
+    RidePreview::trolleyPath(zone, path);
+    const auto bytes = fs::file_size(path);
+    assert(bytes > 0);
+    const bool fits = bytes <= 256 * 1024;
+    assert(bool(rides.trolley) == fits);
+    checkCar(rides, zone, fits);
+}
+
 static void checkTickets() {
     RidePreview rides;
     rides.prepare(1000);
@@ -93,7 +105,7 @@ static void checkTickets() {
     reject = true; // staged parser failure falls back to the ordinary loader
     assert(step() && Loader::takeModel(c, model) && reads == 3);
     reject = false;
-    checkCar(rides, 3000, true);
+    checkBakedCar(rides, 3000);
 
     rides.prepare(1000);
     LoadTicket full[Loader::kSlots];
@@ -153,19 +165,13 @@ int main(int argc, char** argv) {
     for (auto zone : {1000, 3000, 4000, 5000, 9000}) {
         rides.prepare(zone, 2000);
         assert(bool(rides.boat) == (zone == 1000));
-        checkCar(rides, zone, true);
+        checkBakedCar(rides, zone);
         rides.prepare(zone, zone);
         assert(!rides.trolley);
         if (zone == 1000) assert(rides.boat && rides.piers[0] && rides.piers[1]);
     }
     rides.prepare(1000);
     checkCar(rides, 5000, false); // exact destination
-    rides.prepare(1000);
-    checkCar(rides, 1000, true, true);
-    rides.prepare(1000);
-    cursorUnavailable = true;
-    checkCar(rides, 1000, false);
-    cursorUnavailable = false;
     for (auto zone : {0, 2000, 1100, 2520, 6000, 8000, 11000}) {
         rides.prepare(1000);
         rides.prepare(zone);
@@ -189,6 +195,19 @@ int main(int argc, char** argv) {
     file(RidePreview::kPiers[1], 32 * 1024, 1);
     rides.prepare(1000);
     assert(!rides.trolley && !rides.boat && !rides.piers[0] && rides.piers[1]);
+    checkCar(rides, 1000, false);
+    file(path, 304512, 1);
+    rides.prepare(1000);
+    checkCar(rides, 1000, false);
+    file(path, 256 * 1024, 1);
+    rides.prepare(1000);
+    checkCar(rides, 1000, true);
+    rides.prepare(1000);
+    checkCar(rides, 1000, true, true);
+    rides.prepare(1000);
+    cursorUnavailable = true;
+    checkCar(rides, 1000, false);
+    cursorUnavailable = false;
     file(path, 256 * 1024, 2);
     rides.prepare(1000);
     assert(rides.trolley);
