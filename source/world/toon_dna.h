@@ -39,6 +39,8 @@ struct ToonDna {
 
 // Exactly ToonDNA.isValidNetString (the server's createAvatar check).
 bool isValidNetString(const uint8_t* data, size_t size);
+// Store a complete wire value only. Bad updates leave the last good bytes intact.
+bool storeNetString(const uint8_t* data, size_t size, uint8_t (&out)[kDnaNetStringSize]);
 // Validates, then decodes. On failure *out is untouched.
 bool parseNetString(const uint8_t* data, size_t size, ToonDna* out);
 // ToonDNA.makeNetString. Does not validate: call isValidDna before sending.

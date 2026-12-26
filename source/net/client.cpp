@@ -1599,8 +1599,7 @@ void Client::handleLoginManagerField(DatagramReader& r, uint16_t fieldId) {
             pa.slot = a.u8();
             pa.nameState = a.u8();
             if (!a.ok()) break;
-            pa.hasDna = dna.len == kDnaSize;
-            memcpy(pa.dna, dna.data, dna.len < kDnaSize ? dna.len : kDnaSize);
+            pa.hasDna = world::storeNetString(dna.data, dna.len, pa.dna);
             if (numAvatars_ < kMaxAvatars) avatars_[numAvatars_++] = pa;
         }
         if (state_ == State::ChooseAvatar) {
@@ -1752,7 +1751,8 @@ void Client::playAvatar(const PotentialAvatar& pa) {
     avatarId_ = pa.id;
     strncpy(ownName_, pa.name, sizeof(ownName_) - 1);
     ownName_[sizeof(ownName_) - 1] = 0;
-    memcpy(ownDna_, pa.dna, kDnaSize);
+    if (pa.hasDna) memcpy(ownDna_, pa.dna, kDnaSize);
+    else world::makeNetString(world::defaultToonDna(), ownDna_);
     sendRequestPlayAvatar(avatarId_);
     setState(State::PlayAvatar);
 }
@@ -1840,10 +1840,9 @@ bool Client::applyOwnField(DatagramReader& r, uint16_t fieldId) {
         ownTutorialAck_ = r.u8();
     } else if (fieldId == dc::DistributedToon::k_setDNAString) {
         Bytes b = r.blob();
-        if (r.ok()) memcpy(ownDna_, b.data, b.len < kDnaSize ? b.len : kDnaSize);
-        if (r.ok()) {
+        if (r.ok() && world::storeNetString(b.data, b.len, ownDna_)) {
             char hex[2 * kDnaSize + 1] = {};
-            for (uint32_t i = 0; i < kDnaSize && i < b.len; i++) snprintf(hex + 2 * i, 3, "%02x", ownDna_[i]);
+            for (uint32_t i = 0; i < kDnaSize; i++) snprintf(hex + 2 * i, 3, "%02x", ownDna_[i]);
             TT_LOG("net: our DNA %s", hex);
         }
     } else if (fieldId == dc::DistributedToon::k_setHp || fieldId == dc::DistributedToon::k_setMaxHp ||
@@ -1960,8 +1959,8 @@ bool Client::applyNpcField(NpcToon& n, DatagramReader& r, uint16_t fieldId) {
     } else if (fieldId == dc::DistributedNPCToonBase::k_setDNAString) {
         Bytes b = r.blob();
         if (!r.ok()) return false;
-        n.hasDna = b.len == kDnaSize;
-        memcpy(n.dna, b.data, b.len < kDnaSize ? b.len : kDnaSize);
+        if (!world::storeNetString(b.data, b.len, n.dna)) return true;
+        n.hasDna = true;
     } else if (fieldId == dc::DistributedNPCToonBase::k_setPositionIndex) {
         n.posIndex = r.u8();
     } else {
@@ -2907,8 +2906,8 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
     case dc::DistributedToon::k_setDNAString: {
         Bytes b = r.blob();
         if (!r.ok()) return false;
-        t.hasDna = b.len == kDnaSize;
-        memcpy(t.dna, b.data, b.len < kDnaSize ? b.len : kDnaSize);
+        if (!world::storeNetString(b.data, b.len, t.dna)) return true;
+        t.hasDna = true;
         if (t.active) pushEvent(EventType::Dna, t.doId);
         break;
     }

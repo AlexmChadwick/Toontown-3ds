@@ -2,6 +2,7 @@
 
 #include "world/toon_dna_tables.h"
 #include <cstdio>
+#include <cstring>
 
 #ifdef __3DS__
 #include "render/model.h"
@@ -73,6 +74,12 @@ bool isValidNetString(const uint8_t* d, size_t size) {
     return true;
 }
 
+bool storeNetString(const uint8_t* data, size_t size, uint8_t (&out)[kDnaNetStringSize]) {
+    if (!isValidNetString(data, size)) return false;
+    std::memmove(out, data, size);
+    return true;
+}
+
 bool parseNetString(const uint8_t* d, size_t size, ToonDna* out) {
     if (!out || !isValidNetString(d, size)) return false;
     ToonDna dna;
@@ -113,6 +120,7 @@ void makeNetString(const ToonDna& dna, uint8_t out[kDnaNetStringSize]) {
 }
 
 bool isValidDna(const ToonDna& dna) {
+    if (dna.gender != Gender::Male && dna.gender != Gender::Female) return false;
     uint8_t buf[kDnaNetStringSize];
     makeNetString(dna, buf);
     return isValidNetString(buf, sizeof(buf));

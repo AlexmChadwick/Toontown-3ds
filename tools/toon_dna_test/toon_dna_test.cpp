@@ -7,6 +7,7 @@
 //         <shirt> <bottom>    -> "ok <hex>" | "reject"
 //   default       -> "<hex>"
 //   mat           -> counts and entries of the Make-A-Toon tables
+#include <cassert>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -43,7 +44,19 @@ void parse(const char* arg) {
     const size_t n = unhex(arg, buf, sizeof(buf));
     const bool valid = isValidNetString(buf, n);
     ToonDna dna;
+    dna.head = 12;
+    uint8_t saved[kDnaNetStringSize], previous[kDnaNetStringSize];
+    makeNetString(dna, previous);
+    memcpy(saved, previous, sizeof(saved));
     const bool parsed = parseNetString(buf, n, &dna);
+    assert(storeNetString(buf, n, saved) == valid);
+    if (valid) {
+        assert(!memcmp(saved, buf, sizeof(saved)));
+    } else {
+        assert(!memcmp(saved, previous, sizeof(saved)));
+        makeNetString(dna, saved);
+        assert(!memcmp(saved, previous, sizeof(saved)));
+    }
     if (valid != parsed) {
         printf("mismatch\n");
         return;
@@ -127,6 +140,18 @@ void mat() {
 } // namespace
 
 int main() {
+    uint8_t wire[kDnaNetStringSize + 1] = {};
+    makeNetString(defaultToonDna(), wire);
+    ToonDna dna;
+    uint8_t saved[kDnaNetStringSize] = {};
+    assert(!parseNetString(nullptr, kDnaNetStringSize, &dna));
+    assert(!parseNetString(wire, kDnaNetStringSize, nullptr));
+    assert(!storeNetString(nullptr, kDnaNetStringSize, saved));
+    for (size_t n = 0; n <= sizeof(wire); ++n) {
+        if (n == kDnaNetStringSize) continue;
+        assert(!storeNetString(wire, n, saved) && saved[0] == 0);
+        assert(!parseNetString(wire, n, &dna));
+    }
     char line[512];
     while (fgets(line, sizeof(line), stdin)) {
         line[strcspn(line, "\r\n")] = '\0';
