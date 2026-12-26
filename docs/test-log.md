@@ -3550,3 +3550,8 @@ power 0.69 and angle 32 degrees. A waiting sample was 29.9 fps, heap
 
 The scripts inject controls after HID filtering. Physical stick response,
 HOME, lid sleep and live reconnect still need hardware checks.
+
+The games2 host runner initially lacked the quest text and data objects
+required by the client. With those linked, Photo Fun and Toon Escape
+passed, including all 12 autopilot courses. Cached upstream data reproduced
+both generated tables and the expected DC hash. ShellCheck passed.
