@@ -7,6 +7,23 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-26, Cog building rides and street return
+
+Linux host, runtime 26292b2 and replay 1473cfc. The sanitized
+`tools/cogbldg_test/run.sh` passed with and without the installed SD
+bake. Repeated visits to Loopy Lane block 4 covered one and five floors,
+duplicate and batched updates, seat release, timed acknowledgement
+retry, cab lights, collision, victory and restored indices and batch
+counts. The full `round_host.sh` passed including both zone 3200 eyes
+and 42,208 mask cases across 17 streets.
+The network suite passed 1,628 descriptor vectors, multiplayer, estate
+and reconnect checks against the local fake server.
+
+The locked devkitARM build produced 3DSX and CIA. The shader assembler
+reported end-of-comment warnings and the linker reported the crtn.o
+GNU-stack warning. No source warnings. No Azahar or hardware run.
+Old and New 3DS FPS, heap, linear memory and VRAM remain unmeasured.
+
 ### 2026-12-22, QA-20261119-861 street replacements
 
 Runtime 942c65c. The locked devkitARM 3DSX build and the full Linux
