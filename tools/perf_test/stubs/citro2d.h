@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+struct C2D_Image;
 struct FakeTextBuffer {
     size_t glyphs = 0;
     unsigned generation = 0;
