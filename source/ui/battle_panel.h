@@ -37,6 +37,7 @@ public:
 
 private:
     bool usable(const world::BattleView& v, const BattleGags& g, int track, int level) const;
+    uint32_t cogTarget(const world::BattleView& v) const;
     uint32_t targetFor(const world::BattleView& v, int track) const;
     void text(float x, float y, float scale, u32 color, const char* fmt, ...) __attribute__((format(printf, 6, 7)));
     void drawToons(const world::BattleView& v, float x0, float w);

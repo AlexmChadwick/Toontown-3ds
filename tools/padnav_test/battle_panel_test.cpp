@@ -172,9 +172,6 @@ void testInventory() {
     f.count[4][1] = 2;
     f.tap(115, y, BattleAction::Attack, 101, 4, 1);
 }
-}
-
-namespace {
 
 void testCogCard() {
     Fixture f;
@@ -241,9 +238,13 @@ void testTargets() {
     const float y = frame.rows[4].y + 5;
     f.tap(80, y, BattleAction::Attack, 103, 4);
     f.view.cogs[2].active = false;
+    f.draw();
+    assert(frame.cards[0].color == theme::kRed && frame.cards[2].color != theme::kRed);
     f.tap(80, y, BattleAction::Attack, 101, 4);
     f.view.cogs[0].active = f.view.cogs[3].active = false;
     f.tap(80, y);
+    f.draw();
+    for (auto card : frame.cards) assert(card.color != theme::kRed);
 }
 
 void testTrackRules() {

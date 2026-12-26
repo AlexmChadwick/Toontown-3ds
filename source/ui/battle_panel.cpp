@@ -158,6 +158,10 @@ uint32_t BattlePanel::targetFor(const world::BattleView& v, int track) const {
             if (v.toons[i].active && !v.toons[i].local) return v.toons[i].doId;
         return 0;
     }
+    return cogTarget(v);
+}
+
+uint32_t BattlePanel::cogTarget(const world::BattleView& v) const {
     if (target_ < v.numCogs && v.cogs[target_].active) return v.cogs[target_].doId;
     for (int i = 0; i < v.numCogs; i++)
         if (v.cogs[i].active) return v.cogs[i].doId;
@@ -409,11 +413,12 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
     // The round timer is TownBattle's ToontownTimer in the top screen's top-right corner (ui/hud).
 
     // Cogs: name, head, level and the chest light's health. The target wears a red frame.
+    const uint32_t selected = v.phase == world::BattlePhase::Input ? cogTarget(v) : 0;
     SuitHeadAtlas::instance().init(); // once; the Cog Gallery shares it
     for (int i = 0; i < v.numCogs && i < 4; i++) {
         const world::BattleCogView& c = v.cogs[i];
         const float x = 2 + i * (kCogW + 1);
-        const bool target = i == target_ && v.phase == world::BattlePhase::Input;
+        const bool target = selected != 0 && selected == c.doId;
         theme::paper(x, kCogY, kCogW, kCogH, 5.0f, c.active ? theme::kPaper : theme::kGrey,
                      target ? theme::kRed : theme::kGreyDark);
         if (target) theme::roundRect(x + 1, kCogY + 1, kCogW - 2, 3, 1, theme::kRed);
