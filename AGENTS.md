@@ -363,6 +363,11 @@ Key decisions:
      run files for loaded parts. Only the loader adds bytes. Rotate a window
      at most once per GPU frame, including stereo. Other clips and cache
      misses still stream from storage. Battle `playClip` uses this same pool. See `docs/design/toon_anims.md` for controls, hooks and validation.
+   - Resident TTA one-shots and JNT1 hand tracks clamp before indexing.
+     Looping TTA pairs wrap to the first key. Skip invalid morph draws.
+     A missing attachment gives identity and an absent hand skips its prop.
+     Host tests live in tools/anim_test, tools/battle_fx_test and
+     tools/perf_test/renderer.
    - Animation tracks are baked per (species head, torso size, legs size) at a reduced
      rate (12 fps, interpolated), for a minimum set: neutral, walk, run, jump.
    - Skinning runs on the GPU, with ≤ 20 bones per draw (PICA has 96 float uniforms;

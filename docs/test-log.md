@@ -4322,3 +4322,13 @@ New rate. The clean locked devkitARM 3DSX build had no C++ warnings.
 Four assembler newline warnings and the crtn.o GNU-stack warning remain.
 All captures were synthetic. No Azahar or hardware run, and no device
 FPS, heap, linear memory or VRAM measurements.
+
+## 2026-12-26 animation sampling audit, Linux static checks
+
+Based on 2bd4b28. Checked the animation fixture generator with Python's
+AST parser and the battle test script with sh -n. Git diff whitespace
+checks passed and tools/groups/groups.dc retained its SHA-256.
+Added TTA, JNT1 and renderer host cases. Linux denied access to the
+required native build lock and scratch path, so host execution and
+devkitARM builds remain unverified. No Azahar or hardware run.
+FPS, heap, linear memory and VRAM were not measured.
