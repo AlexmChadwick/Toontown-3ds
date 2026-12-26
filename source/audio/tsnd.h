@@ -65,6 +65,7 @@ struct SfxPrefix {
 static_assert(offsetof(SfxPrefix, ctx) == 128 && sizeof(SfxPrefix) == 160);
 
 inline bool readSfxPrefix(FILE* file, SfxPrefix& prefix) {
+    if (!file) return false;
     const size_t bytes = fread(&prefix, 1, sizeof(prefix), file);
     if (bytes < sizeof(TsndHeader) + sizeof(TsndChannel)) return false;
     const uint32_t offset = prefix.header.dataOffset;

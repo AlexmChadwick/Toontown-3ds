@@ -7,6 +7,7 @@
 #include "core/crash.h"
 
 #include <3ds.h>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <unistd.h>
@@ -31,13 +32,17 @@ bool validHeader(const char* path, const TsndHeader& h) {
     bool ok = (h.encoding == kEncPcm16 || h.encoding == kEncAdpcm) &&
               (h.channels == 1 || h.channels == 2) && h.sampleRate >= 1000 &&
               h.sampleRate <= 48000 && h.numSamples > 0 && h.blockSamples > 0 &&
-              h.numBlocks > 0 && h.blockStride == kBlockHeaderBytes + h.channels * h.blockBytes &&
+              h.numBlocks == 1 + (h.numSamples - 1) / h.blockSamples &&
+              h.blockStride == kBlockHeaderBytes + uint64_t(h.channels) * h.blockBytes &&
+              h.dataOffset >= sizeof(TsndHeader) + h.channels * sizeof(TsndChannel) &&
+              h.dataSize == uint64_t(h.numBlocks) * h.blockStride &&
+              uint64_t(h.dataOffset) + h.dataSize <= INT32_MAX &&
               h.loopStart < h.loopEnd && h.loopEnd <= h.numSamples;
     if (ok && h.encoding == kEncAdpcm)
         ok = h.blockSamples % kAdpcmSamplesPerFrame == 0 &&
              h.loopStart % kAdpcmSamplesPerFrame == 0 &&
              h.blockBytes >= h.blockSamples / kAdpcmSamplesPerFrame * kAdpcmBytesPerFrame;
-    if (ok && h.encoding == kEncPcm16) ok = h.blockBytes >= h.blockSamples * 2;
+    if (ok && h.encoding == kEncPcm16) ok = h.blockBytes >= uint64_t(h.blockSamples) * 2;
     if (!ok) {
         TT_LOG("audio: %s: bad tsnd header", path);
         return false;
@@ -79,6 +84,7 @@ void setMix(int chn, float left, float right) {
 }
 
 bool gOk = false;
+constexpr size_t kAudioBudget = 2 * 1024 * 1024;
 size_t gLinearUsed = 0;
 
 // ---------------------------------------------------------------- music ----
@@ -110,10 +116,10 @@ struct Music {
     Thread thread = nullptr;
     LightEvent wake;
     LightEvent ack;
-    volatile Cmd cmd = Cmd::None;
-    volatile bool streaming = false; // written by stream thread
-    volatile bool ioError = false;
-    volatile uint32_t underruns = 0;
+    std::atomic<Cmd> cmd{Cmd::None};
+    std::atomic<bool> streaming{false}; // written by stream thread
+    std::atomic<bool> ioError{false};
+    std::atomic<uint32_t> underruns{0};
 
     // Main-thread volume state.
     float volume = 0.8f;
@@ -160,8 +166,9 @@ bool fillSlot(int s, bool prefetched = false) {
     const uint32_t end = m.loop ? h.loopEnd : h.numSamples;
     const uint32_t block = m.cursor / h.blockSamples;
     const uint32_t inBlock = m.cursor - block * h.blockSamples;
-    uint32_t segEnd = (block + 1) * h.blockSamples;
-    if (segEnd > end) segEnd = end;
+    if (!m.ring || !m.file || block >= h.numBlocks || m.cursor >= end) return false;
+    const uint32_t remaining = h.blockSamples - inBlock;
+    const uint32_t segEnd = remaining < end - m.cursor ? m.cursor + remaining : end;
 
     uint8_t* slot = m.ring + size_t(s) * h.blockStride;
     if (!prefetched) {
@@ -236,9 +243,8 @@ void streamThread(void*) {
         else
             LightEvent_Wait(&m.wake);
 
-        Cmd cmd = m.cmd;
+        Cmd cmd = m.cmd.exchange(Cmd::None);
         if (cmd != Cmd::None) {
-            m.cmd = Cmd::None;
             if (cmd == Cmd::Quit || cmd == Cmd::Stop) {
                 if (m.streaming) stopMusicChannels();
                 m.streaming = false;
@@ -282,7 +288,7 @@ void streamThread(void*) {
         if (!m.streaming) continue;
 
         // Refill finished slots, oldest first (they complete in queue order).
-        while (!m.eof && slotFree(m.nextSlot)) {
+        while (m.cmd == Cmd::None && !m.eof && slotFree(m.nextSlot)) {
             if (allSlotsFree()) ++m.underruns; // everything drained: audible gap
             if (!fillSlot(m.nextSlot)) {
                 stopMusicChannels();
@@ -305,20 +311,22 @@ void sendCmd(Cmd c) {
     LightEvent_Clear(&gMusic.ack);
     gMusic.cmd = c;
     LightEvent_Signal(&gMusic.wake);
-    // Bounded: a stream thread stuck in an SD read must not hang the exit path.
-    if (tt::gpu::vblankLive()) LightEvent_Wait(&gMusic.ack);
-    else if (LightEvent_WaitTimeout(&gMusic.ack, 500LL * 1000 * 1000) != 0) // exiting
-        TT_LOG("audio: stream thread did not ack cmd %d in 500 ms", int(c));
+    // Only live playback commands need an ack. Shutdown uses joinBounded.
+    LightEvent_Wait(&gMusic.ack);
 }
 
-void stopMusicNow() {
-    if (!gOk) return;
-    sendCmd(Cmd::Stop);
+void releaseMusicFile() {
     if (gMusic.file) fclose(gMusic.file);
     gMusic.file = nullptr;
     gMusic.fadePerMs = 0.0f;
     gMusic.fadeInPerMs = 0.0f;
     gMusic.eof = false;
+}
+
+void stopMusicNow() {
+    if (!gMusic.file) return;
+    sendCmd(Cmd::Stop);
+    releaseMusicFile();
 }
 
 // ------------------------------------------------------------------ sfx ----
@@ -339,7 +347,7 @@ struct Voice {
     int cur = 0;
     SfxId sfx = kInvalidSfx;
     bool loop = false;
-    uint16_t gen = 0;
+    uint32_t gen = 0;
     uint32_t startSeq = 0;
 };
 
@@ -367,7 +375,7 @@ int voiceFromHandle(VoiceHandle h) {
     if (h == kNoVoice) return -1;
     int v = int(h & 0xFF) - 1;
     if (v < 0 || v >= kNumSfxVoices) return -1;
-    if (gVoices[v].gen != uint16_t(h >> 8) || !voiceBusy(v)) return -1;
+    if (gVoices[v].gen != (h >> 8) || !voiceBusy(v)) return -1;
     return v;
 }
 
@@ -387,6 +395,7 @@ void voiceMix(int v, float volume, float pan) {
 
 bool init() {
     if (gOk) return true;
+    if (gMusic.thread) return false; // previous shutdown left a worker behind
     // ndsp uses shared channel buffers all the way to 0x1ff7ffff.
     // A service grant alone does not map those pages in an installed CIA.
     for (u32 addr = 0x1ff00000; addr < 0x1ff80000;) {
@@ -412,7 +421,10 @@ bool init() {
     ndspSetOutputMode(NDSP_OUTPUT_STEREO);
     ndspSetMasterVol(1.0f);
 
-    gMusic.ring = static_cast<uint8_t*>(linearAlloc(kMusicRingBytes));
+    {
+        mem::LinearGuard guard;
+        gMusic.ring = static_cast<uint8_t*>(linearAlloc(kMusicRingBytes));
+    }
     if (!gMusic.ring) {
         TT_LOG("audio: no linear memory for music ring - silent mode");
         gNdspUp = false;
@@ -428,7 +440,8 @@ bool init() {
     if (!gMusic.thread) {
         TT_LOG("audio: stream thread failed - music disabled");
     }
-    for (Voice& v : gVoices) v = Voice{};
+    gMusic.ioError = false;
+    gMusic.underruns = 0;
     gOk = true;
     TT_LOG("audio: ndspInit OK, music ring %u KB", unsigned(kMusicRingBytes / 1024));
     return true;
@@ -436,27 +449,31 @@ bool init() {
 
 void shutdown() {
     if (!gOk) return;
-    stopMusicNow();
+    gOk = false;
     if (gMusic.thread) {
-        sendCmd(Cmd::Quit);
-        tt::gpu::joinBounded(gMusic.thread, "audio stream");
+        // A stalled read still owns the file, ring and DSP channels. Leave
+        // them intact for process teardown if the exit deadline expires.
+        gMusic.cmd = Cmd::Quit;
+        LightEvent_Signal(&gMusic.wake);
+        if (!tt::gpu::joinBounded(gMusic.thread, "audio stream")) return;
         gMusic.thread = nullptr;
     }
+    releaseMusicFile();
     for (int v = 0; v < kNumSfxVoices; ++v) stopVoiceIndex(v);
     cancelPreparedSfx();
     for (SfxId i = 0; i < kMaxSfx; ++i) freeSfx(i);
     gNdspUp = false;
     ndspExit();
+    mem::LinearGuard guard;
     linearFree(gMusic.ring);
     gMusic.ring = nullptr;
     gLinearUsed = 0;
-    gOk = false;
 }
 
 bool available() { return gOk; }
 
 bool playMusic(const char* path, bool loop, int fadeInMs) {
-    if (!gOk || !gMusic.thread) return false;
+    if (!gOk || !gMusic.thread || !gMusic.ring || !path || !*path) return false;
     stopMusicNow();
 
     FILE* f = fopen(path, "rb");
@@ -555,9 +572,8 @@ static void advancePreparedSfx() {
         setvbuf(gStage.file, nullptr, _IONBF, 0);
     }
     const bool ok = gStage.advance([](const TsndHeader& h) -> uint8_t* {
-        constexpr size_t budget = 2 * 1024 * 1024;
         if (!validHeader(gStage.path, h) || h.channels != 1 || h.numBlocks != 1 ||
-            !h.blockBytes || h.blockBytes > 256 * 1024 || gLinearUsed + h.blockBytes > budget)
+            !h.blockBytes || h.blockBytes > 256 * 1024 || h.blockBytes > kAudioBudget - gLinearUsed)
             return nullptr;
         mem::LinearGuard guard;
         // Leave room for foreground loads. Prefetch is optional on tight maps.
@@ -581,7 +597,7 @@ static void publishSfx(Sfx& s, const SfxPrefix& prefix, void* data) {
 }
 
 SfxId loadSfx(const char* path) {
-    if (!gOk) return kInvalidSfx;
+    if (!gOk || !path || !*path) return kInvalidSfx;
     SfxId id = kInvalidSfx;
     for (SfxId i = 0; i < kMaxSfx; ++i)
         if (!gSfx[i].data) {
@@ -632,6 +648,12 @@ SfxId loadSfx(const char* path) {
         return kInvalidSfx;
     }
     uint32_t bytes = h.blockBytes;
+    if (bytes > kAudioBudget - gLinearUsed && gStage.data) cancelPreparedSfx();
+    if (bytes > kAudioBudget - gLinearUsed) {
+        TT_LOG("audio: %s: SFX exceeds audio budget", path);
+        fclose(f);
+        return kInvalidSfx;
+    }
     void* data;
     {
         mem::LinearGuard g; // the asset loader thread allocates linear memory too
@@ -720,7 +742,7 @@ VoiceHandle playSfx(SfxId id, float volume, float pan, bool loop) {
     }
     vo.sfx = id;
     vo.loop = loop;
-    vo.gen = uint16_t(vo.gen + 1);
+    vo.gen = (vo.gen + 1) & 0xFFFFFFu;
     if (vo.gen == 0) vo.gen = 1;
     vo.startSeq = ++gVoiceSeq;
     ndspChnWaveBufAdd(chn, &wb);

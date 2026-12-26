@@ -42,6 +42,7 @@ struct SfxStage {
     }
 
     bool readChunk(uint32_t limit) {
+        if (!file || !data || offset >= prefix.header.blockBytes || !limit) return false;
         const uint32_t left = prefix.header.blockBytes - offset;
         const uint32_t count = left < limit ? left : limit;
         if (fread(data + offset, 1, count, file) != count) return false;
