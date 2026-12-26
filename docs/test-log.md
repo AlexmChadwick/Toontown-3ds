@@ -4322,3 +4322,13 @@ New rate. The clean locked devkitARM 3DSX build had no C++ warnings.
 Four assembler newline warnings and the crtn.o GNU-stack warning remain.
 All captures were synthetic. No Azahar or hardware run, and no device
 FPS, heap, linear memory or VRAM measurements.
+
+### 2026-12-26 - SD config validation and atomic frame-rate writes
+
+Linux host build 4824b60 passed the focused config checks with strict
+warnings and again under AddressSanitizer and UndefinedBehaviorSanitizer.
+The locked devkitARM 3DSX build completed with no C++ warnings. Existing
+shader assembler newline and crtn.o GNU-stack linker warnings remain.
+The Linux round_host.sh suite stopped at place_points because the installed
+SD data has no zones or interiors .pts inputs. No Azahar or hardware run;
+device FPS, heap, linear memory and VRAM were not measured.
