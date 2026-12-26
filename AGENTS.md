@@ -1269,3 +1269,6 @@ tunnel movie view for the covered destination and both legs of the movie.
 Clear the departure view before matching the return anchor. Keep the
 teleport fallback for a missing return. Run the street_portals host check
 in tools/perf_test/round_host.sh with TT_DATA set to a full SD bake.
+With the pipeline Python environment, run
+`python -I tools/zone_test/street_portals.py DATA/zones` to check return
+cells and near-plane cuts of both baked mesh levels at each movie camera.
