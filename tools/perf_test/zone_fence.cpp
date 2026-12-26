@@ -98,6 +98,44 @@ static void profile(bool newer, bool rate60, bool constrained = false) {
     tt::render::setActiveQuality(newer, rate60, constrained);
 }
 
+static void viewBudgets() {
+    constexpr uint32_t mib = 1u << 20;
+    static_assert(tt::mem::kHeapBudget == 24 * mib && tt::mem::kLinearBudget == 24 * mib);
+    static_assert(Zone::kGeometryBudget == 6 * mib && Zone::kTextureBudget == 8 * mib);
+    static_assert(Zone::kDrawBudget == 130 && kSubmitDrawCap == 150 && Zone::kTriangleBudget == 15000);
+
+    // A failed submission must leave room for a smaller mesh in the same view.
+    uint32_t draws = 130, tris = 14900;
+    assert(!admitFrame(draws, tris, 21, 100));
+    assert(!admitFrame(draws, tris, 20, 101));
+    assert(draws == 130 && tris == 14900);
+    assert(admitFrame(draws, tris, 20, 100));
+    assert(draws == 150 && tris == 15000);
+
+    // Offscreen cover must fit both its own allowance and the remaining zone space.
+    Zone zone;
+    auto& z = plan(zone, 1);
+    zone.setRetainBudget(2 * mib, 6 * mib);
+    z.coverGeom = mib - 64;
+    z.coverTex = 2 * mib - 128;
+    Chunk mesh{};
+    mesh.geom = 64;
+    mesh.tex = 128;
+    assert(coverFits(z, mesh));
+    ++mesh.geom;
+    assert(!coverFits(z, mesh));
+    --mesh.geom;
+    ++mesh.tex;
+    assert(!coverFits(z, mesh));
+    --mesh.tex;
+    zone.setRetainBudget(5 * mib + 1, 6 * mib);
+    assert(!coverFits(z, mesh));
+    zone.setRetainBudget(5 * mib, 6 * mib + 1);
+    assert(!coverFits(z, mesh));
+    zone.setRetainBudget(5 * mib, 6 * mib);
+    assert(coverFits(z, mesh));
+}
+
 static void uploadBudget(bool newer, bool rate60, bool fenced, bool constrained = false) {
     profile(newer, rate60, constrained);
     Zone zone;
@@ -352,6 +390,7 @@ static void coveredDeparture() {
 }
 
 int main() {
+    viewBudgets();
     coveredDeparture();
     uploadBudget(false, true, true);
     uploadBudget(false, true, true, true);

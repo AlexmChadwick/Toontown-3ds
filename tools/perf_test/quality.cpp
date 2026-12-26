@@ -79,9 +79,17 @@ int main() {
     const Quality fast = activeQuality();
     assert(fast.fast && !fast.constrained && fast.drawDistance == 320 && fast.lodMust == 24);
     assert(fast.lodMust < fast.lodNear && fast.lodNear < fast.lodKeep && fast.fogEnd < fast.drawDistance);
+    assert(fast.lodNear == 52 && fast.lodKeep == 68 && fast.farPlane == 520);
+    assert(fast.fogStart == 96 && fast.fogEnd == 280);
+    assert(fast.detailDraws() == 80 && fast.detailTris() == 8500);
     DetailPressure pressure;
     assert(!pressure.observe(1,1) && !pressure.observe(55,5) && !pressure.observe(59,1));
     assert(!pressure.observe(52,8) && pressure.observe(57,3) && !pressure.observe(30,30));
+    DetailPressure boundary;
+    assert(!boundary.observe(8, 3) && !boundary.observe(7, 3));
+    assert(!boundary.observe(8, 3) && !boundary.observe(8, 2));
+    assert(!boundary.observe(8, 3) && boundary.observe(8, 3));
+    assert(!boundary.observe(60, 0) && !boundary.observe(8, 3) && !boundary.observe(8, 3));
     setActiveQuality(false,true,true);
     setPlaceFar(2000);
     assert(fogDisabled(activeQuality()) && activeQuality().constrained);
@@ -89,7 +97,8 @@ int main() {
     const Quality low = activeQuality();
     assert(low.drawDistance == fast.drawDistance && low.fogEnd == fast.fogEnd);
     assert(low.lodMust == 16 && low.lodNear < fast.lodNear && low.lodKeep < fast.lodKeep);
-    assert(low.detailTris() < fast.detailTris() && low.detailDraws() < fast.detailDraws());
+    assert(low.lodNear == 28 && low.lodKeep == 44 && low.farPlane == fast.farPlane);
+    assert(low.fogStart == fast.fogStart && low.detailDraws() == 56 && low.detailTris() == 6000);
     setActiveQuality(true,true,true);
     assert(!activeQuality().fast && !activeQuality().constrained && activeQuality().drawDistance == 740);
     setActiveQuality(false,false,true);
