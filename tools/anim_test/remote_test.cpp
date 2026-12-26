@@ -10,6 +10,8 @@
 
 static tt::net::RemoteToon peer;
 static int tags, chats;
+static tt::world::ToonLod requestedLod;
+static tt::world::ToonDna requestedDna;
 static bool heard[tt::net::kMaxRemoteToons];
 static bool named[tt::net::kMaxRemoteToons];
 namespace tt::net {
@@ -33,9 +35,18 @@ void Balloons::addSpeaker(float,float,const char* name,const char* phrase,float 
     else { ++tags; named[i] = true; }
 }
 }
+namespace tt::render {
+Model::~Model() = default;
+Anim::~Anim() = default;
+}
 namespace tt::world {
 const char* disguiseCode(int,const uint8_t[4],const uint32_t[4],bool*) { return nullptr; }
-bool ToonCache::acquire(const ToonDna&,ToonLod,ToonLook*) { return false; }
+bool ToonLook::ready() const { return valid(); }
+bool ToonCache::acquire(const ToonDna& dna, ToonLod lod, ToonLook*) {
+    requestedLod = lod;
+    requestedDna = dna;
+    return true;
+}
 void ToonCache::release(ToonLook*) {}
 void ToonAvatar::play(ToonAnim a,float r) { anim_=a; rate_=r; }
 void ToonAvatar::playAction(ToonAnim a,ClipMode,float r,float,float,bool,float) { play(a,r); }
@@ -73,6 +84,31 @@ int main() {
     };
     auto anim=[&]() { return actors.avatar(peer.doId)->anim(); };
 
+    {
+        static ToonCache cache;
+        actors.init(&cache);
+        spawn(1);
+        assert(requestedLod == ToonLod::High && requestedDna.head == 0);
+        peer.hasDna = true;
+        ToonDna dna;
+        dna.head = 12;
+        makeNetString(dna, peer.dna);
+        event(EventType::Dna);
+        assert(requestedDna.head == 12);
+        peer.dna[1] = 255;
+        event(EventType::Dna);
+        auto checkLod = [&](float distance, ToonLod expected) {
+            actors.selectVisible(distance, 0);
+            actors.update(dt);
+            assert(requestedLod == expected && requestedDna.head == 12);
+        };
+        checkLod(120, ToonLod::High);
+        checkLod(121, ToonLod::Low);
+        checkLod(100, ToonLod::Low);
+        checkLod(99, ToonLod::High);
+        actors.clear();
+        actors.init(nullptr);
+    }
     spawn(1);
     peer.y=4;
     event(EventType::Pose);

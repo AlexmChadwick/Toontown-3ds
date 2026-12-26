@@ -1018,7 +1018,7 @@ void CeoBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t now
         frame.balloons.begin();
         float sx, sy, depth;
         if (ui::projectToScreen(proj, view, intro.resistance.x, intro.resistance.y,
-                                intro.resistance.z + resistanceLook_.nametagHeight, &sx, &sy, &depth))
+                                intro.resistance.z + resistanceToon_.nametagHeight(), &sx, &sy, &depth))
             frame.balloons.addSpeaker(sx, sy, "Good ol' Gil Giggles", intro.chat, intro.chatAge, depth,
                                       ui::Balloons::kNameColorNpc);
         frame.balloons.draw(frame.renderer.topLeft());

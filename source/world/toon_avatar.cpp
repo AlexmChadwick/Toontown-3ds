@@ -27,7 +27,7 @@ void ToonAvatar::playAction(ToonAnim anim,ClipMode mode,float rate,float start,f
     rate_=rate;
 }
 void ToonAvatar::cancel() {
-    const ToonLook* l=look_&&look_->ready()?look_:fallback_;
+    const ToonLook* l=displayLook();
     if (l && l->cache) l->cache->forget(this);
     if(emote_>=0) emoteFinished_=true;
     emote_=-1; headOnly_=false;bodyPitch_=bodyZ_=bodyRoll_=0;
@@ -94,12 +94,9 @@ void ToonClipSet::load(const ToonLook& l,const char* const* names,int n) {
     for(int i=0;i<count;i++) clips[i]=toonAnimByName(names[i]);
 }
 void ToonAvatar::draw(render::Renderer& renderer,const C3D_Mtx& world,const render::Tints* tintOverride) const {
-    const ToonLook* look=look_;
+    const ToonLook* look=displayLook();
     torsoValid_=false;
-    if (!look || !look->ready()) {
-        look=fallback_;
-        if (!look || !look->ready()) return;
-    }
+    if (!look) return;
     const render::Tints* tints=tintOverride?tintOverride:&look->tints;
     const C3D_Tex* textures[render::kTexSlotCount];look->slotTextures(textures);
     // enterEyelidsOpen / Closed / Surprised: the eye texture, pupils and lashes per state.

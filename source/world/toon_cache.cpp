@@ -387,6 +387,7 @@ void ToonCache::release(ToonLook* look) {
 }
 
 bool ToonCache::acquire(const ToonDna& dna, ToonLod lod, ToonLook* out) {
+    if (!out || !isValidDna(dna) || (lod != ToonLod::High && lod != ToonLod::Low)) return false;
     ToonLook next;
     next.cache = this;
     ToonPartCodes codes;
@@ -551,6 +552,9 @@ void ToonCache::loadPart(ToonPart& p) {
                 if (f) fclose(f);
             }
         }
+        // Legs carry the torso joint and torsos carry the head joint.
+        // A head clip can be a pure vertex animation.
+        if (ok && strncmp(key, "head_", 5) != 0) ok = p.neutral.hasAttach();
         if (ok) {
             p.motion[kAnimWalk] = cacheSource(key, vertices, kAnimWalk);
             p.motion[kAnimRun] = cacheSource(key, vertices, kAnimRun);
@@ -706,6 +710,7 @@ bool ToonCache::sample(const void* owner,const ToonLook& look,int clip,float tim
             if (s.animated[p]) {
                 ready=s.staging[p].readMemory(*parts[p]->motion[clip],query,
                                               toonDuration(static_cast<ToonAnim>(clip),s.key[p]));
+                if (p < 2 && !s.staging[p].hasAttach()) ready = false;
             }
         }
         if (ready) {
@@ -766,7 +771,7 @@ bool ToonCache::streamStep(bool localOnly) {
         }
         bool ok=slot->staging[p].readWindow(slot->files[p],time,loop,vertices[p],
             toonDuration(static_cast<ToonAnim>(clip),keys[p]));
-        if (!ok) {
+        if (!ok || (p < 2 && !slot->staging[p].hasAttach())) {
             // ToonAvatar already has a resident neutral window. Do not cache its
             // file handle under the requested walk/run name after an I/O error.
             fallback[p]=true;

@@ -1,5 +1,6 @@
 // Compile the real Anim window reader and ToonCache against an instrumented host GPU/allocator.
-#include "world/toon_cache.h"
+#include "remote_stubs.h"
+#include "world/toon_avatar.h"
 #include "render/toon_eye_slots.h"
 #include "world/toon_anim.h"
 #include "world/toon_playback.h"
@@ -227,7 +228,62 @@ static void checkCrowd(bool motion) {
     std::printf("PASS 64 distinct peer clips plus local, stereo sharing and recycling, motion=%d\n",motion);
 }
 
+static void checkAssembly(bool motion) {
+    using namespace tt::world;
+    ToonCache cache;
+    assert(cache.init(motion) && cache.initFallback());
+    const auto& boot = cache.fallback();
+    assert(!std::strcmp(boot.legs->key, "legs_m_500"));
+    assert(!std::strcmp(boot.torso->key, "torso_ms_500"));
+    assert(!std::strcmp(boot.head->key, "head_dls_500"));
+    assert(boot.head->animated && !boot.lashes);
+
+    ToonLook look;
+    ToonAvatar avatar;
+    avatar.setLook(&look, &boot);
+    assert(avatar.displayLook() == &boot);
+    ToonDna dna;
+    dna.head = 4;
+    dna.gender = Gender::Female;
+    dna.torso = dna.legs = 0;
+    assert(cache.acquire(dna, ToonLod::Low, &look));
+    assert(look.ready() && avatar.displayLook() == &look);
+    assert(!std::strcmp(look.legs->key, "legs_s_250"));
+    assert(!std::strcmp(look.torso->key, "torso_sd_250"));
+    assert(!std::strcmp(look.head->key, "head_cls_250") && !look.head->animated);
+    assert(look.lashes && !std::strcmp(look.lashes->key, "lashes_cl"));
+    assert(std::fabs(avatar.nametagHeight() - (3.f * .73f + .75f + .5f)) < .0001f);
+
+    ToonCache::Pose pose;
+    hostFrame(cache);
+    assert(!cache.sample(&avatar, look, kAnimRun, .25f, true, &pose));
+    hostFrame(cache);
+    hostFrame(cache);
+    assert(cache.sample(&avatar, look, kAnimRun, .25f, true, &pose));
+    assert(pose.parts[0] == &look.legs->neutral && pose.parts[0]->hasAttach());
+    assert(pose.parts[1] && pose.parts[1] != &look.torso->neutral && pose.parts[1]->hasAttach());
+    assert(!pose.parts[2]);
+    cache.forget(&avatar);
+
+    ToonDna bad = dna;
+    bad.head = 255;
+    assert(!cache.acquire(bad, ToonLod::High, &look));
+    bad = dna;
+    bad.gender = static_cast<Gender>(2);
+    assert(!cache.acquire(bad, ToonLod::High, &look));
+    assert(look.ready() && !std::strcmp(look.head->key, "head_cls_250"));
+    dna.torso = 1;
+    assert(cache.acquire(dna, ToonLod::Low, &look));
+    assert(look.torso->state == SlotState::Failed && !look.ready());
+    assert(avatar.displayLook() == &boot && avatar.nametagHeight() == boot.nametagHeight);
+    cache.release(&look);
+    cache.shutdown();
+    assert(!live);
+}
+
 int main() {
+    checkAssembly(false);
+    checkAssembly(true);
     checkCrowd(false);
     checkCrowd(true);
     checkMotion();

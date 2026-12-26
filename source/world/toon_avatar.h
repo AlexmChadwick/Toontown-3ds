@@ -36,6 +36,15 @@ public:
         fallback_ = fallback;
     }
     const ToonLook* look() const { return look_; }
+    // Keep labels on the same body selected for drawing while parts stream.
+    const ToonLook* displayLook() const {
+        if (look_ && look_->ready()) return look_;
+        return fallback_ && fallback_->ready() ? fallback_ : nullptr;
+    }
+    float nametagHeight() const {
+        const ToonLook* body = displayLook();
+        return body ? body->nametagHeight : ToonLook{}.nametagHeight;
+    }
     // Switches clip (restarting it) only when the clip changes; rate may be negative.
     void play(ToonAnim anim, float rate);
     // Plays clip `index` of `set` (held on its last frame unless `loop`); play() goes back.

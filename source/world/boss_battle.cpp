@@ -1032,7 +1032,7 @@ void BossBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t no
             ui::projectToScreen(proj, view, position.x, position.y, position.z + 24, &sx, &sy, &depth))
             frame.balloons.addSpeaker(sx, sy, "Senior V. P.", vpIntroShot.bossChat, vpIntroShot.bossChatAge, depth);
         if (vpIntroMovie && vpIntroShot.cagedChat &&
-            ui::projectToScreen(proj, view, 0, 78, vpCageHeight(state, nowMs) + rescuedLook_.nametagHeight, &sx, &sy,
+            ui::projectToScreen(proj, view, 0, 78, vpCageHeight(state, nowMs) + rescuedToon_.nametagHeight(), &sx, &sy,
                                 &depth))
         {
             const char* caged = nullptr;
@@ -1044,7 +1044,7 @@ void BossBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t no
         }
         if (cfoIntroMovie &&
             ui::projectToScreen(proj, view, intro.resistance.x, intro.resistance.y,
-                                intro.resistance.z + rescuedLook_.nametagHeight, &sx, &sy, &depth))
+                                intro.resistance.z + rescuedToon_.nametagHeight(), &sx, &sy, &depth))
             frame.balloons.addSpeaker(sx, sy, "Mata Hairy", intro.resistanceChat, intro.resistanceChatAge, depth,
                                       ui::Balloons::kNameColorNpc);
         frame.suits.addBalloons(frame.balloons, proj, view);
