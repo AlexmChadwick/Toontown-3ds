@@ -51,6 +51,11 @@ static void checkResidentClip() {
     assert(!first && !second && weight==0);
     tt::render::sampleClip(unloaded,-1,&first,&second,&weight,false);
     assert(!first && !second && weight==0);
+    for (const char* path : {"empty.tta","invalid_rate.tta","bad_stride.tta"}) {
+        const auto before=allocations;
+        assert(!unloaded.load(path) && !unloaded.loaded() && !unloaded.frame(0));
+        assert(allocations==before);
+    }
     int checks=0;
     for (const char* path : {"single.tta","run.tta","walk.tta","throw.tta"}) {
         tt::render::Anim clip;

@@ -199,6 +199,13 @@ static void checkMorphBuffers(Renderer& r) {
             assert(activeBuffers.count == 3 && activeBuffers.data[0] == m.vertices());
             assert(activeBuffers.data[1] == a.frame(first) && activeBuffers.data[2] == a.frame(second));
         };
+        // Invalid pairs must never reach the GPU, even with a valid first key.
+        const auto writes = blendWrites;
+        Anim empty;
+        r.drawMorph(parts[0], empty, 0, 0, 0, {});
+        r.drawMorph(parts[0], clips[0][0], 0, 2, .5f, {});
+        r.drawMorph(parts[0], clips[0][0], 2, 0, .5f, {});
+        assert(!seen && bufferAdds == adds && blendWrites == writes);
         // Eleven independent stream slots, then a resident three-part pose.
         for (int actor=0;actor<64;++actor)
             for (int p=0;p<3;++p)
@@ -219,6 +226,11 @@ static void checkMorphBuffers(Renderer& r) {
         assert(activeBuffers.count == 1 && activeBuffers.data[0] == parts[2].vertices());
         draw(2,a,0,1,true,.25f);
         assert(bufferRestores-restores == 52*3+1);
+        for (float weight : {-1.f, 2.f}) {
+            expected.push_back({parts[2].texture(0), parts[2].indices(), 3});
+            r.drawMorph(parts[2], a, 0, 1, weight, {});
+            assert(seen == expected.size() && blend == (weight < 0 ? 0.f : 1.f));
+        }
         r.endWorld();
     }
     puts("Morph: 64 three-part poses per eye, descriptor additions 576 -> 108, buffer keys and mode switches checked");
