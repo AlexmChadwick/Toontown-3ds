@@ -113,6 +113,9 @@ Nothing may *depend* on the request succeeding. Keep the 268 MHz CIA baseline.
 | VRAM | 6 MB | render targets (top RGBA8 + D24S8 ≈ 0.75 MB) + hottest textures |
 | Headroom | ≥ 10 MB | system, HBL, fragmentation |
 
+After the 256 KiB startup reserve, keep at least 12 MiB regular and 16 MiB
+linear whenever both fit. Try each minimum before stepping below it.
+
 Sub-budgets inside linear memory (asset streaming enforces them; each is a hard fail in
 debug builds):
 

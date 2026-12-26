@@ -13,7 +13,7 @@ u32 __ctru_linear_heap_size = tt::mem::kLinearBudget;
 // libctru's stock __system_allocateHeaps calls svcBreak (the HOME Menu's "An error has occurred,
 // forcing the software to close") before main() when the fixed budgets exceed what the process
 // may commit. A CIA's commit limit on real hardware can be lower than Azahar's, so fit the budgets
-// to what is actually free instead: linear first (GPU data), the rest as heap, both shrunk if
+// to what is actually free instead. Preserve both playable minima when possible, shrink both if
 // needed, and never break. main() reports a too-small result on screen (tt::mem::heapReport).
 extern "C" {
 extern u32 __ctru_heap;
@@ -30,8 +30,10 @@ void __system_allocateHeaps(void) {
     s64 maxCommit = 0, curCommit = 0;
     if (R_SUCCEEDED(svcGetResourceLimit(&reslimit, CUR_PROCESS_HANDLE))) {
         ResourceLimitType type = RESLIMIT_COMMIT;
-        svcGetResourceLimitLimitValues(&maxCommit, reslimit, &type, 1);
-        svcGetResourceLimitCurrentValues(&curCommit, reslimit, &type, 1);
+        if (R_FAILED(svcGetResourceLimitLimitValues(&maxCommit, reslimit, &type, 1)) ||
+            R_FAILED(svcGetResourceLimitCurrentValues(&curCommit, reslimit, &type, 1))) {
+            maxCommit = 0; // An incomplete snapshot cannot establish available commit.
+        }
         svcCloseHandle(reslimit);
     }
     u32 remaining = maxCommit > curCommit ? static_cast<u32>(maxCommit - curCommit) & ~0xFFFu : 0;
@@ -42,21 +44,28 @@ void __system_allocateHeaps(void) {
     if (avail == 0) avail = __ctru_heap_size + __ctru_linear_heap_size; // unknown limit: just try
     u32 linear = __ctru_linear_heap_size;
     u32 heap = __ctru_heap_size;
-    if (linear + heap > avail) { // shrink both, keeping the 1:1 split
+    if (linear + heap > avail) {
         linear = (avail / 2) & ~0xFFFu;
+        // A 1:1 split would fail the linear check with 28 to 32 MiB available.
+        if (avail >= tt::mem::kMinHeap + tt::mem::kMinLinear && linear < tt::mem::kMinLinear)
+            linear = tt::mem::kMinLinear;
         heap = (avail - linear) & ~0xFFFu;
     }
     // Allocate, stepping down 1 MB at a time if the kernel still says no.
     constexpr u32 kStep = 1024 * 1024;
+    __ctru_heap = __ctru_linear_heap = 0;
+    auto smaller = [](u32 bytes, u32 minimum) {
+        // An odd page count must not skip the last playable request.
+        return bytes > minimum && bytes - kStep < minimum ? minimum : bytes - kStep;
+    };
     while (heap >= kStep) {
-        __ctru_heap = 0;
         u32 addr = 0;
         if (R_SUCCEEDED(svcControlMemory(&addr, OS_HEAP_AREA_BEGIN, 0, heap, MEMOP_ALLOC, (MemPerm)(MEMPERM_READ | MEMPERM_WRITE)))) {
             __ctru_heap = addr;
             break;
         }
         gAllocFailures++;
-        heap -= kStep;
+        heap = smaller(heap, tt::mem::kMinHeap);
     }
     if (__ctru_heap == 0) heap = 0;
     while (linear >= kStep) {
@@ -66,7 +75,7 @@ void __system_allocateHeaps(void) {
             break;
         }
         gAllocFailures++;
-        linear -= kStep;
+        linear = smaller(linear, tt::mem::kMinLinear);
     }
     if (__ctru_linear_heap == 0) linear = 0;
     __ctru_heap_size = heap;
