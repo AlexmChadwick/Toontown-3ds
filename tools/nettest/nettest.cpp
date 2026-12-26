@@ -24,6 +24,7 @@
 
 using namespace tt::net;
 
+void testNetworkEdges();
 static int gFailures = 0;
 #define CHECK(cond)                                                              \
     do {                                                                         \
@@ -453,6 +454,7 @@ int runClient(const Options& o) {
 int main(int argc, char** argv) {
     if (argc >= 3 && strcmp(argv[1], "unit") == 0) {
         testDatagram();
+        testNetworkEdges();
         testTables();
         testClock();
         testEmoteChecks();

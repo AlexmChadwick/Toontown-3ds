@@ -112,7 +112,7 @@ void Connection::disconnect() {
 }
 
 bool Connection::sendMessage(const uint8_t* body, uint32_t len) {
-    if (len > 0xffff) return false;
+    if (len < 2 || len > 0xffff) return false;
     uint8_t hdr[2] = {uint8_t(len), uint8_t(len >> 8)};
     plat::LockGuard g(sendLock_);
     if (status_ != Status::Connected || send_.space() < len + 2) return false;
@@ -129,7 +129,7 @@ int Connection::recvMessage(uint8_t* out, uint32_t cap) {
     uint32_t len = uint32_t(hdr[0] | (hdr[1] << 8));
     if (recv_.used() < 2 + len) return 0;
     recv_.consume(2);
-    if (len > cap) {
+    if (len < 2 || len > cap) {
         recv_.consume(len);
         return -1;
     }
@@ -140,10 +140,12 @@ int Connection::recvMessage(uint8_t* out, uint32_t cap) {
 
 void Connection::threadEntry(void* self) { static_cast<Connection*>(self)->run(); }
 
-void Connection::closeSocket(const char* why) {
+void Connection::closeSocket(const char* why, Status result) {
     plat::tcpClose(fd_);
     fd_ = -1;
     heartbeat_ = false;
+    plat::LockGuard command(cmdLock_);
+    if (wantConnect_) return; // Preserve the newer Connecting status.
     const char* io = plat::tcpLastIoError();
     plat::LockGuard g(sendLock_);
     if (io[0]) snprintf(errorBuf_, sizeof(errorBuf_), "%s (%s)", why, io);
@@ -154,7 +156,7 @@ void Connection::closeSocket(const char* why) {
         loggedDrop_ = true;
     }
     error_ = errorBuf_;
-    status_ = Status::Disconnected;
+    status_ = result;
 }
 
 void Connection::doConnect() {
@@ -162,14 +164,24 @@ void Connection::doConnect() {
     uint16_t port;
     {
         plat::LockGuard g(cmdLock_);
+        if (!wantConnect_) return;
         memcpy(host, host_, sizeof(host));
         port = port_;
         wantConnect_ = false;
     }
-    if (fd_ >= 0) closeSocket("reconnecting");
-    status_ = Status::Connecting;
+    // Retire the old socket without publishing a spurious disconnect.
+    if (fd_ >= 0) plat::tcpClose(fd_);
+    fd_ = -1;
+    heartbeat_ = false;
     const char* err = "";
     int fd = plat::tcpConnect(host, port, kConnectTimeoutMs, &err, &quit_);
+    // Commands can change while DNS or connect blocks. Only publish the
+    // result if it still belongs to the latest request.
+    plat::LockGuard command(cmdLock_);
+    if (wantConnect_ || wantDisconnect_ || quit_) {
+        if (fd >= 0) plat::tcpClose(fd);
+        return;
+    }
     if (fd < 0) {
         TT_LOG("net: connect to %s:%u failed: %s", host, unsigned(port), err);
         tt::log::flush();
@@ -234,6 +246,14 @@ bool Connection::pumpRecv() {
     }
 }
 
+void Connection::queueHeartbeat(uint32_t now) {
+    if (!heartbeat_ || now - lastHeartbeatMs_ < kHeartbeatMs) return;
+    plat::LockGuard g(sendLock_);
+    if (!heartbeat_ || status_ != Status::Connected) return;
+    const uint8_t hb[] = {2, 0, uint8_t(msg::CLIENT_HEARTBEAT), uint8_t(msg::CLIENT_HEARTBEAT >> 8)};
+    if (send_.push(hb, sizeof(hb))) lastHeartbeatMs_ = now;
+}
+
 void Connection::run() {
 #ifdef __3DS__
     tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
@@ -250,7 +270,12 @@ void Connection::run() {
             wantDisconnect_ = false;
         }
         if (connectNow) doConnect();
-        if (disconnectNow && fd_ >= 0) {
+        if (disconnectNow && fd_ < 0) {
+            plat::LockGuard command(cmdLock_);
+            if (!wantConnect_) status_ = Status::Idle;
+            continue;
+        }
+        if (disconnectNow) {
             // Best-effort flush (CLIENT_DISCONNECT etc.) for up to 200 ms.
             uint32_t start = plat::nowMs();
             for (;;) {
@@ -263,9 +288,7 @@ void Connection::run() {
                 if (pending == 0 || plat::nowMs() - start > 200) break;
                 plat::tcpWait(fd_, true, 10);
             }
-            closeSocket("disconnected by client");
-            plat::LockGuard g(sendLock_);
-            status_ = Status::Idle;
+            closeSocket("disconnected by client", Status::Idle);
             continue;
         }
         if (fd_ < 0) {
@@ -273,12 +296,7 @@ void Connection::run() {
             continue;
         }
 
-        uint32_t now = plat::nowMs();
-        if (heartbeat_ && now - lastHeartbeatMs_ >= kHeartbeatMs) {
-            uint8_t hb[4] = {2, 0, uint8_t(msg::CLIENT_HEARTBEAT), uint8_t(msg::CLIENT_HEARTBEAT >> 8)};
-            plat::LockGuard g(sendLock_);
-            if (send_.push(hb, sizeof(hb))) lastHeartbeatMs_ = now;
-        }
+        queueHeartbeat(plat::nowMs());
 
         if (!pumpSend()) { closeSocket("send failed (connection lost)"); continue; }
         uint32_t pending;

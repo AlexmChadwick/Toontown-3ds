@@ -184,7 +184,7 @@ bool connectPending(int e) { return e == EINPROGRESS || e == EALREADY || e == EW
 
 } // namespace
 
-int tcpConnect(const char* host, uint16_t port, uint32_t timeoutMs, const char** err, const volatile bool* abort) {
+int tcpConnect(const char* host, uint16_t port, uint32_t timeoutMs, const char** err, const std::atomic<bool>* abort) {
     const uint32_t t0 = nowMs();
     sockaddr_in addr;
     if (!resolve(host, port, &addr)) {

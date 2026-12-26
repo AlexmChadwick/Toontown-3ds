@@ -16,6 +16,7 @@ CXX="${CXX:-clang++}"
     "$ROOT/source/world/suit_path.cpp" \
     "$ROOT/source/world/level_spec.cpp" \
     "$HERE/log_host.cpp" \
+    "$HERE/edges.cpp" \
     "$HERE/nettest.cpp" \
     -lpthread -o "$HERE/out/nettest"
 echo "built $HERE/out/nettest"

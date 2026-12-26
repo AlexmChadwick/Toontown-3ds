@@ -16,6 +16,7 @@
 // assembly copy on the net thread and no allocation after init().
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 
 #include "net/net_platform.h"
@@ -40,7 +41,7 @@ public:
     // connected or the send ring is full.
     virtual bool sendMessage(const uint8_t* body, uint32_t len) = 0;
     // Pop one complete message body into out. Returns its length, 0 if none is
-    // pending, -1 if it does not fit (the message is dropped).
+    // pending, -1 if dropped (short type or insufficient capacity).
     virtual int recvMessage(uint8_t* out, uint32_t cap) = 0;
     // Start/stop the automatic CLIENT_HEARTBEAT (only valid after HELLO_RESP).
     virtual void setHeartbeat(bool on) = 0;
@@ -89,25 +90,26 @@ public:
     const char* lastError() const override { return error_; }
     bool sendMessage(const uint8_t* body, uint32_t len) override;
     int recvMessage(uint8_t* out, uint32_t cap) override;
-    void setHeartbeat(bool on) override { heartbeat_ = on; }
+    void setHeartbeat(bool on) override { plat::LockGuard g(sendLock_); heartbeat_ = on; }
 
     // Totals since init (approximate; read without locking).
     uint32_t bytesIn() const { return bytesIn_; }
     uint32_t bytesOut() const { return bytesOut_; }
-    // Diagnostics (approximate, unlocked): ms since the last queued heartbeat, send backlog.
+    // Diagnostics (approximate): ms since the last queued heartbeat, send backlog.
     uint32_t heartbeatAgeMs() const { return heartbeat_ ? plat::nowMs() - lastHeartbeatMs_ : 0; }
-    uint32_t sendBacklog() const { return send_.used(); }
+    uint32_t sendBacklog() const { plat::LockGuard g(sendLock_); return send_.used(); }
 
 private:
     static void threadEntry(void* self);
     void run();
     void doConnect();
-    void closeSocket(const char* why);
+    void closeSocket(const char* why, Status result = Status::Disconnected);
+    void queueHeartbeat(uint32_t now);
     bool pumpSend();
     bool pumpRecv();
 
     plat::Thread thread_;
-    plat::Mutex sendLock_;
+    mutable plat::Mutex sendLock_;
     plat::Mutex recvLock_;
     plat::Mutex cmdLock_;
     ByteRing send_;
@@ -120,18 +122,18 @@ private:
     bool wantConnect_ = false;
     bool wantDisconnect_ = false;
 
-    volatile bool quit_ = false;
-    volatile bool heartbeat_ = false;
-    volatile Status status_ = Status::Idle;
-    volatile uint32_t session_ = 0;
-    volatile uint32_t bytesIn_ = 0;
-    volatile uint32_t bytesOut_ = 0;
+    std::atomic<bool> quit_ = false;
+    std::atomic<bool> heartbeat_ = false;
+    std::atomic<Status> status_ = Status::Idle;
+    std::atomic<uint32_t> session_ = 0;
+    std::atomic<uint32_t> bytesIn_ = 0;
+    std::atomic<uint32_t> bytesOut_ = 0;
     const char* volatile error_ = "";
     char errorBuf_[128] = {}; // detailed connect / disconnect reason (error_ points here)
     bool loggedDrop_ = false; // first disconnect of a session is logged with its step + errno
 
     int fd_ = -1;
-    uint32_t lastHeartbeatMs_ = 0;
+    std::atomic<uint32_t> lastHeartbeatMs_ = 0;
 };
 
 } // namespace tt::net

@@ -4,6 +4,7 @@
 // source/net is platform independent so the protocol code is testable on a PC.
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -73,7 +74,7 @@ void socketsExit();
 // ("Couldn't connect: connect-recheck errno 113 (revents 0x08)").
 // abort (optional): polled every ~10 ms; set it to give up early (app exit).
 int tcpConnect(const char* host, uint16_t port, uint32_t timeoutMs, const char** err,
-               const volatile bool* abort = nullptr);
+               const std::atomic<bool>* abort = nullptr);
 // Waits until the socket is readable (or, if wantWrite, writable). Returns a mask of
 // kTcpReadable / kTcpWritable, 0 on timeout. Errors and hang-ups count as readable, so
 // the next recv reports them.
