@@ -4367,3 +4367,16 @@ Deleting each of 42 pairs at 1,000, 1,008, 1,010 and 1,011 ms intervals
 produced 168 rejections. The 41-window control passed with 999 ms left
 and failed with 1,000 ms left. Synthetic logs only. No device or emulator
 run, so FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-25 | QA-20261119-867 | 557a7e7
+
+The zone 3200 shell regression failed the three-vertex assertion on the
+f78c29a clipper. The fix retained the half with XY cross -861492 and
+dropped the +412 sliver. Both vertex orders passed on all three axes.
+
+Locked Linux `tools/perf_test/round_host.sh` passed with the 37-zone SD
+bake and rebaked street sidecars. Coverage includes single-eye visibility,
+partial plan rollback, current-cell mask recovery and 42,208 sanitized
+mask cases across 17 streets. Locked devkitARM `make -j4` built the 3DSX
+with four assembler newline warnings and the crtn.o GNU-stack warning.
+No Azahar or hardware run. FPS, heap, linear and VRAM were unmeasured.
