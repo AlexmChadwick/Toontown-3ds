@@ -23,7 +23,8 @@ ModelStaging::Result ModelStaging::pump(Model& model, unsigned budget) {
 }
 namespace tt::gpu { void frameSync() { ++render::epoch; ++syncs; } }
 namespace tt::gpu { bool highFrameRate() { return highRate; } }
-namespace tt::mem { unsigned linearFreeBytes() { return (24u << 20) - render::allocated; } }
+static unsigned available = 24u << 20;
+namespace tt::mem { unsigned linearFreeBytes() { return available - render::allocated; } }
 #include "world/zone.cpp"
 void tt::crash::installForThisThread() {}
 namespace tt::log { void write(const char*, ...) {} }
@@ -214,6 +215,30 @@ static void replacement(bool submitted) {
     assert(zone.update({}) && !z.inflightGeom && !z.inflightTex && !syncs);
 }
 
+// Force pressure from outside the zone. The previous frame still owns
+// every hidden mesh until the fence, including the oldest eviction target.
+static void pressure() {
+    for (unsigned oldest = 0; oldest < 3; ++oldest) {
+        Zone zone;
+        auto& z = plan(zone, 4);
+        for (unsigned i = 0; i < 4; ++i) resident(z, i, true);
+        draw(zone);
+        for (unsigned i = 0; i < 3; ++i) {
+            z.desired[i] = false;
+            z.seenAt[i] = i == oldest ? 1 : 2;
+        }
+        z.inCone[3] = true;
+        available = (12u << 20) + tt::render::allocated - 1;
+        assert(zone.update({}) && !syncs && tt::render::allocated == 4 * 28);
+        fence(zone);
+        assert(zone.update({}) && !syncs && tt::render::allocated == 3 * 28);
+        assert(!z.resident[oldest] && z.resident[3]);
+        available = 8u << 20;
+        assert(zone.update({}) && !syncs && tt::render::allocated == 28 && z.resident[3]);
+        available = 24u << 20;
+    }
+}
+
 static void saturation(bool covered) {
     Zone zone;
     constexpr int count = 9;
@@ -371,6 +396,7 @@ int main() {
     prepareMasks();
     replacement(false);
     replacement(true);
+    pressure();
     saturation(true);
     saturation(false);
     coverOrder(false, false);
