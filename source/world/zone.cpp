@@ -778,15 +778,20 @@ static float screenRank(const Chunk& c, const Vec3& eye) {
 }
 
 // Each pass can have a different eye and candidate set. Rank only its visible
-// far meshes once, preserving stand-ins first and the chunk ID tie-break.
+// far meshes once. Inside lodMust, a close street segment can lose its
+// only cover to a larger distant facade while detail uploads are pending.
+// Use the same feet as the plan, so both eyes agree on foreground priority.
 static void sortFar(const Zone::Impl& z, const Vec3& eye, uint16_t* ids, uint32_t count) {
     if (count < 2) return;
-    float rank[Zone::kMaxChunks];
+    float rank[Zone::kMaxChunks], distance[Zone::kMaxChunks];
+    const float must = render::activeQuality().lodMust;
     for (uint32_t j = 0; j < count; ++j) {
         const uint16_t id = ids[j];
         rank[id] = screenRank(z.chunks[id], eye);
+        distance[id] = z.haveCamera ? std::min(distance2(z.lastPlan, z.chunks[id]), must * must) : 0;
     }
     auto before = [&](uint16_t a, uint16_t b) {
+        if (distance[a] != distance[b]) return distance[a] < distance[b];
         const bool standA = z.choice[a] == 0, standB = z.choice[b] == 0;
         if (standA != standB) return standA;
         return rank[a] != rank[b] ? rank[a] > rank[b] : a < b;
@@ -910,8 +915,7 @@ static void recountFrame(Zone::Impl& z) {
     };
     for (uint32_t j = 0; j < z.numOrder; ++j) admitNear(z.order[j]);
     for (uint32_t i = 0; i < z.h.chunks; ++i) admitNear(i);
-    // Largest on screen first: when the caps bite, the small distant fars drop,
-    // not the big one beside the camera (Silly Street showed sky through it).
+    // Match draw's foreground, stand-in and projected area priorities.
     uint16_t farIds[Zone::kMaxChunks];
     uint32_t nfar = 0;
     for (uint32_t i = 0; i < z.h.chunks; ++i)

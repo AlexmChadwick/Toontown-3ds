@@ -316,6 +316,31 @@ static void coverOrder(bool newer, bool turning) {
     assert(z.jobs[0].chunk == (turning && !newer ? 2 : 1));
 }
 
+// Loopy Lane can have room for just one of two far meshes during a turn.
+// The smaller segment inside the foreground must survive the larger facade.
+static void foregroundCover(bool rate60) {
+    profile(true, rate60);
+    Zone zone;
+    auto& z = plan(zone, 3);
+    z.cell = 0;
+    resident(z, 0, false);
+    z.chunks[0].tris = 14000;
+    for (int i = 1; i <= 2; ++i) {
+        resident(z, i, true);
+        z.choice[i] = 1;
+        auto& c = z.chunks[i];
+        c.min[0] = i == 1 ? 56 : 44;
+        c.max[0] = c.min[0] + (i == 1 ? 40 : 4);
+        c.lowTris = i == 1 ? 787 : 341;
+    }
+    zone.setCamera({}, {1, 0, 0});
+    tt::render::Renderer renderer;
+    zone.draw(renderer, {});
+    assert(z.drawnLast[0] && !z.drawnLast[1] && z.drawnLast[2]);
+    assert(zone.triangles() == 14341 && zone.drawCalls() == 2);
+    fence(zone);
+}
+
 static void prepareMasks() {
     Zone zone;
     zone.prepareStreetMask(1);
@@ -391,6 +416,8 @@ static void coveredDeparture() {
 
 int main() {
     viewBudgets();
+    foregroundCover(false);
+    foregroundCover(true);
     coveredDeparture();
     uploadBudget(false, true, true);
     uploadBudget(false, true, true, true);
