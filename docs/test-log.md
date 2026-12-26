@@ -4367,3 +4367,22 @@ bake and zero panics. The client exited before both street trips and
 entered on each playground return. A Punchline Place sample reported
 30.0 fps, 6121 KiB heap, 12323 KiB linear free and 4194 KiB VRAM free.
 No live shard or hardware test.
+
+## 2026-12-26 Astron reconnect and framing, 1f320dd
+
+Linux nettest passed under ASan and UBSan with 1,628 fresh DC vectors,
+5,000 seeded frames, clock and ring wrap, heartbeat backpressure, interest
+timeouts and a fatal eject after a capped pump. Both loopback drops (split
+prefix and split body) rejoined. The 25-second client sent two heartbeats.
+The full round_host.sh suite, ShellCheck, Python syntax and fixture checks
+passed. The 3DSX and CIA built with only the devkitARM crtn.o GNU-stack warning.
+
+Old 3DS Azahar with the cached 3ds-visual data and local fake server ran
+two 42-second passes with no panics. The new avatar waited for the absent
+TutorialManager, retried after a partial body and timed out after 20 seconds
+on the next session. Map sample at 29.9 fps used 5929 KiB heap with 10858 KiB
+linear and 4194 KiB VRAM free. With an existing avatar, the same partial
+body drop triggered a one-second backoff. Avatar 100000100 rejoined zone
+2000 with two remote Toons and resumed movement and heartbeats. Map sample
+at 29.9 fps used 5942 KiB heap with 10451 KiB linear and 4194 KiB VRAM free.
+No hardware or live shard test.
