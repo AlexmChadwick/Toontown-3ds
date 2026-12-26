@@ -31,7 +31,6 @@ static_assert(pad::battle::kTracks == gags::kTracks && pad::battle::kLevels == g
 
 const u32 kInk = theme::kInk;
 const u32 kInkSoft = theme::kInkSoft;
-constexpr u32 kInvBlue = theme::rgb(0x00, 0x99, 0xFF); // InventoryNew battle buttons: image_color (0, 0.6, 1)
 constexpr u32 kSlipPink = theme::rgb(0xFF, 0xC4, 0xD4);
 constexpr u32 kStar = theme::rgb(0xF6, 0xC0, 0x10), kStarDark = theme::rgb(0xA8, 0x70, 0x00);
 

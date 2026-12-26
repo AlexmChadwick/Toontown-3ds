@@ -75,7 +75,13 @@ constexpr int kAttackSos = 99, kAttackNpcSos = 97, kAttackPetSos = 96, kAttackFi
 constexpr int kAttackNone = -1;  // NO_ATTACK
 
 // BattleBase.attackAffectsGroup(track, level) (AvPropTargetCat[AvPropTarget[track]][level]).
-bool attackAffectsGroup(int track, int level);
+inline bool attackAffectsGroup(int track, int level) {
+    // ToontownBattleGlobals.AvPropTargetCat[AvPropTarget[track]][level]
+    static const uint8_t kCat[4][7] = {{0, 1, 0, 1, 0, 1, 1}, {0, 0, 0, 0, 0, 0, 0}, {1, 1, 1, 1, 1, 1, 1}, {0, 0, 0, 0, 0, 0, 1}};
+    static const uint8_t kTarget[7] = {0, 3, 0, 2, 3, 3, 3};
+    if (track < 0 || track > 6 || level < 0 || level > 6) return false;
+    return kCat[kTarget[track]][level] != 0;
+}
 
 // A participant's pose for this frame.
 struct BattleActorPose {

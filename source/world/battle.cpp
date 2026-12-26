@@ -88,14 +88,6 @@ const SuitInfo* findSuitType(const char* code) {
 
 } // namespace
 
-bool attackAffectsGroup(int track, int level) {
-    // ToontownBattleGlobals.AvPropTargetCat[AvPropTarget[track]][level]
-    static const uint8_t kCat[4][7] = {{0, 1, 0, 1, 0, 1, 1}, {0, 0, 0, 0, 0, 0, 0}, {1, 1, 1, 1, 1, 1, 1}, {0, 0, 0, 0, 0, 0, 1}};
-    static const uint8_t kTarget[7] = {0, 3, 0, 2, 3, 3, 3};
-    if (track < 0 || track > 6 || level < 0 || level > 6) return false;
-    return kCat[kTarget[track]][level] != 0;
-}
-
 void Battle::reset() {
     BattleFx* fx = battleFx_;
     *this = Battle();
