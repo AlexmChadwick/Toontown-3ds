@@ -123,8 +123,11 @@ void begin() {
     gTop = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     gBottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     gActive = gTop && gBottom && gBuf;
-    if (!gActive) TT_LOG("boot: loading screen unavailable (top %p bottom %p buf %p)", static_cast<void*>(gTop),
-                         static_cast<void*>(gBottom), static_cast<void*>(gBuf));
+    if (!gActive) {
+        TT_LOG("boot: loading screen unavailable (top %p bottom %p buf %p)", static_cast<void*>(gTop),
+               static_cast<void*>(gBottom), static_cast<void*>(gBuf));
+        end(); // Release partial allocations before a later fatal screen retries.
+    }
 }
 
 void stage(const char* what, float progress) {
@@ -139,9 +142,8 @@ void stage(const char* what, float progress) {
 }
 
 void end() {
-    if (!gActive) return;
+    if (gActive) ::tt::gpu::frameSync(); // Only a complete pair could have been submitted.
     gActive = false;
-    ::tt::gpu::frameSync(); // the GPU is done with both targets
     if (gTop) C3D_RenderTargetDelete(gTop);
     if (gBottom) C3D_RenderTargetDelete(gBottom);
     if (gBuf) C2D_TextBufDelete(gBuf);

@@ -282,7 +282,9 @@ int main() {
         tt::crash::panic("Graphics could not start (C3D_Init)", "Not enough graphics memory.", nullptr);
     }
     C3D_FrameRate(60.0f); // The GPU wrapper selects one or two vblanks per frame.
-    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
+    if (!C2D_Init(C2D_DEFAULT_MAX_OBJECTS)) {
+        tt::crash::panic("Graphics could not start (C2D_Init)", "Not enough graphics memory.", nullptr);
+    }
     C2D_Prepare();
     tt::render::loadUiFont(); // before any panel parses text
     tt::boot::begin();
@@ -398,7 +400,7 @@ int main() {
     tt::boot::stage("Painting the scenery", 0.25f);
     tt::render::Renderer renderer;
     tt::ui::Ui ui;
-    if (!renderer.init() || !ui.init()) {
+    if (!bottom || !renderer.init() || !ui.init()) {
         tt::boot::showFatal("Graphics could not start.", "The 3D renderer failed to set up.\nDetails are in sdmc:/3ds/toontown3ds/log.txt");
         return 1;
     }
