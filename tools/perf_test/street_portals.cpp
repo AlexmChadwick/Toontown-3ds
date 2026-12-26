@@ -23,8 +23,13 @@ static void replay(Zone& zone, const PlacePoints::Point& origin) {
     const int mouth = zone.cellAt(feet(5));
     assert(mouth >= 0);
     zone.setCamera(view.eye, view.target);
-    zone.finishLoading(feet(5));
-    assert(!zone.loading() && !zone.cardPending());
+    // Stop at the first uncovered frame, before optional upgrades finish.
+    for (int frame = 0; frame < 3000; ++frame) {
+        assert(zone.update(feet(5)));
+        zone.completeLoads();
+        if (!zone.cardPending()) break;
+    }
+    assert(!zone.cardPending());
     tt::render::Renderer renderer;
     // The straight leg reaches six units inside. Some tunnels have no
     // tagged floor there. Keep the mouth's interest and geometry throughout.
@@ -44,6 +49,7 @@ static void replay(Zone& zone, const PlacePoints::Point& origin) {
         assert(chunk && chunk[strlen(key)+3] == '*');
         assert(zone.triangles() && zone.triangles() <= Zone::kTriangleBudget);
         assert(zone.drawCalls() && zone.drawCalls() <= 150);
+        zone.completeLoads();
     }
 }
 
