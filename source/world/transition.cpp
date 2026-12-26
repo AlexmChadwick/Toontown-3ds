@@ -8,6 +8,7 @@
 
 #include "core/log.h"
 #include "world/collision.h"
+#include "world/tunnel_view.h"
 
 namespace tt::world {
 
@@ -350,6 +351,7 @@ void Transition::startTunnelOut(u32 targetZone, const Exit& exit, const Player& 
     fadeDir_ = 0;
 
     computeTunnelOrigin(exit, place, player);
+    setTunnelView();
 
     // Compute toon start position in tunnel origin space
     float lz;
@@ -512,6 +514,30 @@ const Place::Point* tunnelBackTo(const Place& place, u32 fromZone) {
 
 } // namespace
 
+void Transition::setTunnelView() {
+    const auto view = tunnelView(tunnelOriginX_, tunnelOriginY_, tunnelOriginZ_, tunnelOriginH_);
+    camEye_ = FVec3_New(view.eye.x, view.eye.y, view.eye.z);
+    camTarget_ = FVec3_New(view.target.x, view.target.y, view.target.z);
+    overrideCam_ = true;
+}
+
+void Transition::prepareArrivalView(const Place& place) {
+    overrideCam_ = false;
+    if (type_ != TransitionType::Tunnel) return;
+    if (const auto* pt = tunnelBackTo(place, fromZone_)) {
+        tunnelOriginX_ = pt->x;
+        tunnelOriginY_ = pt->y;
+        tunnelOriginZ_ = pt->z;
+        tunnelOriginH_ = pt->h;
+        setTunnelView();
+    }
+}
+
+void Transition::setStreamCamera(Place& place, const Player& player, float fovY) const {
+    if (overrideCam_) place.setCamera(camEye_, camTarget_, fovY);
+    else place.setCamera(player.cameraEye(), player.cameraTarget(), fovY);
+}
+
 void Transition::notifyLoaded(u32 loadedZone, Place& place, Player& player, net::Client* net) {
     phase_ = TransitionPhase::Arriving;
     age_ = 0.0f;
@@ -520,8 +546,7 @@ void Transition::notifyLoaded(u32 loadedZone, Place& place, Player& player, net:
 
     TT_LOG("transition: loaded zone %lu (arriving)", static_cast<unsigned long>(loadedZone));
 
-    const Place::Point* tunnelBack = type_ == TransitionType::Tunnel ? tunnelBackTo(place, fromZone_) : nullptr;
-    if (type_ == TransitionType::Tunnel && !tunnelBack) {
+    if (type_ == TransitionType::Tunnel && !overrideCam_) {
         // No tunnel here leads back (the Toontorial's linktunnel_tt_0: HoodMgr.addLinkTunnelHooks
         // sends it with how='teleportIn'). Teleport in at the drop point Place::arrival chose;
         // borrowing another tunnel put the camera inside Goofy Speedway's tires.
@@ -529,29 +554,9 @@ void Transition::notifyLoaded(u32 loadedZone, Place& place, Player& player, net:
         type_ = TransitionType::Teleport;
     }
     if (type_ == TransitionType::Tunnel) {
-        const Place::Point* pt = tunnelBack;
-        if (pt) {
-            tunnelOriginX_ = pt->x;
-            tunnelOriginY_ = pt->y;
-            tunnelOriginZ_ = pt->z;
-            tunnelOriginH_ = pt->h;
-        } else {
-            tunnelOriginX_ = player.x();
-            tunnelOriginY_ = player.y();
-            tunnelOriginZ_ = player.z();
-            tunnelOriginH_ = player.headingDeg();
-        }
         tunnelEndX_ = 0.0f; // Center exit
         tunnelStraightDur_ = 0.55f; // (5.0 - (-6.0)) / 20.0
         tunnelDuration_ = 2.8f + tunnelStraightDur_;
-
-        // Camera placed inside tunnel entrance looking out
-        float cx, cy, cz, ch;
-        localToWorld(tunnelOriginX_, tunnelOriginY_, tunnelOriginZ_, tunnelOriginH_,
-                     0.0f, 20.0f, 12.0f, 180.0f, &cx, &cy, &cz, &ch);
-        camEye_ = FVec3_New(cx, cy, cz);
-        camTarget_ = FVec3_New(tunnelOriginX_, tunnelOriginY_, tunnelOriginZ_ + 2.0f);
-        overrideCam_ = true;
 
         if (net) {
             net->sendTunnelIn(tunnelEndX_, tunnelOriginX_, tunnelOriginY_, tunnelOriginZ_, tunnelOriginH_);
@@ -654,14 +659,6 @@ void Transition::update(float dt, Player& player, Place& place, net::Client* net
                 ly = tunnelStartY_ + u * (-6.0f - tunnelStartY_);
                 const float hu = fminf(1.0f, age_ / (tunnelStraightDur_ * 0.8f));
                 lh = tunnelStartAvH_ + hu * (180.0f - tunnelStartAvH_);
-
-                // Camera lerps toward (0, 20, 12) looking at tunnel entrance
-                float ecx, ecy, ecz, ech;
-                localToWorld(tunnelOriginX_, tunnelOriginY_, tunnelOriginZ_, tunnelOriginH_,
-                             0.0f, 20.0f, 12.0f, 180.0f, &ecx, &ecy, &ecz, &ech);
-                camEye_ = FVec3_New(ecx, ecy, ecz);
-                camTarget_ = FVec3_New(tunnelOriginX_, tunnelOriginY_, tunnelOriginZ_ + 2.0f);
-                overrideCam_ = true;
             } else if (age_ < tunnelDuration_) {
                 const float tp = age_ - tunnelStraightDur_;
                 const float up = tp / kPivotDur;

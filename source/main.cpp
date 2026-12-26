@@ -2710,29 +2710,6 @@ int main() {
         if(localToon.popEmoteFinished() && netStarted) net.sendEmote(-1);
         tt::prof::lap(tt::prof::kPlayer);
 
-        // Streets stream per visgroup; crossing into another server cell changes interest.
-        // The draw cap follows this camera, so chunks behind the toon do not spend it.
-        place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
-        place.update(player.x(), player.y(), player.z(), onStreetCell, nullptr);
-        // ---- tutorial: the server owns our tutorial zones (enterTutorial). A street-cell change
-        // from the start zone's playground would move us out of Tutorial Tom's interior before
-        // its place loads, and the tutorial street is a single cell anyway. ----
-        // A Cog building / facility elevator moves us to a zone off this street while the street
-        // stays loaded underneath; a cell change there would pull us back out of the building.
-        if (gStreetCell.pending && (!netStarted || place.kind() != tt::world::PlaceKind::Street ||
-                                    net.tutorialZones().active())) {
-            gStreetCell.pending = false;
-        } else if (gStreetCell.pending && netStarted && net.inZone() &&
-                   net.zoneId() - net.zoneId() % 100 != u32(gStreetCell.cell - gStreetCell.cell % 100)) {
-            gStreetCell.pending = false;
-        } else if (gStreetCell.pending && net.inZone()) {
-            // A tunnel can already name the entry cell. Its neighbouring visgroups
-            // still need interest, even with no location change.
-            if (net.changeStreetCell(gStreetCell.cell, gStreetCell.zones, gStreetCell.count)) {
-                gStreetCell.pending = false;
-            }
-        }
-
         // Tunnels and building doors (QuietZone zone change). The new zone loads first, so
         // DNA-anchored objects (NPCs, doors) find their anchors when they generate.
         // Test the collided feet first. The unpushed probe can pass through a wall into a
@@ -2860,6 +2837,30 @@ int main() {
         uiState.teleportFromMap = false;
 
         transition.update(dt, player, place, netStarted ? &net : nullptr);
+
+        // Streets stream per visgroup; crossing into another server cell changes interest.
+        // The draw cap follows this camera, so chunks behind the toon do not spend it.
+        transition.setStreamCamera(place, player, renderer.fovY());
+        place.update(player.x(), player.y(), player.z(), onStreetCell, nullptr);
+        // ---- tutorial: the server owns our tutorial zones (enterTutorial). A street-cell change
+        // from the start zone's playground would move us out of Tutorial Tom's interior before
+        // its place loads, and the tutorial street is a single cell anyway. ----
+        // A Cog building / facility elevator moves us to a zone off this street while the street
+        // stays loaded underneath; a cell change there would pull us back out of the building.
+        if (gStreetCell.pending && (!netStarted || place.kind() != tt::world::PlaceKind::Street ||
+                                    net.tutorialZones().active())) {
+            gStreetCell.pending = false;
+        } else if (gStreetCell.pending && netStarted && net.inZone() &&
+                   net.zoneId() - net.zoneId() % 100 != u32(gStreetCell.cell - gStreetCell.cell % 100)) {
+            gStreetCell.pending = false;
+        } else if (gStreetCell.pending && net.inZone()) {
+            // A tunnel can already name the entry cell. Its neighbouring visgroups
+            // still need interest, even with no location change.
+            if (net.changeStreetCell(gStreetCell.cell, gStreetCell.zones, gStreetCell.count)) {
+                gStreetCell.pending = false;
+            }
+        }
+
         if (bundled && heapRep.heap >= tt::mem::kHeapBudget && !transition.readyToLoad()) {
             const u32 destination = transition.departing() ? transition.targetZone() : 0;
             // Keep the one matching ticket until the authoritative enter
@@ -2976,7 +2977,8 @@ int main() {
                     player.reset(zoneAx, zoneAy, zoneAz, zoneAh);
                     if (netStarted) net.changeZone(zoneDest);
                     zoneStreamT0 = osGetTime();
-                    place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
+                    transition.prepareArrivalView(place);
+                    transition.setStreamCamera(place, player, renderer.fovY());
                     place.beginStreaming(zoneAx, zoneAy, zoneAz, onStreetCell, nullptr);
                     if (readyToReveal()) {
                         finishZoneStream();
@@ -3009,7 +3011,7 @@ int main() {
                     zoneCard.phase = ZonePhase::Idle;
                 }
             } else if (place.streamReady() || zoneCard.phase == ZonePhase::Streaming) {
-                place.setCamera(player.cameraEye(), player.cameraTarget(), renderer.fovY());
+                transition.setStreamCamera(place, player, renderer.fovY());
                 place.update(zoneAx, zoneAy, zoneAz, onStreetCell, nullptr);
                 if (readyToReveal()) {
                     finishZoneStream();

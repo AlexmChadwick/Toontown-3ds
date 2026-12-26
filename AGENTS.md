@@ -1261,3 +1261,11 @@ backup fails, restore the original street for both eyes and retry on the
 next frame. Validate ordered block IDs, counts and all local permutations
 before repairing any legacy flat. Run the zone 3200 stereo regression
 with the full SD bake through tools/perf_test/round_host.sh.
+
+### Street tunnel views
+
+Plan the street after the transition updates the player. Use the fixed
+tunnel movie view for the covered destination and both legs of the movie.
+Clear the departure view before matching the return anchor. Keep the
+teleport fallback for a missing return. Run the street_portals host check
+in tools/perf_test/round_host.sh with TT_DATA set to a full SD bake.

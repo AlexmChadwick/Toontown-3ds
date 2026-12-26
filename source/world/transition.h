@@ -64,6 +64,10 @@ public:
     void startDied(u32 safezoneId, const Player& player, net::Client* net);
     void startTeleportIn(const Player& player, net::Client* net);
 
+    // Plan the covered frames from the same camera as the arrival movie.
+    void prepareArrivalView(const Place& place);
+    void setStreamCamera(Place& place, const Player& player, float fovY) const;
+
     // Call after place.load() and player.reset() have completed behind the black frame
     void notifyLoaded(u32 loadedZone, Place& place, Player& player, net::Client* net);
 
@@ -154,6 +158,7 @@ private:
     bool portalActive_ = false;
 
     // Camera override during transition
+    void setTunnelView();
     bool overrideCam_ = false;
     C3D_FVec camEye_{};
     C3D_FVec camTarget_{};
