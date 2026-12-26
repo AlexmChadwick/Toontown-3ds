@@ -4322,3 +4322,21 @@ New rate. The clean locked devkitARM 3DSX build had no C++ warnings.
 Four assembler newline warnings and the crtn.o GNU-stack warning remain.
 All captures were synthetic. No Azahar or hardware run, and no device
 FPS, heap, linear memory or VRAM measurements.
+
+### 2026-12-26 Trolley scene lifetime and camera bounds
+
+Linux host, runtime f7714ee. All 16 game suites passed. Maze and Ring used
+a temporary empty panda3d.otp module for an unused import with stock Panda3D
+1.10.15. The upstream suit and track comparisons matched 112 and 3,840 rows.
+Games2 finished all 12 Toon Escape runs with the camera inside the course
+walls. The performance suite passed after selecting a cached Python with NumPy.
+
+ASan and UBSan passed partial loads, abort, repeated purchase loads, failed
+reads, no worker, course limits and 900 Race Game board combinations. The
+optimized race test initially required exact float equality. Both horizontal
+axes now use a 0.00001 tolerance against a double precision reference.
+ShellCheck and git diff --check passed.
+
+Locked devkitARM 3DSX and CIA builds passed with no source warnings. Four
+shader assembler newline warnings and the crtn.o GNU-stack warning remain.
+No Azahar or hardware run. Device FPS, heap, linear memory and VRAM unmeasured.
