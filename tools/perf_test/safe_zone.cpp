@@ -627,6 +627,65 @@ int main() {
         pump({{toon::k_setHp, 1}, {toon::k_setMaxHp, 44}});
         assert(out.enters == 1 && !out.exits);
     }
+    // Bounce at one millisecond per update. Late replies from the last hop
+    // must not skip quiet travel or start healing before arrival.
+    fullVisit();
+    pump({{toon::k_setHp, 0}});
+    for (int hop = 0; hop < 128; ++hop) {
+        const bool leaving = hop % 2 == 0;
+        const uint32_t destination = leaving ? 2200 : 2000;
+        const auto stale = c.zoneCtx_;
+        const int visits = hop / 2 + 1;
+        const int sent = 2 * hop;
+        out.space = leaving ? 9 : 15;
+        assert(c.changeZone(destination));
+        assert(!c.changeZone(3000));
+        c.update(c.now_ + 1);
+        assert(out.locations == sent && out.interests == sent && out.exits == hop / 2);
+        out.space = (leaving ? 10 : 0) + 16 + 18;
+        c.update(c.now_ + 1);
+        assert(out.exits == visits && out.enters == visits);
+        assert(out.locations == sent + 1 && out.location == 1);
+        assert(out.interests == sent + 1 && out.interest == 1);
+        out.space = UINT32_MAX;
+        if (stale) c.handleInterestDone(stale, 3);
+        c.handleInterestDone(c.quietCtx_, 2);
+        assert(!c.zoneCtx_ && out.locations == sent + 1 && out.interests == sent + 1);
+        c.handleInterestDone(c.quietCtx_, 3);
+        assert(out.locations == sent + 2 && out.location == destination);
+        assert(out.interests == sent + 2 && out.interest == destination);
+        c.handleInterestDone(c.quietCtx_, 3);
+        c.handleInterestDone(c.zoneCtx_, 2);
+        c.update(c.now_ + 1);
+        assert(c.changingZone() && out.enters == visits);
+        out.space = 9;
+        c.handleInterestDone(c.zoneCtx_, 3);
+        pump({});
+        assert(c.zoneId() == destination && out.enters == visits);
+        out.space = UINT32_MAX;
+        pump({});
+        generate(901);
+        assert(out.enters == visits + !leaving && out.exits == visits);
+        assert(c.ownStats().hp == 0 && c.safeZoneExitDue_ == !leaving);
+    }
+
+    // Quit can interrupt travel on either side of the exit being accepted.
+    // Leave no room for a location, then retry the smaller disconnect too.
+    for (bool accepted : {false, true}) {
+        fullVisit();
+        pump({{toon::k_setHp, 41}});
+        out.space = accepted ? 10 : 9;
+        assert(c.changeZone(2200) && out.exits == int(accepted));
+        out.space = UINT32_MAX;
+        out.rejectExit = accepted ? 0 : 3;
+        out.rejectDisconnect = 3;
+        c.disconnect();
+        c.disconnect();
+        assert(c.state_ == State::Idle && !out.locations && !out.interests);
+        assert(!out.rejectExit && !out.rejectDisconnect);
+        assert(out.exits == 1 && out.exitsAtDisconnect == 1 && out.disconnects == 1);
+    }
+
     // Even after rearming, a rejected exit must block travel or quit.
     for (bool quit : {false, true}) {
         fullVisit();
@@ -646,11 +705,20 @@ int main() {
             assert(out.exits == 1 && out.location == 1);
         }
     }
-    fullVisit();
-    // Only an accepted interest with a missing reply should time out.
-    assert(c.changeZone(3000) && c.quietCtx_);
-    c.update(c.now_ + 20001);
-    assert(c.state_ == State::Backoff && c.zoneId() == 3000);
+    // Each accepted interest gets its own full reply window.
+    for (bool quietDone : {false, true}) {
+        fullVisit();
+        assert(c.changeZone(3000) && c.quietCtx_);
+        if (quietDone) {
+            c.update(c.now_ + 19999);
+            c.handleInterestDone(c.quietCtx_, 3);
+            assert(c.zoneCtx_ && out.interests == 2);
+        }
+        c.update(c.now_ + 20000);
+        assert(c.changingZone());
+        c.update(c.now_ + 1);
+        assert(c.state_ == State::Backoff && c.zoneId() == 3000);
+    }
     checkRewards(c);
     checkQuit(c);
     puts("SafeZoneManager playgrounds, travel, grabs, retry, disconnect and district switch passed");
