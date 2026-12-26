@@ -344,6 +344,12 @@ Key decisions:
    - **"Draw in front"** (eyes over face, pupils over eyes) uses a per-batch `layer`
      that adds a depth bias (`kLayerDepthBias` in `render/renderer.cpp`).
 5. **Toons.**
+   - Validate all 15 bytes before replacing a stored appearance. Keep the
+     last valid DNA on a malformed update and use the boot look when a
+     selected avatar has no usable DNA. Legs and torsos need child joints
+     in neutral and motion clips. Use neutral for a missing motion joint
+     and the fallback body for a missing neutral joint. Position ordinary
+     nametags using the displayed body.
    - Some early standalone SD head and eyelash files lack eye slot tags.
      Restore only complete recognized sets at load time. Preserve vertex
      order and authored slots. Legacy open-only lashes hide during a blink.
