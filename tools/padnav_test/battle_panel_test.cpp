@@ -267,11 +267,105 @@ void testTrackRules() {
     f.view.cogs[0].lured = true;
     pick(2, BattleAction::None);
 }
+
+void testButtons() {
+    Fixture f;
+    f.input();
+    f.draw();
+    assert(frame.shows("PASS") && frame.shows("RUN") && frame.shows("SOS") && frame.shows("FIRE"));
+    assert(frame.button(b::kPassX, b::kBtnY) == kInvPressable);
+    assert(frame.button(b::kRunX, b::kRow2Y) == kInvDisabledButton);
+    assert(frame.button(b::kSosX, b::kRow2Y) == kInvDisabledButton);
+    f.tap(25, 230);
+    f.tap(85, 230);
+    f.tap(85, 210, BattleAction::Pass);
+    f.view.canRun = f.view.canSos = true;
+    f.draw();
+    assert(frame.button(b::kRunX, b::kRow2Y) == kInvPressable);
+    assert(frame.button(b::kSosX, b::kRow2Y) == kInvPressable);
+    f.tap(25, 230, BattleAction::Run);
+    for (auto phase : {BattlePhase::Chosen, BattlePhase::Movie}) {
+        f.view.phase = phase;
+        f.input(KEY_A);
+        f.tap(85, 210);
+        f.tap(25, 230);
+        f.tap(85, 230);
+        f.draw();
+        assert(frame.button(b::kPassX, b::kBtnY) == kInvDisabledButton);
+        assert(frame.button(b::kRunX, b::kRow2Y) == kInvDisabledButton);
+        assert(frame.button(b::kSosX, b::kRow2Y) == kInvDisabledButton);
+        assert(frame.cards[0].color != theme::kRed);
+        for (auto icon : frame.icons) assert(icon.alpha == 0.3f);
+    }
+    f.view.phase = BattlePhase::Input;
+    f.view.canRun = f.view.canSos = false;
+    f.view.tutorialArrows = true;
+    f.tap(85, 210);
+    f.draw();
+    assert(frame.arrows == 2 && !frame.shows("PASS") && !frame.shows("RUN") && !frame.shows("SOS"));
+    f.input(KEY_A, BattleAction::Attack, 101, 4);
+    f.view.tutorialArrows = false;
+    f.count[4][0] = f.count[5][0] = 0;
+    f.input(KEY_A, BattleAction::Pass);
+    f.view.phase = BattlePhase::Reward;
+    f.input(KEY_START, BattleAction::Continue);
 }
+
+void testSos() {
+    Fixture f;
+    f.view.canSos = true;
+    f.tap(85, 230);
+    f.draw();
+    assert(frame.shows("No friends to call!") && frame.shows("BACK") && frame.rows.empty());
+    f.input(KEY_B);
+    f.input(KEY_A, BattleAction::Attack, 101, 4);
+    f.view.numSosCards = 9;
+    f.view.sosCards[0] = {1116, 0};
+    f.view.sosCards[1] = {65535, 1};
+    f.view.sosCards[2] = {1001, 1};
+    f.view.sosCards[3] = {1323, 1};
+    f.view.sosCards[8] = {2001, 2};
+    f.view.cogs[0].lured = true;
+    f.tap(85, 230);
+    f.draw();
+    assert(frame.shows("Page 1 / 2") && frame.shows("Barnacle Bessie") && !frame.shows("Flippy"));
+    // Empty, unknown, Trap and Lure cards cannot be called here.
+    for (int i = 0; i < 4; ++i) f.tap(35 + i * 80, 80);
+    f.input(KEY_R);
+    f.draw();
+    assert(frame.shows("Page 2 / 2") && frame.shows("Flippy") && frame.shows("2 Remaining"));
+    f.tap(35, 80, BattleAction::NpcSos, 2001);
+    f.tap(85, 230);
+    f.view.cogs[0].lured = false;
+    f.input(KEY_A, BattleAction::NpcSos, 1001);
+    f.tap(85, 230);
+    f.view.canSos = false;
+    f.tap(35, 80);
+    f.draw();
+    assert(frame.rows.size() == 7 && !frame.shows("BACK"));
+}
+
+void testFire() {
+    Fixture f;
+    f.tap(25, 210);
+    f.draw();
+    assert(frame.button(b::kFireX, b::kBtnY) == kInvDisabledButton);
+    f.view.canFire = true;
+    f.view.pinkSlips = 1;
+    f.tap(25, 210);
+    f.draw();
+    assert(frame.shows("Fire which Cog?") && frame.shows("PINK SLIPS LEFT: 1"));
+    f.input(KEY_A, BattleAction::Fire, 101);
+}
+} // namespace
+
 int main() {
     testInventory();
     testCogCard();
     testTargets();
     testTrackRules();
+    testButtons();
+    testSos();
+    testFire();
     std::puts("battle_panel_test: passed");
 }
