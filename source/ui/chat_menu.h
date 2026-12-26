@@ -1,6 +1,6 @@
 // Bottom-screen SpeedChat tree browser (the Chat tab).
 //
-// Touch: tap a row (activates on release, if the stylus moved < kTapSlop px), drag the
+// Touch: tap a row (activates on release, if the stylus moved at most 8 px), drag the
 // list to scroll, tap "< Back" in the header.
 // Buttons (only while the Chat tab is open):
 //   D-pad Up/Down  move the highlight (the first press shows it on the top visible row)
@@ -25,7 +25,6 @@ public:
     static constexpr float kW = 320.0f;
     static constexpr float kHeaderH = 28.0f;
     static constexpr float kRowH = 30.0f; // >= 28 px finger target
-    static constexpr float kTapSlop = 8.0f;
     static constexpr int kQueueLen = 4;
     // TOONTASKS > MY TASKS (TTSCToontaskMenu): phrases built from our current ToonTasks.
     static constexpr int kMyTasksMenu = sc::kNumMenus; // a virtual menu after the generated ones

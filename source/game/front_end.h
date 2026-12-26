@@ -11,6 +11,7 @@
 #include <citro2d.h>
 #include <citro3d.h>
 
+#include "core/input.h"
 #include "net/client.h"
 #include "render/model.h"
 #include "render/renderer.h"
@@ -38,6 +39,7 @@ public:
     void setServer(const char* host, int port, bool online);
     // Back to the title (e.g. after a fatal disconnect in the world).
     void reset();
+    void cancelInput() { tap_ = {}; turnHeld_ = 0; }
     // Frees the Pick-A-Toon and Make-A-Toon art (about 0.55 MB of linear memory, plus the
     // Make-A-Toon room when one is resident) once we are in
     // the world; call after C3D_FrameBegin (the last front-end frame is then complete). It
@@ -125,10 +127,8 @@ private:
     bool lastActive_ = true;
 
     // Input snapshot for this frame (touch release = tap).
-    touchPosition touch_{};
-    touchPosition lastTouch_{};
-    bool touchReleased_ = false;
-    bool touching_ = false;
+    input::Tap tap_{};
+    u32 turnHeld_ = 0;
 
     // Make-A-Toon's room (bake_mat_room.py): the floor / background / spotlight, and the current
     // shop's walls + props, loaded on the first top-screen draw of a step (after C3D_FrameBegin, so

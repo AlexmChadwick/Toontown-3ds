@@ -1,5 +1,6 @@
 #include "render/ui_font.h"
 #include "ui/chat_menu.h"
+#include "core/input.h"
 
 #include <cstdio>
 #include <cstring>
@@ -290,7 +291,7 @@ u32 ChatMenu::handleInput(u32 down, u32 held, const touchPosition& t, float pane
         pressedRow_ = rowAt(t.py, listH);
     } else if (touching_ && touchHeld) {
         const float dy = t.py - touchStartY_, dx = t.px - touchStartX_;
-        if (!dragged_ && (dy * dy + dx * dx) > kTapSlop * kTapSlop) {
+        if (!dragged_ && (dy * dy + dx * dx) > input::kTapSlop * input::kTapSlop) {
             dragged_ = true;
             pressedBack_ = false;
             pressedRow_ = -1;

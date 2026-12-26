@@ -188,6 +188,7 @@ void FrontEnd::reset() {
 }
 
 void FrontEnd::go(Screen s) {
+    cancelInput();
     if ((s == Screen::Connecting || s == Screen::Entering) && s != screen_)
         // ToontownLoadingScreen.getTip: random.choice, but never the tip the last screen showed.
         tip_ = int((u64(tip_) + 1 + osGetTime() % u64(kLoadingTipCount - 1)) % u64(kLoadingTipCount));
@@ -204,8 +205,7 @@ void FrontEnd::setPreviewDna(const world::ToonDna& dna) {
 }
 
 bool FrontEnd::tapped(const Button& b) const {
-    return touchReleased_ && lastTouch_.px >= b.x && lastTouch_.px < b.x + b.w && lastTouch_.py >= b.y &&
-           lastTouch_.py < b.y + b.h;
+    return tap_.released && inside(b);
 }
 
 void FrontEnd::text(float x, float y, float scale, u32 color, const char* fmt, ...) {
@@ -250,7 +250,7 @@ bool FrontEnd::matButton(const Button& b, const char* label, bool selected, bool
         const float h = b.h < 48 ? b.h : 48, w = h * ui::matArtAspect(MatArt::ArrowUp);
         const float x = b.x + (b.w - w) * 0.5f, y = b.y + (b.h - h) * 0.5f;
         if (focused) th::roundRing(x - 4, y - 3, w + 8, h + 6, 6, 2, th::kRed, 0.5f);
-        const MatArt art = !enabled ? MatArt::ArrowDisabled : touching_ && inside(b) ? MatArt::ArrowDown : MatArt::ArrowUp;
+        const MatArt art = !enabled ? MatArt::ArrowDisabled : tap_.tracking && inside(b) ? MatArt::ArrowDown : MatArt::ArrowUp;
         return ui::drawMatArt(art, x, y, w, h, 0.52f, right); // the art points left; > is mirrored
     }
     const bool next = !strcmp(label, "Next"), ok = !strcmp(label, "Create!") || !strcmp(label, "Done");
@@ -258,7 +258,7 @@ bool FrontEnd::matButton(const Button& b, const char* label, bool selected, bool
     if (next || ok || back) { // a round button at the outer end, the caption inboard of it
         const float d = b.h + 6, y = b.y - 3;
         const float x = back ? b.x : b.x + b.w - d;
-        const bool down = touching_ && inside(b);
+        const bool down = tap_.tracking && inside(b);
         const MatArt art = ok ? (down ? MatArt::OkDown : MatArt::OkUp) : (down ? MatArt::NextDown : MatArt::NextUp);
         if (focused) th::roundRing(b.x - 3, b.y - 5, b.w + 6, b.h + 10, 12, 2, th::kRed, 0.5f);
         if (!ui::drawMatArt(art, x, y, d, d, 0.52f, back)) return false;
@@ -271,7 +271,7 @@ bool FrontEnd::matButton(const Button& b, const char* label, bool selected, bool
         const float w = h * ui::matArtAspect(MatArt::ShuffleUp), x = b.x + (b.w - w) * 0.5f, y = b.y + (b.h - h) * 0.5f;
         if (focused) th::roundRing(x - 3, y - 3, w + 6, h + 6, 8, 2, th::kRed, 0.5f);
         // z 0.5: the caption (drawn at 0.5 after it) must pass the depth test over the bar.
-        if (!ui::drawMatArt(touching_ && inside(b) ? MatArt::ShuffleDown : MatArt::ShuffleUp, x, y, w, h, 0.5f)) return false;
+        if (!ui::drawMatArt(tap_.tracking && inside(b) ? MatArt::ShuffleDown : MatArt::ShuffleUp, x, y, w, h, 0.5f)) return false;
         textCentered(Button{x, y, w, h}, 0.56f, kWhite, label);
         return true;
     }
@@ -307,7 +307,7 @@ bool FrontEnd::matButton(const Button& b, const char* label, bool selected, bool
 }
 
 bool FrontEnd::inside(const Button& b) const {
-    return lastTouch_.px >= b.x && lastTouch_.px < b.x + b.w && lastTouch_.py >= b.y && lastTouch_.py < b.y + b.h;
+    return tap_.inside(b.x, b.y, b.w, b.h);
 }
 
 void FrontEnd::button(const Button& b, const char* label, bool selected, bool enabled) {
@@ -387,10 +387,8 @@ Action FrontEnd::update(u32 down, u32 held, const touchPosition& touch, float dt
     } else {
         turnStep_ = MakeStep::Count;
     }
-    // A tap fires when the stylus lifts, at the last touched point.
-    touchReleased_ = touching_ && !(held & KEY_TOUCH);
-    if (held & KEY_TOUCH) lastTouch_ = touch;
-    touching_ = held & KEY_TOUCH;
+    tap_.update(down, held, touch);
+    turnHeld_ = held & (KEY_R | KEY_L);
 
     const bool pickOwnsPad = screen_ == Screen::Pick && !confirmDelete_;
     if (!pickOwnsPad && (down & (KEY_DUP | KEY_DDOWN | KEY_DLEFT | KEY_DRIGHT))) {
@@ -1190,7 +1188,7 @@ void FrontEnd::drawTop(render::Renderer& renderer) {
             const float cx = roomShops_[roomCur_].shop == kRoomName ? 290.0f : 200.0f; // the Toon's feet on screen
             for (int side = 0; side < 2; ++side) {
                 const float x = side ? cx + 46 : cx - 46 - kD;
-                const bool held = side ? (hidKeysHeld() & KEY_R) : (hidKeysHeld() & KEY_L);
+                const bool held = turnHeld_ & (side ? KEY_R : KEY_L);
                 const float grow = held ? 3.0f : 0.0f;
                 ui::drawMatArt(ui::MatArt::RotateUp, x - grow, kY - grow, kD + grow * 2, kD + grow * 2, 0.5f, side == 0);
                 shadowText(x + kD * 0.5f, kY + kD + 1, 0.42f, kWhite, 30, side ? "R" : "L");

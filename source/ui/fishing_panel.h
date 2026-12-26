@@ -5,7 +5,7 @@
 // FishingView each frame.
 #pragma once
 
-#include <3ds.h>
+#include "core/input.h"
 #include <citro2d.h>
 
 namespace tt::ui {
@@ -53,6 +53,7 @@ public:
     // Touch on the Cast / Exit buttons; returns the keys used.
     u32 handleInput(u32 down, u32 held, const touchPosition& t);
     const FishingTouch& touch() const { return touch_; }
+    void cancelInput() { touch_ = {}; exitTap_ = {}; }
     void clearTouchEvents() { touch_.started = touch_.released = touch_.exit = false; }
     // Draws into the current citro2d scene; y range [0, contentHeight).
     void draw(const FishingView& v, float contentHeight);
@@ -65,7 +66,7 @@ private:
 
     FishingTouch touch_{};
     float touchX0_ = 0.0f, touchY0_ = 0.0f;
-    bool exitDown_ = false;
+    input::Tap exitTap_{};
     C2D_TextBuf buf_ = nullptr;
     C2D_Text lines_[kMaxLines];
     int numLines_ = 0;

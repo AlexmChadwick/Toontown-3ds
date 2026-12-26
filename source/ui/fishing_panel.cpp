@@ -131,9 +131,9 @@ u32 FishingPanel::handleInput(u32 down, u32 held, const touchPosition& t) {
         touch_.power = touch_.angle = 0.0f;
         touchX0_ = t.px, touchY0_ = t.py;
         TT_LOG("fishing: cast button pressed");
-    } else if ((down & KEY_TOUCH) && inCircle(t, kExitCx, kExitCy, kExitSize * 0.6f)) {
-        exitDown_ = true;
     }
+    const bool onExit = inCircle(t, kExitCx, kExitCy, kExitSize * 0.6f);
+    exitTap_.update(onExit ? down : 0, held, t);
     if (touch_.dragging && (held & KEY_TOUCH)) {
         // localAdjustingCastTask with screen y down: only a drag downward has power.
         const float dx = t.px - touchX0_, dy = t.py - touchY0_;
@@ -152,9 +152,8 @@ u32 FishingPanel::handleInput(u32 down, u32 held, const touchPosition& t) {
         touch_.released = true;
         TT_LOG("fishing: cast released power %.2f angle %.0f", double(touch_.power), double(touch_.angle));
     }
-    if (exitDown_ && !(held & KEY_TOUCH)) {
-        exitDown_ = false;
-        touch_.exit = true; // released: the press started on the button (no drag-off on 3DS)
+    if (exitTap_.released && inCircle(exitTap_.last, kExitCx, kExitCy, kExitSize * 0.6f)) {
+        touch_.exit = true;
         TT_LOG("fishing: exit button");
     }
     return down & KEY_TOUCH;
@@ -229,7 +228,7 @@ void FishingPanel::draw(const FishingView& v, float contentHeight) {
     };
     onDock(kFishGuiJar, kFishGuiDisplayJar, kLBeans, 1.25f);
     onDock(kFishGuiBucket, kFishGuiDisplayBucket, kLTank, 1.25f);
-    drawPart(exitDown_ ? kFishGuiExitDown : kFishGuiExitUp, kExitCx - kExitSize * 0.5f, kExitCy - kExitSize * 0.5f,
+    drawPart(exitTap_.tracking ? kFishGuiExitDown : kFishGuiExitUp, kExitCx - kExitSize * 0.5f, kExitCy - kExitSize * 0.5f,
              kExitSize, kExitSize * 0.91f, nullptr, 0.58f);
     text(kLExit, kExitCx - 9, kExitCy + 15, 0.36f, C2D_Color32(0, 0, 0, 0xC0));
     text(kLExit, kExitCx - 10, kExitCy + 14, 0.36f, theme::kWhite);
