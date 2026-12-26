@@ -96,7 +96,8 @@ bool Anim::load(const char* path) {
     }
     AnimHeader h;
     bool ok = readAt(f, 0, &h, sizeof(h)) && memcmp(h.magic, "TTA1", 4) == 0 && h.version == kVersion &&
-              h.numFrames > 0 && h.fps > 0.0f;
+              h.numFrames > 0 && std::isfinite(h.fps) && h.fps > 0.0f && h.numVertices > 0 &&
+              uint64_t(h.numVertices) * 8 == h.frameStride && h.frameStride <= UINT32_MAX / h.numFrames;
     if (ok) {
         attachEnabled_ = (h.flags & 1) != 0;
         numVertices_ = h.numVertices;
@@ -237,6 +238,11 @@ bool Anim::windowBlend(WindowQuery& sample, float* blend) const {
 }
 
 void Anim::attach(u32 a, u32 b, float t, C3D_Mtx* out) const {
+    if (!attachEnabled_ || a >= numFrames_ || b >= numFrames_) {
+        Mtx_Identity(out);
+        return;
+    }
+    t = clampBlend(t);
     const float* ma = attach_ + a * 12;
     const float* mb = attach_ + b * 12;
     // Component-wise lerp: fine for the small per-frame deltas of 12 fps clips.
@@ -251,11 +257,23 @@ void Anim::attach(u32 a, u32 b, float t, C3D_Mtx* out) const {
     out->r[3] = FVec4_New(0.0f, 0.0f, 0.0f, 1.0f);
 }
 
-void sampleClip(const Anim& anim, float t, u32* a, u32* b, float* blend) {
+void sampleClip(const Anim& anim, float t, u32* a, u32* b, float* blend, bool loop) {
     const u32 n = anim.numFrames();
+    if (n <= 1) {
+        *a = *b = 0;
+        *blend = 0;
+        return;
+    }
+    if (!loop) {
+        const auto sample = world::clipSample(t, anim.fps(), n, false);
+        *a = sample.a;
+        *b = sample.b;
+        *blend = sample.blend;
+        return;
+    }
     float f = t * anim.fps();
     if (!(f >= 0.0f && f < n)) {
-        f = n && std::isfinite(f) ? fmodf(f, static_cast<float>(n)) : 0.0f;
+        f = std::isfinite(f) ? fmodf(f, static_cast<float>(n)) : 0.0f;
         if (f < 0.0f) f += n; // negative play rates (walking backwards)
     }
     // Adding n to a tiny negative remainder can round to n. Wrap the

@@ -18,6 +18,15 @@ namespace tt::log { void write(const char*, ...) {} }
 template<class T>
 static void put(u8* p, T value) { std::memcpy(p, &value, sizeof(value)); }
 
+static void checkIdentity(const Anim& anim, u32 a, u32 b) {
+    C3D_Mtx m{};
+    anim.attach(a,b,.5f,&m);
+    assert(m.r[0].x==1 && !m.r[0].y && !m.r[0].z && !m.r[0].w);
+    assert(!m.r[1].x && m.r[1].y==1 && !m.r[1].z && !m.r[1].w);
+    assert(!m.r[2].x && !m.r[2].y && m.r[2].z==1 && !m.r[2].w);
+    assert(!m.r[3].x && !m.r[3].y && !m.r[3].z && m.r[3].w==1);
+}
+
 static void checkEdges() {
     // Unaligned input, four keys, two vertices per key and four attachments.
     constexpr size_t size = 256 + 4 * 48;
@@ -28,15 +37,22 @@ static void checkEdges() {
     for (int i=16;i<=28;i+=4) put<float>(data+i,1);
     put<u32>(data+44,128); put<u32>(data+48,16); put<u32>(data+52,256);
     for (int i=0;i<4;i++) data[128+i*16]=u8(i);
+    for (int key=0;key<4;++key)
+        for (int i=0;i<12;++i) put<float>(data+256+key*48+i*4,float(key*16+i));
     AnimSource source;
     Anim window;
+    assert(!window.frame(0));
+    checkIdentity(window,0,0);
+    put<u16>(data+12,0);
+    assert(!source.bind(data,size,2));
+    put<u16>(data+12,4);
     float t=0;
     assert(!source.ready() && !window.windowBlend(0,true,&t));
     assert(!source.bind(nullptr,size,2) && !source.bind(data,size,1));
     for (size_t n=0;n<size;n++) assert(!source.bind(data,n,2));
     put<float>(data+size-4,NAN);
     assert(!source.bind(data,size,2));
-    put<float>(data+size-4,0);
+    put<float>(data+size-4,59);
     put<u32>(data+52,UINT32_MAX);
     assert(!source.bind(data,size,2));
     put<u32>(data+52,256);
@@ -51,6 +67,24 @@ static void checkEdges() {
     assert(!window.windowBlend(2.25f,true,&t));
     assert(window.readMemory(source,3.5f,true));
     assert(window.windowBlend(0.25f,true,&t) && t==1);
+    // The resident pair spans source keys 3 and 0, including all 12 matrix components.
+    assert(!window.frame(2) && !window.frame(UINT32_MAX));
+    checkIdentity(window,0,2);
+    checkIdentity(window,UINT32_MAX,1);
+    auto checkPose = [&](float weight, float base) {
+        C3D_Mtx m;
+        window.attach(0,1,weight,&m);
+        for (int row=0;row<3;++row) {
+            const auto& r=m.r[row];
+            float x=base+4*row;
+            assert(r.x==x && r.y==x+1 && r.z==x+2 && r.w==x+3);
+        }
+        assert(!m.r[3].x && !m.r[3].y && !m.r[3].z && m.r[3].w==1);
+    };
+    checkPose(.25f,36);
+    checkPose(-1,48);
+    checkPose(NAN,48);
+    checkPose(2,0);
     assert(window.readMemory(source,2.5f,false));
     assert(window.windowBlend(3.25f,false,&t) && t==1);
     assert(window.readMemory(source,3.5f,false));
@@ -88,6 +122,11 @@ static void checkEdges() {
     assert(!window.readMemory(source,0,true) && !window.loaded());
     assert(source.bind(data,size,2));
     assert(!source.bind(data,1,2) && !source.ready());
+    assert(!window.frame(0));
+    checkIdentity(window,0,1);
+    put<u16>(data+6,0);
+    assert(source.bind(data,size,2) && window.readMemory(source,0,true));
+    checkIdentity(window,0,1);
 }
 
 static void checkClip(const char* path) {

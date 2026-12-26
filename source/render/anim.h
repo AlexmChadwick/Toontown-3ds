@@ -79,10 +79,13 @@ public:
     float duration() const { return numFrames_ / fps_; }
     const float* posScale() const { return posScale_; }
     const float* posOffset() const { return posOffset_; }
-    const void* frame(u32 i) const { return static_cast<const u8*>(frames_) + i * frameStride_; }
+    const void* frame(u32 i) const {
+        return i < numFrames_ ? static_cast<const u8*>(frames_) + i * frameStride_ : nullptr;
+    }
 
+    static float clampBlend(float t) { return !(t > 0) ? 0 : t < 1 ? t : 1; }
     bool hasAttach() const { return attachEnabled_; }
-    // Child part's root in this part's space, lerped between frames a and b.
+    // Child part's root in this part's space, lerped between frames a and b. Missing keys give identity.
     void attach(u32 a, u32 b, float t, C3D_Mtx* out) const;
 
     u32 linearBytes() const { return numFrames_ * frameStride_; }
@@ -104,7 +107,7 @@ private:
     float* attach_ = nullptr; // numFrames x 12 (3x4 row-major)
 };
 
-// Samples a looping clip: frame indices a/b and blend weight for time `t` seconds.
-void sampleClip(const Anim& anim, float t, u32* a, u32* b, float* blend);
+// Loop by default. One-shot playback holds the nearest endpoint outside the clip.
+void sampleClip(const Anim& anim, float t, u32* a, u32* b, float* blend, bool loop = true);
 
 } // namespace tt::render

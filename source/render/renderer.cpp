@@ -413,8 +413,12 @@ void Renderer::bindMorphBuffers(const void* vertices, const void* a, const void*
 
 void Renderer::drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB, float blend, const C3D_Mtx& world,
                          const Tints* tints, const C3D_Tex* const* slotTex, bool sharedPose) {
+    const void* first = anim.frame(frameA);
+    const void* second = anim.frame(frameB);
+    if (!first || !second) return;
+    blend = Anim::clampBlend(blend);
     // Morph draws bind one vertex buffer per model, so they need absolute indices.
-    if (!model.loaded() || !anim.loaded() || !model.absoluteIndices() || anim.numVertices() != model.numVertices()) {
+    if (!model.loaded() || !model.absoluteIndices() || anim.numVertices() != model.numVertices()) {
         return;
     }
     const auto range = batchRange(model);
@@ -434,7 +438,7 @@ void Renderer::drawMorph(Model& model, const Anim& anim, u32 frameA, u32 frameB,
         morphBlendValid_ = true;
     }
 
-    bindMorphBuffers(model.vertices(), anim.frame(frameA), anim.frame(frameB), sharedPose);
+    bindMorphBuffers(model.vertices(), first, second, sharedPose);
     drawBatches(model, range, tints, slotTex, false);
 }
 

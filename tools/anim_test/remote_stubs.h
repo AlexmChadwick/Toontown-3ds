@@ -8,7 +8,6 @@ struct C3D_RenderTarget;
 struct DVLB_s;
 struct shaderProgram_s {};
 struct C3D_FogLut {};
-inline void Mtx_Identity(C3D_Mtx*) {}
 inline void Mtx_Translate(C3D_Mtx*,float,float,float,bool) {}
 // Record the submitted heading without requiring the GPU.
 inline float submittedHeading;

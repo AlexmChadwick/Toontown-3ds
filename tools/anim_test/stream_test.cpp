@@ -49,6 +49,8 @@ static void checkResidentClip() {
     float weight=1;
     tt::render::sampleClip(unloaded,0,&first,&second,&weight);
     assert(!first && !second && weight==0);
+    tt::render::sampleClip(unloaded,-1,&first,&second,&weight,false);
+    assert(!first && !second && weight==0);
     int checks=0;
     for (const char* path : {"single.tta","run.tta","walk.tta","throw.tta"}) {
         tt::render::Anim clip;
@@ -56,11 +58,20 @@ static void checkResidentClip() {
         tt::render::sampleClip(clip,INFINITY,&first,&second,&weight);
         assert(!first && second==(clip.numFrames()>1 ? 1u : 0u) && weight==0);
         const u32 n=clip.numFrames();
+        auto once=[&](float time, u32 a, u32 b, float blend) {
+            tt::render::sampleClip(clip,time,&first,&second,&weight,false);
+            assert(first==a && second==b && weight==blend);
+        };
+        once(NAN,0,0,0);
+        once(-1,0,n>1 ? 1 : 0,0);
+        once(clip.duration(),n-1,n-1,0);
+        once(1e38f,n-1,n-1,0);
+        if (n>2) once(.125f,1,2,.5f);
         auto check=[&](float time) {
             float f=std::fmod(time*clip.fps(),static_cast<float>(n));
             if (f<0) f+=n;
             const u32 i=static_cast<u32>(f);
-            const float blend=f-i;
+            const float blend=n==1 ? 0.f : f-i;
             u32 a,b;
             float actual;
             tt::render::sampleClip(clip,time,&a,&b,&actual);
