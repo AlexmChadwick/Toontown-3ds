@@ -17,7 +17,7 @@ class TwoDGame {
 public:
     void pumpAssets() { assetBatch_.pump(); }
     bool loadingAssets() const { return assetBatch_.loading(); }
-    bool init(const char* root, unsigned hood = 2000);
+    bool init(const char* root, unsigned hood, int slot);
     void shutdown();
     void update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs);
     void draw(render::Renderer& renderer);

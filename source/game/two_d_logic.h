@@ -242,6 +242,8 @@ private:
 
 class Simulation {
 public:
+    // While waiting for section data, discard the previous ride's pose and camera.
+    void resetPose(int startIndex);
     // headCenterZ: head sphere centre above the feet (shoulder height plus setupHeadCollision's
     // per-species offset). startIndex: avIdList index (__placeToon adds it to X).
     void init(const Course* course, int startIndex, float headCenterZ);
@@ -268,7 +270,7 @@ public:
     static float fallBackDuration(int frames);
     void setFallBackFrames(int frames) { fallBackFrames_ = frames; }
     // TwoDCamera X (it keeps 53 units in front at y -53, z 17.3, looking along +Y).
-    float cameraX() const { return camX_; }
+    float cameraX() const;
     bool bulletLive(float t, float* bx, float* bz) const;
     const Course& course() const { return *course_; }
     bool enemyAlive(int i) const { return enemyAlive_[i]; }

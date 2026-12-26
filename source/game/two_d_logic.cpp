@@ -169,7 +169,7 @@ int victoryBonus(uint32_t hood, float timeLeft) {
 bool Course::build(const SectionSelection* selections, int count, int players) {
     numBlocks = numEnemies = numTreasures = numSpawns = numStompers = numSections = 0;
     numPlayers = players < 1 ? 1 : players;
-    if (count < 0 || count + 1 > kMaxSections) return false;
+    if (count < 0 || count >= kMaxSections || (count && !selections)) return false;
 
     for (const BlockDef& b : kStartBlocks) {
         blocks[numBlocks++] = CourseBlock{&b, kStartSectionX, -1};
@@ -350,14 +350,28 @@ int Course::findTreasure(int section, int index) const {
 
 // ---- Simulation ----
 
-void Simulation::init(const Course* course, int startIndex, float headCenterZ) {
-    course_ = course;
+void Simulation::resetPose(int startIndex) {
+    course_ = nullptr;
     // __placeToon: ToonStartingPosition + (avIdList index, 0, 0), H -90.
     x_ = kToonStartingPosition[0] + float(startIndex);
     y_ = kToonStartingPosition[1];
     z_ = kToonStartingPosition[2];
+    h_ = -90.0f;
+    camX_ = x_ + kCameraOffset;
+    camLerpTime_ = -1.0f;
+}
+
+float Simulation::cameraX() const {
+    if (!course_) return camX_;
+    // Bound only the view. The walker and its respawn checks own the Toon.
+    return std::clamp(camX_, kStartSectionX + kStartWallPos[0], course_->endSectionX + kEndWallPos[0]);
+}
+
+void Simulation::init(const Course* course, int startIndex, float headCenterZ) {
+    resetPose(startIndex);
+    course_ = course;
     vz_ = 0.0f;
-    h_ = turnFrom_ = turnTo_ = atRestHeading_ = -90.0f;
+    turnFrom_ = turnTo_ = atRestHeading_ = h_;
     turnTime_ = turnDuration_ = 0.0f;
     lastMove_ = moveX_ = 0;
     airborne_ = true;
@@ -387,9 +401,6 @@ void Simulation::init(const Course* course, int startIndex, float headCenterZ) {
     }
     for (int i = 0; i < kMaxSections; ++i) lastSavePoint_[i] = 0;
     for (int i = 0; i < kMaxSpawns; ++i) inSave_[i] = false;
-    // TwoDCamera.onstage: camera X = toon X + threeQuarterOffset.
-    camX_ = x_ + kCameraOffset;
-    camLerpTime_ = -1.0f;
 }
 
 float Simulation::fallBackDuration(int frames) {

@@ -234,7 +234,7 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
             setPhase(Phase::Rules);
             phaseMs_ = nowMs;
         } else if (isTwoD_) {
-            twoD_.init(kDir, home_);
+            twoD_.init(kDir, home_, mySlot(client));
             setPhase(Phase::Rules);
             phaseMs_ = nowMs;
         } else if (isTag_) {

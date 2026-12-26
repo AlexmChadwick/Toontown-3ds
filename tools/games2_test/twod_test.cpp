@@ -128,6 +128,8 @@ bool autoplay(const tb::Course& course, uint32_t hood, int players, bool variabl
             if (autopilot.stepsLastFrame() > maxExpansions) maxExpansions = autopilot.stepsLastFrame();
             tb::Events ev;
             sim.step(in, t, dt, &ev);
+            assert(sim.cameraX() >= tb::kStartSectionX + tb::kStartWallPos[0]);
+            assert(sim.cameraX() <= course.endSectionX + tb::kEndWallPos[0]);
             *treasures += ev.treasureGrabs;
             for (int k = 0; k < ev.enemyShots; ++k) {
                 const int e = course.findEnemy(ev.shotSection[k], ev.shotIndex[k]);

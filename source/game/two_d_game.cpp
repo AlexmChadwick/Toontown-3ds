@@ -9,8 +9,9 @@
 
 namespace tt::game {
 
-bool TwoDGame::init(const char* root, unsigned hood) {
+bool TwoDGame::init(const char* root, unsigned hood, int slot) {
     hood_ = hood;
+    sim_.resetPose(slot);
     timer_ = 0.0f;
     controls_ = {};
     score_ = treasureCount_ = 0;
@@ -40,21 +41,28 @@ void TwoDGame::shutdown() {
     wallModel_.unload(); pipeModel_.unload(); elevatorModel_.unload();
     stomperHead_.unload(); stomperShaft_.unload(); stomperBlock_.unload();
     arrowModel_.unload(); treasureModel_.unload(); backgroundModel_.unload();
+    courseAssembled_ = false;
     isDone_ = true;
 }
 
 void TwoDGame::handleSetSections(const net::Client& client) {
+    // The simulation points into course_. Never rebuild it under a live
+    // walker on a duplicate selection, even if the new data fails validation.
+    if (courseAssembled_) return;
     const int count = client.minigameTwoDSectionCount();
-    if (count <= 0 || count > twodgame::kMaxSections) return;
+    if (count <= 0 || count >= twodgame::kMaxSections) return;
     twodgame::SectionSelection selections[twodgame::kMaxSections] = {};
     for (int i = 0; i < count; ++i) {
         const auto& src = client.minigameTwoDSection(i);
         auto& dst = selections[i];
         dst.sectionIndex = src.sectionIndex;
-        dst.numEnemies = std::min<int>(src.numEnemies, twodgame::kMaxSectionEnemies);
-        dst.numTreasures = std::min<int>(src.numTreasures, twodgame::kMaxSectionTreasures);
-        dst.numSpawnPoints = std::min<int>(src.numSpawns, twodgame::kMaxSectionSpawnPoints);
-        dst.numStompers = std::min<int>(src.numStompers, twodgame::kMaxSectionStompers);
+        if (src.numEnemies > twodgame::kMaxSectionEnemies || src.numTreasures > twodgame::kMaxSectionTreasures ||
+            src.numSpawns > twodgame::kMaxSectionSpawnPoints || src.numStompers > twodgame::kMaxSectionStompers)
+            return;
+        dst.numEnemies = src.numEnemies;
+        dst.numTreasures = src.numTreasures;
+        dst.numSpawnPoints = src.numSpawns;
+        dst.numStompers = src.numStompers;
         std::memcpy(dst.enemies, src.enemyIndices, dst.numEnemies);
         std::memcpy(dst.treasures, src.treasureIndices, dst.numTreasures);
         std::memcpy(dst.treasureValues, src.treasureValues, dst.numTreasures);
