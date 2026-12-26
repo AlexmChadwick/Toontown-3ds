@@ -7,6 +7,23 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-26, Old 3DS telemetry host checks
+
+Linux, ce532cd. All 26 Python tests and `tools/perf_test/run.sh` passed.
+Built 3DSX and CIA, verified the legacy CIA profile and ARM memory calls.
+The linker warned about the missing GNU stack note in crtn.o.
+No emulator or hardware run. Device FPS, heap, linear and VRAM measurements
+are pending the [physical capture checklist](old-3ds-capture.md).
+
+`round_host.sh` passed with the 3ds-visual bake. Old60 peaked at 114 draws,
+14,708 triangles and 1,445/6,729 KiB geometry/textures. All Old modes had
+zero close losses, count mismatches and simulated memory overruns on both
+bakes. New30 and New60 each logged three simulated overruns on 3ds-visual.
+On 3ds-fbi (4c78298), ride_preview expected staging for a 304,512-byte
+trolley above its 256 KiB cap. The independent sweep failed on one New60
+Loopy Lane close loss. Zone open checks passed on both. No asset or
+runtime changes.
+
 ### 2026-12-15, 60 fps travel and low-memory Central HQ
 
 Built the full installer from 76aee0d and verified its 8,362 files.
