@@ -641,7 +641,7 @@ int main() {
         assert(c.changeZone(destination));
         assert(!c.changeZone(3000));
         c.update(c.now_ + 1);
-        assert(out.locations == sent && out.interests == sent && out.exits == hop / 2);
+        assert(out.locations == sent && out.interests == sent && out.exits == visits - int(leaving));
         out.space = (leaving ? 10 : 0) + 16 + 18;
         c.update(c.now_ + 1);
         assert(out.exits == visits && out.enters == visits);
