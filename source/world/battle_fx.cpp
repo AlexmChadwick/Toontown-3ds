@@ -1,4 +1,8 @@
 #include "world/battle_fx.h"
+#if defined(__3DS__) || defined(TT_TEST_JOINTS)
+#include "render/joint_matrix.h"
+#include "world/toon_playback.h"
+#endif
 
 #include <cmath>
 #include <cstdio>
@@ -258,31 +262,18 @@ int JntTrack::findJoint(const char* name) const {
     return -1;
 }
 
-#ifdef __3DS__
-
+#if defined(__3DS__) || defined(TT_TEST_JOINTS)
 bool JntTrack::sample(int jointIdx, float t, C3D_Mtx* out) const {
-    if (!data || jointIdx < 0 || jointIdx >= jointCount || frameCount == 0 || !out) return false;
-    float f = t * fps;
-    uint32_t a = uint32_t(f);
-    uint32_t b = a + 1;
-    float blend = f - float(a);
-    if (a >= frameCount) a = frameCount - 1;
-    if (b >= frameCount) b = frameCount - 1;
-
-    const float* ma = data + a * (jointCount * 12) + jointIdx * 12;
-    const float* mb = data + b * (jointCount * 12) + jointIdx * 12;
-
-    for (int row = 0; row < 3; row++) {
-        const float* ra = ma + row * 4;
-        const float* rb = mb + row * 4;
-        out->r[row].x = ra[0] + (rb[0] - ra[0]) * blend;
-        out->r[row].y = ra[1] + (rb[1] - ra[1]) * blend;
-        out->r[row].z = ra[2] + (rb[2] - ra[2]) * blend;
-        out->r[row].w = ra[3] + (rb[3] - ra[3]) * blend;
-    }
-    out->r[3] = FVec4_New(0.0f, 0.0f, 0.0f, 1.0f);
+    if (!data || jointIdx < 0 || jointIdx >= jointCount || !frameCount || !out) return false;
+    const auto keys = clipSample(t, fps, frameCount, false);
+    const float* joint = data + jointIdx * 12;
+    const uint32_t stride = jointCount * 12;
+    render::jointMatrix(joint + keys.a * stride, joint + keys.b * stride, keys.blend, out);
     return true;
 }
+#endif
+
+#ifdef __3DS__
 
 // ----------------------------------------------------------------------
 // GagAtlas Implementation

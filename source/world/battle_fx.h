@@ -8,6 +8,10 @@
 #include <cstring>
 #include "audio/audio.h"
 
+#ifdef TT_TEST_JOINTS
+#include <citro3d.h>
+#endif
+
 #ifdef __3DS__
 #include <3ds.h>
 #include <citro2d.h>
@@ -163,7 +167,7 @@ struct JntTrack {
     void unload();
     bool loaded() const { return data != nullptr; }
     int findJoint(const char* name) const;
-#ifdef __3DS__
+#if defined(__3DS__) || defined(TT_TEST_JOINTS)
     bool sample(int jointIdx, float t, C3D_Mtx* out) const;
 #endif
     int joint(const char* name) const {

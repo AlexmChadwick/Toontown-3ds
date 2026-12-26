@@ -81,6 +81,37 @@ void testBattleHands() {
     printf("  Battle hand track cache tests passed.\n");
 }
 
+void testHandSampling() {
+    tt::world::JntTrack track;
+    C3D_Mtx m{};
+    assert(!track.sample(0, 0, &m));
+    float keys[3 * 2 * 12];
+    for (int i = 0; i < 72; ++i) keys[i] = float(i);
+    track.data = keys;
+    track.jointCount = 2;
+    assert(!track.sample(0, 0, &m));
+    track.frameCount = 3;
+    assert(!track.sample(-1, 0, &m) && !track.sample(2, 0, &m));
+    assert(!track.sample(1, 0, nullptr));
+    auto check = [&](float seconds, float base) {
+        assert(track.sample(1, seconds, &m));
+        for (int row = 0; row < 3; ++row) {
+            const auto& r = m.r[row];
+            const float x = base + 4 * row;
+            assert(r.x == x && r.y == x+1 && r.z == x+2 && r.w == x+3);
+        }
+        assert(!m.r[3].x && !m.r[3].y && !m.r[3].z && m.r[3].w == 1);
+    };
+    check(-1, 12);
+    check(NAN, 12);
+    check(INFINITY, 12);
+    check(.125f, 48);
+    check(.25f, 60);
+    check(std::numeric_limits<float>::max(), 60);
+    track.frameCount = 1;
+    check(.125f, 12);
+}
+
 void testHandRates() {
     // One JNT1 frame, two hands. Only the rate changes between loads.
     unsigned char bytes[128 + 96] = {'J', 'N', 'T', '1', 1, 0, 2, 0, 1, 0, 0, 0,
@@ -409,6 +440,7 @@ void testGagAtlasSubtextures() {
 int main(int argc, char** argv) {
     printf("=== Battle Fx Host Test ===\n");
     testBattleHands();
+    testHandSampling();
     testHandRates();
     testHandExtents();
     for (int i = 1; i < argc; ++i) testBakedHands(argv[i]);

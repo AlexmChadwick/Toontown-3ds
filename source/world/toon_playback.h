@@ -17,7 +17,7 @@ inline ClipSample clipSample(float time, float fps, uint32_t frames, bool loop, 
         if(frames>1 && t>=last && period>last) f=frames-1+(t-last)/(period-last);
     } else if (!loop) {
         if (f<0) f=0;
-        if (f>frames-1) f=static_cast<float>(frames-1);
+        if (f>=frames-1) return {frames-1,frames-1,0};
     } else if (f<0) {
         f=std::fmod(f,static_cast<double>(frames));
         if (f<0) f+=frames;

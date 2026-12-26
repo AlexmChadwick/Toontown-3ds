@@ -1,4 +1,5 @@
 #include "render/anim.h"
+#include "render/joint_matrix.h"
 
 #include <cmath>
 #include <cstdio>
@@ -242,19 +243,7 @@ void Anim::attach(u32 a, u32 b, float t, C3D_Mtx* out) const {
         Mtx_Identity(out);
         return;
     }
-    t = clampBlend(t);
-    const float* ma = attach_ + a * 12;
-    const float* mb = attach_ + b * 12;
-    // Component-wise lerp: fine for the small per-frame deltas of 12 fps clips.
-    for (int row = 0; row < 3; row++) {
-        const float* ra = ma + row * 4;
-        const float* rb = mb + row * 4;
-        out->r[row].x = ra[0] + (rb[0] - ra[0]) * t;
-        out->r[row].y = ra[1] + (rb[1] - ra[1]) * t;
-        out->r[row].z = ra[2] + (rb[2] - ra[2]) * t;
-        out->r[row].w = ra[3] + (rb[3] - ra[3]) * t;
-    }
-    out->r[3] = FVec4_New(0.0f, 0.0f, 0.0f, 1.0f);
+    jointMatrix(attach_ + a * 12, attach_ + b * 12, clampBlend(t), out);
 }
 
 void sampleClip(const Anim& anim, float t, u32* a, u32* b, float* blend, bool loop) {

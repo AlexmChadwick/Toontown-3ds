@@ -114,6 +114,13 @@ int main() {
     assert(near(p.sample(40/24.0f),.95f) && !p.finished(40/24.0f));
     p.update(10);assert(p.finished(40/24.0f) && near(p.sample(40/24.0f),40/24.0f));
     auto s=clipSample(100,12,20,false);assert(s.a==19 && s.b==19 && s.blend==0);
+    // The last index cannot always be represented by a float.
+    s=clipSample(1e38f,12,UINT32_MAX,false);
+    assert(s.a==UINT32_MAX-1 && s.b==s.a && s.blend==0);
+    for (bool loop : {false,true}) {
+        s=clipSample(-.25f,12,0,loop);
+        assert(!s.a && !s.b && !s.blend);
+    }
     p.begin(ClipMode::Once,0,2,-2,.25f);assert(near(p.sample(5),1.5f));
     p.update(2);assert(near(p.sample(5),0) && p.finished(5));
     p.begin(ClipMode::Once,2,0,1,.5f);assert(near(p.sample(5),1.5f));
