@@ -423,7 +423,10 @@ bool init() {
     ndspSetOutputMode(NDSP_OUTPUT_STEREO);
     ndspSetMasterVol(1.0f);
 
-    gMusic.ring = static_cast<uint8_t*>(linearAlloc(kMusicRingBytes));
+    {
+        mem::LinearGuard guard;
+        gMusic.ring = static_cast<uint8_t*>(linearAlloc(kMusicRingBytes));
+    }
     if (!gMusic.ring) {
         TT_LOG("audio: no linear memory for music ring - silent mode");
         gNdspUp = false;
@@ -438,29 +441,40 @@ bool init() {
     gMusic.thread = threadCreate(streamThread, nullptr, kStreamStack, kStreamPrio, 0, false);
     if (!gMusic.thread) {
         TT_LOG("audio: stream thread failed - music disabled");
+        mem::LinearGuard guard;
+        linearFree(gMusic.ring);
+        gMusic.ring = nullptr;
+        gLinearUsed = 0;
     }
     for (Voice& v : gVoices) v = Voice{};
     gOk = true;
-    TT_LOG("audio: ndspInit OK, music ring %u KB", unsigned(kMusicRingBytes / 1024));
+    TT_LOG("audio: ndspInit OK, music ring %u KB", unsigned(gLinearUsed / 1024));
     return true;
 }
 
 void shutdown() {
     if (!gOk) return;
-    stopMusicNow();
-    gBattleOpening = {};
+    // Quit stops the channels. Keep the stream and ring alive until join.
     if (gMusic.thread) {
         sendCmd(Cmd::Quit);
-        tt::gpu::joinBounded(gMusic.thread, "audio stream");
+        if (!tt::gpu::joinBounded(gMusic.thread, "audio stream")) {
+            gOk = false;
+            return; // A blocked read still owns the file and ring until process exit.
+        }
         gMusic.thread = nullptr;
     }
+    stopMusicNow();
+    gBattleOpening = {};
     for (int v = 0; v < kNumSfxVoices; ++v) stopVoiceIndex(v);
     cancelPreparedSfx();
     for (SfxId i = 0; i < kMaxSfx; ++i) freeSfx(i);
     gNdspUp = false;
     ndspExit();
-    linearFree(gMusic.ring);
-    gMusic.ring = nullptr;
+    if (gMusic.ring) {
+        mem::LinearGuard guard;
+        linearFree(gMusic.ring);
+        gMusic.ring = nullptr;
+    }
     gLinearUsed = 0;
     gOk = false;
 }
@@ -645,9 +659,8 @@ static void advancePreparedSfx() {
         setvbuf(gStage.file, nullptr, _IONBF, 0);
     }
     const bool ok = gStage.advance([](const TsndHeader& h) -> uint8_t* {
-        constexpr size_t budget = 2 * 1024 * 1024;
         if (!validHeader(gStage.path, h) || h.channels != 1 || h.numBlocks != 1 ||
-            !h.blockBytes || h.blockBytes > 256 * 1024 || gLinearUsed + h.blockBytes > budget)
+            h.blockBytes > 256 * 1024 || !fitsSfx(gLinearUsed, h.blockBytes))
             return nullptr;
         mem::LinearGuard guard;
         // Leave room for foreground loads. Prefetch is optional on tight maps.
@@ -725,7 +738,13 @@ SfxId loadSfx(const char* path, data::SnapshotBytes* preview) {
         TT_LOG("audio: %s: SFX must be mono, single block", path);
         return kInvalidSfx;
     }
-    uint32_t bytes = h.blockBytes;
+    const uint32_t bytes = h.blockBytes;
+    if (!fitsSfx(gLinearUsed, bytes)) {
+        // Drop optional lookahead only if doing so can admit this cue.
+        if (!gStage.data || !fitsSfx(gLinearUsed - gStage.prefix.header.blockBytes, bytes))
+            return kInvalidSfx;
+        cancelPreparedSfx();
+    }
     void* data;
     {
         mem::LinearGuard g; // the asset loader thread allocates linear memory too

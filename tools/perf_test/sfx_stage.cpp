@@ -1,3 +1,4 @@
+#include "audio/audio.h"
 #include "audio/sfx_stage.h"
 
 #include <cassert>
@@ -92,6 +93,13 @@ void failures(const char* tmp) {
 } // namespace
 
 int main(int argc, char** argv) {
+    static_assert(!fitsSfx(kMusicRingBytes, SIZE_MAX));
+    static_assert(!fitsSfx(kAudioBudget, 1));
+    static_assert(!fitsSfx(0, 0));
+    for (size_t used = kMusicRingBytes; used < kAudioBudget; used += 128) {
+        assert(fitsSfx(used, kAudioBudget - used));
+        assert(!fitsSfx(used, kAudioBudget - used + 1));
+    }
     char tmp[] = "/tmp/sfx-test.XXXXXX";
     const int fd = mkstemp(tmp);
     assert(fd >= 0);

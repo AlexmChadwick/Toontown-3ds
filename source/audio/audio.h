@@ -49,6 +49,11 @@ constexpr int kNumSfxVoices = 8;
 constexpr int kMaxSfx = 64;
 constexpr size_t kMusicRingBytes = 128 * 1024; // AGENTS.md: music ring <= 256 KB
 
+constexpr size_t kAudioBudget = 2u * 1024 * 1024;
+constexpr bool fitsSfx(size_t used, size_t bytes) {
+    return bytes && used <= kAudioBudget && bytes <= kAudioBudget - used;
+}
+
 // Returns false when audio is unavailable (the game continues silently).
 bool init();
 void shutdown();
