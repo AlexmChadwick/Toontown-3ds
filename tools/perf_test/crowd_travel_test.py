@@ -1,11 +1,13 @@
 """Offline tests. Run .venv/bin/python -I -B tools/perf_test/crowd_travel_test.py."""
-from contextlib import redirect_stdout
+from __future__ import annotations
+
 import io
 import re
-from pathlib import Path
 import struct
 import sys
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crowd_travel as travel
@@ -27,12 +29,12 @@ def capture(hq=False, target=60):
         for _ in range(windows):
             tick += 1
             pace = 'late 2 longest 70' if tick == 1 else f'late 0 longest {60 // target}'
-            lines.extend([f'[{tick * 1000}] pacing: [{label}] target {target} starts {target} {pace} '
-                          f'vblanks window {tick} elapsed 1000 ms ticks 268111856',
-                          f'[{tick * 1000}] stats: [{label}] fps {target}.0 cpu 4.00 gpu 1.00 cmdbuf 15% skipped 0 draws 100 '
-                          f'tris 12500 uniforms 23 texbinds 12 vbo 34 window {tick}',
-                          f'[{tick * 1000}] stats: [{label}] heap 8000K linfree 8000K vramfree 4000K toons 0 remote {remote} '
-                          f'pos 0.0,0.0,0.0 h 0 window {tick}'])
+            lines.extend([(f'[{tick * 1000}] pacing: [{label}] target {target} starts {target} {pace} '
+                          f'vblanks window {tick} elapsed 1000 ms ticks 268111856'),
+                          (f'[{tick * 1000}] stats: [{label}] fps {target}.0 cpu 4.00 gpu 1.00 cmdbuf 15% skipped 0 draws 100 '
+                          f'tris 12500 uniforms 23 texbinds 12 vbo 34 window {tick}'),
+                          (f'[{tick * 1000}] stats: [{label}] heap 8000K linfree 8000K vramfree 4000K toons 0 remote {remote} '
+                          f'pos 0.0,0.0,0.0 h 0 window {tick}')])
 
     def cross(kind, zone):
         events = [f'transition: {kind} out start -> zone {zone}', f'load: cover zone {zone}',
@@ -63,8 +65,8 @@ def capture(hq=False, target=60):
         lines.append(f'[{tick * 1000}] map: playground from {zone} -> 2000')
         cross('teleport', 2000)
         sample(label, 8, 48)
-    return '\n'.join(lines + [f'[{tick * 1000 + 500}] autotest: finished windows {tick} '
-                             f'starts {tick * target} late 2 ticks {tick * 268111856}'])
+    return '\n'.join(lines + [(f'[{tick * 1000 + 500}] autotest: finished windows {tick} '
+                             f'starts {tick * target} late 2 ticks {tick * 268111856}')])
 
 
 class Route(unittest.TestCase):
@@ -81,9 +83,9 @@ class Route(unittest.TestCase):
         for target in (30, 60):
             for hq in (False, True):
                 log = capture(hq, target)
-                options = dict(hq=hq, target=target)
+                options = {'hq': hq, 'target': target}
                 shifted = re.sub(r'^\[(\d+)\]', lambda m: f'[{int(m[1]) + (5000 if int(m[1]) >= 20000 else 0)}]',
-                                 log, flags=re.M)
+                                 log, flags=re.MULTILINE)
                 self.assertEqual(self.check(shifted, **options), self.check(log, **options))
                 for old, new in [('window 20 elapsed 1000', 'window 20 elapsed 1800'),
                                  (f'fps {target}.0', f'fps {target - 1}.9')]:
@@ -105,7 +107,7 @@ class Route(unittest.TestCase):
         for target in (30, 60):
             for hq in (False, True):
                 log = capture(hq, target)
-                options = dict(hq=hq, target=target)
+                options = {'hq': hq, 'target': target}
                 count = self.check(log, **options)
                 for marker in ('net: now in zone 2226', 'padnav: tab_map activate 100',
                                'map: playground from 2301 -> 2000', 'net: in zone 2000 of district 1 with 48 toons',
@@ -125,6 +127,31 @@ class Route(unittest.TestCase):
                                  ('dur: 1.00)', 'dur: 1.00) extra')):
                     with self.subTest(bad=bad, **options), self.assertRaises(ValueError):
                         self.check(log.replace(old, bad, 1), **options)
+
+    def test_occupancy_records(self):
+        join = 'net: in zone 2000 of district 1 with 48 toons'
+        for hq in (False, True):
+            log = re.sub(r'^\[[0-9]+\]', '[0]', capture(hq), flags=re.MULTILINE)
+            count = self.check(log, hq=hq)
+            # Keep the real join so a parser silently dropping bad records cannot pass.
+            for extra in (join, '[0] ' + join, '[1] ' + join, '[0] ' + join + ' extra',
+                          '[0] ' + join.replace('48', '-1'), '[0] ' + join.replace('48', '2147483648'),
+                          '[0] ' + join.replace('district 1', 'district 4294967296')):
+                with self.subTest(hq=hq, extra=extra), self.assertRaises(ValueError):
+                    self.check(log.replace(join, join + '\n' + extra), hq=hq)
+            quoted = f'[0] net: district 1 "{join}"'
+            self.assertEqual(self.check(log.replace(join, join + '\n' + quoted), hq=hq), count)
+            # Check both ends of every stable interval, including repeated HQ visits.
+            rows = log.splitlines(True)
+            for i, line in enumerate(rows):
+                if 'transition:' not in line:
+                    continue
+                adjacent = rows[i+1:] if 'in complete' in line else reversed(rows[:i])
+                memory = next(row for row in adjacent if ' remote ' in row)
+                wrong = 'remote 0' if 'remote 48' in memory else 'remote 48'
+                changed = re.sub(r'remote [0-9]+', wrong, memory)
+                with self.subTest(hq=hq, crossing=i), self.assertRaisesRegex(ValueError, 'remote slots'):
+                    self.check(log.replace(memory, changed), hq=hq)
 
     def test_bad_runs(self):
         original = capture(True)
@@ -157,7 +184,7 @@ class Route(unittest.TestCase):
 
 class Writer:
     closed = False
-    stop_at = None
+    stop_at: int | None = None
 
     def __init__(self):
         self.messages = []

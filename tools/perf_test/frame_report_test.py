@@ -1,7 +1,7 @@
-from pathlib import Path
 import re
 import runpy
 import unittest
+from pathlib import Path
 
 module = runpy.run_path(str(Path(__file__).with_name('frame_report.py')))
 samples = module['samples']
@@ -16,6 +16,9 @@ def ticks(ms):
 
 
 boot = '[0] boot: Old 3DS, romfs 00000000\n[0] display: 60 fps target\n'
+
+
+late_trace = 'prof: late 2 vblanks busy 18.00 ms wait 15.00 largest dplace 10.00 next place 5.00'
 
 
 def window(t, number, label, *, target=60, starts=60, late=0, longest=1, elapsed=1000):
@@ -90,7 +93,7 @@ def capture(steps, *, first=1000, interval=1000, before=(), empty_final=False):
 
 
 routes = [(street_steps, check_streets, 42500), (hq_steps, check_hq, 38400)]
-triple = re.compile(r'^\[\d+\] pacing: .*\n.*stats: .*\n.*stats: .*\n', re.M)
+triple = re.compile(r'^\[\d+\] pacing: .*\n.*stats: .*\n.*stats: .*\n', re.MULTILINE)
 
 
 class FrameReportTest(unittest.TestCase):
@@ -164,6 +167,50 @@ class FrameReportTest(unittest.TestCase):
                 ('remote 0', 'remote 2147483648'), ('[1000]', '[18446744073709551616]'),
                 ('ticks ' + str(CLOCK + extra), 'ticks 18446744073709551616')])
 
+    def test_late_trace_boundaries(self):
+        for steps, check, end in routes:
+            log = capture(steps)
+            first = triple.findall(log)[0]
+            trace = f'[1000] {late_trace}\n'
+            # Same timestamp on both sides of the startup window.
+            self.assertEqual(check(log.replace(first, trace + first)), check(log))
+            for marker in (first, finish(end, end // 1000)):
+                extra = first + trace if marker == first else f'[{end}] {late_trace}\n' + marker
+                with self.assertRaisesRegex(ValueError, 'late frame trace'):
+                    check(log.replace(marker, extra))
+            startup = log.replace(first, trace + first)
+            self.rejected(check, startup, [
+                (trace, late_trace + '\n'), ('[1000] prof:', '[1001] prof:'),
+                (late_trace, 'prof: late'), (late_trace, 'prof: late 2 vblanks'),
+                ('late 2 vblanks', 'late 4294967296 vblanks'), ('busy 18.00', 'busy 18.0'),
+                ('wait 15.00', 'wait NaN'), ('next place 5.00', 'next place 5.00 extra')])
+
+    def test_hq_crossing_order(self):
+        log = re.sub(r'^\[[0-9]+\]', '[0]', capture(hq_steps), flags=re.MULTILINE)
+        self.assertEqual(check_hq(log), 2220)
+        lines = log.splitlines(True)
+        for i, line in enumerate(lines):
+            if not line.startswith(('[0] transition:', '[0] load:')):
+                continue
+            for replacement in ([], [line, line], [line.rstrip() + ' extra\n']):
+                with self.subTest(index=i, replacement=replacement), self.assertRaises(ValueError):
+                    check_hq(''.join(lines[:i] + replacement + lines[i+1:]))
+            if 'door out start' in line:
+                with self.subTest(index=i), self.assertRaisesRegex(ValueError, 'invalid crossing'):
+                    check_hq(''.join(lines[:i] + [lines[i+1], line] + lines[i+2:]))
+
+    def test_memory_limits(self):
+        log = capture(hq_steps)
+        for field, limit in [('heap 12K', 24576), ('linfree 34K', 24576), ('vramfree 56K', 6144)]:
+            key = field.split()[0]
+            for value in (0, limit):
+                self.assertEqual(check_hq(log.replace(field, f'{key} {value}K')), 2220)
+            for bad in ('-1', '1.0', '１２', str(limit + 1), '4294967296'):
+                with self.subTest(key=key, bad=bad), self.assertRaises(ValueError):
+                    check_hq(log.replace(field, f'{key} {bad}K', 1))
+        # Frame totals include actors and UI. Only the zone plan has a 150 draw cap.
+        self.assertEqual(check_hq(log.replace('draws 88 tris 12500', 'draws 151 tris 15001')), 2220)
+
     def test_hq_completion_boundary(self):
         log = capture(hq_steps)
         self.assertEqual(check_hq(log + '[38401] net: in zone -> idle\n[38401] shutdown: complete\n'), 2220)
@@ -213,7 +260,7 @@ class FrameReportTest(unittest.TestCase):
 
     def test_hq_crossing_intervals(self):
         # Equal timestamps isolate file order from the monotonic clock check.
-        lines = re.sub(r'^\[[0-9]+\]', '[0]', capture(hq_steps), flags=re.M).splitlines(True)
+        lines = re.sub(r'^\[[0-9]+\]', '[0]', capture(hq_steps), flags=re.MULTILINE).splitlines(True)
         events = [line for line in lines if line.startswith(('[0] transition:', '[0] load:'))]
         base = [line for line in lines if line not in events]
         with self.assertRaises(ValueError):
@@ -290,7 +337,7 @@ class FrameReportTest(unittest.TestCase):
             self.assertEqual(check(log), end // 1000 * 60)
             first, second = triple.findall(log)[:2]
             late = second.replace('60 late 0 longest 1', '59 late 1 longest 2').replace('fps 60.', 'fps 59.')
-            log = log.replace(second, '[1249] prof: late 2 vblanks\n' + late)
+            log = log.replace(second, f'[1249] {late_trace}\n' + late)
             with self.assertRaises(ValueError):
                 check(log)
             with self.assertRaises(ValueError):
@@ -310,8 +357,7 @@ class FrameReportTest(unittest.TestCase):
                 self.assertEqual('[]' in last, empty)
                 self.rejected(check, log, [(last, ''), (last, last.replace('late 0 longest 1', 'late 1 longest 2')),
                               (last, last.replace('starts 60', 'starts 30')),
-                              (f'[{end}] autotest: finished', f'[{end}] prof: late 2 vblanks\n'
-                               f'[{end}] autotest: finished')])
+                              (f'[{end}] autotest: finished', f'[{end}] {late_trace}\n[{end}] autotest: finished')])
 
     def test_device_records(self):
         for steps, check, end in routes:

@@ -1,10 +1,10 @@
 """Summarize a completed 3DS autotest log by target and scene."""
 import argparse
+import re
+import struct
 from collections import defaultdict
 from pathlib import Path
-import re
 from statistics import mean
-import struct
 from typing import NamedTuple
 
 CLOCK = 268111856  # libctru SYSCLOCK_ARM11
@@ -14,7 +14,7 @@ ROUTE_ERRORS = ('PANIC:', 'load: failed', 'travel: cannot approach', 'cannot app
 AUDIO_ERRORS = ('audio: ndspInit failed', 'ndspInit failed', 'audio: cannot open', 'not enough linear memory')
 RECONNECT = re.compile(r'net: (?:reconnect wait -> |[a-zA-Z ]+ -> reconnect wait$)')
 CONTEXT = (*ROUTE_ERRORS, *AUDIO_ERRORS, 'boot: game data ', 'audio: DSP memory mapped', 'autotest: start ', 'stereo:',
-           'net: playing as ', 'shot:', 'prof: late ')
+           'net: playing as ', 'shot:', 'prof: late')
 MARKERS = ('boot: Old 3DS,', 'boot: New 3DS,', 'pacing:', 'stats:', 'autotest: finished',
            'autotest: step', 'display:', 'load: cover zone', 'net: now in zone',
            'map: playground from', 'padnav: tab_map activate', *CONTEXT)
@@ -24,6 +24,10 @@ TIMESTAMP = re.compile(r'\[([0-9]+)\] ')
 PREFIX = re.compile(r'\s*(?:\[+[^\[\]]*\]+|[^\s\[]+\]+|\[[^\s\]]*|\d+)?[\s\]:]*')
 STEP = re.compile(r"autotest: step ([0-9]+) '([^']*)'")
 JOIN = re.compile(r'net: in zone ([0-9]+) of district ([0-9]+) with ([0-9]+) toons')
+# Leave state changes such as "net: in zone -> idle" alone.
+JOIN_PREFIX = re.compile(r'net: in zone\b(?! -> )')
+LATE = re.compile(r'prof: late ([0-9]+) vblanks busy ([0-9]+\.[0-9]{2}) ms wait ([0-9]+\.[0-9]{2})'
+                  r' largest [a-z]+ ([0-9]+\.[0-9]{2}) next [a-z]+ ([0-9]+\.[0-9]{2})')
 TRANSITION = re.compile(r'transition: \w+ (?:out start|in complete)\b')
 CROSSING = re.compile(r'(transition: (?:door|tunnel|teleport) (?:out start ->|in complete in)'
                       r'|load: cover|net: now in) zone ([0-9]+)(.*)')
@@ -96,10 +100,12 @@ def records(log):
     previous = -1
     for raw in re.finditer(r'[^\n]+', log):
         line = raw[0].removesuffix('\r')
-        end = PREFIX.match(line).end()
+        prefix = PREFIX.match(line)
+        assert prefix is not None  # The prefix may be empty.
+        end = prefix.end()
         message = line[end:]
         if (message.startswith(MARKERS) or TRANSITION.match(message) or RECONNECT.match(message)
-                or JOIN.fullmatch(message)):
+                or JOIN_PREFIX.match(message)):
             record = TIMESTAMP.fullmatch(line[:end])
             if not record or unsigned(record[1], 64) < previous:
                 raise ValueError('invalid or out-of-order timestamp: ' + line)
@@ -134,7 +140,9 @@ class Run(NamedTuple):
 def paired_windows(log):
     """Verify the entire run before granting the first window its startup exemption."""
     events, diagnostics = [], []
-    targets, steps, crossings, windows = [], [], [], []
+    targets: list[int] = []
+    windows: list = []
+    steps, crossings = [], []
     boundary = ''
     finished = None
     total_starts = total_late = total_ticks = 0
@@ -146,8 +154,16 @@ def paired_windows(log):
     for position, line in rows:
         if finished is not None:
             raise ValueError('unexpected record after completion')
+        if line.startswith('prof: late'):
+            trace = LATE.fullmatch(line)
+            if not trace or unsigned(trace[1]) < 2:
+                raise ValueError('malformed late trace: ' + line)
+            for field in trace.groups()[1:]:
+                check_decimal(field, 2)
         control = CONTROL.fullmatch(line) or JOIN.fullmatch(line)
         if control:
+            if control.re is JOIN:
+                unsigned(control[3], 31)  # Client logs occupancy with %d.
             for field in control.groups():
                 if field is not None:
                     unsigned(field)
@@ -195,7 +211,7 @@ def paired_windows(log):
             raise ValueError(f'inconsistent FPS for window {number}')
         memory_pos, memory_line = next(rows, (None, ''))
         memory = MEMORY.fullmatch(memory_line)
-        if not memory or memory[1] != label or unsigned(memory.groups()[-1]) != number:
+        if memory_pos is None or not memory or memory[1] != label or unsigned(memory.groups()[-1]) != number:
             raise ValueError(f'malformed or unpaired memory for window {number}')
         _, _, cpu, gpu, usage, skipped, *draw_stats, _ = fps.groups()
         _, heap, linear, vram, toons, remote, x, y, z, heading, _ = memory.groups()
@@ -207,7 +223,10 @@ def paired_windows(log):
         for coordinate in (x, y, z):
             check_decimal(coordinate, 1)
         check_decimal(heading, 0)
-        for field in (*draw_stats, heap, linear, vram):
+        # Both heaps can shrink at boot. These are absolute upper bounds in KiB.
+        if unsigned(heap) > 24576 or unsigned(linear) > 24576 or unsigned(vram) > 6144:
+            raise ValueError('impossible memory sample: ' + memory_line)
+        for field in draw_stats:
             unsigned(field)
         diagnostics.append((memory_pos, unsigned(skipped), unsigned(toons, 31), unsigned(remote, 31)))
         total_starts += starts
