@@ -8,6 +8,7 @@
 #include "render/text_cache.h"
 #include "render/ui.h"
 #include "render/ui_font.h"
+#include "ui/hud_layout.h"
 #include "ui/map_key.h"
 #include "ui/pad_tables.h"
 #include "ui/panel_geometry.h"
@@ -18,7 +19,6 @@ namespace tt::ui {
 
 namespace {
 
-const char* const kHoodShort[kNumTeleportHoods] = {"TTC", "DD", "DG", "MM", "BR", "DL", "AA", "GS"};
 static_assert(pad::hoods::kCount == kNumTeleportHoods, "one focus item per teleport hood");
 
 C2D_TextBuf gStatic = nullptr, gDynamic = nullptr;
@@ -42,7 +42,7 @@ void initText() {
     render::textParse(&gHome, gStatic, "Go Home");
     C2D_TextOptimize(&gHome);
     for (int i = 0; i < kNumTeleportHoods; i++) {
-        render::textParse(&gHoods[i], gStatic, kHoodShort[i]);
+        render::textParse(&gHoods[i], gStatic, layout::place::kHoodShort[i]);
         C2D_TextOptimize(&gHoods[i]);
     }
     for (int i = 0; i < kLegendRows; i++) {
@@ -242,7 +242,7 @@ void drawHoodControls(const Context& c, float homeX) {
                         theme::pillInk(homePill), kHomeW - 12);
     // Where we are (the hood / street / building title upstream shows on arrival), or for a
     // moment why a press did nothing.
-    const float labelX = homeX + kHomeW + 6, labelW = pad::kScreenW - 4 - labelX;
+    const float labelX = layout::place::labelX(homeX, kHomeW), labelW = layout::place::labelWidth(homeX, kHomeW);
     const bool noting = gNote[0] && osGetTime() < gNoteUntil;
     theme::paper(labelX, kHomeY, labelW, kHomeH - 3, 5.0f, noting ? theme::kPaperShade : theme::kPaper);
     const bool indoors = kind == world::PlaceKind::Interior;
@@ -251,7 +251,8 @@ void drawHoodControls(const Context& c, float homeX) {
     C2D_Text label;
     gCache.parse(&label, gDynamic, noting ? gNote : where, 256);
     theme::textCentered(label, labelX + labelW * 0.5f, noting ? kHomeY + 4 : kHomeY + 2,
-                        noting ? 0.42f : 0.5f, noting ? theme::kRedDark : theme::kInk, labelW - 12);
+                        noting ? 0.42f : layout::place::kTextScale, noting ? theme::kRedDark : theme::kInk,
+                        layout::place::textRoom(labelW));
     // Teleport row (MapPage), Toontown's quit_button pills: only the hood we are in is highlighted
     // (rollover cyan), as MapPage marks just "You are in"; the others are grey, dark ink when we
     // can go there (teleport access or visited), soft ink when not visited yet / not installed.

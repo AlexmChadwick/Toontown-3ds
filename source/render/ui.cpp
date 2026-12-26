@@ -5,6 +5,7 @@
 
 #include "ui/gag_data.h"
 #include "ui/gag_table.h"
+#include "ui/hud_layout.h"
 #include "ui/purchase_art.h"
 #include "ui/laff_meter.h"
 #include "ui/book_tab_icons.h"
@@ -46,15 +47,12 @@ namespace {
 
 constexpr float kW = 320.0f;
 // Map tab: the teleport row under the map, then Home and the place label beside the laff pocket.
-constexpr float kHoodRowY = pad::hoods::kRowY, kHoodRowH = pad::hoods::kRowH, kHoodW = pad::hoods::kHoodW;
-constexpr float kHomeX = pad::hoods::kTabHomeX, kHomeY = pad::hoods::kHomeY, kHomeW = pad::hoods::kHomeW,
-                kHomeH = pad::hoods::kHomeH;
+constexpr float kHoodRowY = pad::hoods::kRowY, kHomeX = pad::hoods::kTabHomeX;
 constexpr float kTabH = 32.0f;
 constexpr float kTabY = 240.0f - kTabH;
 // Our Laff meter sits in a pocket at the binder's left end, as upstream's sits at the screen's
 // bottom left; the tabs share the rest of the bar. Panels keep the pocket's corner clear.
 constexpr float kPocketW = pad::kLaffPocketW, kPocketTop = pad::kLaffPocketTop;
-constexpr float kPocketLaff = 72.0f; // the meter's atlas cell (the head fills ~75% of it)
 // The info panel's button (Context::infoButton), centred near the card's foot.
 constexpr float kInfoBtnW = 160.0f, kInfoBtnH = 32.0f, kInfoBtnX = (kW - kInfoBtnW) * 0.5f, kInfoBtnY = 190.0f;
 constexpr float kChatLogH = 34.0f; // Chat tab: two lines of recent chat above the tab bar
@@ -300,7 +298,7 @@ u32 Ui::handleInput(u32 down, u32 held, const touchPosition& t, State& s) {
     }
     if ((down & KEY_X) && tabShown(kTabChat)) s.tab = kTabChat;
     if ((down & KEY_Y) && tabShown(kTabMap)) s.tab = kTabMap;
-    if ((down & KEY_TOUCH) && t.px < kPocketW && t.py >= kPocketTop) {
+    if ((down & KEY_TOUCH) && layout::pocket::contains(t.px, t.py)) {
         if (tabShown(kTabToon)) s.tab = kTabToon; // the laff pocket: our Toon
     } else if ((down & KEY_TOUCH) && t.py >= kTabY) {
         int touched = static_cast<int>((t.px - kPocketW) / ((kW - kPocketW) / tabs));
@@ -333,45 +331,10 @@ u32 Ui::handleInput(u32 down, u32 held, const touchPosition& t, State& s) {
     }
     if (!(down & KEY_TOUCH) || t.py >= kTabY) return 0;
 
-    switch (s.tab) {
-    case kTabMap:
-        if (inRect(t, kHomeX, kHomeY, kHomeW, kHomeH)) {
-            pressHoodControl(pad::hoods::kIdHome, s);
-            break;
-        }
-        if (t.py >= kHoodRowY && t.py < kHoodRowY + kHoodRowH) {
-            const int i = static_cast<int>(t.px / kHoodW);
-            if (i >= 0 && i < kNumTeleportHoods) pressHoodControl(i, s);
-        }
-        break;
-    case kTabToon:
-        if (inRect(t, 60, 175, 200, 24)) {
-            book_.open();
-            break;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (inRect(t, 8 + i * 102, 8, 98, 28)) s.colorTarget = i;
-        }
-        for (int i = 0; i < kNumToonColors; i++) {
-            const float x = kSwX + (i % kSwCols) * (kSwSize + kSwGap);
-            const float y = kSwY + (i / kSwCols) * (kSwSize + kSwGap);
-            if (inRect(t, x, y, kSwSize, kSwSize)) {
-                (s.colorTarget == 0 ? s.bodyColor : s.colorTarget == 1 ? s.shirtColor : s.bottomColor) = i;
-            }
-        }
-        break;
-    case kTabBook: {
-        using namespace pad::booktab;
-        for (int i = 0; i < kCount; i++) {
-            if (inRect(t, kX0 + (i % kCols) * kStepX, kY0 + (i / kCols) * kStepY, kBtnW, kBtnH)) {
-                book_.open(i);
-                break;
-            }
-        }
-        break;
-    }
-    default:
-        break;
+    // handleTabPad already built the visible controls, even with no pad focus.
+    if (s.tab == fromTab) {
+        const int hit = tabFocus_.itemAt(t.px, t.py);
+        if (hit >= 0) activateTabControl(tabFocus_.item(hit).id, s);
     }
     return 0;
 }
@@ -649,7 +612,7 @@ void Ui::drawTabs(const State& s, const Context& c) {
     }
     for (int i = 0; i < 3; i++) face.rgb[i] = c.headRgb[i];
     face.species = c.species;
-    if (hudLaff_) laff_.draw(face, kPocketW * 0.5f - 1, kPocketTop + (240 - kPocketTop) * 0.5f + 1, kPocketLaff, 0.55f);
+    if (hudLaff_) laff_.draw(face, layout::pocket::kCenterX, layout::pocket::kCenterY, layout::pocket::kSize, 0.55f);
     for (int i = 0; i < tabs; i++) {
         if (!tabShown(i)) continue; // obscured in the Toontorial: an empty slot keeps the others in place
         const bool on = i == s.tab;
@@ -824,9 +787,11 @@ void Ui::drawToon(const State& s, const Context& c) {
     static const char* const kTargets[3] = {"Body", "Shirt", "Shorts"};
     for (int i = 0; i < 3; i++) {
         const bool on = i == s.colorTarget;
-        theme::button(8 + i * 102, 8, 98, 30, on ? theme::kYellow : theme::kBlue,
+        namespace target = pad::toon;
+        const float x = target::kTargetX + i * target::kTargetStep;
+        theme::button(x, target::kTargetY, target::kTargetW, target::kTargetH, on ? theme::kYellow : theme::kBlue,
                       on ? theme::kYellowDark : theme::kBlueDark);
-        text(16 + i * 102, 12, 0.52f, on ? theme::kInk : theme::kWhite, "%s", kTargets[i]);
+        text(x + 8, target::kTargetY + 4, 0.52f, on ? theme::kInk : theme::kWhite, "%s", kTargets[i]);
     }
     const int sel = s.colorTarget == 0 ? s.bodyColor : s.colorTarget == 1 ? s.shirtColor : s.bottomColor;
     for (int i = 0; i < kNumToonColors; i++) {
@@ -936,7 +901,8 @@ void Ui::drawGags(const Context &c) {
         d.trainingTrack = c.book->trackProgressId;
         d.trainingBits = c.book->trackProgress;
     }
-    drawGagTable(gagText_, d, 9, 27, kW - 18, 21.0f); // seven rows end above the laff pocket
+    namespace table = layout::gagtable;
+    drawGagTable(gagText_, d, table::kGagsX, table::kGagsY, table::kGagsW, table::kGagsRowH); // seven rows end above the laff pocket
 }
 
 void Ui::drawDebug(const Context& c) {

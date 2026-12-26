@@ -1,15 +1,16 @@
 #include "ui/gag_table.h"
 
 #include "ui/gag_data.h"
+#include "ui/hud_layout.h"
 #include "ui/theme.h"
 #include "world/battle_fx.h"
 
 namespace tt::ui {
 
 void drawGagTable(PageText& text, const GagTableData& d, float x, float y, float w, float rowH) {
-    constexpr float kPillW = 62.0f, kExpW = 56.0f, kGap = 3.0f;
+    using namespace layout::gagtable;
     const float cellsX = x + kPillW + kGap;
-    const float cellW = (w - kPillW - kExpW - 2 * kGap) / gags::kLevels;
+    const float cellW = cellWidth(w, gags::kLevels);
     const float cellH = rowH - 2.0f;
     const float icon = cellH - 4.0f < 18.0f ? cellH - 4.0f : 18.0f;
     for (int t = 0; t < gags::kTracks; t++) {
@@ -22,7 +23,7 @@ void drawGagTable(PageText& text, const GagTableData& d, float x, float y, float
         theme::roundRect(x, ry, kPillW, cellH, 5, theme::shade(face, 0.72f));
         theme::roundRect(x + 1, ry + 1, kPillW - 2, cellH - 3, 4, face);
         text.fit(x + 6, ry + (cellH - 15.0f) * 0.5f, theme::kTextSmall, have ? theme::kInk : theme::kInkSoft,
-                 kPillW - 10, "%s", theme::kTrackTitles[t]);
+                 kPillTextRoom, "%s", theme::kTrackTitles[t]);
         const uint16_t exp = d.exp ? d.exp[t] : 0;
         if (!have) {
             theme::roundRect(cellsX, ry, cellW * gags::kLevels - 1, cellH, 4, theme::mix(col, theme::kPaper, 0.82f));
@@ -58,9 +59,9 @@ void drawGagTable(PageText& text, const GagTableData& d, float x, float y, float
                              n ? theme::mix(col, theme::kWhite, 0.55f) : theme::kPaperShade);
             world::GagAtlas::instance().drawIcon(t, l, cx + 1, ry + 1, icon, 0.55f, n ? 1.0f : 0.35f);
             // The count on a paper badge in the cell's lower right, over the icon.
-            const float bw = n >= 10 ? 13.0f : 8.0f;
+            const float bw = badgeWidth(n);
             theme::roundRect(cx + cellW - bw - 2, ry + cellH - 11, bw, 10, 3, theme::kPaper, 0.58f);
-            text.right(cx + cellW - 2.5f, ry + cellH - 13.5f, theme::kTextTiny, n ? theme::kInk : theme::kInkSoft, 0,
+            text.right(cx + cellW - 2.5f, ry + cellH - 13.5f, theme::kTextTiny, n ? theme::kInk : theme::kInkSoft, bw - 1,
                        "%u", n);
         }
         // Experience: InventoryNew's "exp / next" (or "N to Go!" toward the uber gag), with a bar.

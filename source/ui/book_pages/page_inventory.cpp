@@ -3,6 +3,7 @@
 #include "net/client.h"
 #include "ui/gag_data.h"
 #include "ui/gag_table.h"
+#include "ui/hud_layout.h"
 #include "ui/purchase_art.h"
 #include "ui/theme.h"
 
@@ -39,9 +40,10 @@ void PageInventory::draw(float x, float y, float w, float h, const BookDrawConte
         d.trainingTrack = bdc.book->trackProgressId;
         d.trainingBits = bdc.book->trackProgress;
     }
-    drawGagTable(text_, d, x + 5, y + 24, w - 10, 22.0f);
+    using namespace layout::gagtable;
+    drawGagTable(text_, d, x + kBookInset, y + kBookTop, w - 2 * kBookInset, kBookRowH);
     if (!st) {
-        text_.centered(x + w * 0.5f, y + 24 + 7 * 22 + 4, theme::kTextSmall, theme::kInkSoft, w - 16,
+        text_.centered(x + w * 0.5f, y + kBookTop + gags::kTracks * kBookRowH + 4, theme::kTextSmall, theme::kInkSoft, w - 16,
                        "Your gags appear here once you are online.");
     }
 }

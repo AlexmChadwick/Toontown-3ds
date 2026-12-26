@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "core/log.h"
+#include "ui/hud_layout.h"
 #include "ui/pad_tables.h"
 #include "world/battle_fx.h"
 
@@ -17,7 +18,8 @@ MinigamePurchasePanel* MinigamePurchasePanel::activeInstance_ = nullptr;
 
 namespace {
 
-constexpr float kNameX = 4, kGridX = 64, kGridY = 26, kCellW = 42, kCellH = 22;
+constexpr float kNameX = 4, kGridX = layout::countercell::kGridX, kGridY = layout::countercell::kGridY;
+constexpr float kCellW = layout::countercell::kCellW, kCellH = layout::countercell::kCellH;
 constexpr float kInfoY = 184;
 constexpr float kSignW = 170;                          // the title plank
 constexpr float kJarH = 40, kJarX = 136 - kJarH * 0.41f; // the bean jar, centred between [+] and Done
@@ -192,7 +194,7 @@ u32 MinigamePurchasePanel::handleInput(u32 down, const touchPosition& t) {
     if (down & KEY_TOUCH) {
         for (int tr = 0; tr < gags::kTracks; tr++) {
             for (int l = 0; l < kCols; l++) {
-                if (inRect(t, kGridX + l * kCellW, kGridY + tr * kCellH, kCellW, kCellH)) {
+                if (layout::countercell::contains(t.px, t.py, tr, l)) {
                     if (tr == selTrack_ && l == selLevel_) buy(tr, l);
                     selTrack_ = tr;
                     selLevel_ = l;
@@ -321,9 +323,15 @@ void MinigamePurchasePanel::draw() {
             theme::roundRect(x, y, kCellW - 2, kCellH - 2, 4, sel ? theme::kRed : theme::kPaperEdge, 0.2f);
             const float in = sel ? 2.0f : 1.0f;
             theme::roundRect(x + in, y + in, kCellW - 2 - 2 * in, kCellH - 2 - 2 * in, 3, bg, 0.25f);
-            if (open) world::GagAtlas::instance().drawIcon(t, l, x + 2, y + 2, 16.0f, 0.3f, canBuy ? 1.0f : 0.45f);
-            C2D_DrawText(&cellText_[t][l], C2D_WithColor, x + (open ? 19 : 6), y + 4, 0.5f, 0.40f, 0.40f,
-                         !open ? theme::kInkSoft : canBuy || hasBought ? theme::kInk : theme::kInkSoft);
+            if (open) {
+                namespace cell = layout::countercell;
+                world::GagAtlas::instance().drawIcon(t, l, x + cell::kIconDx, y + 3, cell::kIconSize, 0.3f,
+                                                     canBuy ? 1.0f : 0.45f);
+                theme::textFit(cellText_[t][l], x + cell::kTextDx, y + 4, cell::kTextScale,
+                               canBuy || hasBought ? theme::kInk : theme::kInkSoft, cell::kTextRoom, 0.5f);
+            } else {
+                C2D_DrawText(&cellText_[t][l], C2D_WithColor, x + 6, y + 4, 0.5f, 0.4f, 0.4f, theme::kInkSoft);
+            }
         }
     }
 
