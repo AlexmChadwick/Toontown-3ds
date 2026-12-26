@@ -391,7 +391,30 @@ static void checkDetailRange(Renderer& r) {
     puts("Street elevator detail: reverse depth, mono, both eyes, fog and four quality profiles passed");
 }
 
+static void checkObliqueWinding() {
+    // QA-20261119-867, zone 3200 block 3, shell batch 2 triangle 282.
+    // Rounding adds a reversed half with XY cross +412 beside the valid -861492.
+    const int16_t pos[3][3] = {{4051,-2792,-13175}, {4051,-701,-13175}, {5543,-2792,-13214}};
+    for (int x = 0; x < 3; ++x) {
+        const int y = (x+1)%3;
+        ClipVertex in[3]{}, out[6];
+        for (int i = 0; i < 3; ++i)
+            for (int k = 0; k < 3; ++k) in[i].pos[(x+k)%3] = pos[i][k];
+        float p[3]{};
+        p[x] = -0.0005424190895f;
+        p[y] = -0.0001067530029f;
+        const auto plane = FVec4_New(p[0], p[1], p[2], 2.122650146f);
+        for (int sign : {-1, 1}) {
+            assert(clipTriangle(plane, in, out) == 3);
+            const auto *a = out[0].pos, *b = out[1].pos, *c = out[2].pos;
+            assert((b[x]-a[x])*(c[y]-a[y]) - (b[y]-a[y])*(c[x]-a[x]) == sign*861492);
+            std::swap(in[0], in[2]);
+        }
+    }
+}
+
 static void checkExterior(Renderer& r) {
+    checkObliqueWinding();
     // A cut within a fraction of a quantization step merges one
     // intersection with the origin. Either fan half can be the survivor.
     ClipVertex thin[3]{}, result[6];
