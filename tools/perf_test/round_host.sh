@@ -26,7 +26,11 @@ run() {
     elif [[ $test == ttc_links ]]; then
         "$out/$test" "$data"
     elif [[ $test == view_sweep ]]; then
-        "$out/$test" "$data/zones"
+        local sweep_status=0
+        "$out/$test" "$data/zones" "$out/views.csv" > "$out/views.log" || sweep_status=$?
+        cat "$out/views.log"
+        python3 -I -B tools/perf_test/view_budget.py "$data/zones" "$out/views.csv" "$out/views.log"
+        return "$sweep_status"
     elif [[ $test == zone_preview ]]; then
         "$out/$test" "$data"/zones/{2000,2200,2300}.tz
     elif [[ $test == ride_preview ]]; then
