@@ -3531,3 +3531,21 @@ and XYH packet produced (1, -2), 30 degrees and neutral on the next frame.
 The truncated reset emitted no event. ARMv6K -O2 compilation of the
 remote unit passed with warnings as errors. No console, emulator, live
 crossplay, FPS, heap, linear or VRAM measurement in this pass.
+
+### 2026-12-26 Battle HUD, 1.0.2 a98d013
+
+Linux Clang with ASan and UBSan passed 23,580 pad navigation checks
+and the BattlePanel host suite. Coverage includes 128 track access
+masks, all 32 Cog head mappings, health lights, fallback targeting,
+gag details and action availability. Battle camera and FX tests,
+ShellCheck and the devkitARM 3DSX build passed. The assembler reported
+two comment newline warnings and the linker flagged crtn.o's missing
+GNU stack note. No source warnings.
+
+Old 3DS Azahar with four_cogs.py --capture held a loopback input round.
+The bottom capture showed four level 2 Cogs at full health, Flunky
+selected, Squirting Flower focused, Pass, Run and SOS available and
+Fire dimmed. The run forward sample logged 29.9 fps, 3701 KiB heap,
+11023 KiB linear free and 4194 KiB VRAM free. No emulator panics.
+Inactive target fallback and SOS paging were checked on the host.
+No hardware or live server test.

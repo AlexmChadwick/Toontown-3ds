@@ -450,6 +450,8 @@ tested by `tools/padnav_test/`).
 - Panels that own the screen (`ui/panel_owner.h`) take the D-Pad; A presses the focused
   control and touch moves the focus.
 - B closes the book; L / R turn book pages and cycle the battle target.
+  The red frame follows the attack target, falling back to the first active
+  Cog if the selected slot is inactive or gone. With no active Cog it clears.
 - Every focus change and press is logged as `padnav: <panel> focus <n>` /
   `padnav: <panel> activate <id>`.
 
