@@ -25,7 +25,11 @@ static void testBoardCamera() {
     positions[1] = INT_MAX;
     boardCamera(positions, INT_MAX, -1, view);
     const auto& finish = kLanePosHpr[1][kNumberToWin];
-    assert(view[0] == finish[0] + 0.8f * (finish[0] - kLanePosHpr[0][0][0]));
+    // The compiler can fuse the multiply and add in the camera calculation.
+    for (int axis = 0; axis < 2; ++axis) {
+        const double expected = finish[axis] + 0.8 * (finish[axis] - kLanePosHpr[0][0][axis]);
+        assert(std::fabs(view[axis] - expected) < 1e-5);
+    }
     assert(view[2] == finish[2] + 10.0f);
     boardCamera(positions, 0, kNumLanes, view);
     assert(view[2] == kLanePosHpr[0][4][2] + 22.0f);
