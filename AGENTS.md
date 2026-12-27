@@ -1028,6 +1028,12 @@ ref/resources/*.jpg ─┘      ├─ dna.py        DNA text parser + storage r
 
 ## 11. Later-feature boss work (2026-10-24)
 
+For all four arenas use `world/boss_budget.*` before allocation. Model
+geometry, active and pending clip allowances and CFO goon frames share
+6 MiB. Count complete texture mip chains separately against 8 MiB.
+Admit the optional VP or CFO elevator doors as a pair. On a required
+asset failure stop the encounter updates and allow B to return outside.
+
 The Sellbot VP has a native `world/boss_battle.*` place controller, reached through
 one grouped main-loop hook. It follows AI phases, uses the public Battle API for
 both Cog rounds, then runs bounded local pie/gear pools. New boss senders are

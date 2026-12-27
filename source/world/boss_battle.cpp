@@ -12,6 +12,7 @@
 
 #include "audio/audio.h"
 #include "core/log.h"
+#include "world/boss_budget.h"
 #include "core/memory.h"
 #include "core/screenshot.h"
 #include "net/net_platform.h"
@@ -41,13 +42,9 @@ void modelPath(char* path, size_t capacity, bool cashbot, int index) {
     const char* directory = cashbot && (index == 15 || index == 16) ? "sdmc:/3ds/toontown3ds/data/level/props/" : kDirectory;
     std::snprintf(path, capacity, "%s%s.ttm", directory, modelName(cashbot, index));
 }
-constexpr uint32_t kClipLimit = 2800000;
-constexpr uint32_t kCfoClipLimit = 2004480;
-constexpr uint32_t kCfoGoonReserve = 1536 * 1024;
 uint32_t clipLimit(bool cashbot) {
-    return cashbot ? kCfoClipLimit : kClipLimit;
+    return cashbot ? kCfoClipLimit : kVpClipLimit;
 }
-constexpr uint32_t kGeometryLimit = 6 * 1024 * 1024;
 
 bool participant(const uint32_t* ids, int count, uint32_t id) {
     for (int i = 0; i < count; ++i) {
@@ -56,78 +53,27 @@ bool participant(const uint32_t* ids, int count, uint32_t id) {
     return false;
 }
 
-// Validate the complete clip before handing it to the existing background loader.
-// A pair of clips plus all model geometry stays below the zone's 6 MiB pool.
-bool clipBudget(const char* name, const render::Model* models, bool cashbot) {
-    uint64_t total = 0;
-    for (int part = 0; part < 4; ++part) {
-        char path[160];
-        std::snprintf(path, sizeof(path), "%s%s_%s.tta", kDirectory, modelName(cashbot, part), name);
-        FILE* file = std::fopen(path, "rb");
-        uint32_t header[16] = {};
-        const bool read = file && std::fread(header, 1, 64, file) == 64;
-        long size = 0;
-        if (file) {
-            if (std::fseek(file, 0, SEEK_END) == 0) size = std::ftell(file);
-            std::fclose(file);
-        }
-        uint16_t shorts[32];
-        float floats[16];
-        std::memcpy(shorts, header, sizeof(header));
-        std::memcpy(floats, header, sizeof(header));
-        const uint32_t vertices = header[2];
-        const uint32_t frames = shorts[6];
-        const uint64_t end = uint64_t(header[11]) + uint64_t(frames) * header[12];
-        const bool attachment = (shorts[3] & 1) != 0;
-        if (!read || std::memcmp(header, "TTA1", 4) || shorts[2] != 1 || shorts[3] > 1 ||
-            shorts[7] || vertices != models[part].numVertices() || !vertices || vertices > 4096 ||
-            !frames || frames > 72 || !std::isfinite(floats[4]) || floats[4] <= 0 || floats[4] > 24 ||
-            header[12] != vertices * 8 || header[11] < 64 || size < 0 || end > uint64_t(size) ||
-            (attachment && (header[13] < end || uint64_t(header[13]) + frames * 48 > uint64_t(size))) ||
-            (part < 2 && !attachment)) return false;
-        for (int axis = 0; axis < 3; ++axis) {
-            if (!std::isfinite(floats[5 + axis]) || floats[5 + axis] <= 0 ||
-                !std::isfinite(floats[8 + axis])) return false;
-        }
-        total += uint64_t(frames) * vertices * 8;
-    }
-    return total <= clipLimit(cashbot);
+void doorPath(char* path, size_t capacity, bool cashbot, int side) {
+    std::snprintf(path, capacity, "sdmc:/3ds/toontown3ds/data/cogbldg/hqelev_%s_%s.ttm",
+                  cashbot ? "cfo" : "vp", side ? "right" : "left");
 }
 
-bool modelBudgets(bool cashbot) {
-    uint64_t geometry = 0;
-    uint64_t textures = 0;
+bool modelBudgets(bool cashbot, bool& doors) {
+    BossBudget budget(clipLimit(cashbot), cashbot ? kCfoGoonReserve : 0);
+    char path[160];
     for (int index = 0; index < (cashbot ? 18 : 12); ++index) {
-        char path[160];
         modelPath(path, sizeof(path), cashbot, index);
-        FILE* file = std::fopen(path, "rb");
-        uint32_t header[16] = {};
-        if (!file) return false;
-        bool valid = std::fread(header, 1, 64, file) == 64;
-        uint16_t version = 0;
-        uint16_t textureCount = 0;
-        uint16_t batchCount = 0;
-        std::memcpy(&version, reinterpret_cast<const uint8_t*>(header) + 4, 2);
-        std::memcpy(&textureCount, reinterpret_cast<const uint8_t*>(header) + 8, 2);
-        std::memcpy(&batchCount, reinterpret_cast<const uint8_t*>(header) + 10, 2);
-        valid &= !std::memcmp(header, "TTM1", 4) && version == 1 && textureCount <= 64 && batchCount <= 150;
-        valid &= header[3] > 0 && header[3] <= 65535 && header[4] % 3 == 0;
-        geometry += uint64_t(header[3]) * 16 + uint64_t(header[4]) * 2;
-        if (std::fseek(file, 0, SEEK_END)) valid = false;
-        const long size = std::ftell(file);
-        valid &= size >= 64 && uint64_t(header[14]) + uint64_t(header[4]) * 2 <= uint64_t(std::max(0L, size));
-        if (std::fseek(file, header[11], SEEK_SET)) valid = false;
-        for (int index = 0; valid && index < textureCount; ++index) {
-            render::TexEntry texture{};
-            valid = std::fread(&texture, 1, sizeof(texture), file) == sizeof(texture);
-            valid &= texture.width > 0 && texture.width <= 128 && texture.height > 0 && texture.height <= 128;
-            valid &= uint64_t(texture.dataOffset) + texture.dataSize <= uint64_t(size);
-            textures += texture.dataSize;
-        }
-        std::fclose(file);
-        if (!valid) return false;
+        if (!budget.addModel(path)) return false;
     }
-    return geometry + 2 * clipLimit(cashbot) + (cashbot ? kCfoGoonReserve : 0) <= kGeometryLimit && textures <= 8 * 1024 * 1024;
+    doors = true;
+    for (int side = 0; side < 2; ++side) {
+        doorPath(path, sizeof(path), cashbot, side);
+        if (!budget.addModel(path, 256)) {
+            doors = false;
+            break;
+        }
+    }
+    return true;
 }
 
 C3D_Mtx transform(Vec3 position, float heading = 0, float scale = 1) {
@@ -173,11 +119,15 @@ BossBattle::~BossBattle() {
 // The arena bakes the elevator with its doors open; the ride shows them closed, then slides them
 // (the Cog HQ lobby elevator bake's door models). Missing doors only leave the doorway open.
 void BossBattle::loadElevatorDoors() {
+    if (!doorsFit_) return;
     for (int side = 0; side < 2; ++side) {
         char path[96];
-        std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/cogbldg/hqelev_%s_%s.ttm", cashbot_ ? "cfo" : "vp",
-                      side ? "right" : "left");
-        if (!elevatorDoors_[side].loaded() && !elevatorDoors_[side].load(path)) TT_LOG("boss: cannot load %s", path);
+        doorPath(path, sizeof(path), cashbot_, side);
+        if (!elevatorDoors_[side].load(path)) {
+            for (auto& door : elevatorDoors_) door.unload();
+            TT_LOG("boss: cannot load %s", path);
+            return;
+        }
     }
 }
 
@@ -253,7 +203,7 @@ void BossBattle::release() {
     ready_ = false;
     budgetChecked_ = false;
     modelIndex_ = 0;
-    currentClip_[0] = pendingClip_[0] = failedClip_[0] = 0;
+    currentClip_[0] = pendingClip_[0] = 0;
 }
 
 void BossBattle::leave(BossFrame& frame) {
@@ -383,7 +333,7 @@ void BossBattle::loadAssets() {
     if (failed_ || ready_) return;
     if (!budgetChecked_) {
         budgetChecked_ = true;
-        if (!modelBudgets(cashbot_)) {
+        if (!AssetLoader::available() || !modelBudgets(cashbot_, doorsFit_)) {
             failed_ = true;
             TT_LOG("boss: model header / aggregate memory budget rejected");
             return;
@@ -447,13 +397,9 @@ void BossBattle::loadAssets() {
         failed_ = !ready_;
         uint32_t resident = 0;
         for (const render::Model& model : models_) resident += model.linearBytes();
-        if (resident + 2 * kClipLimit > kGeometryLimit) {
-            failed_ = true;
-            ready_ = false;
-        }
-        TT_LOG("boss: assets %lu linear bytes, collision %lu heap, clip pair cap %lu", 
+        TT_LOG("boss: assets %lu linear bytes, collision %lu heap, clip pair cap %lu",
                static_cast<unsigned long>(resident), static_cast<unsigned long>(collision_.heapBytes()),
-               static_cast<unsigned long>(2 * kClipLimit));
+               static_cast<unsigned long>(2 * kVpClipLimit));
         return;
     }
     char path[128];
@@ -462,9 +408,11 @@ void BossBattle::loadAssets() {
 }
 
 void BossBattle::selectClip(const char* name) {
-    if (!ready_ || pendingClip_[0] || !std::strcmp(currentClip_, name) || !std::strcmp(failedClip_, name)) return;
-    if (!clipBudget(name, models_, cashbot_)) {
-        std::snprintf(failedClip_, sizeof(failedClip_), "%s", name);
+    if (!ready_ || pendingClip_[0] || !std::strcmp(currentClip_, name)) return;
+    const auto* names = cashbot_ ? kCfoModelNames : kModelNames;
+    if (!bossClipFits(kDirectory, names, name, models_, clipLimit(cashbot_))) {
+        failed_ = true;
+        ready_ = false;
         TT_LOG("boss: clip missing, malformed or over budget: %s", name);
         return;
     }
@@ -481,8 +429,9 @@ void BossBattle::publishClip() {
             clipTickets_[part] = AssetLoader::requestAnim(path);
         }
         const LoadStatus status = AssetLoader::poll(clipTickets_[part]);
-        if (status == LoadStatus::Failed) {
-            std::snprintf(failedClip_, sizeof(failedClip_), "%s", pendingClip_);
+        if (status == LoadStatus::Failed || (clipTickets_[part] && status == LoadStatus::Invalid)) {
+            failed_ = true;
+            ready_ = false;
             for (LoadTicket& ticket : clipTickets_) {
                 if (ticket) AssetLoader::cancel(ticket);
                 ticket = 0;

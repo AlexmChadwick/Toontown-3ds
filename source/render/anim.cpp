@@ -12,23 +12,6 @@
 
 namespace tt::render {
 
-struct AnimHeader {
-    char magic[4];
-    u16 version;
-    u16 flags;
-    u32 numVertices;
-    u16 numFrames;
-    u16 reserved0;
-    float fps;
-    float posScale[3];
-    float posOffset[3];
-    u32 framesOffset;
-    u32 frameStride;
-    u32 attachOffset;
-    u32 reserved[2];
-};
-static_assert(sizeof(AnimHeader) == 64, "must match tta.py header");
-
 namespace {
 constexpr u16 kVersion = 1;
 

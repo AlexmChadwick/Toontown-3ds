@@ -170,9 +170,12 @@ complete processes produced byte-identical results for all 115 files and the man
 The native runtime reuses AssetLoader's existing core-0 thread; no new thread is
 created. It retains one four-part clip set and at most one pending set. All four
 pending parts publish together after FrameBegin's GPU fence; old clips are freed
-there. No whole animation library is resident. Preflight validates headers,
-vertex counts, frames, offsets and aggregate budgets. Missing/over-budget assets
-show a bottom-screen error with B to return. The lobby is unloaded before loading
+there. No whole animation library is resident. The four arenas share a preflight
+check for TTM1 and TTA1 headers, vertex counts, frames and payload ranges.
+Reserve both clip sets and any goon frames along with geometry under 6 MiB.
+Count each mip of every texture under 8 MiB. VP and CFO skip both elevator
+doors if either one fails admission. A missing or over-budget required asset
+stops encounter updates and shows a bottom-screen error with B to return. The lobby is unloaded before loading
 the arena. Stereo is disabled for this encounter and restored by normal place UI.
 
 | Asset allocation | Bytes | Limit |
@@ -502,7 +505,7 @@ including 96 animation clips (24 clips x 4 parts at 12 fps) and 9 static models/
 | CEO pool | Measured | Budget / Limit |
 |---|---:|---:|
 | Model geometry (all parts & props) | 324,876 B | 6,291,456 B |
-| Largest four-part clip | 1,505,664 B | 1,700,000 B runtime cap |
+| Largest four-part clip | 1,505,664 B | 1,600,000 B runtime cap |
 | Geometry + active/pending clip pair | 3,336,204 B | 6,291,456 B linear cap |
 | Textures (ETC1 / ETC1A4 / 8bpp) | 619,392 B | 8,388,608 B linear cap |
 | Collision heap (`ceo_arena.ttc`) | 55,248 B | Regular heap |

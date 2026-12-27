@@ -36,6 +36,24 @@ enum BlendMode : u8 { kBlendOpaque = 0, kBlendAlphaTest = 1, kBlendAlpha = 2 };
 // > 1 (the hood ground set) sample one mip finer instead (batch flags bit1, street_atlas.py).
 constexpr float kAnisoLodBias = -1.0f;
 
+struct ModelHeader {
+    char magic[4];
+    u16 version;
+    u16 flags;
+    u16 numTextures;
+    u16 numBatches;
+    u32 numVertices;
+    u32 numIndices;
+    float posScale[3];
+    float posOffset[3];
+    u32 texTableOffset;
+    u32 batchTableOffset;
+    u32 vertexOffset;
+    u32 indexOffset;
+    u32 reserved;
+};
+static_assert(sizeof(ModelHeader) == 64, "must match ttm.py header");
+
 struct Batch {
     u16 texture; // 0xFFFF = untextured
     u8 blend;

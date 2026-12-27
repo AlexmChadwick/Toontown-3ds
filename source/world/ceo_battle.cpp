@@ -1076,7 +1076,7 @@ bool CeoBattle::frame(BossFrame& frame) {
 
     if (assets_.ready()) {
         update(frame, state, nowMs);
-    } else {
+    } else if (!assets_.failed()) {
         if (!entered_) {
             entered_ = frame.client.sendBossEnter();
         }

@@ -22,24 +22,7 @@ constexpr u16 kVersion = 1;
 constexpr u16 kPooledVersion = 2;
 constexpr u32 kVertexSize = 16;
 
-struct Header {
-    char magic[4];
-    u16 version;
-    u16 flags;
-    u16 numTextures;
-    u16 numBatches;
-    u32 numVertices;
-    u32 numIndices;
-    float posScale[3];
-    float posOffset[3];
-    u32 texTableOffset;
-    u32 batchTableOffset;
-    u32 vertexOffset;
-    u32 indexOffset;
-    u32 reserved;
-};
-static_assert(sizeof(Header) == 64, "must match ttm.py header");
-
+using Header = ModelHeader;
 
 // DNA sign letters are decals on MickeyFont's palette (zone.cpp signFontName).
 bool signFontTexture(const TexEntry& e) {

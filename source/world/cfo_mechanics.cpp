@@ -6,13 +6,13 @@
 #include <cstring>
 
 #include "world/boss_battle.h"
+#include "world/boss_budget.h"
 #include "world/zone_actors.h"
 
 namespace tt::world {
 namespace {
 constexpr float kDegrees = 0.01745329252f;
 constexpr const char* kGoonClips[] = {"walk", "collapse", "recovery"};
-constexpr uint32_t kGoonClipBudget = 1536 * 1024;
 float length(Vec3 value) {
     return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
 }
@@ -69,25 +69,9 @@ bool CfoMechanics::loadGoons(const render::Model& model) {
     char path[160];
     std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/level/props/goon_pg_full_%s.tta", kGoonClips[goonIndex_]);
     // Validate all metadata before allocation, including the aggregate reserve.
-    FILE* file = std::fopen(path, "rb");
-    uint32_t header[16] = {};
-    const bool read = file && std::fread(header, 1, 64, file) == 64;
-    long size = 0;
-    if (file) {
-        if (!std::fseek(file, 0, SEEK_END)) size = std::ftell(file);
-        std::fclose(file);
-    }
-    uint16_t shorts[32];
-    float floats[16];
-    std::memcpy(shorts, header, 64);
-    std::memcpy(floats, header, 64);
-    uint64_t total = uint64_t(header[2]) * shorts[6] * 8;
-    for (int index = 0; index < goonIndex_; ++index) total += goonClips_[index].linearBytes();
-    if (!read || std::memcmp(header, "TTA1", 4) || shorts[2] != 1 || shorts[3] ||
-        header[2] != model.numVertices() || !std::isfinite(floats[4]) || floats[4] <= 0 || floats[4] > 24 || !shorts[6] || shorts[6] > 120 ||
-        header[12] != header[2] * 8 || header[11] < 64 ||
-        uint64_t(header[11]) + uint64_t(shorts[6]) * header[12] > uint64_t(std::max(0L, size)) ||
-        total > kGoonClipBudget) {
+    uint32_t remaining = kCfoGoonReserve;
+    for (int i = 0; i < goonIndex_; ++i) remaining -= goonClips_[i].linearBytes();
+    if (!bossClipPartFits(path, model.numVertices(), BossPart::Goon, remaining)) {
         goonFailed_ = true;
         return false;
     }

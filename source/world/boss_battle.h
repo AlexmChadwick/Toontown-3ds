@@ -91,6 +91,7 @@ private:
     bool active_ = false;
     bool ready_ = false;
     bool budgetChecked_ = false;
+    bool doorsFit_ = false;
     bool failed_ = false;
     bool entered_ = false;
     bool near_ = false;
@@ -114,7 +115,6 @@ private:
     char phase_[32] = {};
     char currentClip_[32] = {};
     char pendingClip_[32] = {};
-    char failedClip_[32] = {};
     uint16_t acknowledged_[8] = {};
     bool haveAcknowledged_[8] = {};
     render::Model models_[kModels];

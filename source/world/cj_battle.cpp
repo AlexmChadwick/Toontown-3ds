@@ -806,7 +806,7 @@ bool CjBattle::frame(BossFrame& frame) {
     }
     if (assets_.ready()) {
         update(frame, state, nowMs);
-    } else {
+    } else if (!assets_.failed()) {
         if (!entered_) entered_ = frame.client.sendBossEnter();
         if (phaseIs(state, "WaitForToons") && nowMs - state.phaseMs >= 500) {
             for (int index = 0; index < state.numBarriers; ++index) {
