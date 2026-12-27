@@ -467,13 +467,14 @@ constexpr int kMaxCogInteriors = 2;
 
 // ---- facility levels (client_level.cpp, docs/design/levels.md) ----
 // A DistributedLevel: the Sellbot factory, or one room of a mint / stage / country club floor.
+constexpr int kMaxLevelZones = 128;
 struct LevelObj {
     uint32_t doId = 0, levelZoneId = 0, startMs = 0;
     uint16_t classId = 0;
     uint16_t levelId = 0;    // DistributedFactory.setFactoryId, or a room's setRoomId
     uint16_t facilityId = 0; // a room's setMintId / setStageId / setCountryClubId
     uint8_t roomNum = 0;     // a room's setRoomNum: its index among the floor's rooms and hallways
-    uint32_t zoneIds[128] = {};
+    uint32_t zoneIds[kMaxLevelZones] = {};
     uint16_t numZones = 0;
     uint32_t suits[32] = {};
     uint8_t numSuits = 0;
@@ -1503,7 +1504,7 @@ public:
     bool sendLevelGoonStunned(uint32_t doId, float pauseTime);
     // DistributedLevel.setVisibility: location stays the level zone, interest is the level zone,
     // the UberZone and the visible zones (ids from setZoneIds), like sendSetZoneMsg.
-    static constexpr int kMaxLevelVisZones = 65;
+    static constexpr int kMaxLevelVisZones = kMaxLevelZones + 2; // plus UberZone and battle lock
     bool setLevelVisibility(uint32_t levelZone, const uint32_t* zones, int count);
     // DistributedFactorySuit.requestBattle: pos/hpr in the cog's parent-entity space (the AI
     // only keeps them as confrontPos; level battles sit on the cog's battle cell).

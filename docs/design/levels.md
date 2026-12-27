@@ -77,7 +77,10 @@ also parents a `DoorFrame`).
 - **Visibility.** The zone under the toon (floor reach 200, like the unbounded camera ray
   onto the zone floors) gives the visible set. `Client::setLevelVisibility` keeps the
   location at the level zone and sets the interest to `[levelZone, uberZone, visible…]`
-  (`setVisibility` / `sendSetZoneMsg`).
+  (`setVisibility` / `sendSetZoneMsg`). Resolve the visible zone numbers when
+  sending, so a late `setZoneIds` can finish the initial interest without a
+  cell change. Allow all 128 zone slots plus the UberZone and battle lock.
+  Reject a stale floor or incomplete list before changing the interest.
 - **Visibility extenders.** A door that is not closed extends its zone with its extenders'
   `newZones` (`Zone::setExtraVisible`).
 - **Battles.** A battle locks its zone into view (`lockLevelViz`).

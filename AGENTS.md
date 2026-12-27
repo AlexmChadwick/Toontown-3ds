@@ -827,6 +827,9 @@ server.
     floors fit 512 KiB per file, 1,024 floor triangles and 32 door frames.
     All appended TLV specs together share the 4 MiB cap. On a failed
     facility load, clear partial rooms and return to the resident exterior.
+  - Resolve factory visibility against current server zone IDs. Retry when
+    IDs arrive late and reject requests for a previous floor. Keep space
+    for 128 zone IDs, the UberZone and the battle lock.
   - Cashbot mints are tested end to end in Azahar. Stage and club entry are still open.
 - ✅ **Street battles** (`world/battle.*`, `ui/battle_panel.*`): cog contact, the whole
   DistributedBattle flow, a gag picker from the inventory, placeholder movie effects, and

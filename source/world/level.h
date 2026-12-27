@@ -201,8 +201,8 @@ private:
         float placement[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}; // room -> floor (rows)
         uint32_t levelZoneId = 0;
         int numZones = 0;
-        uint16_t zoneNums[128] = {}; // spec zone entity ids, sorted (zone ids map 1:1)
-        uint32_t zoneIds[128] = {};  // setZoneIds
+        uint16_t zoneNums[net::kMaxLevelZones] = {}; // spec zone entity ids, sorted (zone ids map 1:1)
+        uint32_t zoneIds[net::kMaxLevelZones] = {};  // setZoneIds
         uint32_t startMs = 0;        // setStartTimestamp: the time base of its movers
         bool zonesSent = false;
     };
@@ -232,7 +232,7 @@ private:
     }
     void sendFloorInterest(net::Client& client);
     void updatePiece(float x, float y, float z);
-    void sendVisibility(net::Client& client, uint16_t cellZone, const uint16_t* zones, int count);
+    void sendVisibility(net::Client& client);
     static void cellChanged(void* self, uint16_t cellZone, const uint16_t* zones, int count);
     uint32_t zoneIdOf(int zoneNum) const; // the factory's zone ids
     void setupCog(Cog& c, const net::LevelSuit& s);
@@ -423,8 +423,6 @@ private:
     uint32_t lockZoneId_ = 0;
     uint32_t sentLock_ = 0;
     net::Client* client_ = nullptr; // for the Zone cell callback
-    uint32_t pendingVis_[64] = {};
-    int numPendingVis_ = 0;
     bool visDirty_ = false;
     static constexpr int kMaxCogs = net::kMaxLevelSuits;
     Cog cogs_[kMaxCogs];

@@ -682,9 +682,8 @@ void Client::clearLevelObjects() {
 }
 
 bool Client::setLevelVisibility(uint32_t levelZone, const uint32_t* zones, int count) {
-    // Level's visible list can have 64 entries plus a battle lock. The
-    // smaller street PVS limit would silently cut off the last rooms.
-    if (state_ != State::InZone || !levelZone || count < 0 || count > kMaxLevelVisZones ||
+    // A late visibility update cannot move the player to a previous floor.
+    if (state_ != State::InZone || !levelZone || levelZone != cfg_.zoneId || count < 0 || count > kMaxLevelVisZones ||
         (count && !zones)) return false;
     uint32_t ids[kMaxLevelVisZones + 1];
     int n = 0;
@@ -695,7 +694,6 @@ bool Client::setLevelVisibility(uint32_t levelZone, const uint32_t* zones, int c
         for (int j = 0; j < n; ++j) dup = dup || ids[j] == zones[i];
         if (!dup) ids[n++] = zones[i];
     }
-    cfg_.zoneId = levelZone;
     sendSetLocation(avatarId_, shardId_, levelZone);
     zoneCtx_ = nextContext_;
     sendAddInterestMultiple(kZoneInterest, shardId_, ids, n);

@@ -188,6 +188,16 @@ void testFactory(Client& c, RecordingTransport& transport) {
     constexpr int count = Client::kMaxLevelVisZones;
     uint32_t ids[count + 1];
     for (int i = 0; i <= count; ++i) ids[i] = kDestination + i + 1;
+    auto zoneList = [&](int size, bool invalid) {
+        receive(c, msg::CLIENT_OBJECT_SET_FIELD, kFloor, [&](DatagramWriter& w) {
+            w.u16(Level::k_setZoneIds);
+            w.u16(4 * size);
+            for (int i = 0; i < size; ++i) w.u32(ids[i]);
+        }, invalid);
+    };
+    zoneList(kMaxLevelZones, false);
+    zoneList(kMaxLevelZones + 1, true);
+    assert(factory->numZones == kMaxLevelZones && factory->zoneIds[kMaxLevelZones - 1] == ids[kMaxLevelZones - 1]);
     assert(c.setLevelVisibility(kDestination, ids, count));
     DatagramReader interest(transport.bytes, transport.size);
     assert(interest.u16() == msg::CLIENT_ADD_INTEREST_MULTIPLE);
@@ -198,7 +208,11 @@ void testFactory(Client& c, RecordingTransport& transport) {
     assert(interest.ok() && !interest.remaining());
     const unsigned before = transport.messages;
     assert(!c.setLevelVisibility(kDestination, ids, count + 1));
-    assert(transport.messages == before);
+    assert(!c.setLevelVisibility(kDestination - 1, ids, count));
+    assert(!c.setLevelVisibility(kDestination, nullptr, 1));
+    ids[count - 1] = 0;
+    assert(!c.setLevelVisibility(kDestination, ids, count));
+    assert(transport.messages == before && c.zoneId() == kDestination);
     receive(c, msg::CLIENT_OBJECT_SET_FIELD, kFloor, [](DatagramWriter& w) { w.u16(Factory::k_setDefeated); });
     assert(factory->defeated);
     receive(c, msg::CLIENT_OBJECT_LEAVING, kFloor, [](DatagramWriter&) {});

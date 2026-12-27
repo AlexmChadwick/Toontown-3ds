@@ -1530,8 +1530,12 @@ bool Level::loadRoom(int room, const char* name, const float placement[12]) {
         return false;
     }
     r.numZones = 0;
-    for (int i = spec_.next("zone", -1); i >= 0 && r.numZones < 128; i = spec_.next("zone", i))
-        if (spec_.entity(i).room == room) r.zoneNums[r.numZones++] = uint16_t(spec_.entity(i).entId);
+    for (int i = spec_.next("zone", -1); i >= 0; i = spec_.next("zone", i)) {
+        if (spec_.entity(i).room != room) continue;
+        if (r.numZones == net::kMaxLevelZones) return false;
+        r.zoneNums[r.numZones++] = uint16_t(spec_.entity(i).entId);
+    }
+    if (!r.numZones) return false;
     std::sort(r.zoneNums, r.zoneNums + r.numZones); // LevelMgr.privAssignZoneIds: sorted zone nums
     TT_LOG("level: room %d %s: %d zones, %d chunks", room, name, r.numZones, r.zone.numChunks());
     games_.loadMaze(room, name); // a hedge maze room's turnable sections (level_games)
@@ -1665,7 +1669,14 @@ void Level::activate(net::Client& client) {
 
 void Level::begin(Room& room, const net::LevelObj& l) {
     room.levelZoneId = l.levelZoneId;
-    for (int i = 0; i < room.numZones; ++i) room.zoneIds[i] = i < l.numZones ? l.zoneIds[i] : 0;
+    for (int i = 0; i < room.numZones; ++i) {
+        const uint32_t zone = i < l.numZones ? l.zoneIds[i] : 0;
+        if (zone != room.zoneIds[i]) {
+            room.zoneIds[i] = zone;
+            visDirty_ = true;
+            interestSent_ = false;
+        }
+    }
     if (l.numZones && l.numZones != room.numZones)
         TT_LOG("level: server sent %d zone ids for %d spec zones", int(l.numZones), room.numZones);
     room.startMs = l.startMs;
@@ -1693,7 +1704,13 @@ void Level::tryBeginFloor(net::Client& client) {
         failLoad(client);
         return;
     }
+    int zonesOnFloor = 0;
     for (int i = 0; i < numRooms_; ++i) {
+        zonesOnFloor += rooms_[i].numZones;
+        if (zonesOnFloor > net::kMaxLevelZones) {
+            failLoad(client);
+            return;
+        }
         const net::LevelObj* l = client.levelObj(rooms_[i].doId);
         if (l->levelId != pieces_[rooms_[i].piece].roomId) {
             TT_LOG("level: room %d is %u on the server, %d in the layout", i, unsigned(l->levelId),
@@ -1710,7 +1727,7 @@ void Level::tryBeginFloor(net::Client& client) {
     activate(client);
     // Every room's zones are in view at once (no per-room visibility; DistributedMintRoom).
     for (int r = 0; r < numRooms_; ++r) {
-        uint16_t zones[128];
+        uint16_t zones[net::kMaxLevelZones];
         for (int k = 0; k < rooms_[r].numZones; ++k) zones[k] = uint16_t(kZoneBase + rooms_[r].zoneNums[k]);
         rooms_[r].zone.setExtraVisible(zones, rooms_[r].numZones);
     }
@@ -1784,7 +1801,6 @@ bool Level::takeLoadFailure(const net::Client& client) {
 void Level::shutdown() {
     failedZone_ = winDestination_ = boardedElevator_ = 0;
     seatPending_ = visDirty_ = false;
-    numPendingVis_ = 0;
     entryLoading_ = false;
     assetBatch_.clear();
     if (client_) client_->setLevelBattlePlacer(nullptr, nullptr);
@@ -1852,22 +1868,29 @@ bool Level::spawnPose(float* x, float* y, float* z, float* h) {
     return true;
 }
 
-void Level::cellChanged(void* self, uint16_t cellZone, const uint16_t* zones, int count) {
+void Level::cellChanged(void* self, uint16_t cellZone, const uint16_t*, int) {
     Level& l = *static_cast<Level*>(self);
     if (cellZone >= kZoneBase) l.zoneNum_ = cellZone - kZoneBase;
-    l.numPendingVis_ = 0;
-    for (int i = 0; i < count && l.numPendingVis_ < 64; ++i)
-        if (zones[i] >= kZoneBase) l.pendingVis_[l.numPendingVis_++] = l.zoneIdOf(zones[i] - kZoneBase);
     l.visDirty_ = true;
 }
 
-void Level::sendVisibility(net::Client& client, uint16_t, const uint16_t*, int) {
-    // DistributedLevel.setVisibility: [levelZone, uberZone] + the visible zones.
-    uint32_t ids[66];
+void Level::sendVisibility(net::Client& client) {
+    // Resolve the current cell at send time. setZoneIds may arrive after
+    // the first cell change, even when the player never moves.
+    uint16_t zones[net::kMaxLevelZones + 1]; // includes the baked branch
+    const int count = rooms_[0].zone.visibleZones(zones, net::kMaxLevelZones + 1);
+    if (!count || count > net::kMaxLevelZones + 1) return;
+    uint32_t ids[net::Client::kMaxLevelVisZones];
     int n = 0;
-    if (const uint32_t uber = zoneIdOf(0)) ids[n++] = uber;
-    for (int i = 0; i < numPendingVis_ && n < 64; ++i)
-        if (pendingVis_[i]) ids[n++] = pendingVis_[i];
+    const uint32_t uber = zoneIdOf(0);
+    if (!uber) return;
+    ids[n++] = uber;
+    for (int i = 0; i < count; ++i) {
+        if (zones[i] <= kZoneBase) continue; // branch and UberZone
+        const uint32_t id = zoneIdOf(zones[i] - kZoneBase);
+        if (!id || n >= net::Client::kMaxLevelVisZones - 1) return;
+        ids[n++] = id;
+    }
     if (lockZoneId_) ids[n++] = lockZoneId_; // a battle keeps its zone in view (lockLevelViz)
     if (client.setLevelVisibility(rooms_[0].levelZoneId, ids, n)) {
         visDirty_ = false;
@@ -1877,12 +1900,14 @@ void Level::sendVisibility(net::Client& client, uint16_t, const uint16_t*, int) 
 
 // DistributedMint.gotAllRooms: sendSetZoneMsg(zoneId, [UberZone, zoneId] + every room's zones).
 void Level::sendFloorInterest(net::Client& client) {
-    uint32_t ids[64];
+    uint32_t ids[net::kMaxLevelZones + 1];
     int n = 0;
     ids[n++] = kUberZone;
     for (int r = 0; r < numRooms_; ++r) {
-        if (!rooms_[r].numZones || !rooms_[r].zoneIds[0]) return; // setZoneIds not here yet
-        for (int k = 0; k < rooms_[r].numZones && n < 64; ++k) ids[n++] = rooms_[r].zoneIds[k];
+        for (int k = 0; k < rooms_[r].numZones; ++k) {
+            if (!rooms_[r].zoneIds[k]) return; // setZoneIds not here yet
+            ids[n++] = rooms_[r].zoneIds[k];
+        }
     }
     interestSent_ = client.setLevelVisibility(facilityZoneId_, ids, n);
 }
@@ -2107,7 +2132,7 @@ void Level::update(net::Client& client, SuitActors& suits, float x, float y, flo
     } else {
         rooms_[0].zone.update(Vec3{x, y, z}, &Level::cellChanged, this, 200.0f); // rims of gears, lifts, mixers
         if (lockZoneId_ != sentLock_) visDirty_ = true;
-        if (visDirty_ && numPendingVis_ > 0) sendVisibility(client, 0, nullptr, 0);
+        if (visDirty_) sendVisibility(client);
     }
 
     // Cogs of this level: walk, alert, chase, return; contact requests the battle.

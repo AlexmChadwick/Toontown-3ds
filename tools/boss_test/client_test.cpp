@@ -48,7 +48,7 @@ public:
         return reader;
     }
     bool connected = false;
-    uint8_t bytes[512] = {};
+    uint8_t bytes[1024] = {};
     uint32_t size = 0;
     unsigned messages = 0;
     uint32_t location = 0, parent = 0;
