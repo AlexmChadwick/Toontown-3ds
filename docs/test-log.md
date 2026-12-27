@@ -7,6 +7,45 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-26, fishing sessions and bucket cleanup
+
+Linux build 250e1a2 on codex/sp26-06-3ds-fishing-host. The fishing rules
+and new session tests passed twice with Clang, ASan and UBSan. The tests
+filled a 20-fish practice bucket, left during a reel, cancelled visits
+with missing assets, checked model fences and counted live models, sounds
+and hand tracks. A recording transport covered failed sends, a delayed
+grant, loss of ownership, movie ordering and malformed bucket updates.
+The pinned AI has no live fishing spots. Server seats used fixtures only.
+
+The devkitARM build produced both formats. No C++ source warnings.
+Four assembler newline warnings and the toolchain crtn.o GNU-stack
+warning remain. The CIA profile passed at 268 MHz and 64 MB. ELF text,
+data and BSS totalled 4,054,636 bytes.
+
+Linux Azahar 2126.2, Old 3DS mode, offline TTC with the 3ds-visual SD data.
+The `go fishing,fish:` script caught two Peanut Butter & Jellyfish
+(43 and 36 oz). The screenshots showed 1/20 then 2/20 in the bucket.
+The touch drag landed in the pond and B interrupted the third reel.
+The player stepped back, the tabs returned and the script finished
+with no emulator panics. The 56 fishing samples had a median of 29.9 FPS
+and a minimum of 22.9 on entry, including screenshot writes. No hardware run.
+
+| Sample | Heap used KiB | Linear free KiB | VRAM free KiB |
+|---|---:|---:|---:|
+| Second catch card | 4702 | 10192 | 4194 |
+| Touch cast after the card closed | 4702 | 10704 | 4194 |
+| Back on foot | 4677 | 11165 | 4194 |
+
+Clang syntax checks with warnings as errors, Bash syntax, ShellCheck,
+194 pad checks, book, panel ownership and all 40 round_host targets
+passed. The latter included 576 baked place files, owner rollback, the
+frame report suite and the full view sweep. The clerk suite passed
+1,000 upstream fish sale totals and both local server modes. Network
+tests passed 1,628 descriptor vectors, single and two-client play, estate
+travel and both reconnect scenarios. Regenerated fishing tables and the
+DC header matched byte for byte. All three tracked DC checksums were
+unchanged.
+
 ### 2026-12-19, playground Laff recovery on fix/safezone-laff
 
 Linux host build based on fd160883. The default c++ passed all 40 targets
