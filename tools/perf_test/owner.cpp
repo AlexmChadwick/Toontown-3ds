@@ -79,10 +79,14 @@ int main() {
     assert(client.ownStats().hp == 8 && client.ownStats().maxHp == 40);
     client.ownerReceived_ = false;
     bytes[hpOffset] = 0;
+    client.ownFish_.tankCount = 1;
+    client.ownFish_.weight[0] = 37;
     generate(w.size() - 1);
     assert(!client.ownerReceived_ && client.ownStats().hp == 8 && client.ownStats().maxHp == 40);
+    assert(client.ownFish().tankCount == 1 && client.ownFish().weight[0] == 37);
     generate(w.size());
     assert(client.ownerReceived_ && client.ownStats().hp == 0);
+    assert(!client.ownFish().tankCount && !client.ownFish().weight[0]);
     // Zone changes keep the owner's profile. A reconnect can select another toon.
     client.ownName_[0] = 'A';
     client.ownDna_[0] = 1;

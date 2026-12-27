@@ -945,6 +945,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
             // Required fields include maxHp then hp. Do not publish a partial
             // snapshot as a playable avatar if a later field fails to decode.
             const OwnStats previous = ownStats_;
+            const OwnFish previousFish = ownFish_;
             for (uint16_t i = 0; i < reqCount && r.ok(); ++i) {
                 if (!applyOwnField(r, req[i])) r.fail();
             }
@@ -957,6 +958,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
             }
             if (!r.ok() || r.remaining() || ownStats_.maxHp <= 0) {
                 ownStats_ = previous;
+                ownFish_ = previousFish;
                 TT_LOG("net: incomplete owner view of %u, ignoring", unsigned(doId));
                 if (state_ == State::PlayAvatar) fail("Incomplete Toon data. Please reconnect.", false);
                 return;
@@ -3771,20 +3773,23 @@ void Client::clearFishing() {
 }
 
 bool Client::applyFishSpotField(FishingSpot& s, DatagramReader& r, uint16_t fieldId) {
+    // Live updates must not partially move a spot or free it on a short read.
+    FishingSpot next = s;
     if (fieldId == dc::DistributedFishingSpot::k_setPondDoId) {
-        s.pondDoId = r.u32();
+        next.pondDoId = r.u32();
     } else if (fieldId == dc::DistributedFishingSpot::k_setPosHpr) {
-        s.x = r.i16() / 10.0f;
-        s.y = r.i16() / 10.0f;
-        s.z = r.i16() / 10.0f;
-        s.h = r.i16() / 10.0f;
-        s.p = r.i16() / 10.0f;
-        s.r = r.i16() / 10.0f;
+        next.x = r.i16() / 10.0f;
+        next.y = r.i16() / 10.0f;
+        next.z = r.i16() / 10.0f;
+        next.h = r.i16() / 10.0f;
+        next.p = r.i16() / 10.0f;
+        next.r = r.i16() / 10.0f;
     } else if (fieldId == dc::DistributedFishingSpot::k_setOccupied) {
-        s.occupant = r.u32();
+        next.occupant = r.u32();
     } else {
         skipField(r, fieldId);
     }
+    if (r.ok()) s = next;
     return r.ok();
 }
 
@@ -3940,7 +3945,9 @@ bool Client::handleFishingField(DatagramReader& r, uint32_t doId, uint16_t field
         m.item3 = r.u16();
         m.power = r.u8() / 100.0f;
         m.heading = r.i16() / 100.0f;
-        if (!r.ok()) break;
+        // Only the local occupant consumes movies. Another spot's broadcast
+        // in the same receive batch must not replace our pending catch.
+        if (!r.ok() || !avatarId_ || spot->occupant != avatarId_) break;
         m.seq = fishMovie_.seq + 1;
         fishMovie_ = m;
         pushEvent(EventType::FishMovie, doId);
@@ -3974,23 +3981,30 @@ void Client::handleFishingLeaving(uint32_t doId) {
 // setFishingRod(u8), setMaxFishTank(u8), setFishTank(u8[] genus, u8[] species, u16[] weight).
 bool Client::applyOwnFishField(DatagramReader& r, uint16_t fieldId) {
     if (fieldId == dc::DistributedToon::k_setFishingRod) {
-        ownFish_.rod = r.u8();
+        const auto rod = r.u8();
+        if (r.ok()) ownFish_.rod = rod;
     } else if (fieldId == dc::DistributedToon::k_setMaxFishTank) {
-        ownFish_.maxTank = r.u8();
+        const auto capacity = r.u8();
+        if (r.ok()) ownFish_.maxTank = std::min<int>(capacity, kMaxFishTank);
     } else {
         const Bytes g = r.blob();
         const Bytes sp = r.blob();
         const Bytes w = r.blob();
         if (!r.ok()) return false;
-        uint32_t n = g.len < sp.len ? g.len : sp.len;
-        if (n > w.len / 2) n = w.len / 2;
-        if (n > uint32_t(kMaxFishTank)) n = kMaxFishTank;
-        ownFish_.tankCount = uint8_t(n);
-        for (uint32_t i = 0; i < n; ++i) {
-            ownFish_.genus[i] = g.data[i];
-            ownFish_.species[i] = sp.data[i];
-            ownFish_.weight[i] = uint16_t(w.data[2 * i] | (w.data[2 * i + 1] << 8));
+        if (g.len != sp.len || w.len != 2 * g.len) {
+            r.fail();
+            return false;
         }
+        OwnFish next{};
+        next.rod = ownFish_.rod;
+        next.maxTank = ownFish_.maxTank;
+        next.tankCount = uint8_t(std::min<uint32_t>(g.len, kMaxFishTank));
+        for (uint32_t i = 0; i < next.tankCount; ++i) {
+            next.genus[i] = g.data[i];
+            next.species[i] = sp.data[i];
+            next.weight[i] = uint16_t(w.data[2 * i] | (w.data[2 * i + 1] << 8));
+        }
+        ownFish_ = next;
     }
     if (r.ok()) pushEvent(EventType::FishStats, avatarId_);
     return r.ok();

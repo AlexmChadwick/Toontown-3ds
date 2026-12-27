@@ -76,7 +76,8 @@ void Fishing::init(Player* player, net::Client* net) {
 
 void Fishing::cancel() {
     if (state_ == State::Idle) return;
-    if (active() && state_ != State::Leaving && !curLocal_ && net_ && net_->inZone() && sessionSpot_)
+    if (state_ == State::Requesting && net_ && net_->inZone()) abandonedSpot_ = cur_.doId;
+    if (state_ != State::Leaving && ownsSpot())
         net_->sendFishRequestExit(sessionSpot_);
     TT_LOG("fishing: context lost, closing spot");
     endSession();
@@ -102,6 +103,7 @@ void Fishing::endSession() {
 
 void Fishing::shutdown() {
     endSession();
+    abandonedSpot_ = 0;
     numAnchors_ = numSpots_ = 0;
     player_ = nullptr;
     net_ = nullptr;
@@ -145,6 +147,7 @@ void Fishing::unloadAssets() {
 void Fishing::setZone(const Place& place) {
     static_assert(kMaxSpots == PlacePoints::kMaxSpots);
     cancel();
+    abandonedSpot_ = 0;
     zoneId_ = place.zoneId();
     numAnchors_ = 0;
     numSpots_ = 0;
@@ -248,7 +251,10 @@ void Fishing::enter(const Spot& s, u32 nowMs) {
     curLocal_ = s.doId == 0;
     if (!curLocal_) {
         // Only setOccupied(us) confirms ownership of a server spot.
-        if (!net_ || !net_->sendFishRequestEnter(s.doId)) return;
+        const auto* spot = net_->findFishSpot(s.doId);
+        if (!spot || spot->occupant) return;
+        if (!net_->sendFishRequestEnter(s.doId)) return;
+        if (abandonedSpot_ == s.doId) abandonedSpot_ = 0;
         requestMs_ = nowMs;
         setState(State::Requesting);
         return;
@@ -281,7 +287,12 @@ void Fishing::handleEvent(const net::Event& ev) {
     using net::EventType;
     if (!net_) return;
     switch (ev.type) {
+    case EventType::LeftZone:
+        abandonedSpot_ = 0;
+        if (state_ != State::Idle) endSession();
+        break;
     case EventType::FishReject:
+        if (abandonedSpot_ == ev.doId) abandonedSpot_ = 0;
         if (state_ == State::Requesting && ev.doId == cur_.doId) {
             TT_LOG("fishing: spot %u rejected us", unsigned(ev.doId));
             state_ = State::Idle;
@@ -289,22 +300,27 @@ void Fishing::handleEvent(const net::Event& ev) {
         break;
     case EventType::FishOccupied: {
         const net::FishingSpot* s = net_->findFishSpot(ev.doId);
-        if (!s || ev.doId != cur_.doId) break;
-        if (s->occupant == net_->avatarId() && state_ == State::Requesting) {
+        if (!s) break;
+        const bool ours = s->occupant && s->occupant == net_->avatarId() && net_->inZone();
+        if (ev.doId == abandonedSpot_) {
+            if (ours) net_->sendFishRequestExit(ev.doId);
+            abandonedSpot_ = 0;
+        } else if (ours && state_ == State::Requesting && ev.doId == cur_.doId) {
             startSession();
-        } else if (s->occupant != net_->avatarId() && active() && sessionSpot_ == ev.doId) {
+        } else if (!ours && active() && sessionSpot_ == ev.doId) {
             beginLeave();
         }
         break;
     }
     case EventType::FishMovie: {
         const net::FishMovieMsg& m = net_->lastFishMovie();
-        if (m.spotDoId != sessionSpot_ || !active()) break;
+        if (ev.doId != sessionSpot_ || m.spotDoId != sessionSpot_ || !ownsSpot()) break;
         if (m.mode == net::kFishPullInMovie) onPullIn(m);
         else if (m.mode == net::kFishExitMovie) beginLeave();
         break;
     }
     case EventType::FishSpotGone:
+        if (abandonedSpot_ == ev.doId) abandonedSpot_ = 0;
         if (active() && sessionSpot_ == ev.doId) beginLeave();
         else if (state_ == State::Requesting && cur_.doId == ev.doId) state_ = State::Idle;
         break;
@@ -313,11 +329,15 @@ void Fishing::handleEvent(const net::Event& ev) {
     }
 }
 
+bool Fishing::ownsSpot() const {
+    if (!sessionSpot_ || !net_ || !net_->inZone()) return false;
+    const auto* spot = net_->findFishSpot(sessionSpot_);
+    return spot && spot->occupant && spot->occupant == net_->avatarId();
+}
+
 void Fishing::beginLeave() {
     if (state_ == State::Leaving || !active()) return;
-    // d_requestExit: the AI frees the spot and sends setMovie(ExitMovie).
-    if (!curLocal_ && net_ && net_->inZone() && sessionSpot_) net_->sendFishRequestExit(sessionSpot_);
-    bobVisible_ = false;
+    bobVisible_ = rippleOn_ = false;
     setState(State::Leaving);
     view_.phase = ui::FishingView::kLeaving;
     setStatus("Packing up...");
@@ -332,6 +352,17 @@ void Fishing::startCharge() {
     setStatus("Release A to cast!");
 }
 
+void Fishing::showBucketFull() {
+    bobVisible_ = rippleOn_ = false;
+    power_ = 0.0f;
+    setState(State::Ready);
+    view_.result = ui::FishingView::kTankFull;
+    snprintf(view_.itemName, sizeof(view_.itemName), "Your fish bucket is full");
+    snprintf(view_.itemValue, sizeof(view_.itemValue), "%s", curLocal_ ? "Leave (B) to empty it." : "Sell your fish first.");
+    view_.revision++;
+    setStatus("Bucket full!");
+}
+
 void Fishing::releaseCast() {
     if (power_ < kMinPower) {
         setState(State::Ready);
@@ -340,7 +371,7 @@ void Fishing::releaseCast() {
         return;
     }
     const int rod = currentRod();
-    if (!curLocal_ && net_ && net_->inZone()) {
+    if (!curLocal_) {
         // FishGlobals.getCastCost: jellybeans per cast, charged by the AI.
         if (net_->ownStats().money < fish::kRods[rod].castCost) {
             setState(State::Ready);
@@ -353,16 +384,14 @@ void Fishing::releaseCast() {
             return;
         }
     }
-    const int maxTank = curLocal_ || !net_ || !net_->inZone() ? kPracticeCapacity : net_->ownFish().maxTank;
-    const int tank = curLocal_ || !net_ || !net_->inZone() ? localTank_ : net_->ownFish().tankCount;
-    if (tank >= maxTank) {
+    if (curLocal_ ? localTank_ >= kPracticeCapacity : net_->ownFish().tankCount >= net_->ownFish().maxTank) {
+        showBucketFull();
+        return;
+    }
+    if (!curLocal_ && !net_->sendFishCast(sessionSpot_, power_, aim_)) {
         setState(State::Ready);
         power_ = 0.0f;
-        view_.result = ui::FishingView::kTankFull;
-        snprintf(view_.itemName, sizeof(view_.itemName), "Your fish bucket is full");
-        snprintf(view_.itemValue, sizeof(view_.itemValue), curLocal_ ? "Leave (B) to empty it." : "Sell your fish first.");
-        view_.revision++;
-        setStatus("Bucket full!");
+        setStatus("Could not send cast. Try again!");
         return;
     }
     castPower_ = power_;
@@ -371,7 +400,6 @@ void Fishing::releaseCast() {
     landing_ = fish::castLanding(castPower_, fish::waterLevel(currentArea()));
     bobVisible_ = true;
     casts_++;
-    if (!curLocal_ && net_) net_->sendFishCast(sessionSpot_, castPower_, castAim_); // d_doCast(power, heading)
     TT_LOG("fishing: cast power %.2f aim %.0f -> %.1f ahead in %.2fs", double(castPower_), double(castAim_),
            double(landing_.y), double(landing_.t));
     setResultNone();
@@ -428,6 +456,10 @@ void Fishing::onPullIn(const net::FishMovieMsg& m) {
     fish::Catch c;
     pendingNewEntry_ = pendingNewRecord_ = false;
     switch (m.code) {
+    case net::kFishOverTankLimit:
+        showBucketFull();
+        syncView();
+        return;
     case net::kFishItem:
     case net::kFishItemNewEntry:
     case net::kFishItemNewRecord:
@@ -444,12 +476,13 @@ void Fishing::onPullIn(const net::FishMovieMsg& m) {
         c.beans = m.item1;
         break;
     case net::kFishBoot: c.kind = fish::CatchKind::Boot; break;
-    default: break; // Nothing, OverTankLimit, quest items: nothing to show
+    default: break; // Nothing, quest items: nothing to show
     }
     pending_ = c;
     reelTime_ = 0.0f;
     setState(State::Reeling);
     setStatus("A bite!");
+    syncView();
 }
 
 void Fishing::finishCatch(const fish::Catch& c, bool newEntry) {
@@ -500,13 +533,22 @@ void Fishing::finishCatch(const fish::Catch& c, bool newEntry) {
 void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
     if (!player_) return;
     collectSpots();
+    // A disconnect or a dropped occupancy event must not turn a server
+    // session into practice or allow another cast at a lost spot.
+    if (!curLocal_ && state_ != State::Idle && (!net_ || !net_->inZone())) {
+        if (active()) in = {};
+        cancel();
+        return;
+    }
+    if (state_ == State::Requesting && !canEnter) cancel();
+    if (active() && !curLocal_ && !ownsSpot()) beginLeave();
 
     if (state_ == State::Idle || state_ == State::Requesting) {
         Spot* list = serverMode() ? spots_ : anchors_;
         const int n = serverMode() ? numSpots_ : numAnchors_;
         if (state_ == State::Requesting && nowMs - requestMs_ > static_cast<u32>(kRequestTimeoutSec * 1000.0f)) {
             TT_LOG("fishing: no answer to requestEnter");
-            state_ = State::Idle;
+            cancel();
         }
         for (int i = 0; i < n; i++) {
             const float dx = player_->x() - list[i].x, dy = player_->y() - list[i].y;
@@ -541,6 +583,12 @@ void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
     touch_.started = touch_.released = touch_.exit = false;
     // B cancels an adjustment. Exit always packs up, even during a cast or reel.
     if (touch.exit || (bDown && state_ != State::Charging)) {
+        // Server-initiated departures never echo a request back to the spot.
+        if (state_ != State::Leaving && ownsSpot() && !net_->sendFishRequestExit(sessionSpot_)) {
+            setStatus("Could not leave. Try again!");
+            in = {};
+            return;
+        }
         beginLeave();
     } else if (bDown) {
         touchCharge_ = false;

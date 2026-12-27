@@ -79,12 +79,14 @@ private:
     void enter(const Spot& s, u32 nowMs);
     void startSession();
     void endSession();
+    bool ownsSpot() const;
     void beginLeave();
     void setState(State s);
     void setStatus(const char* text);
     void setResultNone();
     void startCharge();
     void releaseCast();
+    void showBucketFull();
     void finishCatch(const fish::Catch& c, bool newEntry);
     void onPullIn(const net::FishMovieMsg& m);
     void loadAssets(int rod);
@@ -124,6 +126,7 @@ private:
     Spot cur_{};
     bool curLocal_ = true;
     u32 requestMs_ = 0;
+    u32 abandonedSpot_ = 0; // release a late grant after request timeout or cancellation
     u32 sessionSpot_ = 0; // doId of the spot we are fishing at (server mode)
 
     float aim_ = 0.0f;     // degrees, + = left, relative to the spot heading

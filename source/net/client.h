@@ -136,7 +136,7 @@ enum class EventType : uint8_t {
     FishSpotSpawn,  // a DistributedFishingSpot generated (findFishSpot(doId))
     FishSpotGone,
     FishOccupied,   // setOccupied: FishingSpot::occupant changed (0 = free)
-    FishMovie,      // setMovie on a spot: lastFishMovie()
+    FishMovie,      // setMovie on our occupied spot: lastFishMovie()
     FishReject,     // rejectEnter: the AI refused our requestEnter
     FishSold,       // sellFishComplete (fishSellResult())
     FishStats,      // our rod / fish tank changed (ownFish())
