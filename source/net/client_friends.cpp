@@ -88,7 +88,13 @@ bool Client::friendsHandleEnter(const dc::ClassDesc& cls, DatagramReader& r, uin
 bool Client::friendsOwnField(DatagramReader& r, uint16_t fieldId) { return friendsHandleSetField(r, avatarId_, fieldId); }
 
 void Client::friendsHandleLeaving(uint32_t doId) {
-    if (doId == friends_.managerId) friends_.managerId = 0;
+    if (doId == friends_.managerId) {
+        friends_.managerId = 0;
+        if (friends_.invite.active) {
+            friends_.invite.active = false;
+            friendsPush(FriendEventType::InviteCancelled, friends_.invite.inviterId);
+        }
+    }
     for (int i = 0; i < friends_.numFriends; i++)
         if (friends_.list[i].doId == doId) friends_.list[i].nearby = false;
     if (friends_.request.targetId == doId &&
@@ -182,8 +188,10 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
         }
         if (fieldId == dc::DistributedToon::k_friendsNotify) {
             const int32_t who = r.i32();
-            friends_.notifyStatus = r.i8();
-            if (r.ok()) friendsPush(FriendEventType::Notify, static_cast<uint32_t>(who));
+            const int8_t status = r.i8();
+            if (!r.ok()) return true;
+            friends_.notifyStatus = status;
+            friendsPush(FriendEventType::Notify, static_cast<uint32_t>(who));
             return true;
         }
         if (fieldId == dc::DistributedToon::k_teleportQuery) {
@@ -205,14 +213,16 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
             return true;
         }
         if (fieldId == dc::DistributedToon::k_teleportResponse) {
-            TeleportResult& t = friends_.teleport;
+            TeleportResult t;
             t.avId = r.u32();
             t.available = r.i8();
             t.shardId = r.u32();
             t.hoodId = r.u32();
             t.zoneId = r.u32();
             t.ms = now_;
-            t.valid = r.ok();
+            if (!r.ok()) return true;
+            t.valid = true;
+            friends_.teleport = t;
             friendsPush(FriendEventType::TeleportResult, t.avId);
             return true;
         }

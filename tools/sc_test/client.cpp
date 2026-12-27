@@ -156,6 +156,14 @@ void listBounds() {
     assert(!client.pendingInvite());
     expectEmpty();
     list(0);
+
+    invite(13);
+    reply(dc::FriendManager::k_inviteeFriendConsidering, 1, 13);
+    expectEvent(FriendEventType::InviteIn, 999);
+    client.friendsHandleLeaving(4000);
+    expectEvent(FriendEventType::InviteCancelled, 999);
+    assert(!client.pendingInvite() && !client.friendsAvailable());
+    expectEmpty();
 }
 
 void eventBounds() {
@@ -170,6 +178,15 @@ void eventBounds() {
         DatagramReader r(bytes, w.size());
         client.handleSetField(r, 42, dc::DistributedToon::k_friendsNotify);
     }
+    // Short fields cannot evict a queued event or replace a previously decoded value.
+    uint8_t shortField[4] = {1, 2, 3, 4};
+    DatagramReader notify(shortField, sizeof(shortField));
+    client.handleSetField(notify, 42, dc::DistributedToon::k_friendsNotify);
+    assert(!notify.ok() && client.notifyStatus() == 1);
+    DatagramReader teleport(shortField, sizeof(shortField));
+    client.handleSetField(teleport, 42, dc::DistributedToon::k_teleportResponse);
+    assert(!teleport.ok() && !client.teleportResult().avId);
+
     // Timeout and departure bypass field dispatch but share its eviction policy.
     FriendRequest& q = client.friends_.request;
     q.state = RequestState::Asking;
