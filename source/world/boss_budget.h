@@ -19,9 +19,13 @@ public:
     explicit BossBudget(uint32_t clipLimit, uint32_t reserve = 0)
         : geometry_(2ull * clipLimit + reserve) {}
 
-    // A rejected file does not change the balance. The VP and CFO can
+    // A rejected file does not change the balance. All four bosses can
     // omit optional lobby doors while retaining the admitted arena.
     bool addModel(const char* path, uint16_t maxDimension = 128);
+    bool doorsFit(const char* left, const char* right) const {
+        BossBudget withDoors = *this;
+        return withDoors.addModel(left, 256) && withDoors.addModel(right, 256);
+    }
     uint64_t geometry() const { return geometry_; }
     uint64_t textures() const { return textures_; }
 

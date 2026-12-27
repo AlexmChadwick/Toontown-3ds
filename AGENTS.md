@@ -1031,7 +1031,7 @@ ref/resources/*.jpg ─┘      ├─ dna.py        DNA text parser + storage r
 For all four arenas use `world/boss_budget.*` before allocation. Model
 geometry, active and pending clip allowances and CFO goon frames share
 6 MiB. Count complete texture mip chains separately against 8 MiB.
-Admit the optional VP or CFO elevator doors as a pair. On a required
+Admit optional elevator doors once per arena as a pair. On a required
 asset failure stop the encounter updates and allow B to return outside.
 
 The Sellbot VP has a native `world/boss_battle.*` place controller, reached through

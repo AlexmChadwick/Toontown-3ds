@@ -208,7 +208,6 @@ void CeoBattle::leave(BossFrame& frame, bool sad) {
         id = 0;
     }
     assets_.release();
-    for (render::Model& door : elevatorDoors_) door.unload();
     releaseLoseSuitDust();
     if (resistanceAcquired_) frame.cache.release(&resistanceLook_);
     resistanceToon_.setLook(nullptr);
@@ -865,11 +864,6 @@ void CeoBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t now
         ceoElevator((nowMs - state.phaseMs) / 1000.0f, riding, &ride);
         if (introMovie) ride.doorOpen = 1; // enterIntroduction opens them
         else eye = FVec3_New(ride.eye.x, ride.eye.y, ride.eye.z), target = FVec3_New(ride.target.x, ride.target.y, ride.target.z);
-        for (int side = 0; side < 2 && ride.doorOpen < 1; ++side) {
-            char path[96];
-            std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/cogbldg/hqelev_bb_%s.ttm", side ? "right" : "left");
-            if (!elevatorDoors_[side].loaded() && !elevatorDoors_[side].load(path)) TT_LOG("CEO: cannot load %s", path);
-        }
     }
 
     gfxSet3D(false);
@@ -963,10 +957,10 @@ void CeoBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t now
         drawBoss(frame, state);
         if (arrivalMovie && ride.doorOpen < 1) { // over the arena's baked open doors
             for (int side = 0; side < 2; ++side) {
-                if (!elevatorDoors_[side].loaded()) continue;
+                if (!assets_.doors.leaves[side].loaded()) continue;
                 C3D_Mtx door = transform(kCeoElevatorOrigin, 180);
                 Mtx_Translate(&door, (side ? -1.0f : 1.0f) * kCeoElevatorDoorWidth * (1 - ride.doorOpen), 0, 0, true);
-                frame.renderer.drawModel(elevatorDoors_[side], door);
+                frame.renderer.drawModel(assets_.doors.leaves[side], door);
             }
         }
 

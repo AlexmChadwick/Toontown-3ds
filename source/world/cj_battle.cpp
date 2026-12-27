@@ -132,7 +132,6 @@ void CjBattle::leave(BossFrame& frame, bool sad) {
     }
     npcsLoaded_ = false;
     assets_.release();
-    for (render::Model& door : elevatorDoors_) door.unload();
     releaseLoseSuitDust();
     frame.battle.reset();
     frame.remotes.clear();
@@ -638,11 +637,6 @@ void CjBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t nowM
         cjArrival(state.phase, (nowMs - state.phaseMs) / 1000.0f, &arrival);
         eye = FVec3_New(arrival.eye.x, arrival.eye.y, arrival.eye.z);
         target = FVec3_New(arrival.target.x, arrival.target.y, arrival.target.z);
-        for (int side = 0; side < 2; ++side) {
-            char path[96];
-            std::snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/cogbldg/hqelev_cj_%s.ttm", side ? "right" : "left");
-            if (!elevatorDoors_[side].loaded() && !elevatorDoors_[side].load(path)) TT_LOG("CJ: cannot load %s", path);
-        }
     }
     gfxSet3D(false);
     frame.stereoActive = false;
@@ -724,10 +718,10 @@ void CjBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t nowM
         drawBoss(frame, state);
         if (arrivalMovie && arrival.doorOpen < 1) { // over the arena's baked open doors
             for (int side = 0; side < 2; ++side) {
-                if (!elevatorDoors_[side].loaded()) continue;
+                if (!assets_.doors.leaves[side].loaded()) continue;
                 C3D_Mtx door = transform(kCjElevatorOrigin, 180);
                 Mtx_Translate(&door, (side ? -1.0f : 1.0f) * 15.8f * (1 - arrival.doorOpen), 0, 0, true);
-                frame.renderer.drawModel(elevatorDoors_[side], door);
+                frame.renderer.drawModel(assets_.doors.leaves[side], door);
             }
         }
         C3D_Mtx toon;

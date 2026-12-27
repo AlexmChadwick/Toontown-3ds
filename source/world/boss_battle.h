@@ -8,6 +8,7 @@
 #include "world/asset_loader.h"
 #include "world/battle.h"
 #include "world/battle_fx.h"
+#include "world/boss_doors.h"
 #include "world/boss_logic.h"
 #include "world/cfo_mechanics.h"
 #include "world/place.h"
@@ -91,7 +92,6 @@ private:
     bool active_ = false;
     bool ready_ = false;
     bool budgetChecked_ = false;
-    bool doorsFit_ = false;
     bool failed_ = false;
     bool entered_ = false;
     bool near_ = false;
@@ -118,8 +118,7 @@ private:
     uint16_t acknowledged_[8] = {};
     bool haveAcknowledged_[8] = {};
     render::Model models_[kModels];
-    render::Model elevatorDoors_[2]; // data/cogbldg hqelev_<vp|cfo>_<left|right> (open at 0, closed at +-width)
-    void loadElevatorDoors();
+    BossDoors doors_;
     render::Anim animations_[kParts];
     LoadTicket modelTicket_ = 0;
     int modelIndex_ = 0;

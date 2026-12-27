@@ -173,8 +173,8 @@ pending parts publish together after FrameBegin's GPU fence; old clips are freed
 there. No whole animation library is resident. The four arenas share a preflight
 check for TTM1 and TTA1 headers, vertex counts, frames and payload ranges.
 Reserve both clip sets and any goon frames along with geometry under 6 MiB.
-Count each mip of every texture under 8 MiB. VP and CFO skip both elevator
-doors if either one fails admission. A missing or over-budget required asset
+Count each mip of every texture under 8 MiB. Skip both elevator doors if either
+one fails admission or upload. Check them once per visit. A missing or over-budget required asset
 stops encounter updates and shows a bottom-screen error with B to return. The lobby is unloaded before loading
 the arena. Stereo is disabled for this encounter and restored by normal place UI.
 

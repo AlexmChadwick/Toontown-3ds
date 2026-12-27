@@ -1,5 +1,6 @@
 #pragma once
 #include "world/asset_loader.h"
+#include "world/boss_doors.h"
 #include "world/collision.h"
 
 namespace tt::world {
@@ -14,6 +15,7 @@ public:
     render::Model models[kModels];
     render::Anim animations[4];
     CollisionWorld collision;
+    BossDoors doors;
     Vec3 barrelPivot{};
     Vec3 beamPivot{};
     Vec3 defenseLocal{};

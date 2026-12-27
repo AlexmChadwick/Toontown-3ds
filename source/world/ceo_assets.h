@@ -1,5 +1,6 @@
 #pragma once
 #include "world/asset_loader.h"
+#include "world/boss_doors.h"
 #include "world/collision.h"
 #include "world/ceo_logic.h"
 
@@ -15,6 +16,7 @@ public:
     render::Model models[kModels];
     render::Anim animations[4];
     CollisionWorld collision;
+    BossDoors doors;
     CeoLayout layout{};
     float clipTime = 0;
     char currentClip[32] = {};

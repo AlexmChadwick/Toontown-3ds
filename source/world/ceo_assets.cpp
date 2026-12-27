@@ -18,13 +18,14 @@ const char* const kNames[] = {
     "ceo_pitcher", "ceo_food", "ceo_ball", "ceo_putter", "ceo_club", "ceo_gear"
 };
 
-bool modelBudgets() {
+bool modelBudgets(BossDoors& doors) {
     BossBudget budget(kCeoClipLimit);
     for (const char* name : kNames) {
         char path[160];
         std::snprintf(path, sizeof(path), "%s%s.ttm", kDirectory, name);
         if (!budget.addModel(path)) return false;
     }
+    doors.prepare(budget, "bb");
     return true;
 }
 
@@ -50,6 +51,7 @@ void CeoAssets::release() {
     for (render::Model& model : models) {
         model.unload();
     }
+    doors.release();
     collision.unload();
 
     ready_ = false;
@@ -67,7 +69,7 @@ void CeoAssets::pump(const char* clip) {
     }
     if (!checked_) {
         checked_ = true;
-        failed_ = !AssetLoader::available() || !modelBudgets();
+        failed_ = !AssetLoader::available() || !modelBudgets(doors);
         if (failed_) {
             TT_LOG("CEO: model header or aggregate memory budget rejected");
             return;
@@ -127,6 +129,7 @@ void CeoAssets::pump(const char* clip) {
             return;
         }
 
+        doors.load();
         ready_ = true;
         TT_LOG("CEO: models/collision loaded, four-part clip cap %lu", static_cast<unsigned long>(kCeoClipLimit));
     }

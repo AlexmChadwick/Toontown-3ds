@@ -53,26 +53,14 @@ bool participant(const uint32_t* ids, int count, uint32_t id) {
     return false;
 }
 
-void doorPath(char* path, size_t capacity, bool cashbot, int side) {
-    std::snprintf(path, capacity, "sdmc:/3ds/toontown3ds/data/cogbldg/hqelev_%s_%s.ttm",
-                  cashbot ? "cfo" : "vp", side ? "right" : "left");
-}
-
-bool modelBudgets(bool cashbot, bool& doors) {
+bool modelBudgets(bool cashbot, BossDoors& doors) {
     BossBudget budget(clipLimit(cashbot), cashbot ? kCfoGoonReserve : 0);
     char path[160];
     for (int index = 0; index < (cashbot ? 18 : 12); ++index) {
         modelPath(path, sizeof(path), cashbot, index);
         if (!budget.addModel(path)) return false;
     }
-    doors = true;
-    for (int side = 0; side < 2; ++side) {
-        doorPath(path, sizeof(path), cashbot, side);
-        if (!budget.addModel(path, 256)) {
-            doors = false;
-            break;
-        }
-    }
+    doors.prepare(budget, cashbot ? "cfo" : "vp");
     return true;
 }
 
@@ -114,21 +102,6 @@ C3D_Mtx vpPromotionPose(const net::BossState& state, uint32_t avId, float t) {
 
 BossBattle::~BossBattle() {
     release();
-}
-
-// The arena bakes the elevator with its doors open; the ride shows them closed, then slides them
-// (the Cog HQ lobby elevator bake's door models). Missing doors only leave the doorway open.
-void BossBattle::loadElevatorDoors() {
-    if (!doorsFit_) return;
-    for (int side = 0; side < 2; ++side) {
-        char path[96];
-        doorPath(path, sizeof(path), cashbot_, side);
-        if (!elevatorDoors_[side].load(path)) {
-            for (auto& door : elevatorDoors_) door.unload();
-            TT_LOG("boss: cannot load %s", path);
-            return;
-        }
-    }
 }
 
 void suitLocalToon(BossFrame& frame, int dept, bool suited) {
@@ -197,7 +170,7 @@ void BossBattle::release() {
         animations_[part].unload();
     }
     for (render::Model& model : models_) model.unload();
-    for (render::Model& door : elevatorDoors_) door.unload();
+    doors_.release();
     collision_.unload();
     for (CollisionWorld& collision : rampCollision_) collision.unload();
     ready_ = false;
@@ -333,7 +306,7 @@ void BossBattle::loadAssets() {
     if (failed_ || ready_) return;
     if (!budgetChecked_) {
         budgetChecked_ = true;
-        if (!AssetLoader::available() || !modelBudgets(cashbot_, doorsFit_)) {
+        if (!AssetLoader::available() || !modelBudgets(cashbot_, doors_)) {
             failed_ = true;
             TT_LOG("boss: model header / aggregate memory budget rejected");
             return;
@@ -361,7 +334,7 @@ void BossBattle::loadAssets() {
             std::snprintf(path, sizeof(path), "%scfo_arena.ttc", kDirectory);
             ready_ = collision_.load(path);
             failed_ = !ready_;
-            if (ready_) loadElevatorDoors();
+            if (ready_) doors_.load();
             solids_.floor = rampFloor;
             solids_.push = pushBoss;
             solids_.user = this;
@@ -374,7 +347,7 @@ void BossBattle::loadAssets() {
             std::snprintf(path, sizeof(path), "%svp_ramp_%c.ttc", kDirectory, 'a' + index);
             ready_ = rampCollision_[index].load(path) && ready_;
         }
-        if (ready_) loadElevatorDoors();
+        if (ready_) doors_.load();
         std::snprintf(path, sizeof(path), "%svp_scene.bin", kDirectory);
         FILE* scene = std::fopen(path, "rb");
         char magic[4] = {};
@@ -924,10 +897,10 @@ void BossBattle::draw(BossFrame& frame, const net::BossState& state, uint32_t no
                                               : transform({-0.080f, 86.0f, 18.009f}, 0);
             const float width = cashbot_ ? 8.166f : 11.5f;
             for (int side = 0; side < 2; ++side) {
-                if (!elevatorDoors_[side].loaded()) continue;
+                if (!doors_.leaves[side].loaded()) continue;
                 C3D_Mtx door = elevator;
                 Mtx_Translate(&door, (side ? -1.0f : 1.0f) * width * (1 - doorOpen), 0, 0, true);
-                frame.renderer.drawModel(elevatorDoors_[side], door);
+                frame.renderer.drawModel(doors_.leaves[side], door);
             }
         }
         C3D_Mtx toon;

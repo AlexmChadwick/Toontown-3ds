@@ -14,13 +14,14 @@ const char* const kNames[] = {
     "cj_scale_stand", "cj_scale_beam", "cj_scale_defense", "cj_scale_prosecution",
     "cj_cannon_base", "cj_cannon_barrel", "cj_chair", "cj_gavel", "cj_evidence", "cj_lawbook"
 };
-bool modelBudgets() {
+bool modelBudgets(BossDoors& doors) {
     BossBudget budget(kCjClipLimit);
     for (const char* name : kNames) {
         char path[160];
         std::snprintf(path, sizeof(path), "%s%s.ttm", kDirectory, name);
         if (!budget.addModel(path)) return false;
     }
+    doors.prepare(budget, "cj");
     return true;
 }
 
@@ -38,6 +39,7 @@ void CjAssets::release() {
         animations[part].unload();
     }
     for (render::Model& model : models) model.unload();
+    doors.release();
     collision.unload();
     ready_ = false;
     failed_ = false;
@@ -50,7 +52,7 @@ void CjAssets::pump(const char* clip) {
     if (failed_) return;
     if (!checked_) {
         checked_ = true;
-        failed_ = !AssetLoader::available() || !modelBudgets();
+        failed_ = !AssetLoader::available() || !modelBudgets(doors);
         if (failed_) TT_LOG("CJ: model header or aggregate memory budget rejected");
         if (failed_) return;
     }
@@ -99,6 +101,7 @@ void CjAssets::pump(const char* clip) {
         beamPivot = vectors[1];
         defenseLocal = vectors[2];
         prosecutionLocal = vectors[3];
+        doors.load();
         ready_ = true;
         TT_LOG("CJ: models/collision loaded, four-part clip cap %lu", static_cast<unsigned long>(kCjClipLimit));
     }
