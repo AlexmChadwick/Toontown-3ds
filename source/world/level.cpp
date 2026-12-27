@@ -1769,10 +1769,6 @@ void Level::handleEvent(const net::Event& ev, net::Client& client) {
         }
     } else if (ev.type == EventType::FacilityUp) {
         tryBeginFloor(client);
-    } else if (ev.type == EventType::FacilityNextFloor) {
-        // setStageZone / setCountryClubZone: the elevator left with us; on to the next floor.
-        nextFloorZone_ = uint32_t(ev.arg);
-        TT_LOG("level: next floor in zone %u", unsigned(nextFloorZone_));
     } else if (ev.type == EventType::LevelGone) {
         if (ownsLevel(ev.doId)) shutdown();
     } else if (ev.type == EventType::FacilityGone) {

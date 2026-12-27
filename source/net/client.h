@@ -160,8 +160,6 @@ enum class EventType : uint8_t {
     LevelGone,
     FacilityUp,       // DistributedMint / Stage / CountryClub (the floor) generated or changed
     FacilityGone,
-    FacilityNextFloor, // setStageZone / setCountryClubZone (arg: the next floor's zone); the AI
-                       // deletes the floor object right after, so the zone travels in the event
     LevelSuitUp,      // DistributedFactorySuit / MintSuit / StageSuit generated (client_level.cpp)
     LevelSuitState,   // setConfrontToon / setReturn / setHP / setReserve ...
     LevelSuitGone,
@@ -438,15 +436,12 @@ struct CogElevator {
     uint8_t slotFlags[8] = {};
     uint8_t minLaff = 0;
     // Cog HQ facility elevators (factory / mint / DA office): which anchor they stand at
-    // (setEntranceId, or setMintId mapped to its origin) and where riding them leads
-    // (set*InteriorZone, sent to the riders when it leaves; 0 until then).
+    // (setEntranceId, or setMintId mapped to its origin).
     uint16_t classId = 0;
     int8_t origin = -1;
-    uint32_t destZone = 0;
     // DistributedCogKart (Bossbot HQ golf karts to the country clubs): placed by setPosHpr.
     float x = 0, y = 0, z = 0, h = 0;
     bool hasPose = false;
-    bool forcedBossDestination = false;
     uint32_t rejectAvatar = 0;
     uint8_t rejectReason = 0;
     uint32_t rejectSerial = 0;
@@ -1508,6 +1503,7 @@ public:
     bool sendLevelGoonStunned(uint32_t doId, float pauseTime);
     // DistributedLevel.setVisibility: location stays the level zone, interest is the level zone,
     // the UberZone and the visible zones (ids from setZoneIds), like sendSetZoneMsg.
+    static constexpr int kMaxLevelVisZones = 65;
     bool setLevelVisibility(uint32_t levelZone, const uint32_t* zones, int count);
     // DistributedFactorySuit.requestBattle: pos/hpr in the cog's parent-entity space (the AI
     // only keeps them as confrontPos; level battles sit on the cog's battle cell).
@@ -1568,6 +1564,9 @@ public:
     bool knowsDoor(uint32_t doId) const;
     const CogBuilding* findCogBuilding(uint32_t doId) const;
     const CogElevator* findCogElevator(uint32_t doId) const;
+    // Consume one targeted HQ departure after draining the network, even if the
+    // AI already cleared our seat or removed the old floor.
+    bool rideCogHqElevator();
     bool sendCogElevatorBoard(uint32_t doId);
     bool sendCogElevatorExit(uint32_t doId);
     bool sendCogInteriorBuildingExit(uint32_t doId);
@@ -2144,6 +2143,8 @@ private:
     Battle battles_[kMaxBattles] = {};
     CogBuilding cogBuildings_[kMaxCogBuildings] = {};
     CogElevator cogElevators_[kMaxCogElevators] = {};
+    void queueCogHqRide(uint32_t zone, uint32_t parent);
+    uint32_t rideZone_ = 0, rideParent_ = 0;
     CogInterior cogInterior_{};
     LevelObj levels_[kMaxLevels] = {};
     Facility facility_{};

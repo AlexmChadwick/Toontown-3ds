@@ -43,6 +43,19 @@ bool isLevelSuitClass(uint16_t classId) {
            classId == dc::DistributedStageSuit::kClassId;
 }
 
+// The order of these IDs maps directly to slots in the spec. A partial
+// list would move the player or send interest for the wrong room.
+template<size_t N>
+int readCompleteIds(DatagramReader& r, uint32_t (&out)[N]) {
+    const uint16_t bytes = r.u16();
+    if (bytes % 4 || bytes > sizeof(out) || bytes > r.remaining()) {
+        r.fail();
+        return 0;
+    }
+    for (int i = 0; i < bytes / 4; ++i) out[i] = r.u32();
+    return bytes / 4;
+}
+
 int readIds(DatagramReader& r, uint32_t* out, int cap) {
     const uint16_t bytes = r.u16();
     int stored = 0;
@@ -95,13 +108,13 @@ bool Client::applyLevelObjField(LevelObj& l, DatagramReader& r, uint16_t fieldId
     namespace C = dc::DistributedCountryClubRoom;
     namespace F = dc::DistributedFactory;
     if (fieldId == L::k_setLevelZoneId) l.levelZoneId = r.u32();
-    else if (fieldId == L::k_setZoneIds) l.numZones = uint16_t(readIds(r, l.zoneIds, 128));
+    else if (fieldId == L::k_setZoneIds) l.numZones = uint16_t(readCompleteIds(r, l.zoneIds));
     else if (fieldId == L::k_setStartTimestamp) {
         // 32-bit ClockDelta centiseconds; the low 16 bits are the 16-bit network time.
         const int32_t ts = r.i32();
         l.startMs = timeSynced_ ? networkToLocal(int16_t(uint32_t(ts) & 0xFFFF), now_) : now_;
     } else if (fieldId == L::k_setEntranceId) l.entranceId = r.u8();
-    else if (fieldId == L::k_setPlayerIds) l.numPlayers = uint8_t(readIds(r, l.playerIds, 4));
+    else if (fieldId == L::k_setPlayerIds) l.numPlayers = uint8_t(readCompleteIds(r, l.playerIds));
     else if (fieldId == F::k_setFactoryId || fieldId == M::k_setRoomId || fieldId == S::k_setRoomId ||
              fieldId == C::k_setRoomId)
         l.levelId = r.u16();
@@ -134,10 +147,13 @@ bool Client::applyFacilityField(Facility& f, DatagramReader& r, uint16_t fieldId
     else if (fieldId == M::k_setFloorNum || fieldId == S::k_setFloorNum || fieldId == C::k_setFloorNum)
         f.floorNum = r.u8();
     else if (fieldId == M::k_setRoomDoIds || fieldId == S::k_setRoomDoIds || fieldId == C::k_setRoomDoIds)
-        f.numRooms = uint8_t(readIds(r, f.roomDoIds, kMaxLevels));
+        f.numRooms = uint8_t(readCompleteIds(r, f.roomDoIds));
     else if (fieldId == S::k_setStageZone || fieldId == C::k_setCountryClubZone) {
         const uint32_t zone = r.u32(); // to the riders of the floor elevator, as the floor closes
-        if (r.ok()) pushEventArg(EventType::FacilityNextFloor, f.doId, int32_t(zone));
+        const bool matches = (f.kind == FacilityKind::Stage && fieldId == S::k_setStageZone) ||
+                             (f.kind == FacilityKind::CountryClub && fieldId == C::k_setCountryClubZone);
+        if (r.ok() && f.active && matches && f.zoneId == cfg_.zoneId && f.zoneId >= kDynamicZonesBegin)
+            queueCogHqRide(zone, 0);
     }
     else return skipField(r, fieldId); // setBlockedRooms, elevatorAlert, ...
     return r.ok();
@@ -573,16 +589,25 @@ bool Client::handleLevelEnter(uint32_t doId, uint16_t classId, DatagramReader& r
 bool Client::handleLevelField(DatagramReader& r, uint32_t doId, uint16_t fieldId) {
     for (LevelObj& l : levels_) {
         if (!l.active || l.doId != doId) continue;
-        if (applyLevelObjField(l, r, fieldId)) pushEvent(EventType::LevelState, doId);
+        LevelObj next = l;
+        if (applyLevelObjField(next, r, fieldId)) {
+            l = next;
+            pushEvent(EventType::LevelState, doId);
+        }
         return true;
     }
     if (facility_.active && facility_.doId == doId) {
-        if (applyFacilityField(facility_, r, fieldId)) pushEvent(EventType::FacilityUp, doId);
+        Facility next = facility_;
+        if (applyFacilityField(next, r, fieldId)) {
+            facility_ = next;
+            pushEvent(EventType::FacilityUp, doId);
+        }
         return true;
     }
     for (LevelElevator& e : levelElevators_) {
         if (!e.active || e.doId != doId) continue;
-        applyLevelElevatorField(e, r, fieldId);
+        LevelElevator next = e;
+        if (applyLevelElevatorField(next, r, fieldId)) e = next;
         return true;
     }
     for (LevelSuit& s : levelSuits_) {
@@ -657,11 +682,15 @@ void Client::clearLevelObjects() {
 }
 
 bool Client::setLevelVisibility(uint32_t levelZone, const uint32_t* zones, int count) {
-    if (state_ != State::InZone) return false;
-    uint32_t ids[kMaxVisZones + 1];
+    // Level's visible list can have 64 entries plus a battle lock. The
+    // smaller street PVS limit would silently cut off the last rooms.
+    if (state_ != State::InZone || !levelZone || count < 0 || count > kMaxLevelVisZones ||
+        (count && !zones)) return false;
+    uint32_t ids[kMaxLevelVisZones + 1];
     int n = 0;
     ids[n++] = levelZone;
-    for (int i = 0; i < count && n <= kMaxVisZones; ++i) {
+    for (int i = 0; i < count; ++i) {
+        if (!zones[i]) return false;
         bool dup = false;
         for (int j = 0; j < n; ++j) dup = dup || ids[j] == zones[i];
         if (!dup) ids[n++] = zones[i];
@@ -726,7 +755,13 @@ bool Client::sendLevelLiftRider(uint32_t doId, bool enter) {
 }
 
 bool Client::sendLevelElevatorBoard(uint32_t doId) {
-    if (state_ != State::InZone) return false;
+    if (state_ != State::InZone || rideZone_) return false;
+    const LevelElevator* elevator = nullptr;
+    for (const LevelElevator& e : levelElevators_)
+        if (e.active && e.doId == doId) elevator = &e;
+    if (!elevator || elevator->locked ||
+        (strcmp(elevator->state, "WaitEmpty") && strcmp(elevator->state, "WaitCountdown"))) return false;
+    for (uint32_t rider : elevator->slots) if (rider == avatarId_) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, doId, DistributedElevatorFSM, requestBoard);
     TT_LOG("net: requestBoard floor elevator %u", unsigned(doId));

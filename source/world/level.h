@@ -92,8 +92,7 @@ public:
     }
     int currentZoneNum() const { return zoneNum_; }
     // DA office floor elevators (DistributedElevatorFloor): once boarded, where our seat is
-    // (ElevatorPoints[slot] in the elevator, facing out); then, when it leaves, the next
-    // floor's zone (DistributedStage.setStageZone). Each is returned once.
+    // (ElevatorPoints[slot] in the elevator, facing out). Returned once.
     bool popSeat(float* x, float* y, float* z, float* h) {
         if (!seatPending_) return false;
         seatPending_ = false;
@@ -101,11 +100,6 @@ public:
         return true;
     }
     bool aboardElevator() const { return boardedElevator_ != 0; }
-    uint32_t popNextFloorZone() {
-        const uint32_t z = nextFloorZone_;
-        nextFloorZone_ = 0;
-        return z;
-    }
     // Autotest: the floor-space position of a floor elevator's doorway; false if none.
     bool elevatorPosition(float* x, float* y, float* z, float* h) const;
     // Autotest: world position of the nearest cog that can fight / of a blocker; false if none.
@@ -375,7 +369,6 @@ private:
     uint32_t boardedElevator_ = 0;
     bool seatPending_ = false;
     float seat_[4] = {};
-    uint32_t nextFloorZone_ = 0;
     render::Model buttonBase_, buttonTop_;
     float buttonBox_[6] = {-0.5f, -0.5f, 0.0f, 0.5f, 0.5f, 0.487f};
     uint32_t onButton_ = 0; // the switch we stand on (requestInteract sent)

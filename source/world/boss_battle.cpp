@@ -290,16 +290,6 @@ void BossBattle::leave(BossFrame& frame) {
 }
 
 void BossBattle::board(BossFrame& frame, uint32_t nowMs) {
-    for (int slot = 0; slot < net::kMaxCogElevators; ++slot) {
-        const net::CogElevator& elevator = frame.client.cogElevatorSlot(slot);
-        if (!elevator.active || (elevator.classId != dc::DistributedVPElevator::kClassId && elevator.classId != dc::DistributedCFOElevator::kClassId) || !elevator.destZone) continue;
-        if (!participant(elevator.slots, 8, frame.client.avatarId()) && !elevator.forcedBossDestination) continue;
-        if (elevator.destZone == frame.client.zoneId()) continue;
-        frame.client.sendSetParent(1);
-        frame.client.changeZone(elevator.destZone);
-        frame.remotes.clear();
-        return;
-    }
     // The rounds steps board again from the lobby: a reconnect returns the toon there (the boss
     // office dies with the session). They never teleport: board() also runs on the ride into the
     // office, before the boss object exists.
@@ -337,13 +327,13 @@ void BossBattle::board(BossFrame& frame, uint32_t nowMs) {
     const float dx = frame.player.x() - x;
     const float dy = frame.player.y() - y;
     const float dz = frame.player.z() - z;
-    if (dx * dx + dy * dy + dz * dz > 25 || nowMs - boardMs_ < 3000) return;
+    if (dx * dx + dy * dy + dz * dz > 25) return;
     for (int slot = 0; slot < net::kMaxCogElevators; ++slot) {
         const net::CogElevator& elevator = frame.client.cogElevatorSlot(slot);
         if (!elevator.active || elevator.classId != elevatorClass) continue;
         if (participant(elevator.slots, 8, frame.client.avatarId())) {
             if (frame.input.down & KEY_B) frame.client.sendCogElevatorExit(elevator.doId);
-        } else if (scripted || (frame.input.down & KEY_A)) {
+        } else if (nowMs - boardMs_ >= 3000 && (scripted || (frame.input.down & KEY_A))) {
             if (frame.client.sendCogElevatorBoard(elevator.doId)) boardMs_ = nowMs;
             TT_LOG("boss: requestBoard elevator %u (state %s)", unsigned(elevator.doId), elevator.state);
         }

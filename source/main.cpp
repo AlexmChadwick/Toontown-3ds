@@ -2239,13 +2239,6 @@ int main() {
             float sx, sy, sz, sh;
             if (level.popSeat(&sx, &sy, &sz, &sh)) player.reset(sx, sy, sz, sh); // a floor elevator seat
         }
-        // A DA office / country club floor elevator left with us: ride to the next floor's zone
-        // (the old floor is already gone; the new one and its rooms load there like the first).
-        if (const u32 next = netStarted && net.inZone() ? level.popNextFloorZone() : 0) {
-            TT_LOG("elevator: riding to the next floor, zone %lu", static_cast<unsigned long>(next));
-            net.changeZone(next);
-            remoteToons.clear();
-        }
         // Facility doors, buttons, lifts; Donald's Dock's pier ramps; Daisy Gardens' flower;
         // Cashbot HQ's trains; nullptr elsewhere.
         if (netStarted) dgFlower.update(net, player.x(), player.y(), player.z(), tt::net::plat::nowMs());
@@ -3050,6 +3043,7 @@ int main() {
         if (netStarted) {
             const u32 nowMs = tt::net::plat::nowMs();
             net.update(nowMs);
+            if (net.rideCogHqElevator()) remoteToons.clear();
             tt::net::Event ev;
             while (net.pollEvent(ev)) {
                 // ---- tutorial ----
@@ -3687,9 +3681,7 @@ int main() {
             }
             cogBuildings.update(net, player.x(), player.y(), player.z(), nowMs);
             if (const u32 dest = cogBuildings.popDestination()) {
-                // The elevator left with us: into the Cog building / facility zone. The playground
-                // or HQ stays loaded underneath; the interior runtimes take over when their objects
-                // generate (cog_interior / level: factories, mints, DA offices, country clubs).
+                // Street elevator. The interior takes over when its object generates.
                 TT_LOG("elevator: riding to zone %lu", static_cast<unsigned long>(dest));
                 net.sendSetParent(1); // hidden, like the trolley hand-off
                 net.changeZone(dest);

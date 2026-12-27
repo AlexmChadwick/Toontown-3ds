@@ -32,7 +32,9 @@ native client handles both, hides during transit, changes its Astron interest,
 then follows the generated VP object. No boss zone is guessed. The lobby boarding
 anchor is baked from `SellbotHQLobby/elevator_locator`, currently
 `(0, -82.356003, 28.000799)`. Walk within five units and press A; B exits a seated
-lobby elevator. Existing shared CogBuildings can also complete its normal handoff.
+lobby elevator. All four lobbies use the targeted field even if the AI clears
+the seat in the same update. The client checks the elevator class, lobby and
+dynamic zone range before leaving. Street building rules stay separate.
 
 The AI owns phases, membership, attacks, damage, rewards and promotions. New boss
 senders use `TT_NET_UPDATE` with compile-time `clsend` assertions and signature

@@ -54,18 +54,6 @@ C3D_Mtx scaleRoot() {
 }
 
 void CjBattle::board(BossFrame& frame, uint32_t nowMs) {
-    for (int index = 0; index < net::kMaxCogElevators; ++index) {
-        const net::CogElevator& elevator = frame.client.cogElevatorSlot(index);
-        if (!elevator.active || elevator.classId != dc::DistributedCJElevator::kClassId ||
-            !elevator.destZone || elevator.destZone == frame.client.zoneId()) continue;
-        // BossElevatorAI sends this field only to the rider, then immediately clears
-        // the seat. Receipt is the authorization; a same-frame empty slot is expected.
-        frame.client.sendSetParent(net::kParentRender);
-        frame.client.changeZone(elevator.destZone);
-        frame.remotes.clear();
-        TT_LOG("CJ: targeted elevator destination %lu", static_cast<unsigned long>(elevator.destZone));
-        return;
-    }
     const uint32_t zone = frame.place.zoneId();
     if (boardZone_ != zone) {
         boardZone_ = zone;
@@ -88,13 +76,13 @@ void CjBattle::board(BossFrame& frame, uint32_t nowMs) {
     if (zone != kLobby || !anchorValid_ || !frame.client.inZone()) return;
     if (scripted) frame.player.reset(anchor_.x, anchor_.y, anchor_.z + .1f, 180);
     const Vec3 toon{frame.player.x(), frame.player.y(), frame.player.z()};
-    if (distance(toon, anchor_) > 5 || nowMs - boardMs_ < 2500) return;
+    if (distance(toon, anchor_) > 5) return;
     for (int index = 0; index < net::kMaxCogElevators; ++index) {
         const net::CogElevator& elevator = frame.client.cogElevatorSlot(index);
         if (!elevator.active || elevator.classId != dc::DistributedCJElevator::kClassId) continue;
         if (member(elevator.slots, 8, frame.client.avatarId())) {
             if (frame.input.down & KEY_B) frame.client.sendCogElevatorExit(elevator.doId);
-        } else if (scripted || (frame.input.down & KEY_A)) {
+        } else if (nowMs - boardMs_ >= 2500 && (scripted || (frame.input.down & KEY_A))) {
             if (frame.client.sendCogElevatorBoard(elevator.doId)) boardMs_ = nowMs;
         }
     }

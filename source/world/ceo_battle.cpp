@@ -98,22 +98,6 @@ BeltItem beltItem(const CeoBelt& belt, int slot, float seconds, bool toonup) {
 } // namespace
 
 void CeoBattle::board(BossFrame& frame, uint32_t nowMs) {
-    for (int index = 0; index < net::kMaxCogElevators; ++index) {
-        const net::CogElevator& elevator = frame.client.cogElevatorSlot(index);
-        if (!elevator.active || elevator.classId != dc::DistributedBBElevator::kClassId ||
-            !elevator.destZone || elevator.destZone == frame.client.zoneId()) {
-            continue;
-        }
-
-        // BossElevatorAI sends this field only to the rider, then immediately clears
-        // the seat. Receipt is the authorization; a same-frame empty slot is expected.
-        frame.client.sendSetParent(net::kParentRender);
-        frame.client.changeZone(elevator.destZone);
-        frame.remotes.clear();
-        TT_LOG("CEO: targeted elevator destination %lu", static_cast<unsigned long>(elevator.destZone));
-        return;
-    }
-
     const uint32_t zone = frame.place.zoneId();
     if (boardZone_ != zone) {
         boardZone_ = zone;
@@ -146,7 +130,7 @@ void CeoBattle::board(BossFrame& frame, uint32_t nowMs) {
     }
 
     const Vec3 toon{frame.player.x(), frame.player.y(), frame.player.z()};
-    if (distance(toon, anchor_) > 5.0f || nowMs - boardMs_ < 2500) {
+    if (distance(toon, anchor_) > 5.0f) {
         return;
     }
 
@@ -160,7 +144,7 @@ void CeoBattle::board(BossFrame& frame, uint32_t nowMs) {
             if (frame.input.down & KEY_B) {
                 frame.client.sendCogElevatorExit(elevator.doId);
             }
-        } else if (scripted || (frame.input.down & KEY_A)) {
+        } else if (nowMs - boardMs_ >= 2500 && (scripted || (frame.input.down & KEY_A))) {
             if (frame.client.sendCogElevatorBoard(elevator.doId)) {
                 boardMs_ = nowMs;
             }

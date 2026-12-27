@@ -35,6 +35,21 @@ constexpr uint16_t kEjectBadVersion = 125;      // CLIENT_DISCONNECT_BAD_VERSION
 constexpr uint16_t kEjectHeartbeat = 345;       // CLIENT_DISCONNECT_NO_HEARTBEAT
 constexpr uint32_t kTimeSyncWaitMs = 3000;
 
+// Only these exterior elevators receive a rider-specific destination.
+constexpr uint32_t cogHqEntrance(uint16_t classId) {
+    switch (classId) {
+    case dc::DistributedFactoryElevatorExt::kClassId: return 11200;
+    case dc::DistributedMintElevatorExt::kClassId: return 12000;
+    case dc::DistributedLawOfficeElevatorExt::kClassId: return 13200;
+    case dc::DistributedCogKart::kClassId: return 10000;
+    case dc::DistributedVPElevator::kClassId: return 11100;
+    case dc::DistributedCFOElevator::kClassId: return 12100;
+    case dc::DistributedCJElevator::kClassId: return 13100;
+    case dc::DistributedBBElevator::kClassId: return 10100;
+    default: return 0;
+    }
+}
+
 constexpr bool isStreetCell(uint32_t zone) {
     return zone < 10000 && zone % 1000 >= 100 && zone % 1000 < 500;
 }
@@ -780,6 +795,7 @@ void Client::checkParsed(const DatagramReader& r, uint32_t bodyStart, bool isFie
 
 void Client::handleMessage(DatagramReader& r) {
     uint16_t type = r.u16();
+    const bool hadRide = rideZone_ != 0;
     switch (type) {
     case msg::CLIENT_HELLO_RESP:
         if (state_ == State::Hello) {
@@ -883,6 +899,8 @@ void Client::handleMessage(DatagramReader& r) {
         TT_LOG("net: ignoring message type %u", unsigned(type));
         break;
     }
+    // A partial field batch cannot authorize a departure.
+    if (!hadRide && rideZone_ && (!r.ok() || r.remaining())) rideZone_ = rideParent_ = 0;
 }
 
 // ============================================================== objects
@@ -5494,9 +5512,15 @@ bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t f
                fieldId == dc::DistributedCogKart::k_setCountryClubInteriorZoneForce ||
                fieldId == dc::DistributedBossElevator::k_setBossOfficeZone ||
                fieldId == dc::DistributedBossElevator::k_setBossOfficeZoneForce) {
-        e.destZone = r.u32();
-        e.forcedBossDestination = fieldId == dc::DistributedBossElevator::k_setBossOfficeZoneForce;
-        if (r.ok()) pushEvent(EventType::CogElevatorUp, e.doId); // the riders' cue to go
+        const uint32_t zone = r.u32();
+        const auto* cls = findClass(e.classId);
+        const uint32_t entrance = cogHqEntrance(e.classId);
+        if (r.ok() && e.active && entrance && entrance == cfg_.zoneId && cls && classHasField(*cls, fieldId)) {
+            // CJ and CEO keep the render parent. Other rides hide the Toon in transit.
+            const bool render = e.classId == dc::DistributedCJElevator::kClassId ||
+                                e.classId == dc::DistributedBBElevator::kClassId;
+            queueCogHqRide(zone, render ? kParentRender : 1);
+        }
     } else return skipField(r, fieldId);
     return r.ok();
 }
@@ -5557,6 +5581,7 @@ bool Client::handleCogElevatorEnter(uint32_t doId, uint16_t classId, DatagramRea
     for (CogElevator& e : cogElevators_) if (!dst && !e.active) dst = &e;
     if (!dst) {
         TT_LOG("net: no free slot for elevator %u (class %u)", unsigned(doId), unsigned(classId));
+        r.skip(r.remaining());
         return false;
     }
     CogElevator tmp{}; tmp.doId = doId; tmp.classId = classId;
@@ -5596,7 +5621,11 @@ bool Client::handleCogField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
         return true;
     }
     for (CogElevator& e : cogElevators_) if (e.active && e.doId == doId) {
-        if (applyCogElevatorField(e, r, fieldId)) pushEvent(EventType::CogElevatorUp, doId);
+        CogElevator next = e;
+        if (applyCogElevatorField(next, r, fieldId)) {
+            e = next;
+            pushEvent(EventType::CogElevatorUp, doId);
+        }
         return true;
     }
     if (cogInterior_.active && cogInterior_.doId == doId) {
@@ -5607,6 +5636,7 @@ bool Client::handleCogField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
 }
 
 void Client::clearCogObjects() {
+    rideZone_ = rideParent_ = 0;
     clearCogdo(); // cogdo lifecycle
     for (CogBuilding& b : cogBuildings_) {
         if (b.active) pushEvent(EventType::CogBuildingGone, b.doId);
@@ -5617,15 +5647,43 @@ void Client::clearCogObjects() {
     clearLevelObjects();
 }
 
+void Client::queueCogHqRide(uint32_t zone, uint32_t parent) {
+    // The AI sends the zone only to riders. clearFullNow can follow in the
+    // same update, and a forced departure does not require a seat at all.
+    constexpr uint32_t kDynamicZonesEnd = 1u << 20; // ToontownGlobals, inclusive allocator
+    if (state_ != State::InZone || !avatarId_ || rideZone_ || zone == cfg_.zoneId ||
+        zone < kDynamicZonesBegin || zone > kDynamicZonesEnd) return;
+    rideZone_ = zone;
+    rideParent_ = parent;
+}
+
+bool Client::rideCogHqElevator() {
+    if (!rideZone_ || state_ != State::InZone) return false;
+    if (rideParent_) sendSetParent(rideParent_);
+    TT_LOG("elevator: riding to zone %lu", static_cast<unsigned long>(rideZone_));
+    return changeZone(rideZone_); // dropZoneObjects clears the ride, including on reconnect
+}
+
 bool Client::sendCogElevatorBoard(uint32_t doId) {
-    if (state_ != State::InZone || !findCogElevator(doId)) return false;
+    const CogElevator* e = findCogElevator(doId);
+    if (state_ != State::InZone || !e || rideZone_) return false;
+    if (const uint32_t entrance = cogHqEntrance(e->classId)) {
+        if (cfg_.zoneId != entrance || (strcmp(e->state, "waitEmpty") && strcmp(e->state, "waitCountdown")))
+            return false;
+        for (uint32_t rider : e->slots) if (rider == avatarId_) return false;
+    }
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, doId, DistributedElevator, requestBoard);
     return finish(w);
 }
 
 bool Client::sendCogElevatorExit(uint32_t doId) {
-    if (state_ != State::InZone || !findCogElevator(doId)) return false;
+    const CogElevator* e = findCogElevator(doId);
+    if (state_ != State::InZone || !e || rideZone_) return false;
+    if (const uint32_t entrance = cogHqEntrance(e->classId)) {
+        if (cfg_.zoneId != entrance || strcmp(e->state, "waitCountdown") ||
+            std::find(e->slots, e->slots + 8, avatarId_) == e->slots + 8) return false;
+    }
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, doId, DistributedElevator, requestExit);
     return finish(w);

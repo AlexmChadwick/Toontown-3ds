@@ -62,8 +62,10 @@ also parents a `DoorFrame`).
     `ElevatorPoints[slot]` facing out.
   - When it leaves, `DistributedStage.setStageZone` names the next floor's zone, and the
     client moves there; the new stage and its rooms load like the first floor.
-  - The AI deletes the old floor object in the same instant it sends the zone, so the zone
-    travels in its own event (`FacilityNextFloor`) rather than on the `Facility`.
+  - The AI deletes the old floor object immediately after sending the zone.
+    The client keeps one pending destination until the end of the network update.
+    A zone change or reconnect clears it. The same rule covers targeted and
+    forced HQ departures, including a seat cleared by `fillSlot(0, 0)`.
   - Country clubs do the same with `DistributedClubElevator` and `setCountryClubZone`
     (`ELEVATOR_COUNTRY_CLUB`: doors in 2 s, width 5.875, board radius 4).
 

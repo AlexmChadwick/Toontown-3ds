@@ -1071,9 +1071,11 @@ mandatory Azahar checks are in docs/design/bosses.md and cfo_assets.json.
 ## 13. Lawbot CJ runtime (2026-10-24)
 
 BossBattle's existing frame hook dispatches Lawbot encounters to `CjBattle`.
-Its lobby anchor is cached once at zone entry. A targeted CJ elevator destination
-remains valid when the AI clears its seat in the same TCP turn. The independent
-VP/CFO `BossBattle::board` implementation is unchanged. CJ child pools are bounded
+Its lobby anchor is cached once at zone entry. All four boss lobbies and
+the factory, mint, office and club entrances use `Client::rideCogHqElevator`.
+A targeted destination survives an immediate seat clear or floor deletion.
+Discard it on a zone change or reconnect. Keep the street building path
+separate. CJ child pools are bounded
 8/12/8/10 (cannons/chairs/gavels/lawyers); incoming snapshots publish transactionally.
 The real jury round uses guarded, owner-only ballistic shots and waits for the
 AI's LOAD before firing again. Defense evidence sends hitBoss(1), never the
