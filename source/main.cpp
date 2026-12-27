@@ -481,7 +481,7 @@ int main() {
     }       // exit trigger we're standing in (toast/zone change once per entry)
     const char* toast = nullptr;
     float toastAge = 99.0f;
-    char toastBuf[96];
+    char toastBuf[160]; // Match Hud::lastToastText_ and fit the sender plus a full whisper.
     char infoTimeBuf[24]; // the info panel's "Time: N" line (trolley, Cog elevator)
     const tt::audio::SfxId sfxTreasure = tt::audio::loadSfx("romfs:/baked/audio/treasure_grab.tsnd");
     u32 grabRequested = 0;
