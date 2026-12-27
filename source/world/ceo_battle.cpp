@@ -218,7 +218,7 @@ void CeoBattle::leave(BossFrame& frame, bool sad) {
 
     // DistributedBossCog.localToonDied / localToonToSafeZone: ZoneUtil.getSafeZoneId(defaultZone).
     uint32_t destination = sad ? safeZoneOf(frame.client.ownStats().defaultZone) : kHq;
-    if (!frame.client.boss() && frame.client.inZone() && Place::available(frame.client.zoneId())) {
+    if (!frame.client.boss() && Place::available(frame.client.zoneId())) {
         destination = frame.client.zoneId();
     }
     if (!frame.place.load(destination)) {
@@ -238,7 +238,8 @@ void CeoBattle::leave(BossFrame& frame, bool sad) {
     frame.player.setCollision(&frame.place.collision());
     frame.player.setDynamic(nullptr);
     frame.player.reset(x, y, z, heading);
-    frame.client.sendSetParent(net::kParentRender);
+    if (frame.client.inZone() || frame.client.state() == net::State::ChangingZone)
+        frame.client.sendSetParent(net::kParentRender);
     active_ = false;
     bossId_ = 0;
 }
@@ -1042,6 +1043,7 @@ bool CeoBattle::frame(BossFrame& frame) {
 
     if (!active_) {
         board(frame, nowMs);
+        if (!frame.client.inZone()) return false;
         const net::BossState* state = frame.client.boss();
         if (!state || state->kind != net::BossKind::Bossbot) {
             return false;

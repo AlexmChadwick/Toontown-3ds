@@ -50,7 +50,7 @@ bool Client::handleBossEnter(uint32_t doId, uint16_t classId, DatagramReader& re
             }
         }
     }
-    if (ok && reader.ok()) {
+    if (ok && reader.ok() && !reader.remaining()) {
         next.active = true;
         boss_ = next;
         TT_LOG("boss: generated %lu, phase %s", static_cast<unsigned long>(doId), next.phase);

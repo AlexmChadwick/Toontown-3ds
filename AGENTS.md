@@ -1038,8 +1038,9 @@ The Sellbot VP has a native `world/boss_battle.*` place controller, reached thro
 one grouped main-loop hook. It follows AI phases, uses the public Battle API for
 both Cog rounds, then runs bounded local pie/gear pools. New boss senders are
 clsend-only and guarded by membership/phase; BattleFinal reserve barriers belong
-to their battle object. The DC hash is still 547155168. Disconnects during the VP
-reconnect to static SellbotLobby, not the abandoned dynamic office.
+to their battle object. The DC hash is still 547155168. Only start the arena after its
+district and zone match and its interest completes. On a disconnect during
+any boss fight, both scene and session return to the static boss lobby.
 
 `tools/pipeline/bake_boss.py` writes the ignored SD `data/boss/` set: four morph
 parts, 96 clips, arena/elevator, separate cage/ramps/collision, pie/gear props,

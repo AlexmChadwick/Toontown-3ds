@@ -193,6 +193,7 @@ void BossBattle::leave(BossFrame& frame) {
     frame.ui.setBattle(nullptr, {});
     // DistributedBossCog.localToonDied: ZoneUtil.getSafeZoneId(localAvatar.defaultZone).
     if (frame.client.ownStats().hp <= 0) home_ = safeZoneOf(frame.client.ownStats().defaultZone);
+    if (!frame.client.boss() && Place::available(frame.client.zoneId())) home_ = frame.client.zoneId();
     if (!frame.place.load(home_)) {
         home_ = cashbot_ ? 12000 : 11000;
         frame.place.load(home_);
@@ -207,7 +208,8 @@ void BossBattle::leave(BossFrame& frame) {
     frame.player.setDynamic(nullptr);
     frame.player.setCollision(&frame.place.collision());
     frame.player.reset(x, y, z, heading);
-    frame.client.sendSetParent(net::kParentRender);
+    if (frame.client.inZone() || frame.client.state() == net::State::ChangingZone)
+        frame.client.sendSetParent(net::kParentRender);
     active_ = false;
     bossId_ = 0;
 }
@@ -1010,6 +1012,7 @@ bool BossBattle::frame(BossFrame& frame) {
     const uint32_t nowMs = net::plat::nowMs();
     if (!active_) {
         board(frame, nowMs);
+        if (!frame.client.inZone()) return false;
         const net::BossState* snapshot = frame.client.boss();
         if (!snapshot || (snapshot->kind != net::BossKind::Sellbot && snapshot->kind != net::BossKind::Cashbot)) return false;
         const net::BossState& state = *snapshot;
@@ -1045,9 +1048,6 @@ bool BossBattle::frame(BossFrame& frame) {
     }
     const net::BossState state = frame.client.boss() ? *frame.client.boss() : net::BossState{};
     const BossPhase phase = bossPhase(state.phase);
-    if (!state.active && frame.client.inZone() && Place::available(frame.client.zoneId())) {
-        home_ = frame.client.zoneId(); // a new login may already have selected a safe place
-    }
     const bool endingInput = (frame.input.down & KEY_A) ||
         (frame.test.active() && !std::strcmp(frame.test.label(), cashbot_ ? "cfo: end" : "boss: end"));
     const bool couldLeave = !cashbot_ || rewardConfirmed_;

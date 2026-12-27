@@ -29,7 +29,7 @@ constexpr Ride kRides[] = {
 
 template<typename Payload>
 void receive(Client& c, uint16_t type, uint32_t object, Payload payload, bool invalid = false, int trim = 0) {
-    uint8_t bytes[256];
+    uint8_t bytes[1056];
     DatagramWriter w(bytes, sizeof(bytes));
     w.u16(type);
     w.u32(object);
@@ -261,5 +261,50 @@ void testFloors(Client& c, RecordingTransport& transport) {
         finishRide(c, transport, 0);
     }
     std::puts("Stage and club: ride survives deletion of the old floor: PASS");
+}
+} // namespace
+
+namespace {
+void testBossZones(Client& c) {
+    FILE* f = std::fopen("sdmc-out/boss-test/boss_enters.bin", "rb");
+    assert(f);
+    for (uint32_t lobby : {11100u, 12100u, 13100u, 10100u}) {
+        uint8_t payload[1024];
+        uint16_t cls = 0;
+        uint32_t length = 0;
+        assert(std::fread(&cls, sizeof(cls), 1, f) == 1);
+        assert(std::fread(&length, sizeof(length), 1, f) == 1 && length <= sizeof(payload));
+        assert(std::fread(payload, length, 1, f) == 1);
+        c.state_ = State::InZone;
+        c.shardId_ = 200000000;
+        c.avatarId_ = 42;
+        c.cfg_.zoneId = lobby;
+        const auto generate = [&](uint32_t shard, uint32_t zone, int trim = 0) {
+            receive(c, msg::CLIENT_ENTER_OBJECT_REQUIRED_OTHER, 80003, [&](DatagramWriter& w) {
+                w.u32(shard);
+                w.u32(zone);
+                w.u16(cls);
+                w.bytes(payload, length);
+            }, trim != 0, trim);
+        };
+        generate(c.shardId_, lobby);
+        assert(!c.boss());
+        assert(c.changeZone(kDestination));
+        c.handleInterestDone(c.quietCtx_, 3);
+        generate(c.shardId_, kDestination + 1);
+        generate(c.shardId_ + 1, kDestination);
+        generate(c.shardId_, kDestination, 1);
+        assert(!c.boss());
+        generate(c.shardId_, kDestination);
+        assert(c.boss() && !std::strcmp(c.boss()->phase, "WaitForToons"));
+        assert(!c.sendBossEnter());
+        c.handleInterestDone(c.zoneCtx_, 3);
+        assert(c.inZone() && c.sendBossEnter());
+        c.forceReconnect("boss office dropped");
+        assert(!c.boss() && c.zoneId() == lobby && c.targetZone_ == lobby && !c.sendBossEnter());
+    }
+    assert(std::fgetc(f) == EOF);
+    std::fclose(f);
+    std::puts("Boss office generation, quiet-zone ordering and all four reconnect lobbies: PASS");
 }
 } // namespace

@@ -1,6 +1,7 @@
 // Exercise the real Client send guards with a recording transport. Private access
 // is test-only so no production injection/debug API can alter boss membership.
 #include <cassert>
+#include <initializer_list>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -65,6 +66,7 @@ int main() {
     assert(client.start(transport, config));
     client.state_ = State::InZone;
     client.avatarId_ = 42;
+    client.shardId_ = 200000000;
     client.now_ = 1000;
     testHqRides(client, transport);
     testFactory(client, transport);
@@ -154,6 +156,7 @@ int main() {
     client.cfg_.zoneId = 61003;
     client.forceReconnect("CEO test disconnect");
     assert(client.zoneId() == 10100 && !client.boss() && !client.findCeoChild(801));
+    testBossZones(client);
     client.stop();
     std::puts("real boss Client: clsend payloads, membership/phase guards, pie stock, reserve barrier, round poses, reconnect: PASS");
 }

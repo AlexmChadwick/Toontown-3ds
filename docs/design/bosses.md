@@ -34,7 +34,10 @@ anchor is baked from `SellbotHQLobby/elevator_locator`, currently
 `(0, -82.356003, 28.000799)`. Walk within five units and press A; B exits a seated
 lobby elevator. All four lobbies use the targeted field even if the AI clears
 the seat in the same update. The client checks the elevator class, lobby and
-dynamic zone range before leaving. Street building rules stay separate.
+dynamic zone range before leaving. Only the matching district and dynamic
+zone can publish an arena. The scene waits for the destination interest
+to complete. A dropped connection returns both the scene and the client
+to the department lobby. Street building rules stay separate.
 
 The AI owns phases, membership, attacks, damage, rewards and promotions. New boss
 senders use `TT_NET_UPDATE` with compile-time `clsend` assertions and signature

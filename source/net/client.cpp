@@ -35,6 +35,21 @@ constexpr uint16_t kEjectBadVersion = 125;      // CLIENT_DISCONNECT_BAD_VERSION
 constexpr uint16_t kEjectHeartbeat = 345;       // CLIENT_DISCONNECT_NO_HEARTBEAT
 constexpr uint32_t kTimeSyncWaitMs = 3000;
 
+constexpr uint32_t bossLobby(BossKind kind) {
+    switch (kind) {
+    case BossKind::Sellbot: return 11100;
+    case BossKind::Cashbot: return 12100;
+    case BossKind::Lawbot: return 13100;
+    case BossKind::Bossbot: return 10100;
+    default: return 0;
+    }
+}
+
+constexpr bool isHqDestination(uint32_t zone) {
+    // ToontownGlobals.DynamicZonesEnd is inclusive in the AI allocator.
+    return zone >= Client::kDynamicZonesBegin && zone <= (1u << 20);
+}
+
 // Only these exterior elevators receive a rider-specific destination.
 constexpr uint32_t cogHqEntrance(uint16_t classId) {
     switch (classId) {
@@ -42,10 +57,10 @@ constexpr uint32_t cogHqEntrance(uint16_t classId) {
     case dc::DistributedMintElevatorExt::kClassId: return 12000;
     case dc::DistributedLawOfficeElevatorExt::kClassId: return 13200;
     case dc::DistributedCogKart::kClassId: return 10000;
-    case dc::DistributedVPElevator::kClassId: return 11100;
-    case dc::DistributedCFOElevator::kClassId: return 12100;
-    case dc::DistributedCJElevator::kClassId: return 13100;
-    case dc::DistributedBBElevator::kClassId: return 10100;
+    case dc::DistributedVPElevator::kClassId: return bossLobby(BossKind::Sellbot);
+    case dc::DistributedCFOElevator::kClassId: return bossLobby(BossKind::Cashbot);
+    case dc::DistributedCJElevator::kClassId: return bossLobby(BossKind::Lawbot);
+    case dc::DistributedBBElevator::kClassId: return bossLobby(BossKind::Bossbot);
     default: return 0;
     }
 }
@@ -570,22 +585,10 @@ void Client::fail(const char* why, bool retry) {
         numVisZones_ = 0;
     }
     // ---- end cogdo reconnect ----
-    // A VP dynamic zone is destroyed when its riders disconnect. Reconnect to
-    // the static lobby instead of requesting an interest in the abandoned office.
-    // ---- CEO boss reconnect: dynamic banquet zones cannot be rejoined. ----
-    if (boss_.active && boss_.kind == BossKind::Bossbot) {
-        cfg_.zoneId = 10100;
-        targetZone_ = 10100;
-        numVisZones_ = 0;
-    }
-    if (boss_.active && boss_.kind == BossKind::Lawbot) {
-        cfg_.zoneId = 13100;
-        targetZone_ = 13100;
-        numVisZones_ = 0;
-    }
-    if (boss_.active && (boss_.kind == BossKind::Sellbot || boss_.kind == BossKind::Cashbot)) {
-        cfg_.zoneId = boss_.kind == BossKind::Cashbot ? 12100 : 11100;
-        targetZone_ = cfg_.zoneId;
+    // A dynamic arena is destroyed on disconnect. The scene controller
+    // also uses this static destination while the connection is in backoff.
+    if (boss_.active && bossLobby(boss_.kind)) {
+        cfg_.zoneId = targetZone_ = bossLobby(boss_.kind);
         numVisZones_ = 0;
     }
     transport_->disconnect();
@@ -1130,6 +1133,14 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
     }
     if (handleButterflyEnter(doId, classId, r, req, reqCount, other)) return; // client_butterfly.cpp
     if (handleCogdoEnter(doId, classId, r, req, reqCount, other)) return; // cogdo
+    // The arena generate can precede DONE_INTEREST. Ignore stale objects
+    // from the previous district, lobby or office during a quiet-zone move.
+    if (bossKind(classId) != BossKind::None &&
+        (!isHqDestination(zone) || zone != cfg_.zoneId || parent != shardId_ ||
+         (state_ != State::InZone && state_ != State::EnterZone && !(state_ == State::ChangingZone && quietDone_)))) {
+        r.skip(r.remaining());
+        return;
+    }
     if (handleBossEnter(doId, classId, r, req, reqCount, other)) return; // bosses
     if (handleLevelEnter(doId, classId, r, req, reqCount, other)) return; // client_level.cpp
     // [interior life]
@@ -5650,9 +5661,8 @@ void Client::clearCogObjects() {
 void Client::queueCogHqRide(uint32_t zone, uint32_t parent) {
     // The AI sends the zone only to riders. clearFullNow can follow in the
     // same update, and a forced departure does not require a seat at all.
-    constexpr uint32_t kDynamicZonesEnd = 1u << 20; // ToontownGlobals, inclusive allocator
     if (state_ != State::InZone || !avatarId_ || rideZone_ || zone == cfg_.zoneId ||
-        zone < kDynamicZonesBegin || zone > kDynamicZonesEnd) return;
+        !isHqDestination(zone)) return;
     rideZone_ = zone;
     rideParent_ = parent;
 }
