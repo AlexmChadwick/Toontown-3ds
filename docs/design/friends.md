@@ -1,9 +1,9 @@
 # Friends, whispers and teleport-to-friend
 
-Status: implemented in `source/net/client_friends.cpp` (+ hooks in `client.cpp`),
-`source/ui/friends_panel.*` (+ hooks in `render/ui.*`, `main.cpp`). Verified on the host
-against `tools/nettest/fake_server.py` only (see section 7); not yet run against the real
-server in Azahar.
+The network client in `source/net/client_friends.cpp` owns the Friends list,
+invites and whisper history. The Chat tab in `source/render/ui.cpp` and
+`source/ui/chat_menu.cpp` lets players whisper to nearby toons. Section 3.3
+describes a proposed Friends panel.
 
 All upstream citations are paths under `ref/open-toontown/` (`etc/` = the `.dc` files).
 
@@ -33,17 +33,9 @@ What **does** work with no manager at all, because it is peer-to-peer through As
 * **Our own `setFriendsList`**: a `required ownrecv db` field of our toon, so it arrives
   with the owner view if the DB ever holds friends (e.g. a patched or later server).
 
-Design consequence: the client implements the full protocol faithfully and keeps it
-dormant where the server lacks the counterpart:
-
-* Whispers and teleport queries are fully functional against the stock server (to toons we
-  can see).
-* "Add Friend" probes for a `FriendManager` object. On the stock server none is ever
-  generated, so the panel says "Friends aren't available on this server." and sends
-  **nothing** (`FriendInviter.enterCheckAvailability` does the same:
-  `'No FriendManager available.'` -> state `down`). With a server that provides one (the
-  `tools/nettest` fake server does), the whole request/accept/decline flow runs.
-* The friends list shows whatever `setFriendsList` delivers; it is empty on the stock server.
+The client can whisper and send teleport queries to visible toons.
+Without a `FriendManager`, `requestFriend` reports `NoManager` and sends nothing.
+The stock server normally supplies an empty Friends list.
 
 ## 1. Fields (keywords from `etc/otp.dc`, `etc/toon.dc`)
 
@@ -58,7 +50,7 @@ dormant where the server lacks the counterpart:
 | `setWhisperSCFrom` (`otp.dc:237`) | `u32 fromId, u16 msgIndex` | R, **C** | peer -> peer; `msgIndex` is the SpeedChat static-text index (same table as `setSC`) |
 | `setWhisperSCCustomFrom` (`:238`) | `u32 fromId, u16 msgIndex` | R, **C** | custom phrase index (`SpeedChatCustomText`) |
 | `setWhisperSCEmoteFrom` (`:239`) | `u32 fromId, u16 emoteId` | R, **C** | emote whisper |
-| `setTalkWhisper` (`otp.dc:205`) | `u32 fromAV, u32 fromAC, string name, string chat, {u16,u16}[] mods, u8 flags` | R, **C** | typed (whitelist) whisper; we only *receive* it |
+| `setTalkWhisper` (`otp.dc:205`) | `u32 fromAV, u32 fromAC, string name, string chat, {u16,u16}[] mods, u8 flags` | R, **C** | typed whisper, currently unsupported |
 | `setSystemMessage` (`otp.dc:240`) | `u32 aboutId, string text` | R only | server -> owner, shown as a whisper popup; **not** `clsend` |
 | `teleportQuery` (`toon.dc:513`) | `u32 requesterId` | R, **C** | requester -> target toon object |
 | `teleportResponse` (`toon.dc:514`) | `u32 avId, i8 available, u32 shardId, u32 hoodId, u32 zoneId` | R, **C** | target -> requester toon object |
@@ -103,7 +95,7 @@ Astron constraint (strings in the shipped `astron/darwin/astrond`: "Client tried
 update to nonexistent object", "Client tried to manipulate unknown object"): the target
 object must be one the client currently sees (or recently saw). Sending to an unseen doId
 **ejects** us. So the 3DS client only whispers to toons in `toons_` (those in our interest).
-That is why the Nearby list is the whisper entry point; whispering to an offline or
+The Chat tab cycles through nearby toons. Whispering to an offline or
 elsewhere-online friend is impossible on Astron without a relay (`TTSpeedchatRelay`, a stub).
 
 ### 2.2 Friend request (`FriendInviter`, `FriendInvitee`, `FriendManager`)
@@ -139,11 +131,9 @@ presence (`:956-978`). **None of that exists on Astron** (section 0). What a 3DS
 know:
 
 * **ids + codes**: `setFriendsList` (owner view).
-* **name + DNA**: only from the friend's own DistributedToon, when it is in our interest (it
-  broadcasts `setName` and `setDNAString`). The client caches them per session by doId; a
-  friend we have not seen this session shows as "Toon <id>" with no preview.
-* **online**: unknowable. The panel shows **Here** (visible now, so definitely online) or
-  **Away** (unknown). It never claims "offline".
+* For a visible friend the client records the name when reading the list.
+  It clears the nearby flag when that toon leaves interest. Astron supplies
+  no independent presence status for an unseen friend.
 * Removing a friend (`ToontownClientRepository.removeFriend`) needs the legacy
   `CLIENT_REMOVE_FRIEND` and the unimplemented `EstateManager.removeFriend`; not offered.
 
@@ -174,22 +164,45 @@ enum. Everything sent goes through whitelisted macros (`static_assert` clsend):
 | API | Sends | Preconditions |
 |---|---|---|
 | `sendWhisperSC(avId, msgIndex)` | `setWhisperSCFrom(ourId, idx)` at `avId` | in zone; `avId` is a visible toon |
-| `requestFriend(avId)` | `FriendManager.friendQuery(avId)` | manager known; not self/friend; < 50 friends; toon visible |
+| `requestFriend(avId)` | `FriendManager.friendQuery(avId)` | manager known, in zone, fewer than 50 friends |
 | `cancelFriendRequest()` | `cancelFriendQuery(ctx)` | request in flight |
-| `answerInvite(bool)` | `inviteeFriendResponse(1/0, ctx)` | invite pending |
+| `answerInvite(bool)` | `inviteeFriendResponse(1/0/3, ctx)` | invite pending |
 | `sendTeleportQuery(avId)` | `teleportQuery(ourId)` at `avId` | visible toon |
 | `sendTeleportGiveup(avId)` | `teleportGiveup(ourId)` at `avId` | visible toon |
 | (automatic) | `inviteeFriendConsidering`, `inviteeAcknowledgeCancel`, and a `teleportResponse` to any `teleportQuery` we receive | |
 
-Receiving: whispers (SC, custom, emote, typed) go to a 16-entry log; `friendConsidering` /
-`friendResponse` drive `FriendRequest::state`; `inviteeFriendQuery` fills `FriendInvite`
-(one at a time: a second one is answered "busy" 0); `teleportResponse` fills `TeleportResult`.
+The client validates the entire byte count of `setFriendsList` before
+replacing the current list. A short payload or an incomplete five-byte
+entry fails the reader and leaves the list and events alone. A longer
+valid list consumes the entire field and retains its first 50 entries.
+One invite can be pending. A second gets a busy reply. If the manager leaves, the
+client releases the invite slot. At capacity the
+client answers with code 3, including if the list fills before acceptance.
 
-Our answer to an incoming `teleportQuery`: available 1 with `(shardId, hood, zone)` when
-`InZone`; 0 otherwise. `hood = zone - zone % 1000` for the exterior zone range
-(`ZoneUtil.getCanonicalHoodId`); interiors report the hood of their street.
+The queue holds 32 events. `pollFriendEvent` returns one at a time in order. Overflow drops
+the oldest event. The separate log keeps the latest 16 lines across
+received SpeedChat, custom, emote, system and ToonTask messages and
+successful outgoing whispers. Only incoming lines enqueue a whisper event.
+Resolve it with `whisperForEvent` while draining the queue. A null result
+means the line has been evicted or the event has another type. A session
+reset clears both queues. Invalid indices in `friendAt` and `whisperAt`
+return an empty record.
 
-### 3.2 UI (`source/ui/friends_panel.*`)
+A visible requester in our zone currently gets a busy teleport reply.
+Incoming `teleportResponse` updates `TeleportResult` for pending travel.
+
+### 3.2 Chat tab
+
+X on the Chat tab or a tap on the recipient button cycles through up to
+eight nearby toons and back to Everyone. The recent chat strip shows the
+last two lines. A burst of whispers can replace earlier toasts in one frame.
+
+The four-slot SpeedChat queue preserves earlier selections when full.
+A phrase takes priority over its optional emote. MY TASKS holds up to
+16 distinct phrases and copies the selected task into its queue slot.
+Read the task immediately after `popSpeech`, before that slot is reused.
+
+### 3.3 Proposed Friends panel
 
 The tab bar is full (6 tabs), so there is no seventh tab. The least intrusive entry: a
 **Friends** button on the **Toon** tab (the tab already means "me and my toon"). It opens the
@@ -217,13 +230,18 @@ arrival point, not next to the friend (`gotoNode` is not implemented).
   both toons and `d_friendsNotify` on removal. Not done: the server stays unmodified.
 * Persisting the friend name/DNA cache across sessions (the SD card would be the place).
 * Whispering/teleporting to friends who are not in our interest (needs a relay).
-* True Friends / secrets, ignore list, `setWhisperSCToontaskFrom`, sleep auto-reply.
-* Joining a friend on another shard (the 3DS client has one district; the panel says so).
+* True Friends / secrets, ignore list, typed whispers and sleep auto-reply.
+* Joining a friend on another shard through the proposed panel.
 
 ## 5. Verification
 
-Host: `tools/nettest/run_tests.sh` runs a "friends" scenario against the fake server
-(`--friends`): whisper to Walker (answered with a whisper back), a friend request that is
-accepted (`setFriendsList` arrives), an incoming invite that the test accepts, a teleport
-query answered by the server, and a teleportQuery to the client that it must answer.
-In Azahar (not run by this change): see `docs/test-log.md` for the checklist.
+Run `bash tools/sc_test/run.sh` on Linux with Clang and the address and
+undefined behavior sanitizers. It checks the ToonTask vectors, the real
+Client with an in-memory transport, and the real ChatMenu with drawing
+stubbed out. It exercises full and malformed lists, invite capacity,
+event and whisper rollover, pad and touch selection, and task slot reuse.
+
+`bash tools/nettest/run_tests.sh` also generates current protocol vectors
+with Panda3D and checks the client against the local network fixture.
+The in-memory tests supply the FriendManager messages. See
+`docs/test-log.md` for the runs and their limits.
