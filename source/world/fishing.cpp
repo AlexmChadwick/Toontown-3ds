@@ -76,9 +76,9 @@ void Fishing::init(Player* player, net::Client* net) {
 
 void Fishing::cancel() {
     if (state_ == State::Idle) return;
-    if (state_ == State::Requesting && net_ && net_->inZone()) abandonedSpot_ = cur_.doId;
-    if (state_ != State::Leaving && ownsSpot())
-        net_->sendFishRequestExit(sessionSpot_);
+    if (state_ == State::Requesting && net_ && net_->inZone()) setAbandoned(cur_.doId, true);
+    if (state_ != State::Leaving && ownsSpot() && !net_->sendFishRequestExit(sessionSpot_))
+        setAbandoned(sessionSpot_, true);
     TT_LOG("fishing: context lost, closing spot");
     endSession();
 }
@@ -103,7 +103,6 @@ void Fishing::endSession() {
 
 void Fishing::shutdown() {
     endSession();
-    abandonedSpot_ = 0;
     numAnchors_ = numSpots_ = 0;
     player_ = nullptr;
     net_ = nullptr;
@@ -147,7 +146,6 @@ void Fishing::unloadAssets() {
 void Fishing::setZone(const Place& place) {
     static_assert(kMaxSpots == PlacePoints::kMaxSpots);
     cancel();
-    abandonedSpot_ = 0;
     zoneId_ = place.zoneId();
     numAnchors_ = 0;
     numSpots_ = 0;
@@ -163,8 +161,14 @@ bool Fishing::serverMode() const { return numSpots_ > 0; }
 
 int Fishing::numSpots() const { return serverMode() ? numSpots_ : numAnchors_; }
 
+void Fishing::setAbandoned(u32 doId, bool pending) {
+    for (int i = 0; i < numSpots_; ++i) {
+        if (spots_[i].doId == doId) spots_[i].abandoned = pending;
+    }
+}
+
 void Fishing::collectSpots() {
-    // Server spots, keeping the armed flag of ones we already knew.
+    // Keep trigger and exit state by spot, even if the server slots move.
     Spot fresh[kMaxSpots];
     int n = 0;
     if (net_ && net_->inZone()) {
@@ -177,9 +181,16 @@ void Fishing::collectSpots() {
             d.y = s.y;
             d.z = s.z;
             d.h = s.h;
-            d.armed = true;
             for (int k = 0; k < numSpots_; k++) {
-                if (spots_[k].doId == s.doId) d.armed = spots_[k].armed;
+                if (spots_[k].doId != s.doId) continue;
+                d.armed = spots_[k].armed;
+                d.abandoned = spots_[k].abandoned;
+                break;
+            }
+            // A grant can arrive after a timeout, including while another
+            // seat is pending. Retry a full transport only while we own it.
+            if (d.abandoned && s.occupant) {
+                if (s.occupant != net_->avatarId() || net_->sendFishRequestExit(s.doId)) d.abandoned = false;
             }
         }
     }
@@ -254,7 +265,7 @@ void Fishing::enter(const Spot& s, u32 nowMs) {
         const auto* spot = net_->findFishSpot(s.doId);
         if (!spot || spot->occupant) return;
         if (!net_->sendFishRequestEnter(s.doId)) return;
-        if (abandonedSpot_ == s.doId) abandonedSpot_ = 0;
+        setAbandoned(s.doId, false);
         requestMs_ = nowMs;
         setState(State::Requesting);
         return;
@@ -288,11 +299,11 @@ void Fishing::handleEvent(const net::Event& ev) {
     if (!net_) return;
     switch (ev.type) {
     case EventType::LeftZone:
-        abandonedSpot_ = 0;
+        numSpots_ = 0;
         if (state_ != State::Idle) endSession();
         break;
     case EventType::FishReject:
-        if (abandonedSpot_ == ev.doId) abandonedSpot_ = 0;
+        setAbandoned(ev.doId, false);
         if (state_ == State::Requesting && ev.doId == cur_.doId) {
             TT_LOG("fishing: spot %u rejected us", unsigned(ev.doId));
             state_ = State::Idle;
@@ -302,10 +313,8 @@ void Fishing::handleEvent(const net::Event& ev) {
         const net::FishingSpot* s = net_->findFishSpot(ev.doId);
         if (!s) break;
         const bool ours = s->occupant && s->occupant == net_->avatarId() && net_->inZone();
-        if (ev.doId == abandonedSpot_) {
-            if (ours) net_->sendFishRequestExit(ev.doId);
-            abandonedSpot_ = 0;
-        } else if (ours && state_ == State::Requesting && ev.doId == cur_.doId) {
+        if (!ours) setAbandoned(ev.doId, false);
+        if (ours && state_ == State::Requesting && ev.doId == cur_.doId) {
             startSession();
         } else if (!ours && active() && sessionSpot_ == ev.doId) {
             beginLeave();
@@ -320,7 +329,7 @@ void Fishing::handleEvent(const net::Event& ev) {
         break;
     }
     case EventType::FishSpotGone:
-        if (abandonedSpot_ == ev.doId) abandonedSpot_ = 0;
+        setAbandoned(ev.doId, false);
         if (active() && sessionSpot_ == ev.doId) beginLeave();
         else if (state_ == State::Requesting && cur_.doId == ev.doId) state_ = State::Idle;
         break;

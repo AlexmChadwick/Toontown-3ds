@@ -72,9 +72,11 @@ private:
         u32 doId = 0; // 0 = local anchor
         float x = 0, y = 0, z = 0, h = 0;
         bool armed = true; // re-arms after the toon walked away (enter once per approach)
+        bool abandoned = false; // release a late grant or retry a cancelled session's exit
     };
 
     void collectSpots();
+    void setAbandoned(u32 doId, bool pending);
     bool serverMode() const;
     void enter(const Spot& s, u32 nowMs);
     void startSession();
@@ -126,7 +128,6 @@ private:
     Spot cur_{};
     bool curLocal_ = true;
     u32 requestMs_ = 0;
-    u32 abandonedSpot_ = 0; // release a late grant after request timeout or cancellation
     u32 sessionSpot_ = 0; // doId of the spot we are fishing at (server mode)
 
     float aim_ = 0.0f;     // degrees, + = left, relative to the spot heading
