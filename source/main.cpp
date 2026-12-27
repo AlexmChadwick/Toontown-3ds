@@ -33,6 +33,7 @@
 #include "render/ui.h"
 #include "ui/balloons.h"
 #include "ui/hud.h"
+#include "ui/fish_photo.h"
 #include "ui/sos_tables.h"
 #include "ui/map_view.h"
 #include "ui/projection.h"
@@ -851,6 +852,7 @@ int main() {
             tt::prof::lap(tt::prof::kFrontUpdate);
             if (!::tt::gpu::frameBegin()) continue;
             tt::prof::lap(tt::prof::kWait);
+            tt::ui::fishPhotosFrame();
             renderer.resetStats();
             toonCache.pump(); // previous GPU frame is complete: publish streamed poses
             if (releaseFrontEndArt) { // the last front-end frame is complete too
@@ -3892,6 +3894,7 @@ int main() {
         tt::prof::lap(tt::prof::kActors); // stereo toggle
         if (!::tt::gpu::frameBegin()) continue;
         tt::prof::lap(tt::prof::kWait);
+        tt::ui::fishPhotosFrame(); // also retire catch and album art under a loading card
         place.zone().frameFence();
         // Read the exterior minimap under the loading card, after the
         // previous frame and before the first interactive frame. Interior

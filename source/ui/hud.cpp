@@ -330,8 +330,6 @@ void Hud::drawFishCatch(const FishingView& f) {
 }
 
 void Hud::draw(C3D_RenderTarget* top, const HudValues& v) {
-    // The photo atlas stays resident only while a catch or the book's album shows it.
-    fishPhotosFrame();
     const bool fishShown = v.fishing && (v.fishing->result == FishingView::kFish ||
                                          v.fishing->result == FishingView::kBeans ||
                                          v.fishing->result == FishingView::kBoot);
