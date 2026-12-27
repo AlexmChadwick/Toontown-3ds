@@ -81,6 +81,17 @@ int main(int argc, char** argv) {
     int lobbies = 0;
     for (int i = floor.next("levelMgr", -1); i >= 0; i = floor.next("levelMgr", i)) lobbies++;
     CHECK(lobbies == 2);
+    if (argc > 2) {
+        LevelSpec full;
+        CHECK(full.load(argv[2]));
+        const auto revision = full.revision();
+        CHECK(full.append(room, nullptr) == -1);
+        CHECK(full.numRooms() == 1 && full.revision() == revision && full.find(10014));
+        full.unload();
+        CHECK(full.append(room, nullptr) == 0);
+        for (int i = 1; i < LevelSpec::kMaxRooms; ++i) CHECK(full.append(room, nullptr) == i);
+        CHECK(full.append(room, nullptr) == -1);
+    }
     std::printf(failures ? "level_spec_test: %d FAILED\n" : "level_spec_test: ok\n", failures);
     return failures ? 1 : 0;
 }

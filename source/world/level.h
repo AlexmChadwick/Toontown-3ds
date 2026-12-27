@@ -21,7 +21,7 @@
 #include "render/anim.h"
 #include "render/model.h"
 #include "render/renderer.h"
-#include "world/level_spec.h"
+#include "world/facility_floor.h"
 #include "world/player.h"
 #include "world/zone.h"
 // ---- level games (world/level_games.*) ----
@@ -64,6 +64,7 @@ public:
         return entryLoading_ || assetBatch_.loading() || games_.loadingAssets();
     }
     bool active() const { return active_; }
+    bool takeLoadFailure(const net::Client& client);
     // The factory's own collision, or a floor's assembled one (rooms, hallways, door frames).
     const CollisionWorld* collision() const {
         if (floor_) return floorCollision_.loaded() ? &floorCollision_ : nullptr;
@@ -205,6 +206,8 @@ private:
         uint32_t startMs = 0;        // setStartTimestamp: the time base of its movers
         bool zonesSent = false;
     };
+    void failLoad(const net::Client& client);
+    uint32_t failedZone_ = 0;
     bool loadRoom(int room, const char* name, const float placement[12]);
     bool loadFloor(const net::Facility& f);
     void tryBeginFloor(net::Client& client);
@@ -401,7 +404,6 @@ private:
         float placement[12];
         int piece;
     };
-    static constexpr int kMaxDoorFrames = 32;
     DoorFrame doorFrames_[kMaxDoorFrames];
     int numDoorFrames_ = 0;
     render::Model doorFrameModel_;

@@ -44,6 +44,7 @@ void LevelSpec::unload() {
         rooms_[i] = Room{};
     }
     numRooms_ = numEntities_ = 0;
+    bytes_ = 0;
 }
 
 bool LevelSpec::load(const char* path) {
@@ -58,7 +59,7 @@ int LevelSpec::append(const char* path, const float placement[12]) {
     std::fseek(f, 0, SEEK_END);
     const long size = std::ftell(f);
     std::fseek(f, 0, SEEK_SET);
-    if (size <= 0 || size > 4 * 1024 * 1024) {
+    if (size <= 0 || uint64_t(size) > kMaxBytes - bytes_) {
         std::fclose(f);
         return -1;
     }
@@ -110,6 +111,7 @@ int LevelSpec::append(const char* path, const float placement[12]) {
     for (int i = 0; i < r.numEntities; ++i) r.entities[i].room = uint16_t(room);
     r.first = numEntities_;
     rooms_[room] = r;
+    bytes_ += n;
     numRooms_++;
     ++revision_;
     for (auto &entry : findCache_)

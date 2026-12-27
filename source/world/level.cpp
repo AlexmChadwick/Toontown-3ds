@@ -1503,36 +1503,6 @@ void Level::drawDoors(render::Renderer& renderer) const {
 
 namespace {
 
-// bake_facility_floors.py TLF1 (one facility floor).
-struct FloorHeader {
-    char magic[4];
-    uint16_t version, kind;
-    uint32_t facilityId;
-    uint16_t layoutIndex, floor, numPieces, numDoorFrames;
-    uint32_t numFloorTris, piecesOffset, doorFramesOffset, floorTrisOffset, collisionOffset, collisionSize,
-        fileSize;
-};
-static_assert(sizeof(FloorHeader) == 48, "must match bake_facility_floors.py HEADER");
-struct FloorPiece {
-    char name[48];
-    uint16_t roomNum;
-    uint8_t isHallway, pad;
-    int16_t roomId;
-    uint16_t pad2;
-    float mat[12], lo[3], hi[3];
-};
-static_assert(sizeof(FloorPiece) == 128, "must match bake_facility_floors.py PIECE");
-struct FloorDoor {
-    uint16_t roomNum, style;
-    float mat[12];
-};
-static_assert(sizeof(FloorDoor) == 52, "must match bake_facility_floors.py DOOR");
-struct FloorTriRecord {
-    uint16_t roomNum, pad;
-    float v[9];
-};
-static_assert(sizeof(FloorTriRecord) == 40, "must match bake_facility_floors.py FLOOR_TRI");
-
 constexpr uint32_t kUberZone = 2; // OTPGlobals.UberZone (DistributedMint.gotAllRooms' zoneList)
 
 const char* floorKindName(net::FacilityKind k) {
@@ -1579,17 +1549,17 @@ bool Level::loadFloor(const net::Facility& fac) {
         TT_LOG("level: missing %s", file);
         return false;
     }
-    FloorHeader h;
-    bool ok = readAt(f, 0, &h, sizeof(h)) && !memcmp(h.magic, "TLF1", 4) && h.version == 1 &&
-              h.numPieces <= kMaxPieces && h.numPieces == 2 * fac.numRooms - 1 && fac.numRooms <= kMaxRooms;
+    FloorHeader h{};
+    const long size = std::fseek(f, 0, SEEK_END) == 0 ? std::ftell(f) : -1;
+    bool ok = readAt(f, 0, &h, sizeof(h)) &&
+              validFloorHeader(h, size, fac.numRooms, uint16_t(fac.kind), fac.facilityId, fac.layoutIndex, fac.floorNum);
     if (!ok) TT_LOG("level: %s: bad file, or %u pieces for %u rooms", file, unsigned(h.numPieces), unsigned(fac.numRooms));
     numPieces_ = 0;
     games_.resetMaze();
     for (int i = 0; ok && i < h.numPieces; ++i) {
         FloorPiece fp;
-        ok = readAt(f, long(h.piecesOffset + i * sizeof(fp)), &fp, sizeof(fp));
+        ok = readAt(f, long(h.piecesOffset + i * sizeof(fp)), &fp, sizeof(fp)) && validFloorPiece(fp, i);
         if (!ok) break;
-        fp.name[47] = 0;
         Piece& p = pieces_[numPieces_++];
         memcpy(p.placement, fp.mat, sizeof(p.placement));
         memcpy(p.lo, fp.lo, 12), memcpy(p.hi, fp.hi, 12);
@@ -1606,7 +1576,11 @@ bool Level::loadFloor(const net::Facility& fac) {
         }
         for (int k = 0; k < numConnectors_ && p.model < 0; ++k)
             if (!strcmp(connectorNames_[k], fp.name)) p.model = k;
-        if (p.model < 0 && numConnectors_ < 4) {
+        if (p.model < 0) {
+            if (numConnectors_ >= 4) {
+                ok = false;
+                break;
+            }
             p.model = numConnectors_++;
             snprintf(connectorNames_[p.model], sizeof(connectorNames_[p.model]), "%s", fp.name);
             snprintf(path, sizeof(path), "%sprops/%s.ttm", kDir, fp.name);
@@ -1615,9 +1589,10 @@ bool Level::loadFloor(const net::Facility& fac) {
         }
     }
     numDoorFrames_ = 0;
-    for (int i = 0; ok && i < h.numDoorFrames && numDoorFrames_ < kMaxDoorFrames; ++i) {
+    for (int i = 0; ok && i < h.numDoorFrames; ++i) {
         FloorDoor d;
-        ok = readAt(f, long(h.doorFramesOffset + i * sizeof(d)), &d, sizeof(d));
+        ok = readAt(f, long(h.doorFramesOffset + i * sizeof(d)), &d, sizeof(d)) && d.roomNum < h.numPieces;
+        if (!ok) break;
         DoorFrame& df = doorFrames_[numDoorFrames_++];
         memcpy(df.placement, d.mat, sizeof(df.placement));
         df.piece = d.roomNum;
@@ -1631,6 +1606,10 @@ bool Level::loadFloor(const net::Facility& fac) {
             const uint32_t n = std::min<uint32_t>(64, h.numFloorTris - i);
             ok = readAt(f, long(h.floorTrisOffset + i * sizeof(FloorTriRecord)), block, n * sizeof(FloorTriRecord));
             for (uint32_t k = 0; ok && k < n; ++k, ++i) {
+                if (block[k].roomNum >= h.numPieces) {
+                    ok = false;
+                    break;
+                }
                 floorTris_[i].piece = block[k].roomNum;
                 memcpy(floorTris_[i].v, block[k].v, sizeof(block[k].v));
                 numFloorTris_ = int(i + 1);
@@ -1701,18 +1680,27 @@ void Level::begin(Room& room, const net::LevelObj& l) {
 // gotAllRooms: once the floor object and every one of its rooms are here.
 void Level::tryBeginFloor(net::Client& client) {
     const net::Facility* fac = client.facility();
-    if (active_ || !fac || fac->numRooms == 0) return;
-    for (int i = 0; i < fac->numRooms; ++i)
-        if (!client.levelObj(fac->roomDoIds[i])) return;
+    if (active_ || !fac || fac->numRooms == 0 || fac->zoneId != client.zoneId()) return;
+    for (int i = 0; i < fac->numRooms; ++i) {
+        const net::LevelObj* room = client.levelObj(fac->roomDoIds[i]);
+        if (!room) return;
+        if (room->levelZoneId != fac->zoneId || room->facilityId != fac->facilityId || room->roomNum != i * 2) {
+            failLoad(client);
+            return;
+        }
+    }
     if (!loadFloor(*fac)) {
-        shutdown();
+        failLoad(client);
         return;
     }
     for (int i = 0; i < numRooms_; ++i) {
         const net::LevelObj* l = client.levelObj(rooms_[i].doId);
-        if (l->levelId != pieces_[rooms_[i].piece].roomId) // the layout must match the AI's (MintLayout)
+        if (l->levelId != pieces_[rooms_[i].piece].roomId) {
             TT_LOG("level: room %d is %u on the server, %d in the layout", i, unsigned(l->levelId),
                    int(pieces_[rooms_[i].piece].roomId));
+            failLoad(client);
+            return;
+        }
         begin(rooms_[i], *l);
     }
     floor_ = true;
@@ -1739,17 +1727,21 @@ uint32_t Level::zoneIdOf(int zoneNum) const {
 void Level::handleEvent(const net::Event& ev, net::Client& client) {
     using net::EventType;
     client_ = &client;
+    if (failedZone_ && failedZone_ == client.zoneId()) return;
     if (ev.type == EventType::LevelUp || ev.type == EventType::LevelState) {
         const net::LevelObj* l = client.levelObj(ev.doId);
-        if (!l) return;
-        if (!l->isRoom()) { // DistributedFactory: one level
+        if (!l || l->levelZoneId != client.zoneId()) return;
+        if (l->classId == dc::DistributedFactory::kClassId) {
             if (!active_) {
                 const char* name = levelName(l->levelId);
-                if (!name) return;
+                if (!name) {
+                    failLoad(client);
+                    return;
+                }
                 rooms_[0].doId = l->doId;
                 numRooms_ = 1;
                 if (!loadRoom(0, name, nullptr)) {
-                    shutdown();
+                    failLoad(client);
                     return;
                 }
                 floor_ = false;
@@ -1776,7 +1768,23 @@ void Level::handleEvent(const net::Event& ev, net::Client& client) {
     }
 }
 
+void Level::failLoad(const net::Client& client) {
+    shutdown();
+    failedZone_ = client.zoneId();
+    TT_LOG("level: cannot load facility zone %u, returning outside", unsigned(failedZone_));
+}
+
+bool Level::takeLoadFailure(const net::Client& client) {
+    if (!failedZone_ || !client.inZone()) return false;
+    const bool current = failedZone_ == client.zoneId();
+    failedZone_ = 0;
+    return current;
+}
+
 void Level::shutdown() {
+    failedZone_ = winDestination_ = boardedElevator_ = 0;
+    seatPending_ = visDirty_ = false;
+    numPendingVis_ = 0;
     entryLoading_ = false;
     assetBatch_.clear();
     if (client_) client_->setLevelBattlePlacer(nullptr, nullptr);

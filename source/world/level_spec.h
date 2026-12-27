@@ -39,6 +39,7 @@ public:
     LevelSpec& operator=(const LevelSpec&) = delete;
 
     static constexpr int kMaxRooms = 16;
+    static constexpr uint32_t kMaxBytes = 4 * 1024 * 1024; // all appended specs together
 
     bool load(const char* path); // one level: unload, then append(path, nullptr)
     // Adds a room's file. placement: room -> floor 3x4 (rows as LevelEntity::world), or
@@ -112,6 +113,7 @@ private:
     static constexpr int kFindEntries = 1 << kFindBits;
     mutable FindEntry findCache_[kFindEntries];
     uint32_t revision_ = 0;
+    uint32_t bytes_ = 0;
     Room rooms_[kMaxRooms];
     int numRooms_ = 0;
     int numEntities_ = 0;

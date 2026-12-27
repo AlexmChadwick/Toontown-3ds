@@ -823,6 +823,10 @@ server.
   - Every mint / DA office / country-club floor is baked by the stock upstream layout
     code (`bake_facility_floors.py`, `.tlf`). The rooms merge into one floor-space
     `LevelSpec`, and each room's `.tz` is drawn with its placement.
+  - Validate TLF1 identity, offsets and piece indices before use. The 168
+    floors fit 512 KiB per file, 1,024 floor triangles and 32 door frames.
+    All appended TLV specs together share the 4 MiB cap. On a failed
+    facility load, clear partial rooms and return to the resident exterior.
   - Cashbot mints are tested end to end in Azahar. Stage and club entry are still open.
 - ✅ **Street battles** (`world/battle.*`, `ui/battle_panel.*`): cog contact, the whole
   DistributedBattle flow, a gag picker from the inventory, placeholder movie effects, and

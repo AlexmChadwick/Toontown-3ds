@@ -2760,7 +2760,7 @@ int main() {
         const bool offPlaceZone = netStarted && net.inZone() && place.kind() == tt::world::PlaceKind::Street &&
                                   !net.tutorialZones().onStreetBranch(net.zoneId(), place.zoneId());
         if (transition.active() || minigame.active() || trolley.seated() || battle.active() || cogInterior.active() ||
-            offPlaceZone) {
+            level.active() || offPlaceZone) {
             // A transition is running, we are on the trolley / away at a minigame, or in a battle or
             // a Cog building (DistributedSuitInterior has no doors; its elevator is the only way
             // out): no exits. The Cog floor shares the toon interior's zone id, not its doors.
@@ -3131,6 +3131,20 @@ int main() {
                     tt::audio::playSfx(sfxTreasure);
                     grabRequested = 0;
                 }
+            }
+            // A failed floor read leaves the exterior resident. Return there
+            // once the target interest settles, away from the boarding trigger.
+            if (level.takeLoadFailure(net)) {
+                float x, y, z, heading;
+                place.arrival(0, &x, &y, &z, &heading);
+                player.setDynamic(nullptr);
+                player.setCollision(&place.collision());
+                player.reset(x, y, z, heading);
+                net.sendSetParent(tt::net::kParentRender);
+                net.changeZone(place.zoneId());
+                remoteToons.clear();
+                toast = "Couldn't load the facility. Back outside.";
+                toastAge = 0.0f;
             }
             // A reconnect could not rejoin the dynamic zone we were in (a facility floor, a minigame,
             // a race, golf, an estate): the server freed it, and the session is back in a static zone. The old
