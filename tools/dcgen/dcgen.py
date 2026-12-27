@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate source/net/dc_generated.h from the upstream Open Toontown .dc files.
 
 The 3DS client does not parse .dc files at runtime. Instead this tool uses stock
@@ -502,10 +501,10 @@ STOCK_HASH = 547155168
 # ---- end platform badges ----
 
 # DCSubatomicType values (panda/src/dcparser/dcSubatomicType.h).
-ST = dict(int8=0, int16=1, int32=2, int64=3, uint8=4, uint16=5, uint32=6, uint64=7,
-          float64=8, string=9, blob=10, blob32=11, int16array=12, int32array=13,
-          uint16array=14, uint32array=15, int8array=16, uint8array=17,
-          uint32uint8array=18, char=19, invalid=20)
+ST = {'int8': 0, 'int16': 1, 'int32': 2, 'int64': 3, 'uint8': 4, 'uint16': 5, 'uint32': 6, 'uint64': 7,
+      'float64': 8, 'string': 9, 'blob': 10, 'blob32': 11, 'int16array': 12, 'int32array': 13,
+      'uint16array': 14, 'uint32array': 15, 'int8array': 16, 'uint8array': 17,
+      'uint32uint8array': 18, 'char': 19, 'invalid': 20}
 
 OPS = ['END', 'I8', 'I16', 'I32', 'I64', 'U8', 'U16', 'U32', 'U64', 'F64', 'CHAR',
        'STRING', 'BLOB', 'BLOB32', 'FIXBYTES', 'VARARRAY', 'FIXARRAY']
@@ -827,7 +826,15 @@ def sample_value(t, depth=0):
                 return "'c'"
             div = s.getDivisor()
             base = 3 + depth
-            return str(base / div) if div != 1 else str(base)
+            # DCPacker does not accept exponent notation for the small
+            # coordinates in golf. Keep ordinary nonzero samples where
+            # allowed, and let Panda validate restricted values such as
+            # toonPromoted(uint8(0-1)) and setHead(int8(-1-1)).
+            value = f'{base / div:.12f}'.rstrip('0').rstrip('.') if div != 1 else str(base)
+            for candidate in (value, '1', '0'):
+                if s.parseString(candidate):
+                    return candidate
+            sys.exit(f'no legal numeric sample for {s}')
         if k in (ST['string'], ST['blob'], ST['blob32']):
             n = fixed_string_len(str(s))
             if k == ST['string']:
