@@ -7,6 +7,38 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-27, Friends, whispers and SpeedChat
+
+Linux host tests at 1d71052 and d064949. Final devkitARM build 1.0.2 at
+d064949. All native builds ran under the shared flock. No physical hardware
+or live server test.
+
+* `tools/sc_test/run.sh` passed with ASan and UBSan. The client tests
+  cover malformed and oversized lists, invite capacity, 32-event overflow,
+  counter wrap, mixed 16-line whisper history, failed sends and reset.
+  The menu tests exercise all 224 generated phrases, 24 standalone emotes,
+  four-slot overflow, task copies and an empty submenu. All 3,152 ToonTask
+  cases passed. The SpeedChat generator reproduced both checked-in tables.
+* `tools/nettest/run_tests.sh` passed with 1,628 freshly generated vectors,
+  including FriendManager fields. The runner rejected missing and truncated
+  fixtures. Single-client and two-client tests, manager removal and reconnects
+  from static and dynamic zones passed. The DC header was byte-identical.
+* Pad navigation (156 checks), Groups (68 Python cases and C++), platform
+  (149 checks and DC numbering), book, tutorial, animation, owner, remote
+  network and extension tests passed. C++ syntax checks, mypy, Ruff and
+  ShellCheck passed.
+* The first ARM build reported possible truncation in the 96-byte toast.
+  Matching the HUD's 160-byte capacity removed the warning. Both 3DSX
+  and CIA built with only the toolchain crtn.o stack note. ELF text, data
+  and BSS total 3,969,412 bytes. The CIA profile passed at 64 MB and 268 MHz.
+* In Old 3DS mode on Linux Azahar, the local fixture supplied 51 friends,
+  one task and a burst of 38 whispers. The bottom capture shows Walker's
+  final two whispers in order, Yes then No. The top toast shows No. The
+  server received the task 101 whisper to Walker. Both scripted speech
+  samples measured 27.5 fps with two remote toons, 3,701 KiB heap used,
+  10,709 KiB linear free and 4,194 KiB VRAM free.
+  Both fell below 30 fps and logged 165 draws and 15,931 triangles.
+
 ### 2026-12-15, QA-20261119-671 club floor door limit and record tests
 
 Host and build checks on Linux only. No emulator or hardware run, so no new
