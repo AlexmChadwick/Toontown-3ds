@@ -92,6 +92,7 @@ int main() {
     CHECK(pondRegion(2000, &cx, &cy, &r) && cx == -81.0f && cy == 31.0f && r == 14.0f, "TTC pond region");
     CHECK(!pondRegion(7777, &cx, &cy, &r), "unknown pond");
 
-    printf(failures ? "FAILED (%d)\n" : "OK\n", failures);
+    if (failures) printf("FAILED (%d)\n", failures);
+    else puts("Fishing rules passed");
     return failures ? 1 : 0;
 }
