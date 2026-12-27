@@ -26,6 +26,16 @@ public:
         assert(length <= sizeof(bytes));
         std::memcpy(bytes, body, length);
         size = length;
+        DatagramReader sent(bytes, size);
+        const uint16_t type = sent.u16();
+        if (type == msg::CLIENT_OBJECT_LOCATION) {
+            sent.u32();
+            sent.u32();
+            location = sent.u32();
+        } else if (type == msg::CLIENT_OBJECT_SET_FIELD) {
+            sent.u32();
+            if (sent.u16() == dc::DistributedNode::k_setParent) parent = sent.u32();
+        }
         ++messages;
         return true;
     }
@@ -37,11 +47,13 @@ public:
         return reader;
     }
     bool connected = false;
-    uint8_t bytes[256] = {};
+    uint8_t bytes[512] = {};
     uint32_t size = 0;
     unsigned messages = 0;
+    uint32_t location = 0, parent = 0;
 };
 
+#include "hq_client.inc"
 #include "cfo_client.inc"
 #include "cj_client.inc"
 #include "ceo_client.inc"
@@ -54,6 +66,9 @@ int main() {
     client.state_ = State::InZone;
     client.avatarId_ = 42;
     client.now_ = 1000;
+    testHqRides(client, transport);
+    testFactory(client, transport);
+    testFloors(client, transport);
     assert(!client.sendVpHit());
     client.boss_.active = true;
     client.boss_.doId = 100;
