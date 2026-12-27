@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Upstream ToonTask vectors and the real Client's Friends and whisper handling.
+# Upstream ToonTask vectors and the real Client and ChatMenu queues.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$DIR/../.."
@@ -16,3 +16,7 @@ quests=("$ROOT/source/quest/quest_data.cpp" "$ROOT/source/quest/quest_text.cpp")
     "$ROOT/source/world/suit_path.cpp" "$ROOT/source/world/level_spec.cpp" \
     "$ROOT/tools/nettest/log_host.cpp" "$DIR/client.cpp" -lpthread -o "$OUT/client"
 "$OUT/client"
+"$CXX" "${flags[@]}" -I"$DIR/stubs" -I"$ROOT/tools/perf_test/stubs" \
+    "$DIR/menu.cpp" "$ROOT/source/ui/chat_menu.cpp" "$ROOT/source/ui/speedchat_data.cpp" \
+    "${quests[@]}" -o "$OUT/menu"
+"$OUT/menu"

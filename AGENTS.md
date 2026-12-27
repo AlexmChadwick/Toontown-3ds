@@ -454,6 +454,9 @@ tested by `tools/padnav_test/`).
 - Panels that own the screen (`ui/panel_owner.h`) take the D-Pad; A presses the focused
   control and touch moves the focus.
 - B closes the book; L / R turn book pages and cycle the battle target.
+- SpeedChat keeps four pending commands in order. A phrase takes the last
+  free slot ahead of its linked emote. Copy a ToonTask into its queue slot
+  when selected. B can leave MY TASKS even when a quest update empties it.
 - Every focus change and press is logged as `padnav: <panel> focus <n>` /
   `padnav: <panel> activate <id>`.
 

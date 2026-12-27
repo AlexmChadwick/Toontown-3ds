@@ -61,6 +61,8 @@ void ChatMenu::shutdown() {
     if (menuBuf_) C2D_TextBufDelete(menuBuf_);
     if (staticBuf_) C2D_TextBufDelete(staticBuf_);
     menuBuf_ = staticBuf_ = nullptr;
+    qHead_ = qCount_ = 0;
+    for (int& code : queue_) code = 0;
 }
 
 int ChatMenu::numRows(int menu) const {
@@ -103,7 +105,7 @@ void ChatMenu::setTasks(const net::OwnQuests* quests) {
         snprintf(t.text, sizeof t.text, "%.*s", int(sizeof t.text) - 1, text);
         return &t;
     };
-    for (int i = 0; quests && i < quests->count; i++) {
+    for (int i = 0; quests && i < quests->count && i < net::kMaxQuests; i++) {
         const net::QuestEntry& e = quests->quests[i];
         const quest::QuestDef* q = e.questId <= 0xFFFF ? quest::findQuest(uint16_t(e.questId)) : nullptr;
         if (!q) continue;
@@ -127,8 +129,9 @@ void ChatMenu::setTasks(const net::OwnQuests* quests) {
 }
 
 const ChatMenu::TaskPhrase* ChatMenu::taskPhrase(int code) const {
+    if (code < kTaskCode || code >= kTaskCode + kQueueLen) return nullptr;
     const int slot = code - kTaskCode;
-    return slot >= 0 && slot < kQueueLen ? &queuedTasks_[slot] : nullptr;
+    return queue_[slot] == code ? &queuedTasks_[slot] : nullptr;
 }
 
 void ChatMenu::enter(int menu, int focusItem) {
@@ -167,7 +170,7 @@ void ChatMenu::enter(int menu, int focusItem) {
         labelH_[i] = labelWrap_[i] ? h * 2.0f : h;
     }
     scroll_ = 0.0f;
-    focus_ = focusItem;
+    focus_ = focusItem < n ? focusItem : -1;
     pressedRow_ = -1;
     touching_ = dragged_ = pressedBack_ = false;
 }
@@ -195,6 +198,17 @@ int ChatMenu::rowAt(float y, float listH) const {
     return row < numRows(menu_) ? row : -1;
 }
 
+void ChatMenu::queueSpeech(int value, const TaskPhrase* task) {
+    if (qCount_ >= kQueueLen) return;
+    const int slot = (qHead_ + qCount_) % kQueueLen;
+    if (task) {
+        queuedTasks_[slot] = *task;
+        value = kTaskCode + slot;
+    }
+    queue_[slot] = value;
+    ++qCount_;
+}
+
 void ChatMenu::activate(int item) {
     if (item < 0 || item >= numRows(menu_)) return;
     const Row it = row(menu_, item);
@@ -202,23 +216,14 @@ void ChatMenu::activate(int item) {
         enter(it.value, focus_ >= 0 ? 0 : -1);
         return;
     }
-    if (qCount_ < kQueueLen) {
-        const int slot = (qHead_ + qCount_) % kQueueLen;
-        if (it.task >= 0 && !tasks_[it.task].staticNeedTask) {
-            queuedTasks_[slot] = tasks_[it.task];
-            queue_[slot] = kTaskCode + slot;
-            qCount_++;
-            enter(0, -1);
-            return;
-        }
-        if (it.value==65535) {
-            if (it.emote<0 || it.emote>=25 || !emoteAccess_[it.emote]) return;
-            queue_[slot]=-1-it.emote;
-        } else queue_[slot] = it.value;
-        qCount_++;
-        if (it.value!=65535 && it.emote>=0 && it.emote<25 && emoteAccess_[it.emote] && qCount_<kQueueLen) {
-            queue_[(qHead_+qCount_)%kQueueLen]=-1-it.emote; ++qCount_;
-        }
+    if (it.value == 65535) {
+        if (!emoteAllowed(it.emote)) return;
+        queueSpeech(-1 - it.emote);
+    } else {
+        const TaskPhrase* task = it.task >= 0 ? &tasks_[it.task] : nullptr;
+        queueSpeech(it.value, task && !task->staticNeedTask ? task : nullptr);
+        // With one free slot, keep the phrase and omit its optional emote.
+        if (emoteAllowed(it.emote)) queueSpeech(-1 - it.emote);
     }
     enter(0, -1);
 }
@@ -255,24 +260,24 @@ u32 ChatMenu::handleInput(u32 down, u32 held, const touchPosition& t, float pane
 
     // Buttons.
     if (down & (KEY_DUP | KEY_DDOWN)) {
-        if (focus_ < 0) {
+        if (n <= 0) {
+            focus_ = -1;
+        } else if (focus_ < 0) {
             focus_ = rowAt(kHeaderH + 1.0f, listH); // top visible row
             if (focus_ < 0) focus_ = 0;
-        } else if (n <= 0) {
-            focus_ = -1;
         } else if (down & KEY_DUP) {
             focus_ = focus_ > 0 ? focus_ - 1 : n - 1;
         } else {
             focus_ = focus_ < n - 1 ? focus_ + 1 : 0;
         }
-        ensureVisible(focus_, listH);
+        if (focus_ >= 0) ensureVisible(focus_, listH);
         TT_LOG("padnav: chat focus %d", focus_);
         consumed |= down & (KEY_DUP | KEY_DDOWN);
     } else if ((down & KEY_A) && focus_ >= 0) {
         TT_LOG("padnav: chat activate %d", focus_);
         activate(focus_);
         consumed |= KEY_A;
-    } else if ((down & KEY_B) && focus_ >= 0) {
+    } else if ((down & KEY_B) && (focus_ >= 0 || (n == 0 && parentOf(menu_) >= 0))) {
         TT_LOG("padnav: chat back");
         goBack(listH);
         consumed |= KEY_B;
@@ -343,7 +348,7 @@ void ChatMenu::draw(float panelBottom) {
         if (focused || pressed) {
             theme::roundRect(rowX + 4.0f, y + 1.0f, rowW - 8.0f, kRowH - 2.0f, 4, pressed ? kPressed : kFocus, kZ);
         }
-        const bool locked = it.value==65535 && it.emote>=0 && !emoteAccess_[it.emote];
+        const bool locked = it.value == 65535 && !emoteAllowed(it.emote);
         const u32 fg = locked ? kTextLocked : kText;
         const float s = labelScale_[i];
         const float ty = y + (kRowH - labelH_[i]) * 0.5f;

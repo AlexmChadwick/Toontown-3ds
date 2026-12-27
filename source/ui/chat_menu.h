@@ -5,7 +5,7 @@
 // Buttons (only while the Chat tab is open):
 //   D-pad Up/Down  move the highlight (the first press shows it on the top visible row)
 //   A              activate the highlighted row        -- consumed only while a row is highlighted
-//   B              back one level; at the root, hide the highlight -- consumed likewise
+//   B              back one level (also works in an empty submenu), or hide root highlight
 // With no highlight, A and B reach the world untouched (jump / walk), so the Chat tab
 // can stay open while playing. Saying a phrase returns to the root and hides the
 // highlight (upstream closes SpeedChat after a selection, want-sc-auto-hide).
@@ -46,13 +46,13 @@ public:
     void blur();
     void draw(float panelBottom);
     // Oldest queued phrase the player chose (SpeedChat msgIndex for setSC; negative = an emote;
-    // >= kTaskCode = a ToonTask phrase, read it with taskPhrase()).
+    // >= kTaskCode = a ToonTask phrase, read it with taskPhrase() before the slot is reused).
     bool popSpeech(int& msgIndex);
     const TaskPhrase* taskPhrase(int code) const;
     // Rebuild MY TASKS when our quests change (OwnQuests::version); null = offline.
     void setTasks(const net::OwnQuests* quests);
     void setEmoteAccess(const uint8_t* access) {
-        for (int i=0;i<25;i++) emoteAccess_[i]=!access || access[i]!=0;
+        for (int i = 0; i < kNumEmotes; ++i) emoteAccess_[i] = !access || access[i] != 0;
     }
     int menu() const { return menu_; }
 
@@ -70,6 +70,8 @@ private:
     int parentOf(int menu) const;
     const char* titleOf(int menu) const;
     void enter(int menu, int focusItem);
+    void queueSpeech(int value, const TaskPhrase* task = nullptr);
+    bool emoteAllowed(int id) const { return id >= 0 && id < kNumEmotes && emoteAccess_[id]; }
     void activate(int item);
     void goBack(float listH);
     void ensureVisible(int item, float listH);
@@ -78,7 +80,8 @@ private:
 
     C2D_TextBuf menuBuf_ = nullptr;   // labels of the current menu, reparsed on enter()
     C2D_TextBuf staticBuf_ = nullptr; // fixed strings
-    static constexpr int kMaxRows = sc::kMaxMenuItems > kMaxTaskPhrases ? sc::kMaxMenuItems : kMaxTaskPhrases;
+    static constexpr int kMenuRows = sc::kMaxMenuItems + 1; // allow the extra MY TASKS row
+    static constexpr int kMaxRows = kMenuRows > kMaxTaskPhrases ? kMenuRows : kMaxTaskPhrases;
     C2D_Text labels_[kMaxRows];
     float labelScale_[kMaxRows];
     float labelH_[kMaxRows];
@@ -95,14 +98,15 @@ private:
     int pressedRow_ = -1;
     bool pressedBack_ = false;
 
-    bool emoteAccess_[25] = {};
+    static constexpr int kNumEmotes = 25;
+    bool emoteAccess_[kNumEmotes] = {};
     int toontasksMenu_ = -1; // the generated TOONTASKS menu
     TaskPhrase tasks_[kMaxTaskPhrases];
     int numTasks_ = 0;
     uint32_t tasksVersion_ = 0;
     bool tasksKnown_ = false;
     TaskPhrase queuedTasks_[kQueueLen]; // copies, so a quest update cannot change a queued phrase
-    int queue_[kQueueLen];
+    int queue_[kQueueLen] = {};
     int qHead_ = 0, qCount_ = 0;
 };
 
