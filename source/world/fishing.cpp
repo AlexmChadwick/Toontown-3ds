@@ -26,6 +26,7 @@ constexpr float kEnterSec = 40/24.0f;      // sit-down movie (upstream: run to t
 constexpr float kCamLerpSec = 1.5f;    // enterWaiting: camera LerpPosHprInterval duration
 constexpr float kLeaveSec = 33/24.0f;      // fish-end clip + pole shrinking (LerpScale 0.5 s)
 constexpr float kChargeSec = 1.2f;     // hold A from 0 to full power
+constexpr int kPracticeCapacity = 20;
 constexpr float kMinPower = 0.08f;     // below this a release is not a cast
 constexpr float kAimRate = 60.0f;      // deg/s with the circle pad
 constexpr float kReelSec = (64+87+33)/24.0f;
@@ -74,50 +75,51 @@ void Fishing::init(Player* player, net::Client* net) {
 }
 
 void Fishing::cancel() {
-    if (active() && !curLocal_ && net_ && net_->inZone() && sessionSpot_)
+    if (state_ == State::Idle) return;
+    if (active() && state_ != State::Leaving && !curLocal_ && net_ && net_->inZone() && sessionSpot_)
         net_->sendFishRequestExit(sessionSpot_);
-    if (active()) TT_LOG("fishing: context lost, closing spot");
+    TT_LOG("fishing: context lost, closing spot");
+    endSession();
+}
+
+void Fishing::endSession() {
+    if (active()) unloadAssets();
     state_ = State::Idle;
-    bobVisible_ = false;
-    camStarted_ = false;
     sessionSpot_ = 0;
-    setResultNone();
+    localTank_ = casts_ = 0;
+    bobVisible_ = rippleOn_ = camStarted_ = false;
+    avatar_ = nullptr;
+    touch_ = {};
+    touchCharge_ = false;
+    dpadAimHeld_ = 0;
+    pending_ = {};
+    pendingNewEntry_ = pendingNewRecord_ = false;
+    // Both screens cache catch text by revision, even across visits.
+    const unsigned revision = view_.revision;
+    view_ = {};
+    view_.revision = revision + 1;
 }
 
 void Fishing::shutdown() {
-    unloadAssets();
-    for (audio::SfxId& s : splash_) {
-        if (s != audio::kInvalidSfx) audio::freeSfx(s);
-        s = audio::kInvalidSfx;
-    }
+    endSession();
+    numAnchors_ = numSpots_ = 0;
+    player_ = nullptr;
+    net_ = nullptr;
 }
 
 void Fishing::loadAssets(int rod) {
     char path[96];
-    if (!linesLoaded_) {
-        snprintf(path, sizeof(path), "%sbob.ttm", kDataDir);
-        bob_.load(path);
-        snprintf(path, sizeof(path), "%sline.ttm", kDataDir);
-        line_.load(path);
-        snprintf(path, sizeof(path), "%sripples.ttm", kDataDir);
-        if (!ripples_.load(path)) TT_LOG("fishing: no ripples.ttm (tools/pipeline/bake_fishing_ripples.py)");
-        linesLoaded_ = true;
-    }
-    if (loadedRod_ != rod) {
-        if (rod_.loaded()) {
-            ::tt::gpu::frameSync();
-            rod_.unload();
-        }
-        snprintf(path, sizeof(path), "%srod_%d.ttm", kDataDir, rod);
-        if (!rod_.load(path)) TT_LOG("fishing: no rod model %s (tools/pipeline/bake_fishing.py)", path);
-        loadedRod_ = rod;
-    }
-    if (!sfxTried_) {
-        sfxTried_ = true;
-        for (int i = 0; i < 2; i++) {
-            snprintf(path, sizeof(path), "%ssplash%d.tsnd", kDataDir, i + 1);
-            splash_[i] = audio::loadSfx(path);
-        }
+    snprintf(path, sizeof(path), "%sbob.ttm", kDataDir);
+    bob_.load(path);
+    snprintf(path, sizeof(path), "%sline.ttm", kDataDir);
+    line_.load(path);
+    snprintf(path, sizeof(path), "%sripples.ttm", kDataDir);
+    if (!ripples_.load(path)) TT_LOG("fishing: no ripples.ttm (tools/pipeline/bake_fishing_ripples.py)");
+    snprintf(path, sizeof(path), "%srod_%d.ttm", kDataDir, rod);
+    if (!rod_.load(path)) TT_LOG("fishing: no rod model %s (tools/pipeline/bake_fishing.py)", path);
+    for (int i = 0; i < 2; i++) {
+        snprintf(path, sizeof(path), "%ssplash%d.tsnd", kDataDir, i + 1);
+        splash_[i] = audio::loadSfx(path);
     }
 }
 
@@ -127,24 +129,25 @@ void Fishing::unloadAssets() {
     bob_.unload();
     line_.unload();
     ripples_.unload();
-    loadedRod_ = -1;
-    linesLoaded_ = false;
+    for (audio::SfxId& s : splash_) {
+        if (s != audio::kInvalidSfx) audio::freeSfx(s);
+        s = audio::kInvalidSfx;
+    }
+    jntClock_ = 0;
     for (JntSlot& j : jnt_) {
         j.track.unload();
         j.path[0] = 0;
         j.failed = false;
+        j.used = 0;
     }
 }
 
 void Fishing::setZone(const Place& place) {
     static_assert(kMaxSpots == PlacePoints::kMaxSpots);
+    cancel();
     zoneId_ = place.zoneId();
     numAnchors_ = 0;
     numSpots_ = 0;
-    if (active() || state_ == State::Requesting) {
-        state_ = State::Idle;
-        bobVisible_ = false;
-    }
     for (int i = 0; i < place.numFishingSpots(); ++i) {
         const auto& p = place.fishingSpot(i);
         anchors_[numAnchors_++] = Spot{0, p.x, p.y, p.z, p.h, true};
@@ -243,39 +246,37 @@ void Fishing::setResultNone() {
 void Fishing::enter(const Spot& s, u32 nowMs) {
     cur_ = s;
     curLocal_ = s.doId == 0;
-    if (curLocal_) {
-        setState(State::Entering);
-    } else {
-        // DistributedFishingSpot.__handleEnterSphere -> d_requestEnter; the AI answers with
-        // setOccupied(avId) + setMovie(EnterMovie), or rejectEnter.
+    if (!curLocal_) {
+        // Only setOccupied(us) confirms ownership of a server spot.
         if (!net_ || !net_->sendFishRequestEnter(s.doId)) return;
         requestMs_ = nowMs;
         setState(State::Requesting);
         return;
     }
-    // Local mode starts the session at once.
-    sessionSpot_ = 0;
+    startSession();
+}
+
+void Fishing::startSession() {
+    setState(State::Entering);
+    sessionSpot_ = cur_.doId;
     camStartEye_ = player_->cameraEye();
     camStartTarget_ = player_->cameraTarget();
     camStarted_ = true;
     camT_ = 0.0f;
     aim_ = 0.0f;
     power_ = 0.0f;
-    gotResult_ = false;
     bobVisible_ = false;
     rodPitch_ = 35.0f;
     player_->reset(cur_.x, cur_.y, cur_.z, cur_.h);
     loadAssets(currentRod());
-    view_ = ui::FishingView{};
-    view_.practice = true;
+    view_.practice = curLocal_;
     view_.aimMax = fish::kFishingAngleMax;
-    view_.phase = ui::FishingView::kEntering;
+    syncView();
     setStatus("Getting ready to fish...");
-    TT_LOG("fishing: local spot at %.1f,%.1f,%.1f h %.0f (area %d)", double(cur_.x), double(cur_.y), double(cur_.z),
-           double(cur_.h), currentArea());
+    TT_LOG("fishing: %s spot %u at %.1f,%.1f,%.1f h %.0f (area %d)", curLocal_ ? "local" : "server",
+           unsigned(sessionSpot_), double(cur_.x), double(cur_.y), double(cur_.z), double(cur_.h), currentArea());
 }
 
-// Server confirmed our requestEnter (setOccupied(us) or EnterMovie).
 void Fishing::handleEvent(const net::Event& ev) {
     using net::EventType;
     if (!net_) return;
@@ -290,27 +291,7 @@ void Fishing::handleEvent(const net::Event& ev) {
         const net::FishingSpot* s = net_->findFishSpot(ev.doId);
         if (!s || ev.doId != cur_.doId) break;
         if (s->occupant == net_->avatarId() && state_ == State::Requesting) {
-            // Same start as local mode, but the spot is the server's.
-            const Spot spot = cur_;
-            sessionSpot_ = spot.doId;
-            camStartEye_ = player_->cameraEye();
-            camStartTarget_ = player_->cameraTarget();
-            camStarted_ = true;
-            camT_ = 0.0f;
-            aim_ = 0.0f;
-            power_ = 0.0f;
-            gotResult_ = false;
-            bobVisible_ = false;
-            rodPitch_ = 35.0f;
-            player_->reset(cur_.x, cur_.y, cur_.z, cur_.h);
-            loadAssets(currentRod());
-            view_ = ui::FishingView{};
-            view_.practice = false;
-            view_.aimMax = fish::kFishingAngleMax;
-            view_.phase = ui::FishingView::kEntering;
-            setState(State::Entering);
-            setStatus("Getting ready to fish...");
-            TT_LOG("fishing: sat down at server spot %u", unsigned(spot.doId));
+            startSession();
         } else if (s->occupant != net_->avatarId() && active() && sessionSpot_ == ev.doId) {
             beginLeave();
         }
@@ -345,15 +326,13 @@ void Fishing::beginLeave() {
 
 void Fishing::startCharge() {
     power_ = 0.0f;
-    bobVisible_ = false;
-    gotResult_ = false;
+    bobVisible_ = rippleOn_ = false;
     setResultNone();
     setState(State::Charging);
     setStatus("Release A to cast!");
 }
 
-void Fishing::releaseCast(u32 nowMs) {
-    (void)nowMs;
+void Fishing::releaseCast() {
     if (power_ < kMinPower) {
         setState(State::Ready);
         power_ = 0.0f;
@@ -374,7 +353,7 @@ void Fishing::releaseCast(u32 nowMs) {
             return;
         }
     }
-    const int maxTank = curLocal_ || !net_ || !net_->inZone() ? 20 : net_->ownFish().maxTank;
+    const int maxTank = curLocal_ || !net_ || !net_->inZone() ? kPracticeCapacity : net_->ownFish().maxTank;
     const int tank = curLocal_ || !net_ || !net_->inZone() ? localTank_ : net_->ownFish().tankCount;
     if (tank >= maxTank) {
         setState(State::Ready);
@@ -404,14 +383,13 @@ void Fishing::landBob(u32 nowMs) {
     setState(State::Waiting);
     waitTime_ = 0.0f;
     bobBob_ = 0.0f;
-    gotResult_ = false;
     // __showBob: Ripples under the angle node at the bob, on the water (waterLevel + 0.025), scale 0.4.
     {
         float rx, ry;
         rotH(cur_.h + castAim_, 0.0f, landing_.y, &rx, &ry);
         rippleX_ = cur_.x + rx;
         rippleY_ = cur_.y + ry;
-        rippleZ_ = fish::waterLevel(currentArea()) + 0.025f;
+        rippleZ_ = cur_.z + fish::waterLevel(currentArea()) + 0.025f;
         rippleH_ = cur_.h + castAim_;
         rippleStartMs_ = nowMs;
         rippleOn_ = true;
@@ -469,12 +447,9 @@ void Fishing::onPullIn(const net::FishMovieMsg& m) {
     default: break; // Nothing, OverTankLimit, quest items: nothing to show
     }
     pending_ = c;
-    gotResult_ = true;
-    if (state_ == State::Waiting || state_ == State::Casting) {
-        reelTime_ = 0.0f;
-        setState(State::Reeling);
-        setStatus("A bite!");
-    }
+    reelTime_ = 0.0f;
+    setState(State::Reeling);
+    setStatus("A bite!");
 }
 
 void Fishing::finishCatch(const fish::Catch& c, bool newEntry) {
@@ -541,6 +516,7 @@ void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
             if (d <= kEnterRadius && fabsf(player_->z() - list[i].z) < kEnterZRange && !player_->airborne()) {
                 list[i].armed = false;
                 enter(list[i], nowMs);
+                if (active()) in = {};
             }
         }
         return;
@@ -557,21 +533,26 @@ void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
     }
     dpadAimHeld_ = dpadAim;
     // ---- end padnav ----
-    bool aDown = (in.down & KEY_A) != 0, aHeld = (in.held & KEY_A) != 0, bDown = (in.down & KEY_B) != 0;
+    const bool bDown = (in.down & KEY_B) != 0;
+    const bool aDown = (in.down & KEY_A) && !bDown, aHeld = (in.held & KEY_A) != 0;
     // The touch screen's cast button (DistributedFishingSpot: press it and drag down; the drag
     // sets power and angle, letting go casts) and its Exit button.
     const ui::FishingTouch touch = touch_;
     touch_.started = touch_.released = touch_.exit = false;
-    if (touch.exit) bDown = true;
-    if (touch.started && (state_ == State::Ready || state_ == State::Result || state_ == State::Waiting)) {
+    // B cancels an adjustment. Exit always packs up, even during a cast or reel.
+    if (touch.exit || (bDown && state_ != State::Charging)) {
+        beginLeave();
+    } else if (bDown) {
+        touchCharge_ = false;
+        power_ = 0.0f;
+        setState(State::Ready);
+        setStatus("Hold A, then let go to cast!");
+    } else if (touch.started && (state_ == State::Ready || state_ == State::Result || state_ == State::Waiting)) {
         startCharge();
         touchCharge_ = true;
         setStatus("Drag down, then let go to cast!");
     }
-    in.pad = circlePosition{};
-    in.cstick = circlePosition{};
-    in.held = 0;
-    in.down = 0;
+    in = {};
     stateTime_ += dt;
     toonTime_ += dt;
 
@@ -594,9 +575,8 @@ void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
         break;
     case State::Ready:
     case State::Result:
-        camT_ = (stateTime_ + (state_ == State::Ready ? kEnterSec : 0.0f)) / kCamLerpSec;
+        camT_ = 1.0f;
         if (aDown) startCharge();
-        else if (bDown) beginLeave();
         break;
     case State::Charging:
         if (touchCharge_) {
@@ -607,21 +587,17 @@ void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
             if (!touch.dragging) {
                 touchCharge_ = false;
                 if (power_ > 0.0f) {
-                    releaseCast(nowMs);
+                    releaseCast();
                 } else {
                     setState(State::Ready);
                     setStatus("Drag down from Cast, then let go!");
                 }
             }
-        } else if (bDown) {
-            power_ = 0.0f;
-            setState(State::Ready);
-            setStatus("Hold A, then let go to cast!");
         } else if (aHeld) {
             power_ += dt / kChargeSec;
             if (power_ > 1.0f) power_ = 1.0f;
         } else {
-            releaseCast(nowMs);
+            releaseCast();
         }
         break;
     case State::Casting:
@@ -633,13 +609,10 @@ void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
         bobBob_ += dt;
         if (aDown) {
             startCharge();
-        } else if (bDown) {
-            beginLeave();
         } else if (curLocal_) {
             if (biteIn_ >= 0.0f && waitTime_ >= biteIn_) {
                 pending_ = fish::rollCatch(currentArea(), currentRod(), rng_);
                 pendingNewEntry_ = pendingNewRecord_ = false;
-                gotResult_ = true;
                 reelTime_ = 0.0f;
                 setState(State::Reeling);
                 setStatus("A bite!");
@@ -669,11 +642,8 @@ void Fishing::handleInput(Input& in, float dt, u32 nowMs, bool canEnter) {
             float bx, by;
             rotH(cur_.h, 0.0f, -(kRearmRadius + 0.5f), &bx, &by);
             player_->reset(cur_.x + bx, cur_.y + by, cur_.z, cur_.h);
-            if (curLocal_) localTank_ = 0; // practice bucket empties when we leave
-            state_ = State::Idle;
-            camStarted_ = false;
             TT_LOG("fishing: left the spot after %d casts", casts_);
-            casts_ = 0;
+            endSession();
             return;
         }
         break;
@@ -707,7 +677,7 @@ void Fishing::syncView() {
     view_.beans = online ? net_->ownStats().money : -1;
     if (curLocal_ || !online) {
         view_.tank = localTank_;
-        view_.tankMax = 20;
+        view_.tankMax = kPracticeCapacity;
     } else {
         view_.tank = net_->ownFish().tankCount;
         view_.tankMax = net_->ownFish().maxTank;

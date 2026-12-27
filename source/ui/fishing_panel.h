@@ -8,6 +8,8 @@
 #include <3ds.h>
 #include <citro2d.h>
 
+#include "render/model.h"
+
 namespace tt::ui {
 
 struct FishingView {
@@ -49,6 +51,7 @@ struct FishingTouch {
 class FishingPanel {
 public:
     bool init();
+    void close(); // discard the current drag and release the dock atlas
     void shutdown();
     // Touch on the Cast / Exit buttons; returns the keys used.
     u32 handleInput(u32 down, u32 held, const touchPosition& t);
@@ -66,6 +69,8 @@ private:
     FishingTouch touch_{};
     float touchX0_ = 0.0f, touchY0_ = 0.0f;
     bool exitDown_ = false;
+    render::Model gui_;
+    bool guiTried_ = false;
     C2D_TextBuf buf_ = nullptr;
     C2D_Text lines_[kMaxLines];
     int numLines_ = 0;

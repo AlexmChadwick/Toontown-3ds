@@ -909,6 +909,8 @@ int main() {
         // If the selected Toon disappeared while offline, let the player
         // pick from the new roster. A fatal disconnect returns to the title.
         if (netStarted && zoneCard.returnToFrontEnd(net, cleanupZoneLoad)) {
+            fishing.cancel();
+            ui.fishingPanel().close();
             remoteToons.clear();
             transition.reset(); // a transition in progress is abandoned with the session
             cancelRewardMusic();
@@ -2041,7 +2043,7 @@ int main() {
         // ---- qafix: retire context panels before dispatching any input ----
         const bool exclusivePanel = battle.active() || trolley.seated() || minigame.active() || golf.active() || racing.driving(); // ---- racing2 ----
         const bool lostPanelContext = netStarted && !net.inZone();
-        if (exclusivePanel || lostPanelContext || (fishing.active() && !transition.idle())) fishing.cancel();
+        if (exclusivePanel || lostPanelContext || !transition.idle()) fishing.cancel();
         ui.syncContext(net, place.zoneId(), lostPanelContext, exclusivePanel, fishing.active(),
                        trolley.seated() || minigame.active() || golf.active() || racing.hudVisible()); // ---- racing2 ----
         // ---- end qafix ----
@@ -2225,7 +2227,7 @@ int main() {
         player.setPlatform(boat.deck(), boat.x(), boat.y(), boat.z(), boat.heading());
         fishing.setTouch(ui.fishingPanel().touch()); // the touch Cast button (gesture events once)
         ui.fishingPanel().clearTouchEvents();
-        fishing.handleInput(in, dt, tt::net::plat::nowMs(), transition.idle() && !exclusivePanel &&
+        fishing.handleInput(in, dt, tt::net::plat::nowMs(), transition.idle() && !exclusivePanel && !lostPanelContext &&
                             !shop.active() && !tailor.active() && !serviceClerks.active() && !talk.locked());
         tt::prof::lap(tt::prof::kNet);
         racing.update(net, in, dt, player.x(), player.y(), player.z(), tt::net::plat::nowMs());

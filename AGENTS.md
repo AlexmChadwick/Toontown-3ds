@@ -848,6 +848,12 @@ server.
 - ✅ **Fishing** (practice mode; the stock AI spawns no spots), the **Gag Shop clerk**,
   **boat riding**, **minimaps**, the **Gags tab**, a **frame profiler** (Debug tab),
   and **sounds** (doors, teleport, place music, ambience).
+  - Fishing practice keeps a 20-fish bucket for one visit. End the visit on
+    departure, context loss, zone change or shutdown. Clear gestures and
+    pending catches, release hand tracks and splash sounds, and fence the
+    models and dock atlas before freeing them. Keep catch text revisions
+    distinct across visits. The server owns the real bucket and jellybeans.
+    Run `tools/fishing_test/run.sh` on Linux for the rules and controller.
 - ✅ **Place transitions** (`world/transition.*`, `docs/design/transitions.md`):
   - door, tunnel and teleport movies, plus death
   - tunnels run from the tunnel model's `tunnel_origin`, and doors from `.pts` door anchors

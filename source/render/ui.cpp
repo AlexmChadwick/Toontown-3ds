@@ -207,6 +207,7 @@ void Ui::syncContext(net::Client& client, unsigned zone, bool lost, bool exclusi
     contextZone_ = zone;
     contextGroups_ = &client.groups();
     contextSelf_ = client.avatarId();
+    if (!fishing) fishingPanel_.close();
     contextFishing_ = fishing;
     contextInfo_ = info;
     if (changed || lost || exclusive) {

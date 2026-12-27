@@ -50,6 +50,7 @@ public:
     void handleInput(Input& in, float dt, u32 nowMs, bool canEnter);
     // This frame's touch gesture from the bottom-screen panel (call before handleInput).
     void setTouch(const ui::FishingTouch& t) {
+        if (!active()) return;
         const bool started = touch_.started, released = touch_.released, exit = touch_.exit;
         touch_ = t;
         touch_.started |= started, touch_.released |= released, touch_.exit |= exit;
@@ -76,12 +77,14 @@ private:
     void collectSpots();
     bool serverMode() const;
     void enter(const Spot& s, u32 nowMs);
+    void startSession();
+    void endSession();
     void beginLeave();
     void setState(State s);
     void setStatus(const char* text);
     void setResultNone();
     void startCharge();
-    void releaseCast(u32 nowMs);
+    void releaseCast();
     void finishCatch(const fish::Catch& c, bool newEntry);
     void onPullIn(const net::FishMovieMsg& m);
     void loadAssets(int rod);
@@ -139,7 +142,6 @@ private:
     fish::Catch pending_{};
     bool pendingNewEntry_ = false;
     bool pendingNewRecord_ = false; // FishItemNewRecord (pendingNewEntry_ covers both)
-    bool gotResult_ = false;
     float rodPitch_ = 35.0f;
     float bobBob_ = 0.0f;
 
@@ -158,10 +160,7 @@ private:
     u32 rippleStartMs_ = 0;
     bool rippleOn_ = false;
     float rippleX_ = 0, rippleY_ = 0, rippleZ_ = 0, rippleH_ = 0;
-    int loadedRod_ = -1;
-    bool linesLoaded_ = false;
     audio::SfxId splash_[2] = {audio::kInvalidSfx, audio::kInvalidSfx};
-    bool sfxTried_ = false;
 
     ui::FishingView view_;
 };

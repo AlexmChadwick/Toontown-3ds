@@ -3,7 +3,7 @@
 #include "ui/theme.h"
 #include "ui/fishing_gui_atlas.h"
 #include "core/log.h"
-#include "render/model.h"
+#include "core/gpu_sync.h"
 #include <cmath>
 
 #include <cstdio>
@@ -18,9 +18,6 @@ const u32 kPanelFill = theme::kGrey;
 const u32 kAccentCol = theme::kRedDark;
 const u32 kWhiteCol = theme::kInk;
 const u32 kDimCol = theme::kInkSoft;
-const u32 kGreen = C2D_Color32(0x5C, 0xD0, 0x5C, 0xFF);
-const u32 kYellow = C2D_Color32(0xF0, 0xE0, 0x30, 0xFF);
-const u32 kRed = C2D_Color32(0xE8, 0x50, 0x40, 0xFF);
 
 // Line slots in lines_.
 enum Line : int {
@@ -37,7 +34,19 @@ bool FishingPanel::init() {
     return buf_ != nullptr;
 }
 
+void FishingPanel::close() {
+    touch_ = {};
+    exitDown_ = false;
+    revision_ = 0xFFFFFFFFu;
+    if (gui_.loaded()) {
+        gpu::frameSync();
+        gui_.unload();
+    }
+    guiTried_ = false;
+}
+
 void FishingPanel::shutdown() {
+    close();
     if (buf_) C2D_TextBufDelete(buf_);
     buf_ = nullptr;
 }
@@ -80,9 +89,6 @@ void FishingPanel::reparse(const FishingView& v) {
 
 namespace {
 
-render::Model gGui;
-bool gGuiTried = false;
-
 // Layout: fishingGui at 80 px per aspect2d unit across the 320 px screen (its 4-unit boards fill
 // the width), boards on the bottom edge. The Cast button is drawn larger for a fingertip, and the
 // arrow at 1.4x the gui scale so a full-power tail ends near the boards.
@@ -106,7 +112,7 @@ constexpr float kExitCx = 296.0f, kExitCy = 182.0f, kExitSize = 34.0f;
 } // namespace
 
 void FishingPanel::drawPart(int part, float x, float y, float w, float h, const C2D_ImageTint* tint, float z) {
-    C3D_Tex* tex = gGui.loaded() ? gGui.texture(0) : nullptr;
+    C3D_Tex* tex = gui_.texture(0);
     if (!tex) return;
     const FishGuiRect& r = kFishGuiRects[part];
     Tex3DS_SubTexture sub{uint16_t(r.w), uint16_t(r.h), r.x / kFishGuiAtlas, 1.0f - r.y / kFishGuiAtlas,
@@ -116,7 +122,7 @@ void FishingPanel::drawPart(int part, float x, float y, float w, float h, const 
 }
 
 void FishingPanel::drawPartRotated(int part, float cx, float cy, float w, float h, float rad, const C2D_ImageTint* tint) {
-    C3D_Tex* tex = gGui.loaded() ? gGui.texture(0) : nullptr;
+    C3D_Tex* tex = gui_.texture(0);
     if (!tex) return;
     const FishGuiRect& r = kFishGuiRects[part];
     Tex3DS_SubTexture sub{uint16_t(r.w), uint16_t(r.h), r.x / kFishGuiAtlas, 1.0f - r.y / kFishGuiAtlas,
@@ -162,9 +168,9 @@ u32 FishingPanel::handleInput(u32 down, u32 held, const touchPosition& t) {
 
 void FishingPanel::draw(const FishingView& v, float contentHeight) {
     if (!buf_) return;
-    if (!gGuiTried) {
-        gGuiTried = true;
-        if (!gGui.load("romfs:/baked/fishing_gui.ttm")) TT_LOG("fishing: no fishing_gui.ttm");
+    if (!guiTried_) {
+        guiTried_ = true;
+        if (!gui_.load("romfs:/baked/fishing_gui.ttm")) TT_LOG("fishing: no fishing_gui.ttm");
     }
     if (v.revision != revision_ || v.tank != lastTank_ || v.tankMax != lastTankMax_ || v.beans != lastBeans_ ||
         v.rod != lastRod_ || v.practice != lastPractice_ || v.result != lastResult_ || v.phase != lastPhase_ || strcmp(v.status, lastStatus_)) {
@@ -209,7 +215,7 @@ void FishingPanel::draw(const FishingView& v, float contentHeight) {
         }
     }
 
-    if (!gGui.loaded()) { // the art is missing: the old text hint at least
+    if (!gui_.loaded()) { // the art is missing: the old text hint at least
         text(kLHint, 12, contentHeight - 22, 0.4f, kDimCol);
         return;
     }
