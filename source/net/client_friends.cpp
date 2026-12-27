@@ -34,6 +34,7 @@ TT_FSIG(DistributedToon, teleportResponse, "u32,i8,u32,u32,u32");
 TT_FSIG(DistributedToon, teleportGiveup, "u32");
 TT_FSIG(FriendManager, friendQuery, "i32");
 TT_FSIG(FriendManager, cancelFriendQuery, "i32");
+TT_FSIG(FriendManager, inviteeFriendConsidering, "i8,i32");
 TT_FSIG(FriendManager, inviteeFriendResponse, "i8,i32");
 TT_FSIG(FriendManager, friendConsidering, "i8,i32");
 TT_FSIG(FriendManager, friendResponse, "i8,i32");
@@ -53,14 +54,19 @@ void Client::friendsUpdate() {
     FriendRequest& q = friends_.request;
     if ((q.state == RequestState::Checking || q.state == RequestState::Asking) && now_ - q.sinceMs > kRequestTimeoutMs) {
         q.state = RequestState::NotAvailable;
-        FriendEvent ev{FriendEventType::RequestUpdate, q.targetId};
-        friends_.events[friends_.evHead++ % 32] = ev;
+        friendsPush(FriendEventType::RequestUpdate, q.targetId);
     }
+}
+
+void Client::friendsPush(FriendEventType type, uint32_t doId) {
+    // Keep the newest events. Unsigned distance also works across counter wrap.
+    if (friends_.evHead - friends_.evTail >= kFriendEventQueue) ++friends_.evTail;
+    friends_.events[friends_.evHead++ % kFriendEventQueue] = {type, doId, friends_.logSerial};
 }
 
 bool Client::pollFriendEvent(FriendEvent& out) {
     if (friends_.evTail == friends_.evHead) return false;
-    out = friends_.events[friends_.evTail++ % 32];
+    out = friends_.events[friends_.evTail++ % kFriendEventQueue];
     return true;
 }
 
@@ -88,27 +94,36 @@ void Client::friendsHandleLeaving(uint32_t doId) {
     if (friends_.request.targetId == doId &&
         (friends_.request.state == RequestState::Checking || friends_.request.state == RequestState::Asking)) {
         friends_.request.state = RequestState::WentAway;
-        friends_.events[friends_.evHead++ % 32] = FriendEvent{FriendEventType::RequestUpdate, doId};
+        friendsPush(FriendEventType::RequestUpdate, doId);
     }
 }
 
+void Client::friendsLogWhisper(uint32_t otherId, WhisperKind kind, uint16_t index, const char* text) {
+    Whisper& w = friends_.log[(friends_.logHead + friends_.logCount) % kWhisperLogLen];
+    if (friends_.logCount < kWhisperLogLen) ++friends_.logCount;
+    else friends_.logHead = (friends_.logHead + 1) % kWhisperLogLen;
+    ++friends_.logSerial;
+    const bool outgoing = kind == WhisperKind::Outgoing;
+    w = Whisper{};
+    w.fromId = outgoing ? avatarId_ : otherId;
+    w.toId = outgoing ? otherId : avatarId_;
+    w.kind = kind;
+    w.index = index;
+    w.ms = now_;
+    if (const RemoteToon* t = findToon(otherId)) snprintf(w.name, sizeof(w.name), "%s", t->name);
+    else if (const FriendInfo* f = findFriend(otherId)) memcpy(w.name, f->name, sizeof(w.name));
+    if (text) snprintf(w.text, sizeof(w.text), "%.*s", int(sizeof(w.text)) - 1, text);
+    if (!outgoing) friendsPush(FriendEventType::Whisper, otherId);
+}
+
+const Whisper* Client::whisperForEvent(const FriendEvent& event) const {
+    // The log can wrap before the larger event queue drains, even for one sender.
+    const uint32_t age = friends_.logSerial - event.whisperSerial;
+    if (event.type != FriendEventType::Whisper || age >= uint32_t(numWhispers())) return nullptr;
+    return &whisperAt(numWhispers() - 1 - int(age));
+}
+
 bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) {
-    auto push = [&](FriendEventType t, uint32_t id) { friends_.events[friends_.evHead++ % 32] = FriendEvent{t, id}; };
-    auto logWhisper = [&](uint32_t from, WhisperKind kind, uint16_t index, const char* text) {
-        Whisper& w = friends_.log[(friends_.logHead + friends_.logCount) % kWhisperLogLen];
-        if (friends_.logCount < kWhisperLogLen) friends_.logCount++;
-        else friends_.logHead = (friends_.logHead + 1) % kWhisperLogLen;
-        w = Whisper{};
-        w.fromId = from;
-        w.toId = avatarId_;
-        w.kind = kind;
-        w.index = index;
-        w.ms = now_;
-        if (const RemoteToon* t = findToon(from)) snprintf(w.name, sizeof(w.name), "%s", t->name);
-        else if (const FriendInfo* f = findFriend(from)) memcpy(w.name, f->name, sizeof(w.name)); // both kNameLen
-        if (text) snprintf(w.text, sizeof(w.text), "%.*s", int(sizeof(w.text)) - 1, text);
-        push(FriendEventType::Whisper, from);
-    };
     if (doId == avatarId_ && avatarId_ != 0) {
         if (fieldId == dc::DistributedToon::k_setWhisperSCFrom || fieldId == dc::DistributedToon::k_setWhisperSCCustomFrom ||
             fieldId == dc::DistributedToon::k_setWhisperSCEmoteFrom) {
@@ -118,7 +133,7 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
             const WhisperKind kind = fieldId == dc::DistributedToon::k_setWhisperSCFrom         ? WhisperKind::SpeedChat
                                      : fieldId == dc::DistributedToon::k_setWhisperSCCustomFrom ? WhisperKind::Custom
                                                                                                : WhisperKind::Emote;
-            logWhisper(from, kind, index, nullptr);
+            friendsLogWhisper(from, kind, index, nullptr);
             TT_LOG("net: whisper %u from %u", unsigned(index), unsigned(from));
             return true;
         }
@@ -128,7 +143,7 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
             if (!r.ok()) return true;
             char text[quest::kScLen];
             if (!quest::decodeScToontask(taskId, toNpc, progress, msgIndex, text, sizeof(text))) return true;
-            logWhisper(from, WhisperKind::ToonTask, 0, text);
+            friendsLogWhisper(from, WhisperKind::ToonTask, 0, text);
             TT_LOG("net: chat rx whisper sctask from %u \"%.80s\"", unsigned(from), text);
             return true;
         }
@@ -136,34 +151,39 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
             const uint32_t about = r.u32();
             char text[kWhisperTextLen];
             r.string(text, sizeof(text));
-            if (r.ok()) logWhisper(about, WhisperKind::System, 0, text);
+            if (r.ok()) friendsLogWhisper(about, WhisperKind::System, 0, text);
             return true;
         }
         if (fieldId == dc::DistributedToon::k_setFriendsList) {
-            const uint16_t bytes = r.u16();
-            friends_.numFriends = 0;
-            for (uint16_t i = 0; i + 5 <= bytes && r.ok(); i += 5) {
-                const uint32_t id = r.u32();
-                const uint8_t code = r.u8();
-                if (friends_.numFriends < kMaxFriends) {
-                    FriendInfo& f = friends_.list[friends_.numFriends++];
-                    f = FriendInfo{};
-                    f.doId = id;
-                    f.code = code;
-                    if (const RemoteToon* t = findToon(id)) {
-                        f.nearby = true;
-                        f.hasName = true;
-                        snprintf(f.name, sizeof(f.name), "%s", t->name);
-                    }
+            // Take the entire array before replacing the list. Excess entries must
+            // still be consumed so the next owner field starts at the right byte.
+            constexpr int kEntryBytes = 5; // u32 friendId, u8 friendCode
+            const Bytes bytes = r.blob();
+            if (!r.ok() || bytes.len % kEntryBytes != 0) {
+                r.fail();
+                return true;
+            }
+            DatagramReader entries(bytes.data, bytes.len);
+            const int count = int(bytes.len / kEntryBytes);
+            friends_.numFriends = count < kMaxFriends ? count : kMaxFriends;
+            for (int i = 0; i < friends_.numFriends; ++i) {
+                FriendInfo& f = friends_.list[i];
+                f = FriendInfo{};
+                f.doId = entries.u32();
+                f.code = entries.u8();
+                if (const RemoteToon* t = findToon(f.doId)) {
+                    f.nearby = true;
+                    f.hasName = true;
+                    snprintf(f.name, sizeof(f.name), "%s", t->name);
                 }
             }
-            push(FriendEventType::ListChanged, 0);
+            friendsPush(FriendEventType::ListChanged, 0);
             return true;
         }
         if (fieldId == dc::DistributedToon::k_friendsNotify) {
             const int32_t who = r.i32();
             friends_.notifyStatus = r.i8();
-            if (r.ok()) push(FriendEventType::Notify, static_cast<uint32_t>(who));
+            if (r.ok()) friendsPush(FriendEventType::Notify, static_cast<uint32_t>(who));
             return true;
         }
         if (fieldId == dc::DistributedToon::k_teleportQuery) {
@@ -181,7 +201,7 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
                 w.u32(cfg_.zoneId);
                 finish(w);
             }
-            push(FriendEventType::TeleportAsked, requester);
+            friendsPush(FriendEventType::TeleportAsked, requester);
             return true;
         }
         if (fieldId == dc::DistributedToon::k_teleportResponse) {
@@ -193,7 +213,7 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
             t.zoneId = r.u32();
             t.ms = now_;
             t.valid = r.ok();
-            push(FriendEventType::TeleportResult, t.avId);
+            friendsPush(FriendEventType::TeleportResult, t.avId);
             return true;
         }
         return false;
@@ -213,7 +233,7 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
                       : yesNo == 7 ? RequestState::OtherTooMany
                                    : RequestState::NotAvailable;
             q.sinceMs = now_;
-            push(FriendEventType::RequestUpdate, q.targetId);
+            friendsPush(FriendEventType::RequestUpdate, q.targetId);
         } else if (fieldId == dc::FriendManager::k_friendResponse) {
             const int8_t yesNoMaybe = r.i8();
             r.i32();
@@ -222,27 +242,27 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
                       : yesNoMaybe == 2 ? RequestState::Maybe
                       : yesNoMaybe == 3 ? RequestState::TooMany
                                         : RequestState::No;
-            push(FriendEventType::RequestUpdate, q.targetId);
+            friendsPush(FriendEventType::RequestUpdate, q.targetId);
         } else if (fieldId == dc::FriendManager::k_inviteeFriendQuery) {
-            FriendInvite& in = friends_.invite;
-            in = FriendInvite{};
+            FriendInvite in;
             in.inviterId = static_cast<uint32_t>(r.i32());
             r.string(in.name, sizeof(in.name));
             Bytes b = r.blob();
             in.hasDna = r.ok() && b.len == kDnaSize;
             if (in.hasDna) memcpy(in.dna, b.data, kDnaSize);
             in.context = r.i32();
+            if (!r.ok()) return true;
+            // There is one pending invite slot. Answer busy without replacing it.
+            DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+            TT_NET_UPDATE(w, friends_.managerId, FriendManager, inviteeFriendConsidering);
+            w.i8(friends_.invite.active ? 0 : 1);
+            w.i32(in.context);
+            if (!finish(w) || friends_.invite.active) return true;
             in.sinceMs = now_;
-            in.active = r.ok();
-            if (in.active) {
-                // inviteeFriendConsidering(1, context): we are showing the question.
-                DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
-                TT_NET_UPDATE(w, friends_.managerId, FriendManager, inviteeFriendConsidering);
-                w.i8(1);
-                w.i32(in.context);
-                finish(w);
-                push(FriendEventType::InviteIn, in.inviterId);
-            }
+            in.active = true;
+            friends_.invite = in;
+            if (numFriends() >= kMaxFriends) answerInvite(false);
+            else friendsPush(FriendEventType::InviteIn, in.inviterId);
         } else if (fieldId == dc::FriendManager::k_inviteeCancelFriendQuery) {
             const int32_t ctx = r.i32();
             if (r.ok() && friends_.invite.active && friends_.invite.context == ctx) {
@@ -251,7 +271,7 @@ bool Client::friendsHandleSetField(DatagramReader& r, uint32_t doId, uint16_t fi
                 TT_NET_UPDATE(w, friends_.managerId, FriendManager, inviteeAcknowledgeCancel);
                 w.i32(ctx);
                 finish(w);
-                push(FriendEventType::InviteCancelled, friends_.invite.inviterId);
+                friendsPush(FriendEventType::InviteCancelled, friends_.invite.inviterId);
             }
         } else {
             skipField(r, fieldId);
@@ -269,16 +289,7 @@ bool Client::sendWhisperSC(uint32_t toDoId, uint16_t msgIndex) {
     w.u16(msgIndex);
     if (!finish(w)) return false;
     TT_LOG("net: chat tx whisper sc %u to %u", unsigned(msgIndex), unsigned(toDoId));
-    Whisper& o = friends_.log[(friends_.logHead + friends_.logCount) % kWhisperLogLen];
-    if (friends_.logCount < kWhisperLogLen) friends_.logCount++;
-    else friends_.logHead = (friends_.logHead + 1) % kWhisperLogLen;
-    o = Whisper{};
-    o.fromId = avatarId_;
-    o.toId = toDoId;
-    o.kind = WhisperKind::Outgoing;
-    o.index = msgIndex;
-    o.ms = now_;
-    if (const RemoteToon* t = findToon(toDoId)) snprintf(o.name, sizeof(o.name), "%s", t->name);
+    friendsLogWhisper(toDoId, WhisperKind::Outgoing, msgIndex, nullptr);
     return true;
 }
 
@@ -294,16 +305,7 @@ bool Client::sendWhisperSCToontask(uint32_t toDoId, uint32_t taskId, uint32_t to
     w.u8(msgIndex);
     if (!finish(w)) return false;
     TT_LOG("net: chat tx whisper sctask %u/%u to %u", unsigned(taskId), unsigned(msgIndex), unsigned(toDoId));
-    Whisper& o = friends_.log[(friends_.logHead + friends_.logCount) % kWhisperLogLen];
-    if (friends_.logCount < kWhisperLogLen) friends_.logCount++;
-    else friends_.logHead = (friends_.logHead + 1) % kWhisperLogLen;
-    o = Whisper{};
-    o.fromId = avatarId_;
-    o.toId = toDoId;
-    o.kind = WhisperKind::Outgoing;
-    o.ms = now_;
-    if (text) snprintf(o.text, sizeof(o.text), "%.*s", int(sizeof(o.text)) - 1, text);
-    if (const RemoteToon* t = findToon(toDoId)) snprintf(o.name, sizeof(o.name), "%s", t->name);
+    friendsLogWhisper(toDoId, WhisperKind::Outgoing, 0, text);
     return true;
 }
 
@@ -318,6 +320,10 @@ bool Client::requestFriend(uint32_t avId) {
         return false;
     }
     if (state_ != State::InZone) return false;
+    if (numFriends() >= kMaxFriends) {
+        q.state = RequestState::TooMany;
+        return false;
+    }
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, friends_.managerId, FriendManager, friendQuery);
     w.i32(static_cast<int32_t>(avId));
@@ -342,7 +348,8 @@ bool Client::answerInvite(bool accept) {
     if (!in.active || !friends_.managerId) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, friends_.managerId, FriendManager, inviteeFriendResponse);
-    w.i8(accept ? 1 : 0);
+    // The list can fill while the invitation is pending. Response 3 means full.
+    w.i8(numFriends() >= kMaxFriends ? 3 : (accept ? 1 : 0));
     w.i32(in.context);
     in.active = false;
     return finish(w);

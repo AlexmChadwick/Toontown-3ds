@@ -3107,14 +3107,13 @@ int main() {
                 // Whispers and friend invites (net/client_friends.cpp) as top-screen toasts.
                 tt::net::FriendEvent fe;
                 while (net.pollFriendEvent(fe)) {
-                    if (fe.type == tt::net::FriendEventType::Whisper && net.numWhispers() > 0) {
-                        const tt::net::Whisper& w = net.whisperAt(net.numWhispers() - 1);
-                        const char* said = w.kind == tt::net::WhisperKind::SpeedChat ? tt::sc::phraseText(w.index) : w.text;
-                        snprintf(toastBuf, sizeof(toastBuf), "%s whispers: %s", w.name[0] ? w.name : "A toon",
+                    if (const tt::net::Whisper* w = net.whisperForEvent(fe)) {
+                        const char* said = w->kind == tt::net::WhisperKind::SpeedChat ? tt::sc::phraseText(w->index) : w->text;
+                        snprintf(toastBuf, sizeof(toastBuf), "%s whispers: %s", w->name[0] ? w->name : "A toon",
                                  said ? said : "...");
                         toast = toastBuf;
                         toastAge = 0.0f;
-                        ui.logChat(w.name[0] ? w.name : "A toon", said, true, false, static_cast<u32>(osGetTime()));
+                        ui.logChat(w->name[0] ? w->name : "A toon", said, true, false, static_cast<u32>(osGetTime()));
                     } else if (fe.type == tt::net::FriendEventType::TeleportResult) {
                         net.groupsOnTeleportResult();
                     } else if (fe.type == tt::net::FriendEventType::InviteIn && net.pendingInvite()) {

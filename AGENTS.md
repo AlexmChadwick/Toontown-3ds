@@ -85,6 +85,10 @@ on 2026-10-23.
   - `setSmStop` (81): send it when movement stops.
   - `setAnimState("run"|"walk"|"neutral", int16/1000 multiplier, T)` (479).
 - **Heartbeat.** Send `CLIENT_HEARTBEAT(5)` every 10 s. The server times out at 60 s.
+- **Friends.** Validate the entire five-byte-entry array before replacing the
+  first 50 friends. Preserve the latest 32 events and 16 incoming or outgoing
+  whispers. Resolve each whisper event with `whisperForEvent` and skip evicted
+  lines. Exercise the limits with `tools/sc_test/run.sh`.
 - **Anti-cheat.** Sending any field that is not `clsend`, or not `ownsend` on our own
   object, gets us disconnected. The client must whitelist outgoing fields at compile
   time.

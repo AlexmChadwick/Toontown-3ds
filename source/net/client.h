@@ -1151,6 +1151,7 @@ struct OwnStats {
 // ===================== friends / whispers (docs/design/friends.md) =====================
 // Implemented in client_friends.cpp. Self-contained: own types, own event queue.
 constexpr int kMaxFriends = 50;        // OTPGlobals.MaxFriends
+constexpr int kFriendEventQueue = 32;
 constexpr int kWhisperLogLen = 16;
 constexpr int kWhisperTextLen = 96;
 
@@ -1212,7 +1213,7 @@ enum class FriendEventType : uint8_t {
     InviteIn,         // pendingInvite() is set
     InviteCancelled,  // the inviter withdrew (pendingInvite() cleared)
     RequestUpdate,    // friendRequest().state changed
-    Whisper,          // a new whisper (last entry of the log); doId = sender
+    Whisper,          // doId = sender, whisperForEvent() resolves the retained line
     TeleportResult,   // teleportResult() updated
     TeleportAsked,    // someone sent us teleportQuery (we answered automatically); doId = requester
     Notify,           // friendsNotify: doId = who, see notifyStatus()
@@ -1220,6 +1221,7 @@ enum class FriendEventType : uint8_t {
 struct FriendEvent {
     FriendEventType type;
     uint32_t doId;
+    uint32_t whisperSerial = 0;
 };
 // State (kept in Client::friends_).
 struct FriendsState {
@@ -1230,9 +1232,10 @@ struct FriendsState {
     FriendInvite invite;
     Whisper log[kWhisperLogLen] = {};
     int logHead = 0, logCount = 0;          // ring; logHead = oldest
+    uint32_t logSerial = 0;                 // advances on incoming and outgoing lines
     TeleportResult teleport;
     int8_t notifyStatus = 0;
-    FriendEvent events[32] = {};
+    FriendEvent events[kFriendEventQueue] = {};
     uint32_t evHead = 0, evTail = 0;
     uint32_t teleportAskId = 0;             // the toon our last teleportQuery went to
 };
@@ -1873,7 +1876,11 @@ public:
     // RequestState::NoManager and sends nothing.
     bool friendsAvailable() const { return friends_.managerId != 0; }
     int numFriends() const { return friends_.numFriends; }
-    const FriendInfo& friendAt(int i) const { return friends_.list[i]; }
+    // Invalid indices return an empty record, including after a shorter list or reset.
+    const FriendInfo& friendAt(int i) const {
+        static constexpr FriendInfo empty{};
+        return i >= 0 && i < numFriends() ? friends_.list[i] : empty;
+    }
     const FriendInfo* findFriend(uint32_t doId) const;
     bool isFriend(uint32_t doId) const { return findFriend(doId) != nullptr; }
     bool sendWhisperSC(uint32_t toDoId, uint16_t msgIndex);
@@ -1887,7 +1894,11 @@ public:
     const FriendInvite* pendingInvite() const { return friends_.invite.active ? &friends_.invite : nullptr; }
     bool answerInvite(bool accept);
     int numWhispers() const { return friends_.logCount; }
-    const Whisper& whisperAt(int i) const { return friends_.log[(friends_.logHead + i) % kWhisperLogLen]; } // 0 = oldest
+    const Whisper& whisperAt(int i) const { // 0 = oldest
+        static constexpr Whisper empty{};
+        return i >= 0 && i < numWhispers() ? friends_.log[(friends_.logHead + i) % kWhisperLogLen] : empty;
+    }
+    const Whisper* whisperForEvent(const FriendEvent& event) const;
     bool sendTeleportQuery(uint32_t avId);
     void sendTeleportGiveup(uint32_t avId);
     const TeleportResult& teleportResult() const { return friends_.teleport; }
@@ -2304,8 +2315,7 @@ private:
     void friendsUpdate();
     void friendsReset();
     void friendsPush(FriendEventType type, uint32_t doId);
-    void friendsLogWhisper(uint32_t otherId, WhisperKind kind, uint16_t index, const char* text,
-                           const char* nameIfUnknown = nullptr);
+    void friendsLogWhisper(uint32_t otherId, WhisperKind kind, uint16_t index, const char* text);
     void friendsSetRequest(RequestState s);
     const char* friendsNameOf(uint32_t doId) const;
     void friendsAnswerTeleportQuery(uint32_t requesterId);
