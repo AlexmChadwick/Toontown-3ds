@@ -48,6 +48,11 @@ public:
     // No ticket without a running worker. takeOpen transfers the descriptor
     // to the caller, or returns -1. Cancel any ticket that was not taken.
     static LoadTicket requestOpen(const char* path);
+
+    // A read-only destination test on the same low-priority queue. The
+    // worker receives only a zone number, never a reference to live state.
+    using ZoneCheck = bool (*)(u32);
+    static LoadTicket requestZoneCheck(u32 zone, ZoneCheck check);
     static int takeOpen(LoadTicket t);
 
     // Optional small-file read, same low priority as an open. One sound

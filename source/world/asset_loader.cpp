@@ -18,7 +18,9 @@ namespace tt::world {
 namespace {
 
 enum class SlotState : u8 { Free, Queued, Loading, Ready, Failed, Cancelled };
-enum class Kind : u8 { Model, Anim, Open };
+enum class Kind : u8 { Model, Anim, Open, ZoneCheck };
+
+bool optional(Kind kind) { return kind == Kind::Open || kind == Kind::ZoneCheck; }
 
 struct Slot {
     SlotState state = SlotState::Free;
@@ -26,6 +28,8 @@ struct Slot {
     u16 gen = 1;
     u32 seq = 0; // request order (oldest first)
     char path[112] = {};
+    AssetLoader::ZoneCheck check = nullptr;
+    u32 zone = 0;
     render::Model model;
     render::Anim anim;
     int fd = -1;
@@ -71,17 +75,19 @@ bool step() {
     LightLock_Lock(&gLock);
     for (Slot& s : gSlots) {
         if (s.state != SlotState::Queued) continue;
-        // Keep optional opens behind visible assets, FIFO within each class.
-        if (job && job->kind != Kind::Open && s.kind == Kind::Open) continue;
-        if (!job || (job->kind == Kind::Open && s.kind != Kind::Open) ||
-            static_cast<s32>(s.seq - job->seq) < 0) job = &s;
+        // Keep speculative work behind visible assets, FIFO within each class.
+        if (job && optional(job->kind) != optional(s.kind)) {
+            if (!optional(s.kind)) job = &s;
+        } else if (!job || static_cast<s32>(s.seq - job->seq) < 0) job = &s;
     }
     if (job) job->state = SlotState::Loading;
     LightLock_Unlock(&gLock);
     if (!job) return false;
 
     bool ok;
-    if (job->kind == Kind::Open) {
+    if (job->kind == Kind::ZoneCheck) {
+        ok = job->check(job->zone);
+    } else if (job->kind == Kind::Open) {
         job->fd = tt::data::readAsset(job->path, -1, [](const char* path) { return open(path, O_RDONLY); });
         ok = job->fd >= 0;
         if (ok && job->bytes.data) {
@@ -128,7 +134,7 @@ void loaderMain(void*) {
 }
 
 LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {}, size_t prefixBytes = 0,
-                   data::ModelSnapshot* snapshot = nullptr) {
+                   data::ModelSnapshot* snapshot = nullptr, u32 zone = 0, AssetLoader::ZoneCheck check = nullptr) {
     if (!gInit) AssetLoader::init();
     if (gQuit) return kNoTicket;
     LoadTicket t = kNoTicket;
@@ -137,6 +143,8 @@ LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {
         Slot& s = gSlots[i];
         if (s.state != SlotState::Free) continue;
         s.kind = kind;
+        s.check = check;
+        s.zone = zone;
         s.bytes = std::move(bytes);
         s.prefixBytes = prefixBytes;
         snprintf(s.path, sizeof(s.path), "%s", path);
@@ -197,6 +205,11 @@ LoadTicket AssetLoader::requestAnim(const char* path) { return request(Kind::Ani
 LoadTicket AssetLoader::requestOpen(const char* path) {
     if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path)) return kNoTicket;
     return request(Kind::Open, path);
+}
+
+LoadTicket AssetLoader::requestZoneCheck(u32 zone, ZoneCheck check) {
+    if (!gThread || !zone || !check) return kNoTicket;
+    return request(Kind::ZoneCheck, "", {}, 0, nullptr, zone, check);
 }
 
 LoadTicket AssetLoader::requestRead(const char* path) {

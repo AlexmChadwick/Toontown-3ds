@@ -92,10 +92,13 @@ public:
 
     // The exit the toon at (x, y, z) is standing in (tunnel/door trigger), if any.
     Exit exitAt(float x, float y, float z) const;
+    // Speculative file check only. Never use the wider radius for travel.
+    u32 nearbyDestination(float x, float y, float z) const;
     // Where to stand after arriving from `fromZone` (0 = default spawn).
     void arrival(u32 fromZone, float* x, float* y, float* z, float* h) const;
 
 private:
+    Exit findExit(float x, float y, float z, float radius) const;
     void loadPoints();
 
     u32 zoneId_ = 0;

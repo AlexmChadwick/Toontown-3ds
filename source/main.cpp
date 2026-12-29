@@ -39,6 +39,7 @@
 #include "ui/speedchat_data.h"
 #include "ui/zone_load_screen.h"
 #include "world/asset_loader.h"
+#include "world/exit_probe.h"
 #include "world/boat.h"
 // ---- cogdo place runtime ----
 #include "world/cogdo_runtime.h"
@@ -471,6 +472,7 @@ int main() {
     Model dropShadow; // otp/avatar/ShadowCaster.py: drop_shadow at scale 0.4, black, gray level 0.5
     dropShadow.load("romfs:/baked/drop_shadow.ttm");
     u32 lastExitZone = 0;
+    tt::world::ExitProbe exitProbe;
     tt::world::ToonAnim loggedAnim = tt::world::kAnimNeutral;
     // Place transitions: tunnels, building doors, teleports, and death.
     tt::world::Transition transition;
@@ -1051,6 +1053,7 @@ int main() {
             if (musicDestination) tt::audio::cancelPreparedMusic();
             musicDestination = 0;
             gStreetCell.pending = false;
+            exitProbe.cancel();
             lastExitZone = 0;
             uiState.teleportRequest = 0;
             uiState.teleportFromMap = uiState.playgroundRequest = uiState.homeRequest = false;
@@ -2968,7 +2971,8 @@ int main() {
             }
         // ---- end tutorial ----
         } else if (exitHere.kind != tt::world::Exit::None && exitHere.targetZone != lastExitZone) {
-            if (!tt::world::Place::available(exitHere.targetZone)) {
+            if (!exitProbe.available(place.zoneId(), exitHere.targetZone, tt::net::plat::nowMs(),
+                                     tt::world::Place::available)) {
                 snprintf(toastBuf, sizeof(toastBuf), "Zone %lu isn't installed yet. Coming soon!",
                          static_cast<unsigned long>(exitHere.targetZone));
                 TT_LOG("place: exit %s -> zone %lu (not installed)", exitHere.name,
@@ -2979,6 +2983,12 @@ int main() {
                 travelTarget = exitHere.targetZone;
                 TT_LOG("place: exit %s -> zone %lu (%s)", exitHere.name, static_cast<unsigned long>(travelTarget),
                        netStarted ? "online" : "offline");
+            }
+        } else if (!bundled && player.moving() && exitHere.kind == tt::world::Exit::None) {
+            const u32 ms = tt::net::plat::nowMs();
+            if (exitProbe.due(ms)) {
+                const u32 nearZone = place.nearbyDestination(player.x(), player.y(), player.z());
+                exitProbe.approach(place.zoneId(), nearZone, ms, tt::world::Place::available);
             }
         }
         if (uiState.playgroundRequest) {
@@ -3047,6 +3057,7 @@ int main() {
         uiState.teleportRequest = 0;
         uiState.teleportFromMap = false;
 
+        if (transition.active() || !player.moving()) exitProbe.cancel();
         transition.update(dt, player, place, netStarted ? &net : nullptr);
         if (bundled && heapRep.heap >= tt::mem::kHeapBudget && !transition.readyToLoad()) {
             const u32 destination = transition.departing() ? transition.targetZone() : 0;
@@ -4904,6 +4915,7 @@ int main() {
     TT_LOG("exit: begin (vblank %s)", tt::gpu::vblankLive() ? "live" : "off");
     tt::log::setFlushEveryLine(true);
     ::tt::gpu::frameSync();
+    exitProbe.cancel();
     tt::world::Place::shutdownPreview();
     sky.preview(0);
     if (netStarted) net.stop();

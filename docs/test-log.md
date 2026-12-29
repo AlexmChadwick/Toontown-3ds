@@ -7,6 +7,84 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, check for nearby SD destinations on the loader
+
+Baseline 44516bdd below. The main thread checked for a model and
+collision file in the door contact frame. A ready matching ticket
+now moves one availability call from the main thread to the worker.
+The ASan and UBSan asset_open test observed zero calls on the main
+thread for a ready result and one for a miss. It covers visible asset
+priority, retarget, cancellation, full queue, failed worker creation,
+failed and expired results, wrap and single consumption. The first
+manual compile placed source before the stubs and missed citro3d.h.
+The corrected invocation and the suite both passed.
+
+The wider trigger query has a cost. On Mac arm64 with 273600 samples
+per pass around the TTC and three street exits, seven alternating
+pairs gave medians of 124.88 vs 193.66 ns per position for a feet
+query alone vs adding the wider check at every third position
+when the normal query missed, approximating movement at 30 Hz.
+Sums of actual target IDs matched. No queue, storage or GPU time here.
+
+Clean devkitARM build and CIA profile passed, 2549360 text, 142432
+data, 1393412 BSS. The additional text and static data cost 1736 and
+192 bytes. No source warnings. Four assembler EOF warnings and the
+crtn.o stack note remain. run.sh and all 44 round_host checks passed
+again, plus the same external audio, renderer, camera sphere, battle
+camera and FX checks, and sanitized retain. The final seven CPU pairs
+against 0fc12ab4 gave 1377.59 vs 500.52 ns per camera cast and 2783.68
+vs 2576.99 ns per zone frame. CSV, hit streams and load totals matched.
+The CPU benchmark excludes exit checks. No physical hardware tested.
+
+### 2026-12-29, clean builds and initial Old 3DS emulator checks
+
+On Mac arm64, clean development CIAs at 0fc12ab4 and 44516bdd passed
+cia_profile.py. ELF section totals 4082748 and 4083276 bytes. Both host
+runs passed perf_test/run.sh and the 44 round_host checks. The 44516bdd
+build also passed camera sphere, battle camera, battle FX including 144
+hand tracks, the suit reference (6800 queries), 37-zone renderer replay,
+external prefill and short sound tests, sanitized audio_target and retain.
+The mono batch replay counted 92519 draws and 14410729 triangles after
+the sphere check, 44513 and 10109550 after existing batch rejection.
+This used staged geometry and analytical planes, without GPU timing.
+
+Old Azahar 12bde37, 100% CPU, software, mono, offscreen, silent output.
+Private CIA executable content with installed SD data, five rebaked
+mat_crash effects and six trolley meshes. No screenshots or hardware.
+Two initial direct launches stalled before guest boot, with no readings.
+A concurrent launch guard refused another attempt. Each process was
+closed before retry. The private app launch then ran normally.
+
+Memory in KiB is heap used / linear free / VRAM free. In the table,
+boot is a single reading. During play, memory gives the largest heap
+and lowest free counts in complete stats rows. FPS includes startup.
+Late counts after the first window include any covered loads.
+
+| Runtime and exercise | Boot | In play | FPS range | First late / starts | Later late / starts |
+| --- | --- | --- | --- | --- | --- |
+| 0fc12ab4 TTC run | 4763/16185/3181 | 4698/14570/4194 | 29.9 to 30.6 | 1/31 | 0/60 |
+| 44516bdd TTC run | 4697/16185/3181 | 4698/14570/4194 | 29.9 to 30.7 | 1/31 | 0/60 |
+| 44516bdd Sound opening | 6015/16185/3181 | 6369/13342/4194 | 29.9 to 30.4 | 1/31 | 0/90 |
+| 44516bdd gag shop and back | 4697/16185/3181 | 6135/14570/4194 | 19.6 to 29.9 | 2/29 | 4/222 |
+| 44516bdd Silly Street | 4765/15532/3181 | 5307/12409/4194 | 14.7 to 30.1 | 2/31 | 3/223 |
+
+Both TTC runs had 30 starts per settled window, longest two VBlanks.
+Offline motion, doors and the first loopback four_cogs.py sample lacked
+six butterfly sets. The battle used neutral legs and torso for Sound.
+It logged 49248 staged music bytes, music 33 guest ms after joining,
+and a 29678 ms movie with five steps and 17 effects. Stopped after four
+pacing rows. The fourth stats row did not flush. The wrapper hit a shell
+error after the sample and process cleanup. The saved logs were checked
+directly. No full movie claim.
+
+The gag shop door had a 100.66 ms frame on contact, six VBlanks, then
+a 366.17 ms covered hitch. Playable in 402 ms. Returning had a 50.23 ms
+hitch at contact and took 726 ms from cover to playable. The Silly Street
+run included rebaked wings. It lacked the Cog exterior data, reached zone
+2132 in 820 ms after cover and logged a 33-VBlank loading interval.
+The run and orbit windows had no late starts in 90. These guest results
+are too short to certify sustained pacing on an Old 3DS.
+
 ### 2026-12-29, repeatable Old 30 host CPU benchmark
 
 Built view_sweep.cpp with Apple clang++ -O2 for arm64 and ran --bench

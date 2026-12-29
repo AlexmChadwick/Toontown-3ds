@@ -465,11 +465,20 @@ const Place::Point* Place::buildingDoorPoint(u32 block, int door) const {
 }
 
 Exit Place::exitAt(float x, float y, float z) const {
-    int hits[8];
     // GravityWalker's event sphere (centre r - 0.1, radius r * 1.04) is slightly bigger than
     // the wall sphere, so a toon pressed against a door still touches its flush trigger.
+    return findExit(x, y, z, kToonRadius * 1.04f);
+}
+
+u32 Place::nearbyDestination(float x, float y, float z) const {
+    // Six extra units give a running Toon about 300 ms of approach.
+    return findExit(x, y, z, kToonRadius * 1.04f + 6.0f).targetZone;
+}
+
+Exit Place::findExit(float x, float y, float z, float radius) const {
+    int hits[8];
     const CollisionWorld& cw = collision();
-    const int n = cw.triggersAt(Vec3{x, y, z + kToonRadius - 0.1f}, kToonRadius * 1.04f, hits, 8);
+    const int n = cw.triggersAt(Vec3{x, y, z + kToonRadius - 0.1f}, radius, hits, 8);
     for (int i = 0; i < n && i < 8; i++) {
         const Exit e = resolveExit(zoneId_, kind() == PlaceKind::Interior, cw.trigger(hits[i]));
         if (e.kind != Exit::None) return e;

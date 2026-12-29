@@ -1,6 +1,7 @@
 // Drive the real worker one job at a time. Observe descriptor ownership,
 // short reads and cancellation before the worker publishes.
 #include "world/asset_loader.h"
+#include "world/exit_probe.h"
 #include "audio/sfx_stage.h"
 #include <vector>
 #include <cassert>
@@ -138,13 +139,78 @@ static bool compareCue(const char* path) {
     return true;
 }
 
+// Drive the same queue used by audio and models. Each invocation stands
+// for the original live file test, on either the caller or the worker.
+static unsigned checks;
+static u32 checkedZone;
+static bool installed;
+static ExitProbe* cancelDuringCheck;
+static bool checkZone(u32 zone) {
+    ++checks;
+    checkedZone = zone;
+    if (cancelDuringCheck) cancelDuringCheck->cancel();
+    return installed;
+}
+
+static void checkExits() {
+    ExitProbe probe;
+    installed = true;
+    assert(!Loader::requestZoneCheck(0, checkZone) && !Loader::requestZoneCheck(2519, nullptr));
+    assert(probe.due(0));
+    probe.approach(2000, 2519, 0, checkZone);
+    assert(!probe.due(99) && probe.due(100) && !checks);
+    auto visible = Loader::requestModel("visible");
+    assert(step() && !checks && Loader::poll(visible) == LoadStatus::Ready);
+    Loader::cancel(visible);
+    assert(step() && checks == 1 && checkedZone == 2519);
+    probe.approach(2000, 2519, 100, checkZone);
+    assert(!step() && probe.available(2000, 2519, 150, checkZone) && checks == 1);
+    // Consumed exactly once. A miss must still see a new installation.
+    installed = false;
+    assert(!probe.available(2000, 2519, 151, checkZone) && checks == 2);
+    probe.approach(2000, 2519, 200, checkZone);
+    assert(step() && checks == 3);
+    installed = true;
+    assert(probe.available(2000, 2519, 350, checkZone) && checks == 4);
+    for (int miss = 0; miss < 4; ++miss) {
+        const unsigned before = checks;
+        installed = true;
+        probe.approach(2000, 2519, 400, checkZone);
+        if (miss != 0) assert(step());
+        installed = false;
+        const u32 from = miss == 1 ? 2100 : 2000;
+        const u32 to = miss == 2 ? 2132 : 2519;
+        assert(!probe.available(from, to, miss == 3 ? 1901 : 500, checkZone));
+        assert(checkedZone == to && checks == before + (miss ? 2 : 1) && !step());
+    }
+    probe.approach(2000, 2519, 10, checkZone);
+    probe.approach(2000, 2132, 110, checkZone);
+    assert(step() && checkedZone == 2132 && !step());
+    probe.approach(2000, 2132, 1800, checkZone);
+    assert(!step()); // expired while remaining nearby
+    probe.approach(2000, 0, 1900, checkZone);
+    assert(!step());
+    cancelDuringCheck = &probe;
+    probe.approach(2000, 2519, 2000, checkZone);
+    assert(step() && !Loader::pending());
+    cancelDuringCheck = nullptr;
+    installed = true;
+    probe.approach(2000, 2519, 0xffffffd0u, checkZone);
+    const unsigned before = checks;
+    assert(!probe.due(0) && probe.due(100) && step());
+    assert(probe.available(2000, 2519, 100, checkZone) && checks == before + 1);
+    puts("Exit availability: priority, one-use match, retarget, cancellation, expiry and fallback passed");
+}
+
 int main(int argc, char** argv) {
     char path[] = "/tmp/asset-open.XXXXXX";
     int file = mkstemp(path);
     assert(file >= 0 && write(file, "x", 1) == 1 && close(file) == 0);
     assert(!Loader::requestOpen(path)); // no worker
     assert(!Loader::requestPrefix(path, 1));
+    assert(!Loader::requestZoneCheck(2519, checkZone));
     Loader::init();
+    checkExits();
     tt::data::bundled = true;
     auto missingAudio = Loader::requestOpen("sdmc:/3ds/toontown3ds/data/audio/missing.tsnd");
     assert(missingAudio && step() && redirected && Loader::poll(missingAudio) == LoadStatus::Failed);
@@ -225,6 +291,10 @@ int main(int argc, char** argv) {
     LoadTicket full[Loader::kSlots];
     for (auto& t : full) { t = Loader::requestModel("busy"); assert(t); }
     assert(!Loader::requestOpen(path) && !Loader::requestRead(path) && !Loader::requestPrefix(path, 1));
+    ExitProbe blocked;
+    const unsigned before = checks;
+    blocked.approach(2000, 2519, 0, checkZone);
+    assert(blocked.available(2000, 2519, 100, checkZone) && checks == before + 1);
     for (auto t : full) Loader::cancel(t);
     auto last = Loader::requestOpen(path);
     assert(step() && Loader::poll(last) == LoadStatus::Ready);
@@ -259,6 +329,7 @@ int main(int argc, char** argv) {
     Loader::init();
     assert(!Loader::available() && !Loader::requestOpen(path) && !Loader::requestRead(path));
     assert(!Loader::requestPrefix(path, 12));
+    assert(!blocked.due(200) && !Loader::requestZoneCheck(2519, checkZone));
     for (int i = 0; i < Loader::kSlots * 2; ++i) {
         const auto m = Loader::requestModel("stage");
         const auto a = Loader::requestAnim("neutral");

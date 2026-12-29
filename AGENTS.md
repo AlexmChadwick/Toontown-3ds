@@ -429,6 +429,12 @@ Key decisions:
    assets in ordinary memory before starting workers. This includes the
    tutorial map and HQ star. Development builds may cache only immutable
    boot art under `romfs:/baked/`, up to 640 KiB. Keep SD reads live.
+   In development builds, while moving, check for nearby exit files on
+   the shared worker behind visible assets. Sample at most every 100 ms of
+   continuous motion, six units beyond the actual trigger. Accept one
+   matching positive presence result for up to 1.5 s from the request.
+   On a miss check synchronously at contact. Keep traversal, the real
+   trigger radius and live reads at load time independent of the hint.
    Only the full CIA may prepare destination metadata and raw collision
    during departure.
    Accept a matching completed job only. Keep validation of collision data,
