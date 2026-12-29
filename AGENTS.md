@@ -168,8 +168,10 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   to 52 / 68 / 24. Optional upgrades have soft limits of 80 draws and 8,500
   triangles. Close geometry, existing cover and hard admission caps still
   take priority. At 60 fps both devices share a single 3 ms zone upload
-  budget across main place updates between fences. Keep the 8 ms budget
-  at 30. Use the same baked meshes, collision and server interests as before.
+  budget across main place updates between fences. At 30, Old shares
+  8 ms across those same updates, including the reveal after the loading
+  card. Keep the 30 fps publication limits per update. New at 30 keeps
+  8 ms per update. Use the same baked meshes, collision and server interests as before.
   Do not depend on a second asset pack.
 - Two consecutive full one-second windows of play in one place at one rate
   with at least eight starts and three late starts each tighten the radii to

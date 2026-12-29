@@ -7,6 +7,21 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, Old 30 loading card and reveal
+
+Mac host, a9aa4101 versus this change. With a pending job that consumes
+its entire allowance, zone_fence recorded 1, 2 and 3 pumps for 1, 2 and
+3 main place updates before a fence. That was 8, 16 and 24 ms of
+simulated work. Old 30 now grants one 8 ms slice in all three cases.
+Both 60 profiles stayed at one 3 ms slice. New 30 kept 8 ms per update.
+A real slice can overshoot. This test measures dispatch, not device time.
+
+The previous code failed the remaining-time check. ASan and UBSan passed
+the new check, a 5 + 3 ms card followed by reveal, zero clock progress,
+blocking loads, coverage priority, masking and GPU lifetime. The devkitPro
+CIA built and passed cia_profile.py. ARM text/data/bss combined grew from
+4081084 to 4081436 bytes. Hardware travel timing remains open.
+
 ### 2026-12-29, Old 30 effect previews
 
 Mac host, 09d7f14d versus this change. Instrumented the two preview

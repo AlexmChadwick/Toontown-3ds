@@ -123,15 +123,15 @@ static void uploadBudget(bool newer, bool rate60, bool fenced, bool constrained 
     auto& z = plan(zone, 1, fenced);
     auto& mesh = upload(z, 0, false, 1250);
     mesh.result = Stage::Result::Pending;
-    const bool shared = rate60 && fenced;
-    const unsigned allowance = shared || (!newer && rate60) ? 3000 : 8000;
+    const bool shared = fenced && (rate60 || !newer);
+    const unsigned allowance = rate60 && (fenced || !newer) ? 3000 : 8000;
     assert(zone.update({}) && mesh.calls == 1 && mesh.lastBudget == allowance);
     assert(zone.cardPending() && z.inflightGeom == 64 && tt::render::allocated == 64);
     // Simulate an upload that overshoots its last slice. Another update
-    // before FrameBegin must not grant a fresh 3 ms at 60 Hz.
-    mesh.costUs = 1800;
+    // before FrameBegin must not grant a second full allowance.
+    mesh.costUs = allowance - 1250 + 50;
     assert(zone.update({}) && mesh.calls == 2);
-    assert(mesh.lastBudget == (shared ? 1750 : allowance));
+    assert(mesh.lastBudget == (shared ? allowance - 1250 : allowance));
     mesh.result = Stage::Result::Complete;
     assert(zone.update({}) && mesh.calls == (shared ? 2u : 3u));
     assert(zone.cardPending() == shared);
@@ -142,8 +142,8 @@ static void uploadBudget(bool newer, bool rate60, bool fenced, bool constrained 
     assert(!zone.loading() && !z.inflightGeom && !syncs);
 }
 
-static void stoppedClock(bool blocking) {
-    profile(false, true);
+static void stoppedClock(bool blocking, bool rate60) {
+    profile(false, rate60);
     Zone zone;
     auto& z = plan(zone, 1);
     auto& mesh = upload(z, 0, false, 0);
@@ -157,7 +157,25 @@ static void stoppedClock(bool blocking) {
         fence(zone);
         assert(zone.update({}));
     }
-    assert(!zone.cardPending() && mesh.calls == 2 && mesh.lastBudget == 3000);
+    assert(!zone.cardPending() && mesh.calls == 2 && mesh.lastBudget == (rate60 ? 3000u : 8000u));
+}
+
+static void cardReveal() {
+    profile(false, false);
+    Zone zone;
+    auto& z = plan(zone, 3);
+    auto& first = upload(z, 0, false, 5000);
+    auto& second = upload(z, 1, false, 3000);
+    // A second update can still publish the last near mesh under the
+    // card. The following reveal loop has no intervening GPU fence.
+    assert(zone.update({}) && first.calls == 1 && !second.calls);
+    assert(zone.update({}) && second.calls == 1 && second.lastBudget == 3000);
+    assert(!zone.cardPending());
+    auto& reveal = upload(z, 2, false, 1000);
+    z.card[2] = false;
+    assert(zone.update({}) && !reveal.calls);
+    fence(zone);
+    assert(zone.update({}) && reveal.calls == 1 && reveal.lastBudget == 8000);
 }
 
 static void interruptedUpload(bool newer) {
@@ -377,11 +395,15 @@ int main() {
     uploadBudget(false, true, true, true);
     uploadBudget(false, true, false); // startup and facility rooms
     uploadBudget(false, false, true);
+    uploadBudget(false, false, false);
     uploadBudget(true, false, true);
     uploadBudget(true, true, false);
     uploadBudget(true, true, true);
-    stoppedClock(false);
-    stoppedClock(true);
+    for (bool fast : {false, true}) {
+        stoppedClock(false, fast);
+        stoppedClock(true, fast);
+    }
+    cardReveal();
     interruptedUpload(false);
     interruptedUpload(true);
     uploadPriority();

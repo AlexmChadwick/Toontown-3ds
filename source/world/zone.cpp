@@ -314,7 +314,7 @@ struct Zone::Impl {
     uint32_t replacedGeom = 0, replacedTex = 0;
     bool deferRetirement = false;
     struct UploadBudget {
-        uint32_t remainingUs = 3000;
+        uint32_t spentUs = 0;
         bool nearUploaded = false;
         bool nearPublished = false;
     } uploads;
@@ -709,7 +709,7 @@ constexpr float kCardCoverage = 0.80f;
 constexpr float kCardProminent = 0.20f;
 constexpr int kMaxPublishPerUpdate = 2;
 #ifdef __3DS__
-// Main-thread GPU upload per update. One slice stays well under a 33 ms frame.
+// Main-thread GPU upload allowance at 30 fps.
 constexpr uint32_t kUploadBudgetUs = 8000;
 // Spread mesh publishes so place+upload stay near one frame budget.
 // Old 3DS linear heap is 24 MB. Non-cone chunks are evicted below this free floor.
@@ -1484,17 +1484,21 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     auto freeAfterFence=[&]() { return uint64_t{tt::mem::linearFreeBytes()}+z.retiredBytes; };
     z.inflightGeom=z.replacedGeom;
     z.inflightTex=z.replacedTex;
-    // The main place may update twice under a loading card, or once more
-    // on the reveal before FrameBegin. Both 60 Hz profiles share one 3 ms
-    // slice between fences. Boot and room loaders have no recurring fence.
+    // The main place may update twice under a loading card and again
+    // on reveal before FrameBegin. Share time across those updates on
+    // Old and at 60 Hz. Boot and room loaders have no recurring fence.
     const bool highRate=tt::gpu::highFrameRate();
     Impl::UploadBudget single;
-    if (!render::activeQuality().fast) single.remainingUs=kUploadBudgetUs;
+    const bool shareTime=z.deferRetirement && (highRate || !render::baseQuality().new3ds);
+    auto& spent=shareTime ? z.uploads.spentUs : single.spentUs;
+    const uint32_t limit=(highRate && z.deferRetirement) || render::activeQuality().fast ? 3000 : kUploadBudgetUs;
+    // At 30 Hz keep the per-update publication limit. A second near
+    // mesh can still finish under the card if the first left time.
     auto& uploads=highRate && z.deferRetirement ? z.uploads : single;
     // An orbit can bring a missing mesh into view behind a long detail
     // upload. Spend the same budget on first coverage before replacements.
     {
-        auto& budget=uploads.remainingUs;
+        uint32_t budget=spent<limit ? limit-spent : 0;
         for (int pass=0; pass<2 && budget; ++pass) for (auto& j:z.jobs) {
             if (!budget || j.state.load(std::memory_order_acquire)!=Impl::Uploading) continue;
             const bool missing=z.inCone[j.chunk] && !z.resident[j.chunk];
@@ -1509,6 +1513,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             const uint32_t used=static_cast<uint32_t>((svcGetSystemTick()-t0)/(SYSCLOCK_ARM11/1000000));
             if (used>=budget || (result==render::ModelStaging::Result::Pending && used==0)) budget=0;
             else budget-=used;
+            spent=limit-budget;
             if (result==render::ModelStaging::Result::Complete) {
                 j.state=Impl::Done;
                 if (j.lod==0) uploads.nearUploaded=true;
