@@ -4716,3 +4716,81 @@ Jump apex unchanged at 4.0811 and 4.0833. cogbldg_test passed.
 make -j3 cia and cia_profile passed with the baseline memory and
 CPU flags. ELF text/data/bss 4,085,684 bytes, CIA 15,262,656 bytes.
 No hardware frame or memory sample from the host tests.
+
+### 2026-12-29 | 3ds-render | stock art and texture sampling
+
+Rebaked 2000 with bake_street --separate-boat from the pinned resources
+d00df01a. Near TTM texture table counts, including shared references,
+were 33 single-level records of 56 in TZ2, 0 of 115 in TZ3. The new
+awning records have five levels at 128x128. All three model upload paths
+set linear sampling and linear mip filtering for multilevel textures.
+The game code and its sampling biases were left unchanged in this check.
+
+Used production Player and collision on both bakes to recover the same
+center eye (0,-31.8125,7.1955452), target (0,-18.5,7.1955452), 40.2
+degree vertical field of view. Rendered pinned art and DNA at 400x240
+in offscreen Panda 1.10.15 TinyDisplay. Panda created default ground
+and shadow bins. This static reference omits the avatar and sky,
+uses a different renderer and is outside the pinned fidelity gate.
+
+791d48e0, TZ3, standalone 3DSX test in Old Azahar 12bde37, software
+1x, offline, muted, full slider, 30 target. Decoded all 11 captures.
+Boot foreground wait 957 ms, heap 4,659 KiB used, linear 15,536 KiB
+and VRAM 3,181 KiB free. Debug during streaming showed heap 6,065 KiB
+used, linear 15,013 KiB and VRAM 4,194 KiB free, 216 draws and 24,685
+triangles across two eyes. No complete timing interval. Compared with
+590e7e1e on TZ2, the shop signs show lettering and the high-contrast
+black streak is gone. The paving changes from solid to tiled after Map.
+Place::streamReady allows near upgrades after coverage. The reference
+still has sharper signs and more cannon detail. No global filter change.
+
+The fresh TTC substitution in the same 37-zone set repeated the
+view_sweep failure before and pass after. New60 lost/close 23/1 to
+21/0. No other trace row changed. Old30 draws 68/112/150, triangles
+9867/14011/14999, 25 misses and 121 skips. Old60 draws 61/106/150,
+triangles 9370/13482/14672. TTC orbit passed both schedules on both
+profiles with 0/3,600 missing. Old peaks 909,576 geometry bytes,
+7,044,096 texture bytes, 132 draws and 14,984 triangles. New peaks
+925,884 bytes, 7,579,328 bytes, 136 draws and 14,999 triangles.
+
+### 2026-12-29 | 3ds-render | matched movement
+
+Azahar 12bde37 Old, 1x software, clock 100%, GPU timing simulation
+off, muted, offline 3DSX, slider 0, 30 target. Same fresh TTC on
+247dea43 and a8e3c764. Both completed "only run forward" with the
+following in-game measurements. The emulator ran slower than real
+time. Boot for both was 957 ms foreground wait, heap 4,659 KiB used,
+linear 15,536 KiB and VRAM 3,181 KiB free.
+
+| Window | Emulated fps both | Late/starts both | CPU ms before/after | GPU ms both | Draws/tris both | Heap used KiB before/after | Linear/VRAM free KiB both |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Startup | 30.8 | 1/31 | 0.00/0.00 | 0.52 | 114/13377 | 6008/5564 | 14321/4194 |
+| y 19.5 | 29.9 | 0/30 | 3.36/3.38 | 0.50 | 124/13998 | 4984/4984 | 12750/4194 |
+| y 39.6 | 29.9 | 0/30 | 3.77/3.79 | 0.50 | 124/13998 | 4663/4663 | 12393/4194 |
+
+The startup gap was 129 then 130 VBlanks. Both later windows had a
+maximum gap of two. Both command buffers reported 5%, skipped 0.
+The subsequent dump took 108.79 ms with a seven-VBlank gap on each
+build. The bottom RGB captures matched and 16 of 96,000 top pixels
+differed. This short sample cannot establish sustained hardware timing.
+
+Final make -j3 cia yielded SHA256
+04154909e27c2eaa9abac9ed410bb70958050a156dc838f6c3c678f9185e8136.
+DevkitARM 16.1.0 reported its crtn.o GNU stack note warning.
+
+### 2026-12-29 | 3ds-render | matched close-up
+
+Built two temporary 3DSX test variants from 791d48e0 and a8e3c764.
+Only shortened the first two pose holds in the scratch copy of the
+autotest driver from 25 s to 0.12 s. No changes to shipping camera
+logic, projection, assets or CIA. Same isolated Old Azahar, software
+1x, 30 target, full slider, mute and offline. Both boots reported 957
+ms foreground wait, heap 4,659 KiB used, linear 15,536 KiB and VRAM
+3,181 KiB free. Too short for a complete FPS window.
+
+The TTC spawn posed at (0,-20,0) with heading zero, target
+(0,-18.5,7.1955452). At eye (0,-21.25,7.1955452) the old build drew a
+cut head filling the lower center and an isolated name against the sky.
+Both disappeared after the fix. RGB pixels changed in 16,237 left and
+16,301 right positions, zero on the bottom. At eye (0,-31.8125,7.1955452)
+all three images matched pixel for pixel, with both body and name back.
