@@ -1,0 +1,107 @@
+// Replay the stock building AI's field order through the production readers.
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+
+#define private public
+#include "net/client.h"
+#undef private
+#include "world/elevator_pose.h"
+
+using namespace tt::net;
+namespace interior = tt::dc::DistributedSuitInterior;
+using Door = CogInterior::ReserveDoor;
+
+int main() {
+    static Client client;
+    uint8_t bytes[256];
+    DatagramWriter w(bytes, sizeof(bytes));
+    CogElevator ext;
+    ext.classId = tt::dc::DistributedElevatorExt::kClassId;
+    assert(ext.floor == -1);
+    for (int floor : {0, 1, 4, -1}) {
+        w.reset();
+        w.i8(floor);
+        DatagramReader r(bytes, w.size());
+        assert(client.applyCogElevatorField(ext, r, tt::dc::DistributedElevatorExt::k_setFloor));
+        assert(!r.remaining() && ext.floor == floor);
+        for (int j = 0; j < 5; ++j)
+            assert(tt::world::floorLight(j, ext.floor, 5) == (j == floor ? 1 : .5f));
+    }
+
+    CogInterior room;
+    auto apply = [&](uint16_t field) {
+        DatagramReader r(bytes, w.size());
+        assert(w.ok() && client.applyCogInteriorField(room, r, field) && !r.remaining());
+    };
+    auto state = [&](const char* name) {
+        w.reset();
+        w.string(name);
+        w.i16(0);
+        apply(interior::k_setState);
+    };
+    auto roster = [&](std::initializer_list<uint32_t> active, std::initializer_list<uint32_t> reserves) {
+        w.reset();
+        for (auto ids : {active, reserves}) {
+            w.u16(ids.size() * 4);
+            for (auto id : ids) w.u32(id);
+        }
+        w.u16(reserves.size() * 2);
+        for (size_t i = 0; i < reserves.size(); ++i) w.u16(25 + i);
+        apply(interior::k_setSuits);
+        assert(room.numSuits == active.size() && room.numReserves == reserves.size());
+        int n = 0;
+        for (auto id : active) assert(room.suits[n++] == id);
+        n = 0;
+        for (auto id : reserves) assert(room.reserveSuits[n++] == id);
+    };
+
+    roster({10, 11}, {});
+    roster({10, 11}, {12});
+    state("Elevator");
+    state("Battle");
+    roster({11, 10}, {12});
+    assert(room.reserveDoor == Door::Idle);
+    // No corresponding setState("ReservesJoining") on this AI.
+    client.now_ = UINT32_MAX - 500;
+    roster({11, 12}, {});
+    const uint32_t start = client.now_;
+    assert(room.reserveDoor == Door::Opening && room.reserveDoorMs == start);
+    client.now_ += 1000;
+    roster({11, 12}, {});
+    assert(room.reserveDoorMs == start && !strcmp(room.state, "Battle"));
+    assert(tt::world::reserveDoorOpen(false, start, client.now_) == .6875f);
+    assert(tt::world::reserveDoorOpen(false, start, start + 3000) == 1);
+    client.now_ += 2000;
+    state("Battle");
+    assert(room.reserveDoor == Door::Closing && room.reserveDoorMs == client.now_);
+    const uint32_t close = client.now_;
+    client.now_ += 100;
+    state("Battle");
+    assert(room.reserveDoorMs == close);
+    assert(tt::world::reserveDoorOpen(true, close, close + 2000) == 1);
+    assert(tt::world::reserveDoorOpen(true, close, close + 3000) == .3125f);
+    assert(tt::world::reserveDoorOpen(true, close, close + 4000) == 0);
+    state("Resting");
+    assert(room.reserveDoor == Door::Idle);
+    roster({11}, {13, 14});
+    // No truncated roster may change the active list or open a door.
+    for (unsigned length = 0; length < w.size(); ++length) {
+        CogInterior snapshot = room;
+        snapshot.numSuits = 0;
+        DatagramReader r(bytes, length);
+        assert(!client.applyCogInteriorField(snapshot, r, interior::k_setSuits));
+        assert(snapshot.numSuits == 0 && snapshot.reserveDoor == Door::Idle);
+    }
+    w.reset();
+    w.u16(0);
+    w.u16(4);
+    w.u32(12);
+    w.u16(0);
+    DatagramReader bad(bytes, w.size());
+    assert(!client.applyCogInteriorField(room, bad, interior::k_setSuits));
+    assert(room.numSuits == 1 && room.numReserves == 2);
+    printf("Cog elevator panel, roster and reserve doors passed. Elevator %zu, interior %zu bytes\n",
+           sizeof(ext), sizeof(room));
+}

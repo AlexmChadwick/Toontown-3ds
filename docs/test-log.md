@@ -4794,3 +4794,24 @@ cut head filling the lower center and an isolated name against the sky.
 Both disappeared after the fix. RGB pixels changed in 16,237 left and
 16,301 right positions, zero on the bottom. At eye (0,-31.8125,7.1955452)
 all three images matched pixel for pixel, with both body and name back.
+
+### 2026-12-29 | 3ds-render review | Cog elevator fields and first control
+
+On 5375b8d7 a production reader probe with two active Cogs and an empty
+reserve list retained zero active Cogs. The corrected reader retains two.
+The new cog_elevator host replay passed under ASan and UBSan, including
+a promotion without a Joining state, repeated updates, a clock rollover
+and every truncated prefix of the roster. Elevator and interior records
+changed from 124/172 to 124/160 host bytes. ARM 3DSX linked at 4,086,196
+bytes text + data + BSS, up from 4,085,684. The panel changes tint, with
+the same mesh submissions. This replay does not measure GPU time.
+
+Azahar 12bde37, portable offscreen, software 1x, muted, Old at 30, offline.
+A direct launch did not start the game, so there were no samples. Launch
+Services started the 247dea43 control on a scratch TTC v3 bake with new
+animated props and no map sidecar. Boot foreground 957 ms, heap 4,668 KiB
+used, linear 14,880 and VRAM 3,181 KiB free. Startup 30.8 emulated fps,
+1/31 late. Both subsequent run-forward windows 29.9 fps, 0/60 late,
+CPU 3.42/3.83 ms, GPU 0.50 ms, 127 draws, 14,065 triangles, 5% commands.
+Last memory sample 4,672/11,738/4,194 KiB in the same order. Screenshot
+108.79 ms. Excluded this run from the matched comparison.

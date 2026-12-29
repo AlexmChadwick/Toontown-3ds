@@ -81,6 +81,8 @@ private:
     int elevatorSeat_ = -1;
     uint32_t elevatorDoId_ = 0;
     uint32_t seenReject_ = 0;
+    net::CogInterior::ReserveDoor reserveDoor_ = net::CogInterior::ReserveDoor::Idle;
+    uint32_t reserveDoorMs_ = 0;
     char elevatorState_[20] = {};
     uint32_t elevatorStateStartMs_ = 0;
 

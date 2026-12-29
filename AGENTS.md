@@ -1271,3 +1271,11 @@ take two seconds in each direction with Panda easeOut. Use the baked
 durations for HQ doors. Keep the entrance open during battle and close
 it at Resting. Both interior panels show the existing floors, with only
 the current one lit. Keep network acknowledgements independent.
+
+Street cab lamps use DistributedElevatorExt.setFloor (zero based, -1
+clears the panel). In an interior the two ID arrays in setSuits are
+active Cogs and reserves. A reserve entering the active list during
+Battle opens the exit doors. Stock sends no ReservesJoining state in
+that sequence. On the next Battle, hold two seconds before closing.
+Keep the visual interval independent of boarding and acknowledgements.
+Replay this path with tools/perf_test/cog_elevator.cpp.

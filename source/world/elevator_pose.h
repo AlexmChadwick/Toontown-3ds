@@ -32,6 +32,13 @@ inline float entranceOpen(const char* state, uint32_t start, uint32_t frame) {
     return doorProgress(int32_t(frame - start) / 1000.0f - 4.0f, 2.0f);
 }
 
+// Reserves leave through the exit cab. It stays open until Battle resumes,
+// then waits SUIT_LEAVE_ELEVATOR_TIME before the normal two-second close.
+inline float reserveDoorOpen(bool closing, uint32_t start, uint32_t frame) {
+    const float seconds = int32_t(frame - start) / 1000.0f;
+    return closing ? 1.0f - doorProgress(seconds - 2.0f, 2.0f) : doorProgress(seconds, 2.0f);
+}
+
 // DistributedSuitInterior.setElevatorLights. Only existing floors have a light.
 inline float floorLight(int index, int floor, int count) {
     if (index < 0 || index >= count || index >= 5) return 0.0f;

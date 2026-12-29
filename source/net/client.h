@@ -438,6 +438,7 @@ struct CogElevator {
     uint32_t slots[8] = {};
     uint8_t slotFlags[8] = {};
     uint8_t minLaff = 0;
+    int8_t floor = -1; // DistributedElevatorExt.setFloor, zero based. -1 clears the panel.
     // Cog HQ facility elevators (factory / mint / DA office): which anchor they stand at
     // (setEntranceId, or setMintId mapped to its origin) and where riding them leads
     // (set*InteriorZone, sent to the riders when it leaves; 0 until then).
@@ -462,9 +463,12 @@ struct CogInterior {
     uint32_t toons[8] = {};
     uint8_t numToons = 0;
     uint32_t suits[8] = {};
-    uint32_t suitLevels[8] = {};
-    uint16_t suitHp[8] = {};
-    uint8_t numSuits = 0;
+    uint32_t reserveSuits[8] = {};
+    uint8_t numSuits = 0, numReserves = 0;
+    // The stock AI sends setSuits on a reserve join, then setState("Battle").
+    enum class ReserveDoor : uint8_t { Idle, Opening, Closing };
+    ReserveDoor reserveDoor = ReserveDoor::Idle;
+    uint32_t reserveDoorMs = 0;
     char state[24] = {};
     uint32_t stateStartMs = 0;
     bool active = false;

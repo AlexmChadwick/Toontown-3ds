@@ -5526,7 +5526,10 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
 
 bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t fieldId) {
     if (fieldId == dc::DistributedElevator::k_setBldgDoId) e.buildingDoId = r.u32();
-    else if (fieldId == dc::DistributedElevator::k_setState) {
+    else if (fieldId == dc::DistributedElevatorExt::k_setFloor) {
+        const int8_t floor = r.i8();
+        if (r.ok()) e.floor = floor;
+    } else if (fieldId == dc::DistributedElevator::k_setState) {
         char state[sizeof(e.state)];
         r.string(state, sizeof(state));
         const int16_t ts = r.i16();
@@ -5590,16 +5593,46 @@ bool Client::applyCogInteriorField(CogInterior& i, DatagramReader& r, uint16_t f
     else if (fieldId == dc::DistributedSuitInterior::k_setToons) {
         i.numToons = readU32Array(r, i.toons, 8); r.u16();
     } else if (fieldId == dc::DistributedSuitInterior::k_setSuits) {
-        i.numSuits = readU32Array(r, i.suits, 8);
-        i.numSuits = readU32Array(r, i.suitLevels, 8);
-        Bytes hp = r.blob();
-        DatagramReader a(hp.data, hp.len);
-        for (uint8_t n = 0; n < i.numSuits && a.remaining() >= 2; ++n) i.suitHp[n] = a.u16();
-        if (!a.ok()) r.fail();
+        // DistributedSuitInteriorAI.getSuits returns active IDs, reserve IDs
+        // and one join threshold per reserve. Publish the three arrays together.
+        const Bytes active = r.blob(), reserves = r.blob(), thresholds = r.blob();
+        if (!r.ok() || active.len % 4 || reserves.len % 4 || thresholds.len != reserves.len / 2) {
+            r.fail();
+            return false;
+        }
+        DatagramReader actors(active.data, active.len), waiting(reserves.data, reserves.len);
+        i.numSuits = 0;
+        while (actors.remaining() && i.numSuits < 8) {
+            const uint32_t id = actors.u32();
+            i.suits[i.numSuits++] = id;
+            // Only a promotion from the previous roster opens the exit.
+            // Initial generation, reorderings and repeats are not joins.
+            for (int n = 0; n < i.numReserves; ++n) {
+                if (id && i.reserveSuits[n] == id && !strcmp(i.state, "Battle")) {
+                    i.reserveDoor = CogInterior::ReserveDoor::Opening;
+                    i.reserveDoorMs = now_;
+                }
+            }
+        }
+        i.numReserves = 0;
+        while (waiting.remaining() && i.numReserves < 8) i.reserveSuits[i.numReserves++] = waiting.u32();
     } else if (fieldId == dc::DistributedSuitInterior::k_setState) {
-        r.string(i.state, sizeof(i.state));
+        char state[sizeof(i.state)] = {};
+        r.string(state, sizeof(state));
         const int16_t ts = r.i16();
+        if (!r.ok()) return false;
+        memcpy(i.state, state, sizeof(state));
         i.stateStartMs = timeSynced_ ? networkToLocal(ts, now_) : now_;
+        using Door = CogInterior::ReserveDoor;
+        if (!strcmp(state, "ReservesJoining")) {
+            i.reserveDoor = Door::Opening;
+            i.reserveDoorMs = i.stateStartMs;
+        } else if (strcmp(state, "Battle")) {
+            i.reserveDoor = Door::Idle;
+        } else if (i.reserveDoor == Door::Opening) {
+            i.reserveDoor = Door::Closing;
+            i.reserveDoorMs = i.stateStartMs;
+        }
     } else return skipField(r, fieldId);
     return r.ok();
 }

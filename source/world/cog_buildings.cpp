@@ -850,7 +850,7 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     const C3D_Mtx landmark = toMtx(bk.landmark);
     draw(landmarks_[dept], landmark);
     drawSign(renderer, slot, landmark);
-    // loadElevator: the cab with the department icon and one grey light per floor; the
+    // loadElevator: the cab with the department icon and one light per floor. The
     // doors follow the exterior elevator's state.
     // Keep the silhouette and signs above. Only drop the inset elevator
     // when the whole assembly is clipped or beyond Old 60's fogged range.
@@ -862,10 +862,12 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     const bool showDecals = !cabDecalFacing_[slot].behind(eye.x, eye.y, eye.z);
     if (showDecals) draw(icons_[dept], cab);
     float open = 0.0f;
+    int floor = -1;
     for (int n = 0; n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
         if (!e.active || e.buildingDoId != b.doId) continue;
         open = elevatorOpen(e.state, e.stateStartMs, drawMs);
+        floor = e.floor;
         break;
     }
     for (int side = 0; side < 2; ++side) {
@@ -874,8 +876,13 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
         draw(side ? rightDoor_ : leftDoor_, door);
     }
     if (showDecals) {
-        renderer.setBaseTint(0.5f, 0.5f, 0.5f, 1.0f); // ElevatorConstants.LIGHT_OFF_COLOR
-        for (int i = 0; i < 5 && i < b.numFloors; ++i) draw(lights_[i], cab);
+        float previous = 0;
+        for (int i = 0; i < 5 && i < b.numFloors; ++i) {
+            const float value = floorLight(i, floor, b.numFloors);
+            if (value != previous) renderer.setBaseTint(value, value, value, 1);
+            previous = value;
+            draw(lights_[i], cab);
+        }
     }
     renderer.setBaseTint(1, 1, 1, 1);
 }

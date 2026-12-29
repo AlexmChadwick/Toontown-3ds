@@ -148,6 +148,8 @@ void CogInterior::update(net::Client& client, float x, float y, float z, uint32_
     const net::CogInterior* i = client.cogInterior();
     if (!i) { active_ = false; room_.unload(); return; }
     numFloors_ = i->numFloors;
+    reserveDoor_ = i->reserveDoor;
+    reserveDoorMs_ = i->reserveDoorMs;
     if (!boardingLogged_) {
         for (int n = 0; n < net::kMaxCogElevators; ++n) {
             const net::CogElevator& elevator = client.cogElevatorSlot(n);
@@ -312,7 +314,10 @@ void CogInterior::draw(render::Renderer& renderer, uint32_t drawMs) const {
     Mtx_Identity(&m);
     renderer.drawModel(const_cast<render::Model&>(room_), m);
     drawElevator(renderer, elevatorIn_, entranceOpen(state_, lastStateStartMs_, drawMs));
-    drawElevator(renderer, elevatorOut_, elevatorOpen(elevatorState_, elevatorStateStartMs_, drawMs));
+    using Door = net::CogInterior::ReserveDoor;
+    const float out = reserveDoor_ == Door::Idle ? elevatorOpen(elevatorState_, elevatorStateStartMs_, drawMs)
+                                                 : reserveDoorOpen(reserveDoor_ == Door::Closing, reserveDoorMs_, drawMs);
+    drawElevator(renderer, elevatorOut_, out);
 }
 
 void CogInterior::drawElevator(render::Renderer& renderer, const Anchor& a, float open) const {
