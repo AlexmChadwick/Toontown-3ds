@@ -98,6 +98,39 @@ static void profile(bool newer, bool rate60, bool constrained = false) {
     tt::render::setActiveQuality(newer, rate60, constrained);
 }
 
+// Compare the cached cone with the original angle calculation, including
+// tangent spheres, the forward clamp, zero extent and very wide lenses.
+static void coneEdges() {
+    unsigned cases = 0;
+    auto check = [&](const ConeAxis& axis, float side, float ahead, float ratio) {
+        const bool expected = atan2f(side, ahead) <= axis.half + asinf(ratio) + kConeMargin;
+        assert(axis.contains(side, ahead, ratio) == expected);
+        ++cases;
+    };
+    Zone zone;
+    auto& z = plan(zone, 0);
+    for (float lens : {1.1f, 40.2f, 55.f, 90.f, 169.f, 0.f}) {
+        zone.setCamera({}, {0, 1, 0}, lens);
+        const float half = lens ? lens * .5f * 3.14159265f / 180.f : kHalfFovV;
+        assert(z.vertical.half == half && z.horizontal.half == atanf(tanf(half) * (400.f / 240.f)));
+        for (const auto& axis : {z.horizontal, z.vertical}) {
+            for (int i = 0; i <= 256; ++i) {
+                const float ratio = i / 256.f;
+                for (float ahead : {.001f, 1.f, 30.f, 8000.f}) {
+                    for (int k = 0; k < 32; ++k) check(axis, k * 0.125f * ahead, ahead, ratio);
+                    const float edge = axis.half + asinf(ratio) + kConeMargin;
+                    if (edge >= 1.5707963f) continue;
+                    const float side = tanf(edge) * ahead;
+                    check(axis, side, ahead, ratio);
+                    check(axis, nextafterf(side, 0), ahead, ratio);
+                    check(axis, nextafterf(side, INFINITY), ahead, ratio);
+                }
+            }
+        }
+    }
+    std::printf("Zone visibility: %u angle comparisons passed\n", cases);
+}
+
 static void batchCulling() {
     Zone zone;
     auto& z = plan(zone, 2);
@@ -418,6 +451,7 @@ static void coveredDeparture() {
 }
 
 int main() {
+    coneEdges();
     batchCulling();
     foregroundAdmission();
     coveredDeparture();

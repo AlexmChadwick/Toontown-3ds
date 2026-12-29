@@ -214,6 +214,31 @@ inline void testFloor(const Floor& f,const Vec3& feet,float reach,float* best,in
     }
 }
 
+// Top-screen vertical FOV (Renderer::kFovYDeg) at 400x240, unless setCamera names another lens.
+constexpr float kHalfFovV = render::kTopFovYDeg * 0.5f * 3.14159265f / 180.0f;
+constexpr float kConeMargin = 4.0f * 3.14159265f / 180.0f;
+
+// A sphere adds asin(radius / distance) to the lens half-angle. Compare
+// sin(angle - lens) with radius / distance instead. Both arguments lie
+// in the monotone range once the centre is outside the padded lens.
+// Cache the lens terms across chunks, eyes and frames.
+struct ConeAxis {
+    float half, sine, cosine;
+    explicit ConeAxis(float angle) : half(angle), sine(sinf(angle + kConeMargin)), cosine(cosf(angle + kConeMargin)) {}
+
+    bool contains(float side, float ahead, float ratio) const {
+        const float outside = side * cosine - ahead * sine;
+        const float length2 = ahead * ahead + side * side;
+        // Preserve the sign inside the lens, including point-sized boxes.
+        const float delta = outside * fabsf(outside) - ratio * ratio * length2;
+        // Keep the original angle test at grazing edges, where rounding
+        // the squared comparison could change the streaming plan.
+        if (fabsf(delta) <= 1e-5f * length2)
+            return atan2f(side, ahead) <= half + asinf(std::min(ratio, 1.0f)) + kConeMargin;
+        return delta < 0;
+    }
+};
+
 // Chunk models are read by a loader thread (core 0, below the main thread's priority,
 // like ToonCache) into staging models; the main thread swaps them in from update().
 // The open .tz is only read by that thread once load() has returned.
@@ -247,9 +272,8 @@ struct Zone::Impl {
     bool plannedCam = false;
     bool oneZone = true;
     Vec3 camEye{}, camTarget{}, planEye{}, planFwd{};
-    float halfFovV = render::kTopFovYDeg * 0.5f * 3.14159265f / 180.0f; // setCamera's lens, vertical half angle (radians)
-    float halfFovH = atanf(tanf(halfFovV) * (400.0f / 240.0f));
-    float planHalfFovV = halfFovV;
+    ConeAxis vertical{kHalfFovV}, horizontal{atanf(tanf(kHalfFovV) * (400.0f / 240.0f))};
+    float planHalfFovV = kHalfFovV;
     float planNear = 0.0f; // a rate change also affects places with a fixed far plane
     float planDist = 0.0f; // draw distance of the last plan (render::setPlaceFar may change it)
     int cell = -1;
@@ -696,9 +720,6 @@ uint16_t Zone::zoneAt(const Vec3& p,float reach) const {
     const int cell=cellAt(p,reach);
     return cell<0 ? 0 : static_cast<uint16_t>(impl_->chunks[cell].zone);
 }
-// Top-screen vertical FOV (Renderer::kFovYDeg) at 400x240, unless setCamera names another lens.
-constexpr float kHalfFovV = render::kTopFovYDeg * 0.5f * 3.14159265f / 180.0f;
-constexpr float kConeMargin = 4.0f * 3.14159265f / 180.0f;
 constexpr float kCamMove2 = 16.0f;
 constexpr float kCamTurnDot = 0.99756405f; // cos(4 deg): replan within the cone margin
 // The loading card waits for the in-cone prefix that covers this much of the
@@ -740,7 +761,7 @@ void cameraBasis(const Vec3& eye, const Vec3& target, Vec3& fwd, Vec3& right, Ve
 // True when the chunk's bounding sphere can meet the view cone. The cone is a few
 // degrees wider than the frustum, so a chunk this accepts is the one draw() may submit.
 bool inView(const Chunk& c, const Vec3& eye, const Vec3& fwd, const Vec3& right, const Vec3& up, float drawDist,
-            float halfFovV, float halfH) {
+            const ConeAxis& vertical, const ConeAxis& horizontal) {
     if (distance2(eye, c) > drawDist * drawDist) return false;
     const float cx = (c.min[0] + c.max[0]) * 0.5f;
     const float cy = (c.min[1] + c.max[1]) * 0.5f;
@@ -752,11 +773,10 @@ bool inView(const Chunk& c, const Vec3& eye, const Vec3& fwd, const Vec3& right,
     if (dist <= rad + 0.5f) return true;
     const float along = vx * fwd.x + vy * fwd.y + vz * fwd.z;
     if (along < -rad) return false;
-    const float extra = asinf(rad / dist > 1.0f ? 1.0f : rad / dist);
+    const float ratio = rad / dist;
     const float denom = along > 1e-3f ? along : 1e-3f;
-    const float angH = atan2f(fabsf(vx * right.x + vy * right.y + vz * right.z), denom);
-    const float angV = atan2f(fabsf(vx * up.x + vy * up.y + vz * up.z), denom);
-    return angH <= halfH + extra + kConeMargin && angV <= halfFovV + extra + kConeMargin;
+    return horizontal.contains(fabsf(vx * right.x + vy * right.y + vz * right.z), denom, ratio) &&
+           vertical.contains(fabsf(vx * up.x + vy * up.y + vz * up.z), denom, ratio);
 }
 
 // A far read of an in-cone chunk that does not already show its near mesh is the
@@ -902,7 +922,7 @@ static void recountFrame(Zone::Impl& z) {
         if (static_cast<int>(i) == z.cell) return distance2(z.camEye, c) <= dist * dist;
         if (!z.desired[i]) return false;
         if (z.h.version >= 2 && !z.inCone[i] && z.lod[i] != 1) return false;
-        return inView(c, z.camEye, fwd, right, up, dist, z.halfFovV, z.halfFovH);
+        return inView(c, z.camEye, fwd, right, up, dist, z.vertical, z.horizontal);
     };
     // The plan names a subset of the same indices the fallback scan visits.
     // Mark rejected near chunks too. Far ids come from a single ascending scan.
@@ -992,7 +1012,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     if (next>=0 && !replan && z.haveCamera && z.plannedCam) {
         const float dx=z.camEye.x-z.planEye.x, dy=z.camEye.y-z.planEye.y, dz=z.camEye.z-z.planEye.z;
         const float facing=fwd.x*z.planFwd.x+fwd.y*z.planFwd.y+fwd.z*z.planFwd.z;
-        replan=dx*dx+dy*dy+dz*dz>=kCamMove2 || facing<kCamTurnDot || z.halfFovV!=z.planHalfFovV;
+        replan=dx*dx+dy*dy+dz*dz>=kCamMove2 || facing<kCamTurnDot || z.vertical.half!=z.planHalfFovV;
     }
     if (replan) {
         const Chunk& c=z.chunks[next];
@@ -1022,7 +1042,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // out to the place far join too; the frame caps below keep the nearest first.
         if (z.haveCamera && z.h.version>=2 && quality.drawDistance > tt::render::baseQuality().drawDistance)
             for (uint32_t i=0;i<z.h.chunks;++i)
-                if (z.chunks[i].numVis && inView(z.chunks[i], z.camEye, fwd, right, up, quality.drawDistance, z.halfFovV, z.halfFovH))
+                if (z.chunks[i].numVis && inView(z.chunks[i], z.camEye, fwd, right, up, quality.drawDistance, z.vertical, z.horizontal))
                     want(static_cast<uint16_t>(i));
         z.extraDirty=false;
         z.numOrder=count;
@@ -1045,7 +1065,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 const float vx=cx-z.camEye.x, vy=cy-z.camEye.y, vz=cz-z.camEye.z;
                 const float dist=sqrtf(vx*vx+vy*vy+vz*vz)+1e-3f;
                 rankDot[id]=(vx*fwd.x+vy*fwd.y+vz*fwd.z)/dist;
-                seenView[id]= id==static_cast<uint16_t>(next) || inView(chunk, z.camEye, fwd, right, up, quality.drawDistance, z.halfFovV, z.halfFovH);
+                seenView[id]= id==static_cast<uint16_t>(next) || inView(chunk, z.camEye, fwd, right, up, quality.drawDistance, z.vertical, z.horizontal);
             }
         }
         const float must2 = quality.lodMust * quality.lodMust;
@@ -1434,7 +1454,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         z.planDist=quality.drawDistance;
         z.planNear=quality.lodNear;
         z.plannedCam=z.haveCamera;
-        if (z.haveCamera) { z.planEye=z.camEye; z.planFwd=fwd; z.planHalfFovV=z.halfFovV; }
+        if (z.haveCamera) { z.planEye=z.camEye; z.planFwd=fwd; z.planHalfFovV=z.vertical.half; }
         z.planned=true;
         error_[0]=0;
         const uint16_t previous=currentZone();
@@ -1614,7 +1634,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         if (static_cast<int>(i)==z.cell) return true;
         if (z.inCone[i]) return true; // the plan is still drawing this mesh
         if (!z.haveCamera) return z.desired[i];
-        return inView(z.chunks[i], z.camEye, fwd, right, up, shownDist, z.halfFovV, z.halfFovH);
+        return inView(z.chunks[i], z.camEye, fwd, right, up, shownDist, z.vertical, z.horizontal);
     };
     auto readInFlight=[&](uint16_t i, int* otherLod) {
         *otherLod=-1;
@@ -2010,9 +2030,9 @@ void Zone::setCamera(const Vec3& eye, const Vec3& target, float fovYDeg) {
     const float halfV=std::isfinite(fovYDeg) && fovYDeg>1.0f && fovYDeg<170.0f
         ? fovYDeg*0.5f*3.14159265f/180.0f : kHalfFovV;
     // The horizontal lens is invariant across the view tests for both eyes.
-    if (halfV != impl_->halfFovV) {
-        impl_->halfFovV = halfV;
-        impl_->halfFovH = atanf(tanf(halfV) * (400.0f / 240.0f));
+    if (halfV != impl_->vertical.half) {
+        impl_->vertical = ConeAxis(halfV);
+        impl_->horizontal = ConeAxis(atanf(tanf(halfV) * (400.0f / 240.0f)));
     }
     impl_->haveCamera=true;
 }
@@ -2157,7 +2177,7 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
         // Never draw warm or previous-cell meshes outside the cell's visible set.
         if (!z.desired[i]) return false;
         if (cap && z.h.version>=2 && !z.inCone[i] && z.lod[i]!=1) return false;
-        return inView(c, eye, fwd, right, up, distance, z.halfFovV, z.halfFovH);
+        return inView(c, eye, fwd, right, up, distance, z.vertical, z.horizontal);
     };
     // Opaque and alpha-test batches of every admitted chunk first, blended ones
     // after (setBlendPass). A sign split across two chunks lost its letters: they

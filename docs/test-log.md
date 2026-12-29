@@ -7,6 +7,21 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, zone visibility CPU cost
+
+Mac host, Old 30 settings, before aeccdd29 vs cached lens terms in this
+change. Seven alternating pairs of 28800 warm views, clang++ -O2
+-ffp-contract=off. Median thread CPU time per view for setCamera,
+completeLoads, update and draw selection combined fell from 1454.0 to
+1347.5 ns. Playground update/draw medians were 835.9/373.2 to 816.9/334.8 ns,
+streets 923.4/448.1 to 881.2/405.7 and yards 1947.2/934.2 to 1765.5/816.5.
+No renderer or disk time included. Zone::Impl adds four floats.
+ASan and UBSan zone_fence passed 419844 angle comparisons, including
+points, wide lenses and grazing edges. Installed and rebaked Loopy CSVs
+each matched their pre-change trace byte for byte across 14400 views.
+Both 8000 update switch checks passed. The rebake still has six New mode
+texture overshoots. No device or PICA timing inferred.
+
 ### 2026-12-29, foreground coverage during turns
 
 On the installed TZ2 set, both 247dea43 and 78d620e0 failed view_sweep
