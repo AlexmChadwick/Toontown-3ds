@@ -112,6 +112,10 @@ public:
     // warm upload before it becomes resident. The device publishes inside update()
     // and this returns 0.
     int completeLoads();
+#ifndef __3DS__
+    // Check admission before the host has a chance to publish queued reads.
+    bool withinStreamingBudget() const;
+#endif
     // Server zones to show (and report in visibleZones) on top of the current cell's PVS,
     // e.g. the rooms behind an open facility door (otp/level/VisibilityExtender). The next
     // update() replans and calls back when the set changes.

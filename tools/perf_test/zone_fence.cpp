@@ -284,6 +284,44 @@ static void replacement(bool submitted) {
     assert(zone.update({}) && !z.inflightGeom && !z.inflightTex && !syncs);
 }
 
+// Keep both sides of a swap charged until publication. A warm mesh
+// outside the visible set can still face the camera on a street corner.
+static void swapBudget(bool warm, bool textures) {
+    profile(true, false);
+    Zone zone;
+    auto& z = plan(zone, 2);
+    zone.setCamera({}, {0, 1, 0});
+    resident(z, 0, true);
+    resident(z, 1, false);
+    z.order[0] = 0;
+    z.numOrder = 1;
+    z.inCone[0] = true;
+    z.desired[1] = z.inCone[1] = !warm;
+    if (warm) {
+        z.preload = z.warm[1] = true;
+        z.warmOrder[z.numWarm++] = 1;
+    }
+    // The new detail would fit only after dropping the old far model.
+    if (textures) {
+        z.chunks[0].tex = 32;
+        z.chunks[1].tex = Zone::kTextureBudget - 32;
+    } else {
+        z.chunks[1].geom = Zone::kGeometryBudget - 64;
+    }
+    assert(zone.update({}));
+    assert(z.geom + z.inflightGeom <= Zone::kGeometryBudget);
+    assert(z.tex + z.inflightTex <= Zone::kTextureBudget);
+    assert(zone.chunkLod(0) == 1 && !syncs);
+    if (warm) {
+        assert(!z.resident[1] && !z.warm[1] && zone.loadsQueued() == 1);
+    } else {
+        assert(z.resident[1] && zone.loadsQueued() == 0);
+        z.desired[1] = z.inCone[1] = false;
+        fence(zone);
+        assert(zone.update({}) && zone.loadsQueued() == 1 && !z.resident[1]);
+    }
+}
+
 static void saturation(bool covered) {
     Zone zone;
     constexpr int count = 9;
@@ -477,6 +515,10 @@ int main() {
     prepareMasks();
     replacement(false);
     replacement(true);
+    for (bool textures : {false, true}) {
+        swapBudget(false, textures);
+        swapBudget(true, textures);
+    }
     saturation(true);
     saturation(false);
     coverOrder(false, false);

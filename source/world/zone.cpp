@@ -1682,7 +1682,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             if (t>=dropT) t-=dropT; else t=0;
             return g>uint64_t{z.retainGeom}+z.coverGeom || t>uint64_t{z.retainTex}+z.coverTex;
         };
-        while (over()) {
+        while (over() || (protect>=0 && overBudget(addG,addT))) {
             int best=-1, rank=99;
             uint32_t seen=~uint32_t{0};
             // Never trim cover just to fit retain. When the full zone budget
@@ -1691,12 +1691,17 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             for (uint32_t i=0;i<z.h.chunks;++i) {
                 if (static_cast<int>(i)==protect) continue;
                 if (!canFree(i)) continue;
-                if (meshShown(i)) continue;
+                // draw() excludes meshes outside the visible set even if
+                // their boxes face the camera. Under hard pressure release
+                // those before deferring scenery the player can see.
+                const bool outside=needCover && !z.desired[i] && !z.keepHigh[i] &&
+                                   static_cast<int>(i)!=z.cell;
+                if (!outside && meshShown(i)) continue;
                 if (z.cover[i] && !needCover) continue;
                 if (planPinned(i)) continue;
                 int inflight=-1;
                 if (readInFlight(static_cast<uint16_t>(i), &inflight)) continue;
-                const bool warmHold=z.preload && z.warm[i];
+                const bool warmHold=z.preload && z.warm[i] && !outside;
                 int r=-1;
                 if (z.cover[i]) r=5;
                 else if (!z.desired[i] && !warmHold && (z.resident[i] || z.parked[i])) r=0;
@@ -1738,6 +1743,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             if (dropAll) { z.resident[i]=false; z.parked[i]=false; z.keepHigh[i]=false; }
             else z.parked[i]=false;
 #endif
+            if (dropAll) z.warm[i]=false; // do not requeue an evicted warm mesh
             if (rank==1) z.choice[i]=1; // the near mesh no longer fits; the far mesh may load
             recountMemory(z);
         }
@@ -1808,11 +1814,9 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             const Room room=makeRoom(d.geom,d.tex,dropG,dropT,static_cast<int>(i),true,essential);
             if (room==Room::WaitForFence) return 2;
             if (!essential && room==Room::Full) return -1;
-            // A turn can put queued cover back in the cone. Wait for any
-            // pending upload or retired mesh to clear before exceeding the
-            // zone budget. When only shown meshes remain, allow a swap so
-            // the new mesh can publish before the old one goes away.
-            if (room==Room::Full && (z.inflightGeom || z.inflightTex) && overBudget(d.geom,d.tex)) return 2;
+            // Upload needs the old mesh and its replacement at once.
+            // Keep the published model until there is room for both.
+            if (room==Room::Full && overBudget(d.geom,d.tex)) return 2;
         }
 #ifdef __3DS__
         if (!essential) {
@@ -2112,6 +2116,12 @@ bool Zone::highParked(int index) const {
 }
 uint32_t Zone::loadsQueued() const { return impl_ ? impl_->loadsQueued : 0; }
 uint32_t Zone::detailReloads() const { return impl_ ? impl_->detailReloads : 0; }
+#ifndef __3DS__
+bool Zone::withinStreamingBudget() const {
+    return !impl_ || (impl_->geom + impl_->inflightGeom <= kGeometryBudget &&
+                      impl_->tex + impl_->inflightTex <= kTextureBudget);
+}
+#endif
 int Zone::completeLoads() {
 #ifdef __3DS__
     return 0;

@@ -7,6 +7,22 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, check resident and reserved streaming memory
+
+Mac host. A freshly baked 2200.tz reproduced six resident overages at
+10bce1ff. Counting queued work as well found four New 30 and five New 60
+overages, all before publication could release the old LOD. The tightened
+view_sweep exited 1 before the fix. ASan/UBSan zone_fence also failed the
+new geometry assertion. Both passed after the fix, including the texture
+case, the held warm chunk, visible fallback and retry. Both data sets
+passed warmup, 14400 orbit and 8000 switch updates with zero overages.
+The installed CSV was unchanged. On the rebake, New 30/60 resident
+texture peaks fell from 9060/8374 to 7632/7837 KiB. Relative foreground
+losses stayed zero. New 60 had 16 lower-detail foreground samples vs 14.
+Old 30 stayed at 2243/7639 KiB geometry/textures. The same seven-pair
+Old 30 CPU probe gave 1323.3 to 1338.5 ns per view, a 1.1% increase.
+These are simulated admissions and host timings, without GPU execution.
+
 ### 2026-12-29, zone visibility CPU cost
 
 Mac host, Old 30 settings, before aeccdd29 vs cached lens terms in this

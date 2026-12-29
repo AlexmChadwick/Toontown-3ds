@@ -5,8 +5,8 @@
 // Old30 and Ref60 run the original Old profile. Loss and demotion counts
 // compare each frame with that profile at the same cadence, so a publication
 // one refresh later during a turn isn't mistaken for a profile regression.
-// The last column counts simulated host memory peaks. completeLoads() can
-// publish multiple meshes without the device's admission and GPU fences.
+// The peaks are resident bytes. The last column also checks pending reads
+// against both hard limits before completeLoads() can release the old LOD.
 #include "world/zone.h"
 #include <algorithm>
 #include <array>
@@ -113,7 +113,7 @@ struct Stats {
         missing+=f.missing; skipped+=f.skipped;
         peakGeom=std::max(peakGeom,z.geometryBytes());
         peakTex=std::max(peakTex,z.textureBytes());
-        overBudget+=z.geometryBytes()>Zone::kGeometryBudget || z.textureBytes()>Zone::kTextureBudget;
+        overBudget+=!z.withinStreamingBudget();
         near+=f.near; chunks+=f.chunks;
         mismatch+=f.tris!=z.triangles() || f.draws!=z.drawCalls();
     }
@@ -178,7 +178,13 @@ void sweep(const char* dir,const View& view,const Mode& mode,Stats& all,Frame* r
             std::exit(1);
         }
         if (frame==-90*stride) zone.warmAround(p,tt::render::baseQuality().drawDistance*1.35f);
-        if (frame<0) continue;
+        if (frame<0) {
+            if (!zone.withinStreamingBudget()) {
+                std::fprintf(stderr,"%s %s exceeded the streaming budget during warmup at %d\n",view.label,mode.label,frame);
+                std::exit(1);
+            }
+            continue;
+        }
         zone.draw(renderer,eye,tt::render::activeQuality().drawDistance);
         const Frame f=capture(zone,chunks);
         if (!f.draws || !f.tris || f.draws>150 || f.tris>15000 || f.shown[zone.currentCell()]!=2) {
@@ -222,7 +228,7 @@ void sweep(const char* dir,const View& view,const Mode& mode,Stats& all,Frame* r
         }
         zone.draw(renderer,eye,tt::render::activeQuality().drawDistance);
         const Frame live=capture(zone,chunks);
-        if (live.shown[cell]!=2 || live.draws>150 || live.tris>Zone::kTriangleBudget ||
+        if (!zone.withinStreamingBudget() || live.shown[cell]!=2 || live.draws>150 || live.tris>Zone::kTriangleBudget ||
             live.draws!=zone.drawCalls() || live.tris!=zone.triangles()) {
             std::fprintf(stderr,"%s invalid rate switch at %d\n",view.label,tick);
             std::exit(1);
@@ -246,7 +252,7 @@ int main(int argc,char** argv) {
     bool failed=false;
     for (size_t m=0;m<std::size(modes);m++) {
         all[m].show("Total",modes[m]);
-        if (all[m].closeLost || all[m].mismatch) failed=true;
+        if (all[m].closeLost || all[m].mismatch || all[m].overBudget) failed=true;
     }
     if (trace) std::fclose(trace);
     return failed ? 1 : 0;

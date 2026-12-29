@@ -142,7 +142,10 @@ per frame on the top screen. When a camera is set, world chunks spend the
 130-draw and 15k-triangle caps (`Zone::kDrawBudget`) on what that frame submits,
 in view and nearer first (`Quality::lodMust` is that near band: 48 Old at 30, 24 or 16 Old at 60, 64 New),
 so a chunk behind the toon cannot take Toon Hall's budget. Memory caps still
-cover the whole cell. With no camera the same caps cover the cell (host tests).
+cover the whole cell. Charge the published mesh and any pending replacement
+together. Under hard pressure, release warm meshes outside the visible set
+before deferring an upgrade. Keep visible cover until the swap fits.
+With no camera the same caps cover the cell (host tests).
 Cache the padded lens sine and cosine per zone. For grazing spheres use
 the original angle test so a rounding difference cannot change the plan.
 The playground and Cog HQ baker raises the grid until the far view fits 130 draws.
