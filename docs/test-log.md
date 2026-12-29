@@ -7,6 +7,64 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, final Old 3DS replays on clean d6543d37
+
+Old Azahar 12bde37, 100% clock, software, mono, offscreen and silent.
+Private copies of the development CIA executable and SD files. Boot
+and play figures are heap used / linear free / VRAM free in KiB,
+with peak use and minimum free across flushed play samples. First
+includes startup. Later includes any covered loads. The Silly Street
+measurement for this same build is in the next entry.
+
+| Route | Boot | In play | FPS range | First late / starts | Later late / starts |
+| --- | --- | --- | --- | --- | --- |
+| TTC run | 4697/16185/3181 | 4766/14567/4194 | 29.9 to 30.4 | 1/31 | 0/60 |
+| Gag shop and back | 4697/16185/3181 | 5178/14570/4194 | 21.9 to 30.5 | 1/31 | 3/225 |
+| Four Cogs, host clock, failed | 5950/15532/3181 | 6373/12190/4194 | 29.9 to 30.6 | 1/31 | 0/960 |
+| Four Cogs, guest clock | 6017/15532/3181 | 6309/11241/4194 | 29.9 to 30.5 | 1/31 | 0/1590 |
+
+Both settled TTC windows held 29.9 fps as at 0fc12ab4. Sampled CPU
+3.06 and 2.27 ms before, 3.05 and 2.31 ms after. The same two samples
+had 54 and 51 draws. TTC and the door test used the original motion
+fixture with six missing wing sets. The approach check for 2519 hit.
+Both door directions logged 49248 staged music payload bytes. Cover
+to playable fell from 417 to 318 ms for entry and 764 to 714 ms for
+return compared with 8518ebe2. Longest covered gaps were 18 and 16
+VBlanks. A 50.22 ms hitch and three-VBlank interval at the scripted
+return trigger recurred. That step has no approach time.
+
+The first extended loopback run started music 32 guest ms after join.
+The Sound move and all four Cog replies logged. movieDone came 29683
+guest ms after the 29678 ms movie began. The host clock advanced about
+30 minutes by the next WaitForInput. Its 16-bit timestamp appeared
+expired to the guest. The fixture rejected timeout with code 113. I
+stopped after the reconnect, with one stats row still buffered.
+This was a failed two-round test even with no later pacing misses.
+
+Added --guest-log to four_cogs.py for this slow software configuration.
+Both TimeManager and state stamps follow elapsed guest log time, with
+about one guest second of flush granularity. Normal fixture timestamps
+and production timers are unchanged. Added the actual lower-case
+ejection string to the log check. CLI help and a synthetic check passed
+for an empty log error, repeated samples, the last 4 KiB of a longer
+log, rounding, signed 16-bit wrap and 32-bit source timestamps.
+
+The private offscreen launcher used the new clock with the same CIA.
+Two Sound requests, four different Cog replies and four zero HP
+records led to two movieDone messages, one rewardDone and a battle
+exit. Join to music was 42 guest ms with 49248 bytes staged. The two
+movie logs to acknowledgements took 29682 and 9627 guest ms, against
+29678 and 9600 scheduled. The second Sound action had a 53.46 ms
+iteration with 29.67 ms waiting and 20.04 ms in actor drawing.
+No late frame start was reported in that window. This synthetic run
+cannot establish PICA time, stereo performance, sound quality, real
+network latency or a hardware frame-rate lock.
+
+With the launcher stubbed, the production validator accepted the final
+guest log. It rejected copies with a lower-case ejection, one missing
+movie acknowledgement or no reward acknowledgement. The code and
+RomFS in all 14 guest workload runs matched the respective local CIA.
+
 ### 2026-12-29, stage SD travel music and load the map under the card
 
 On Old with the full heap and live SD files, travel can reuse the music

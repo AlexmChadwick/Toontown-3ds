@@ -3,11 +3,14 @@
 Use the same external build lock as azahar_test.sh. Set TT_ETC, TT_DATA and
 TMPDIR. Default is input only. --movies replays two scripted rounds through
 the real client in response to its commands. No stock AI or persistence.
+When software rendering runs far behind wall time, pass --guest-log with
+the live SD log.txt path to timestamp the fixture in emulated time.
 """
 import argparse
 import asyncio
 import os
 from pathlib import Path
+import re
 import struct
 import sys
 
@@ -17,6 +20,28 @@ import fake_server as fake
 
 BATTLE = 200000030
 TOKEN = 'local-four-cogs'
+
+
+class GuestClock:
+    """Centiseconds since the first observed guest log sample in this run."""
+
+    def __init__(self, path):
+        self.path = path
+        self.start = None
+
+    def __call__(self):
+        # SD logs flush about once a guest second. Sample the same clock
+        # for TimeManager and setState. Mixing in host time here can put
+        # the next WaitForInput beyond its 20 s timeout after a long movie.
+        with self.path.open('rb') as stream:
+            stream.seek(max(0, stream.seek(0, os.SEEK_END) - 4096))
+            samples = re.findall(rb'^\[(\d+)\] ', stream.read(), re.MULTILINE)
+        if not samples:
+            raise RuntimeError(f'No guest timestamps in {self.path}')
+        now = int(samples[-1])
+        if self.start is None:
+            self.start = now
+        return (now - self.start + 5) // 10
 
 
 def generate(name, obj, **fields):
@@ -157,7 +182,7 @@ async def run(args):
             if key not in log:
                 raise SystemExit(f'missing movie evidence: {key}')
     if ('battle: left' in log and not args.movies) or any(
-            key in log for key in ('net: PARSE', 'net: EJECT', 'has no actor', ' (sad)')):
+            key in log for key in ('net: PARSE', 'net: EJECT', 'net: ejected', 'has no actor', ' (sad)')):
         raise SystemExit('battle lost or packet rejected')
 
 
@@ -166,7 +191,12 @@ if __name__ == '__main__':
     parser.add_argument('app', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('--seconds', type=int, default=66)
+    parser.add_argument('--guest-log', type=Path, help='live game log.txt for slow emulation')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--capture', action='store_true')
     mode.add_argument('--movies', action='store_true', help='two scripted rounds, allow at least 100 seconds')
-    asyncio.run(run(parser.parse_args()))
+    args = parser.parse_args()
+    if args.guest_log:
+        # net_time16 derives its wrapped value from this same source.
+        fake.net_time32 = GuestClock(args.guest_log)
+    asyncio.run(run(args))

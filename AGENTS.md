@@ -399,7 +399,10 @@ Key decisions:
      and the existing stream ring. Never probe SD every silent frame.
      `tools/perf_test/four_cogs.py` holds an isolated four-Cog input round
      for timings. Its optional `--movies` replays two scripted rounds with
-     four Cog replies and four defeats. Neither mode runs stock AI. Retry
+     four Cog replies and four defeats. Neither mode runs stock AI. For
+     emulation far below real time, pass `--guest-log` with the live game
+     log path. The fixture then uses guest timestamps for clock sync and
+     battle states. This mode cannot measure real network latency. Retry
      `movieDone` once after one second in PlayMovie. Each duplicate delays
      the AI's five second fallback while it waits for another player.
      Failed queue attempts do not count. Squirt plays its spray when the water leaves.
