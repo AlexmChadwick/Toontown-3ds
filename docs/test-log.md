@@ -4918,3 +4918,113 @@ onto the street. After the fix the arrow stays at 35 with zero rider
 markers. It hides on direct entry and a different branch. On return
 outside X 90 and both markers resume. The scratch array count produced
 a Clang extension warning in the first harness. No input changes.
+
+### 2026-12-29 | 3ds-render review | Independent verification
+
+Compared 247dea43, incoming 5375b8d7 and the reviewed branch. A clean
+export of the base source and a worktree build of the incoming branch
+both passed make -j3 cia and cia_profile. ARM text + data + BSS totaled
+4,081,036 and 4,085,684 bytes. Package sizes 15,258,560 and 15,262,656
+bytes. Both profiles were Old, 268 MHz, no L2, Legacy 64 MB, DSP and
+read-only VRAM mapping. All ARM links warned about the devkitARM 16.1
+crtn.o GNU stack note. No diagnostics from client source.
+
+Rebaked shared Cog exteriors, 2200 and 2300 sidecars and 2000 with
+separate boat in scratch from the pinned resource tree d00df01a.
+Compared building and ride code with 2b366a23. Using the installed
+meshes and new sidecars reproduced 1,308/621 near/far differences
+from the union of single-block masks and 1,665/786 on reversing the
+order at baseline. The branch had zero for both comparisons. Both
+versions passed their own plain and sanitized reference replays.
+Across 100 revisions on 2311, host CPU samples changed from 640.4/287.7
+to 634.1/274.7 us near/far. This is insufficient to establish a speed
+change. The independent old projection run had nine accepted invalid
+points and nine output mutations, versus zero in the revised test.
+
+Three unsanitized runs per version on each data set took 0.09 seconds
+user CPU each at 0.01 second precision. Installed elapsed times were
+0.17 to 0.23 s before, 0.14 to 0.24 after. New TTC times were 0.15 to
+0.21 before and 0.14 to 0.19 after. Only Loopy New60 at 40 degrees
+changed in each 14,400-row comparison. Baseline failed with foreground
+loss, 8 chunks, 50 draws, 14,685 triangles. The branch passed with
+9 chunks, 52 draws, 14,351 triangles. Every Old row matched. No
+accounting discrepancies or cap violations in the scene sweeps.
+
+Final sanitizer checks passed with the installed and new TTC bakes.
+Old30 draws mean/p95/max were 65/98/150 and 68/112/150, triangles
+10,150/14,388/14,999 and 9,867/14,011/14,999. Miss/skip counts
+25/113 and 25/121 per 1,440. Old60 draws 62/97/150 and 61/106/150,
+triangles 9,796/13,729/14,672 and 9,370/13,482/14,672. Miss/skip
+49/210 and 49/230 per 2,880. TTC orbit had zero missing resident
+chunks in 3,600 steps per bake. Old peaks were 845,802 geometry and
+3,076,384 texture bytes with 119 draws and 14,663 triangles, versus
+909,576 and 7,044,096 bytes with 132 draws and 14,984 triangles.
+
+Passed nametags, elevator_pose, speech_wrap, placed_bounds, flat_facing,
+quality, legacy_hq, top_overlay, ui_corners, ui_strips, text_cache,
+batch_bounds, laff_labels, nametag_edge, map_key, map_controls,
+projection, autotest, player_rate, padnav (348), camera sphere (12),
+cogbldg_test, renderer (859 ordered street draws and 65,536 matrices),
+retain_test, view_sweep, ttc_orbit, hidden_replay and cog_room. The
+first scratch autotest compile used the wrong include order and a
+premature TTC check ran before the bake existed. Both passed on rerun.
+Confirmed 60 wide glyphs wrapped from 548.71 pixels to four lines with
+a 155.47 pixel maximum. Text cache resolved 640,000 labels in 64 parses
+under its stub. The pipeline suites passed ground_split (3), far_color
+(29), near_detail (2, full-world hash case skipped), ttc_detail (4)
+and synthetic compare_views (34, with SciPy in temporary storage).
+No official fidelity score. No device FPS or memory from host tests.
+
+Reassembled TTC offscreen at the branch camera with Panda 1.10.15
+TinyDisplay. Rechecked the packed texture table with the correct
+48-byte record stride after discarding a scratch 32-byte probe.
+TZ2 had 33 of 56 near records with one level, v3 had 0 of 115.
+The branch's earlier paired shots differ by 16 RGB pixels on top
+and none below in motion. At the 1.25-unit fixed pose the differences
+were 16,237/16,301 left/right pixels and zero below. At normal distance
+all three matched. These are fresh pixel comparisons on existing
+captures, not new timing runs. Reviewed both eyes and the Map, Toon
+and Debug panels separately. The old awning streak and missing sign
+detail are visible on TZ2. Fresh sign text is still softer than Panda.
+
+The normal door at one second matched Panda at 0.6875 in nine interval
+samples. Measured bottom, middle and boss room plus two cabs with one
+lamp each at 30/1,569, 26/474 and 27/1,880 batches/triangles. Five
+lamps per cab yield 38/1,585, 34/490 and 35/1,896. The seven extracted
+leaf and light nodes have identity transforms. Recorded stock-asset
+reference views for each module at 4, 5 and 6 seconds with both cabs.
+
+The 6de78b86 ARM build produced a 15,262,656 byte CIA. Its ELF totaled
+4,089,836 bytes. The profile check confirmed the same Old system flags
+and VRAM permissions as the baseline. The preceding incremental 3DSX
+build linked during review. The CIA build recompiled the final headers,
+entry point and balloon code. Repeated both map harnesses with a
+constexpr count under -Werror plus ASan and UBSan. Outputs matched.
+
+Final debc1b86 make -j3 cia and cia_profile passed. The CIA was
+15,262,656 bytes. ELF text 2,555,248, data 142,240 and BSS 1,393,540,
+total 4,091,028 bytes, 103,276 below 4 MiB. Old 268 MHz, no L2,
+Legacy 64 MB, DSP, read-only VRAM mapping. Only the crtn.o linker
+warning. No installation, distribution or hardware timing claim.
+
+### 2026-12-29 | 3ds-render review | Matched motion on final code
+
+Used the same fresh scratch TTC v3 set for 247dea43 and debc1b86,
+including the same animated props and absence of a minimap sidecar.
+This pair supersedes the initial exclusion of the first control for
+motion only. It does not verify the restored map. Old Azahar 12bde37,
+portable, muted, offline, software 1x, slider zero, target 30, GPU
+timing simulation off. The two wall times were 126.34 and 1,007.49
+seconds on a shared host under very different load. Compare emulated
+counters only. Both reported 957 ms foreground, 4,668 KiB heap used,
+14,880 KiB linear free and 3,181 KiB VRAM free at boot. Both startup
+windows were 30.8 emulated fps with 1/31 late.
+
+In the next two one-second windows both builds logged 29.9 fps, 0/60
+late starts, 127 draws, 14,065 triangles, 5% command buffer, no skips
+and 0.50 ms GPU. CPU samples went from 3.42/3.83 to 3.44/3.81 ms.
+Last motion readings for both were 4,672 KiB heap used, 11,738 linear
+free and 4,194 VRAM free. The later screenshot went from 108.79 to
+125.50 ms. Both boot and run RGB images matched at every pixel on
+both screens. Neither run establishes physical 3DS pacing. The game
+and portable emulator were closed and build outputs removed.
