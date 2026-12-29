@@ -801,6 +801,14 @@ int main() {
     tt::boot::stage("Here we go!", 1.0f);
     tt::boot::end();
     renderer.linkOutputs(bottom);
+    // Returning to the picker can leave the same place streaming under
+    // the title. Renew its upload allowance at every successful fence.
+    const auto beginPlaceFrame = [&]() {
+        if (!::tt::gpu::frameBegin()) return false;
+        tt::prof::lap(tt::prof::kWait);
+        place.zone().frameFence();
+        return true;
+    };
     while (aptMainLoop()) {
         if (tt::crash::panicking()) { // another thread's report is on screen: stop drawing over it
             svcSleepThread(100 * 1000 * 1000);
@@ -952,8 +960,7 @@ int main() {
             }
             if (in.down & (KEY_A | KEY_TOUCH)) tt::audio::playSfx(sfxClick);
             tt::prof::lap(tt::prof::kFrontUpdate);
-            if (!::tt::gpu::frameBegin()) continue;
-            tt::prof::lap(tt::prof::kWait);
+            if (!beginPlaceFrame()) continue;
             renderer.resetStats();
             toonCache.pump(); // previous GPU frame is complete: publish streamed poses
             if (releaseFrontEndArt) { // the last front-end frame is complete too
@@ -4091,9 +4098,7 @@ int main() {
         stereoActive = uiState.stereo && slider > 0.0f;
 
         tt::prof::lap(tt::prof::kActors); // stereo toggle
-        if (!::tt::gpu::frameBegin()) continue;
-        tt::prof::lap(tt::prof::kWait);
-        place.zone().frameFence();
+        if (!beginPlaceFrame()) continue;
         // Read the exterior minimap under the loading card, after the
         // previous frame and before the first interactive frame. Interior
         // maps still depend on the last exterior and are handled below.

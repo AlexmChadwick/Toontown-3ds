@@ -176,7 +176,9 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   budget across main place updates between fences. At 30, Old shares
   8 ms across those same updates, including the reveal after the loading
   card. Keep the 30 fps publication limits per update. New at 30 keeps
-  8 ms per update. Use the same baked meshes, collision and server interests as before.
+  8 ms per update. Renew the main place upload allowance after a successful
+  frame begin in the front end too. The picker can keep a live zone.
+  Use the same baked meshes, collision and server interests as before.
   Do not depend on a second asset pack.
 - Two consecutive full one-second windows of play in one place at one rate
   with at least eight starts and three late starts each tighten the radii to

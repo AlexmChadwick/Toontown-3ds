@@ -7,6 +7,31 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, renew uploads under the picker
+
+Mac ASan/UBSan simulation using the front-end frame-begin sequence from
+main.cpp in the zone_fence harness. Start with an exhausted fenced
+upload, one failed frame begin and up to 120 successful title frames.
+At 56951823 the card was still pending with one pump at Old 30 and Old 60.
+With both paths sharing beginPlaceFrame, the failed begin left the budget
+exhausted and the update after the first success completed the card with
+two pumps total at each rate. This measures progress in a simulated
+return to the picker. The four-second timeout was not timed on hardware.
+
+### 2026-12-29, independent Old Azahar idle replay
+
+Isolated 12bde37, 100% clock, Legacy, software rendering, null output,
+zero slider. Boot heap used / linear free / VRAM free in KiB was
+4697/16185/3181 at 247dea43 and 4763/16185/3181 at c03245a8. Foreground
+wait was 279/280 ms. Both startup windows had 1 late of 31 starts, worst
+125 VBlanks. Both settled samples had 29.9 fps, 0 late of 30, worst 2,
+4698/14391/4194 KiB and no skips. Draws/triangles fell from 104/14034
+to 62/10895, CPU from 3.48 to 3.01 ms and reported GPU stayed 0.52 ms.
+A 30-frame profile logged 33.43 ms total on both, busy 2.76 vs 2.26 ms.
+Wall times were 293 and 408 s under host load. The baseline overlapped
+a local asset bake. These are guest samples, with no sustained fps or
+physical GPU conclusion.
+
 ### 2026-12-29, check resident and reserved streaming memory
 
 Mac host. A freshly baked 2200.tz reproduced six resident overages at
