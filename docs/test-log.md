@@ -7,6 +7,63 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, Old 30 verification
+
+Azahar 12bde37 on Mac, software rendering, null audio, zero slider,
+isolated home, no captures. Extracted CIA titles without installation.
+An additional 360 s baseline probe timed out after boot and the first
+idle pacing row (1/31 late, longest startup gap 128 VBlanks). Its
+foreground wait was 280 ms, heap used 4763 KiB, linear and VRAM free
+16185 and 3181 KiB. The earlier baseline boot wait was 279 ms.
+
+The separate idle-only scripts finished. Each settled window is one
+second at the same TTC position after startup. Heap is used, linear
+and VRAM are free, all KiB. Neither window had a skipped draw.
+
+| Revision | FPS | Late / starts | CPU / GPU ms | Draws / tris | Heap | Linear | VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 247dea43 | 29.9 | 0 / 30 | 3.48 / 0.52 | 104 / 14034 | 4698 | 14391 | 4194 |
+| c03245a8 | 29.9 | 0 / 30 | 3.01 / 0.52 | 62 / 10895 | 4698 | 14391 | 4194 |
+
+Both startup windows had one late start in 31, longest gap 124
+VBlanks. Boot heap was 4829 and 4763 KiB respectively, linear free
+16185 and VRAM free 3181 KiB on both. Foreground waits were 280
+and 279 ms. Single samples cannot establish a load time improvement.
+
+In the two four-Cog runs below, the first settled second after
+startup spanned the Sound request and the beginning of the first
+movie. Both submitted 115 draws and 10986 triangles with zero skips.
+
+| Revision | FPS | Late / starts | CPU / GPU ms | Heap | Linear | VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| c03245a8 | 29.9 | 0 / 30 | 6.63 / 0.50 | 6378 | 13529 | 4194 |
+| 4c26d4e7 | 29.9 | 0 / 30 | 4.84 / 0.50 | 6369 | 13529 | 4194 |
+
+Each run logged 0/90 late starts over three full post-startup windows,
+longest gap two VBlanks. The second window had 119 draws, 11291 triangles
+and 29.9 fps on both, CPU 4.29 / 4.27 ms and GPU 0.51 ms. Heap used
+was 5970 / 5961 KiB with 13342 KiB linear and 4194 KiB VRAM free. Only
+pacing had flushed for the third window when each run ended.
+
+Both logged a five-step, 17-effect movie and a guest DSP effect.
+The installed legs_s_500_sound.tta and torso_md_500_sound.tta were
+missing. The client used neutral poses for those parts. Neither
+450-second host run covered the full 29678 ms movie. Single windows
+do not establish sustained frame rate or real PICA and DSP times.
+
+On the installed TZ2 data, baseline and changed host plan CSVs matched
+across 14400 views, including one New 60 foreground loss on Loopy.
+Replacing only Loopy with a fresh TZ3 bake in temporary storage made
+both sweeps pass, still identical. Old 30 peaked at 2243 / 7639 KiB
+geometry / textures. The simulated New modes crossed the texture cap
+three times each, New 30 peak 9060 KiB and New 60 peak 8374 KiB. The
+host can publish without the device admission and fence checks.
+The 44 checks in round_host.sh passed on the refreshed set, including
+the final code at 4c26d4e7. The macOS zone_open byte count is unavailable
+because it uses Linux procfs. The independent logical read probe on
+the three installed zones counted 198162 / 345134 / 393494 bytes
+respectively on both versions, zero on adoption of prepared data.
+
 ### 2026-12-29, pathless Cog arrival
 
 Headless Azahar 12bde37, Old 30, software renderer, null output. Ran
