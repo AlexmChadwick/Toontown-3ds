@@ -1244,3 +1244,8 @@ The tilted world projection uses `render/stereo.h` for a maximum full-slider
 separation of 12 logical pixels, independent of the camera lens. Keep the
 same near plane and project the name and speech text using the corresponding
 eye row. Check both eye captures and include the zero-slider case.
+
+Street hide masks combine the individual masks of all occupied blocks.
+A keep box excludes geometry from its own block only. Swapping network
+slot order must leave the same near and far indices. Check both orders
+and restoration with tools/perf_test/hidden_replay.sh.

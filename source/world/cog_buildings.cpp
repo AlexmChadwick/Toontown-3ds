@@ -730,9 +730,14 @@ bool CogBuildings::hideTest(void* user, const float* a, const float* b, const fl
             const Box& box = self.boxes_[span ? test.ids[x] : x];
             bool all = true;
             for (int i = 0; i < numPts && all; ++i) all = inBox(box.rows, box.lo, box.hi, pts[i], nullptr);
-            if (all) return false;
+            // A neighbouring storefront is protected from this block's
+            // mask. It may have its own Cog owner later in the list.
+            if (all) {
+                hide = false;
+                break;
+            }
         }
-        return true;
+        if (hide) return true;
     }
     return false;
 }

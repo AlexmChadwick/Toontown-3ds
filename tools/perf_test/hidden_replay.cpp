@@ -42,9 +42,9 @@ using tt::render::Model;
 using tt::render::ModelStaging;
 using tt::world::CogBuildings;
 
-// Reference the original complete three-corner or centroid test, independent
-// of the new broad phase. Keep boxes and ownership order both matter.
-static bool original(void* user, const float* a, const float* b, const float* c) {
+// Reference the complete three-corner or centroid test without broad phase.
+// A keep box excludes a triangle from this block only.
+static bool referenceMask(void* user, const float* a, const float* b, const float* c) {
     const auto& cog = *static_cast<const CogBuildings*>(user);
     const float centre[3] = {(a[0]+b[0]+c[0])/3, (a[1]+b[1]+c[1])/3, (a[2]+b[2]+c[2])/3};
     const float* pts[3] = {cog.hideFar_ ? centre : a, b, c};
@@ -69,7 +69,10 @@ static bool original(void* user, const float* a, const float* b, const float* c)
                 top = std::max(top, z);
             }
             if (!all) continue;
-            if (i >= block.numHide) return false;
+            if (i >= block.numHide) {
+                hide = false;
+                break;
+            }
             hide = top > .4f;
         }
         if (hide) return true;
@@ -93,7 +96,7 @@ static void check(CogBuildings& cog, Model& model, bool far) {
     for (int k = 0; k < 3; ++k)
         overlap = overlap && model.boundsMin()[k] <= cog.hideHi_[k]+.1f && cog.hideLo_[k]-.1f <= model.boundsMax()[k];
     cog.hideFar_ = far;
-    model.setHidden(++revision, overlap ? original : nullptr, &cog);
+    model.setHidden(++revision, overlap ? referenceMask : nullptr, &cog);
     const auto hidden = model.hideCount_;
     std::vector<u16> reference(model.indices(), model.indices() + model.numIndices_);
     const auto boundsAt = model.boundsAt_;
@@ -150,16 +153,23 @@ static void street(std::string path) {
             assert(model.batchBounds());
             far ? ++farModels : ++nearModels;
             std::vector<u16> pristine(model.indices(), model.indices() + model.numIndices_);
+            // Stock stashes each owned block independently. Both orders of
+            // the packed street must match the union of the individual masks.
+            std::vector<u16> packed = pristine;
             for (int i = 0; i < cog.numBlocks_; ++i) {
                 cog.numHidden_ = 1;
                 cog.hidden_[0] = &cog.blocks_[i];
                 check(cog, model, far);
+                for (unsigned j = 0; j < model.numIndices_; ++j)
+                    if (model.indices()[j] != pristine[j]) packed[j] = model.indices()[j];
             }
             cog.numHidden_ = std::min(cog.numBlocks_, CogBuildings::kMaxHidden);
             for (int i = 0; i < cog.numHidden_; ++i) cog.hidden_[i] = &cog.blocks_[i];
             check(cog, model, far);
+            assert(!memcmp(packed.data(), model.indices(), packed.size() * sizeof(u16)));
             std::reverse(cog.hidden_, cog.hidden_ + cog.numHidden_);
             check(cog, model, far);
+            assert(!memcmp(packed.data(), model.indices(), packed.size() * sizeof(u16)));
             if (zone == 2300) {
                 cog.hidden_[0] = cog.findBlock(3);
                 cog.hidden_[1] = cog.findBlock(37);

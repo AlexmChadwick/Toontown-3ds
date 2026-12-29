@@ -4552,3 +4552,21 @@ starts after startup, including character creation and script changes.
 The first full-slider movement check had zero misses but only recorded
 idle in the startup sample. An independent repeat passed --check-60
 with all seven steps represented and 0/780 late starts.
+
+### 2026-12-28 | 3ds-render | overlapping Cog ownership
+
+Baseline 247dea43 and the block-local keep test, macOS host. Rebuilt
+the shared Cog exteriors and 2200/2300 sidecars from pinned resources
+d00df01a using Panda 1.10.15. Replayed the locally installed TZ2 meshes
+with the 28 and 21 occupied blocks. The previous mask differed from the
+union of single-owner masks on 1,308 near and 621 far triangles in forward
+order. Reversing the owners changed 1,665/124,279 near and 786/49,006
+far triangles. Both comparisons now have zero differences. The new
+reference failed on the old client. ASan and UBSan passed 3,696 cases,
+4,660,896 triangles, 224,250 collapses (previously 221,728), including
+restoring the original indices. The two-owner 2311 near/far sample
+took 597/290 then 757/333 microseconds per revision in separate host
+runs of 100 iterations. The mask is cached between revisions. These
+are host CPU samples under load, not frame timings. Both ARM builds
+linked. ELF text/data/bss totaled 4,081,036 then 4,081,068 bytes.
+No device FPS or heap, linear or VRAM sample from these tests.
