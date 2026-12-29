@@ -22,7 +22,7 @@ public:
     void update(net::Client& client, float x, float y, float z, uint32_t nowMs);
     // The interior elevator owns B only while it is still accepting riders.
     void handleInput(net::Client& client, uint32_t keysDown);
-    void draw(render::Renderer& renderer) const;
+    void draw(render::Renderer& renderer, uint32_t drawMs) const;
     void shutdown();
     bool active() const { return active_; }
     bool seated() const { return elevatorSeat_ >= 0; }

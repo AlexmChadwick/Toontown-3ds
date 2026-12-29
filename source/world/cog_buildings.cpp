@@ -13,6 +13,7 @@
 #include "render/ui_font.h"
 #include "render/placed_bounds.h"
 #include "ui/balloons.h"
+#include "world/elevator_pose.h"
 #include "world/elevator_text.h"
 #include "world/place.h"
 
@@ -864,11 +865,7 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     for (int n = 0; n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
         if (!e.active || e.buildingDoId != b.doId) continue;
-        const float age = int32_t(drawMs - e.stateStartMs) / 1000.0f;
-        const float t = age < 0 ? 0 : age > 1 ? 1 : age;
-        if (!strcmp(e.state, "opening")) open = t;
-        else if (!strcmp(e.state, "waitEmpty") || !strcmp(e.state, "waitCountdown")) open = 1.0f;
-        else if (!strcmp(e.state, "closing")) open = 1.0f - t;
+        open = elevatorOpen(e.state, e.stateStartMs, drawMs);
         break;
     }
     for (int side = 0; side < 2; ++side) {
@@ -1063,12 +1060,7 @@ void CogBuildings::drawHqElevators(render::Renderer& renderer, const net::Client
         if (!found) continue;
         // ElevatorUtils: doors at (0, 0, 0) open, (+-width, 0, 0) closed; waitEmpty forces
         // them open, opening / closing slide over ElevatorData's open / close time.
-        const float age = int32_t(drawMs - found->stateStartMs) / 1000.0f;
-        float open = 0.0f;
-        if (!strcmp(found->state, "opening")) open = age / h.openTime;
-        else if (!strcmp(found->state, "waitEmpty") || !strcmp(found->state, "waitCountdown")) open = 1.0f;
-        else if (!strcmp(found->state, "closing")) open = 1.0f - age / h.closeTime;
-        open = open < 0 ? 0 : open > 1 ? 1 : open;
+        const float open = elevatorOpen(found->state, found->stateStartMs, drawMs, h.openTime, h.closeTime);
         const C3D_Mtx frame = toMtx(h.rows);
         if (hqFrame_[h.type].loaded()) renderer.drawModel(const_cast<render::Model&>(hqFrame_[h.type]), frame);
         for (int side = 0; side < 2; ++side) {

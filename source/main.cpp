@@ -4262,7 +4262,7 @@ int main() {
                 estate.draw(renderer, net);
                 tt::prof::lap(tt::prof::kEstateDraw);
             } else if (cogInterior.active()) {
-                cogInterior.draw(renderer);
+                cogInterior.draw(renderer, drawMs);
             } else {
                 // Donald's Dock's white / underwater fog (world/water.cpp) covers its sky too.
                 sky.draw(renderer, player.cameraEye(), water.fogActive());

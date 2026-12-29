@@ -1249,3 +1249,9 @@ Street hide masks combine the individual masks of all occupied blocks.
 A keep box excludes geometry from its own block only. Swapping network
 slot order must leave the same near and far indices. Check both orders
 and restoration with tools/perf_test/hidden_replay.sh.
+
+Use one frame timestamp for both eyes of Cog elevators. Normal doors
+take two seconds in each direction with Panda easeOut. Use the baked
+durations for HQ doors. Keep the entrance open during battle and close
+it at Resting. Both interior panels show the existing floors, with only
+the current one lit. Keep network acknowledgements independent.

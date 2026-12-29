@@ -1,5 +1,6 @@
 #include "core/gpu_sync.h"
 #include "world/cog_interior.h"
+#include "world/elevator_pose.h"
 #include "world/elevator_text.h"
 
 #include <cstdio>
@@ -19,7 +20,6 @@ bool stateIs(const char* state, const char* value) {
     return !strcmp(state, value);
 }
 
-float clamp01(float f) { return f < 0 ? 0 : f > 1 ? 1 : f; }
 } // namespace
 
 void CogInterior::handleEvent(const net::Event& ev, net::Client& client, uint32_t) {
@@ -57,8 +57,7 @@ void CogInterior::handleEvent(const net::Event& ev, net::Client& client, uint32_
         sentElevatorDone_ = false;
         sentReserveDone_ = false;
         elevatorRidePending_ = !strcmp(state_, "Elevator");
-        // ElevatorUtils.getRideElevatorInterval (normal): 4.5 s, followed by
-        // the 2 s normal door-open interval; ElevatorConstants.py.
+        // Preserve the existing acknowledgement delay independently of rendering.
         elevatorRideDoneMs_ = i->stateStartMs + 6500;
         stateInitialized_ = true;
     }
@@ -210,7 +209,10 @@ void CogInterior::update(net::Client& client, float x, float y, float z, uint32_
             inElevatorSphere_ = inside;
         }
     }
-    else inElevatorSphere_ = false;
+    else {
+        inElevatorSphere_ = false;
+        elevatorState_[0] = 0;
+    }
     if (requestedBoard_ && nowMs - requestedBoardMs_ >= kBoardRetryMs) requestedBoard_ = false;
     if (i->zoneId != zoneId_ || strcmp(i->state, state_) != 0 ||
         i->stateStartMs != lastStateStartMs_) {
@@ -304,24 +306,13 @@ bool CogInterior::battleTarget(const net::Client& client, uint32_t* doId, float*
     return true;
 }
 
-void CogInterior::draw(render::Renderer& renderer) const {
+void CogInterior::draw(render::Renderer& renderer, uint32_t drawMs) const {
     if (!active_ || !room_.loaded()) return;
     C3D_Mtx m;
     Mtx_Identity(&m);
     renderer.drawModel(const_cast<render::Model&>(room_), m);
-    const uint32_t nowMs = net::plat::nowMs();
-    // The in car arrives during the interior's Elevator interval; the out car
-    // follows DistributedElevator's opening/waiting/closing FSM.
-    float inOpen = 0.0f;
-    if (stateIs(state_, "Elevator"))
-        inOpen = clamp01((int32_t(nowMs - lastStateStartMs_) - 4500) / 2000.0f);
-    float outOpen = 0.0f;
-    const float elevatorAge = int32_t(nowMs - elevatorStateStartMs_) / 1000.0f;
-    if (stateIs(elevatorState_, "opening")) outOpen = clamp01(elevatorAge / 2.0f);
-    else if (stateIs(elevatorState_, "waitEmpty") || stateIs(elevatorState_, "waitCountdown")) outOpen = 1.0f;
-    else if (stateIs(elevatorState_, "closing")) outOpen = 1.0f - clamp01(elevatorAge / 2.0f);
-    drawElevator(renderer, elevatorIn_, inOpen);
-    drawElevator(renderer, elevatorOut_, outOpen);
+    drawElevator(renderer, elevatorIn_, entranceOpen(state_, lastStateStartMs_, drawMs));
+    drawElevator(renderer, elevatorOut_, elevatorOpen(elevatorState_, elevatorStateStartMs_, drawMs));
 }
 
 void CogInterior::drawElevator(render::Renderer& renderer, const Anchor& a, float open) const {
@@ -341,10 +332,13 @@ void CogInterior::drawElevator(render::Renderer& renderer, const Anchor& a, floa
         Mtx_Translate(&door, (side ? -1.0f : 1.0f) * 3.5f * (1.0f - open), 0, 0, true);
         renderer.drawModel(leaf, door);
     }
-    // ElevatorUtils lights the numbered floor button.  The nodes are baked
-    // separately so the inactive lights are absent rather than merely dimmed.
-    render::Model& light = const_cast<render::Model&>(elevatorFloorLights_[floor_ % 5]);
-    if (light.loaded()) renderer.drawModel(light, cab);
+    for (int i = 0; i < 5; ++i) {
+        const float value = floorLight(i, floor_, numFloors_);
+        if (!value || !elevatorFloorLights_[i].loaded()) continue;
+        renderer.setBaseTint(value, value, value, 1.0f);
+        renderer.drawModel(const_cast<render::Model&>(elevatorFloorLights_[i]), cab);
+    }
+    renderer.setBaseTint(1, 1, 1, 1);
 }
 
 void CogInterior::shutdown() {

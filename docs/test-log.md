@@ -4570,3 +4570,23 @@ runs of 100 iterations. The mask is cached between revisions. These
 are host CPU samples under load, not frame timings. Both ARM builds
 linked. ELF text/data/bss totaled 4,081,036 then 4,081,068 bytes.
 No device FPS or heap, linear or VRAM sample from these tests.
+
+### 2026-12-29 | 3ds-render | elevator poses
+
+Compared the pinned DistributedBuilding, DistributedSuitInterior,
+ElevatorUtils and ElevatorConstants with the native code. Sampled
+Panda 1.10.15 LerpPosInterval at nine quarter-second positions. At one
+second the normal street opening was 100% and interior opening 50%.
+Both now match stock at 68.75%. The entrance ride totals 4 seconds
+before opening, previously 4.5. The entrance stays open through Battle
+and closes at Resting. Both eyes now use drawMs. No change to the network
+acknowledgement delay. ASan and UBSan elevator_pose passed including
+HQ durations, wrapping time, all 15 valid floor panels and wait states.
+
+Measured installed TTM batch and triangle counts before changing the
+panels. With both cabs and all five lights visible, the maximum across
+the three room layouts changes from 30 to 38 batches and 1,880 to 1,896
+triangles. These are separate maxima for static room plus elevators only.
+The extra lights already resided in memory. The ARM build passed, with
+ELF text/data/bss 4,081,452 bytes. This is host and build evidence.
+Device FPS and memory, boarding, reserves and stereo captures still due.
