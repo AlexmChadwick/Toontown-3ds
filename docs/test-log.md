@@ -7,6 +7,20 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, reuse player distances during zone planning
+
+Mac arm64, Old 30 host profile, installed zones. Compared 0fc12ab4
+with the same planner caching squared distances for one replan. Across
+16 viewpoints, 90 warm frames then 20 orbits of 90 frames each, the
+distance2 call count fell from 2474295 to 1196111. In seven alternating
+pairs of uninstrumented runs the median thread CPU time per measured
+frame was 2629.74 vs 2419.34 ns for setCamera, completeLoads, update
+and the host draw plan. This excludes camera collision, I/O and GPU work.
+The 14400-row view_sweep traces were identical, including the 25 missing
+and 110 skipped Old 30 entries. ARM GCC -fstack-usage put Zone::update
+at 3528 vs 4544 bytes. No new resident allocation. Baseline run.sh
+and all 44 round_host checks passed. Device numbers require a separate run.
+
 ### 2026-12-29, final performance and build review
 
 Old and New host profiles, runtime a3341cab. tools/perf_test/run.sh,

@@ -148,6 +148,8 @@ before deferring an upgrade. Keep visible cover until the swap fits.
 With no camera the same caps cover the cell (host tests).
 Cache the padded lens sine and cosine per zone. For grazing spheres use
 the original angle test so a rounding difference cannot change the plan.
+During each replan, reuse the squared distance from the player's feet to
+each candidate box. Eye distances and later updates remain independent.
 The playground and Cog HQ baker raises the grid until the far view fits 130 draws.
 - **CPU per frame:** ≤ 6 ms for animation and skinning, ≤ 3 ms for networking.
 - **Draw distance:** `source/render/quality.h`. Old 3DS at 30 draws to 440 and fogs from

@@ -1024,11 +1024,15 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         uint32_t count=0;
         const tt::render::Quality& quality = tt::render::activeQuality();
         const float draw2 = quality.drawDistance * quality.drawDistance;
+        // Every comparison in this plan uses the same feet and chunk bounds.
+        // Fill only the entries visited by want(), before adding them to order.
+        float feetDistance2[kMaxChunks];
         auto want=[&](uint16_t id) {
             if (z.desired[id]) return;
             // The cell underfoot always stays. Chunks past the profile draw distance stay
             // out of linear memory; fog has already hidden them. New 3DS asks for more.
-            if (id != static_cast<uint16_t>(next) && distance2(feet, z.chunks[id]) > draw2) return;
+            feetDistance2[id]=distance2(feet, z.chunks[id]);
+            if (id != static_cast<uint16_t>(next) && feetDistance2[id] > draw2) return;
             z.desired[id]=true;
             z.choice[id]=z.h.version>=2 ? 1 : 0;
             z.order[count++]=id;
@@ -1075,7 +1079,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         // mesh when that is what is in the way.
         const float signR2 = (quality.lodNear * 2.0f) * (quality.lodNear * 2.0f);
         auto signFirst=[&](uint16_t id, bool viewed) {
-            return z.letters[id] && viewed && distance2(feet, z.chunks[id]) <= signR2;
+            return z.letters[id] && viewed && feetDistance2[id] <= signR2;
         };
         // Larger on screen first, then closer. The building the player is looking
         // at takes a near slot before a small prop that happens to be nearer.
@@ -1088,7 +1092,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         for (uint32_t j=0;j<count;++j) {
             const uint16_t id=z.order[j];
             rankSize[id]=screenRank(z.chunks[id], rankEye);
-            if (favorEdge && !seenView[id] && rankDot[id]>0 && distance2(feet,z.chunks[id])>must2)
+            if (favorEdge && !seenView[id] && rankDot[id]>0 && feetDistance2[id]>must2)
                 rankSize[id]*=1.f+rankDot[id];
         }
         for (uint32_t j=1;j<count;++j) {
@@ -1101,8 +1105,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                 if (viewCap && seenView[a]!=seenView[b]) return seenView[a]>seenView[b];
                 // lodMust (Toon Hall, the ground under the toon) before a bigger
                 // building farther along the street.
-                const bool am = distance2(feet, z.chunks[a]) <= must2;
-                const bool bm = distance2(feet, z.chunks[b]) <= must2;
+                const bool am = feetDistance2[a] <= must2;
+                const bool bm = feetDistance2[b] <= must2;
                 if (am!=bm) return am;
                 if (rankSize[a]!=rankSize[b]) return rankSize[a]>rankSize[b];
                 const float da=distance2(rankEye, z.chunks[a]);
@@ -1135,7 +1139,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         {
             const uint16_t cellId=static_cast<uint16_t>(next);
             auto closeChunk=[&](uint16_t id) {
-                return id==cellId || distance2(feet, z.chunks[id])<=must2;
+                return id==cellId || feetDistance2[id]<=must2;
             };
             if (z.h.version<2) {
                 for (uint32_t j=0;j<count;++j) if (z.inCone[z.order[j]]) z.card[z.order[j]]=true;
@@ -1288,7 +1292,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                         const Chunk& oh=z.chunks[other];
                         const Chunk ol=modelInfo(oh, 1);
                         if (!ol.size || ol.tris>=oh.tris) continue;
-                        const float d=distance2(feet, oh);
+                        const float d=feetDistance2[other];
                         if (d>worst) { worst=d; victim=static_cast<int>(other); }
                     }
                     if (victim<0) return false;
@@ -1320,8 +1324,8 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                     continue;
                 }
                 const float keep=nearResident ? quality.lodKeep : quality.lodNear;
-                const bool within=distance2(feet, high)<=keep*keep;
-                const bool mustNear=distance2(feet, high)<=must2;
+                const bool within=feetDistance2[id]<=keep*keep;
+                const bool mustNear=feetDistance2[id]<=must2;
                 const bool signNear=signPick[0]>=0 && id==static_cast<uint16_t>(signPick[0]);
                 const uint64_t g=geom>=low.geom ? geom-low.geom+high.geom : high.geom;
                 const uint64_t t=tex>=low.tex ? tex-low.tex+high.tex : high.tex;
@@ -1413,11 +1417,11 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                     const uint64_t tr=viewTris>=low.tris ? viewTris-low.tris+high.tris : high.tris;
                     const uint64_t dr=viewDraws>=low.draws ? viewDraws-low.draws+high.draws : high.draws;
                     return g<=geomCap && t<=texCap && tr<=kTriangleBudget && dr<=kDrawBudget &&
-                           (distance2(feet,high)<=must2 || detailFits(tr,dr));
+                           (feetDistance2[id]<=must2 || detailFits(tr,dr));
                 };
                 // Do not dislodge a good mid-distance mesh to chase a sign
                 // which cannot fit the smaller detail envelope.
-                if (fast && !signFits() && distance2(feet,high)>must2) continue;
+                if (fast && !signFits() && feetDistance2[id]>must2) continue;
                 while (!signFits()) {
                     int victim=-1;
                     float worstSize=0, worstDist=-1.0f;
@@ -1425,9 +1429,9 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
                         const uint16_t other=z.order[k];
                         if (z.choice[other]!=0 || !z.inCone[other] || other==cellId) continue;
                         if (signFirst(other, true)) continue;
-                        if (distance2(feet, z.chunks[other])<=must2) continue;
+                        if (feetDistance2[other]<=must2) continue;
                         const float sz=rankSize[other];
-                        const float dist=distance2(feet, z.chunks[other]);
+                        const float dist=feetDistance2[other];
                         if (victim<0 || sz<worstSize || (sz==worstSize && dist>worstDist)) {
                             victim=static_cast<int>(other); worstSize=sz; worstDist=dist;
                         }
