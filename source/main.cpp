@@ -4241,24 +4241,13 @@ int main() {
                 if (minigame.photoScene()) place.draw(renderer, player.cameraEye());
                 // ---- end qafix ----
                 minigame.draw(renderer);
-                suits.draw(renderer); // ---- minigame Cogs (MinigameSession::cogs) ----
-                {
-                    // The other participants a game places from its own state (Race, Pattern).
+                // Sample game-owned poses once. Both game-placed and smoothed
+                // participants use the common actor and shadow passes below.
+                if (e == 0) {
                     tt::game::MinigamePlayer placed[tt::net::kMinigamePlayers];
                     const int numPlaced = minigame.placedPlayers(net, drawMs, placed, tt::net::kMinigamePlayers);
                     for (int i = 0; i < numPlaced; ++i)
                         remoteToons.placeExternal(placed[i].doId, placed[i].x, placed[i].y, placed[i].z, placed[i].h);
-                    if (numPlaced > 0) {
-                        float tx, ty, tz, th;
-                        minigame.toonPose(&tx, &ty, &tz, &th);
-                        remoteToons.draw(renderer, tx, ty);
-                    }
-                }
-                if (minigame.inGame() && minigame.smoothedPlayers()) {
-                    // The other participants, at their broadcast poses (startSmooth games).
-                    float tx, ty, tz, th;
-                    minigame.toonPose(&tx, &ty, &tz, &th);
-                    remoteToons.draw(renderer, tx, ty);
                 }
                 tt::prof::lap(tt::prof::kMinigameDraw); // the playground is hidden while we are away
             } else if (level.active()) {
@@ -4292,11 +4281,10 @@ int main() {
             pets.draw(renderer, net);
             tt::prof::lap(tt::prof::kDrawPlace);
 
-            // Share selection and floor contacts across both eyes. Minigames can
-            // re-pose their players per eye above and use their own stage.
+            // Share selection and floor contacts across both eyes.
             // The purchase room detaches the reward lineup. Do not project
             // the old playground floor or its shadows onto the shop wall.
-            if (!minigame.toonHidden() && (e == 0 || minigame.active())) {
+            if (!minigame.toonHidden() && e == 0) {
                 visibleRemotes = remoteToons.selectVisible(player.x(), player.y());
                 shadowPos[0] = player.x();
                 shadowPos[1] = player.y();

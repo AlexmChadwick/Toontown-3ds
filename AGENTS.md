@@ -1294,3 +1294,8 @@ ElevatorUtils height interval. Do not consume a spawn in the waiting
 state or carry an outbound seat onto the next floor. The old place's
 sky, fog and outdoor movers stay off during the ride. Exercise the
 floor sequence with the cog_room replay in hidden_replay.sh.
+
+In a minigame place externally driven participants once before the
+first eye's selection. Use the same selected Toons and floor contacts
+in both eyes. Submit remote Toons and Cogs only in the common actor
+passes. Keep the purchase stage's suppression of Toon names and shadows.

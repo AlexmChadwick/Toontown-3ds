@@ -4863,3 +4863,15 @@ this grid. The branch missed zero on both TTC data sets. The prior
 1,318 count did not specify its grid and is not reproduced here.
 The 30 and 60 Hz controller suite passed with jump peaks 4.0811 and
 4.0833. No device FPS or memory samples for these host replays.
+
+### 2026-12-29 | 3ds-render review | Duplicate minigame actors
+
+Compiled the minigame branch, visible selection condition and common
+actor calls extracted from main.cpp with recording host stand-ins.
+Exercised three externally placed participants and a separate smoothed
+case. In each case the number of calls to each of Suits::draw and
+RemoteToons::draw fell from two to one in mono, four to two in stereo.
+The stereo placement calls for the three participants fell from six to
+three. The shared visible selection ran once in both modes. These are
+function counts, not GPU batch counts or timing samples. No device
+metrics or multiplayer minigame captures were obtained here.
