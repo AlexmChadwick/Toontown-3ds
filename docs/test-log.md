@@ -5028,3 +5028,23 @@ free and 4,194 VRAM free. The later screenshot went from 108.79 to
 125.50 ms. Both boot and run RGB images matched at every pixel on
 both screens. Neither run establishes physical 3DS pacing. The game
 and portable emulator were closed and build outputs removed.
+
+### 2026-12-29 | 3ds-render final pass | Field Office takeover
+
+At 623fd989 the reader grouped becomingCogdo with cogdo. In the
+resident replay the new office was visible at 0 and 6,799 ms. A cold
+normal landmark was still unrequested at 100 ms. The first scratch
+probe failed its later boundary assertion because it left the landmark
+unrequested until that very step. The permanent replay separates
+pending and settled cases. DistributedBuilding.animToCogdo and
+animToSuit in 2b366a23 both use 85% of eight seconds.
+
+The field reader and Cog contract tests passed. The two new handoffs
+keep 48 other facades at 6,799 ms, 49 at 6,800 ms if ready and 48 if
+pending. Returning to the existing office does not start another drop.
+Rebaked the shared exterior and 2200/2300 sidecars with d00df01a and
+Panda 1.10.15. On installed meshes the two-street replay passed 3,696
+cases, 4,660,896 triangles and 224,250 collapsed. Five interleaved
+100,000-pump runs with 49 resident blocks gave host CPU medians of
+0.835 us incoming, 0.876 us on the first fix and 0.780 us after taking
+the stable Suit path first. No GPU, console memory or FPS measurement.

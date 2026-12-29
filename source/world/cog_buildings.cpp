@@ -112,14 +112,19 @@ namespace {
 using Building = net::CogBuilding;
 using State = net::CogBuildingState;
 
+bool dropping(const Building& b) {
+    return b.state == State::BecomingSuit || b.cogdoDrop;
+}
+
 // One static facade replaces the other at the stock stash boundary.
 // The native street has no separate movable Toon facade for the squash.
 bool showsFacade(const Building& b, uint32_t nowMs) {
+    if (b.state == State::Suit) return true;
     const int32_t elapsed = int32_t(nowMs - b.stateStartMs);
-    if (b.state == State::BecomingSuit) return elapsed >= 6800; // 85% of the eight-second drop
+    if (dropping(b)) return elapsed >= 6800; // 85% of the eight-second drop
     if (b.state == State::BecomingToon || b.state == State::BecomingToonFromCogdo)
         return elapsed < (b.victoryRun ? 7000 : 6000); // doors, optional run, half of the transformation
-    return b.state == State::Suit || b.state == State::Cogdo || b.suitVictory;
+    return b.state == State::Cogdo || b.suitVictory;
 }
 
 bool newerOwner(const Building& a, const Building& b) {
@@ -152,8 +157,12 @@ void CogBuildings::pumpAssets(const net::Client& client, uint32_t nowMs) {
         if (!owner[index]) continue;
         const int n = owner[index] - 1;
         const Building& b = client.cogBuildingSlot(n);
-        if (!showsFacade(b, nowMs)) continue;
         const Block* bk = &blocks_[index];
+        if (!showsFacade(b, nowMs)) {
+            // Give the bounded batch the drop interval to read from SD.
+            if (dropping(b)) ensureModels(b.cogdoDrop ? kFieldOffice : deptIndex(b.track), *bk);
+            continue;
+        }
         const int dept = b.state == State::Cogdo || b.state == State::BecomingToonFromCogdo
                              ? kFieldOffice : deptIndex(b.track);
         if (numOwned >= numHidden_ || hidden_[numOwned] != bk || hiddenDept_[numOwned] != dept)

@@ -260,11 +260,24 @@ static void handover() {
     next.state = State::Toon;
     cog.pumpAssets(client, start);
     assert(cog.numHidden_ == 48 && !cog.blockOwned(client, 1, start));
-    next.state = State::BecomingSuit;
-    cog.pumpAssets(client, start + 6799);
-    assert(cog.numHidden_ == 48);
-    cog.pumpAssets(client, start + 6800);
-    assert(cog.numHidden_ == 49 && cog.blockOwned(client, 1, start + 6800));
+    for (bool office : {false, true}) {
+        next.state = office ? State::Cogdo : State::BecomingSuit;
+        next.cogdoDrop = office;
+        // A cold sign request must start before the handoff. Simulate a
+        // delayed worker, then settle it and replay the exact boundary.
+        cog.triedModels_ &= ~(1u << 8);
+        cog.pumpAssets(client, start);
+        assert(cog.numHidden_ == 48 && cog.exteriorModels_.pending(&cog.signs_));
+        cog.pumpAssets(client, start + 6800);
+        assert(cog.numHidden_ == 48);
+        cog.exteriorModels_.clear();
+        cog.pumpAssets(client, start + 6799);
+        assert(cog.numHidden_ == 48 && !cog.blockOwned(client, 1, start + 6799));
+        cog.pumpAssets(client, start + 6800);
+        assert(cog.numHidden_ == 49 && cog.blockOwned(client, 1, start + 6800));
+        assert(cog.hiddenDept_[0] == (office ? CogBuildings::kFieldOffice : 1));
+    }
+    next.cogdoDrop = false;
     old.active = false;
     next.state = State::Other;
     next.suitVictory = true;

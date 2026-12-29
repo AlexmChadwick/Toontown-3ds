@@ -17,7 +17,10 @@ The newest timestamp wins, with the higher ID breaking ties. During
 `waitForVictors` the cab stays closed and its panel is dim. The return
 to the original storefront follows the opening, any visible victory run
 and the first half of the eight-second transformation. Takeover switches
-at the end of the 6.8 second drop. The static replacement does not
+at the end of the 6.8 second drop. Both becomingSuit and becomingCogdo
+queue their models during the drop. Keep the Toon mesh until the batch
+settles. BecomingCogdoFromCogdo retains the existing office throughout.
+The static replacement does not
 animate the drop, squash or bounce of individual building meshes.
 
 ## Street look in `suit` state

@@ -39,6 +39,13 @@ int main() {
         DatagramReader r(bytes, w.size());
         assert(client.applyCogBuildingField(building, r, tt::dc::DistributedBuilding::k_setState));
     };
+    exterior("becomingCogdo");
+    assert(building.state == CogBuildingState::Cogdo && building.cogdoDrop);
+    for (auto name : {"cogdo", "waitForVictorsFromCogdo", "becomingCogdoFromCogdo"}) {
+        exterior(name);
+        assert(building.state == CogBuildingState::Cogdo && !building.cogdoDrop);
+        assert(building.cogdoVictory == !strcmp(name, "waitForVictorsFromCogdo"));
+    }
     exterior("waitForVictors");
     assert(building.suitVictory && !building.victoryRun);
     building.numVictors = 1;

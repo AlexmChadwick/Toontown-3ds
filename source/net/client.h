@@ -420,6 +420,7 @@ struct CogBuilding {
     bool cogdoVictory = false; // ---- cogdo: actual waitForVictorsFromCogdo state ----
     bool victoryRun = false; // A victor was present when the exit interval began.
     bool suitVictory = false;  // waitForVictors: a won Cog building waits for its victors
+    bool cogdoDrop = false; // Only becomingCogdo replaces a Toon storefront.
     uint32_t doId = 0, block = 0, interiorZoneId = 0;
     int8_t track = -1, difficulty = -1, numFloors = -1;
     CogBuildingState state = CogBuildingState::Unknown;

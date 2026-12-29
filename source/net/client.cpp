@@ -5517,6 +5517,7 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
         // ---- end cogdo exterior states ----
         else b.state = CogBuildingState::Other;
         b.cogdoVictory = !strcmp(state, "waitForVictorsFromCogdo"); // cogdo
+        b.cogdoDrop = !strcmp(state, "becomingCogdo");
         b.suitVictory = !strcmp(state, "waitForVictors");
         b.victoryRun = false;
         if (b.state == CogBuildingState::BecomingToon || b.state == CogBuildingState::BecomingToonFromCogdo) {
