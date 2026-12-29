@@ -415,9 +415,10 @@ struct Boat {
     bool active;
 };
 
-enum class CogBuildingState : uint8_t { Unknown, Toon, Suit, BecomingSuit, BecomingToon, Other, Cogdo };
+enum class CogBuildingState : uint8_t { Unknown, Toon, Suit, BecomingSuit, BecomingToon, Other, Cogdo, BecomingToonFromCogdo };
 struct CogBuilding {
     bool cogdoVictory = false; // ---- cogdo: actual waitForVictorsFromCogdo state ----
+    bool victoryRun = false; // A victor was present when the exit interval began.
     bool suitVictory = false;  // waitForVictors: a won Cog building waits for its victors
     uint32_t doId = 0, block = 0, interiorZoneId = 0;
     int8_t track = -1, difficulty = -1, numFloors = -1;

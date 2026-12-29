@@ -1279,3 +1279,11 @@ Battle opens the exit doors. Stock sends no ReservesJoining state in
 that sequence. On the next Battle, hold two seconds before closing.
 Keep the visual interval independent of boarding and acknowledgements.
 Replay this path with tools/perf_test/cog_elevator.cpp.
+
+Resolve one street facade per TSB block before publishing either eye.
+Prefer the newest state timestamp and use the larger object ID for
+exact ties. Keep the suit exterior with closed doors during waitForVictors.
+For static meshes, change the facade at the stock handoff. On takeover
+this is 6.8 seconds after the drop starts. On victory it is after the
+two-second opening, the one-second run if a victor is present, and four
+seconds of the transformation. Use the same timing for the Toon door.

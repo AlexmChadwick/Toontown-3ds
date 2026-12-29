@@ -2932,7 +2932,7 @@ int main() {
         if (blockExitUntilClear) exitHere = {};
         // setToSuit stashes a Cog-owned block's Toon building, door and all.
         if (netStarted && exitHere.kind == tt::world::Exit::Door && !strncmp(exitHere.name, "tb", 2) &&
-            cogBuildings.blockOwned(net, static_cast<u32>(strtoul(exitHere.name + 2, nullptr, 10))))
+            cogBuildings.blockOwned(net, static_cast<u32>(strtoul(exitHere.name + 2, nullptr, 10)), tt::net::plat::nowMs()))
             exitHere = {};
         u32 travelTarget = 0;
         // An elevator ride has moved us off this street (Cog building / facility zone) while the
@@ -4140,7 +4140,10 @@ int main() {
             animProps.releaseTime();
         }
         level.pumpAssets();
-        cogBuildings.pumpAssets(net);
+        // A single clock sample keeps moving props, doors and riders
+        // aligned between eyes, even at the end of a busy stereo pass.
+        const uint32_t drawMs = tt::net::plat::nowMs();
+        cogBuildings.pumpAssets(net, drawMs);
         // Start on the last covered frame, as soon as ownership is ready.
         // Continue one mesh per frame while the camera faces the tunnel.
         if ((zonePhase == ZonePhase::Streaming || transition.arriving()) &&
@@ -4171,9 +4174,6 @@ int main() {
         }
         renderer.resetStats();
         C3D_Mtx m;
-        // A single clock sample keeps moving props, doors and riders
-        // aligned between eyes, even at the end of a busy stereo pass.
-        const uint32_t drawMs = tt::net::plat::nowMs();
         const int eyes = stereoActive ? 2 : 1;
         C3D_FVec eyeRows[2];
         const bool placeScene = !golf.active() && !level.active() && !racing.active() && !estate.active() &&

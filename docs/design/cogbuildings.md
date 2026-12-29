@@ -12,6 +12,14 @@ street's existing DNA.  The wire declarations are in
 `becomingSuit`, or `becomingToon`).  The client retains the block, department/level
 data, victor ids, and the timestamp in `net::CogBuilding` (`track` is `ord(dept)`).
 
+The street keeps one facade per block even when two object IDs overlap.
+The newest timestamp wins, with the higher ID breaking ties. During
+`waitForVictors` the cab stays closed and its panel is dim. The return
+to the original storefront follows the opening, any visible victory run
+and the first half of the eight-second transformation. Takeover switches
+at the end of the 6.8 second drop. The static replacement does not
+animate the drop, squash or bounce of individual building meshes.
+
 ## Street look in `suit` state
 
 Upstream `setToSuit` stashes every `tb<block>:` node (the Toon landmark and the block's
@@ -21,7 +29,7 @@ flat's width and wall height plus `suit_door` when the flat had a door, and an `
 at the landmark's `suit_building_origin`. `setupSuitBuilding` puts
 `suit_landmark_<dept><level>` there (one model per department), hangs `suit_sign` with
 "<title>, Inc.\n<department>" in the suit font on `sign_origin`, and `loadElevator` puts
-the phase_4 elevator (department icon on the cab, one grey light per floor) on the
+the phase_4 elevator (department icon and one light per floor, with setFloor selecting the bright light) on the
 landmark's `*_door_origin`.
 
 `tools/pipeline/bake_cog_exterior.py` bakes the shared pieces to `data/cogbldg`
@@ -84,9 +92,11 @@ interior elevator state, and `reserveJoinDone` after reserve joining.
 (`toon.dc:1623-1637`).  The client stores the lists and state in
 `net::CogInterior`, loads the reusable phase-7 floor module, and treats the
 server-provided zone as dynamic: no `Place` file is required.  The authoritative
-sequence is `WaitForAllToonsInside -> Elevator -> Battle -> ReservesJoining ->
-BattleDone -> Resting -> Reward -> Off`, matching
-`ref/open-toontown/toontown/building/DistributedSuitInteriorAI.py:76-188`.
+floor starts with `WaitForAllToonsInside` and `Elevator`. During `Battle`
+the AI can promote reserves by sending `setSuits` without an explicit
+`ReservesJoining` update. Compare the old reserve IDs with the new
+active IDs. Open the exit cab on promotion and start the delayed close
+on the next `Battle` update.
 
 ## Battles and endings
 

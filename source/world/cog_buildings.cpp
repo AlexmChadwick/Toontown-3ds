@@ -108,7 +108,27 @@ void CogBuildings::handleEvent(const net::Event& ev, const net::Client&) {
     }
 }
 
-void CogBuildings::pumpAssets(const net::Client& client) {
+namespace {
+using Building = net::CogBuilding;
+using State = net::CogBuildingState;
+
+// One static facade replaces the other at the stock stash boundary.
+// The native street has no separate movable Toon facade for the squash.
+bool showsFacade(const Building& b, uint32_t nowMs) {
+    const int32_t elapsed = int32_t(nowMs - b.stateStartMs);
+    if (b.state == State::BecomingSuit) return elapsed >= 6800; // 85% of the eight-second drop
+    if (b.state == State::BecomingToon || b.state == State::BecomingToonFromCogdo)
+        return elapsed < (b.victoryRun ? 7000 : 6000); // doors, optional run, half of the transformation
+    return b.state == State::Suit || b.state == State::Cogdo || b.suitVictory;
+}
+
+bool newerOwner(const Building& a, const Building& b) {
+    if (a.stateStartMs != b.stateStartMs) return int32_t(a.stateStartMs - b.stateStartMs) > 0;
+    return a.doId > b.doId; // stable tie for simultaneous interest changes
+}
+} // namespace
+
+void CogBuildings::pumpAssets(const net::Client& client, uint32_t nowMs) {
     if (!numBlocks_) return;
     // Resolve the authoritative slots once per frame, before either eye.
     // The elevator and interaction paths keep using live network state.
@@ -116,12 +136,26 @@ void CogBuildings::pumpAssets(const net::Client& client) {
     uint8_t ownedDept[kMaxHidden];
     int numOwned = 0;
     const bool pending = loading();
-    for (int n = 0; n < net::kMaxCogBuildings && numOwned < kMaxHidden; ++n) {
-        const net::CogBuilding& b = client.cogBuildingSlot(n);
-        if (!b.active || (b.state != net::CogBuildingState::Suit && b.state != net::CogBuildingState::Cogdo)) continue;
+    // Index the bounded TSB table, never the arbitrary DNA block number.
+    // Resolve overlaps before queuing models or measuring any shared flats.
+    uint8_t owner[kMaxAnchors] = {};
+    static_assert(kMaxHidden < 256, "zero is the empty entry");
+    for (int n = 0; n < net::kMaxCogBuildings; ++n) {
+        const Building& b = client.cogBuildingSlot(n);
+        if (!b.active || b.state == State::Unknown) continue;
         const Block* bk = findBlock(b.block);
         if (!bk) continue;
-        const int dept = b.state == net::CogBuildingState::Cogdo ? kFieldOffice : deptIndex(b.track);
+        auto& slot = owner[bk - blocks_];
+        if (!slot || newerOwner(b, client.cogBuildingSlot(slot - 1))) slot = uint8_t(n + 1);
+    }
+    for (int index = 0; index < numBlocks_; ++index) {
+        if (!owner[index]) continue;
+        const int n = owner[index] - 1;
+        const Building& b = client.cogBuildingSlot(n);
+        if (!showsFacade(b, nowMs)) continue;
+        const Block* bk = &blocks_[index];
+        const int dept = b.state == State::Cogdo || b.state == State::BecomingToonFromCogdo
+                             ? kFieldOffice : deptIndex(b.track);
         if (numOwned >= numHidden_ || hidden_[numOwned] != bk || hiddenDept_[numOwned] != dept)
             ensureModels(dept, *bk);
         visibleSlots_[numOwned] = static_cast<uint8_t>(n);
@@ -486,6 +520,7 @@ void CogBuildings::loadExterior(uint32_t zone, data::SnapshotBytes* exterior) {
         return;
     }
     numBlocks_ = count;
+    indexBlocks();
     TT_LOG("cog buildings: %s: %d blocks, %d flats, %d boxes", path, count, flats, boxes);
 }
 
@@ -515,21 +550,31 @@ void CogBuildings::unloadExterior() {
     triedModels_ = 0;
 }
 
+void CogBuildings::indexBlocks() {
+    memset(blockIndex_, 0, sizeof(blockIndex_));
+    for (int i = 0; i < numBlocks_; ++i) {
+        const auto id = blocks_[i].block;
+        if (id < kMaxBlock && !blockIndex_[id]) blockIndex_[id] = uint8_t(i + 1);
+    }
+}
+
 const CogBuildings::Block* CogBuildings::findBlock(uint32_t block) const {
-    if (!exteriorOk_) return nullptr;
+    if (!exteriorOk_ || !numBlocks_) return nullptr;
+    if (block < kMaxBlock) return blockIndex_[block] ? &blocks_[blockIndex_[block] - 1] : nullptr;
+    // TSB stores a full u16. Sparse IDs outside the anchor range remain valid.
     for (int i = 0; i < numBlocks_; ++i)
         if (blocks_[i].block == block) return &blocks_[i];
     return nullptr;
 }
 
-bool CogBuildings::blockOwned(const net::Client& client, uint32_t block) const {
+bool CogBuildings::blockOwned(const net::Client& client, uint32_t block, uint32_t nowMs) const {
+    const Building* owner = nullptr;
     for (int n = 0; n < net::kMaxCogBuildings; ++n) {
-        const net::CogBuilding& b = client.cogBuildingSlot(n);
-        if (b.active && b.block == block &&
-            (b.state == net::CogBuildingState::Suit || b.state == net::CogBuildingState::Cogdo))
-            return findBlock(block) != nullptr;
+        const Building& b = client.cogBuildingSlot(n);
+        if (b.active && b.block == block && b.state != State::Unknown && (!owner || newerOwner(b, *owner)))
+            owner = &b;
     }
-    return false;
+    return owner && showsFacade(*owner, nowMs) && findBlock(block);
 }
 
 // loadElevator: the elevator hangs on the landmark's *_door_origin, at unit scale.
@@ -863,7 +908,9 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     if (showDecals) draw(icons_[dept], cab);
     float open = 0.0f;
     int floor = -1;
-    for (int n = 0; n < net::kMaxCogElevators; ++n) {
+    if (b.state == State::BecomingToon)
+        open = doorProgress(int32_t(drawMs - b.stateStartMs) / 1000.0f, 2.0f);
+    for (int n = 0; b.state == State::Suit && n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
         if (!e.active || e.buildingDoId != b.doId) continue;
         open = elevatorOpen(e.state, e.stateStartMs, drawMs);

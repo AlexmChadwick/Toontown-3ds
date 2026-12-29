@@ -196,7 +196,110 @@ static void street(std::string path) {
     cog.unloadExterior();
 }
 
+u64 osGetTime() { return 0; }
+namespace tt::world {
+bool AssetLoader::available() { return true; }
+LoadStatus AssetLoader::poll(LoadTicket) { return LoadStatus::Pending; }
+bool AssetLoader::takeModel(LoadTicket, render::Model&) { std::abort(); }
+bool AssetLoader::takeAnim(LoadTicket, render::Anim&) { std::abort(); }
+LoadTicket AssetLoader::requestModel(const char*) { return 0; }
+LoadTicket AssetLoader::requestAnim(const char*) { std::abort(); }
+}
+bool tt::render::Anim::load(const char*) { std::abort(); }
+void tt::render::Anim::unload() { std::abort(); }
+
+// Exercise real publication with synthetic resident meshes. Stub only the
+// asset worker and GPU. A pending ticket stays pending for the whole step.
+static void handover() {
+    static tt::net::Client client;
+    using State = tt::net::CogBuildingState;
+    CogBuildings cog;
+    CogBuildings::Block blocks[CogBuildings::kMaxAnchors]{};
+    cog.blocks_ = blocks;
+    cog.numBlocks_ = CogBuildings::kMaxAnchors;
+    cog.exteriorOk_ = true;
+    cog.triedModels_ = ~0u;
+    for (auto model : {&cog.cab_, &cog.leftDoor_, &cog.rightDoor_, &cog.landmarks_[0], &cog.landmarks_[1], &cog.cogdoShell_})
+        model->vertices_ = malloc(4);
+    const uint32_t start = UINT32_MAX - 123;
+    for (int i = 0; i < 49; ++i) {
+        blocks[i].block = i + 1;
+        auto& b = client.cogBuildings_[i];
+        b.active = true;
+        b.doId = 200 + i;
+        b.block = i + 1;
+        b.state = State::Suit;
+        b.track = 'c';
+        b.stateStartMs = start;
+    }
+    blocks[49].block = 65535;
+    cog.indexBlocks();
+    assert(cog.findBlock(65535) == &blocks[49] && !cog.findBlock(65534) && !cog.findBlock(99));
+    cog.pumpAssets(client, start + 200);
+    assert(cog.numHidden_ == 49);
+    const auto stamp = std::clock();
+    for (int i = 0; i < 10000; ++i) cog.pumpAssets(client, start + 200);
+    printf("49 blocks: %.3f us/pump\n", (std::clock()-stamp) * 100.0 / CLOCKS_PER_SEC);
+    auto& old = client.cogBuildings_[0];
+    auto& next = client.cogBuildings_[49];
+    next = old;
+    next.doId = 450;
+    next.track = 'l';
+    next.stateStartMs += 200;
+    cog.pumpAssets(client, start + 200);
+    assert(cog.numHidden_ == 49 && cog.visibleSlots_[0] == 49 && cog.hiddenDept_[0] == 1);
+    const auto revision = cog.hideRevision_;
+    std::swap(old, next);
+    cog.pumpAssets(client, start + 200);
+    assert(cog.numHidden_ == 49 && cog.visibleSlots_[0] == 0 && cog.hiddenDept_[0] == 1);
+    assert(cog.hideRevision_ == revision);
+    std::swap(old, next);
+    next.stateStartMs = start;
+    cog.pumpAssets(client, start);
+    assert(cog.visibleSlots_[0] == 49 && cog.hideRevision_ == revision);
+    next.state = State::Toon;
+    cog.pumpAssets(client, start);
+    assert(cog.numHidden_ == 48 && !cog.blockOwned(client, 1, start));
+    next.state = State::BecomingSuit;
+    cog.pumpAssets(client, start + 6799);
+    assert(cog.numHidden_ == 48);
+    cog.pumpAssets(client, start + 6800);
+    assert(cog.numHidden_ == 49 && cog.blockOwned(client, 1, start + 6800));
+    old.active = false;
+    next.state = State::Other;
+    next.suitVictory = true;
+    cog.pumpAssets(client, start + 200);
+    assert(cog.numHidden_ == 49 && cog.blockOwned(client, 1, start + 200));
+    next.suitVictory = false;
+    for (auto state : {State::BecomingToon, State::BecomingToonFromCogdo}) {
+        next.state = state;
+        for (bool run : {false, true}) {
+            next.victoryRun = run;
+            const uint32_t end = start + (run ? 7000 : 6000);
+            cog.pumpAssets(client, end - 1);
+            assert(cog.numHidden_ == 49 && cog.blockOwned(client, 1, end - 1));
+            assert(cog.hiddenDept_[0] == (state == State::BecomingToon ? 1 : CogBuildings::kFieldOffice));
+            cog.pumpAssets(client, end);
+            assert(cog.numHidden_ == 48 && !cog.blockOwned(client, 1, end));
+        }
+    }
+    next.state = State::Suit;
+    next.track = 'm'; // missing landmark
+    cog.pumpAssets(client, start);
+    assert(cog.numHidden_ == 48);
+    // An unrelated pending batch may not resurrect an old block.
+    cog.exteriorModels_.load(cog.icons_[0], "pending");
+    client.cogBuildings_[1].active = false;
+    cog.pumpAssets(client, start);
+    assert(cog.numHidden_ == 47);
+    cog.exteriorModels_.clear();
+    cog.blocks_ = nullptr;
+    cog.numBlocks_ = 0;
+}
+void Mtx_Identity(C3D_Mtx* m) { *m = {}; }
+
 int main(int argc, char** argv) {
+    handover();
     assert(argc > 1);
     for (int i = 1; i < argc; ++i) street(argv[i]);
     printf("%d street files, %u near + %u far models, %u cases, %llu triangles, %llu collapsed\n",

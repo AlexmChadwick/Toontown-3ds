@@ -5504,11 +5504,13 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
         char state[24];
         r.string(state, sizeof(state));
         const int16_t ts = r.i16();
+        if (!r.ok()) return false;
         b.stateStartMs = timeSynced_ ? networkToLocal(ts, now_) : now_;
         if (!strcmp(state, "toon")) b.state = CogBuildingState::Toon;
         else if (!strcmp(state, "suit")) b.state = CogBuildingState::Suit;
         else if (!strcmp(state, "becomingSuit")) b.state = CogBuildingState::BecomingSuit;
         else if (!strcmp(state, "becomingToon")) b.state = CogBuildingState::BecomingToon;
+        else if (!strcmp(state, "becomingToonFromCogdo")) b.state = CogBuildingState::BecomingToonFromCogdo;
         // ---- cogdo exterior states ----
         else if (!strcmp(state, "cogdo") || !strcmp(state, "becomingCogdo") ||
                  !strcmp(state, "becomingCogdoFromCogdo") || !strcmp(state, "waitForVictorsFromCogdo")) b.state = CogBuildingState::Cogdo;
@@ -5516,6 +5518,15 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
         else b.state = CogBuildingState::Other;
         b.cogdoVictory = !strcmp(state, "waitForVictorsFromCogdo"); // cogdo
         b.suitVictory = !strcmp(state, "waitForVictors");
+        b.victoryRun = false;
+        if (b.state == CogBuildingState::BecomingToon || b.state == CogBuildingState::BecomingToonFromCogdo) {
+            // getVictoryRunTrack builds a fixed list once. A later interest
+            // change must never restart or shorten the exit animation.
+            for (int n = 0; n < b.numVictors; ++n) {
+                const uint32_t id = b.victors[n];
+                if (id && (id == avatarId_ || findToon(id))) b.victoryRun = true;
+            }
+        }
         if (strcmp(state, "toon") && strcmp(state, "suit") && strcmp(state, "cogdo")) // transitions only
             TT_LOG("net: building %lu block %lu -> %s", static_cast<unsigned long>(b.doId),
                    static_cast<unsigned long>(b.block), state);

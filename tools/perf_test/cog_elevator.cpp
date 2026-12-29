@@ -30,6 +30,29 @@ int main() {
             assert(tt::world::floorLight(j, ext.floor, 5) == (j == floor ? 1 : .5f));
     }
 
+    CogBuilding building;
+    client.avatarId_ = 44;
+    auto exterior = [&](const char* state) {
+        w.reset();
+        w.string(state);
+        w.i16(0);
+        DatagramReader r(bytes, w.size());
+        assert(client.applyCogBuildingField(building, r, tt::dc::DistributedBuilding::k_setState));
+    };
+    exterior("waitForVictors");
+    assert(building.suitVictory && !building.victoryRun);
+    building.numVictors = 1;
+    building.victors[0] = 45;
+    exterior("becomingToon");
+    assert(!building.suitVictory && !building.victoryRun);
+    client.toons_[0].active = true;
+    client.toons_[0].doId = 45;
+    exterior("becomingToonFromCogdo");
+    assert(building.state == CogBuildingState::BecomingToonFromCogdo && building.victoryRun);
+    building.victors[0] = 44;
+    exterior("becomingToon");
+    assert(building.state == CogBuildingState::BecomingToon && building.victoryRun);
+
     CogInterior room;
     auto apply = [&](uint16_t field) {
         DatagramReader r(bytes, w.size());

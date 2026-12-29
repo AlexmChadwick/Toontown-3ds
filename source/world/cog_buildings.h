@@ -22,7 +22,7 @@ public:
     void handleEvent(const net::Event& ev, const net::Client& client);
     void update(net::Client& client, float x, float y, float z, uint32_t nowMs);
     // Main thread after frameBegin, before either eye sees the street.
-    void pumpAssets(const net::Client& client);
+    void pumpAssets(const net::Client& client, uint32_t nowMs);
     bool loading() const { return exteriorModels_.loading(); }
     uint32_t streetMaskRevision() const { return hideRevision_; }
     void draw(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const;
@@ -40,7 +40,7 @@ public:
     // The elevator anchor of building block `block` (false when this street has none).
     bool blockPoint(uint32_t block, float* x, float* y, float* z, float* h) const;
     // True while the Cogs own `block` on this street (its Toon building and door are gone).
-    bool blockOwned(const net::Client& client, uint32_t block) const;
+    bool blockOwned(const net::Client& client, uint32_t block, uint32_t nowMs) const;
     // Where the elevator we rode is taking us (a Cog building interior or a factory / mint /
     // DA office zone), once; 0 when not leaving. The caller changes zone.
     uint32_t popDestination() {
@@ -75,6 +75,7 @@ private:
     static_assert(kMaxHidden <= 256, "visibleSlots_ stores a byte per network slot");
     void loadExterior(uint32_t zone, data::SnapshotBytes* exterior);
     void unloadExterior();
+    void indexBlocks();
     const Block* findBlock(uint32_t block) const;
     void elevatorMatrix(const Block& b, int dept, float out[12]) const;
     void ensureModels(int dept, const Block& b);
@@ -91,6 +92,7 @@ private:
     Flat* flats_ = nullptr;
     Box* boxes_ = nullptr;
     int numBlocks_ = 0;
+    uint8_t blockIndex_[kMaxBlock] = {}; // one-based TSB slot for common DNA block IDs
     bool exteriorOk_ = false;            // suit_exterior.bin read
     float signOrigin_[kDepts][12] = {};
     float doorOrigin_[kDepts][12] = {};

@@ -4815,3 +4815,31 @@ used, linear 14,880 and VRAM 3,181 KiB free. Startup 30.8 emulated fps,
 CPU 3.42/3.83 ms, GPU 0.50 ms, 127 draws, 14,065 triangles, 5% commands.
 Last memory sample 4,672/11,738/4,194 KiB in the same order. Screenshot
 108.79 ms. Excluded this run from the matched comparison.
+
+### 2026-12-29 | 3ds-render review | Street handover
+
+Production pumpAssets with 49 synthetic occupied blocks and resident
+mesh stubs yielded 50 facades on overlap and 48 in waitForVictors.
+Both must be 49. The revised replay checks both orders, a timestamp
+wrap, the tie break, exact handoff times with and without visible
+victors, the Toon door, an absent landmark, pending assets and sparse
+TSB IDs. The masks still use real geometry in the separate street replay.
+
+Five alternating host CPU runs of 100,000 pumps each on the same input
+gave medians 2.087 us before, 2.304 us with arbitration alone, 0.822 us
+with the 128-byte lookup. The ranges were 2.055 to 2.108, 2.296 to
+2.336 and 0.821 to 0.833 us respectively. Initial unpaired host probes
+varied from 0.911 to 3.529 us under changing system load. No ARM timing
+is inferred. A scratch test first lacked a matrix stub, then included
+the added test twice. Both harness errors were fixed before measurement.
+
+Azahar 12bde37 Old software 1x muted offline at 30, 247dea43, restored
+map and TTC v3. An initial start was skipped because another Azahar
+was active. The retry booted in 957 emulated ms at 4,667 KiB heap used,
+15,102 KiB linear and 3,181 KiB VRAM free. A host build overlapped startup
+and was paused. A timeout ended the run after 528 wall seconds, before
+a complete fps sample was flushed. Excluded from pacing comparisons.
+
+ASan and UBSan passed the handover fixture, real field readers and both
+orders of the real masks in 3,696 cases, 4,660,896 triangles and 224,250
+collapses. These are host checks, without GPU or device memory samples.
