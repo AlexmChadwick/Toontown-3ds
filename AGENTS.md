@@ -574,6 +574,9 @@ Lessons recorded for agents:
   back out only. Pull-in is instant. `Renderer::kNear` stays 1.0: closer, and the PICA200
   clipper shatters triangles that cross the near plane; the sphere is what keeps walls
   outside the near-plane corners (about 1.32 at the stock fov, 1.53 at the old 55, with the stereo slider maxed).
+  The camera skips triangles outside the sweep box expanded by the sphere
+  radius plus 0.01 for grazing contacts. Keep the exact face and edge tests
+  for every remaining triangle, including contacts at either endpoint.
   Do not shrink `kNear`, and do not raise it without raising `kCamClearance` in
   `world/player.cpp`. Both eyes share that near plane. NPC talk uses the same
   pull-in and keeps its own look-at.

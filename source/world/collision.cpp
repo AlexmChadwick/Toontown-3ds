@@ -52,6 +52,12 @@ inline float dot3(const float* a, const float* b) { return a[0] * b[0] + a[1] * 
 inline float minf(float a, float b) { return a < b ? a : b; }
 inline float maxf(float a, float b) { return a > b ? a : b; }
 
+inline bool outsideBox(const CollTri& t, float x0, float x1, float y0, float y1, float z0, float z1) {
+    return minf(t.v0[0], minf(t.v1[0], t.v2[0])) > x1 || maxf(t.v0[0], maxf(t.v1[0], t.v2[0])) < x0 ||
+           minf(t.v0[1], minf(t.v1[1], t.v2[1])) > y1 || maxf(t.v0[1], maxf(t.v1[1], t.v2[1])) < y0 ||
+           minf(t.v0[2], minf(t.v1[2], t.v2[2])) > z1 || maxf(t.v0[2], maxf(t.v1[2], t.v2[2])) < z0;
+}
+
 // Closest point on triangle (a, b, c) to p (Ericson, Real-Time Collision Detection 5.1.5).
 void closestPtTri(const float* p, const float* a, const float* b, const float* c, float* out) {
     float ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
@@ -508,10 +514,7 @@ bool CollisionWorld::gatherWalls(float x0, float y0, float x1, float y1, float z
                 stamps_[ti] = s;
                 const CollTri& t = tris_[ti];
                 if (!variantOn(t.flags)) continue;
-                if (minf(t.v0[0], minf(t.v1[0], t.v2[0])) > x1 || maxf(t.v0[0], maxf(t.v1[0], t.v2[0])) < x0 ||
-                    minf(t.v0[1], minf(t.v1[1], t.v2[1])) > y1 || maxf(t.v0[1], maxf(t.v1[1], t.v2[1])) < y0 ||
-                    minf(t.v0[2], minf(t.v1[2], t.v2[2])) > z1 || maxf(t.v0[2], maxf(t.v1[2], t.v2[2])) < z0)
-                    continue;
+                if (outsideBox(t, x0, x1, y0, y1, z0, z1)) continue;
                 if (numGatherTris_ < kMaxGather)
                     gatherTris_[numGatherTris_++] = ti;
                 else
@@ -777,6 +780,12 @@ bool CollisionWorld::cameraSphereCast(const Vec3& from, const Vec3& to, float ra
     // covers a sphere of this radius, including one that lands exactly on a boundary.
     int reach = int(floorf(radius / cellSize_)) + 1;
 
+    // A neighbouring cell can hold many triangles clear of the whole
+    // sweep. Keep a margin beyond triContains' 0.001 face tolerance.
+    const float pad = radius + 0.01f;
+    const float x0 = minf(from.x, to.x) - pad, x1 = maxf(from.x, to.x) + pad;
+    const float y0 = minf(from.y, to.y) - pad, y1 = maxf(from.y, to.y) + pad;
+    const float z0 = minf(from.z, to.z) - pad, z1 = maxf(from.z, to.z) + pad;
     const uint32_t s = nextStamp();
     auto testCell = [&](int cx, int cy) {
         if (cx < 0 || cy < 0 || cx >= gridW_ || cy >= gridH_) return;
@@ -786,8 +795,9 @@ bool CollisionWorld::cameraSphereCast(const Vec3& from, const Vec3& to, float ra
             const uint16_t ti = idx[i];
             if (stamps_[ti] == s) continue;
             stamps_[ti] = s;
-            if (!variantOn(tris_[ti].flags)) continue;
-            const float t = sphereCastTri(o, d, radius, tris_[ti]);
+            const CollTri& tri = tris_[ti];
+            if (!variantOn(tri.flags) || outsideBox(tri, x0, x1, y0, y1, z0, z1)) continue;
+            const float t = sphereCastTri(o, d, radius, tri);
             if (t >= 0.0f && t < best) best = t;
         }
         idx += cl.counts[4];

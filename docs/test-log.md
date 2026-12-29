@@ -7,6 +7,18 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, narrow follow camera collision candidates
+
+Mac arm64. The 16 Old 30 sweep locations, 20 orbits each, used
+207820 exact sphere to triangle tests and 602280 edge tests before
+the box filter. After filtering, 34480 and 82260. Median thread CPU
+time per camera query across seven alternating pairs was 1304.41 vs
+491.17 ns. Timings exclude trig, zone loading and rendering. Across
+all 37 installed zones, eight seeded segments per floor triangle
+gave 171552 casts and 74076 hits. The hit fractions and miss sentinels
+matched byte for byte. run_camera_sphere.sh passed before and after,
+including the new endpoint and grazing edge cases. No hardware timing.
+
 ### 2026-12-29, reuse player distances during zone planning
 
 Mac arm64, Old 30 host profile, installed zones. Compared 0fc12ab4

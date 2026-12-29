@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 
 namespace {
 
@@ -117,6 +118,25 @@ int main(int argc, char** argv) {
         float rt = -1.0f;
         const bool ray = solids.cameraRaycast({0, rayY, 1}, {16, rayY, 1}, &rt);
         expectMiss("centre ray misses the neighbouring wall", ray, rt);
+    }
+
+    // The tight sweep box ends at the wall. Contact at either end counts.
+    {
+        bool hit = castSphere(solids, 0, 0, 1, 5 - kR, 0, 1, kR, &t);
+        expectHit("touch at destination", hit, t, 1.0f, 5 - kR);
+        hit = castSphere(solids, 5 + kR, 0, 1, 10, 0, 1, kR, &t);
+        expectHit("touch at start", hit, t, 0.0f, 5 - kR);
+    }
+
+    // A zero-radius cast still uses the face test's 0.001 edge tolerance.
+    // Exercise each side of the Y bounds and a descending sweep above the wall.
+    {
+        for (float y : {-2.0005f, 2.0005f}) {
+            const bool hit = castSphere(solids, 0, y, 1, 10, y, 1, 0, &t);
+            expectHit("grazing side edge", hit, t, 0.5f, 10);
+        }
+        const bool hit = castSphere(solids, 0, 0, 5, 5, 0, 4.0005f, 0, &t);
+        expectHit("grazing top edge", hit, t, 1.0f, 5);
     }
 
     // Clear of every solid.
