@@ -7,6 +7,33 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, Old 30 zone batch submission
+
+Baseline 247dea43 and this change, Mac host. A local replay of the
+16 view_sweep orbits used the installed October TZ2 files, staged boxes
+from the original indices, the recording citro3d stubs and the production
+renderer. It submitted each starred chunk in both blend passes, outside
+the game, with no other actors or building masks. Counts exclude UI.
+
+| Old 30 sample | Draws before / after | Triangles before / after | Model setups before / after |
+| --- | --- | --- | --- |
+| 1440 mono views | 92505 / 44499 | 14406893 / 10105714 | 19955 / 15461 |
+| 2880 full slider eyes | 185040 / 88968 | 28816040 / 20202440 | 39927 / 30883 |
+
+No command skips. The same plans peaked at 2243 KiB geometry and
+6324 KiB textures in the simulated Old 30 cache. The separate six-mode
+baseline sweep failed one New 60 foreground comparison in legacy Loopy.
+The new zone_fence test failed on the old dispatch and passed under
+ASan and UBSan with both rates, models, placements and eyes. ARM
+text/data/bss combined went from 4081036 to 4081044 bytes.
+
+Baseline CIA profile passed. Headless Azahar 12bde37, Old, software,
+null output, development data. Two direct 3DSX attempts and one direct
+title attempt stopped at the macOS bundle warning before game startup.
+The offscreen bundle launch booted with 4763 KiB heap used, 16185 KiB
+linear and 3181 KiB VRAM free. No complete FPS window before timeout.
+Hardware CPU and PICA timings remain unmeasured.
+
 ### 2026-12-21, Crowd, travel and crossplay at 26d6dab
 
 Azahar at 60 FPS in full stereo, hidden with host audio muted, no

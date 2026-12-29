@@ -33,7 +33,7 @@ public:
         std::swap(submitted, other.submitted);
         std::swap(revision, other.revision);
     }
-    const void* batchBounds() const { return nullptr; }
+    const void* batchBounds() const { return this; }
     void setSignLodBias(float) {}
     template<class Match> void discardBatchIf(Match) {}
     void applyAnisoLodBias() {}
@@ -41,9 +41,15 @@ public:
 
 class Renderer {
 public:
+    unsigned passes = 0, bounded = 0;
     void setBlendPass(int) {}
-    void drawModel(Model& m, const C3D_Mtx&, const void*, const void*, const void*) {
+    void drawModel(Model& m, const C3D_Mtx&, const void*, const void*, const void* bounds) {
         assert(m.loaded());
+        ++passes;
+        if (bounds) {
+            assert(bounds == m.batchBounds());
+            ++bounded;
+        }
         m.submitted = epoch;
     }
 };

@@ -181,7 +181,7 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   player motion or input steps.
 - Old hardware prepares conservative batch boxes from original indices on
   the loader thread at both rates to support changing rates in place.
-  Each box uses 24 extra heap bytes. The Old 60 renderer tests them per eye
+  Each box uses 24 extra heap bytes. Both Old profiles test them per eye
   only on untransformed zone geometry. Missing boxes draw normally. The
   fast vertex shaders reuse the per-eye clip matrix and the regular shader
   pair remains available. Never mix the two transform conventions.

@@ -2186,7 +2186,9 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
 #ifdef __3DS__
     if (drawHook_)
         for (uint32_t j=0;j<ndrawn;++j) drawHook_(drawHookUser_, z.models[drawn[j]], z.lod[drawn[j]]==1);
-    const bool cullBatches = !placement && render::activeQuality().fast;
+    // Both Old profiles stage world-space boxes. Placed rooms need the
+    // full transform, and a missing table still draws the complete model.
+    const bool cullBatches = !placement && !render::baseQuality().new3ds;
     for (int pass=1;pass<=2;++pass) {
         renderer.setBlendPass(pass);
         for (uint32_t j=0;j<ndrawn;++j) {

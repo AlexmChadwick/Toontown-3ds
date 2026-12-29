@@ -98,6 +98,25 @@ static void profile(bool newer, bool rate60, bool constrained = false) {
     tt::render::setActiveQuality(newer, rate60, constrained);
 }
 
+static void batchCulling() {
+    Zone zone;
+    auto& z = plan(zone, 2);
+    resident(z, 0, false);
+    resident(z, 1, true);
+    const float placement[] = {1,0,0, 0,1,0, 0,0,1, 0,4,0};
+    for (bool newer : {false, true}) for (bool fast : {false, true}) {
+        profile(newer, fast);
+        for (bool placed : {false, true}) {
+            tt::render::Renderer r;
+            for (int eye : {-1, 1})
+                zone.draw(r, {float(eye), 0, 0}, 120, placed ? placement : nullptr);
+            assert(r.passes == 8); // near and far, two passes per eye
+            assert(r.bounded == (!newer && !placed ? r.passes : 0));
+            fence(zone);
+        }
+    }
+}
+
 static void uploadBudget(bool newer, bool rate60, bool fenced, bool constrained = false) {
     profile(newer, rate60, constrained);
     Zone zone;
@@ -352,6 +371,7 @@ static void coveredDeparture() {
 }
 
 int main() {
+    batchCulling();
     coveredDeparture();
     uploadBudget(false, true, true);
     uploadBudget(false, true, true, true);
