@@ -413,6 +413,24 @@ void testBookTables() {
     CHECK(sos.count() == 1 && sos.item(0).id == k::kIdSosPage);
 }
 
+void testTabLabels() {
+    auto check = [](pad::TabLine line, float height) {
+        CHECK(line.x >= pad::kLaffPocketW && line.right > line.x && line.right <= pad::kScreenW - 4);
+        CHECK(line.y + height <= pad::kTabBarY);
+    };
+    check(pad::kToonHint, 14);
+    check(pad::kLogLine, 10);
+    for (int i = 0; i < pad::kProfileSlots; ++i) {
+        const auto line = pad::profileLine(i);
+        check(line, 10);
+        CHECK(line.y + 10 <= pad::kLogLine.y);
+        for (int j = 0; j < i; ++j) {
+            const auto prev = pad::profileLine(j);
+            CHECK(line.x >= prev.right + 4 || line.y >= prev.y + 10);
+        }
+    }
+}
+
 } // namespace
 
 int main() {
@@ -427,6 +445,7 @@ int main() {
     testCounterButtons();
     testHoodRow();
     testToonAndBookTabs();
+    testTabLabels();
     testBookTables();
     std::printf("padnav_test: %d checks, %d failures\n", gChecks, gFailures);
     return gFailures == 0 ? 0 : 1;

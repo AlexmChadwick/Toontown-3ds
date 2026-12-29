@@ -110,6 +110,20 @@ void buildCounterButtons(FocusGroup& group);
 // ---- The tab bar (render/ui.cpp): the laff pocket at its left end, then the tabs ----
 constexpr float kTabBarY = 208;
 constexpr float kLaffPocketW = 62, kLaffPocketTop = 176; // tab panels keep this corner clear
+// Labels alongside the meter. Leave four pixels between adjacent columns.
+struct TabLine {
+    float x, y, right = kScreenW - 4;
+};
+constexpr float kBesideLaff = kLaffPocketW + 4;
+constexpr int kProfileSlots = 15;
+constexpr TabLine profileLine(int slot) {
+    constexpr int rows = 5;
+    constexpr float pitch = (kScreenW - kBesideLaff) / 3;
+    const float x = kBesideLaff + (slot / rows) * pitch;
+    return {x, 143.0f + (slot % rows) * 10, x + pitch - 4};
+}
+constexpr TabLine kLogLine{kBesideLaff, 196};
+constexpr TabLine kToonHint{kBesideLaff, 178, kScreenW - 12};
 // Tab i of n spans [tabX(i, n), tabX(i + 1, n)).
 constexpr float tabX(int i, int n) { return kLaffPocketW + i * (kScreenW - kLaffPocketW) / n; }
 

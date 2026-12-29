@@ -26,6 +26,8 @@
 namespace tt::data { class SnapshotBytes; }
 namespace tt::ui {
 
+namespace pad { struct TabLine; }
+
 enum Tab : int { kTabMap = 0, kTabChat, kTabToon, kTabGags, kTabBook, kTabDebug, kTabCount };
 // The Debug tab is in the bar only while State::debugOverlay is on.
 constexpr int kNumPlayerTabs = kTabDebug;
@@ -229,8 +231,8 @@ private:
     static constexpr int kDebugRefreshFrames = 10; // text parsing is ~ms of CPU; don't do it every frame
 
     void text(float x, float y, float scale, u32 color, const char* fmt, ...) __attribute__((format(printf, 6, 7)));
-    void debugLine(float x, float y, float scale, u32 color, const char* fmt, ...)
-        __attribute__((format(printf, 6, 7)));
+    void debugLine(pad::TabLine line, float scale, u32 color, const char* fmt, ...)
+        __attribute__((format(printf, 5, 6)));
     void drawTabs(const State& s, const Context& c);
     float chatBottom() const;
     void drawMap(const Context& c);

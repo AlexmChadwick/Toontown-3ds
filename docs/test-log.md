@@ -4623,3 +4623,17 @@ passed for ground_split (3), far_color (29), near_detail (2, full bake
 skipped) and ttc_detail (4). Synthetic compare_views passed 34 checks
 after installing SciPy in the local environment. No stock image score
 or device timing from these tests.
+
+### 2026-12-29 | 3ds-render | bottom tab text
+
+Compared b4387ab2 with the revised layout using the shipped ImpressBT
+metrics (31 px cell height, line feed 30). The 62 px laff pocket
+begins at y 176. Two profile cells and the log began at x 8 inside
+that band and the offline control hint ran from y 172 to 185.
+All four now clear the pocket at x 66 or higher. All 15 timing cells
+have separate width limits. A 12-W whisper target with its prefix
+measured 118.68 px for 84 available, now fit to 84. Race labels fit
+the remaining 138 px. No input rectangles changed. ASan and UBSan
+pad navigation passed 348 checks (194 before adding the label checks).
+ARM make passed with 4,084,060 bytes of text/data/bss. No FPS or
+memory sample for this host check.

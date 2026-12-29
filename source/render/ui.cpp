@@ -146,7 +146,7 @@ void Ui::shutdown() {
     }
 }
 
-void Ui::debugLine(float x, float y, float scale, u32 color, const char* fmt, ...) {
+void Ui::debugLine(pad::TabLine line, float scale, u32 color, const char* fmt, ...) {
     if (numDebugLines_ >= kMaxDebugLines) return;
     char buf[160];
     va_list ap;
@@ -156,12 +156,12 @@ void Ui::debugLine(float x, float y, float scale, u32 color, const char* fmt, ..
     CachedLine& l = debugLines_[numDebugLines_++];
     tt::render::textParse(&l.text, debugBuf_, buf);
     C2D_TextOptimize(&l.text);
-    // Every cached row stays inside the 320 px screen: shrink rather than run off the edge.
+    // Fit unusually long labels to their own column.
     float w = 0.0f;
     C2D_TextGetDimensions(&l.text, scale, scale, &w, nullptr);
-    if (w > 0.0f && x + w > kW - 4.0f) scale *= (kW - 4.0f - x) / w;
-    l.x = x;
-    l.y = y;
+    if (w > line.right - line.x) scale *= (line.right - line.x) / w;
+    l.x = line.x;
+    l.y = line.y;
     l.scale = scale;
     l.color = color;
 }
@@ -468,7 +468,7 @@ void Ui::draw(C3D_RenderTarget* target, const State& s, const Context& c) {
             // SpeedChat's whisper target: green while whispering, like a rolled-over SC button.
             theme::button(kW - 100, 1, 96, 26, s.whisperTo ? theme::kScRollover : theme::kScFrame,
                           s.whisperTo ? theme::kGreenDark : theme::kScFrameEdge);
-            text(kW - 94, 5, 0.42f, theme::kScText, "To: %.12s", target);
+            chatLogText_.fit(kW - 94, 5, 0.42f, theme::kScText, 84, "To: %.12s", target);
         }
         break;
     }
@@ -838,7 +838,9 @@ void Ui::drawToon(const State& s, const Context& c) {
         theme::roundRect(x + 1, y + 1, kSwSize - 2, kSwSize - 2, 5, colorOf(i));
     }
     text(10, 152, 0.46f, theme::kInk, "Tap a color. Head, arms and legs share the body color.");
-    text(10, 172, 0.44f, theme::kInkSoft, "A: jump   B: walk   L/R: turn the camera");
+    const auto hint = pad::kToonHint;
+    toonText_.fit(hint.x, hint.y, 0.44f, theme::kInkSoft, hint.right - hint.x,
+                  "A: jump   B: walk   L/R: turn the camera");
 }
 
 // The Shtiker Book's cover: one button per page (upstream opens the book with its HUD button).
@@ -879,7 +881,8 @@ void Ui::drawInfo(const Context &c) {
         for (int i = 0; i < race.count; ++i) {
             const u32 color = i == 0 ? theme::kRed : theme::kBlue;
             C2D_DrawRectSolid(x(race.racers[i][0]) - 3, y(race.racers[i][1]) - 3, .6f, 6, 6, color);
-            text(170, 96 + i * 24, .48f, i == 0 ? theme::kRedDark : theme::kInk, "%s", race.names[i]);
+            toonText_.fit(170, 96 + i * 24, .48f, i == 0 ? theme::kRedDark : theme::kInk, kW - 182,
+                          "%s", race.names[i]);
         }
         return;
     }
@@ -947,11 +950,11 @@ void Ui::drawDebug(const Context& c) {
         const u32 bad = C2D_Color32(0xFF, 0x80, 0x80, 0xFF);
         C2D_TextBufClear(debugBuf_);
         numDebugLines_ = 0;
-        debugLine(8, 4, 0.45f, kWhite, "%s  %u/%u late  SELECT hides",
+        debugLine({8, 4}, 0.45f, kWhite, "%s  %u/%u late  SELECT hides",
                   c.isNew3ds ? "New 3DS" : "Old 3DS", c.lateFrames, c.frameIntervals);
-        debugLine(8, 24, 0.5f, c.fps >= c.targetFps - 0.5f ? good : bad, "%.1f/%d fps  cpu %.1f ms  gpu %.1f ms", c.fps, c.targetFps, c.cpuMs,
+        debugLine({8, 24}, 0.5f, c.fps >= c.targetFps - 0.5f ? good : bad, "%.1f/%d fps  cpu %.1f ms  gpu %.1f ms", c.fps, c.targetFps, c.cpuMs,
                   c.gpuMs);
-        debugLine(8, 42, 0.5f, kWhite, "draws %u  tris %u  models %u (+%u culled)", c.drawCalls, c.triangles,
+        debugLine({8, 42}, 0.5f, kWhite, "draws %u  tris %u  models %u (+%u culled)", c.drawCalls, c.triangles,
                   c.modelsDrawn, c.modelsCulled);
         // The allocators walk their free lists. Sample only when redrawing the Debug text.
         const mem::HeapReport heaps = mem::heapReport();
@@ -960,36 +963,34 @@ void Ui::drawDebug(const Context& c) {
         const unsigned linearKB = tt::mem::linearFreeBytes() / 1024;
         const unsigned linearLimitKB = heaps.linear / 1024;
         const unsigned vramKB = vramSpaceFree() / 1024;
-        debugLine(8, 60, 0.5f, heapKB < heapLimitKB ? kWhite : bad, "heap  %u / %u KB used", heapKB, heapLimitKB);
-        debugLine(8, 78, 0.5f, kWhite, "linear %u / %u KB free", linearKB, linearLimitKB);
+        debugLine({8, 60}, 0.5f, heapKB < heapLimitKB ? kWhite : bad, "heap  %u / %u KB used", heapKB, heapLimitKB);
+        debugLine({8, 78}, 0.5f, kWhite, "linear %u / %u KB free", linearKB, linearLimitKB);
         // Rows stay within the 320 px screen: zone and toons share the vram row.
-        debugLine(8, 96, 0.5f, kWhite, "vram  %u KB free   zone %u  toons %d", vramKB, c.zoneId, c.remoteToons);
+        debugLine({8, 96}, 0.5f, kWhite, "vram  %u KB free   zone %u  toons %d", vramKB, c.zoneId, c.remoteToons);
         if (c.netState) {
-            debugLine(8, 114, 0.45f, kWhite, "net %s   in %u  out %u B/s", c.netState, c.netInBps, c.netOutBps);
+            debugLine({8, 114}, 0.45f, kWhite, "net %s   in %u  out %u B/s", c.netState, c.netInBps, c.netOutBps);
         } else {
-            debugLine(8, 114, 0.45f, kDim, "net offline");
+            debugLine({8, 114}, 0.45f, kDim, "net offline");
         }
         // Main-thread CPU breakdown (core/profile.h): mean ms per frame over the last second.
         // "wait" is the vblank/GPU sync, not CPU work; busy = total - wait.
-        debugLine(8, 130, 0.4f, prof::busyAvgMs() > (c.targetFps == 60 ? 12.5f : 25.0f) ? bad : good, "busy %.1f ms  (frame %.1f, wait %.1f)",
+        debugLine({8, 130}, 0.4f, prof::busyAvgMs() > (c.targetFps == 60 ? 12.5f : 25.0f) ? bad : good, "busy %.1f ms  (frame %.1f, wait %.1f)",
                   static_cast<double>(prof::busyAvgMs()), static_cast<double>(prof::totalAvgMs()),
                   static_cast<double>(prof::avgMs(prof::kWait)));
         // ---- qafix: reserve a separate footer row before the tabs ----
-        constexpr int kProfRows = 5;
-        constexpr int kProfSlots = 15; // three columns within the 320px screen
-        int selected[kProfSlots];
+        int selected[pad::kProfileSlots];
         nearestIndices(prof::kCount,
             [](int index) { return index != prof::kWait; },
             [](int index) { return -prof::avgMs(static_cast<prof::Section>(index)); },
             0.0f, selected);
-        for (int slot=0;slot<kProfSlots;++slot) {
+        for (int slot = 0; slot < pad::kProfileSlots; ++slot) {
             const int index=selected[slot];
             if (index<0) continue;
             const float ms=prof::avgMs(static_cast<prof::Section>(index));
-            debugLine(8+(slot/kProfRows)*106,143+(slot%kProfRows)*10,.34f,ms>4?bad:kWhite,"%-6s %5.2f",
+            debugLine(pad::profileLine(slot), .34f, ms > 4 ? bad : kWhite, "%-6s %5.2f",
                       prof::name(static_cast<prof::Section>(index)),static_cast<double>(ms));
         }
-        debugLine(8, 196, 0.32f, kDim, "%.68s", log::recent(0));
+        debugLine(pad::kLogLine, 0.32f, kDim, "%.68s", log::recent(0));
         // ---- end qafix ----
     }
     for (int i = 0; i < numDebugLines_; i++) {
