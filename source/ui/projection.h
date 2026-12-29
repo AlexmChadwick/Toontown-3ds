@@ -29,6 +29,14 @@ inline float stereoShift(const C3D_FVec& row, float depth) {
     return depth > 0.0f ? (row.z - row.w / depth) * (kTopW * 0.5f) : 0.0f;
 }
 
+// Damage and healing numbers sort in front of ordinary names but still
+// belong at the depth of the fighter in each eye.
+struct LabelDepth {
+    float clip, order;
+    static constexpr LabelDepth speaker(float depth) { return {depth, depth}; }
+    static constexpr LabelDepth popup(float depth) { return {depth, 0}; }
+};
+
 // Returns false when the point is outside the clip depth or more than `margin` pixels
 // outside the screen. On success writes the logical pixel and, optionally, the eye-space
 // distance (clip w), useful for sorting and distance scaling.
@@ -51,7 +59,7 @@ inline bool projectToScreen(const C3D_Mtx& proj, const C3D_Mtx& view, float x, f
     const float nx = cx / cw, ny = cy / cw;
     const float px = (1.0f - ny) * (kTopW * 0.5f);
     const float py = (1.0f - nx) * (kTopH * 0.5f);
-    if (px < -margin || px > kTopW + margin || py < -margin || py > kTopH + margin) return false;
+    if (!(px >= -margin && px <= kTopW + margin && py >= -margin && py <= kTopH + margin)) return false;
     *sx = px;
     *sy = py;
     if (outDepth) *outDepth = cw;

@@ -4875,3 +4875,14 @@ The stereo placement calls for the three participants fell from six to
 three. The shared visible selection ran once in both modes. These are
 function counts, not GPU batch counts or timing samples. No device
 metrics or multiplayer minigame captures were obtained here.
+
+### 2026-12-29 | 3ds-render review | Stereo healing and damage
+
+Both popup sites projected the fighter but passed zero instead of
+the resulting depth. At depth 10 with a full slider and a one-unit
+near plane that gave zero separation where the world has 9.6 pixels.
+The two eye shifts now match the projected point with foreground
+priority retained. The projection host test passed 405 grid points
+and the lens, slider and depth sweep with ASan, UBSan and warnings
+as errors. Invalid horizontal or vertical coordinates now preserve
+all caller outputs. No stereo battle capture or device timing here.

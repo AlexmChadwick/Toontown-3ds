@@ -4550,7 +4550,7 @@ int main() {
                 const tt::world::BattlePopup& p = battle.popup(i);
                 float sx, sy, depth;
                 if (tt::ui::projectToScreen(proj, view, p.x, p.y, p.z, &sx, &sy, &depth)) {
-                    balloons.addSpeaker(sx, sy - p.rise * p.age, p.text, nullptr, 99.0f, 0.0f, p.color);
+                    balloons.addPopup(sx, sy - p.rise * p.age, p.text, depth, p.color);
                 }
             }
             // DistributedToon.showHpText: toonUp / takeDamage (HQ Harry's +1 Laff, treasures, the playground heal)
@@ -4567,7 +4567,7 @@ int main() {
                     if (tt::ui::projectToScreen(proj, view, player.x(), player.y(), player.z() + z, &hx, &hy, &hd)) {
                         snprintf(hpText, sizeof(hpText), st.hpTextValue > 0 ? "+%d" : "%d", int(st.hpTextValue));
                         // green (0, 0.9, 0) / red (0.9, 0, 0), ABGR as ui::Balloons takes it
-                        balloons.addSpeaker(hx, hy, hpText, nullptr, 99.0f, 0.0f, st.hpTextValue > 0 ? 0xFF00E600 : 0xFF0000E6);
+                        balloons.addPopup(hx, hy, hpText, hd, st.hpTextValue > 0 ? 0xFF00E600 : 0xFF0000E6);
                     }
                 }
             }

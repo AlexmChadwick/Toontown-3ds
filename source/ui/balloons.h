@@ -49,6 +49,7 @@ public:
     void addSpeaker(float sx, float sy, const char* name, const char* phrase, float ageSec, float depth = 0.0f,
                     u32 nameColor = kNameColorToon, bool reversed = false, u8 badge = 0,
                     bool crowdName = false);
+    void addPopup(float sx, float sy, const char* text, float depth, u32 color);
     // Draws on the top target. Must be inside C3D_FrameBegin/End, after Renderer::endWorld()
     // and C2D_Prepare(). Stereo uses each eye's horizontal world projection.
     void draw(C3D_RenderTarget* top, C3D_RenderTarget* right = nullptr, const C3D_FVec* eyeRows = nullptr);
@@ -66,7 +67,8 @@ private:
         float w, h; // at the draw scale
     };
     struct Speaker {
-        float sx, sy, age, depth;
+        float sx, sy, age;
+        LabelDepth depth;
         const char* text;
         u32 nameColor;
         int entry = -1; // Previous slot is only a hint until resolve checks the current text.

@@ -176,6 +176,14 @@ int main() {
                   "inside clip depth", y, sign);
     }
 
+    for (int row : {0, 1}) {
+        C3D_Mtx broken = tilt;
+        broken.r[row].x = NAN;
+        sx = sy = depth = -1;
+        check(!projectToScreen(broken, view, 1, 0, 3, &sx, &sy, &depth), "invalid projected coordinate");
+        check(sx == -1 && sy == -1 && depth == -1, "invalid projection preserves outputs");
+    }
+
     // 5. Grid sweep: tilted result == untilted reference, and the tilted NDC equals
     //    citro2d's OrthoTilt of (sx, sy).
     int n = 0;
@@ -247,7 +255,12 @@ int main() {
                 check(near((l[1] + r[1]) * 0.5f, m[1], 1e-5f), "centred view");
                 check(l[0] == r[0] && l[0] == m[0] && l[2] == r[2] && l[2] == m[2] &&
                       l[3] == r[3] && l[3] == m[3], "same vertical projection and depth");
-                check(near(tt::ui::stereoShift(right.r[1], distance), delta * 0.5f, 1e-4f), "label follows speaker");
+                const auto name = tt::ui::LabelDepth::speaker(distance);
+                const auto popup = tt::ui::LabelDepth::popup(distance);
+                check(popup.order == 0 && name.order == distance, "popup retains foreground priority");
+                check(near(tt::ui::stereoShift(right.r[1], name.clip), delta * 0.5f, 1e-4f), "label follows speaker");
+                check(near(tt::ui::stereoShift(left.r[1], popup.clip), -delta * 0.5f, 1e-4f), "left popup follows fighter");
+                check(near(tt::ui::stereoShift(right.r[1], popup.clip), delta * 0.5f, 1e-4f), "right popup follows fighter");
             }
             check(near(previous, 12 * slider, 0.04f), "slider tracks distant depth", previous, slider);
         }

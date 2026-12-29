@@ -116,7 +116,7 @@ void Balloons::addSpeaker(float sx, float sy, const char* name, const char* phra
     s.sx = sx;
     s.sy = sy;
     s.age = ageSec;
-    s.depth = depth;
+    s.depth = LabelDepth::speaker(depth);
     s.speech = showingSpeech(phrase, ageSec);
     s.text = s.speech ? phrase : (name && name[0] ? name : nullptr);
     s.nameColor = nameColor;
@@ -124,6 +124,12 @@ void Balloons::addSpeaker(float sx, float sy, const char* name, const char* phra
     s.reversed = reversed;
     s.crowdName = crowdName;
     s.badge = badge >= 1 && badge <= kBadgeCount ? badge : 0;
+}
+
+void Balloons::addPopup(float sx, float sy, const char* text, float depth, u32 color) {
+    if (full()) return;
+    addSpeaker(sx, sy, text, nullptr, 0, depth, color);
+    speakers_[numSpeakers_ - 1].depth = LabelDepth::popup(depth);
 }
 
 void Balloons::drawBadge(u8 platform, float x, float y) const {
@@ -227,7 +233,7 @@ void Balloons::draw(C3D_RenderTarget* top, C3D_RenderTarget* right, const C3D_FV
     u8* order = layout.order;
     for (int i = 0; i < numSpeakers_; i++) {
         int j = i;
-        while (j > 0 && speakers_[order[j - 1]].depth < speakers_[i].depth) {
+        while (j > 0 && speakers_[order[j - 1]].depth.order < speakers_[i].depth.order) {
             order[j] = order[j - 1];
             j--;
         }
@@ -247,9 +253,9 @@ void Balloons::draw(C3D_RenderTarget* top, C3D_RenderTarget* right, const C3D_FV
         const auto tagX = [&](float shift) {
             return clampf(s.sx + shift - w * 0.5f, kScreenPad, kTopW - kScreenPad - w);
         };
-        NameRect box{tagX(stereo ? stereoShift(eyeRows[0], s.depth) : 0.0f),
+        NameRect box{tagX(stereo ? stereoShift(eyeRows[0], s.depth.clip) : 0.0f),
                      clampf(s.sy - h, kScreenPad, kTopH - kScreenPad - h), w, h,
-                     stereo ? tagX(stereoShift(eyeRows[1], s.depth)) : 0.0f};
+                     stereo ? tagX(stereoShift(eyeRows[1], s.depth.clip)) : 0.0f};
         if (!placeName(box, layout.tags, layout.tagCount, stereo, kTopW, kScreenPad, s.crowdName)) {
             // Skip the same speaker in both eyes without losing its cached text slot.
             order[oi] = kMaxSpeakers;
@@ -279,7 +285,7 @@ void Balloons::drawEye(C3D_RenderTarget* top, const Layout& layout, const C3D_FV
         if (s.entry < 0) continue;
         const Entry& e = cache_[s.entry];
         if (s.speech) {
-            const float headX = s.sx + (eyeRow ? stereoShift(*eyeRow, s.depth) : 0.0f);
+            const float headX = s.sx + (eyeRow ? stereoShift(*eyeRow, s.depth.clip) : 0.0f);
             const float a = s.age <= kHoldSec ? 1.0f : clampf(1.0f - (s.age - kHoldSec) / kFadeSec, 0.0f, 1.0f);
             const float bw = e.w + 2 * kBubblePadX, bh = e.h + 2 * kBubblePadY;
             const float tipX = clampf(headX, kScreenPad + kBubbleRadius + kTailHalfW,

@@ -1299,3 +1299,7 @@ In a minigame place externally driven participants once before the
 first eye's selection. Use the same selected Toons and floor contacts
 in both eyes. Submit remote Toons and Cogs only in the common actor
 passes. Keep the purchase stage's suppression of Toon names and shadows.
+
+Keep healing and damage numbers at the clip depth of their world
+anchors in both eyes. Use foreground priority only for the label
+ordering. Screen-space HUD elements still have zero disparity.
