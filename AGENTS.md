@@ -783,7 +783,9 @@ server.
   pinned against retain eviction for about 2 s. Only visible plans refresh
   the near pin. The submitted set admits every
   near mesh before far meshes; when the 150-draw cap bites, generic far scenery
-  drops before near draws or sign stand-ins. Up to two picked signs on Old 3DS
+  drops before near draws or sign stand-ins. Within each far priority,
+  draw planned chunks before cover that entered view between replans.
+  Up to two picked signs on Old 3DS
   sample only their sign-letter textures (palette_2tmlc) one mip finer.
   Refresh resident signs when the selection changes and restore the original
   filtering for a sign that leaves the pair. Biasing the whole chunk caused

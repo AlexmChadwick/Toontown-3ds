@@ -7,6 +7,19 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, foreground coverage during turns
+
+On the installed TZ2 set, both 247dea43 and 78d620e0 failed view_sweep
+on Loopy Lane at New 60, 40 degrees. Newly exposed chunk 3 (1025
+triangles) displaced foreground chunk 10 (341). The focused zone_fence
+fixture failed before the change and passed with ASan and UBSan after.
+Sorting planned far meshes ahead of incidental cover within each priority
+removed the one relative foreground loss. All 14400 orbit views and 8000
+switch updates passed. Old 30 skipped plan entries fell from 113 to 110,
+with 150 draws and 14999 triangles maximum and 2243/6324 KiB geometry
+and texture peaks unchanged. The sweep compares to a reference and cannot
+detect shared omissions. Host only, no hardware pacing or memory sample.
+
 ### 2026-12-29, Old 30 host read audit
 
 Compared 247dea43 and 78d620e0 on macOS. The old Linux-only counter

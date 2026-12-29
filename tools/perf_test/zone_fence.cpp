@@ -315,6 +315,35 @@ static void coverOrder(bool newer, bool turning) {
     assert(z.jobs[0].chunk == (turning && !newer ? 2 : 1));
 }
 
+// A pan can expose a large cover mesh between replans. It must not
+// consume the last triangles needed by a smaller planned foreground mesh.
+static void foregroundAdmission() {
+    for (bool newer : {false, true}) {
+        profile(newer, true);
+        Zone zone;
+        auto& z = plan(zone, 3);
+        zone.setCamera({}, {0, 1, 0});
+        resident(z, 0, false);
+        resident(z, 1, true);
+        resident(z, 2, true);
+        z.cell = 0;
+        z.inCone[0] = z.inCone[2] = true;
+        z.choice[1] = z.choice[2] = 1;
+        z.chunks[0].tris = Zone::kTriangleBudget - 100;
+        for (int i : {1, 2}) {
+            auto& c = z.chunks[i];
+            c.min[1] = 40;
+            c.max[1] = i == 1 ? 70 : 45;
+            c.lowTris = i == 1 ? 90 : 40;
+        }
+        tt::render::Renderer r;
+        zone.draw(r, {});
+        assert(z.drawnLast[0] && !z.drawnLast[1] && z.drawnLast[2]);
+        assert(zone.triangles() == Zone::kTriangleBudget - 60 && zone.drawCalls() == 2);
+        fence(zone);
+    }
+}
+
 static void prepareMasks() {
     Zone zone;
     zone.prepareStreetMask(1);
@@ -390,6 +419,7 @@ static void coveredDeparture() {
 
 int main() {
     batchCulling();
+    foregroundAdmission();
     coveredDeparture();
     uploadBudget(false, true, true);
     uploadBudget(false, true, true, true);

@@ -789,6 +789,9 @@ static void sortFar(const Zone::Impl& z, const Vec3& eye, uint16_t* ids, uint32_
     auto before = [&](uint16_t a, uint16_t b) {
         const bool standA = z.choice[a] == 0, standB = z.choice[b] == 0;
         if (standA != standB) return standA;
+        // Between replans a turn can expose a large cover mesh. Spend
+        // the remaining frame budget on the planned cone first.
+        if (z.inCone[a] != z.inCone[b]) return z.inCone[a];
         return rank[a] != rank[b] ? rank[a] > rank[b] : a < b;
     };
     for (uint32_t j = 1; j < count; ++j) {
