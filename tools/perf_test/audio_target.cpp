@@ -9,6 +9,10 @@
 static bool cancelDuringOpen;
 static unsigned musicOpens, directOpens, musicStarts;
 static bool missingTrack;
+static unsigned placeWorkerOpens, placeDirectOpens;
+static bool placeTrack(const char* path) {
+    return !strcmp(path, "st_2000.tsnd") || !strcmp(path, "in_2000.tsnd");
+}
 static const char* battleFile = "encntr_general_bg.tsnd";
 static int observeOpen(const char* path, int flags) {
     if (!strcmp(path, tt::audio::kBattleTrack)) {
@@ -16,6 +20,7 @@ static int observeOpen(const char* path, int flags) {
         if (missingTrack) return -1;
         path = battleFile;
     }
+    if (placeTrack(path)) ++placeWorkerOpens;
     const int fd = open(path, flags);
     if (cancelDuringOpen) {
         cancelDuringOpen = false;
@@ -91,6 +96,7 @@ static FILE* fopen(const char* path, const char* mode) {
         if (missingTrack) return nullptr;
         path = battleFile;
     }
+    if (placeTrack(path)) ++placeDirectOpens;
     return std::fopen(path, mode);
 }
 }
@@ -320,6 +326,38 @@ static void battleOpening() {
            kMusicPrefix);
 }
 
+static void placeOpenings() {
+    gMusic.thread = streamThread;
+    for (const char* path : {"st_2000.tsnd", "in_2000.tsnd"}) {
+        const unsigned direct = placeDirectOpens, worker = placeWorkerOpens;
+        assert(playMusic(path, true, 300) && !gMusic.primed);
+        stopMusic(0);
+        assert(placeDirectOpens == direct + 1 && placeWorkerOpens == worker);
+
+        prepareMusic(path);
+        assert(!musicPrepared(path) && step() && musicPrepared(path));
+        assert(!musicPrepared(kBattleTrack));
+        assert(playMusic(path, true, 300) && gMusic.primed && !gMusicTicket);
+        assert(placeDirectOpens == direct + 1 && placeWorkerOpens == worker + 1);
+        FILE* reference = std::fopen(path, "rb");
+        unsigned char prefix[kMusicPrefix];
+        assert(reference && std::fread(prefix, 1, sizeof(prefix), reference) == sizeof(prefix));
+        assert(!std::memcmp(gMusic.ring, prefix + gMusic.hdr.dataOffset, gMusic.lead.bytes));
+        assert(std::ftell(gMusic.file) == long(kMusicPrefix));
+        assert(std::fgetc(reference) == std::fgetc(gMusic.file) && !std::ferror(gMusic.file));
+        std::fclose(reference);
+        stopMusic(0);
+        idle();
+    }
+    prepareMusic("st_2000.tsnd");
+    prepareMusic("in_2000.tsnd");
+    assert(step() && !step() && !musicPrepared("st_2000.tsnd") && musicPrepared("in_2000.tsnd"));
+    cancelPreparedMusic();
+    gMusic.thread = nullptr;
+    idle();
+    puts("Street and interior music: direct, staged, exact refill and retarget passed");
+}
+
 int main(int argc, char** argv) {
     assert(argc > 1);
     Loader::init();
@@ -327,6 +365,7 @@ int main(int argc, char** argv) {
     assert(init());
     failLoaderThread = false;
     battleOpening();
+    placeOpenings();
     for (int i = 1; i < argc; ++i)
         for (bool newer : {true,false})
             for (bool fast : {true,false}) profile(argv[i], newer, fast);

@@ -7,6 +7,71 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, stage SD travel music and load the map under the card
+
+On Old with the full heap and live SD files, travel can reuse the music
+prefix ticket. The main thread reads the live exterior map under the
+loading card after the frame fence. No map snapshot or second buffer.
+
+ASan and UBSan audio_target compared direct and staged st_2000 and
+in_2000. Each ready hit used one worker open and zero direct opens
+vs one direct open before. Ring data and first refill byte matched.
+Retargeting, battle cancellation, missing music and timeout passed.
+Clean CIA and profile passed, 2549432 text, 142432 data, 1393412 BSS.
+The text grew by 72 bytes. Both host suites passed again, including all
+44 round_host checks. Seven final CPU pairs against 0fc12ab4 measured
+1278.83 to 486.56 ns per camera cast and 2585.56 to 2448.79 ns per zone
+frame on Mac arm64. Camera and view sweep traces matched.
+
+I repeated the 8518ebe2 Silly Street test below on the clean build.
+Same Old Azahar settings and expanded street data. Boot 4765/15532/3181
+KiB heap used / linear free / VRAM free. Play max used and minima free
+6290/12332/4194. FPS 13.2 to 30.6 including the load. First window 2/30
+late, later 2/227, final three run and turn windows 0/90 at 29.9 fps.
+From cover to playable 920 to 854 guest ms. The earlier 69.18 ms music
+and 56.26 ms map frames at reveal did not recur. The live map read
+moved under the card. A three-VBlank interval with 41.95 ms in loads
+remained there. The biggest covered gap was still 40 VBlanks. The
+largest logged hitch rose from 681.34 to 706.54 ms. This one pair
+does not prove a hitch-free transition. No hardware or visual check.
+
+### 2026-12-29, Old 3DS exit check replay at 8518ebe2
+
+Old Azahar 12bde37, 100% CPU, software, slider zero, silent output.
+Extracted local development CIA. Memory in KiB is heap used / linear free /
+VRAM free. Play shows the max used and minima free in complete rows.
+Startup is the first window. Later counts include covered loads.
+
+| Route | Boot | In play | FPS range | First late / starts | Later late / starts |
+| --- | --- | --- | --- | --- | --- |
+| TTC run | 4829/16185/3181 | 4698/14570/4194 | 29.9 to 30.6 | 1/31 | 0/60 |
+| Gag shop and back | 4763/16185/3181 | 5802/14570/4194 | 18.9 to 30.6 | 1/31 | 2/221 |
+| Silly Street | 4699/15532/3181 | 6242/12311/4194 | 13.5 to 30.0 | 2/30 | 3/224 |
+| Four Cogs, Sound opening | 6017/15532/3181 | 6309/12689/4194 | 29.9 to 30.6 | 1/31 | 0/90 |
+
+Same offline gag shop script and data as 44516bdd. Zone 2519 consumed
+the worker result. The 100.66 ms frame and six-VBlank interval at contact
+did not recur. The startup window still had one late interval. Under
+the card, entry took 417 vs 402 ms and return 764 vs 726 ms, with
+24 and 18 VBlank gaps. The scripted return starts inside the trigger
+and had no approach hit. TTC movement and the shop route still lacked
+the six wing sets. Both settled TTC seconds were 29.9 fps.
+
+Rebuilt the wings and two Sound clips privately. The new TTM files
+differ in size and flags. Positions, quantization, batch ranges,
+normalized indices and neutral animation matched both installed parts.
+Kept the old meshes. Four-Cog loopback logged the Sound attack and no
+missing clips. It staged 49248 music bytes and logged the track 37 guest
+ms after join. Stopped after four pacing records. The last stats row did
+not flush. This covers the opening only.
+
+The street replay also added global Cog exteriors and the 2100 file
+with 40 blocks. It took 920 ms from cover to playable with a 41-VBlank
+gap, then a five-VBlank interval around the music change and three
+around the map read. The last three running and orbit seconds had
+no late starts in 90. This data set is heavier than the earlier street
+run. No hardware PICA or visual result.
+
 ### 2026-12-29, check for nearby SD destinations on the loader
 
 Baseline 44516bdd below. The main thread checked for a model and

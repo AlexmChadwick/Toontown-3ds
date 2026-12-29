@@ -689,7 +689,7 @@ int main() {
     u32 zoneDest = 0, zoneFrom = 0;
     u32 musicDestination = 0;
     tt::audio::BattleMusic battleMusic;
-    const bool stageBattleMusic = !bundled && !isNew3ds && heapRep.heap >= tt::mem::kHeapBudget;
+    const bool stageSdOpenings = !bundled && !isNew3ds && heapRep.heap >= tt::mem::kHeapBudget;
     bool rewardMusic = false;
     auto cancelRewardMusic = [&]() {
         if (rewardMusic) tt::audio::cancelPreparedMusic();
@@ -745,7 +745,7 @@ int main() {
     bool preparingCentral = false;
     constexpr const char* titleMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_theme.tsnd";
     constexpr const char* createMusic = "sdmc:/3ds/toontown3ds/data/audio/fe_create.tsnd";
-    const bool menuPreviews = bundled && heapRep.heap >= tt::mem::kHeapBudget;
+    const bool bundledPreviews = bundled && heapRep.heap >= tt::mem::kHeapBudget;
     auto startingZone = [&]() {
         return netStarted && net.inZone() && !net.inTutorial() ? net.zoneId() : kStartZone;
     };
@@ -765,7 +765,7 @@ int main() {
         }
         // Pick and Entering play the same theme but need different previews.
         // Consume the incoming track before replacing its ticket.
-        if (menuPreviews && frontEndMusic.preview != music.preview) {
+        if (bundledPreviews && frontEndMusic.preview != music.preview) {
             if (music.preview == Track::World) {
                 char path[80];
                 const u32 dest = startingZone();
@@ -923,7 +923,7 @@ int main() {
                         }
                         // Keep the same streamed props as a normal return to
                         // Central. The title stays visible while they load.
-                        syncZoneSystems(menuPreviews && start == kStartZone);
+                        syncZoneSystems(bundledPreviews && start == kStartZone);
                         loadAmbient(start, place.soundPreview());
                     }
                     player.setCollision(&place.collision());
@@ -989,7 +989,7 @@ int main() {
             // starting map on the worker while offline play is an option.
             // Loading still resolves the actual destination on selection.
             if (inFrontEnd && !entryStart && frontEnd.atTitle() &&
-                menuPreviews && place.zoneId() != kStartZone) {
+                bundledPreviews && place.zoneId() != kStartZone) {
                 place.preview(kStartZone, trolley.retainedZone(), tt::audio::available());
                 preparingCentral = true;
             } else if (preparingCentral) {
@@ -1080,7 +1080,7 @@ int main() {
             tutorialSaidSpeedChat = tutorialBlockerPlayed = false;
             uiState.groupsCmd = 0;
             if (ui.book().isOpen()) ui.book().close("disconnect");
-            if (menuPreviews && tt::audio::available()) {
+            if (bundledPreviews && tt::audio::available()) {
                 tt::audio::stopMusic(300);
                 tt::audio::prepareMusic(titleMusic);
                 themeRequest = osGetTime();
@@ -3059,18 +3059,21 @@ int main() {
 
         if (transition.active() || !player.moving()) exitProbe.cancel();
         transition.update(dt, player, place, netStarted ? &net : nullptr);
-        if (bundled && heapRep.heap >= tt::mem::kHeapBudget && !transition.readyToLoad()) {
+        if ((bundledPreviews || stageSdOpenings) && !transition.readyToLoad()) {
             const u32 destination = transition.departing() ? transition.targetZone() : 0;
-            // Keep the one matching ticket until the authoritative enter
-            // event below. An unrelated assignment takes the normal path.
-            const bool shop = preparingIntro && !destination && netStarted && net.inZone() &&
-                net.tutorialZones().active() &&
-                net.tutorialZones().toCanonical(net.zoneId()) == tt::world::kTutorialShop;
-            if (preparingIntro && !shop) tutorialChar.cancelPreview();
-            preparingIntro = false;
-            if (!shop) place.preview(destination, trolley.retainedZone(), tt::audio::available());
+            if (bundled) {
+                // Only immutable data can supply a place or sky snapshot.
+                const bool shop = preparingIntro && !destination && netStarted && net.inZone() &&
+                    net.tutorialZones().active() &&
+                    net.tutorialZones().toCanonical(net.zoneId()) == tt::world::kTutorialShop;
+                if (preparingIntro && !shop) tutorialChar.cancelPreview();
+                preparingIntro = false;
+                if (!shop) place.preview(destination, trolley.retainedZone(), tt::audio::available());
+            }
             if (musicDestination != destination) {
-                sky.preview(destination);
+                if (bundled) sky.preview(destination);
+                // On Old with live SD files, hand off one open stream and
+                // its prefix just as for battle music. Never wait at reveal.
                 rewardMusic = false; // travel takes ownership of the prefix slot
                 tt::audio::cancelPreparedMusic();
                 musicDestination = destination;
@@ -4026,7 +4029,7 @@ int main() {
                     tt::audio::prepareMusic(path);
                     rewardMusic = true;
                 }
-                if (battleMusic.update(battle.active(), stageBattleMusic, nowMs))
+                if (battleMusic.update(battle.active(), stageSdOpenings, nowMs))
                     playPlaceMusic(place.zoneId());
                 if (!battle.active()) cancelRewardMusic();
             }
@@ -4108,7 +4111,7 @@ int main() {
         // Read the exterior minimap under the loading card, after the
         // previous frame and before the first interactive frame. Interior
         // maps still depend on the last exterior and are handled below.
-        if (bundled && zonePhase == ZonePhase::Streaming && place.zoneId() == zoneDest &&
+        if ((bundled || stageSdOpenings) && zonePhase == ZonePhase::Streaming && place.zoneId() == zoneDest &&
             place.kind() != tt::world::PlaceKind::Interior && osGetTime() - zoneStreamT0 >= 100) {
             ui.setMapZone(place.kind() == tt::world::PlaceKind::Street ? zoneDest - zoneDest % 100 : zoneDest,
                           &place.mapPreview());

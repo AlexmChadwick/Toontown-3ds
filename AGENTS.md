@@ -435,6 +435,11 @@ Key decisions:
    matching positive presence result for up to 1.5 s from the request.
    On a miss check synchronously at contact. Keep traversal, the real
    trigger radius and live reads at load time independent of the hint.
+   On Old with live SD data and the full regular heap, queue the next
+   music opening during departure through the shared prefix ticket.
+   Use a matching ready stream only. Keep the normal fallback and start
+   time. Read the live exterior map under the loading card at the same
+   fenced point as bundled maps. Never snapshot live SD map data.
    Only the full CIA may prepare destination metadata and raw collision
    during departure.
    Accept a matching completed job only. Keep validation of collision data,
