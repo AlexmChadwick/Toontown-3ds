@@ -564,7 +564,10 @@ Lessons recorded for agents:
   outside the near-plane corners (about 1.32 at the stock fov, 1.53 at the old 55, with the stereo slider maxed).
   Do not shrink `kNear`, and do not raise it without raising `kCamClearance` in
   `world/player.cpp`. Both eyes share that near plane. NPC talk uses the same
-  pull-in and keeps its own look-at.
+  pull-in and keeps its own look-at. Measure the local 2.5-unit hide
+  distance from the head to the eye, independent of the aim point. Use
+  the same visibility decision for both eyes and the ordinary name.
+  Keep live speech and the separately drawn kart driver.
 - **Command buffer.** The citro3d command buffer overflows into an svcBreak PANIC.
   Keep per-draw state changes minimal: one `BufInfo` per model (indices are rebased to
   absolute at load). Keep 768 KiB for both eyes. A 512 KiB buffer overflowed on

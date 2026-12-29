@@ -4695,3 +4695,24 @@ was missing. Peak geometry Old 845,802 bytes and New 881,442, both
 FPS or allocator readings. make -j3 cia and cia_profile passed, 268 MHz,
 no L2, Legacy 64 MB, DSP and VRAM mapping. ELF text/data/bss 4,085,308
 bytes, CIA 15,262,656 bytes. No installation or upload.
+
+### 2026-12-29 | 3ds-render | head clearance at the near plane
+
+LocalAvatar.initCameraPositions looks 1.5 units ahead at head height.
+Player::cameraDistance promised head clearance but measured to this
+target. At feet 27.606,27.823,4 in TTC one turn reported 3.996 units
+with the eye only 2.496 from the head. A sweep of 100 offsets on both
+sides of the HQ wall and 90 angles per offset had 6,668 positions
+inside the existing 2.5-unit hide radius. Wrong visibility decisions
+fell from 1,318 to 0 out of 18,000. Wrong distances at 0.0002 tolerance
+fell from 18,000 to 0. This is an input sweep, not a count of visible
+artifacts. The near plane and camera sweep radius are unchanged.
+
+Original player_rate passed, expanded test failed on 791d48e0, then
+passed on both TZ2 and freshly baked TZ3 with ASan and UBSan at
+30 and 60 Hz. Includes colliding orbits, disguised scripted shots,
+zero Laff, recovery, jumps, wall contacts and both trigger indices.
+Jump apex unchanged at 4.0811 and 4.0833. cogbldg_test passed.
+make -j3 cia and cia_profile passed with the baseline memory and
+CPU flags. ELF text/data/bss 4,085,684 bytes, CIA 15,262,656 bytes.
+No hardware frame or memory sample from the host tests.

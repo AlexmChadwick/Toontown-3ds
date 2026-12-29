@@ -4178,6 +4178,9 @@ int main() {
         C3D_FVec eyeRows[2];
         const bool placeScene = !golf.active() && !level.active() && !racing.active() && !estate.active() &&
                                 !cogInterior.active() && (!minigame.active() || minigame.photoScene());
+        const bool localHidden = tutorial.toonHidden() || minigame.toonHidden();
+        const bool showLocalToon = !localHidden && transition.isToonVisible() &&
+                                   player.cameraDistance() > kHideToonCameraDistance;
         tt::world::RemoteToons::Visible visibleRemotes{};
         constexpr int kToonShadows = tt::world::RemoteToons::kMax + 1;
         float shadowPos[4 * (kToonShadows + tt::net::kMaxNpcs + tt::net::kMaxTreasures + tt::net::kMaxCChars + tt::net::kMaxSuits)];
@@ -4368,8 +4371,7 @@ int main() {
             }
             // Like upstream's camera-too-close fade: don't draw the toon around the camera.
             // The Toon tab colour picker is an offline preview; online the server's DNA wins.
-            if (!racing.driving() && player.cameraDistance() > kHideToonCameraDistance && transition.isToonVisible() &&
-                !tutorial.toonHidden() && !minigame.toonHidden()) { // ---- racing2 ---- (tutorial_blocker: HIDE localToon)
+            if (!racing.driving() && showLocalToon) {
                 if (transition.toonScale() != 1.0f) {
                     const float ts = transition.toonScale();
                     Mtx_Scale(&m, ts, ts, ts);
@@ -4482,7 +4484,9 @@ int main() {
             for (const tt::world::SuitInfo& info : tt::world::kSuitTypes)
                 if (localToon.disguise() && !strcmp(info.code, localToon.disguise())) mySuit = &info;
             const float myTagZ = mySuit ? mySuit->height + 1.3f : localLook.nametagHeight;
-            if (!tutorial.toonHidden() && !minigame.toonHidden() &&
+            // Drivers are drawn on the kart. A hidden body has no floating
+            // name, but live speech can still use a visible head anchor.
+            if (!localHidden && (showLocalToon || racing.driving() || balloons.showingSpeech(myPhrase, myPhraseAge)) &&
                 tt::ui::projectToScreen(proj, view, player.x(), player.y(), player.z() + myTagZ, &sx, &sy, &depth)) {
                 // Offline there is no server name: show the one the server gives an unnamed Toon
                 // of this look (the Toon tab's body colour is an allColorsList index).

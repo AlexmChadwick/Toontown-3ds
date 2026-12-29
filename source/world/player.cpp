@@ -323,7 +323,9 @@ void Player::overrideCameraCollide(const C3D_FVec& eye, const C3D_FVec& target) 
 }
 
 float Player::cameraDistance() const {
-    const float dx = camEye_.x - camTarget_.x, dy = camEye_.y - camTarget_.y, dz = camEye_.z - camTarget_.z;
+    // The follow lens aims 1.5 units ahead. A scripted target can be anywhere.
+    // Neither changes the clearance between the eye and the avatar's head.
+    const float dx = camEye_.x - x_, dy = camEye_.y - y_, dz = camEye_.z - (z_ + camHeight_);
     return sqrtf(dx * dx + dy * dy + dz * dz);
 }
 

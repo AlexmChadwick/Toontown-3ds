@@ -12,6 +12,35 @@ using namespace tt::world;
 
 static bool near(float a, float b) { return std::fabs(a - b) < 0.0002f; }
 
+static void cameraRange(const CollisionWorld& world, int hz) {
+    Player p;
+    p.setCollision(&world);
+    p.reset(27.606f, 27.823f, 4, 135);
+    Input turn{};
+    turn.held = KEY_L;
+    bool close = false, clear = false;
+    for (int i = 0; i < hz * 3; ++i) {
+        p.update(turn, 1.f / hz);
+        const auto eye = p.cameraEye();
+        const float planar = std::hypot(eye.x - p.x(), eye.y - p.y());
+        const float range = std::hypot(planar, eye.z - (p.z() + p.cameraHeight()));
+        assert(near(p.cameraDistance(), range));
+        close |= range > 1.f && range <= 2.5f;
+        clear |= range > 2.5f;
+    }
+    assert(close && clear);
+
+    // A scripted lens can look far past the head or just ahead of the eye.
+    p.setCollision(nullptr);
+    p.reset(1, 2, 0, 0);
+    p.setDisguised(true, 7);
+    p.overrideCamera(FVec3_New(1, .75f, 7), FVec3_New(1, 20, 7));
+    assert(near(p.cameraDistance(), 1.25f));
+    p.overrideCameraCollide(FVec3_New(1, -1, 11), FVec3_New(1, 0, 11));
+    assert(near(p.cameraDistance(), 5));
+    assert(near(p.cameraTarget().y, 0) && near(p.cameraTarget().z, 11));
+}
+
 static void speed(int hz, int direction, bool slow, float expected) {
     Player p;
     p.reset(0, 0, 0, 0);
@@ -147,6 +176,7 @@ int main() {
     assert(world.loadFrom(file, header[11], header[12], path));
     std::fclose(file);
     for (int hz : {30, 60}) {
+        cameraRange(world, hz);
         speed(hz, 1, false, 20);
         speed(hz, -1, false, -10);
         speed(hz, 1, true, 6);
@@ -160,5 +190,5 @@ int main() {
         door(world, 0, sad);
         door(world, 1, sad);
     }
-    std::puts("PASS 30/60 Hz player speed, zero Laff and recovery, jump, walls and both TTC HQ triggers");
+    std::puts("PASS 30/60 Hz camera range, player speed, zero Laff and recovery, jump, walls and both TTC HQ triggers");
 }
