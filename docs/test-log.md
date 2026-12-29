@@ -7,6 +7,41 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, battle music opening on the SD worker
+
+Mac simulated DSP and real asset worker stepped by audio_target, with
+ASan, UBSan and warnings as errors. A cold direct start opened the track
+once on the caller. A ready preview used one worker open and 49408 bytes,
+with no direct open on that attempt. The first three blocks and the
+following stream byte matched the file. One music start across 120 more
+updates. Early exit with a queued or ready ticket, disconnect reset,
+competing owner, wraparound timeout at 200 ms, missing file, full slots
+and silent mode passed. This test acknowledges stream commands without
+a live DSP. Measure the delayed transition and fallback on hardware.
+
+### 2026-12-29, independent four-Cog opening replay
+
+Isolated Old Azahar 12bde37 at 100%, software rendering, null audio,
+guest DSP. Loopback four_cogs.py, Sound opening, one-second hold, no
+shots. At c03245a8 vs 4c26d4e7 the logged join followed the battle
+record by 64 vs 0 ms at millisecond resolution. The former logged a
+street 2100 graph read, a 67.21 ms frame with 47.86 ms net and then a
+67.31 ms frame with 53.66 ms actors. The latter logged neither hitch
+nor graph read. The join-to-music-log interval also varied from 54 to
+20 ms. Only the graph change was intentional between builds.
+
+Both boot foreground waits were 279 ms. Heap used / linear free / VRAM
+free at boot in KiB were 6081/16185/3181 and 5948/16185/3181. Startup
+had 3/29 vs 1/31 late starts, longest 124 VBlanks each. First settled
+second 29.9 fps, CPU 7.39/4.62 ms, reported GPU 0.50/0.50 ms, 115 draws,
+10986 triangles and 6657/13529/4194 vs 6369/13492/4194 KiB. First three
+settled windows each had 0/90 late starts, longest two. Both logged
+17 effects and five steps in a 29678 ms script, with missing short leg
+and medium dog torso Sound tracks using neutral. Samples were stopped
+after 11 and 4 pacing windows respectively. Both launcher end-of-script
+assertions therefore failed. Neither completed the movie. This is a
+cold fixture comparison under variable host load, without stock AI.
+
 ### 2026-12-29, renew uploads under the picker
 
 Mac ASan/UBSan simulation using the front-end frame-begin sequence from

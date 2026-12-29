@@ -3,9 +3,19 @@
 #include <cassert>
 #include <cstring>
 #include "audio/audio.h"
+#include "audio/music_preview.h"
+#include <cstdio>
 #include <fcntl.h>
 static bool cancelDuringOpen;
+static unsigned musicOpens, directOpens, musicStarts;
+static bool missingTrack;
+static const char* battleFile = "encntr_general_bg.tsnd";
 static int observeOpen(const char* path, int flags) {
+    if (!strcmp(path, tt::audio::kBattleTrack)) {
+        ++musicOpens;
+        if (missingTrack) return -1;
+        path = battleFile;
+    }
     const int fd = open(path, flags);
     if (cancelDuringOpen) {
         cancelDuringOpen = false;
@@ -71,12 +81,34 @@ void ndspChnReset(int) {}
 bool ndspChnIsPlaying(int) { return false; }
 void ndspSetMasterVol(float) {}
 void ndspSetOutputMode(int) {}
+// Acknowledge commands on the host. The real reader and playMusic
+// still own the file, validate its header and copy the opening blocks.
+static void acknowledge(LightEvent*);
+namespace tt::audio {
+static FILE* fopen(const char* path, const char* mode) {
+    if (!strcmp(path, kBattleTrack)) {
+        ++directOpens;
+        if (missingTrack) return nullptr;
+        path = battleFile;
+    }
+    return std::fopen(path, mode);
+}
+}
+#define LightEvent_Wait acknowledge
 #include "audio/audio.cpp"
+#undef LightEvent_Wait
 
 using namespace tt::audio;
 using Loader = tt::world::AssetLoader;
 using tt::world::step;
 using tt::world::LoadStatus;
+
+static void acknowledge(LightEvent* event) {
+    assert(event == &gMusic.ack);
+    gMusic.streaming = gMusic.cmd == Cmd::Start;
+    if (gMusic.streaming) ++musicStarts;
+    gMusic.cmd = Cmd::None;
+}
 
 static void idle() {
     assert(!gStageOpen && !gStagedBytes.data && !gStage.data && !gStage.file && canPrepareSfx());
@@ -114,7 +146,7 @@ static void profile(const char* path, bool newer, bool fast, bool fullHeap = tru
     tt::mem::heap = fullHeap ? tt::mem::kHeapBudget : tt::mem::kMinHeap;
     const bool workerRead = fast || (!newer && fullHeap);
     highRate = fast;
-    FILE* in = fopen(path, "rb");
+    FILE* in = std::fopen(path, "rb");
     SfxPrefix p;
     assert(in && readSfxPrefix(in, p));
     std::vector<u8> samples(p.header.blockBytes);
@@ -215,12 +247,86 @@ static void profile(const char* path, bool newer, bool fast, bool fullHeap = tru
     assert(starts == initial + 7);
     printf("%s %d %s %zu bytes, 7 exact playback events\n", newer ? "New" : "Old", fast ? 60 : 30, path, samples.size());
 }
+static void battleOpening() {
+    BattleMusic music;
+    gMusic.thread = streamThread;
+    // First reproduce a cold direct start. Then step the worker during a
+    // live battle and compare the exact stream handoff with the input file.
+    assert(!music.update(true, false, 0));
+    assert(musicStarts == 1 && directOpens == 1 && !gMusic.primed && !musicOpens);
+    assert(music.update(false, false, 1));
+    stopMusic(0);
+    assert(!music.update(true, true, 2));
+    assert(!music.update(true, true, 3) && !musicPlaying() && gMusicTicket);
+    assert(step() && musicPrepared(kBattleTrack));
+    assert(!music.update(true, true, 35) && musicPlaying() && gMusic.primed);
+    assert(musicStarts == 2 && musicOpens == 1 && directOpens == 1 && !gMusicTicket);
+    assert(ftell(gMusic.file) == long(kMusicPrefix));
+    FILE* reference = std::fopen(battleFile, "rb");
+    unsigned char prefix[kMusicPrefix];
+    assert(reference && fread(prefix, 1, sizeof(prefix), reference) == sizeof(prefix));
+    assert(!memcmp(gMusic.ring, prefix + gMusic.hdr.dataOffset, gMusic.lead.bytes));
+    assert(fgetc(reference) == fgetc(gMusic.file) && !ferror(gMusic.file));
+    fclose(reference);
+    for (int i=0; i<120; ++i) assert(!music.update(true, true, 68 + i * 33));
+    assert(musicStarts == 2 && music.update(false, true, 5000));
+    assert(!music.update(false, true, 5001));
+    stopMusic(0);
+    // A premature exit must keep the existing track and release the slot.
+    for (bool ready : {false, true}) {
+        assert(!music.update(true, true, 0));
+        if (ready) assert(step());
+        assert(!music.update(false, true, 1));
+        assert(!gMusicTicket && !step() && musicStarts == 2);
+    }
+    // A timeout across the millisecond counter wrap takes the normal path once.
+    assert(!music.update(true, true, UINT32_MAX - 99));
+    assert(!music.update(true, true, 99) && gMusicTicket && musicStarts == 2);
+    assert(!music.update(true, true, 100) && !gMusicTicket && !step());
+    assert(musicStarts == 3 && directOpens == 2 && !gMusic.primed);
+    assert(music.update(false, true, 101));
+    stopMusic(0);
+    // A competing preview or a disconnect cannot be cancelled by stale state.
+    assert(!music.update(true, true, 1));
+    prepareMusic(battleFile);
+    const auto owner = gMusicTicket;
+    assert(owner && !music.update(true, true, 2));
+    music.reset();
+    assert(owner == gMusicTicket && step() && musicPrepared(battleFile));
+    cancelPreparedMusic();
+    assert(!music.update(true, true, 3));
+    music.reset();
+    assert(!gMusicTicket && !step());
+    missingTrack = true;
+    assert(!music.update(true, true, 0) && step());
+    assert(music.update(true, true, 1) && !gMusicTicket);
+    for (int i=0; i<120; ++i) assert(!music.update(true, true, 2+i));
+    assert(!music.update(false, true, 130) && directOpens == 3 && !step());
+    missingTrack = false;
+    tt::world::LoadTicket held[Loader::kSlots];
+    for (auto& t : held) { t = Loader::requestModel("visible"); assert(t); }
+    assert(!music.update(true, true, 0) && musicStarts == 4 && !gMusicTicket);
+    assert(music.update(false, true, 1));
+    stopMusic(0);
+    for (auto t : held) Loader::cancel(t);
+    assert(!gMusicPath[0]);
+    gOk = false;
+    assert(!music.update(true, true, 0) && !music.update(false, true, 1));
+    assert(!step() && musicStarts == 4);
+    gOk = true;
+    gMusic.thread = nullptr;
+    idle();
+    printf("Battle music: direct, %zu staged bytes, handoff, cancellation, timeout and missing track passed\n",
+           kMusicPrefix);
+}
+
 int main(int argc, char** argv) {
     assert(argc > 1);
     Loader::init();
     failLoaderThread = true; // Leave music idle.
     assert(init());
     failLoaderThread = false;
+    battleOpening();
     for (int i = 1; i < argc; ++i)
         for (bool newer : {true,false})
             for (bool fast : {true,false}) profile(argv[i], newer, fast);

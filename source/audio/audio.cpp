@@ -494,6 +494,48 @@ bool musicPrepared(const char* path) {
            world::AssetLoader::poll(gMusicTicket) == world::LoadStatus::Ready;
 }
 
+void BattleMusic::reset() {
+    if (ticket_ && ticket_ == gMusicTicket) cancelPreparedMusic();
+    *this = {};
+}
+
+bool BattleMusic::update(bool active, bool stageOpening, uint32_t nowMs) {
+    if (!active) {
+        if (!entered_) return false;
+        const bool restore = playing_ && available();
+        reset();
+        return restore;
+    }
+    constexpr int fadeMs = 200;
+    if (!entered_) {
+        entered_ = true;
+        if (!available()) return false;
+        if (stageOpening && !gMusicPath[0]) {
+            prepareMusic(kBattleTrack);
+            ticket_ = gMusicTicket;
+            requested_ = nowMs;
+            if (!ticket_) cancelPreparedMusic();
+        }
+    } else if (!ticket_) {
+        return false; // One attempt per battle, including a missing file.
+    }
+    if (ticket_) {
+        // The destination or picker may have taken the shared preview.
+        if (ticket_ != gMusicTicket) {
+            ticket_ = 0;
+            return false;
+        }
+        // Leave the current music running for at most one fade interval.
+        // The battle, input and movie clocks continue while the worker reads.
+        if (nowMs - requested_ < fadeMs && world::AssetLoader::poll(ticket_) == world::LoadStatus::Pending)
+            return false;
+    }
+    playing_ = playMusic(kBattleTrack, true, fadeMs);
+    if (ticket_ && ticket_ == gMusicTicket) cancelPreparedMusic(); // fallback or timeout
+    ticket_ = 0;
+    return !playing_;
+}
+
 bool playMusic(const char* path, bool loop, int fadeInMs) {
     if (!gOk || !gMusic.thread) return false;
     stopMusicNow();

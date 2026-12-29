@@ -686,6 +686,8 @@ int main() {
     static char latestLoadProfile[640]{};
     u32 zoneDest = 0, zoneFrom = 0;
     u32 musicDestination = 0;
+    tt::audio::BattleMusic battleMusic;
+    const bool stageBattleMusic = !bundled && !isNew3ds && heapRep.heap >= tt::mem::kHeapBudget;
     bool rewardMusic = false;
     auto cancelRewardMusic = [&]() {
         if (rewardMusic) tt::audio::cancelPreparedMusic();
@@ -1060,6 +1062,7 @@ int main() {
             if (golf.active()) golf.shutdown();
             if (estate.active()) estate.shutdown();
             cancelRewardMusic();
+            battleMusic.reset();
             sky.preview(0);
             talk.reset();
             if (battle.active()) battle.reset();
@@ -4003,9 +4006,6 @@ int main() {
             // BattleBase plays encntr_general_bg for the whole fight and restores the place
             // track when the battle object is gone. The file is on the SD audio set.
             {
-                // A failed start is still an attempt. Probing the SD card on
-                // every frame of a silent battle cost a full frame per tick.
-                static bool inBattle = false;
                 // The reward panel leaves time to read the opening blocks.
                 // Keep the battle track playing until the normal exit.
                 if (!rewardMusic && !musicDestination && transition.idle() && bundled &&
@@ -4015,14 +4015,9 @@ int main() {
                     tt::audio::prepareMusic(path);
                     rewardMusic = true;
                 }
-                if (inBattle != battle.active()) {
-                    inBattle = battle.active();
-                    if (tt::audio::available()) {
-                        if (!inBattle || !tt::audio::playMusic(tt::audio::kBattleTrack, true, 200))
-                            playPlaceMusic(place.zoneId());
-                    }
-                    if (!inBattle) cancelRewardMusic();
-                }
+                if (battleMusic.update(battle.active(), stageBattleMusic, nowMs))
+                    playPlaceMusic(place.zoneId());
+                if (!battle.active()) cancelRewardMusic();
             }
             // ---- tutorial ----
             // Movie.playTutorialReward waits for its final acknowledgement instead of the normal

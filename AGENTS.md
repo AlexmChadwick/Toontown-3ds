@@ -389,7 +389,12 @@ Key decisions:
      battle pose. Skip the planner graph read unless leaving a walk.
      Walkers still need the graph for the fallback cell even with no path.
    - Battle music is `encntr_general_bg` while a battle is active. Attempt it
-     once on entry with working audio. Never probe SD every silent frame.
+     once on entry with working audio. On Old with live SD assets and
+     the full regular heap, let the worker read the 49408-byte opening
+     during play. Keep the current track playing for up to the 200 ms
+     fade interval, then use normal startup on a miss. A cancelled entry
+     releases only its own preview. Keep the standalone opening cache
+     and the existing stream ring. Never probe SD every silent frame.
      `tools/perf_test/four_cogs.py` holds an isolated four-Cog input round
      for timings. Its optional `--movies` replays two scripted rounds with
      four Cog replies and four defeats. Neither mode runs stock AI. Retry
