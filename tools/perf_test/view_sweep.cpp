@@ -1,5 +1,6 @@
 // From the checkout: c++ -O2 -std=c++17 -Isource tools/perf_test/view_sweep.cpp
 // source/world/{zone,collision}.cpp -o /tmp/views && /tmp/views <data>/zones [trace.csv]
+// Use --bench in place of trace.csv for separate Old 30 host CPU timings.
 // Measures world submissions, not GPU time. Load opportunities stay at 30 Hz
 // for all modes. Each 120 deg/s orbit begins with a stationary warm interval.
 // Old30 and Ref60 run the original Old profile. Loss and demotion counts
@@ -14,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <iterator>
 #include <numeric>
 #include <vector>
@@ -137,6 +139,78 @@ struct Stats {
     }
 };
 
+// Keep validation, file reads and diagnostic formatting out of both timers.
+// Compare traces with the normal sweep before interpreting any CPU difference.
+uint64_t threadNs() {
+    timespec t{};
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t)) {
+        std::perror("thread CPU clock");
+        std::exit(1);
+    }
+    return uint64_t(t.tv_sec)*1000000000 + t.tv_nsec;
+}
+
+int benchmark(const char* dir) {
+    constexpr int steps=90, repeats=20, frames=steps*repeats;
+    uint64_t cameraNs=0, zoneNs=0;
+    tt::render::setActiveQuality(false);
+    std::puts("Old30   camera ns/cast   zone ns/frame   load requests   detail reloads");
+    for (const auto& view : views) {
+        tt::render::setPlaceFar(view.far);
+        char path[1024];
+        std::snprintf(path,sizeof(path),"%s/%d.tz",dir,view.zone);
+        Zone zone;
+        if (!zone.load(path)) {
+            std::fprintf(stderr,"%s: %s\n",path,zone.error());
+            return 1;
+        }
+        zone.setRetainBudget(2u<<20,6u<<20);
+        tt::render::Renderer renderer;
+        const Vec3 p=view.feet, head{p.x,p.y,p.z+3};
+        Vec3 delta[steps], ideal[steps], eye[steps], target[steps];
+        for (int i=0;i<steps;++i) {
+            const float a=i*(6.283185307f/steps);
+            delta[i]={10*std::cos(a),10*std::sin(a),-2};
+            ideal[i]={p.x-delta[i].x,p.y-delta[i].y,p.z+5};
+        }
+        float fraction[steps];
+        const auto start=threadNs();
+        for (int n=0;n<repeats;++n)
+            for (int i=0;i<steps;++i)
+                if (!zone.collision().cameraSphereCast(head,ideal[i],1.75f,&fraction[i])) fraction[i]=1;
+        const auto camera=threadNs()-start;
+        for (int i=0;i<steps;++i) {
+            const Vec3 d=delta[i];
+            const float t=fraction[i];
+            eye[i]={p.x-t*d.x,p.y-t*d.y,head.z+2*t};
+            target[i]={eye[i].x+d.x,eye[i].y+d.y,eye[i].z-2};
+        }
+        auto frame=[&](int i) {
+            zone.setCamera(eye[i],target[i]);
+            zone.completeLoads();
+            if (!zone.update(p) || zone.currentCell()<0) {
+                std::fprintf(stderr,"%s failed at step %d: %s\n",view.label,i,zone.error());
+                std::exit(1);
+            }
+            zone.draw(renderer,eye[i],tt::render::activeQuality().drawDistance);
+        };
+        frame(0);
+        zone.warmAround(p,tt::render::baseQuality().drawDistance*1.35f);
+        for (int i=1;i<steps;++i) frame(0);
+        const auto ready=threadNs();
+        for (int n=0;n<repeats;++n)
+            for (int i=0;i<steps;++i) frame(i);
+        const auto plan=threadNs()-ready;
+        cameraNs+=camera;
+        zoneNs+=plan;
+        std::printf("%-7s %14.2f %15.2f %15u %16u\n",view.label,double(camera)/frames,
+                    double(plan)/frames,zone.loadsQueued(),zone.detailReloads());
+    }
+    constexpr auto total=frames*std::size(views);
+    std::printf("Total   %14.2f %15.2f over %zu frames\n",double(cameraNs)/total,double(zoneNs)/total,total);
+    return 0;
+}
+
 void sweep(const char* dir,const View& view,const Mode& mode,Stats& all,Frame* ref,FILE* trace) {
     tt::render::setActiveQuality(mode.newer,mode.rate==60 && !mode.baseline,mode.constrained);
     tt::render::setPlaceFar(view.far);
@@ -239,6 +313,7 @@ void sweep(const char* dir,const View& view,const Mode& mode,Stats& all,Frame* r
 
 int main(int argc,char** argv) {
     if (argc<2 || argc>3) return 2;
+    if (argc==3 && !std::strcmp(argv[2],"--bench")) return benchmark(argv[1]);
     FILE* trace=argc==3?std::fopen(argv[2],"w"):nullptr;
     if (argc==3 && !trace) return 2;
     if (trace) std::fprintf(trace,"view,mode,degrees,draws,triangles,near,chunks,missing,skipped,geometry,texture,plan\n");

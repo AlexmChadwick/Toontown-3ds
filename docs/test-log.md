@@ -7,6 +7,17 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, repeatable Old 30 host CPU benchmark
+
+Built view_sweep.cpp with Apple clang++ -O2 for arm64 and ran --bench
+against 0fc12ab4 and 44516bdd. Seven pairs with alternating order,
+28800 samples per run. Median of run means, in thread CPU ns, was
+1367.51 to 502.12 per camera query and 2831.52 to 2568.24 per zone
+frame. Load and detail reload counts matched at every view, and the
+ordinary trace, summary and seeded camera outputs matched exactly.
+This measures the two host paths separately. No guest fps or device
+memory measurements in this test.
+
 ### 2026-12-29, narrow follow camera collision candidates
 
 Mac arm64. The 16 Old 30 sweep locations, 20 orbits each, used
