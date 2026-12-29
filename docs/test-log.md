@@ -4649,3 +4649,24 @@ invalid sequences, multibyte boundaries, fitting a badge and long
 toasts. Rechecked nametags, nametag_edge and text_cache (640,000
 repeated labels, 64 parses under the test stub). ARM make passed,
 text/data/bss 4,084,812 bytes. No hardware timing or memory sample.
+
+### 2026-12-29 | 3ds-render | cold-start stereo captures
+
+On aa197de8 plus the opt-in "only rendercheck:" script, host autotest
+passed at 10, 30 and 60 Hz, including input order and at least two
+frames per shot. Existing capture checks passed (4 views, 140 attack
+shots, one run, one touch). The preliminary make cia passed and
+cia_profile confirmed the Old 268 MHz 64 MB profile and VRAM mapping.
+15,262,656 bytes, ELF text/data/bss 4,085,060. No installation.
+
+Old Azahar 12bde37, 1x software, mute, isolated development SD, offline,
+full slider, 30 target. Decoded 11 3DSX images including boot, both
+eyes and bottom for Map, Toon and Debug. The two Aqua Dog labels
+shift with the body. The Toon hint and Debug log clear the pocket.
+Profiling cells were empty before the first sampling window. Boot
+4,657 KiB heap used, 16,997 KiB linear and 3,181 KiB VRAM free.
+Debug shows 5,190 KiB heap used, 16,171 KiB linear and 4,194 KiB VRAM
+free, 208 draws and 27,994 triangles across two eyes. No elapsed
+FPS window. These cold shots have coarse terrain and high contrast
+streaks on the awning with the older TZ2 data. No conclusion on
+hardware filtering, live HUDs or Cog scenes from this offline pass.

@@ -480,6 +480,11 @@ const Step kScript[] = {
     {7.0f, 0, 0, 0, 0, -1, -1, 0, "ttc_hq: inside back", "hq_inside_back"},
     {0.6f, 0, 150, 0, 0, -1, -1, 0, "ttc_hq: approach door_origin_0"},
     {7.0f, 0, 0, 0, 0, -1, -1, 0, "ttc_hq: outside front", "hq_outside_front"},
+    // Opt-in cold-start captures for slow software rasterizers. The dump
+    // reads the previous frame, so hold each tab longer than one input step.
+    {0.12f, 0, 0, 0, KEY_Y, -1, -1, 0, "rendercheck: map", "render_map"},
+    {0.12f, 0, 0, 0, KEY_TOUCH, tabX(2), kTabY, 0, "rendercheck: toon", "render_toon"},
+    {0.12f, 0, 0, 0, KEY_SELECT, -1, -1, 0, "rendercheck: debug", "render_debug"},
     {1.0f, 0, 0, 0, 0, -1, -1, 0, "done"},
 };
 constexpr int kWorldSteps = sizeof(kScript) / sizeof(kScript[0]);
@@ -652,7 +657,7 @@ bool Runner::skipped(const char* label) const {
     if (!strncmp(label, "pose: ", 6) && atoi(label + 6) > numPoses_) return true;
     return only_[0] ? !selected(label) : !strncmp(label, "returning:", 10) || !strncmp(label, "speedway: race ", 15) ||
                                      !strncmp(label, "travel: ", 8) || !strncmp(label, "stride: ", 8) ||
-                                     !strncmp(label, "recover: ", 9) ||
+                                     !strncmp(label, "recover: ", 9) || !strncmp(label, "rendercheck: ", 13) ||
                                      !strncmp(label, "streetturn: ", 12) || !strncmp(label, "ttc_hq: ", 8) ||
                                      !strncmp(label, "treasure: ", 10) || !strcmp(label, "offline: Home touch") ||
                                      !strncmp(label, "go zone ", 8) || // urban race / treasure / hood checks: opt-in

@@ -111,6 +111,32 @@ int main() {
         if (enabled.pendingShot()) ++photos;
     }
     assert(!enabled.active() && approaches == 4 && walks == 4 && photos == 6);
+    for (int fps : {10, 30, 60}) {
+        FILE* script = std::fopen(path, "w");
+        assert(script);
+        std::fputs("only rendercheck:\n", script);
+        std::fclose(script);
+        tt::autotest::Runner runner;
+        assert(runner.begin());
+        const u32 inputs[] = {KEY_Y, KEY_TOUCH, KEY_SELECT};
+        const char* labels[] = {"render_map", "render_toon", "render_debug"};
+        int shots = 0, frames = 0;
+        for (int frame = 0; frame < fps * 2 && runner.active(); ++frame) {
+            circlePosition pad{};
+            touchPosition touch{};
+            u32 held = 0, down = 0;
+            int stress = 0;
+            if (!runner.apply(1.0f / fps, pad, held, down, touch, stress)) break;
+            assert(shots < 3 && down == (frames ? 0u : inputs[shots]));
+            ++frames;
+            if (runner.pendingShot()) {
+                assert(frames >= 2 && !std::strcmp(labels[shots], runner.pendingShot()));
+                ++shots;
+                frames = 0;
+            }
+        }
+        assert(shots == 3 && !runner.active());
+    }
     assert(std::remove(path) == 0);
     assert(!tt::autotest::bootCaptureEnabled());
     std::printf("Capture parity: %d TTC views, %d attack shots, %d run, %d battle touch\n",
