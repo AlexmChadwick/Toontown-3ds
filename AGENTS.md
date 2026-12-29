@@ -198,7 +198,8 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   markers and network updates independent of that draw selection.
 - At 60 fps on either model, queue a short sound read behind visible assets.
   Use the GPU frame target independently of the scenery profile. At 30 fps
-  keep the open-only preview and incremental main-thread reads. The main
+  do the same on Old with the full 24 MiB regular heap. On New at 30 or
+  with a reduced Old 30 heap keep the open-only preview. The main
   thread allocates 256 KiB plus 512 bytes on the regular heap. The worker
   owns the buffer through any in-flight cancellation and closes the file.
   Keep the backing bytes alive until the memory stream closes. Reuse the

@@ -7,6 +7,24 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, Old 30 effect previews
+
+Mac host, 09d7f14d versus this change. Instrumented the two preview
+read sites in the audio_target harness, counting only the first complete
+preview of each short cue and distinguishing file streams from memory
+cursors. On a full Old 30 heap, 20 previews moved 131 main-thread file
+reads (1686376 bytes including headers) to memory cursors. File reads
+there fell to zero. The asset worker still reads the files. The largest
+of these short payloads was 169344 bytes. One oversize cue used fallback.
+The additional regular heap allocation is 262656 bytes per accepted
+ticket until release. No change to the linear cap.
+
+The test rejected the original open-only dispatch. ASan and UBSan passed
+578 simulated DSP submissions across the four profiles and two extra
+reduced-heap cases, including cancellation and early playback. A reduced
+Old 30 heap kept the original open-only ticket. ARM text grew 40 bytes,
+data and BSS unchanged. No hardware audio latency measurement.
+
 ### 2026-12-29, Old 30 zone batch submission
 
 Baseline 247dea43 and this change, Mac host. A local replay of the

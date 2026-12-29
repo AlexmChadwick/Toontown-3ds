@@ -4,6 +4,7 @@
 #include "audio/music_preview.h"
 #include "audio/battle_opening.h"
 #include "audio/sfx_stage.h"
+#include "render/quality.h"
 #include "world/asset_loader.h"
 
 #include "core/crash.h"
@@ -602,9 +603,10 @@ void prepareSfx(const char* path) {
     // main-thread path when there is no worker or no spare loader slot.
     if (!gStage.path[0]) return;
     gReadAhead = false;
-    // Both 60 fps profiles have one refresh to finish the frame. New 3DS
-    // keeps full scenery detail, but SD reads can still cost a refresh.
-    if (gpu::highFrameRate()) {
+    // At 30 fps on Old, a cue can still overlap scenery uploads. Only
+    // spend the extra preview buffer there with the full boot heap.
+    if (gpu::highFrameRate() ||
+        (!render::baseQuality().new3ds && mem::heapReport().heap >= mem::kHeapBudget)) {
         gStageOpen = world::AssetLoader::requestRead(gStage.path);
         if (gStageOpen) { gReadAhead = true; return; }
     }

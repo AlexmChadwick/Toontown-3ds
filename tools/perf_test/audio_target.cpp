@@ -17,6 +17,7 @@ static int observeOpen(const char* path, int flags) {
 #include "world/asset_loader.cpp"
 #undef open
 #include "render/quality.h"
+#include "core/memory.h"
 #include <cstdlib>
 #include <vector>
 
@@ -40,6 +41,8 @@ bool vblankLive() { return true; }
 bool joinBounded(Thread, const char*) { return true; }
 }
 namespace tt::mem {
+static size_t heap = kHeapBudget;
+HeapReport heapReport() { return {0, heap, kLinearBudget, 0}; }
 void linearLock() { assert(!locked); locked = true; }
 void linearUnlock() { assert(locked); locked = false; }
 }
@@ -106,8 +109,10 @@ static void play(const char* path, const SfxPrefix& p, const std::vector<u8>& sa
     idle();
 }
 
-static void profile(const char* path, bool newer, bool fast) {
+static void profile(const char* path, bool newer, bool fast, bool fullHeap = true) {
     tt::render::setActiveQuality(newer, fast);
+    tt::mem::heap = fullHeap ? tt::mem::kHeapBudget : tt::mem::kMinHeap;
+    const bool workerRead = fast || (!newer && fullHeap);
     highRate = fast;
     FILE* in = fopen(path, "rb");
     SfxPrefix p;
@@ -121,9 +126,9 @@ static void profile(const char* path, bool newer, bool fast) {
     prepareSfx(path);
     const auto ticket = gStageOpen;
     assert(ticket && Loader::poll(ticket) == LoadStatus::Pending);
-    if (gReadAhead != fast) {
+    if (gReadAhead != workerRead) {
         fprintf(stderr, "%s %d selected %s instead of %s\n", newer ? "New" : "Old", fast ? 60 : 30,
-                gReadAhead ? "worker read" : "open", fast ? "worker read" : "open");
+                gReadAhead ? "worker read" : "open", workerRead ? "worker read" : "open");
         cancelPreparedSfx();
         shutdown();
         Loader::shutdown();
@@ -147,7 +152,8 @@ static void profile(const char* path, bool newer, bool fast) {
     tt::render::setActiveQuality(newer, !fast);
     update();
     assert(Loader::poll(ticket) == LoadStatus::Invalid && gStage.data && !gStage.offset);
-    assert(bool(gStagedBytes.data) == fast);
+    assert(bool(gStagedBytes.data) == workerRead);
+    assert((fileno(gStage.file) < 0) == workerRead);
     finishPreview();
     assert(!gStagedBytes.data && starts == initial);
     play(path, p, samples);
@@ -218,6 +224,9 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i)
         for (bool newer : {true,false})
             for (bool fast : {true,false}) profile(argv[i], newer, fast);
+    // Reducing the regular heap keeps the open-only path at 30 fps.
+    // The existing 60 fps path is independent of the boot heap size.
+    for (bool fast : {true, false}) profile(argv[1], false, fast, false);
     shutdown();
     Loader::shutdown();
     assert(!linearBytesUsed());
