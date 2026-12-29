@@ -2,6 +2,7 @@
 #include "world/cog_interior.h"
 #include "world/elevator_pose.h"
 #include "world/elevator_text.h"
+#include "world/remote_toons.h"
 
 #include <cstdio>
 #include <cstring>
@@ -152,13 +153,27 @@ int CogInterior::countdown(const net::Client& client, uint32_t nowMs) const {
     return left > 0 ? left : 0;
 }
 
-void CogInterior::update(net::Client& client, float x, float y, float z, uint32_t nowMs) {
+void CogInterior::placeRiders(const net::CogInterior& interior, uint32_t avatar, RemoteToons& remotes) const {
+    if (!stateIs(state_, "Elevator")) return;
+    // DistributedSuitInterior places every rider by index in the original
+    // roster, including gaps. Use the one-frame pose override so the body,
+    // shadow and name agree and the next battle can take over immediately.
+    for (int slot = 0; slot < interior.numToons && slot < 8; ++slot) {
+        const uint32_t id = interior.toons[slot];
+        float x, y, z, h;
+        if (id && id != avatar && seatPose(elevatorIn_, slot, &x, &y, &z, &h))
+            remotes.setBattlePose(id, x, y, z, h, kAnimNeutral, false, 0);
+    }
+}
+
+void CogInterior::update(net::Client& client, RemoteToons& remotes, float x, float y, float z, uint32_t nowMs) {
     const net::CogInterior* i = client.cogInterior();
     if (!i) {
         if (active_) shutdown();
         return;
     }
     syncFloor(i, client.avatarId());
+    if (remotes.count()) placeRiders(*i, client.avatarId(), remotes);
     reserveDoor_ = i->reserveDoor;
     reserveDoorMs_ = i->reserveDoorMs;
     if (!boardingLogged_) {

@@ -5048,3 +5048,14 @@ cases, 4,660,896 triangles and 224,250 collapsed. Five interleaved
 100,000-pump runs with 49 resident blocks gave host CPU medians of
 0.835 us incoming, 0.876 us on the first fix and 0.780 us after taking
 the stable Suit path first. No GPU, console memory or FPS measurement.
+
+### 2026-12-29 | 3ds-render final pass | Remote elevator seats
+
+Replayed a four-floor trip with riders in slots 1 and 3, a 90 degree
+entrance and two repeated middle layouts. In the 623fd989 replay the
+remote in slot 3 had no override on any floor and stayed at the fixture
+origin. The production room and RemoteToons replay now puts that peer
+at X -3, 7, 7 and 17 respectively, Y 4.5, Z 3.1, heading 270. It
+selects looping neutral and releases the pose in Battle. ASan and UBSan
+passed. This exercises the roster, transforms and override, without a
+live peer, emulator timing or console memory figures.

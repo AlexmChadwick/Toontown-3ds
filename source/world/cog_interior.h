@@ -9,6 +9,7 @@
 #include "world/collision.h"
 
 namespace tt::world {
+class RemoteToons;
 
 class CogInterior {
 public:
@@ -19,7 +20,7 @@ public:
         return assetBatch_.loading();
     }
     void handleEvent(const net::Event& ev, net::Client& client, uint32_t nowMs);
-    void update(net::Client& client, float x, float y, float z, uint32_t nowMs);
+    void update(net::Client& client, RemoteToons& remotes, float x, float y, float z, uint32_t nowMs);
     // The interior elevator owns B only while it is still accepting riders.
     void handleInput(net::Client& client, uint32_t keysDown);
     void draw(render::Renderer& renderer, uint32_t drawMs) const;
@@ -82,6 +83,7 @@ private:
     int elevatorSeat_ = -1;
     int entranceSeat_ = -1;
     void syncFloor(const net::CogInterior* interior, uint32_t avatar);
+    void placeRiders(const net::CogInterior& interior, uint32_t avatar, RemoteToons& remotes) const;
     static bool seatPose(const Anchor& cab, int slot, float* x, float* y, float* z, float* h);
     uint32_t elevatorDoId_ = 0;
     uint32_t seenReject_ = 0;

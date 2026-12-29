@@ -1290,7 +1290,9 @@ returning to the same shell after victory does not drop again. On victory it is 
 two-second opening, the one-second run if a victor is present, and four
 seconds of the transformation. Use the same timing for the Toon door.
 
-Each interior ride uses the local Toon's setToons slot on elevator-in.
+Each interior ride uses each rider's original setToons slot on elevator-in.
+Preserve empty slots. Place remote riders before their animation update
+using the one-frame pose override. Release them on leaving Elevator.
 The camera faces the cab from local (0,14,4), with the four-second
 ElevatorUtils height interval. Do not consume a spawn in the waiting
 state or carry an outbound seat onto the next floor. The old place's

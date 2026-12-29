@@ -3375,7 +3375,7 @@ int main() {
             shop.update(net, nowMs);
             tailor.update(net, nowMs);
             ui.closet().update(net);
-            cogInterior.update(net, player.x(), player.y(), player.z(), nowMs);
+            cogInterior.update(net, remoteToons, player.x(), player.y(), player.z(), nowMs);
             if (const char* m = cogInterior.popMessage()) {
                 toast = m;
                 toastAge = 0.0f;
