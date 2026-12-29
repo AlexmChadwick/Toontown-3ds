@@ -378,6 +378,9 @@ Key decisions:
      slide. When leaving an interior, check the landing with the player's capsule.
      Keep the authored heading if possible. A narrow landing can end one unit
      nearer the door center. Only reverse for a clear landing at threshold height.
+   - A Cog arriving in battle with zero maximum path length uses the
+     battle pose. Skip the planner graph read unless leaving a walk.
+     Walkers still need the graph for the fallback cell even with no path.
    - Battle music is `encntr_general_bg` while a battle is active. Attempt it
      once on entry with working audio. Never probe SD every silent frame.
      `tools/perf_test/four_cogs.py` holds an isolated four-Cog input round

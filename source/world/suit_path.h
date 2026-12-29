@@ -12,6 +12,12 @@
 
 namespace tt::world {
 
+// An arriving battle Cog with no path gets its pose from the battle.
+// Preserve the previous walk's last sample and the walker's cell fallback.
+constexpr bool needsSuitGraph(int8_t pathState, uint16_t maxPathLen, bool wasWalking) {
+    return pathState != 3 || maxPathLen != 0 || wasWalking;
+}
+
 // DNASuitPoint::DNASuitPointType
 enum SuitPointType : uint8_t { kStreetPoint, kFrontDoorPoint, kSideDoorPoint, kCogHqInPoint, kCogHqOutPoint };
 

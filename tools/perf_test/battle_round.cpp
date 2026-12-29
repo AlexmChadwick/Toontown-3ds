@@ -132,6 +132,13 @@ static void slowPeer() {
 }
 
 static void lateCogs() {
+    // Spawn in battle, then resume walking before the first endpoints.
+    // A walker needs its graph even with only a fallback cell.
+    assert(!world::needsSuitGraph(3, 0, false));
+    assert(world::needsSuitGraph(1, 0, false));
+    assert(world::needsSuitGraph(3, 0, true));
+    assert(world::needsSuitGraph(3, 300, false));
+    assert(world::needsSuitGraph(1, 300, true));
     // setMembers can arrive before the street or adjacent room actors.
     start(1000);
     for (int i = 1; i <= 4; ++i) assert(!battle.actorCogCode(i)[0]);

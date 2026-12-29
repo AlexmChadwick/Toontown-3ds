@@ -7,6 +7,29 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, pathless Cog arrival
+
+Headless Azahar 12bde37, Old 30, software renderer, null output. Ran
+the same four_cogs.py loopback fixture through an isolated Mac launcher
+on the extracted CIA titles. One second input hold, Sound first, shots
+off. These are short cold starts, including login, with no stock AI.
+
+At c03245a8 the client read the 9394-byte street 2100 graph for four
+pathless Cogs already in battle in zone 2000. The network stage took
+56.69 ms in a 66.96 ms hitch. From the net battle record to the joined
+record took 69 ms. With the graph check it took 31 ms and there was
+no graph load or late-frame report in that interval. Startup went from
+2/30 late starts to 1/31. The longest startup gaps were 125 and 126
+VBlanks. Both boots used 6081 KiB heap with 16185 KiB linear and 3181
+KiB VRAM free. TTC foreground wait was 279 ms on both. This fixture
+does not measure a player walking into a live street battle.
+
+Both host performance scripts passed with the refreshed Loopy file.
+The battle_round cases include an incoming path, a departing walker
+and a pathless walker's fallback. The separate libtoontown comparison
+passed 6800 queries on 17 streets and 7207208 pose samples. CIA profile
+passed, ARM text grew 40 bytes. No hardware measurement.
+
 ### 2026-12-29, Old 30 loading card and reveal
 
 Mac host, a9aa4101 versus this change. With a pending job that consumes

@@ -473,10 +473,10 @@ void SuitActors::refresh(Actor& a, const net::Suit& s, const net::Client& client
     }
     a.zone = s.zoneId;
 
-    // Path: the planner's street (or the one the player is on) names the graph.
-    u32 branch = client.suitPlannerZone(s.spDoId);
-    if (branch == 0) branch = branch_;
-    ensureGraph(branch);
+    if (needsSuitGraph(s.pathState, s.pathMaxLen, a.mode == Mode::Walk)) {
+        const u32 branch = client.suitPlannerZone(s.spDoId);
+        ensureGraph(branch ? branch : branch_);
+    }
     if (!a.haveEndpoints || s.pathStart != a.pathStart || s.pathEnd != a.pathEnd || s.pathMinLen != a.pathMin ||
         s.pathMaxLen != a.pathMax) {
         a.pathStart = s.pathStart;
