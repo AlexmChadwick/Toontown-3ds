@@ -38,7 +38,7 @@ run() {
     elif [[ $test == prefill ]]; then
         "$out/$test" "$data/audio/encntr_general_bg.tsnd" "$data/audio/st_2000.tsnd" "$data/audio/in_2000.tsnd" romfs/baked/audio/ttc_nbrhood.tsnd
     elif [[ $test == zone_open ]]; then
-        # glibc rchar; before exact metadata reads 2200 read 553312, 2300 598241 bytes.
+        # Check logical reads everywhere and the OS buffering limit on Linux.
         "$out/$test" 500000 "$data"/zones/{2000,2200,2300}.tz
     else
         "$out/$test"
@@ -90,5 +90,5 @@ done
 run projection source/ui/test/projection_test.cpp
 run zone_preview -pthread tools/perf_test/zone_preview.cpp source/world/{zone,collision}.cpp
 run view_sweep -O2 tools/perf_test/view_sweep.cpp source/world/{zone,collision}.cpp
-run zone_open tools/perf_test/zone_open.cpp source/world/{zone,collision}.cpp
+run zone_open -include tools/perf_test/zone_reads.h tools/perf_test/zone_open.cpp source/world/{zone,collision}.cpp
 echo 'All host checks exited 0'

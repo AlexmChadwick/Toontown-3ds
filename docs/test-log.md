@@ -7,6 +7,17 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, Old 30 host read audit
+
+Compared 247dea43 and 78d620e0 on macOS. The old Linux-only counter
+printed zero bytes for every zone on this host. The instrumented test
+passed under ASan and UBSan on both revisions. Cold and prepared reads
+matched for TTC (38 calls, 198162 bytes), Loopy (70, 345134) and Punchline
+(80, 393494). All three matching handoffs made zero further reads in
+zone.cpp and collision.cpp. A limit of 198161 failed for TTC and 198162
+passed. These are logical reads, excluding OS buffering. The extra Linux
+rchar check remains untested here. Host only, no frame or device memory data.
+
 ### 2026-12-29, Old 30 verification
 
 Azahar 12bde37 on Mac, software rendering, null audio, zero slider,
