@@ -4886,3 +4886,35 @@ priority retained. The projection host test passed 405 grid points
 and the lens, slider and depth sweep with ASan, UBSan and warnings
 as errors. Invalid horizontal or vertical coordinates now preserve
 all caller outputs. No stereo battle capture or device timing here.
+
+### 2026-12-29 | 3ds-render review | Elevator capture and outside map
+
+Offscreen Old Azahar 12bde37, software 1x, full slider, muted, offline.
+A temporary 3DSX based on 6de78b86 loaded the real first room, two
+cabs and five floors of lights through the production batch. Supplied
+a synthetic Elevator state and fixed elapsed time at 4/5/6 seconds
+for the three rendercheck shots. Hid the local actor and its shadow.
+The comparison does not exercise joining a live building.
+
+Eleven images including boot, three pairs of eyes and both screens
+were written. Boot 957 ms, heap 4,667 KiB used, linear 15,102 and VRAM
+3,181 KiB free. The capture window included startup and writes of
+158.92 ms. It recorded 8.8 emulated fps, 4/9 late, CPU 107.75 and
+GPU 0.67 ms, 66 draws and 3,150 triangles for stereo. Heap 6,047,
+linear free 13,560 and VRAM free 4,194 KiB. The last write took
+202.18 ms. Wall time was 532.79 seconds. Exclude from motion timings.
+
+Compared the rising and falling green-channel edges of the opening
+using the median over rows 167 through 200. At 5 seconds the Panda
+reference had edges at 135 and 263. Left eye 131/257, right 141/267.
+At 6 seconds Panda 106/291, left 102/286 and right 112/296. The
+stereo midpoint of each edge was within one pixel of the reference.
+This checks door travel in one view. Raster filtering still differs.
+
+The fixture also showed a retained exterior map. A scratch host replay
+of the map block with two remote markers under ASan and UBSan showed
+that a rider at X 5 overwrote the street X 35 and both remotes leaked
+onto the street. After the fix the arrow stays at 35 with zero rider
+markers. It hides on direct entry and a different branch. On return
+outside X 90 and both markers resume. The scratch array count produced
+a Clang extension warning in the first harness. No input changes.

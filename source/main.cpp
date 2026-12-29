@@ -4705,8 +4705,19 @@ int main() {
         // where we went in (an interior is zone - zone % 100 + 500 + block of its street / playground).
         const u32 hereZone = place.zoneId();
         u32 mapIndoorsFile = 0; // the minimap file shown inside a building
-        if (place.kind() == tt::world::PlaceKind::Playground || place.kind() == tt::world::PlaceKind::Street) {
-            mapOutsideFile = place.kind() == tt::world::PlaceKind::Street ? hereZone - hereZone % 100 : hereZone;
+        const bool street = place.kind() == tt::world::PlaceKind::Street;
+        const u32 outsideFile = street ? hereZone - hereZone % 100 : hereZone;
+        // A dynamic Cog floor keeps the street Place resident. Room coordinates
+        // and other riders have no position on that street's minimap.
+        if (cogInterior.active()) {
+            ctx.mapNoArrow = !street || !mapOutsideFile || mapOutsideFile != outsideFile;
+            if (!ctx.mapNoArrow) {
+                ctx.playerX = mapOutsideX;
+                ctx.playerY = mapOutsideY;
+                ctx.playerHeadingDeg = mapOutsideH;
+            }
+        } else if (place.kind() == tt::world::PlaceKind::Playground || street) {
+            mapOutsideFile = outsideFile;
             mapOutsideX = player.x(), mapOutsideY = player.y(), mapOutsideH = player.headingDeg();
             for (int k = 0; k < 2; k++) mapOutsideMin[k] = place.boundsMin()[k], mapOutsideMax[k] = place.boundsMax()[k];
             mapOutsideCount = numPlaceMarkers;
@@ -4727,7 +4738,8 @@ int main() {
             numMapMarkers = 0;
         }
         float remoteXY[2 * kMaxMapMarkers];
-        const int numRemote = ctx.mapOutside ? 0 : remoteToons.mapPositions(remoteXY, kMaxMapMarkers - numMapMarkers);
+        const int numRemote = ctx.mapOutside || cogInterior.active()
+                                  ? 0 : remoteToons.mapPositions(remoteXY, kMaxMapMarkers - numMapMarkers);
         for (int i = 0; i < numRemote; i++) {
             mapMarkers[numMapMarkers++] = {remoteXY[2 * i], remoteXY[2 * i + 1], tt::ui::kMarkToon};
         }

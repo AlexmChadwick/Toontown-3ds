@@ -1303,3 +1303,8 @@ passes. Keep the purchase stage's suppression of Toon names and shadows.
 Keep healing and damage numbers at the clip depth of their world
 anchors in both eyes. Use foreground priority only for the label
 ordering. Screen-space HUD elements still have zero disparity.
+
+During a dynamic Cog floor the street remains resident. Freeze the
+map arrow at the last exterior position on the same street branch.
+Without a matching outside sample hide the arrow. Keep interior rider
+coordinates off the street map and resume tracking on return.
