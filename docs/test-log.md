@@ -5059,3 +5059,214 @@ at X -3, 7, 7 and 17 respectively, Y 4.5, Z 3.1, heading 270. It
 selects looping neutral and releases the pose in Battle. ASan and UBSan
 passed. This exercises the roster, transforms and override, without a
 live peer, emulator timing or console memory figures.
+
+### 2026-12-29 | 3ds-render final pass | Clean builds and regressions
+
+Compared archived lane baseline 247dea43 with 231ddb7d. Incoming code
+for this pass was 623fd989. Built both ends from clean outputs with
+`make clean` and `make -j3 cia`. Both 3DSX and development CIA builds
+passed. Both passed `tools/perf_test/cia_profile.py` at 268 MHz, no L2,
+Legacy 64 MB, DSP and read-only VRAM. Four assembler end-of-comment
+warnings from shader embedding and the devkitARM 16.1.0 crtn.o GNU
+stack warning on both. No C++ warnings. Rechecked final package size,
+profile and ELF directly. No CIA installation or distribution.
+
+| Revision | CIA bytes | Text | Data | BSS | Sum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 247dea43 | 15,258,560 | 2,545,384 | 142,240 | 1,393,412 | 4,081,036 |
+| 231ddb7d | 15,262,656 | 2,555,840 | 142,240 | 1,393,540 | 4,091,620 |
+
+Replayed the same 49-block fixture in five interleaved runs of
+100,000 resident updates per revision. Median host CPU times in us
+were 2.072 baseline, 0.827 incoming, 0.810 final. Overlap and victory
+counts were 50/48 baseline and 49/49 on both later versions. A two-ID
+active roster without reserves stored zero IDs on baseline and two on
+final. The production field test also passed truncation, promotions,
+repeats and exit timing. Ran the room and ownership tests with ASan
+and UBSan. Replayed collisions and masking on 69 near and 69 far
+models from 2200 and 2300 with rebuilt sidecars. Reversing packed
+owners changed 1,665 near and 786 far triangles on baseline. The
+difference from the union of individual masks was 1,308/621. Both
+checks yielded 0/0 on final. 2311 mask revision CPU samples over 100
+iterations went from 1,818.1/827.9 to 1,860.3/838.3 us near/far on
+this host. Correct masking collapsed 6,130/2,029 triangles there,
+up from 6,094/1,994. No mask speedup claimed.
+
+Matched the nine quarter-second positions against a new Panda 1.10.15
+easeOut interval. The one-second fraction was 0.6875. Verified the 18
+ride heights, 15 panel configurations, wrapping timestamps and boundaries
+with elevator_pose. Read the installed TTM headers for the first, middle
+and boss rooms with two cabs and both leaves each. One light each cost
+30/1,569, 26/474 and 27/1,880 batches/triangles. With five each the
+totals were 38/1,585, 34/490 and 35/1,896. Checked both anchors against
+TCB for all three rooms and identity transforms for the seven moving
+or tinted nodes per cab. Rendered all three modules at 4, 5 and 6 seconds
+from the original BAMs using Panda TinyDisplay.
+
+Recompiled the map logic and minigame call sites from both versions
+with stub actors, ASan and UBSan. Fixed a variable array warning in
+the scratch stub by giving it a constexpr limit and repeated both.
+On 2311 a rider at X 5 replaced the cached street X 35 with two
+peer markers on baseline. Final retained 35 and showed no room peers,
+hid the arrow on direct entry or a branch mismatch, and resumed at
+36 with two peers outside. For each of placed and smoothed players,
+the non-driving stereo path went from four calls per group to two
+for both Cogs and remotes, and from two placement queries to one.
+
+UI and rendering host checks passed for nametags, speech_wrap,
+placed_bounds, flat_facing, quality, legacy_hq, top_overlay,
+ui_corners, ui_strips, text_cache, batch_bounds, laff_labels,
+nametag_edge, map_key, map_controls and projection. A 548.71 px word
+wrapped into four lines at most 155.47 px wide. Baseline accepted nine
+anchors inside the near plane and overwrote nine sets of outputs.
+Final rejected all nine without mutation and passed 405 grid points.
+Passed 348 pad checks, 12 sphere casts, 30/60 Hz remote motion and
+pose resets. The first autotest compile found the real front-end header
+before the stub. Corrected the include order. The script replay passed
+four TTC views, 140 attack shots, one run and one battle touch using
+stubs. Renderer tests passed stereo state, 859 ordered draws on two
+streets, 65,536 actor matrices and street elevator depth in both eyes.
+
+Pipeline tests passed ground_split (3), far_color (29), near_detail
+(2), ttc_detail (4) and test_compare_views (34). Skipped the optional
+full-world hash test, which needs a matching full detail bake. The
+first TTC bake stopped at missing Pillow. Retried with dependencies
+in scratch storage. Rendered the three stock near views at 55 degrees
+with TinyDisplay. Detail scores rounded to 778 TTC, 554 street, 533
+Dock. Replayed the controller at spawn and rendered the original TTC
+assets with vertical FOV 40.2, eye (0, -31.8125, 7.1955452), target
+(0, -18.5, 7.1955452). These references do not certify the official
+pinned fidelity gate. No device FPS or device memory for host tests.
+
+### 2026-12-29 | 3ds-render final pass | Matched motion with map
+
+Old Azahar 12bde37, 1x software, GPU timing simulation off, zero
+slider, 30 target. Used isolated, muted, offline, offscreen profiles
+and the clean 3DSX files. The initial -platform launch argument was
+rejected before boot, so that attempt has no counters. Set the
+offscreen Qt environment and checked the private storage paths.
+Used the installed TZ2 TTC and map, with the same restricted SD set
+on both runs. The logs report six absent butterfly wing sets. The
+offline path does not draw those network actors. DSP was unavailable
+in the 3DSX session. No live traffic or installed file changes.
+
+| Measurement | 247dea43 | 231ddb7d |
+| --- | ---: | ---: |
+| Foreground wait in ms | 279 | 279 |
+| Boot heap used, linear free, VRAM free in KiB | 4,656 / 17,327 / 3,181 | 4,656 / 17,327 / 3,181 |
+| Startup fps, late starts | 30.5, 1/31 | 30.5, 1/31 |
+| Next two windows in fps | 29.9 / 29.9 | 29.9 / 29.9 |
+| Late starts in those two windows | 0/60 | 0/60 |
+| CPU samples in ms | 3.64 / 2.92 | 3.63 / 2.96 |
+| Reported GPU in ms | 0.50 | 0.50 |
+| Draws, triangles, command buffer | 101 / 13,949 / 5% | 101 / 13,949 / 5% |
+| Motion heap used, linear free, VRAM free in KiB | 4,657 / 15,711 / 4,194 | 4,657 / 15,711 / 4,194 |
+| Later screenshot cost in ms | 108.79 | 108.79 |
+| Wall seconds from launch to stop | 1,190 | 501 |
+
+Compared decoded RGB pixels. Both boot images and the run map were
+identical. Five of 96,000 run top pixels differed, two in the scene
+and three near the glove. Maximum channel difference 32. Cause
+unisolated. The previous exact-match claim does not hold for this
+pair. These timings exclude screenshot writes from ordinary motion.
+Wall time reflects contention on the shared host. Hardware frame
+time remains unknown.
+
+### 2026-12-29 | 3ds-render final pass | First room in stereo
+
+Built a separate scratch 3DSX from the 231ddb7d objects and recompiled
+the entry point and interior with fixture access. Linked with the same
+crtn.o warning. Supplied an offline five-floor Elevator, finished the
+asset batch at the fence, hid the local actor and held the shared
+door and camera clock at 4, 5 and 6 seconds. No fixture in the CIA.
+The first floor was ready at all three times. Captured both eyes and
+the lower panels with the same isolated Old software profile at full
+slider. Direct entry showed the map without an arrow. No live riders.
+
+Over rows 167 through 200 the median green edge columns at 5 seconds
+were 131/257 left and 141/267 right against Panda 135/263. At 6
+seconds they were 102/286 and 112/296 against Panda 106/291. The four
+stereo midpoint errors were +1, -1, +1 and 0 pixels. Boot foreground
+279 ms, 4,656 KiB heap used, 17,327 linear and 3,181 VRAM free. The
+capture window included a 526.70 ms forced load and 158.85 to 158.93 ms
+writes. It reported 7.9 emulated fps, 4/8 late starts, CPU 0.00, GPU
+0.66 ms, 68 draws and 3,154 triangles across both eyes. Heap 4,880
+KiB used, 16,101 linear and 4,194 VRAM free. Exclude this fixture
+from motion timings. Wall time from launch to stop was 301 seconds.
+
+Separately measured clearing poses plus synchronizing the same floor
+with and without the new remote placement. Five interleaved runs of
+200,000 updates per configuration, median host CPU in us. With one
+remote, 623fd989 to 231ddb7d went from 0.03342 to 0.06274. With seven
+it went from 0.03760 to 0.17724. Checked every pose flag. This measures
+the added CPU work in isolation, without a device, drawing or network.
+
+### 2026-12-29 | 3ds-render final pass | Streaming and camera
+
+Ran retain_test, player_rate, ttc_orbit and view_sweep with ASan and
+UBSan. Compared optimized baseline and final traces using the installed
+37-zone directory, then substituted a fresh TTC from bake_street.py
+with --zone 2000 --separate-boat. The baker passed. Counts from TZ and
+TTM headers were 33 of 56 near records with only level zero on TZ2
+(7,558,400 bytes) and 0 of 115 on TZ3 (10,256,128 bytes). The end-to-end
+detail hash check needs more than these files. The legacy set stayed
+in place.
+
+On both datasets the 18,000-pose controller replay found 6,506 poses
+inside 2.5 units. Baseline distances disagreed with the eye to head
+distance 18,000 times with 1,218 wrong visibility decisions. Final
+had zero for both. The 30 and 60 Hz motion, jump, low Laff, recovery,
+wall and two door tests passed on both. Alternating and next-frame
+orbits each ran 900 samples on Old and New with zero missing resident
+chunks, 3,600 samples per dataset. Old peak geometry/texture bytes
+were 845,802/3,076,384 installed and 909,576/7,044,096 rebuilt.
+
+Each baseline sweep failed for one lost foreground chunk. Both final
+sweeps passed with no reported budget violations or close losses.
+One row of 14,400 changed in each pair, Loopy New60 at 40 degrees,
+50 draws and 14,685 triangles with two skips to 52 and 14,351 with
+none. No Old rows changed between code versions. For Old30 on the
+fresh bake the average/p95/peak scene estimates were 68/112/150 draws
+and 9,867/14,011/14,999 triangles. It counted 25 missing and 121
+skipped chunk observations across 1,440 samples, versus 25 and 113
+on installed data. Fresh Old60 peaked at 150 draws and 14,672
+triangles. These host measurements cover planned world submissions,
+without the rest of a rendered frame. No hardware FPS or memory claim.
+
+### 2026-12-29 | 3ds-render final pass | TTC stereo and UI
+
+Used the same 231ddb7d 3DSX, Old Azahar software configuration and
+full slider. The control used the installed 2000.tz and points, the
+second run the new zone and points. Both used the same map, animated
+props and trolley sidecars. Each wrote 11 images, including boot and
+three stereo pairs with their lower panels. Across all five completed
+runs, verified sizes, nonblank output, offline mode, Old profile,
+software renderer, private SD and GPU timing setting for 41 captures.
+Local PNGs and filtered counters are in sdmc-out/render-audit/final.
+The short panel scripts finished before a full FPS window. Both show
+0/0 intervals in Debug. Do not use the displayed zero as a frame rate.
+The partial frames include stereo writes of about 159 ms each.
+
+| Measurement | TZ2 control | Fresh TZ3 |
+| --- | ---: | ---: |
+| Foreground wait in ms | 279 | 957 |
+| Boot heap used, linear free, VRAM free in KiB | 4,658 / 16,777 / 3,181 | 4,660 / 15,248 / 3,181 |
+| Debug heap used, linear free, VRAM free in KiB | 5,190 / 15,951 / 4,194 | 6,065 / 14,725 / 4,194 |
+| Stereo Debug draws / triangles | 220 / 28,426 | 228 / 25,117 |
+| Wall seconds from launch to stop | 141 | 114 |
+
+Counted pixels with every channel below 32 in x 300..384, y 68..89.
+The first awning sample changed from 159/149 left/right to 0/0.
+For the left sign, x 45..99, y 78..105, all channels above 210 went
+from 0/0 to 331/307. In the Toon sample the control had a green strip
+on the paving, 403/360 pixels with green more than 8 above red and 20
+above blue in x 280..384, y 143..156. The new bake had zero there
+in all three pairs. This checks these crops only. On TZ3 the paving
+was plain in Map and Toon and tiled by Debug as detail arrived. Signs
+were still softer than the Panda reference. The reference is static
+and omits the player and sky. Kept linear minification, magnification
+and mip interpolation. The Map and Toon bottom images matched across
+packs, while Debug differed at 2,217 pixels. The name tracked each eye
+and the control hint and Debug lines were clear of the laff pocket in
+these samples. No sustained timing, live takeover or physical stereo
+claim. All private emulator processes were closed.
