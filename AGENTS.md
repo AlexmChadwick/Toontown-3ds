@@ -785,7 +785,12 @@ server.
   pinned against retain eviction for about 2 s. Only visible plans refresh
   the near pin. The submitted set admits every
   near mesh before far meshes; when the 150-draw cap bites, generic far scenery
-  drops before near draws or sign stand-ins. Up to two picked signs on Old 3DS
+  drops before near draws or sign stand-ins. When the visible set exceeds
+  either submission cap, give far cover within 48 units of the last planned
+  player position priority within each far group. Keep stand-ins first,
+  then screen area and the chunk ID tie-break within each distance band.
+  When the set fits, preserve the original area order.
+  Up to two picked signs on Old 3DS
   sample only their sign-letter textures (palette_2tmlc) one mip finer.
   Refresh resident signs when the selection changes and restore the original
   filtering for a sign that leaves the pair. Biasing the whole chunk caused

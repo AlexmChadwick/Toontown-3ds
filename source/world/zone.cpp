@@ -777,18 +777,37 @@ static float screenRank(const Chunk& c, const Vec3& eye) {
     return q*q;
 }
 
-// Each pass can have a different eye and candidate set. Rank only its visible
-// far meshes once, preserving stand-ins first and the chunk ID tie-break.
-static void sortFar(const Zone::Impl& z, const Vec3& eye, uint16_t* ids, uint32_t count) {
+constexpr uint32_t kSubmitDrawCap = 150;
+
+// Each pass can have a different eye and candidate set. Keep the ordinary
+// blend order when everything fits. Under pressure, a large distant box
+// must not displace the only cover for a street just beside the player.
+static void sortFar(const Zone::Impl& z, const Vec3& eye, uint16_t* ids, uint32_t count,
+                    uint32_t draws, uint32_t tris) {
     if (count < 2) return;
     float rank[Zone::kMaxChunks];
     for (uint32_t j = 0; j < count; ++j) {
         const uint16_t id = ids[j];
-        rank[id] = screenRank(z.chunks[id], eye);
+        const Chunk& c = z.chunks[id];
+        rank[id] = screenRank(c, eye);
+        draws += c.lowDraws;
+        tris += c.lowTris;
+    }
+    const bool tight = draws > kSubmitDrawCap || tris > Zone::kTriangleBudget;
+    bool close[Zone::kMaxChunks];
+    if (tight) {
+        // Protect the same foreground at all rates, including during an
+        // LOD replacement. Use the plan origin so eye motion cannot flip it.
+        constexpr float radius = tt::render::qualityFor(false).lodMust;
+        for (uint32_t j = 0; j < count; ++j) {
+            const uint16_t id = ids[j];
+            close[id] = distance2(z.lastPlan, z.chunks[id]) <= radius * radius;
+        }
     }
     auto before = [&](uint16_t a, uint16_t b) {
         const bool standA = z.choice[a] == 0, standB = z.choice[b] == 0;
         if (standA != standB) return standA;
+        if (tight && close[a] != close[b]) return close[a];
         return rank[a] != rank[b] ? rank[a] > rank[b] : a < b;
     };
     for (uint32_t j = 1; j < count; ++j) {
@@ -804,7 +823,6 @@ static void sortFar(const Zone::Impl& z, const Vec3& eye, uint16_t* ids, uint32_
 
 // Both caps apply to every chunk the frame submits. A chunk that does not fit is
 // left resident (its replacement may still be uploading) but it is not counted.
-constexpr uint32_t kSubmitDrawCap = 150;
 bool admitFrame(uint32_t& draws, uint32_t& tris, uint32_t addD, uint32_t addT) {
     if (draws + addD > kSubmitDrawCap || tris + addT > Zone::kTriangleBudget) return false;
     draws += addD;
@@ -916,7 +934,7 @@ static void recountFrame(Zone::Impl& z) {
     uint32_t nfar = 0;
     for (uint32_t i = 0; i < z.h.chunks; ++i)
         if (z.lod[i] == 1 && viewedChunk(i)) farIds[nfar++] = static_cast<uint16_t>(i);
-    sortFar(z, z.camEye, farIds, nfar);
+    sortFar(z, z.camEye, farIds, nfar, nearDraws, nearTris);
     z.draws = nearDraws;
     z.tris = nearTris;
     for (uint32_t j = 0; j < nfar; ++j) {
@@ -2181,7 +2199,7 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
     uint32_t nfar=0;
     for (uint32_t i=0;i<z.h.chunks;++i)
         if (z.lod[i]==1 && viewedDraw(i)) farIds[nfar++]=static_cast<uint16_t>(i);
-    sortFar(z, eye, farIds, nfar);
+    sortFar(z, eye, farIds, nfar, usedDraws, usedTris);
     for (uint32_t j=0;j<nfar;++j) submitId(farIds[j]);
 #ifdef __3DS__
     if (drawHook_)

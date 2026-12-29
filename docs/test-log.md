@@ -4670,3 +4670,28 @@ free, 208 draws and 27,994 triangles across two eyes. No elapsed
 FPS window. These cold shots have coarse terrain and high contrast
 streaks on the awning with the older TZ2 data. No conclusion on
 hardware filtering, live HUDs or Cog scenes from this offline pass.
+
+### 2026-12-29 | 3ds-render | foreground under the draw caps
+
+Ran view_sweep against the 37-zone development set at 590e7e1e and
+with the new far priority. Of 14,400 rows, only Loopy Lane New60 at
+40 degrees changed. A large distant box displaced foreground chunk
+10. Now chunks 10 and 11 fit in place of 3. Submissions went from
+8 chunks, 50 draws, 14,685 triangles to 9, 52, 14,351. Relative to
+Ref60, New60 losses fell from 25 to 23 and close losses from 1 to 0.
+Close lower-detail counts rose from 7 to 8. All Old rows identical.
+Old30 mean/p95/max draws 65/98/150 and triangles 10150/14388/14999.
+Old60 draws 62/97/150 and triangles 9796/13729/14672. Zero accounting
+differences or cap overruns. Some misses and skips remain, including
+25 misses and 113 skips over 1,440 Old30 samples.
+
+Three timed runs each failed before and passed after. Host user CPU
+0.07 s per sweep in all six at 0.01 s precision. Elapsed ranged
+1.36 to 3.58 s before and 0.16 to 0.23 s after on a shared host.
+No timing improvement inferred. ASan and UBSan view_sweep, retain_test
+and ttc_orbit passed. Across 3,600 TTC samples no resident chunk
+was missing. Peak geometry Old 845,802 bytes and New 881,442, both
+3,076,384 texture bytes, 119 draws and 14,663 triangles. No hardware
+FPS or allocator readings. make -j3 cia and cia_profile passed, 268 MHz,
+no L2, Legacy 64 MB, DSP and VRAM mapping. ELF text/data/bss 4,085,308
+bytes, CIA 15,262,656 bytes. No installation or upload.
