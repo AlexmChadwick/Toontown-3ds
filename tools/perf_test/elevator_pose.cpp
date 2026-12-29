@@ -11,6 +11,10 @@ int main() {
     constexpr float positions[] = {0, .1865234375f, .3671875f, .5361328125f, .6875f,
                                    .8154296875f, .9140625f, .9775390625f, 1};
     constexpr uint32_t start = UINT32_MAX - 900;
+    constexpr float ride[] = {4, 4, 4, 3.8625f, 3.8f, 3.9f, 4, 4, 4, 4, 4, 4.1375f,
+                              4.2f, 4.15f, 4.1f, 4.05f, 4, 4};
+    for (unsigned i = 0; i < sizeof(ride) / sizeof(*ride); ++i)
+        assert(std::fabs(rideHeight(start, start + i * 250) - ride[i]) < 1e-5f);
     for (unsigned i = 0; i < 9; ++i) {
         const float p = positions[i];
         assert(elevatorOpen("opening", start, start + i * 250) == p);

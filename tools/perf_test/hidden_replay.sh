@@ -10,3 +10,6 @@ if [[ ${SANITIZE:-0} == 1 ]]; then flags+=(-fsanitize=address,undefined -fno-omi
 "${CXX:-clang++}" "${flags[@]}" "$link" -Itools/anim_test/stubs -Isource \
     -Itools/perf_test/stubs tools/perf_test/hidden_replay.cpp -o "$out/hidden_replay"
 "$out/hidden_replay" "$@"
+"${CXX:-clang++}" "${flags[@]}" "$link" -Itools/anim_test/stubs -Isource \
+    -Itools/perf_test/stubs tools/perf_test/cog_room.cpp -o "$out/cog_room"
+"$out/cog_room"

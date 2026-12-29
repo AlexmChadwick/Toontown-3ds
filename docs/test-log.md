@@ -4843,3 +4843,23 @@ a complete fps sample was flushed. Excluded from pacing comparisons.
 ASan and UBSan passed the handover fixture, real field readers and both
 orders of the real masks in 3,696 cases, 4,660,896 triangles and 224,250
 collapses. These are host checks, without GPU or device memory samples.
+
+### 2026-12-29 | 3ds-render review | Floor sequence and camera
+
+A new host replay uses the production interior, synthetic cab anchors
+and a stubbed asset worker. The first test link needed a worker poll
+stub. With that included, ASan and UBSan passed four floor entries,
+a repeated middle layout, a stale exit seat, rotation by 90 degrees,
+duplicate state application, shutdown and re-entry. The camera looks
+back at the cab from local Y 14. The 18 quarter-second height samples,
+including rollover, passed against the ElevatorUtils intervals. These
+checks do not verify rendering, gameplay timing or a network session.
+
+The checked-in door orbit samples both signs of the 0.1 to 10 unit
+diagonal offsets from (31.006,31.223,4) at four-degree heading steps.
+Of 18,000 poses, 6,506 were at most 2.5 units from the head. Baseline
+247dea43 missed 18,000 distances and 1,218 visibility decisions on
+this grid. The branch missed zero on both TTC data sets. The prior
+1,318 count did not specify its grid and is not reproduced here.
+The 30 and 60 Hz controller suite passed with jump peaks 4.0811 and
+4.0833. No device FPS or memory samples for these host replays.

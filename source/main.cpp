@@ -4123,14 +4123,15 @@ int main() {
         // the street its own refresh. The card covers both eyes while
         // streaming, and a short or cancelled stream always updates the
         // sky before drawing the first uncovered frame.
-        const bool indoors = !racing.active() && (level.active() || place.kind() == tt::world::PlaceKind::Interior);
+        const bool indoors = !racing.active() && (level.active() || cogInterior.active() ||
+                                                  place.kind() == tt::world::PlaceKind::Interior);
         if (zonePhase != ZonePhase::Streaming || !tt::gpu::highFrameRate() || indoors ||
             racing.active() || osGetTime() - zoneStreamT0 >= 34)
             sky.setZone(racing.active() ? 8000u : place.zoneId(), indoors);
         // Short streams can end before the first sky update under the card.
         if (firstAfterCard && !musicDestination) sky.preview(0);
         tt::render::setPlaceFar(racing.active() && racing.urban() ? 650.0f
-                                : level.active() || tt::world::placeKind(place.zoneId()) == tt::world::PlaceKind::Interior
+                                : level.active() || cogInterior.active() || tt::world::placeKind(place.zoneId()) == tt::world::PlaceKind::Interior
                                     ? 0.0f : tt::world::cameraFar(place.zoneId()));
         if (autotest.active() && (!strncmp(autotest.label(), "view: ", 6) || !strncmp(autotest.label(), "pose: ", 6))) {
             sky.holdClouds();
@@ -4144,6 +4145,9 @@ int main() {
         // aligned between eyes, even at the end of a busy stereo pass.
         const uint32_t drawMs = tt::net::plat::nowMs();
         cogBuildings.pumpAssets(net, drawMs);
+        C3D_FVec rideEye, rideTarget;
+        if (cogInterior.rideCamera(&rideEye, &rideTarget, drawMs))
+            player.overrideCamera(rideEye, rideTarget);
         // Start on the last covered frame, as soon as ownership is ready.
         // Continue one mesh per frame while the camera faces the tunnel.
         if ((zonePhase == ZonePhase::Streaming || transition.arriving()) &&
@@ -4395,7 +4399,7 @@ int main() {
             trophies.draw(renderer);
             // A minigame's scene replaces the playground (only Photo Fun shoots the real hood): the
             // place's own props and movers stay out of it (the TTC HQ telescope stood in the Ring Game).
-            const bool placeShown = !minigame.inScene() || minigame.photoScene();
+            const bool placeShown = !cogInterior.active() && (!minigame.inScene() || minigame.photoScene());
             if (placeShown) boat.draw(renderer);
             cchars.draw(renderer);
             // ---- tutorial ----

@@ -121,10 +121,11 @@ or 150-batch envelope from `AGENTS.md:130-134`.
 ## Playable interior path
 
 Each generated floor also has a TTC collision file. On `DistributedSuitInterior`
-creation the client acknowledges the avatar, places the toon at the elevator
-entrance, and swaps the player to the floor collision while preserving the normal
-follow camera. Floor state changes reload the room; the first server-provided suit
-is offered to the shared battle state machine, and elevator/reserve acknowledgements
-remain one-shot. The server owns the floor reward and street exit transition.
+creation the client acknowledges the avatar. Each new ride selects the
+entrance seat from the Toon roster and positions the camera relative to the
+entrance. The follow camera resumes after the ride. Only floor changes
+select a room and replace the collision. The shared battle state machine
+gets the first active Cog. The ride acknowledgement timer is independent
+of the four-second camera motion and two-second door opening. The server owns the floor reward and street exit transition.
 
 Autotest labels are `cog_floor`, `cog_battle`, and `cog_exit`.

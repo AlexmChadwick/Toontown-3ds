@@ -25,7 +25,8 @@ public:
     void draw(render::Renderer& renderer, uint32_t drawMs) const;
     void shutdown();
     bool active() const { return active_; }
-    bool seated() const { return elevatorSeat_ >= 0; }
+    bool seated() const { return elevatorSeat_ >= 0 || entranceSeat_ >= 0; }
+    bool rideCamera(C3D_FVec* eye, C3D_FVec* target, uint32_t nowMs) const;
     uint32_t zoneId() const { return zoneId_; }
     const char* popMessage();
     // DistributedSuitInterior.enterReward: the building is won, leave for its street
@@ -79,6 +80,9 @@ private:
     bool requestedBoard_ = false;
     uint32_t requestedBoardMs_ = 0;
     int elevatorSeat_ = -1;
+    int entranceSeat_ = -1;
+    void syncFloor(const net::CogInterior* interior, uint32_t avatar);
+    static bool seatPose(const Anchor& cab, int slot, float* x, float* y, float* z, float* h);
     uint32_t elevatorDoId_ = 0;
     uint32_t seenReject_ = 0;
     net::CogInterior::ReserveDoor reserveDoor_ = net::CogInterior::ReserveDoor::Idle;

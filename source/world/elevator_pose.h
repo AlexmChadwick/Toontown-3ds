@@ -14,6 +14,16 @@ inline float doorProgress(float seconds, float duration) {
     return t * (3.0f - t * t) * 0.5f;
 }
 
+// ElevatorUtils.getRideElevatorInterval, normal cab. The downward and
+// upward offsets ease out. Each return to the centre is linear.
+inline float rideHeight(uint32_t start, uint32_t frame) {
+    const float t = int32_t(frame - start) / 1000.0f;
+    if (t < 1) return 4 - .2f * doorProgress(t - .5f, .5f);
+    if (t < 1.5f) return 3.8f + .4f * (t - 1);
+    if (t < 3) return 4 + .2f * doorProgress(t - 2.5f, .5f);
+    return t < 4 ? 4.2f - .2f * (t - 3) : 4;
+}
+
 inline float elevatorOpen(const char* state, uint32_t start, uint32_t frame,
                           float openSeconds = 2.0f, float closeSeconds = 2.0f) {
     const float seconds = int32_t(frame - start) / 1000.0f;

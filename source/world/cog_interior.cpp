@@ -30,23 +30,27 @@ void CogInterior::handleEvent(const net::Event& ev, net::Client& client, uint32_
     if (ev.type != net::EventType::CogInteriorUp && ev.type != net::EventType::CogInteriorState) return;
     const net::CogInterior* i = client.cogInterior();
     if (!i) return;
+    syncFloor(i, client.avatarId());
+    if (ev.type == net::EventType::CogInteriorUp) client.sendCogInteriorAvatarJoined(interiorDoId_);
+}
+
+void CogInterior::syncFloor(const net::CogInterior* i, uint32_t avatar) {
+    if (active_ && interiorDoId_ != i->doId) shutdown();
     active_ = true;
-    if (interiorDoId_ != i->doId) {
-        interiorDoId_ = i->doId;
-        floor_ = -1;
-        spawned_ = false;
-    }
+    interiorDoId_ = i->doId;
     const bool newState = !stateInitialized_ || strcmp(state_, i->state) != 0 ||
                           lastStateStartMs_ != i->stateStartMs;
-    const char* previousState = state_;
-    if (newState && !strcmp(i->state, "Elevator") && strcmp(previousState, "Elevator") && floor_ + 1 < i->numFloors) {
+    if (newState && !strcmp(i->state, "Elevator") && strcmp(state_, "Elevator") && floor_ + 1 < i->numFloors) {
         ++floor_;
+        spawned_ = false;
+        elevatorSeat_ = -1;
+        requestedBoard_ = inElevatorSphere_ = false;
         TT_LOG("cog_interior: floor %d/%d", floor_ + 1, int(i->numFloors));
     }
     zoneId_ = i->zoneId;
-    memcpy(state_, i->state, sizeof(state_) - 1);
-    state_[sizeof(state_) - 1] = 0;
     if (newState) {
+        memcpy(state_, i->state, sizeof(state_) - 1);
+        state_[sizeof(state_) - 1] = 0;
         TT_LOG("cog_interior: state %s floor %d", state_, floor_ + 1);
         if (!strcmp(state_, "Reward")) {
             victoryZone_ = i->extZoneId;
@@ -63,14 +67,15 @@ void CogInterior::handleEvent(const net::Event& ev, net::Client& client, uint32_
     }
     lastStateStartMs_ = i->stateStartMs;
     numFloors_ = i->numFloors;
-    if (floor_ >= 0) loadFloor(floor_);
-    if (ev.type == net::EventType::CogInteriorUp) client.sendCogInteriorAvatarJoined(interiorDoId_);
+    if (floor_ >= 0 && floor_ != loadedFloor_) loadFloor(floor_);
+    entranceSeat_ = -1;
+    if (avatar && stateIs(state_, "Elevator")) {
+        for (int n = 0; n < i->numToons && n < 8; ++n)
+            if (i->toons[n] == avatar) entranceSeat_ = n;
+    }
 }
 
 void CogInterior::loadFloor(int floor) {
-    // State changes on one floor do not change immutable baked geometry.
-    if (loadedFloor_ == floor)
-        return;
     loadedFloor_ = floor;
     if (!metadataLoaded_) loadMetadata();
     // DistributedSuitInterior chooses its first, middle and final modules by
@@ -99,6 +104,7 @@ void CogInterior::loadFloor(int floor) {
 
 bool CogInterior::loadMetadata() {
     metadataLoaded_ = true;
+    Anchor table[3][2]{};
     FILE* file = fopen("sdmc:/3ds/toontown3ds/data/cogbldg/cogbldg.tcb", "rb");
     char magic[4] = {};
     uint16_t version = 0, count = 0;
@@ -110,11 +116,12 @@ bool CogInterior::loadMetadata() {
             float pose[6] = {};
             ok = fread(pose, sizeof(pose), 1, file) == 1;
             for (float v : pose) ok &= std::isfinite(v);
-            if (ok) anchorTable_[floor][door] = {pose[0], pose[1], pose[2], pose[3], true};
+            if (ok) table[floor][door] = {pose[0], pose[1], pose[2], pose[3], true};
         }
     }
     if (file) fclose(file);
-    if (!ok) TT_LOG("cog_interior: invalid cogbldg.tcb");
+    if (ok) memcpy(anchorTable_, table, sizeof(table));
+    else TT_LOG("cog_interior: invalid cogbldg.tcb");
     return ok;
 }
 
@@ -138,6 +145,7 @@ bool CogInterior::accepting(const net::CogElevator& e) const {
 }
 
 int CogInterior::countdown(const net::Client& client, uint32_t nowMs) const {
+    if (entranceSeat_ >= 0) return -1;
     const net::CogElevator* e = elevator(client);
     if (!e || !stateIs(e->state, "waitCountdown")) return -1;
     const int left = kInteriorCountdownSec - int(int32_t(nowMs - e->stateStartMs) / 1000);
@@ -146,8 +154,11 @@ int CogInterior::countdown(const net::Client& client, uint32_t nowMs) const {
 
 void CogInterior::update(net::Client& client, float x, float y, float z, uint32_t nowMs) {
     const net::CogInterior* i = client.cogInterior();
-    if (!i) { active_ = false; room_.unload(); return; }
-    numFloors_ = i->numFloors;
+    if (!i) {
+        if (active_) shutdown();
+        return;
+    }
+    syncFloor(i, client.avatarId());
     reserveDoor_ = i->reserveDoor;
     reserveDoorMs_ = i->reserveDoorMs;
     if (!boardingLogged_) {
@@ -164,7 +175,8 @@ void CogInterior::update(net::Client& client, float x, float y, float z, uint32_
             if (boardingLogged_) break;
         }
     }
-    const net::CogElevator* e = elevator(client);
+    // The old outbound cab can survive a floor change by several updates.
+    const net::CogElevator* e = stateIs(state_, "Elevator") ? nullptr : elevator(client);
     if (e) {
         elevatorDoId_ = e->doId;
         if (strcmp(elevatorState_, e->state) != 0)
@@ -210,34 +222,13 @@ void CogInterior::update(net::Client& client, float x, float y, float z, uint32_
             }
             inElevatorSphere_ = inside;
         }
-    }
-    else {
+    } else {
+        elevatorSeat_ = -1;
+        elevatorDoId_ = 0;
         inElevatorSphere_ = false;
         elevatorState_[0] = 0;
     }
     if (requestedBoard_ && nowMs - requestedBoardMs_ >= kBoardRetryMs) requestedBoard_ = false;
-    if (i->zoneId != zoneId_ || strcmp(i->state, state_) != 0 ||
-        i->stateStartMs != lastStateStartMs_) {
-        char previous[sizeof(state_)];
-        memcpy(previous, state_, sizeof(previous));
-        zoneId_ = i->zoneId;
-        memcpy(state_, i->state, sizeof(state_) - 1);
-        state_[sizeof(state_) - 1] = 0;
-        if (!strcmp(state_, "Elevator") && strcmp(previous, "Elevator") &&
-            floor_ + 1 < i->numFloors) {
-            ++floor_;
-            TT_LOG("cog_interior: floor %d/%d", floor_ + 1, int(i->numFloors));
-        }
-        sentElevatorDone_ = false;
-        sentReserveDone_ = false;
-        loadFloor(floor_);
-        lastStateStartMs_ = i->stateStartMs;
-        stateInitialized_ = true;
-        elevatorRidePending_ = !strcmp(state_, "Elevator");
-        elevatorRideDoneMs_ = i->stateStartMs + 6500;
-        TT_LOG("cog_interior: state %s floor %d", state_, floor_ + 1);
-    }
-
     if (elevatorRidePending_ && int32_t(nowMs - elevatorRideDoneMs_) >= 0 && !sentElevatorDone_) {
         sentElevatorDone_ = client.sendCogInteriorElevatorDone(i->doId);
         elevatorRidePending_ = false;
@@ -269,24 +260,39 @@ bool CogInterior::elevatorOutPoint(float* x, float* y, float* z, float* h) const
 }
 
 bool CogInterior::elevatorSeatPose(float* x, float* y, float* z, float* h) const {
-    if (elevatorSeat_ < 0 || !elevatorOut_.valid) return false;
-    // ElevatorConstants.ElevatorPoints (normal car), local to elevatorModelOut.
+    if (entranceSeat_ >= 0) return seatPose(elevatorIn_, entranceSeat_, x, y, z, h);
+    return seatPose(elevatorOut_, elevatorSeat_, x, y, z, h);
+}
+
+bool CogInterior::seatPose(const Anchor& cab, int slot, float* x, float* y, float* z, float* h) {
+    if (slot < 0 || slot >= 8 || !cab.valid) return false;
+    // ElevatorConstants.ElevatorPoints (normal car), local to each cab.
     static constexpr float kPoints[8][3] = {
         {-1.5f, 5, .1f}, {1.5f, 5, .1f}, {-2.5f, 3, .1f}, {2.5f, 3, .1f},
         {-3.5f, 5, .1f}, {3.5f, 5, .1f}, {-4, 3, .1f}, {4, 3, .1f},
     };
-    const float c = cosf(elevatorOut_.h * kRadians), s = sinf(elevatorOut_.h * kRadians);
-    const float* p = kPoints[elevatorSeat_];
-    *x = elevatorOut_.x + p[0] * c - p[1] * s;
-    *y = elevatorOut_.y + p[0] * s + p[1] * c;
-    *z = elevatorOut_.z + p[2];
-    *h = elevatorOut_.h + 180.0f;
+    const float c = cosf(cab.h * kRadians), s = sinf(cab.h * kRadians);
+    const float* p = kPoints[slot];
+    *x = cab.x + p[0] * c - p[1] * s;
+    *y = cab.y + p[0] * s + p[1] * c;
+    *z = cab.z + p[2];
+    *h = cab.h + 180.0f;
+    return true;
+}
+
+bool CogInterior::rideCamera(C3D_FVec* eye, C3D_FVec* target, uint32_t nowMs) const {
+    if (!active_ || !elevatorIn_.valid || !stateIs(state_, "Elevator")) return false;
+    const float c = cosf(elevatorIn_.h * kRadians), s = sinf(elevatorIn_.h * kRadians);
+    const float z = elevatorIn_.z + rideHeight(lastStateStartMs_, nowMs);
+    *eye = FVec3_New(elevatorIn_.x - 14 * s, elevatorIn_.y + 14 * c, z);
+    *target = FVec3_New(elevatorIn_.x, elevatorIn_.y, z);
     return true;
 }
 
 bool CogInterior::spawnPose(float* x, float* y, float* z, float* h) {
-    if (!active_ || spawned_) return false;
+    if (!active_ || spawned_ || floor_ < 0) return false;
     spawned_ = true;
+    if (entranceSeat_ >= 0 && elevatorIn_.valid) return false;
     if (elevatorIn_.valid) {
         const float c = cosf(elevatorIn_.h * kRadians), s = sinf(elevatorIn_.h * kRadians);
         *x = elevatorIn_.x - 2.0f * s;
@@ -309,7 +315,7 @@ bool CogInterior::battleTarget(const net::Client& client, uint32_t* doId, float*
 }
 
 void CogInterior::draw(render::Renderer& renderer, uint32_t drawMs) const {
-    if (!active_ || !room_.loaded()) return;
+    if (!active_ || !room_.loaded() || assetBatch_.pending(&room_)) return;
     C3D_Mtx m;
     Mtx_Identity(&m);
     renderer.drawModel(const_cast<render::Model&>(room_), m);
@@ -352,6 +358,13 @@ void CogInterior::shutdown() {
     if (room_.loaded())
         ::tt::gpu::frameSync();
     active_ = false;
+    interiorDoId_ = zoneId_ = 0;
+    floor_ = entranceSeat_ = -1;
+    elevatorIn_ = elevatorOut_ = {};
+    reserveDoor_ = net::CogInterior::ReserveDoor::Idle;
+    elevatorState_[0] = state_[0] = 0;
+    seenReject_ = 0;
+    message_ = nullptr;
     sentElevatorDone_ = false;
     sentReserveDone_ = false;
     room_.unload();

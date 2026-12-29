@@ -1287,3 +1287,10 @@ For static meshes, change the facade at the stock handoff. On takeover
 this is 6.8 seconds after the drop starts. On victory it is after the
 two-second opening, the one-second run if a victor is present, and four
 seconds of the transformation. Use the same timing for the Toon door.
+
+Each interior ride uses the local Toon's setToons slot on elevator-in.
+The camera faces the cab from local (0,14,4), with the four-second
+ElevatorUtils height interval. Do not consume a spawn in the waiting
+state or carry an outbound seat onto the next floor. The old place's
+sky, fog and outdoor movers stay off during the ride. Exercise the
+floor sequence with the cog_room replay in hidden_replay.sh.

@@ -41,6 +41,31 @@ static void cameraRange(const CollisionWorld& world, int hz) {
     assert(near(p.cameraTarget().y, 0) && near(p.cameraTarget().z, 11));
 }
 
+// Sample both approaches independently of frame rate, including wall
+// pressure that lifts the eye off the controller's intended orbit.
+static void doorOrbit(const CollisionWorld& world) {
+    Player p;
+    p.setCollision(&world);
+    unsigned close = 0, total = 0;
+    for (float side : {-1.f, 1.f}) {
+        for (int step = 1; step <= 100; ++step) {
+            const float offset = side * .1f * step;
+            for (int angle = 0; angle < 360; angle += 4) {
+                p.reset(31.006f + offset, 31.223f + offset, 4, angle);
+                const auto eye = p.cameraEye();
+                const float range = std::hypot(std::hypot(eye.x - p.x(), eye.y - p.y()),
+                                               eye.z - p.z() - p.cameraHeight());
+                assert(near(range, p.cameraDistance()));
+                assert((range <= 2.5f) == (p.cameraDistance() <= 2.5f));
+                close += range <= 2.5f;
+                ++total;
+            }
+        }
+    }
+    assert(close && close < total);
+    std::printf("TTC door orbit: %u/%u inside 2.5 units\n", close, total);
+}
+
 static void speed(int hz, int direction, bool slow, float expected) {
     Player p;
     p.reset(0, 0, 0, 0);
@@ -175,6 +200,7 @@ int main() {
     CollisionWorld world;
     assert(world.loadFrom(file, header[11], header[12], path));
     std::fclose(file);
+    doorOrbit(world);
     for (int hz : {30, 60}) {
         cameraRange(world, hz);
         speed(hz, 1, false, 20);
