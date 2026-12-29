@@ -109,7 +109,10 @@ public:
     // pad: circle pad, moves the toon on the stage (OrthoWalk: screen up = +y).
     void update(net::Client& client, const circlePosition& pad, float dt, u32 nowMs);
     void draw(render::Renderer& renderer);
-    // Top-screen 2D over the game scene (Race Game's chance card text).
+    // Screen-space fog and card text share the active eyes' overlay pass.
+    bool hasOverlay() const {
+        return inScene() && ((isTarget_ && target_.fogOverlay() > 0.0f) || (isRace_ && race_.cardUp()));
+    }
     void draw2D(const net::Client& client, C3D_RenderTarget* target);
     // Test hook (autotest): steer toon / auto-play minigame.
     void setAutoPlay(bool on) { autoPlay_ = on; }

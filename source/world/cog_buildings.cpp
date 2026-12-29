@@ -1002,6 +1002,16 @@ bool CogBuildings::elevatorRows(const net::Client& client, const net::CogElevato
     return false;
 }
 
+bool CogBuildings::hasCountdown(const net::Client& client) const {
+    if (!numBlocks_ && !numHq_ && !kart_.loaded()) return false;
+    for (int n = 0; n < net::kMaxCogElevators; ++n) {
+        const auto& e = client.cogElevatorSlot(n);
+        if (e.active && !strcmp(e.state, "waitCountdown") && e.classId != dc::DistributedElevatorInt::kClassId)
+            return true;
+    }
+    return false;
+}
+
 void CogBuildings::draw2D(const net::Client& client, const C3D_Mtx& proj, const C3D_Mtx& view, C3D_FVec eye,
                           uint32_t nowMs) {
     constexpr float kFontLinePx = 30.0f, kBaseline = 0.8f, kMaxDist = 120.0f; // render/ui_font.h line height

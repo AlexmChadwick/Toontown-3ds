@@ -1,5 +1,6 @@
 // Place transitions: tunnels, building doors, teleports, and death.
 #include "world/transition.h"
+#include "ui/top_overlay.h"
 
 #include <cmath>
 #include <cstdio>
@@ -1037,13 +1038,9 @@ void Transition::drawFade(render::Renderer& renderer, bool stereo) {
 
     const u8 a = static_cast<u8>(fminf(1.0f, fadeAlpha_) * 255.0f);
     const u32 black = C2D_Color32(0, 0, 0, a);
-    const int eyes = stereo ? 2 : 1;
-    for (int e = 0; e < eyes; e++) {
-        C2D_SceneBegin(e == 0 ? renderer.topLeft() : renderer.topRight());
-        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+    ui::drawTopOverlay(renderer.topLeft(), stereo ? renderer.topRight() : nullptr, [&](int) {
         C2D_DrawRectSolid(0, 0, 0.95f, 400, 240, black);
-    }
-    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    });
 }
 
 } // namespace tt::world

@@ -21,7 +21,8 @@ public:
     void shutdown();
     void setZone(uint32_t zoneId) { active_ = zoneId == 8000; }
     // After the 3D pass (Renderer::endWorld), before nametags and balloons, on the top target.
-    void draw2D(const net::Client& client, const C3D_Mtx& proj, const C3D_Mtx& view, C3D_RenderTarget* top);
+    void draw2D(const net::Client& client, const C3D_Mtx& proj, const C3D_Mtx& view);
+    bool hasText() const { return active_ && buf_; }
 
 private:
     static constexpr int kBoards = 4, kRows = 10;

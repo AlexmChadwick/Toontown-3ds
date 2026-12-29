@@ -4590,3 +4590,36 @@ triangles. These are separate maxima for static room plus elevators only.
 The extra lights already resided in memory. The ARM build passed, with
 ELF text/data/bss 4,081,452 bytes. This is host and build evidence.
 Device FPS and memory, boarding, reserves and stereo captures still due.
+
+### 2026-12-29 | 3ds-render | top overlays and clip depth
+
+Baseline 247dea43, Azahar 12bde37 Old 3DS, software GPU, muted,
+offline, isolated offscreen profile, 30 fps target. Three direct
+launch probes did not reach the game. Other active sessions were
+left alone. The isolated app bundle did boot. Decoded nonblack boot
+targets at 400x240 and 320x240. Boot and idle attempts both reported
+4,657 KiB heap used, 16,997 KiB linear and 3,181 KiB VRAM free,
+279 ms foreground wait. No boot FPS sample. The longer baseline
+logged 30.5 emulated fps including startup, 104 draws, 14,034 tris,
+4,659 KiB heap used, 15,203 KiB linear and 4,194 KiB VRAM free.
+Next idle window had 30 starts and zero late. Stopped during idle
+due to software rendering speed. No motion or hardware timing.
+
+On e4a6ae58 the expanded projection test had 18 failures for nine
+clipped anchors and their outputs. Fixed build passed all 405 grid
+points and boundary checks. The deferred overlay probe passed mono
+and stereo target selection, flush and depth restoration. A HUD
+element formerly submitted to one eye now submits to two at nonzero
+separation. Empty HUDs skip it. World text uses the per-eye lens.
+ARM make passed, text/data/bss 4,083,852 bytes.
+
+Host checks passed for nametags, nametag_edge, map_controls, map_key,
+laff_labels, ui_corners, ui_strips, quality, placed_bounds, flat_facing,
+legacy_hq, batch_bounds, 12 camera cases, 194 pad navigation checks and
+renderer replay (859 draws across 2200 and 2300, 65,536 actor matrices,
+street elevator depth in both eyes). The first batch_bounds compile
+used the wrong stubs. Reran with tools/anim_test/stubs. Pipeline tests
+passed for ground_split (3), far_color (29), near_detail (2, full bake
+skipped) and ttc_detail (4). Synthetic compare_views passed 34 checks
+after installing SciPy in the local environment. No stock image score
+or device timing from these tests.

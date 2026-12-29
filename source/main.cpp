@@ -33,6 +33,7 @@
 #include "render/ui.h"
 #include "ui/balloons.h"
 #include "ui/hud.h"
+#include "ui/top_overlay.h"
 #include "ui/sos_tables.h"
 #include "ui/map_view.h"
 #include "ui/projection.h"
@@ -4175,6 +4176,8 @@ int main() {
         const uint32_t drawMs = tt::net::plat::nowMs();
         const int eyes = stereoActive ? 2 : 1;
         C3D_FVec eyeRows[2];
+        const bool placeScene = !golf.active() && !level.active() && !racing.active() && !estate.active() &&
+                                !cogInterior.active() && (!minigame.active() || minigame.photoScene());
         tt::world::RemoteToons::Visible visibleRemotes{};
         constexpr int kToonShadows = tt::world::RemoteToons::kMax + 1;
         float shadowPos[4 * (kToonShadows + tt::net::kMaxNpcs + tt::net::kMaxTreasures + tt::net::kMaxCChars + tt::net::kMaxSuits)];
@@ -4294,8 +4297,7 @@ int main() {
                 shadowPos[3] = localLook.valid() ? localLook.scale : 1.0f;
                 slopes[0] = tt::world::ShadowSlope::fromNormal(player.groundNormal());
                 toonShadows = 1 + remoteToons.shadowPositions(shadowPos + 4, visibleRemotes);
-                const bool inPlace = !minigame.active() && !level.active() && !racing.active()
-                                     && !estate.active() && !golf.active() && !cogInterior.active();
+                const bool inPlace = placeScene && !minigame.active();
                 for (int i = 1; i < toonShadows; ++i) {
                     slopes[i] = inPlace && visibleRemotes.project[i - 1]
                                     ? tt::world::projectRemoteShadow(place.collision(), shadowPos + 4 * i)
@@ -4415,7 +4417,7 @@ int main() {
             if (battle.active()) {
                 battleFx.draw(renderer, &battle, localLook.valid() ? &localLook : nullptr);
             }
-            if (netStarted) cogBuildings.draw(renderer, net, drawMs);
+            if (netStarted && placeScene) cogBuildings.draw(renderer, net, drawMs);
             if (autotest.active() && !strncmp(autotest.label(), "cog showcase", 12)) {
                 // Test-only: four real Cogs in front of the toon: one per department, or for
                 // "cog showcase N" (1..8) the Nth four of SuitDNA.suitHeadTypes.
@@ -4573,18 +4575,29 @@ int main() {
                     }
                 }
             }
-            if (netStarted) gsBoards.draw2D(net, proj, view, renderer.topLeft());
-            if (netStarted && (!minigame.inScene() || minigame.photoScene())) trolley.draw2D(net, proj, view, tt::net::plat::nowMs());
-            if (netStarted && !minigame.inScene() && !cogInterior.active())
-                cogBuildings.draw2D(net, proj, view, player.cameraEye(), tt::net::plat::nowMs());
-            if (netStarted) minigame.draw2D(net, renderer.topLeft());
-            if (!minigame.nametagsCovered()) {
-                balloons.draw(renderer.topLeft(), stereoActive ? renderer.topRight() : nullptr, eyeRows);
+            auto* right = stereoActive ? renderer.topRight() : nullptr;
+            const bool trolleyClock = netStarted && placeScene && trolley.countdown(net, drawMs) >= 0;
+            const bool cogClock = netStarted && placeScene && cogBuildings.hasCountdown(net);
+            if (placeScene && (trolleyClock || cogClock || (netStarted && gsBoards.hasText()) ||
+                               interiorLife.hasText() || trophies.hasText())) {
+                tt::ui::drawTopOverlay(renderer.topLeft(), right, [&](int eye) {
+                    C3D_Mtx lens = proj;
+                    lens.r[1] = eyeRows[eye];
+                    if (netStarted) gsBoards.draw2D(net, lens, view);
+                    if (trolleyClock) trolley.draw2D(net, lens, view, drawMs);
+                    if (cogClock) cogBuildings.draw2D(net, lens, view, player.cameraEye(), drawMs);
+                    interiorLife.draw2D(lens, view);
+                    trophies.draw2D(lens, view);
+                });
             }
-            // [interior life]
-            interiorLife.draw2D(proj, view);
-            trophies.draw2D(proj, view);
-            // [end interior life]
+            if (netStarted && minigame.hasOverlay()) {
+                tt::ui::drawTopOverlay(renderer.topLeft(), right, [&](int eye) {
+                    minigame.draw2D(net, eye ? right : renderer.topLeft());
+                });
+            }
+            if (!minigame.nametagsCovered()) {
+                balloons.draw(renderer.topLeft(), right, eyeRows);
+            }
             tt::prof::lap(tt::prof::kBalloons);
             tt::ui::HudValues hv;
             hv.online = netStarted && net.inZone();
@@ -4642,7 +4655,7 @@ int main() {
                 // place number sits in its corner.
                 if (hv.race.active) hv.laffHidden = true;
             }
-            hud.draw(renderer.topLeft(), hv);
+            hud.draw(renderer.topLeft(), right, hv);
             transition.drawFade(renderer, stereoActive);
             tt::prof::lap(tt::prof::kHud);
         }

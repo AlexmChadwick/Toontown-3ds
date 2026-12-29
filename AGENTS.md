@@ -456,7 +456,11 @@ Key decisions:
    - In world play `gfxSet3D` follows the stereo option, enabled by default.
      A zero slider keeps capability enabled but spends one world pass. At
      nonzero separation, nametags use the horizontal projection row of each
-     eye and the speaker's clip depth. Mono-only scenes disable stereo.
+     eye and the speaker's clip depth. Reject anchors outside PICA's
+     [-w, 0] depth interval. Project clocks and board text with that
+     eye's lens. Draw HUD, minigame overlays and fades at screen depth
+     on every active eye. Flush each overlay before restoring depth
+     writes. Mono-only scenes disable stereo.
 
 ## 5. Dual-screen and control design
 

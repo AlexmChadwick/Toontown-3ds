@@ -75,9 +75,10 @@ class Hud {
 public:
     bool init();
     void shutdown();
-    void draw(C3D_RenderTarget* top, const HudValues& v);
+    void draw(C3D_RenderTarget* left, C3D_RenderTarget* right, const HudValues& v);
 
 private:
+    void drawEye(const HudValues& v, bool fishShown);
     void drawRace(const RaceHud& r);
     void drawFishCatch(const FishingView& f);
     C2D_TextBuf raceBuf_ = nullptr;

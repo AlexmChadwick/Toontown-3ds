@@ -29,7 +29,7 @@ inline float stereoShift(const C3D_FVec& row, float depth) {
     return depth > 0.0f ? (row.z - row.w / depth) * (kTopW * 0.5f) : 0.0f;
 }
 
-// Returns false when the point is behind the near plane or more than `margin` pixels
+// Returns false when the point is outside the clip depth or more than `margin` pixels
 // outside the screen. On success writes the logical pixel and, optionally, the eye-space
 // distance (clip w), useful for sorting and distance scaling.
 inline bool projectToScreen(const C3D_Mtx& proj, const C3D_Mtx& view, float x, float y, float z, float* sx,
@@ -45,7 +45,9 @@ inline bool projectToScreen(const C3D_Mtx& proj, const C3D_Mtx& view, float x, f
     const float cy = dot(proj.r[1], ex, ey, ez, ew);
     const float cz = dot(proj.r[2], ex, ey, ez, ew);
     const float cw = dot(proj.r[3], ex, ey, ez, ew);
-    if (cw <= 1e-4f || cz > 0.0f) return false; // behind the eye / in front of near (PICA z in [-w, 0])
+    // PICA reversed depth runs from -w at the near plane to zero at
+    // the far plane. Clipped anchors must never reach the stereo divide.
+    if (!(cw > 1e-4f && cz >= -cw && cz <= 0.0f)) return false;
     const float nx = cx / cw, ny = cy / cw;
     const float px = (1.0f - ny) * (kTopW * 0.5f);
     const float py = (1.0f - nx) * (kTopH * 0.5f);

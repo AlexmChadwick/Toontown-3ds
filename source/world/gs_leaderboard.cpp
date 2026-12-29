@@ -258,8 +258,7 @@ void GsLeaderBoards::rebuild(const net::Client& client) {
     }
 }
 
-void GsLeaderBoards::draw2D(const net::Client& client, const C3D_Mtx& proj, const C3D_Mtx& view,
-                            C3D_RenderTarget* top) {
+void GsLeaderBoards::draw2D(const net::Client& client, const C3D_Mtx& proj, const C3D_Mtx& view) {
     if (!active_ || !buf_) return;
     bool stale = false;
     for (int i = 0; i < kBoards; ++i) {
@@ -268,9 +267,6 @@ void GsLeaderBoards::draw2D(const net::Client& client, const C3D_Mtx& proj, cons
         if (b.active != t.valid || (b.active && (b.doId != t.doId || b.version != t.version))) stale = true;
     }
     if (stale) rebuild(client);
-    C2D_SceneBegin(top);
-    // The world left its depth buffer on this target; text is not depth tested (as the HQ's).
-    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     for (int i = 0; i < kBoards; ++i) {
         if (!text_[i].valid) continue;
         const Surface sf(client.leaderBoardSlot(i));

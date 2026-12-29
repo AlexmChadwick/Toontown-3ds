@@ -28,6 +28,7 @@ public:
     // interior with a trophy_origin (nothing is drawn, the heads are released).
     void update(const net::Client& client, bool originFound, float ox, float oy, float oz, float oh);
     void draw(render::Renderer& renderer);
+    bool hasText() const { return count_ && frame_.loaded(); }
     void draw2D(const C3D_Mtx& proj, const C3D_Mtx& view);
 
 private:

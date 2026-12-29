@@ -2,6 +2,7 @@
 #include <cstring>
 #include "render/ui_font.h"
 #include "ui/hud.h"
+#include "ui/top_overlay.h"
 
 #include <cstdio>
 
@@ -71,9 +72,7 @@ constexpr float kVfArm = 22.0f, kVfThick = 3.0f;
 constexpr float kVfSightArm = 9.0f;
 constexpr float kVfZ = 0.45f;
 
-void drawViewfinder(C3D_RenderTarget* top) {
-    C2D_SceneBegin(top);
-    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+void drawViewfinder() {
     const u32 c = C2D_Color32(0xFF, 0xFF, 0xFF, 0xE0);
     const float cx = (kVfLeft + kVfRight) * 0.5f;
     const float cy = (kVfTop + kVfBottom) * 0.5f;
@@ -89,7 +88,6 @@ void drawViewfinder(C3D_RenderTarget* top) {
     // Sight.
     C2D_DrawRectSolid(cx - kVfSightArm, cy - 0.5f, kVfZ, 2 * kVfSightArm, 1.0f, c);
     C2D_DrawRectSolid(cx - 0.5f, cy - kVfSightArm, kVfZ, 1.0f, 2 * kVfSightArm, c);
-    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 }
 
 } // namespace
@@ -329,18 +327,21 @@ void Hud::drawFishCatch(const FishingView& f) {
     }
 }
 
-void Hud::draw(C3D_RenderTarget* top, const HudValues& v) {
+void Hud::draw(C3D_RenderTarget* left, C3D_RenderTarget* right, const HudValues& v) {
     // The photo atlas stays resident only while a catch or the book's album shows it.
     fishPhotosFrame();
     const bool fishShown = v.fishing && (v.fishing->result == FishingView::kFish ||
                                          v.fishing->result == FishingView::kBeans ||
                                          v.fishing->result == FishingView::kBoot);
-    if (fishShown) {
-        C2D_SceneBegin(top);
-        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
-        drawFishCatch(*v.fishing);
-        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
-    }
+    const bool stats = v.online && ((v.racing && v.race.active) || (!v.laffOnBottom && !v.laffHidden) ||
+                                    v.timerSeconds >= 0);
+    if (!stats && !fishShown && !v.toast && !v.photoViewfinder && !v.infoText &&
+        !v.gameLabel && !v.golfExit && !v.bonusText) return;
+    drawTopOverlay(left, right, [&](int) { drawEye(v, fishShown); });
+}
+
+void Hud::drawEye(const HudValues& v, bool fishShown) {
+    if (fishShown) drawFishCatch(*v.fishing);
     if (v.toast) {
         // By content: callers reuse one buffer for different messages (whispers, friend invites).
         if (v.toast != lastToast_ || std::strncmp(v.toast, lastToastText_, sizeof(lastToastText_) - 1)) {
@@ -376,16 +377,13 @@ void Hud::draw(C3D_RenderTarget* top, const HudValues& v) {
             }
             C2D_TextOptimize(&toastText_);
         }
-        C2D_SceneBegin(top);
         float w, h;
         C2D_TextGetDimensions(&toastText_, 0.6f, 0.6f, &w, &h);
-        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
         C2D_DrawRectSolid(200 - w * 0.5f - 10, 70, 0.5f, w + 20, h + 12, C2D_Color32(0x10, 0x18, 0x30, 0xD0));
         C2D_DrawText(&toastText_, C2D_WithColor | C2D_AlignCenter, 200, 76, 0.5f, 0.6f, 0.6f,
                      C2D_Color32(0xFF, 0xFF, 0xFF, 0xFF));
-        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
     }
-    if (v.photoViewfinder) drawViewfinder(top);
+    if (v.photoViewfinder) drawViewfinder();
     if (v.infoText || v.gameLabel) {
         const char* info = v.infoText ? v.infoText : "";
         const char* label = v.gameLabel ? v.gameLabel : "";
@@ -398,8 +396,6 @@ void Hud::draw(C3D_RenderTarget* top, const HudValues& v) {
             std::snprintf(infoLast_, sizeof(infoLast_), "%s", info);
             std::snprintf(labelLast_, sizeof(labelLast_), "%s", label);
         }
-        C2D_SceneBegin(top);
-        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
         if (v.gameLabel) {
             // frame2D: (0, 0.9), frameSize 0.6 x 0.1, frameColor (0.737, 0.573, 0.345, 0.3); the label at
             // text_pos (0, -0.02), scale 0.075. 1.5 x upstream's share, so the sign font reads on 400 px.
@@ -424,18 +420,14 @@ void Hud::draw(C3D_RenderTarget* top, const HudValues& v) {
         }
         if (v.timerBelowSeconds >= 0)
             battleTimer_.draw(v.timerBelowSeconds, kBelowTimerX, kBelowTimerY, kBelowTimerSize);
-        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
     }
     if (v.golfExit && golfBuf_) {
         // frame2D (scale 1.1): the quit button at (0.95, -0.69), QuitBtn_UP with its sign-font label
         // (white, black shadow). 1 aspect2d unit = 120 px.
-        C2D_SceneBegin(top);
-        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
         const float bx = 200.0f + 0.95f * 1.1f * 120.0f, by = 120.0f + 0.69f * 1.1f * 120.0f;
         theme::pill(bx - 38.0f, by - 9.0f, 76.0f, 18.0f, theme::Pill::Yellow);
         theme::textCentered(golfExit_, bx + 0.75f, by - 6.25f, 0.42f, C2D_Color32(0, 0, 0, 0xFF), 70.0f);
         theme::textCentered(golfExit_, bx, by - 7.0f, 0.42f, C2D_Color32(0xFF, 0xFF, 0xFF, 0xFF), 70.0f);
-        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
     }
     if (v.bonusText && v.bonusText[0] && bonusBuf_) {
         // bonusBoard on frame2D (scale 1.1) at (0, 0.67): the image (inventory icon 0.133 units,
@@ -449,8 +441,6 @@ void Hud::draw(C3D_RenderTarget* top, const HudValues& v) {
         }
         constexpr float kS = 1.5f, kUnit = 120.0f * 1.1f;
         const float cy = 120.0f - 0.9f * 120.0f + 0.1f * 120.0f * kS * 0.5f + 0.0667f * kUnit * kS + 2.0f;
-        C2D_SceneBegin(top);
-        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
         if (v.bonusTrack >= 0) {
             const float icon = 0.1333f * kUnit * kS;
             tt::world::GagAtlas::instance().init();
@@ -462,11 +452,8 @@ void Hud::draw(C3D_RenderTarget* top, const HudValues& v) {
                      C2D_Color32(0, 0, 0, 0xFF));
         C2D_DrawText(&bonusC2d_, C2D_WithColor | C2D_AlignCenter, 200, y, 0.5f, sc, sc,
                      C2D_Color32(0xFF, 0xFF, 0xFF, 0xFF));
-        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
     }
     if (!v.online) return; // stats come from the server
-    C2D_SceneBegin(top);
-    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR); // overlay: never hidden by the world
     if (v.racing && v.race.active) drawRace(v.race);
 
     // Upstream's HUD is the laff meter alone; jellybeans show on the book's Gags page and the
@@ -487,7 +474,6 @@ void Hud::draw(C3D_RenderTarget* top, const HudValues& v) {
         laff_.draw(face, cx, cy, kLaffSize + (bigSize - kLaffSize) * k);
     }
     if (v.timerSeconds >= 0) battleTimer_.draw(v.timerSeconds, kBattleTimerX, kBattleTimerY, kBattleTimerSize);
-    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL); // citro2d's default
 }
 
 } // namespace tt::ui

@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 typedef union {
     struct {
@@ -156,6 +157,24 @@ int main() {
     check(!projectToScreen(tilt, view, 0, -20, 3, &sx, &sy), "behind rejected");
     // 4. Far off to the side is rejected (beyond the margin).
     check(!projectToScreen(tilt, view, 200, 0, 3, &sx, &sy), "offscreen rejected");
+
+    // Keep the anchor inside the same depth interval as the world. A
+    // positive w alone still admits points between the eye and near plane.
+    C3D_Mtx level;
+    Mtx_LookAt(&level, vec3(0, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1));
+    for (int sign = -1; sign <= 1; ++sign) {
+        C3D_Mtx eye = tilt;
+        tt::render::applyStereo(eye, 1, sign, 1);
+        for (float y : {0.01f, 0.25f, 0.999f, 301.0f}) {
+            sx = sy = depth = -1;
+            check(!projectToScreen(eye, level, 0, y, 0, &sx, &sy, &depth, 1e6f),
+                  "outside clip depth", y, sign);
+            check(sx == -1 && sy == -1 && depth == -1, "rejection leaves outputs untouched");
+        }
+        for (float y : {1.0f, 1.001f, 299.9f})
+            check(projectToScreen(eye, level, 0, y, 0, &sx, &sy, &depth) && depth == y,
+                  "inside clip depth", y, sign);
+    }
 
     // 5. Grid sweep: tilted result == untilted reference, and the tilted NDC equals
     //    citro2d's OrthoTilt of (sx, sy).

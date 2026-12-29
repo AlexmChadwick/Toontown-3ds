@@ -29,6 +29,7 @@ public:
     // DistributedElevator.startCountdownClock: the grey sign-font seconds left inside each
     // waiting elevator (elevator-model (0, 2, 7.5), scale 2), over the top screen like the
     // trolley clock; eye is the camera position (the text is one-sided).
+    bool hasCountdown(const net::Client& client) const;
     void draw2D(const net::Client& client, const C3D_Mtx& proj, const C3D_Mtx& view, C3D_FVec eye, uint32_t nowMs);
     void setAnchor(uint32_t block, float x, float y, float z, float h);
     void shutdown();

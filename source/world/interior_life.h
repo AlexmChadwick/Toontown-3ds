@@ -46,6 +46,7 @@ public:
     void draw(render::Renderer& renderer);
 
     // Top-screen 2D pass: the leaderboard text on empty_board.
+    bool hasText() const { return hqActive_ && textValid_; }
     void draw2D(const C3D_Mtx& proj, const C3D_Mtx& view);
 
     // The door's own balloon (TTLocalizer.DoorNametag) during a knock-knock joke.
