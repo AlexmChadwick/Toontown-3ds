@@ -1,37 +1,44 @@
-# Old 3DS performance work, December 2026
+# Old 3DS performance review
 
-Baseline 247dea43 through 4c26d4e7. For methods and limitations see
-[the test log](test-log.md). Measurements below use the same inputs
-on each side of a comparison.
+Compared 247dea43 with runtime a3341cab. See the [test log](test-log.md)
+for the intermediate builds, methods, negative tests and device limits.
 
-| Old 30 check | Before | After |
+| Old 30 measurement | Base | Final |
 | --- | ---: | ---: |
-| Zone draws, 1440 host views | 92505 | 44499 |
-| Zone triangles, same views | 14406893 | 10105714 |
-| Main-thread preview file reads, 20 eligible cues | 131 | 0 |
+| Scenery draws, 1440 installed host views | 92505 | 44513 |
+| Scenery triangles | 14406893 | 10109550 |
+| Main-thread storage reads for 20 completed effect previews | 131 | 0 |
 | Simulated upload work, three updates between fences | 24 ms | 8 ms |
-| Azahar settled TTC idle, draws / CPU ms | 104 / 3.48 | 62 / 3.01 |
-| Azahar four-Cog record to join | 69 ms | 31 ms |
+| ARM text, data and BSS, bytes | 4081036 | 4082748 |
 
-Old now uses the staged per-eye batch boxes at both rates and shares
-the 30 fps upload allowance across the loading card and reveal. On a
-full Old heap, short effect reads can use the worker at 30, adding
-262656 regular heap bytes per accepted ticket. A Cog entering battle
-without a path can skip the planner graph read. Walkers keep the
-fallback cell and the final pose when leaving a walk.
+Old uses per-eye batch bounds, shared upload time and short effect
+reads on the worker with a full regular heap. The picker now renews
+uploads after a successful frame begin. Pathless Cogs can enter battle
+without loading the street graph. With live SD data on a full-heap Old
+device, battle entry can stage a 49408-byte music prefix while play
+continues. A miss can still delay playback or require a synchronous read.
 
-The performance suite, 44 host checks with refreshed Loopy data,
-17-street path reference and 268 MHz, 64 MB CIA profile passed. ARM
-text/data/BSS grew 440 bytes to 4081476. Both revisions had one New 60
-foreground loss on the installed legacy Loopy file. A fresh TZ3 bake
-removed that loss. Simulated New texture peaks exceeded the device
-budget on three samples at each rate. Old 30 stayed within budget.
+The review fixed the installed Loopy Lane foreground loss and made
+the streaming memory check include queued replacements. On a fresh
+Loopy bake, New 30 and 60 peak resident textures fell from 9060/8374
+to 7632/7837 KiB. Old 30 stayed at 7639 KiB. No memory limit changed.
+A cached lens calculation reduced median host zone CPU time 7.3% in
+isolation. The separate admission fix added 1.1% in its own comparison.
 
-The isolated Old Azahar run used software rendering and null audio.
-Both idle samples recorded 29.9 fps and 0/30 late starts after boot.
-The loopback battle joined without the earlier 66.96 ms hitch on the
-repeat. Both had 0/90 late starts after startup. The first second of
-the repeat still included a startup miss. The test
-covered the start of a Sound movie with two missing animation clips.
-Measure sustained motion, both eyes, travel and door latency, full
-movies, audio sync and PICA time on an Old 3DS before claiming a lock.
+All 44 host checks passed with both data sets. The performance suite,
+37-zone renderer, 17-street reference, battle camera and effects passed.
+The local CIA passed the 268 MHz Legacy 64 MB profile check.
+
+In Old Azahar the base and c03245a8 each had 0/30 late starts in
+one settled TTC second. Draws fell from 104 to 62 and guest CPU from
+3.48 to 3.01 ms. The four-Cog test used a cold loopback fixture.
+The earlier graph read disappeared but record-to-join times were
+64 ms before, 0 ms just after that change and 71 ms on the final
+build. That interval is variable. The final build staged 49248 music
+payload bytes, logged one startup miss and 0/30 late starts in its
+first settled window. The host timeout ended the run before four
+windows flushed. Two Sound clips used neutral poses.
+
+Verify sustained motion, both eyes, doors, travel, full movies,
+audio timing, memory and PICA cost on hardware. These samples
+cannot establish a 30 fps lock or hitch-free transitions.

@@ -7,6 +7,48 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-29, final performance and build review
+
+Old and New host profiles, runtime a3341cab. tools/perf_test/run.sh,
+both 44-check round_host.sh runs, battle camera and FX including 144
+hand tracks and the 17-street path reference passed. The refreshed data
+used a new 2200.tz. Both 37-zone renderer sanitizer runs passed with
+10203/10274 ordered draws and 65536 actor matrices. Cold and prepared
+zone reads matched with zero further logical reads at handoff. The
+original batch dispatch, upload and sound expectations all caught the
+old behavior when rebuilt against 247dea43.
+
+The final installed 1440-view Old 30 host replay submitted 44513 draws
+and 10109550 triangles vs 92505/14406893 at the base. Foreground
+ordering added 14 draws over the initial branch result. The final
+stereo replay submitted 88996/20210112 in 2880 eyes. The fresh zone
+replay submitted 45650/9954110 mono and 91267/19895278 stereo. Renderer
+stubs count work and skip hardware command execution.
+
+Rebuilt 247dea43, 09d7f14d, a9aa4101, c03245a8 and 4c26d4e7 with
+devkitPro. ARM totals 4081036, 4081044, 4081084, 4081436 and 4081476
+bytes. Worktree make -j3 cia passed at 56951823 and with final runtime
+sources, 4082028 and 4082748 bytes. All five local CIA profiles passed
+at 268 MHz, Legacy, 64 MB with DSP and expected VRAM mappings. No new
+compiler warnings. Shader EOF and crtn.o GNU-stack warnings remain.
+Historical package hashes differed between audits despite equal sizes.
+No physical device or deployment.
+
+Final Old Azahar 12bde37, software rendering, null output, zero slider,
+loopback battle. The 1200 s host limit expired before four pacing
+windows completed under heavy concurrent Mac load. Two flushed.
+Boot foreground 279 ms, heap used / linear free / VRAM free
+6015/16185/3181 KiB. No graph read logged. The net record preceded
+join by 71 ms and the music start by another 31 ms after join. The
+log confirms 49248 staged payload bytes. No detailed hitch line.
+Startup 1 late of 31, worst 161 VBlanks, reported 30.6 fps, CPU/GPU
+0.00/0.50 ms, 63 draws, 9780 triangles, 5992/13671/4194 KiB. Startup
+CPU is not a settled measurement. The first settled window had 0 late
+of 30 starts, worst two. Its CPU, GPU and memory lines did not flush.
+PlayMovie logged 17 effects, five steps, 29678 ms scheduled, DSP SFX
+and two missing Sound tracks. No full movie, steady motion, physical
+PICA, audible or visual smoothness claim.
+
 ### 2026-12-29, battle music opening on the SD worker
 
 Mac simulated DSP and real asset worker stepped by audio_target, with
