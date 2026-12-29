@@ -2,6 +2,7 @@
 #include <cstring>
 #include "render/ui_font.h"
 #include "ui/hud.h"
+#include "ui/speech_wrap.h"
 #include "ui/top_overlay.h"
 
 #include <cstdio>
@@ -379,8 +380,11 @@ void Hud::drawEye(const HudValues& v, bool fishShown) {
         }
         float w, h;
         C2D_TextGetDimensions(&toastText_, 0.6f, 0.6f, &w, &h);
+        // A long unbroken word may have no usable split point.
+        const float scaleX = fitTextScale(0.6f, w, 370.0f);
+        if (w > 370.0f) w = 370.0f;
         C2D_DrawRectSolid(200 - w * 0.5f - 10, 70, 0.5f, w + 20, h + 12, C2D_Color32(0x10, 0x18, 0x30, 0xD0));
-        C2D_DrawText(&toastText_, C2D_WithColor | C2D_AlignCenter, 200, 76, 0.5f, 0.6f, 0.6f,
+        C2D_DrawText(&toastText_, C2D_WithColor | C2D_AlignCenter, 200, 76, 0.5f, scaleX, 0.6f,
                      C2D_Color32(0xFF, 0xFF, 0xFF, 0xFF));
     }
     if (v.photoViewfinder) drawViewfinder();

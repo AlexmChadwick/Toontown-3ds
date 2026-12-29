@@ -96,7 +96,7 @@ private:
     Entry* cache_ = nullptr; // kCacheSlots, heap (keeps the object small)
     Speaker speakers_[kMaxSpeakers];
     int numSpeakers_ = 0;
-    float fontScale_ = 1.0f; // citro2d's 30 / cellHeight for the system font
+    float fontScale_ = 1.0f; // citro2d's 30 / cellHeight for the active UI font
 };
 
 } // namespace tt::ui

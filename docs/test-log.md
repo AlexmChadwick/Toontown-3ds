@@ -4637,3 +4637,15 @@ the remaining 138 px. No input rectangles changed. ASan and UBSan
 pad navigation passed 348 checks (194 before adding the label checks).
 ARM make passed with 4,084,060 bytes of text/data/bss. No FPS or
 memory sample for this host check.
+
+### 2026-12-29 | 3ds-render | speech and wide labels
+
+The old word breaker ignored unspaced input and measured the system
+face while the renderer used ImpressBT. With the shipped 21-unit W
+and 31-high cell at 0.45 scale, 60 W glyphs took one 548.71 px line.
+Now all 60 fit four lines, widest 155.47 px (limit 160). Host ASan
+and UBSan passed speech_wrap including explicit breaks, capacity,
+invalid sequences, multibyte boundaries, fitting a badge and long
+toasts. Rechecked nametags, nametag_edge and text_cache (640,000
+repeated labels, 64 parses under the test stub). ARM make passed,
+text/data/bss 4,084,812 bytes. No hardware timing or memory sample.

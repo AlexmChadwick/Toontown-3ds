@@ -78,6 +78,7 @@ run config tools/perf_test/config.cpp source/core/config.cpp
 run legacy_hq tools/perf_test/legacy_hq.cpp
 run hq_prefetch -O2 tools/perf_test/hq_prefetch.cpp
 run nametags tools/perf_test/nametags.cpp
+run speech_wrap -O2 tools/perf_test/speech_wrap.cpp
 run elevator_pose -O2 tools/perf_test/elevator_pose.cpp
 run top_overlay -O2 -Itools/perf_test/stubs tools/perf_test/top_overlay.cpp
 run laff_labels -O2 source/ui/test/laff_labels_test.cpp

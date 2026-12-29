@@ -7,6 +7,7 @@
 
 #include "core/memory.h"
 #include "ui/name_plate.h"
+#include "ui/speech_wrap.h"
 #include "ui/platform_badges_atlas.h"
 
 namespace tt::ui {
@@ -58,8 +59,9 @@ float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : 
 } // namespace
 
 bool Balloons::init() {
-    if (R_FAILED(fontEnsureMapped())) return false;
-    const TGLP_s* g = fontGetGlyphInfo(fontGetSystemFont());
+    const C2D_Font font = render::uiFont();
+    if (!font && R_FAILED(fontEnsureMapped())) return false;
+    const TGLP_s* g = C2D_FontGetInfo(font)->tglp;
     fontScale_ = g && g->cellHeight ? 30.0f / g->cellHeight : 1.0f;
     buf_ = C2D_TextBufNew(kGlyphCapacity);
     cache_ = static_cast<Entry*>(calloc(kCacheSlots, sizeof(Entry)));
@@ -152,57 +154,14 @@ void Balloons::flush() {
     for (int i = 0; i < kCacheSlots; i++) cache_[i].used = 0;
 }
 
-// Greedy word wrap at kMaxTextW using the system font's advance widths (cheap: no text
-// buffer). Runs only on a cache miss.
+// Cache misses only. The lookup and parse must use the same font, including fallback.
 void Balloons::wrapInto(const char* src, char* dst, int cap) const {
-    const float maxW = kMaxTextW / (kTextScale * fontScale_); // in font units
-    int n = 0, lastSpace = -1, lines = 1;
-    float lineW = 0.0f, sinceSpace = 0.0f;
-    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(src); *p && n < cap - 1;) {
-        u32 code = *p;
-        int units = 1;
-        if (code >= 0xC0) { // minimal UTF-8 decode; invalid bytes count as one glyph
-            units = code >= 0xF0 ? 4 : code >= 0xE0 ? 3 : 2;
-            code &= (0x3F >> (units - 1));
-            for (int k = 1; k < units; k++) {
-                if ((p[k] & 0xC0) != 0x80) {
-                    units = k;
-                    break;
-                }
-                code = (code << 6) | (p[k] & 0x3F);
-            }
-        }
-        if (n + units >= cap) break;
-        if (code == '\n') {
-            if (++lines > kMaxLines) break;
-            lineW = sinceSpace = 0.0f;
-            lastSpace = -1;
-            dst[n++] = '\n';
-            p++;
-            continue;
-        }
-        const charWidthInfo_s* cw = C2D_FontGetCharWidthInfo(nullptr, C2D_FontGlyphIndexFromCodePoint(nullptr, code));
-        const float adv = cw ? cw->charWidth : 0.0f;
-        if (code == ' ') {
-            lastSpace = n;
-            sinceSpace = 0.0f;
-        } else {
-            sinceSpace += adv;
-        }
-        lineW += adv;
-        for (int k = 0; k < units; k++) dst[n++] = static_cast<char>(p[k]);
-        p += units;
-        if (lineW > maxW && lastSpace >= 0 && code != ' ') {
-            if (++lines > kMaxLines) {
-                n = lastSpace;
-                break;
-            }
-            dst[lastSpace] = '\n';
-            lineW = sinceSpace;
-            lastSpace = -1;
-        }
-    }
-    dst[n] = '\0';
+    const C2D_Font font = render::uiFont();
+    wrapSpeech(src, kMaxStr - 1, dst, cap, kMaxTextW / (kTextScale * fontScale_), kMaxLines,
+               [font](uint32_t code) {
+                   const auto* cw = C2D_FontGetCharWidthInfo(font, C2D_FontGlyphIndexFromCodePoint(font, code));
+                   return cw ? float(cw->charWidth) : 0.0f;
+               });
 }
 
 int Balloons::resolve(const char* s, bool wrap, int hint) {
@@ -282,7 +241,8 @@ void Balloons::draw(C3D_RenderTarget* top, C3D_RenderTarget* right, const C3D_FV
         if (s.entry < 0 || s.speech) continue;
         const Entry& e = cache_[s.entry];
         const bool badge = s.badge && badgeReady_;
-        const float w = e.w + (badge ? kBadgeCell + kBadgeGap : 0.0f) + 2 * kNameInset;
+        const float w = std::min(kTopW - 2 * kScreenPad,
+                                 e.w + (badge ? kBadgeCell + kBadgeGap : 0.0f) + 2 * kNameInset);
         const float h = badge && kBadgeCell + 2.0f > e.h + kNamePad ? kBadgeCell + 2.0f : e.h + kNamePad;
         const auto tagX = [&](float shift) {
             return clampf(s.sx + shift - w * 0.5f, kScreenPad, kTopW - kScreenPad - w);
@@ -351,8 +311,10 @@ void Balloons::drawEye(C3D_RenderTarget* top, const Layout& layout, const C3D_FV
             if (plateReady_ && bw > 2 * plate::kCap && bh <= 20.0f) drawPlate(plateTex_, bx, by, bw, bh);
             else roundRect(bx, by, bw, bh, kNameRadius, kWhiteA);
             if (badge) drawBadge(s.badge, bx + kNameInset, by + (bh - kBadgeCell) * 0.5f);
+            const float room = bw - badgeW - 2 * kNameInset;
+            const float scaleX = fitTextScale(kNameScale, e.w, room);
             C2D_DrawText(&e.text, C2D_WithColor, bx + kNameInset + badgeW, by + (bh - textH) * 0.5f + kNamePad * 0.5f,
-                         kZ, kNameScale, kNameScale, s.nameColor);
+                         kZ, scaleX, kNameScale, s.nameColor);
         }
     }
 

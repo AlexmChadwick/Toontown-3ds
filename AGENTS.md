@@ -474,6 +474,10 @@ For ordinary remote names, try the lowest clear row within 52 pixels
 above the anchor if both the normal lift and lateral nudge fail. Keep
 the same row and horizontal adjustment in both eyes. If no row fits,
 omit that name for this frame. Keep the body, map and live speech.
+Measure speech with the same font used for drawing. Wrap long words
+between UTF-8 characters within the 160 px line. Fit wide names inside
+the plate after reserving its badge. The bottom screen's timing cells,
+log and Toon controls hint must clear the 62 px laff pocket below y 176.
 
 **Top screen (400×240).** Shows only the 3D world, nametags over toons, and a minimal
 HUD (laff meter, a toast for incoming chat).
