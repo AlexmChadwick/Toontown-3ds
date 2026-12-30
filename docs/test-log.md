@@ -7,6 +7,58 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-30, Cog HQ boarding and disguise verification
+
+Linux devkitARM builds passed at dc0f4e34 and 9bfbd946. The latter
+`.3dsx` includes both fixes. Its ELF text, data and BSS total 4,085,452
+bytes. Both passed `memory_calls.sh`. No source warnings. Shader assembly
+reported four inserted newlines and the linker flagged the toolchain
+`crtn.o` stack note.
+
+Linux host tests passed for the four bosses, Cog buildings, Cogdominiums,
+factory and level specs, level games, ten HQ zones, transition, Groups,
+book, pad navigation, battle camera, battle effects, Cog attacks and
+performance. The network suite checked 1,628 vectors and simulated login,
+peers, home and reconnect. The sanitized client test exercised all eight
+elevator classes with immediate and delayed seat clears, forced travel,
+retry, wrong fields, rejection, malformed data, object removal and
+confirmation of quiet and destination interests.
+
+After the GCC fix below, the first ride preview check found a legacy
+304,512 byte trolley over the 256 KiB staging limit. Rebuilt the six cars
+with the current baker (236,032 bytes each). With those files in the test
+copy all 44 `round_host.sh` checks passed including the view sweep. The
+test copy redirected hardcoded temporary paths into the build directory.
+Runtime budgets and original SD data were unchanged.
+
+Old 3DS, Linux Azahar 2126.2 (219d743), mono at 100% clock. The first
+55 second software run of dc0f4e34 reached TTC but ended before boarding
+or a complete stats sample. Boot was 5917/16630/3181 KiB. Replayed all
+eight routes with 9bfbd946 and OpenGL on llvmpipe. Each boot had the
+same readings. The table gives peak heap used, minimum linear free and
+minimum VRAM free in KiB across logged samples. FPS includes startup,
+travel and, on VP, captures.
+
+| Route | Heap / linear / VRAM | FPS range | Arrivals |
+|---|---|---|---|
+| Factory | 6290/14377/4194 | 21.3 to 30.7 | 1 |
+| Mint | 6320/14377/4194 | 21.0 to 30.2 | 1 |
+| DA Office | 6244/14377/4194 | 23.6 to 30.8 | 1 |
+| Cog Golf | 6212/14377/4194 | 21.9 to 30.8 | 1 |
+| VP | 6212/14377/4194 | 15.1 to 29.9 | 1 |
+| CFO | 6213/14377/4194 | 20.5 to 30.8 | 1 |
+| CJ | 6212/14377/4194 | 22.8 to 30.0 | 1 |
+| CEO | 6244/14377/4194 | 21.8 to 30.7 | 1 |
+
+The loopback fixture sent the seat, targeted zone and seat clear in one
+write. Every route opened interest in 61001 and logged arrival once,
+without parse warnings or ejection. VP, Factory, CFO and Mint used the
+initial fixture. CJ, DA Office, CEO and Cog Golf used its packaged form
+in `tools/boss_test/elevator_replay.py`. The VP run's book capture shows
+The Big Cheese at level 50, 17/17 parts, Full and Ready for the boss!
+These tests end at the destination. No live AI admission, combat, payout
+or physical hardware was tested.
+
 ### 2026-12-30, Linux battle fixture link on 6c0bc051
 
 The standalone `battle_hit` test includes battle.cpp but omits the network
@@ -31,8 +83,7 @@ Linux host. Regeneration from the pinned stock source reproduced
 `source/ui/disguise_tables.h` byte for byte. Ruff and strict mypy
 passed for the generator. The four masks contain 17, 14, 12 and 10
 parts. All four top ranks have a positive threshold at displayed
-level 49 and zero at level 50. Native and emulator checks are queued
-with the elevator tests. No device metrics from the generator checks.
+level 49 and zero at level 50. No device metrics from the generator checks.
 
 ### 2026-12-30, Cog HQ elevator handoff based on 334ca725
 
@@ -41,7 +92,6 @@ Linux host. Stock Panda DC loading produced 221 boss vectors with hash
 classes, including the 24 byte country club kart. The Cog building and
 facility runtime Python checks passed. The Mint and DA Office room check
 passed with 26 and 18 entries after baking from the reference resources.
-Native tests and Old 3DS replay are pending the shared build lock.
 These host checks have no device frame rate or memory figures.
 
 ### 2026-12-29, final Old 3DS replays on clean d6543d37

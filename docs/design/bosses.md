@@ -34,8 +34,23 @@ Changing zones drops the elevator and its destination. Street buildings
 still use the closing seats and building ID in `CogBuildings::update`.
 See `tools/boss_test/elevator_client.inc` for all eight classes.
 
-The VP lobby boarding
-anchor is baked from `SellbotHQLobby/elevator_locator`, currently
+To reproduce one trip on Linux, run from the repository root with an
+isolated Azahar configuration, a full SD bake and the built client.
+Set `TT_DATA` and `TT_ETC` to the absolute data and stock DC directories.
+Choose `vp`, `cfo`, `cj`, `ceo`, `factory`, `mint`, `law` or `golf`.
+
+```sh
+.venv/bin/python -I -B tools/boss_test/elevator_replay.py \
+    toontown3ds.3dsx "$TMPDIR/ride-vp" --route vp --capture
+```
+
+The loopback fixture gives a level 50 Toon all four suits and sends
+the seat, destination and seat clear in one write. It requires a
+single boarding request, a matching location and interest, and a
+confirmed arrival. Allow more wall time with `--seconds` on a slow host.
+The fixture ends at entry. Only live AI can verify admission and rewards.
+
+The VP lobby boarding anchor is baked from `SellbotHQLobby/elevator_locator`, currently
 `(0, -82.356003, 28.000799)`. Walk within five units and press A; B exits a seated
 lobby elevator.
 

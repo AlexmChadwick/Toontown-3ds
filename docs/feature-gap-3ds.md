@@ -25,12 +25,14 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The tables below retain the baseline ratings. The branch now handles
+The 84 baseline ratings include 48 implemented, 26 partial and 10
+missing. The tables below retain those ratings. The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
 This addresses the lost trips to the Factory, Mints, DA Offices, Cog Golf,
 VP and CFO. The CJ and CEO use the same path. See
-`tools/boss_test/elevator_client.inc` and the verification scope in
-`docs/test-log.md`. Stock boarding parties remain a separate gap.
+`tools/boss_test/elevator_client.inc`, the [Linux replay](design/bosses.md#entry-authority-and-departure)
+and the verification scope in `docs/test-log.md`. Stock boarding parties
+remain a separate gap.
 
 The disguise page now uses the stock part masks and shows full readiness
 at level 50. Its hints point to the Factory for Sellbot parts and to
