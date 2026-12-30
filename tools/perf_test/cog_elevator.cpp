@@ -13,6 +13,81 @@ using namespace tt::net;
 namespace interior = tt::dc::DistributedSuitInterior;
 using Door = CogInterior::ReserveDoor;
 
+// Live updates, through the same entry point as a network message.
+static bool send(Client& client, uint32_t doId, uint16_t field, const DatagramWriter& w, unsigned length) {
+    client.evTail_ = client.evHead_; // the queue drops events once it is full
+    const auto head = client.evHead_;
+    DatagramReader r(w.data(), length);
+    assert(client.handleCogField(r, doId, field));
+    return client.evHead_ != head;
+}
+
+static void rejectedMessages(Client& client) {
+    uint8_t bytes[256];
+    DatagramWriter w(bytes, sizeof(bytes));
+    auto ids = [&](std::initializer_list<uint32_t> list) {
+        w.reset();
+        w.u16(list.size() * 4);
+        for (auto id : list) w.u32(id);
+    };
+    auto& room = client.cogInterior_;
+    room = {};
+    room.active = true;
+    room.doId = 900;
+    ids({0, 27, 0, 31});
+    w.u16(0);
+    assert(send(client, 900, interior::k_setToons, w, w.size()));
+    const uint32_t seats[8] = {0, 27, 0, 31};
+    auto kept = [&] { return room.numToons == 4 && !memcmp(room.toons, seats, sizeof(seats)); };
+    assert(kept());
+    ids({41, 42});
+    w.u16(0);
+    // Every cut, including a complete list without its last field.
+    for (unsigned length = 0; length < w.size(); ++length)
+        assert(!send(client, 900, interior::k_setToons, w, length) && kept());
+    w.reset(); // one whole ID and half of another
+    w.u16(6);
+    w.u32(41);
+    w.u16(42);
+    w.u16(0);
+    assert(!send(client, 900, interior::k_setToons, w, w.size()) && kept());
+    ids({41, 42});
+    w.u16(0);
+    assert(send(client, 900, interior::k_setToons, w, w.size()));
+    assert(room.numToons == 2 && room.toons[0] == 41 && room.toons[1] == 42 && !room.toons[3]);
+    room = {};
+
+    // The sibling readers that frames also sample.
+    auto& building = client.cogBuildings_[0];
+    building = {};
+    building.active = true;
+    building.doId = 901;
+    building.numVictors = 1;
+    building.victors[0] = 44;
+    building.block = 7;
+    ids({51, 52});
+    for (unsigned length = 0; length < w.size(); ++length) {
+        assert(!send(client, 901, tt::dc::DistributedBuilding::k_setVictorList, w, length));
+        assert(building.numVictors == 1 && building.victors[0] == 44);
+    }
+    w.reset();
+    w.u16(9);
+    w.u32(2500);
+    assert(!send(client, 901, tt::dc::DistributedBuilding::k_setBlock, w, 4) && building.block == 7);
+    building = {};
+    auto& cab = client.cogElevators_[0];
+    cab = {};
+    cab.active = true;
+    cab.doId = 902;
+    strcpy(cab.state, "waitEmpty");
+    w.reset();
+    w.string("closed");
+    w.i16(0);
+    assert(!send(client, 902, tt::dc::DistributedElevator::k_setState, w, w.size() - 1));
+    assert(!strcmp(cab.state, "waitEmpty"));
+    cab = {};
+}
+
 int main() {
     static Client client;
     uint8_t bytes[256];
@@ -132,6 +207,7 @@ int main() {
     DatagramReader bad(bytes, w.size());
     assert(!client.applyCogInteriorField(room, bad, interior::k_setSuits));
     assert(room.numSuits == 1 && room.numReserves == 2);
+    rejectedMessages(client);
     printf("Cog elevator panel, roster and reserve doors passed. Elevator %zu, interior %zu bytes\n",
            sizeof(ext), sizeof(room));
 }
