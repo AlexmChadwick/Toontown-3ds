@@ -7,6 +7,14 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-30, Linux battle fixture link on 6c0bc051
+
+The standalone `battle_hit` test includes battle.cpp but omits the network
+implementation. GCC failed to discard all unused functions at link time.
+The same test passed with Clang and with GCC after adding `-fdata-sections`
+to the existing function sections and linker garbage collection. Linux
+host only, no device metrics.
+
 ### 2026-12-30, boss test fixtures on 9bfbd946
 
 Linux host, no device metrics. All four boss asset checks passed with

@@ -56,7 +56,8 @@ run zone_slot -O2 tools/perf_test/zone_slot.cpp
 run gpu_sync -O2 -D__3DS__ -Itools/perf_test/pacing_stubs tools/perf_test/gpu_sync.cpp source/core/gpu_sync.cpp
 link=-Wl,--gc-sections
 if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
-run battle_hit -O2 -ffunction-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
+# GCC can otherwise keep unrelated battle senders alive through shared data.
+run battle_hit -O2 -ffunction-sections -fdata-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
 run battle_round -Itools/perf_test/stubs tools/perf_test/battle_round.cpp source/world/battle_camera.cpp \
     source/net/*.cpp source/game/*_logic.cpp source/game/name_tables.cpp source/quest/quest_{data,text}.cpp \
     source/world/{toon_dna,suit_path,level_spec}.cpp source/ui/gag_data.cpp tools/nettest/log_host.cpp -lpthread
