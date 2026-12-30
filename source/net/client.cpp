@@ -1392,6 +1392,11 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
             int64_t avgLocal = (int64_t(timeRequestMs_) + int64_t(now_)) / 2;
             clockDeltaMs_ = avgLocal - int64_t(ts) * 10;
             timeSynced_ = true;
+            for (CogBuilding& b : cogBuildings_) { // states that arrived before the clock
+                if (!b.active || b.tickSynced) continue;
+                b.stateTick = networkTick(int16_t(uint16_t(b.stateTick)), now_);
+                b.tickSynced = true;
+            }
             TT_LOG("net: clock synced, rtt %u ms", unsigned(now_ - timeRequestMs_));
             maybeFinishEnterZone();
         }
@@ -3263,6 +3268,16 @@ uint32_t Client::networkToLocal(int16_t ts, uint32_t nowMs) const {
     int16_t ntime = networkTime(nowMs);
     int16_t diff = int16_t(uint16_t(uint16_t(ts) - uint16_t(ntime)));
     return uint32_t(int64_t(nowMs) + int64_t(diff) * 10);
+}
+
+// The full server tick a 16-bit timestamp names. The result depends only on the
+// timestamp, not on when it was read, so equal stamps stay equal. A state can be
+// minutes old when we enter its zone, but never far ahead of the server's clock:
+// read all but the last 30 s of the 655 s wrap as the past.
+uint32_t Client::networkTick(int16_t ts, uint32_t nowMs) const {
+    const uint32_t now = uint32_t(uint64_t(ticksOf(int64_t(nowMs) - clockDeltaMs_)));
+    const int32_t ahead = uint16_t(uint16_t(ts) - uint16_t(now));
+    return now + uint32_t(ahead > 3000 ? ahead - 65536 : ahead);
 }
 
 // ============================================================== outgoing
@@ -5494,6 +5509,22 @@ const CogBuilding* Client::findCogBuilding(uint32_t doId) const {
     return nullptr;
 }
 
+bool newerCogOwner(const CogBuilding& a, const CogBuilding& b) {
+    // Until both ticks are synchronized only their 16 wire bits are known.
+    const int32_t age = a.tickSynced && b.tickSynced ? int32_t(a.stateTick - b.stateTick)
+                                                     : int16_t(uint16_t(a.stateTick - b.stateTick));
+    return age ? age > 0 : a.doId > b.doId;
+}
+
+const CogBuilding* Client::cogBuildingOwner(uint32_t block) const {
+    const CogBuilding* owner = nullptr;
+    for (const CogBuilding& b : cogBuildings_) {
+        if (b.active && b.block == block && b.state != CogBuildingState::Unknown && (!owner || newerCogOwner(b, *owner)))
+            owner = &b;
+    }
+    return owner;
+}
+
 const CogElevator* Client::findCogElevator(uint32_t doId) const {
     for (const CogElevator& e : cogElevators_) if (e.active && e.doId == doId) return &e;
     return nullptr;
@@ -5523,6 +5554,8 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
         const int16_t ts = r.i16();
         if (!r.ok()) return false;
         b.stateStartMs = timeSynced_ ? networkToLocal(ts, now_) : now_;
+        b.stateTick = timeSynced_ ? networkTick(ts, now_) : uint16_t(ts);
+        b.tickSynced = timeSynced_;
         if (!strcmp(state, "toon")) b.state = CogBuildingState::Toon;
         else if (!strcmp(state, "suit")) b.state = CogBuildingState::Suit;
         else if (!strcmp(state, "becomingSuit")) b.state = CogBuildingState::BecomingSuit;

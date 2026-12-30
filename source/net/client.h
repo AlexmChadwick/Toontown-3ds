@@ -425,10 +425,18 @@ struct CogBuilding {
     int8_t track = -1, difficulty = -1, numFloors = -1;
     CogBuildingState state = CogBuildingState::Unknown;
     uint32_t stateStartMs = 0;
+    // setState's server tick (10 ms). Synced ticks are widened past 16 bits,
+    // unsynced ones only hold the wire value. Never compare stateStartMs:
+    // its rounding depends on when the message arrived.
+    uint32_t stateTick = 0;
+    bool tickSynced = false;
     uint32_t victors[8] = {};
     uint8_t numVictors = 0;
     bool active = false;
 };
+// True when a's state replaces b's on the block they share. Ties go to the
+// higher object ID, whatever order the two arrived in.
+bool newerCogOwner(const CogBuilding& a, const CogBuilding& b);
 // DistributedBuildingMgrAI makes one DistributedBuilding per DNA block in the branch zone;
 // the largest street (toontown_central_2100 and friends) has 43 blocks.
 constexpr int kMaxCogBuildings = 64;
@@ -1591,6 +1599,8 @@ public:
     uint32_t findCogDoor(uint8_t doorIndex) const;
     bool knowsDoor(uint32_t doId) const;
     const CogBuilding* findCogBuilding(uint32_t doId) const;
+    // The object whose facade, cab and door hold this block (null if none is known).
+    const CogBuilding* cogBuildingOwner(uint32_t block) const;
     const CogElevator* findCogElevator(uint32_t doId) const;
     bool sendCogElevatorBoard(uint32_t doId);
     bool sendCogElevatorExit(uint32_t doId);
@@ -1948,6 +1958,7 @@ public:
     // Clock: 16-bit centisecond network time (direct ClockDelta, bits=16).
     int16_t networkTime(uint32_t nowMs) const;
     uint32_t networkToLocal(int16_t networkTime, uint32_t nowMs) const;
+    uint32_t networkTick(int16_t ts, uint32_t nowMs) const;
 
     // Traffic counters (message bodies, excluding the u16 length prefix).
     uint32_t bytesIn() const { return bytesIn_; }

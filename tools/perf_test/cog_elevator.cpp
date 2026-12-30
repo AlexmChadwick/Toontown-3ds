@@ -88,6 +88,87 @@ static void rejectedMessages(Client& client) {
     cab = {};
 }
 
+// The same tick read in different frames is a tie, in either order.
+static void blockOwners(Client& client) {
+    uint8_t bytes[64];
+    DatagramWriter w(bytes, sizeof(bytes));
+    auto& low = client.cogBuildings_[0];
+    auto& high = client.cogBuildings_[1];
+    auto arrive = [&](CogBuilding& b, int16_t tick, uint32_t now) {
+        client.now_ = now;
+        w.reset();
+        w.string("suit");
+        w.i16(tick);
+        assert(send(client, b.doId, tt::dc::DistributedBuilding::k_setState, w, w.size()));
+    };
+    auto fresh = [&](bool swapped) {
+        low = high = {};
+        low.active = high.active = true;
+        low.block = high.block = 7;
+        low.doId = swapped ? 903 : 902;
+        high.doId = swapped ? 902 : 903;
+        assert(!client.cogBuildingOwner(7)); // no state yet
+    };
+    const int64_t delta = client.clockDeltaMs_;
+    for (bool synced : {true, false}) for (bool swapped : {false, true}) {
+        client.timeSynced_ = synced;
+        client.clockDeltaMs_ = 0;
+        auto owner = [&] { return client.cogBuildingOwner(7)->doId; };
+        for (int gap : {0, 3, 7, 33, 500}) {
+            fresh(swapped);
+            arrive(low, 100, 1000);
+            arrive(high, 100, 1000 + gap);
+            assert(owner() == 903);
+            fresh(swapped);
+            arrive(high, 100, 1000);
+            arrive(low, 100, 1000 + gap);
+            assert(owner() == 903);
+        }
+        // One tick apart, across the 16-bit wrap, late packet first and last.
+        for (int16_t tick : {int16_t(100), int16_t(32767), int16_t(-1)}) {
+            const uint32_t now = uint32_t(uint16_t(tick)) * 10 + 50;
+            for (bool late : {false, true}) {
+                fresh(false);
+                auto newer = [&] { arrive(low, int16_t(uint16_t(tick + 1)), now + (late ? 0 : 33)); };
+                if (late) newer();
+                arrive(high, tick, now + (late ? 33 : 0));
+                if (!late) newer();
+                assert(owner() == 902);
+            }
+        }
+    }
+    // States more than half a wrap apart keep their order once synced.
+    client.timeSynced_ = true;
+    client.clockDeltaMs_ = 0;
+    fresh(false);
+    arrive(high, 100, 1000);
+    arrive(low, int16_t(uint16_t(40100)), 401000);
+    assert(client.cogBuildingOwner(7)->doId == 902);
+    // The first is also right when both are generated at the later time.
+    arrive(high, 100, 401000);
+    assert(client.cogBuildingOwner(7)->doId == 902);
+
+    // Ticks read before the clock are widened when it arrives.
+    client.timeSynced_ = false;
+    fresh(false);
+    arrive(high, 100, 5000);
+    assert(!high.tickSynced);
+    client.timeManagerId_ = 77;
+    client.timeContext_ = 1;
+    client.timeRequestMs_ = client.now_ = 5000;
+    w.reset();
+    w.u8(1);
+    w.i32(200);
+    w.u32(0);
+    DatagramReader clock(bytes, w.size());
+    client.handleSetField(clock, 77, tt::dc::TimeManager::k_serverTime);
+    assert(client.timeSynced_ && high.tickSynced && high.stateTick == 100);
+    client.timeManagerId_ = 0;
+    client.clockDeltaMs_ = delta;
+    client.timeSynced_ = false;
+    low = high = {};
+}
+
 int main() {
     static Client client;
     uint8_t bytes[256];
@@ -208,6 +289,7 @@ int main() {
     assert(!client.applyCogInteriorField(room, bad, interior::k_setSuits));
     assert(room.numSuits == 1 && room.numReserves == 2);
     rejectedMessages(client);
+    blockOwners(client);
     printf("Cog elevator panel, roster and reserve doors passed. Elevator %zu, interior %zu bytes\n",
            sizeof(ext), sizeof(room));
 }
