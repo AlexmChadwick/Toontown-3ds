@@ -169,6 +169,53 @@ static void blockOwners(Client& client) {
     low = high = {};
 }
 
+// setVictorList and setState are both optional fields of a generate.
+static void victoryOrder(Client& client) {
+    namespace bldg = tt::dc::DistributedBuilding;
+    uint8_t bytes[128];
+    DatagramWriter w(bytes, sizeof(bytes));
+    auto generate = [&](bool stateFirst, const char* state, int16_t tick) {
+        w.reset();
+        w.u16(2);
+        for (int i = 0; i < 2; ++i) {
+            if ((i == 0) == stateFirst) {
+                w.u16(bldg::k_setState);
+                w.string(state);
+                w.i16(tick);
+            } else {
+                w.u16(bldg::k_setVictorList);
+                w.u16(8);
+                w.u32(0);
+                w.u32(45);
+            }
+        }
+        DatagramReader r(bytes, w.size());
+        assert(client.handleCogBuildingEnter(904, r, nullptr, 0, true));
+        return client.findCogBuilding(904)->victoryRun;
+    };
+    auto& victor = client.toons_[0];
+    const uint32_t me = client.avatarId_;
+    for (bool stateFirst : {true, false}) for (auto state : {"becomingToon", "becomingToonFromCogdo"}) {
+        client.clearCogObjects();
+        client.avatarId_ = 45; // the local victor
+        victor = {};
+        assert(generate(stateFirst, state, 10));
+        client.clearCogObjects();
+        client.avatarId_ = 44;
+        assert(!generate(stateFirst, state, 10));
+        // A victor who appears later cannot lengthen the exit already running.
+        victor.active = true;
+        victor.doId = 45;
+        assert(!generate(stateFirst, state, 10));
+        assert(generate(stateFirst, state, 20)); // a new exit
+        victor = {}; // nor can one who leaves shorten it
+        assert(generate(stateFirst, state, 20) && client.findCogBuilding(904)->victoryRun);
+        assert(!generate(stateFirst, "suit", 30));
+    }
+    client.clearCogObjects();
+    client.avatarId_ = me;
+}
+
 int main() {
     static Client client;
     uint8_t bytes[256];
@@ -194,6 +241,7 @@ int main() {
         w.i16(0);
         DatagramReader r(bytes, w.size());
         assert(client.applyCogBuildingField(building, r, tt::dc::DistributedBuilding::k_setState));
+        client.snapshotVictoryRun(building);
     };
     exterior("becomingCogdo");
     assert(building.state == CogBuildingState::Cogdo && building.cogdoDrop);
@@ -290,6 +338,7 @@ int main() {
     assert(room.numSuits == 1 && room.numReserves == 2);
     rejectedMessages(client);
     blockOwners(client);
+    victoryOrder(client);
     printf("Cog elevator panel, roster and reserve doors passed. Elevator %zu, interior %zu bytes\n",
            sizeof(ext), sizeof(room));
 }

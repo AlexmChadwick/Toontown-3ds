@@ -5569,21 +5569,24 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
         b.cogdoVictory = !strcmp(state, "waitForVictorsFromCogdo"); // cogdo
         b.cogdoDrop = !strcmp(state, "becomingCogdo");
         b.suitVictory = !strcmp(state, "waitForVictors");
-        b.victoryRun = false;
-        if (b.state == CogBuildingState::BecomingToon || b.state == CogBuildingState::BecomingToonFromCogdo) {
-            // getVictoryRunTrack builds a fixed list once. A later interest
-            // change must never restart or shorten the exit animation.
-            for (int n = 0; n < b.numVictors; ++n) {
-                const uint32_t id = b.victors[n];
-                if (id && (id == avatarId_ || findToon(id))) b.victoryRun = true;
-            }
-        }
         if (strcmp(state, "toon") && strcmp(state, "suit") && strcmp(state, "cogdo")) // transitions only
             TT_LOG("net: building %lu block %lu -> %s", static_cast<unsigned long>(b.doId),
                    static_cast<unsigned long>(b.block), state);
         return r.ok();
     }
     return skipField(r, fieldId);
+}
+
+// getVictoryRunTrack builds a fixed list once, when the state begins. A later
+// interest change must never restart or shorten the exit animation. Call this
+// after the whole message: setVictorList can follow setState in a generate.
+void Client::snapshotVictoryRun(CogBuilding& b) const {
+    b.victoryRun = false;
+    if (b.state != CogBuildingState::BecomingToon && b.state != CogBuildingState::BecomingToonFromCogdo) return;
+    for (int n = 0; n < b.numVictors; ++n) {
+        const uint32_t id = b.victors[n];
+        if (id && (id == avatarId_ || findToon(id))) b.victoryRun = true;
+    }
 }
 
 bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t fieldId) {
@@ -5723,6 +5726,10 @@ bool Client::handleCogBuildingEnter(uint32_t doId, DatagramReader& r, const uint
         for (uint16_t n = 0; n < count && ok; ++n) ok = applyCogBuildingField(tmp, r, r.u16());
     }
     if (!ok || !r.ok()) return false;
+    snapshotVictoryRun(tmp);
+    // The same transition generated again keeps the exit already on screen.
+    if (dst->active && dst->state == tmp.state && uint16_t(dst->stateTick) == uint16_t(tmp.stateTick))
+        tmp.victoryRun = dst->victoryRun;
     tmp.active = true;
     *dst = tmp;
     if (tmp.state != CogBuildingState::Toon) {
@@ -5778,6 +5785,7 @@ bool Client::handleCogField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
         // the live copy alone, not only suppress its event.
         CogBuilding next = b;
         if (applyCogBuildingField(next, r, fieldId)) {
+            if (fieldId == dc::DistributedBuilding::k_setState) snapshotVictoryRun(next);
             b = next;
             pushEvent(EventType::CogBuildingState, doId);
         }

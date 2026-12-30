@@ -2150,6 +2150,7 @@ private:
     bool handleCogInteriorEnter(uint32_t doId, DatagramReader& r, const uint16_t* req, uint16_t reqCount,
                                 bool other);
     bool applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t fieldId);
+    void snapshotVictoryRun(CogBuilding& b) const;
     bool applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t fieldId);
     bool applyCogInteriorField(CogInterior& i, DatagramReader& r, uint16_t fieldId);
     bool handleCogField(DatagramReader& r, uint32_t doId, uint16_t fieldId);
