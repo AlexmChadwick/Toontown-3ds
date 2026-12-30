@@ -2,7 +2,7 @@
 
 Source: the QA report `3ds-perf.md` of December 29, 2026, on
 `astra/3ds-perf-20261228` at ece8a5b2. The report numbers its findings
-1 to 4. The fixes are on `astra/3ds-perf-qafix-20261229`.
+1 to 4. The fixes are on `astra/3ds-perf-qafix-final-20261230`.
 
 | Finding | Commit | Regression test |
 | --- | --- | --- |
@@ -37,3 +37,24 @@ Source: the QA report `3ds-perf.md` of December 29, 2026, on
    failed allocation leaves the slot free.
 
 The report lists no separate prose or visual problems to remove.
+
+## Verification
+
+December 30, 2026, on Linux at 97df8dc3. Host checks and an ARM build only.
+Results and limits are in the `docs/test-log.md` entry for that date.
+
+Each fix was undone alone in a scratch copy, and its test had to fail:
+
+| Finding | Change undone | Result |
+| --- | --- | --- |
+| 1 | share the allowance only after the zone's own first fence | `reloadedZone` fails |
+| 2 | never settle a swap that cannot fit | `settledSwap` fails |
+| 2 | never retry after the view or space changes | `settledSwap` fails |
+| 2 | no space reserved for missing coverage | `coverageReserve` fails |
+| 3 | stop the place track while the preview is pending | `battleOpening` fails |
+| 4 | allocate before the slot check, for reads and for prefixes | `asset_open` fails for both |
+
+## Still owed
+
+Every item under Owed (hardware) in the report is still open. No physical
+Old or New 3DS, lid or emulator run was part of this work.

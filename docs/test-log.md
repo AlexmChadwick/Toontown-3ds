@@ -7,6 +7,30 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-30, host checks for the 3DS performance QA fixes
+
+97df8dc3 against ece8a5b2 on Linux x86_64. No emulator, console or CIA.
+The .3dsx build finished with no compiler warnings in source, and
+memory_calls.sh passed. tools/perf_test/run.sh, boss, network, platform,
+Groups, pad navigation, camera sphere and both zone suites passed.
+
+round_host.sh stops at battle_hit on Linux because GNU ld keeps a section
+it should drop. With the harness from 53726339 copied into the build tree
+only, 43 of 44 checks passed. ride_preview rejected the installed December
+22 trolley, which is 304512 bytes against a limit of 262144. A trolley
+baked from this tree is 236032 bytes and that check then passed.
+
+These did not pass here and failed the same way on ece8a5b2:
+
+* Suit paths and the second stage of maze and ring need a server Panda
+  build that is not on this machine.
+* interiorlife finds two older interior props in the installed data.
+* mintoffice needs mint/room_spec.bin, which that data lacks.
+* test_golf_session_replay fails even with the newer harness.
+
+Golf, tailor, estates and ui_size failed as committed, on paths, data or
+compiler flags. They passed with baked hole physics and that harness.
+
 ### 2026-12-29, final Old 3DS replays on clean d6543d37
 
 Old Azahar 12bde37, 100% clock, software, mono, offscreen and silent.
