@@ -279,12 +279,28 @@ static void battleOpening() {
     assert(!music.update(false, true, 5001));
     stopMusic(0);
     // A premature exit must keep the existing track and release the slot.
+    constexpr char place[] = "st_2000.tsnd";
+    assert(playMusic(place, true, 0) && musicStarts == 3);
+    FILE* const stream = gMusic.file;
+    const long position = ftell(stream);
+    const auto samples = gMusic.hdr.numSamples;
+    const auto playingPlace = [&] {
+        return musicPlaying() && gMusic.file == stream && ftell(stream) == position && musicStarts == 3 &&
+               gMusic.hdr.numSamples == samples && gMusic.fade == 1.0f && gMusic.fadePerMs == 0.0f;
+    };
     for (bool ready : {false, true}) {
-        assert(!music.update(true, true, 0));
-        if (ready) assert(step());
-        assert(!music.update(false, true, 1));
-        assert(!gMusicTicket && !step() && musicStarts == 2);
+        assert(!music.update(true, true, 0) && playingPlace());
+        const auto ticket = gMusicTicket;
+        assert(ticket && Loader::pending() == 1);
+        if (ready) assert(step() && musicPrepared(kBattleTrack) && playingPlace());
+        assert(!music.update(false, true, 1) && playingPlace());
+        assert(!gMusicTicket && !gMusicPath[0] && Loader::poll(ticket) == LoadStatus::Invalid);
+        for (const auto& s : tt::world::gSlots)
+            assert(s.state == tt::world::SlotState::Free && !s.bytes.data && s.fd < 0);
+        assert(!step());
     }
+    stopMusic(0);
+    musicStarts = 2; // the counts below exclude the place track
     // A timeout across the millisecond counter wrap takes the normal path once.
     assert(!music.update(true, true, UINT32_MAX - 99));
     assert(!music.update(true, true, 99) && gMusicTicket && musicStarts == 2);
