@@ -1,0 +1,189 @@
+# Toontown 3DS feature audit
+
+Audited on 2026-12-30 at `ece8a5b2` against Open Toontown
+`2b366a23c8535573b24ce1b77474b5700f474630`, the repository's submodule pin.
+`etc/Configrc.prc:23` specifies `sv1.0.47.38`. The stock `otp.dc` and
+`toon.dc` hash is 547155168. Stock paths below start at
+`ref/open-toontown/toontown/`. Client paths start at `source/` unless
+they begin with `tools/`, `tests/` or `docs/`.
+
+**First priority for an eligible Toon** is reliable entry into all four
+facilities and the VP and CFO fights. The server sends each rider a zone
+and clears the seat immediately. A single network update can deliver both
+messages. Six entrances then lose the ride. The CJ and CEO already accept
+the targeted zone. The [boarding analysis](#boarding-and-progression)
+gives the exact senders, consumers and a second issue with max suits.
+
+**Implemented** means the native path covers the named action, including
+the server exchange where required. **Partial** means there is a usable
+subset or a specific blocker. **Missing** means no playable path was found.
+A descriptor, asset, script label or simulated reward alone earns no credit.
+The tables assume the appropriate baked files are installed. They describe
+source coverage, with server limitations called out separately. They do
+not certify visual parity, device performance or a live multiplayer win.
+Historical runs in `docs/test-log.md` used development settings in some cases.
+
+## Places, tasks and services
+
+Stock `toonbase/ToontownGlobals.py` (`HoodHierarchy`) and
+`toonbase/TTLocalizerEnglish.py:82-105` supply the branches and names.
+`tools/pipeline/street_catalog.py` and `tools/pipeline/bake_street.py`
+cover all 17 street branches. `world/place.cpp`, `world/zone.cpp` and
+`net/client.cpp` (`changeStreetCell`) connect them to traversal, streaming
+and server interests. A place rating covers access and navigation. Activities
+in those places have their own ratings.
+
+| Feature | Status | Client evidence and gap against stock |
+|---|---|---|
+| Login, pick, create, name, delete and reconnect | Implemented | `game/front_end.cpp`, `game/name_check.cpp`, `net/client.cpp` implement the avatar flow and reconnect by avatar ID. See stock `makeatoon/` and `login/`. |
+| Toontorial and Tutorial Terrace | Implemented | `world/tutorial.cpp`, `world/tutorial_zones.h`, `net/client_tutorial.cpp` and `quest/script_player.cpp` handle tutorial instances, dialogue and skip. See stock `tutorial/`. |
+| Toontown Central 2000, Silly Street 2100, Loopy Lane 2200, Punchline Place 2300 | Implemented | `street_catalog.py` TT, `world/butterflies.cpp` and `world/anim_props.cpp`. All three branches present. |
+| Donald's Dock 1000, Barnacle Boulevard 1100, Seaweed Street 1200, Lighthouse Lane 1300 | Implemented | `street_catalog.py` DD, `world/boat.cpp` and `world/water.cpp` include ferry and swimming. |
+| The Brrrgh 3000, Walrus Way 3100, Sleet Street 3200, Polar Place 3300 | Implemented | `street_catalog.py` BR, `world/br_snow.cpp` and the Polar Place link in `tools/pipeline/bake_coghq.py`. |
+| Minnie's Melodyland 4000, Alto Avenue 4100, Baritone Boulevard 4200, Tenor Terrace 4300 | Implemented | `street_catalog.py` MM and `world/sky.cpp`. All three branches present. |
+| Daisy Gardens 5000, Elm Street 5100, Maple Street 5200, Oak Street 5300 | Implemented | `street_catalog.py` DG and `world/dg_flower.cpp` include the interactive flower. Oak Street connects to Sellbot HQ. |
+| Donald's Dreamland 9000, Lullaby Lane 9100, Pajama Place 9200 | Implemented | `street_catalog.py` DL and `world/anim_props.cpp`. Stock has two streets here. Pajama Place connects to Cashbot HQ. |
+| Chip 'n Dale's Acorn Acres 6000 and MiniGolf 17000 | Implemented | `street_catalog.py` OZ/GZ, `world/waterfall.cpp` and `world/water.cpp`. The golf zone links to Bossbot HQ. |
+| Picnic table games | Missing | `tools/pipeline/runtime_props.py` places tables and solids. No seat or game controller for stock `safezone/DistributedPicnicTable.py` in `main.cpp`. |
+| Goofy Speedway 8000 | Implemented | `street_catalog.py` GS, `world/gs_blimp.cpp` and `world/gs_leaderboard.cpp` include pad signs and standings. |
+| Interiors, doors, landmarks and tailor | Implemented | `tools/pipeline/bake_interior.py`, `world/transition.cpp`, `world/interior_life.cpp`, `ui/tailor_panel.cpp` cover traversal, knock-knock doors and clothing selection. See stock `building/DistributedDoor.py`. |
+| Map travel and district selection | Partial | `ui/book_pages/page_map.cpp` and `main.cpp` handle teleport access. `ui/book_pages/page_options.cpp` lists districts without a stock district switch action. |
+| Toon HQ officers, task offers, track choice and turn-in | Implemented | Stock `toon/DistributedNPCToonAI.py` and `quest/QuestManagerAI.py`. `quest/quest_talk.cpp` handles assignment, choices, rejection and completion. `ui/quest_panel.cpp` and `main.cpp` send choices and movie acknowledgements. |
+| Toon HQ Toon Platoon leaderboard | Implemented | Stock `building/DistributedHQInteriorAI.py`. `net/client_interior.cpp` decodes the leader list and `world/interior_life.cpp` displays it. |
+| ToonTask chains, progress, rewards and posters | Partial | Stock `quest/Quests.py`. `quest/quest_data.cpp`, `quest/quest_text.cpp`, `net/quest_net.cpp` and `ui/book_pages/page_quests.cpp` cover visits, delivery, recovery, Cogs, buildings, facilities, help and training. Friend, phone and mailbox objectives have text but lack the full actions below. The AI owns credit. |
+| Fishing, bucket, selling, album and trophies | Partial | `world/fishing.cpp`, `world/fish_logic.cpp`, `net/client_clerks.cpp` and `ui/book_pages/page_fish.cpp` cover casts, catches and clerk/album data. Stock `ai/ToontownAIRepository.py:405-406` returns no spots. Practice cannot persist fish, earn sale beans or advance the collection. |
+| Fish Bingo | Missing | Stock `fishing/DistributedPondBingoManager.py` has no board or claim action in `ui/fishing_panel.cpp` or `world/fishing.cpp`. |
+
+## Battle and gag inventory
+
+Stock `toonbase/ToontownBattleGlobals.py` defines `Levels`, damage and
+`AvPropTargetCat`. `ui/gag_data.cpp` has all 49 names, thresholds, carry
+limits and damage ranges. `ui/battle_panel.cpp` checks access, XP and stock.
+`world/battle.cpp` selects targets and sends `requestAttack` through
+`net/client.cpp`. Rows rate using owned gags, with names in level order.
+
+| Feature | Status | Levels 1 through 7 or scope | Evidence and remaining gap |
+|---|---|---|---|
+| Gag shop and trolley restock | Implemented | Buy levels 1 to 6, undo cart changes, pay and exit | Stock `toon/InventoryBase.py` and `toon/DistributedNPCClerkAI.py`. `ui/shop_rules.cpp`, `ui/shop_panel.cpp` and `ui/minigame_purchase_panel.cpp` preserve earned level 7 counts in the 49-byte inventory. Level 7 is intentionally off sale. |
+| Street battles | Implemented | Contact, join, attack, pass, run, movies, rewards, sad return | Stock `battle/DistributedBattleBaseAI.py`. `world/battle.cpp`, `world/battle_camera.cpp`, `world/cog_attacks.cpp` and `main.cpp` drive the loop. |
+| Toon-Up | Partial | Feather, Megaphone, Lipstick, Bamboo Cane, Pixie Dust, Juggling Balls, High Dive | All seven present. `BattlePanel::targetFor` automatically uses the first eligible teammate for single heals. No choice of injured ally. See `battle/MovieHeal.py` and `world/battle_movies.cpp`. |
+| Trap | Implemented | Banana Peel, Rake, Marbles, Quicksand, Trapdoor, TNT, Railroad | `BattlePanel::usable` checks traps and lure. `world/battle_movies.cpp` includes the train. See `battle/MovieTrap.py`. |
+| Lure | Implemented | $1 Bill, Small Magnet, $5 Bill, Big Magnet, $10 Bill, Hypno-goggles, Presentation | `world/battle.cpp` (`attackAffectsGroup`) and `world/battle_movies.cpp` cover single and group lure. See `battle/MovieLure.py`. |
+| Sound | Implemented | Bike Horn, Whistle, Bugle, Aoogah, Elephant Trunk, Foghorn, Opera Singer | All group attacks in `attackAffectsGroup` and `world/battle_movies.cpp`. See `battle/MovieSound.py`. |
+| Throw | Implemented | Cupcake, Fruit Pie Slice, Cream Pie Slice, Whole Fruit Pie, Whole Cream Pie, Birthday Cake, Wedding Cake | `world/battle_fx.cpp` and `attackAffectsGroup` include the level 7 group attack. See `battle/MovieThrow.py`. |
+| Squirt | Implemented | Squirting Flower, Glass of Water, Squirt Gun, Seltzer Bottle, Fire Hose, Storm Cloud, Geyser | `world/battle_fx.cpp` and `world/battle.cpp` cover spray, impacts and the group Geyser. See `battle/MovieSquirt.py`. |
+| Drop | Implemented | Flower Pot, Sandbag, Anvil, Big Weight, Safe, Grand Piano, Toontanic | `world/battle_movies.cpp` includes the ship and `attackAffectsGroup` selects all Cogs for it. See `battle/MovieDrop.py`. |
+| Organic gag cultivation | Missing | Tree planting, care and harvesting | No estate gag tree interaction in `world/estate.cpp`. See stock `estate/DistributedGagTree.py`. |
+
+## Trolley
+
+Stock `minigame/MinigameCreatorAI.py:72-89` selects the distributed game
+classes. Names and IDs follow `toonbase/TTLocalizerEnglish.py` and
+`toonbase/ToontownGlobals.py`. `game/minigame_session.cpp` dispatches IDs
+1 through 16. Game filenames below are relative to `source/game/`.
+These ratings cover the playable game and its messages. They do not imply
+every score or remote animation was tested with four players.
+
+| Feature | Status | Native path and gap |
+|---|---|---|
+| Boarding, rules, game, payout purchase and return | Implemented | `world/trolley.cpp`, `minigame_session.cpp` and `net/client.cpp` handle stock `safezone/DistributedTrolleyAI.py` and `minigame/DistributedMinigameAI.py`. `docs/dec20-trolley-runs.md` covers two short rides. |
+| 1 Race Game | Implemented | `race_game.cpp` sends choices and receives chance squares and server choices. |
+| 2 Cannon Game | Implemented | `cannon_game.cpp` sends aim, firing and water landing. |
+| 3 Tag Game | Implemented | `tag_game.cpp` handles tag changes and treasure requests. |
+| 4 Match Minnie | Implemented | `pattern_game.cpp` handles pattern playback, button input and results. |
+| 5 Ring Game | Implemented | `ring_game.cpp` reports rings collected. |
+| 6 Maze Game | Implemented | `maze_game.cpp` reports treasure and suit collisions. |
+| 7 Tug-of-War | Implemented | `tug_game.cpp` sends readiness, key rate and contest end. |
+| 8 Catching Game | Implemented | `catch_logic.cpp` and `minigame_session.cpp` schedule drops and send claims and completion. |
+| 9 Treasure Dive | Implemented | `diving_game.cpp` handles treasure recovery, fish and crabs. |
+| 10 Toon Slingshot | Implemented | `target_game.cpp` reports score and completion. |
+| 11 Toon Memory Game | Implemented | `pairing_game.cpp` opens cards and reports completion. |
+| 12 Jungle Vines | Implemented | `vine_game.cpp` reports jumps, grabs, falls and the last vine. |
+| 13 Ice Slide | Implemented | `ice_game.cpp` handles shots, penalties, end positions and scoring. |
+| 14 Cog Thief | Implemented | `cog_thief_game.cpp` and `cog_thief_logic.cpp` handle pie throws and thieves. |
+| 15 Toon Escape | Implemented | `two_d_game.cpp` handles platform sections, enemies, treasure and victory. |
+| 16 Photo Fun | Implemented | `photo_game.cpp` handles photo scores and film depletion. |
+| 100 Trolley Tracks | Missing | `net/dc_generated.h` describes `DistributedTravelGame` but `minigame_session.cpp` has no route voting or metagame controller. See stock `minigame/DistributedTravelGameAI.py`. The template is a development class. |
+
+## Estates, sports and parties
+
+| Feature | Status | Stock contract, client evidence and gap |
+|---|---|---|
+| Go Home, estate grounds and house doors | Partial | `net/client.cpp` (`requestHome`) and `world/estate.cpp` support a manager reply, six fixed plots and an owner door. Stock `estate/EstateManagerAI.py` is a stub. `main.cpp` reports unavailable. A fixture in `tools/nettest/run_tests.sh` exercises the reply. |
+| House interior, closet and accessories | Partial | `world/estate.cpp` loads a fixed shell. `net/client.cpp` skips wallpaper and window blobs. `ui/closet_panel.cpp` resends the current DNA. Missing full outfit, surface and trunk editors from `estate/DistributedHouseInterior.py`, `ClosetGUI.py` and `TrunkGUI.py`. |
+| Furniture and attic | Partial | `Client::applyFurnitureField` records poses but `Estate::draw` draws four fixed models. Missing selection, placement, attic and director controls from `estate/DistributedFurnitureManager.py`. |
+| Gardening | Missing | No planting, jellybean recipes, watering, harvesting, selling, statues or tool progression in `world/estate.cpp`. See `estate/DistributedGarden.py`, `DistributedFlower.py` and `DistributedGagTree.py`. |
+| Doodles and pet shop | Partial | `net/client_clerks.cpp`, `ui/service_clerk_panel.cpp` and `world/pets.cpp` cover offers, adoption requests and a tinted pet model. `Pets::update` is empty. No care, training or selectable battle trick. `pets/PetManagerAI.py` returns empty offers. |
+| Cattlelog, phone, orders and gifts | Missing | No shopping or delivery path matching `catalog/CatalogScreen.py` or `estate/DistributedPhone.py` in `world/estate.cpp` or `net/client.cpp`. `catalog/CatalogManagerAI.py` also leaves delivery empty. |
+| Mailbox | Partial | `net/client.cpp` records the object and defines `sendMailboxEnter` and `sendMailboxExit`. No player action to read or accept deliveries in `main.cpp`. `estate/DistributedMailboxAI.py` is a stub. |
+| Bank | Partial | `net/client.cpp` tracks bank money and has enter/exit helpers. No transfer panel matching `estate/BankGUI.py`. |
+| Kart purchase, accessories, pads and results | Implemented | `net/client_clerks.cpp`, `world/clerk_kart_preview.cpp`, `net/client_racing.cpp` and `world/racing.cpp` implement the stock `toon/DistributedNPCKartClerkAI.py` and `racing/DistributedRacePadAI.py` exchanges including ticket updates. |
+| Speedway Practice, Toon Battle and Circuit | Partial | `world/racing.cpp` and `world/racing_logic.cpp` cover steering, laps, gags, results and next race. Wall response approximates stock physics. Multiplayer series and payout need a live check. See `racing/DistributedRaceAI.py` and `docs/design/racing.md`. |
+| Chip 'n Dale's mini golf | Partial | `net/client_golf.cpp`, `world/golf.cpp` and `game/golf_logic.cpp` handle karts, courses, peer turns, swings, replay and rewards. Trajectories still differ on layouts 12, 14 and 32 per `docs/dec21-golf-runs.md`. See `golf/DistributedGolfHoleAI.py`. |
+| Party planner | Partial | `ui/service_clerk_panel.cpp` and `net/client_clerks.cpp` handle clerk messages and decline. No party purchase editor. `uberdog/DistributedPartyManagerAI.py` returns false from `canBuyParties`. |
+| Hosting, invitations, attendance and party games | Missing | No party place or activities in `main.cpp` or `world/place.cpp` for `parties/PartyPlanner.py` and `parties/DistributedParty.py`. Stock `ai/ToontownAIRepository.py` also returns no party hats. |
+
+## Cog buildings, headquarters and bosses
+
+Stock `coghq/DistributedCogHQDoorAI.py` checks locked doors and sets
+the disguise on exit. `world/transition.cpp`, `net/client.cpp`,
+`tools/pipeline/bake_coghq.py` and `tools/pipeline/bake_hq_elevators.py`
+handle the physical route and door exchange. Numbers for facility variants
+identify layouts. The actual ride must use the server's dynamic zone.
+
+| Feature | Status | Stock contract, client evidence and gap |
+|---|---|---|
+| Cog buildings | Implemented | `world/cog_buildings.cpp`, `world/cog_interior.cpp` and `main.cpp` handle takeovers, seats, floors, battles, reserves and victor return. See `building/DistributedSuitInteriorAI.py`. The street elevator uses its building and seat, separate from targeted HQ rides. |
+| Cogdominiums and Field Offices | Partial | `world/cogdo_runtime.cpp` and `world/cogdo_maze.cpp` support the maze and suite battle used by `cogdominium/DistributedCogdoInteriorAI.py`. Flying is absent, crane and boardroom are development paths. See `docs/design/cogdo.md`. |
+| Sellbot courtyard 11000, lobby 11100, factory approach 11200 | Implemented | `coghq/SellbotCogHQLoader.py`, `tools/pipeline/bake_coghq.py` and `world/transition.cpp` cover Oak Street, the tunnels and lobby. |
+| Sellbot Factory 11500, front and side | Partial | `coghq/DistributedFactoryAI.py`. `world/level.cpp` and `world/level_games.cpp` implement the factory, switches, crates, lifts and foreman. `CogBuildings::update` can lose the assigned zone after seat clearing. |
+| Cashbot yard 12000 and lobby 12100 | Implemented | `coghq/CashbotCogHQLoader.py`, `world/cashbot_trains.cpp` and `world/transition.cpp` cover the train yard and lobby. |
+| Cashbot Coin, Dollar and Bullion Mints 12500, 12600, 12700 | Partial | `coghq/DistributedMintAI.py`. `net/client.cpp` maps all three entrances. `tools/pipeline/bake_facility_floors.py`, `net/client_level.cpp` and `world/level.cpp` supply rooms, hazards and battles. Same lost destination. |
+| Lawbot plaza 13000, lobby 13100 and office exterior 13200 | Implemented | `coghq/LawbotCogHQLoader.py`, `tools/pipeline/bake_coghq.py` and `world/transition.cpp` cover the two plaza door destinations. |
+| Lawbot DA Offices A to D, 13300 to 13600 | Partial | `coghq/DistributedLawOfficeAI.py`. `world/level.cpp`, `world/level_games.cpp` and `net/client_level.cpp` cover floors, lasers, cameras and battles. Same lost destination at the exterior elevator. |
+| Bossbot hub 10000 and lobby 10100 | Implemented | `coghq/BossbotCogHQLoader.py`, `tools/pipeline/bake_coghq.py` and `world/transition.cpp` cover the MiniGolf tunnel and lobby. |
+| Bossbot Cog Golf, Front Three, Middle Six, Back Nine 10500 to 10700 | Partial | `coghq/DistributedCountryClubAI.py`. `world/level.cpp`, `world/level_games.cpp` and `net/client_level.cpp` handle mazes, moles, greens, floors and battles. The kart can lose the destination too. |
+| Stock boarding parties | Missing | `building/DistributedBoardingPartyAI.py` defines invitations, acceptance, kick, leave, group board and Go. `net/client.cpp` has individual elevator requests. No stock party controller or invite UI. See `hood/CashbotHQDataAI.py` for party creation. |
+| Sellbot VP | Partial | `suit/DistributedSellbotBossAI.py`. `world/boss_battle.cpp`, `world/boss_logic.cpp` and `net/client_boss.cpp` cover two Cog rounds, cage, pies, hatch stuns and reward. Seat clearing can prevent entry. The introduction omits the Toon walk-in (`docs/design/bosses.md`). |
+| Cashbot CFO | Partial | `suit/DistributedCashbotBossAI.py`. `world/boss_battle.cpp`, `world/cfo_mechanics.cpp` and `net/client_cfo.cpp` cover Cogs, crane, goons, safes and reward confirmation. Same entry issue. `world/cfo_logic.cpp` approximates the cable and the earned unite lacks a use action. |
+| Lawbot CJ | Partial | `suit/DistributedLawbotBossAI.py`. `world/cj_battle.cpp`, `world/cj_logic.cpp` and `net/client_cj.cpp` implement boarding, Cogs, jury cannons, evidence and scales. Chair hits use simplified boxes. No action to spend the resulting summons. |
+| Bossbot CEO | Partial | `suit/DistributedBossbotBossAI.py`. `world/ceo_battle.cpp`, `world/ceo_logic.cpp` and `net/client_ceo.cpp` handle waiters, belts, feeding, diner fights, water, golf and pink slips. Only eight nearest seated diners are displayed. Full multiplayer serving through payout needs verification. |
+
+### Boarding and progression
+
+1. Stock `building/DistributedBossElevatorAI.py:20-40`,
+   `coghq/DistributedFactoryElevatorExtAI.py:32-33`,
+   `DistributedMintElevatorExtAI.py:40-42`,
+   `DistributedLawOfficeElevatorExtAI.py:32-33` and
+   `DistributedCogKartAI.py:42-44` send a destination to each rider.
+   `building/DistributedElevatorAI.py:144-151` immediately broadcasts
+   `fillSlotN(0, 0)`. Forced group travel also sends a targeted zone.
+2. `Client::applyCogElevatorField` stores the destination and updates the
+   seat independently. At the audit revision `CogBuildings::update` requires
+   `aboard` and `BossBattle::board` requires a seat for a regular VP/CFO
+   trip. Either test can run after the seat is gone. `CjBattle::board` and
+   `CeoBattle::board` already use the targeted message. A seat by itself
+   must never manufacture an HQ destination.
+3. Keep the stock access, laff and promotion checks on the server. Exercise
+   the real field parser with a destination and seat clear in one update,
+   split delivery, forced travel, rejection, unrelated riders, repeated
+   frames and leaving the zone. Verify the client's interest change and
+   preserve the independent street building rules.
+
+| Feature | Status | Stock contract, client evidence and gap |
+|---|---|---|
+| Suit parts and disguises | Partial | `net/client_book.cpp` receives masks. `world/suits.cpp`, `world/remote_toons.cpp` and `main.cpp` render full or rental suits. `ui/book_pages/page_disguise.cpp` counts low contiguous bits. With the actual `coghq/CogDisguiseGlobals.py` masks it shows 5/10 Sellbot, 9/12 Cashbot, 11/14 Lawbot and 17/17 Bossbot for complete suits. Its hints also miss `quest/Quests.py` suit part rewards. |
+| Merits, Cogbucks, Jury Notices, Stock Options and promotions | Partial | `ui/disguise_tables.h` and `page_disguise.cpp` show rank and thresholds. Both require a positive threshold to say ready. A level 50 top suit needs zero. Stock `toon/DistributedToonAI.py:1420-1426` accepts merits at or above the requirement. This display error is independent of server admission. |
+| VP SOS cards | Implemented | `net/client_book.cpp`, `ui/book_pages/page_sos.cpp`, `ui/battle_panel.cpp` and `world/battle.cpp` list rescued Toons and call an eligible NPC by ID. See `shtiker/NPCFriendPage.py` and `battle/MovieNPCSOS.py`. |
+| CFO unites | Missing | `BossBattle::frame` confirms a reward. No owned charge list, Resistance menu or `reqSCResistance` sender in `net/client.cpp` or `ui/chat_menu.cpp`. See `speedchat/TTSCResistanceMenu.py` and `toon/DistributedToonAI.py`. |
+| CJ summons | Partial | `net/client_boss.cpp` receives and counts summons. `ui/book_pages/page_cogs.cpp` lacks the single Cog, building and invasion use dialog of `shtiker/SummonCogDialog.py`. |
+| CEO pink slips | Implemented | `net/client_boss.cpp` receives stock. `ui/battle_panel.cpp` and `world/battle.cpp` choose a live Cog and issue Fire. See `battle/MovieFire.py`. |
+
+## Social play
+
+| Feature | Status | Stock contract, client evidence and gap |
+|---|---|---|
+| SpeedChat, task phrases and nearby whispers | Implemented | `ui/chat_menu.cpp`, `render/ui.cpp` (`cycleWhisper`), `main.cpp` and `net/client_friends.cpp` route speech or a private phrase to a visible Toon. |
+| Friends, invitations and visits | Partial | Stock `friends/FriendsListPanel.py` and `friends/FriendInviter.py`. `net/client_friends.cpp` implements requests, replies, status and teleport queries. `main.cpp` shows invites but lacks a roster, invite/answer/remove controls and unrestricted friend visits. The pin lacks the expected FriendManager. |
+| True Friends and typed chat | Missing | No secret exchange or free text composer in `ui/chat_menu.cpp` or `render/ui.cpp`. See `friends/ToontownFriendSecret.py`. |
+| Groups extension | Implemented | `net/groups_client.cpp` and `ui/book_pages/page_groups.cpp` provide create, browse, join, leave and conditional travel. `docs/design/groups.md` requires `groups=1` and TTGroupsManager 4722. Stock lacks that service. Cross-district joins still require manual travel. This extension is independent of stock boarding parties. |
