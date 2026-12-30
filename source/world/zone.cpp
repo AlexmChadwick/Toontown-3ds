@@ -6,6 +6,7 @@
 #include "core/load_profile.h"
 #include "render/quality.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -261,6 +262,11 @@ struct Zone::Impl {
     uint16_t letterBatches[kMaxChunks] = {}; // letter decals on the richer of the two meshes
     uint8_t choice[kMaxChunks] = {};
     bool failed[kMaxChunks] = {}; // load failed for this plan; retried on the next one
+    // The planned LOD cannot fit beside what is on screen. Keep the current
+    // mesh until a replan or until the space or view recorded below changes.
+    bool settled[kMaxChunks] = {};
+    std::array<uint64_t, 6> settledSpace{};
+    std::array<float, 7> settledView{};
     int retryCountdown = 0;       // updates until failed loads are retried anyway
     uint16_t order[kMaxChunks] = {};
     uint32_t numOrder = 0;
@@ -1014,6 +1020,7 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         memset(z.desired,0,sizeof(z.desired));
         memset(z.choice,0,sizeof(z.choice));
         memset(z.failed,0,sizeof(z.failed));
+        memset(z.settled,0,sizeof(z.settled));
         memset(z.card,0,sizeof(z.card));
         uint64_t geom=0,tex=0;
         uint32_t count=0;
@@ -1666,6 +1673,29 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     auto canFree=[&](uint32_t i) {
         return z.parked[i] || (z.resident[i] && modelInfo(z.chunks[i],z.lod[i]).size);
     };
+    // Eviction rank of a mesh, lowest first, or -1 to keep it. A fresh pin or a
+    // read in flight also blocks eviction, but both clear on their own.
+    auto evictRank=[&](uint32_t i,int protect,bool needCover,bool forDesired,bool planEvict) {
+        if (static_cast<int>(i)==protect || !canFree(i)) return -1;
+        // draw() excludes meshes outside the visible set even if
+        // their boxes face the camera. Under hard pressure release
+        // those before deferring scenery the player can see.
+        const bool outside=needCover && !z.desired[i] && !z.keepHigh[i] &&
+                           static_cast<int>(i)!=z.cell;
+        if (!outside && meshShown(i)) return -1;
+        if (z.cover[i]) return needCover ? 5 : -1;
+        const bool warmHold=z.preload && z.warm[i] && !outside;
+        if (!z.desired[i] && !warmHold && (z.resident[i] || z.parked[i])) return 0;
+        if (planEvict && z.h.version>=2 && z.desired[i] && !z.inCone[i] && !warmHold &&
+            (z.resident[i] || z.parked[i])) return 1;
+        if (!z.desired[i] && !warmHold && z.parked[i]) return 2;
+        // forDesired used to evict warm holds here, which dropped a chunk the
+        // warm loop then queued again. Rank 0 already covers a hidden chunk
+        // once preload ends and warmHold is false.
+        if (forDesired && !z.desired[i] && !warmHold && (z.resident[i] || z.parked[i])) return 3;
+        if (planEvict && forDesired && z.desired[i] && !z.inCone[i] && !warmHold && z.parked[i]) return 4;
+        return -1;
+    };
     // Drop the oldest hidden chunk, then a parked high mesh, until `add` fits.
     // `protect` is never evicted. A mesh that is in view is never evicted: its
     // replacement has to be uploaded and published first (swap in the job loop).
@@ -1689,31 +1719,10 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             // is tight, the view ahead takes precedence over the view behind.
             const bool needCover=planEvict && protect>=0 && overBudget(addG,addT);
             for (uint32_t i=0;i<z.h.chunks;++i) {
-                if (static_cast<int>(i)==protect) continue;
-                if (!canFree(i)) continue;
-                // draw() excludes meshes outside the visible set even if
-                // their boxes face the camera. Under hard pressure release
-                // those before deferring scenery the player can see.
-                const bool outside=needCover && !z.desired[i] && !z.keepHigh[i] &&
-                                   static_cast<int>(i)!=z.cell;
-                if (!outside && meshShown(i)) continue;
-                if (z.cover[i] && !needCover) continue;
-                if (planPinned(i)) continue;
+                const int r=evictRank(i,protect,needCover,forDesired,planEvict);
+                if (r<0 || planPinned(i)) continue;
                 int inflight=-1;
                 if (readInFlight(static_cast<uint16_t>(i), &inflight)) continue;
-                const bool warmHold=z.preload && z.warm[i] && !outside;
-                int r=-1;
-                if (z.cover[i]) r=5;
-                else if (!z.desired[i] && !warmHold && (z.resident[i] || z.parked[i])) r=0;
-                else if (planEvict && z.h.version>=2 && z.desired[i] && !z.inCone[i] && !warmHold &&
-                         (z.resident[i] || z.parked[i])) r=1;
-                else if (!z.desired[i] && !warmHold && z.parked[i]) r=2;
-                // forDesired used to evict warm holds here, which dropped a chunk the
-                // warm loop then queued again. Rank 0 already covers a hidden chunk
-                // once preload ends and warmHold is false.
-                else if (forDesired && !z.desired[i] && !warmHold && (z.resident[i] || z.parked[i])) r=3;
-                else if (planEvict && forDesired && z.desired[i] && !z.inCone[i] && !warmHold && z.parked[i]) r=4;
-                if (r<0) continue;
                 if (r<rank || (r==rank && z.seenAt[i]<seen)) { best=static_cast<int>(i); rank=r; seen=z.seenAt[i]; }
             }
             if (best<0) return Room::Full;
@@ -1749,7 +1758,56 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         }
         return Room::Fits;
     };
-    // 1 = resident or queued, 0 = loader busy, 2 = retry this chunk later
+    const float must2=tt::render::activeQuality().lodMust*tt::render::activeQuality().lodMust;
+    auto directNear=[&](uint16_t i) {
+        // Streets read close details directly. Far substitutes stay up
+        // until the full detail mesh publishes.
+        if (z.h.version<2 || z.choice[i]!=0) return false;
+        if (static_cast<int>(i)==z.cell) return true;
+        // In a playground the camera can sweep several large grid chunks
+        // into view at once. Fill them with small far meshes before detail.
+        return (!oneZone || !z.chunks[i].lowSize) && distance2(feet, z.chunks[i])<=must2;
+    };
+    struct Bytes { uint64_t geom=0, tex=0; };
+    auto addBytes=[](Bytes& sum,const Chunk& mesh) { sum.geom+=mesh.geom; sum.tex+=mesh.tex; };
+    // An empty far marker is resident but covers no pixels.
+    auto covered=[&](uint16_t i) { return z.resident[i] && modelInfo(z.chunks[i],z.lod[i]).size!=0; };
+    // First meshes this view still has to read. Upgrades leave room for them.
+    auto missingCoverage=[&]() {
+        Bytes sum;
+        for (uint32_t j=0;j<z.numOrder;++j) {
+            const uint16_t i=z.order[j];
+            int reading=-1;
+            if (!z.desired[i] || !z.inCone[i] || z.failed[i] || covered(i) || readInFlight(i,&reading)) continue;
+            const bool far=z.h.version>=2 && z.chunks[i].lowSize && !directNear(i);
+            addBytes(sum,modelInfo(z.chunks[i],far ? uint8_t{1} : z.choice[i]));
+        }
+        return sum;
+    };
+    // Can a mesh of this size ever sit beside what must stay? Assume that reads
+    // finish, retired meshes are freed and every evictable mesh leaves.
+    auto fitsOnceIdle=[&](const Chunk& mesh,Bytes sum) {
+        addBytes(sum,mesh);
+        for (uint32_t i=0;i<z.h.chunks;++i) {
+            int reading=-1;
+            if (readInFlight(static_cast<uint16_t>(i),&reading) && z.desired[i] && z.inCone[i] &&
+                (!covered(static_cast<uint16_t>(i)) || reading==z.choice[i])) {
+                addBytes(sum,modelInfo(z.chunks[i],static_cast<uint8_t>(reading)));
+                continue;
+            }
+            if (evictRank(i,-1,true,true,true)>=0) continue;
+            if (z.resident[i]) addBytes(sum,modelInfo(z.chunks[i],z.lod[i]));
+            if (z.parked[i] && !(z.resident[i] && z.lod[i]==0)) addBytes(sum,z.chunks[i]);
+        }
+        return sum.geom<=kGeometryBudget && sum.tex<=kTextureBudget;
+    };
+    const std::array<uint64_t,6> space{z.geom,z.tex,z.inflightGeom,z.inflightTex,z.loadsQueued,z.preload};
+    const std::array<float,7> view{z.camEye.x,z.camEye.y,z.camEye.z,z.camTarget.x,z.camTarget.y,z.camTarget.z,
+                                   z.vertical.half};
+    if (space!=z.settledSpace || view!=z.settledView) memset(z.settled,0,sizeof(z.settled));
+    z.settledSpace=space;
+    z.settledView=view;
+    // 1 = resident, settled or queued, 0 = loader busy, 2 = retry this chunk later
     // (different LOD in flight or waiting for fence), -1 = retain refused it.
     auto queueLoad=[&](uint16_t i,uint8_t lod,bool detail) -> int {
         if (z.failed[i]) return -1;
@@ -1783,6 +1841,19 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
             recountMemory(z);
             return 1;
         }
+        const bool essential=z.desired[i] && z.inCone[i];
+        if (essential && z.lod[i]!=lod && covered(i)) {
+            // The old and new mesh both stay charged through the swap. If
+            // visible scenery alone rules that out, no fence or read can help:
+            // keep this LOD without evicting anything for it.
+            if (z.settled[i]) return 1;
+            // A step down to far releases space, so it never waits for a hole.
+            const Bytes missing=lod==0 ? missingCoverage() : Bytes{};
+            if (overBudget(d.geom+missing.geom,d.tex+missing.tex)) {
+                if (!fitsOnceIdle(d,missing)) { z.settled[i]=true; return 1; }
+                if (missing.geom || missing.tex) return 2;
+            }
+        }
         // Only the main thread assigns free slots. If all are occupied,
         // don't evict a hidden mesh or wait for a fence for a read we can't start.
 #ifdef __3DS__
@@ -1797,7 +1868,6 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         const Chunk cur=z.resident[i] ? modelInfo(z.chunks[i],z.lod[i]) : Chunk{};
         const uint64_t dropG=z.resident[i] && !keep ? cur.geom : 0;
         const uint64_t dropT=z.resident[i] && !keep ? cur.tex : 0;
-        const bool essential=z.desired[i] && z.inCone[i];
         const bool behind=!z.resident[i] && wantsCover(z,i,lod);
         const bool cover=behind && coverFits(z,d);
         if (behind) {
@@ -1860,16 +1930,6 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
         if (q<0) return false;
         if (q==2) return true;
         return q!=0;
-    };
-    const float must2=tt::render::activeQuality().lodMust*tt::render::activeQuality().lodMust;
-    auto directNear=[&](uint16_t i) {
-        // Streets read close details directly. Far substitutes stay up
-        // until the full detail mesh publishes.
-        if (z.h.version<2 || z.choice[i]!=0) return false;
-        if (static_cast<int>(i)==z.cell) return true;
-        // In a playground the camera can sweep several large grid chunks
-        // into view at once. Fill them with small far meshes before detail.
-        return (!oneZone || !z.chunks[i].lowSize) && distance2(feet, z.chunks[i])<=must2;
     };
     bool slots=true;
     bool queuedNear=false;
@@ -2003,7 +2063,7 @@ bool Zone::loading() const {
     for (uint32_t j=0;j<impl_->numOrder;++j) {
         const uint16_t i=impl_->order[j];
         if (!impl_->inCone[i]) continue; // culled plan chunks fill in behind the card
-        if (!impl_->failed[i] && !(impl_->resident[i] && impl_->lod[i]==impl_->choice[i])) return true;
+        if (!impl_->failed[i] && !(impl_->resident[i] && (impl_->lod[i]==impl_->choice[i] || impl_->settled[i]))) return true;
     }
     return false;
 }

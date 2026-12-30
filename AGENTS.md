@@ -145,6 +145,9 @@ so a chunk behind the toon cannot take Toon Hall's budget. Memory caps still
 cover the whole cell. Charge the published mesh and any pending replacement
 together. Under hard pressure, release warm meshes outside the visible set
 before deferring an upgrade. Keep visible cover until the swap fits.
+If what must stay on screen rules the swap out, settle on the resident LOD
+without evicting anything and retry when the plan, view or space changes.
+Near upgrades leave room for first meshes the view is still missing.
 With no camera the same caps cover the cell (host tests).
 Cache the padded lens sine and cosine per zone. For grazing spheres use
 the original angle test so a rounding difference cannot change the plan.

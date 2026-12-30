@@ -349,10 +349,99 @@ static void swapBudget(bool warm, bool textures) {
         assert(!z.resident[1] && !z.warm[1] && zone.loadsQueued() == 1);
     } else {
         assert(z.resident[1] && zone.loadsQueued() == 0);
-        z.desired[1] = z.inCone[1] = false;
-        fence(zone);
-        assert(zone.update({}) && zone.loadsQueued() == 1 && !z.resident[1]);
     }
+}
+
+static void finishRead(Zone& zone, unsigned job) {
+    auto& j = zone.impl_->jobs[job];
+    assert(j.state == Impl::Queued);
+    j.model.allocate(j.lod ? 28 : 64);
+    j.state = Impl::Done;
+    assert(zone.update({}));
+    fence(zone);
+}
+
+// Two visible meshes leave no room for a swap. With the view fixed the zone
+// must settle, let the background fill run and keep what that fill read.
+static void settledSwap(bool textures) {
+    profile(true, false);
+    Zone zone;
+    auto& z = plan(zone, 3);
+    zone.setCamera({}, {0, 1, 0});
+    resident(z, 0, true);
+    resident(z, 1, false);
+    z.order[0] = 0;
+    z.order[1] = 1;
+    z.order[2] = 2;
+    z.numOrder = 3;
+    z.inCone[0] = z.inCone[1] = true;
+    for (int i : {1, 2}) {
+        z.chunks[i].min[1] = i == 1 ? 40 : -50;
+        z.chunks[i].max[1] = i == 1 ? 50 : -40;
+    }
+    // Behind the camera, and small enough for the space the swap cannot use.
+    z.desired[2] = true;
+    z.choice[2] = 1;
+    z.chunks[2].lowSize = z.chunks[2].lowDraws = z.chunks[2].lowGeom = z.chunks[2].lowTex = 1;
+    if (textures) {
+        z.chunks[0].tex = 32;
+        z.chunks[1].tex = Zone::kTextureBudget - 32;
+    } else {
+        z.chunks[1].geom = Zone::kGeometryBudget - 64;
+    }
+    assert(zone.update({}) && !zone.loading());
+    assert(zone.loadsQueued() == 1 && z.jobs[0].chunk == 2 && z.jobs[0].lod == 1);
+    finishRead(zone, 0);
+    for (int i = 0; i < 130; ++i) {
+        assert(zone.update({}) && !zone.loading() && zone.loadsQueued() == 1);
+        assert(zone.chunkLod(0) == 1 && zone.chunkLod(1) == 0 && zone.chunkLod(2) == 1);
+        fence(zone);
+    }
+    // Turn until the large mesh can leave. The upgrade must be tried again.
+    z.inCone[1] = false;
+    zone.setCamera({}, {0, -1, 0});
+    assert(zone.update({}) && zone.loading() && zone.loadsQueued() == 2 && !z.resident[1]);
+    assert(z.jobs[0].chunk == 0 && z.jobs[0].lod == 0 && zone.chunkLod(0) == 1);
+    finishRead(zone, 0);
+    assert(zone.chunkLod(0) == 0 && !zone.loading() && !syncs);
+}
+
+// The cell's detail upgrade is considered before a missing mesh farther out.
+// It must leave room for that mesh, while a step down to far must not wait.
+static void coverageReserve(bool demotion) {
+    profile(true, false);
+    Zone zone;
+    auto& z = plan(zone, 3);
+    resident(z, 0, !demotion);
+    resident(z, 2, false);
+    z.cell = 0;
+    z.planDist = tt::render::activeQuality().drawDistance;
+    z.planNear = tt::render::activeQuality().lodNear;
+    z.choice[0] = demotion;
+    z.choice[1] = 1;
+    z.desired[1] = true;
+    auto& hole = z.chunks[1];
+    hole.lowSize = hole.lowDraws = 1;
+    hole.lowGeom = demotion ? 40 : 11;
+    for (int i = 0; i < 3; ++i) { z.order[i] = i; z.inCone[i] = true; }
+    z.numOrder = 3;
+    z.chunks[2].geom = Zone::kGeometryBudget - 80;
+    assert(zone.update({}) && zone.loading() && zone.loadsQueued() == 1);
+    assert(z.jobs[0].chunk == (demotion ? 0 : 1) && z.jobs[0].lod == 1);
+    finishRead(zone, 0);
+    assert(zone.update({}));
+    if (demotion) {
+        assert(zone.chunkLod(0) == 1 && zone.loadsQueued() == 2 && z.jobs[0].chunk == 1);
+        finishRead(zone, 0);
+        assert(zone.chunkLod(1) == 1);
+    } else {
+        assert(zone.chunkLod(1) == 1 && !zone.loading() && zone.loadsQueued() == 1);
+        z.chunks[2].geom -= 64; // space returns with the view unchanged
+        assert(zone.update({}) && zone.loadsQueued() == 2 && z.jobs[0].chunk == 0);
+        finishRead(zone, 0);
+        assert(zone.chunkLod(0) == 0);
+    }
+    assert(!zone.loading() && !syncs);
 }
 
 static void saturation(bool covered) {
@@ -552,7 +641,11 @@ int main() {
     for (bool textures : {false, true}) {
         swapBudget(false, textures);
         swapBudget(true, textures);
+        settledSwap(textures);
     }
+    coverageReserve(false);
+    coverageReserve(true);
+    std::puts("Zone pressure: settled swaps, background fill, retries and coverage reserve PASS");
     saturation(true);
     saturation(false);
     coverOrder(false, false);
