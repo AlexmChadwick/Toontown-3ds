@@ -1,10 +1,9 @@
-# Cog bosses: protocol, native VP and follow-on plan
+# Cog boss protocol and native controllers
 
-This is an implementation contract for the unmodified sv1.0.47.38 server, not a
-Panda3D runtime port. References below are paths under `ref/ref/open-toontown`.
-The native VP and CFO are implemented; CJ and CEO have generated boss-level receive
-schemas and the plans below, but no playable native place yet. Azahar/hardware
-verification remains outstanding by task instruction.
+The unmodified sv1.0.47.38 server drives all four native boss controllers.
+Stock references are under `ref/open-toontown`. See `world/boss_battle.cpp`
+for VP and CFO, `world/cj_battle.cpp` for CJ and `world/ceo_battle.cpp` for CEO.
+See `docs/test-log.md` for the scope of each verification run.
 
 ## Entry, authority and departure
 
@@ -21,18 +20,24 @@ The suit/merit system is defined by `coghq/CogDisguiseGlobals.py`,
 and `readyForPromotion(dept)`: merits must reach `getTotalMerits`. Do not invent
 an additional server suit check. `suit/DistributedBossCogAI.py::isToonWearingRentalSuit`
 separately classifies paid/complete versus rental suits and changes encounter
-composition. The native VP currently renders the player's ordinary toon, not a
-Cog-disguise costume. Stock ready/not-ready and rental/paid entry must both be
-verified; they must not be conflated.
+composition. Verify promotion readiness separately from full and rental suit
+rendering (`world/suits.cpp`).
 
 `coghq/LobbyManagerAI.py::createBossOffice` creates a dynamic boss zone when the
-boss elevator closes. `DistributedBossElevator.setBossOfficeZone` normally applies
-to seated riders; `setBossOfficeZoneForce` also supports a forced handoff. The
-native client handles both, hides during transit, changes its Astron interest,
-then follows the generated VP object. No boss zone is guessed. The lobby boarding
+boss elevator closes. The AI sends `setBossOfficeZone` to the rider, then
+`DistributedElevatorAI.clearFullNow` can clear that seat in the same update.
+The force variant can arrive without a seat. The four facilities use the
+same sequence with their own interior fields. `Client::rideCogHqElevator`
+consumes a matching dynamic destination after network dispatch. It keeps
+the render parent for CJ and CEO and hides the Toon during other rides.
+Changing zones drops the elevator and its destination. Street buildings
+still use the closing seats and building ID in `CogBuildings::update`.
+See `tools/boss_test/elevator_client.inc` for all eight classes.
+
+The VP lobby boarding
 anchor is baked from `SellbotHQLobby/elevator_locator`, currently
 `(0, -82.356003, 28.000799)`. Walk within five units and press A; B exits a seated
-lobby elevator. Existing shared CogBuildings can also complete its normal handoff.
+lobby elevator.
 
 The AI owns phases, membership, attacks, damage, rewards and promotions. New boss
 senders use `TT_NET_UPDATE` with compile-time `clsend` assertions and signature

@@ -40,8 +40,7 @@ public:
     bool blockPoint(uint32_t block, float* x, float* y, float* z, float* h) const;
     // True while the Cogs own `block` on this street (its Toon building and door are gone).
     bool blockOwned(const net::Client& client, uint32_t block) const;
-    // Where the elevator we rode is taking us (a Cog building interior or a factory / mint /
-    // DA office zone), once; 0 when not leaving. The caller changes zone.
+    // Street building interior, once. HQ rides use the server's targeted zone.
     uint32_t popDestination() {
         const uint32_t d = pendingDest_;
         pendingDest_ = 0;

@@ -220,6 +220,16 @@ TT_SIG(DistributedTrolley, requestExit, "");
 TT_SIG(DistributedTrolley, setMinigameZone, "u32,u16");
 TT_SIG(DistributedElevator, fillSlot0, "u32,u8");
 TT_SIG(DistributedElevator, emptySlot0, "u32,i8,i16,i16");
+TT_SIG(DistributedFactoryElevatorExt, setFactoryInteriorZone, "u32");
+TT_SIG(DistributedFactoryElevatorExt, setFactoryInteriorZoneForce, "u32");
+TT_SIG(DistributedMintElevatorExt, setMintInteriorZone, "u32");
+TT_SIG(DistributedMintElevatorExt, setMintInteriorZoneForce, "u32");
+TT_SIG(DistributedLawOfficeElevatorExt, setLawOfficeInteriorZone, "u32");
+TT_SIG(DistributedLawOfficeElevatorExt, setLawOfficeInteriorZoneForce, "u32");
+TT_SIG(DistributedCogKart, setCountryClubInteriorZone, "u32");
+TT_SIG(DistributedCogKart, setCountryClubInteriorZoneForce, "u32");
+TT_SIG(DistributedBossElevator, setBossOfficeZone, "u32");
+TT_SIG(DistributedBossElevator, setBossOfficeZoneForce, "u32");
 TT_SIG(DistributedMinigame, setParticipants, "u32[]");
 TT_SIG(DistributedMinigame, setTrolleyZone, "u32");
 TT_SIG(DistributedMinigame, setDifficultyOverrides, "i32,i32");
@@ -5575,9 +5585,13 @@ bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t f
                fieldId == dc::DistributedCogKart::k_setCountryClubInteriorZoneForce ||
                fieldId == dc::DistributedBossElevator::k_setBossOfficeZone ||
                fieldId == dc::DistributedBossElevator::k_setBossOfficeZoneForce) {
-        e.destZone = r.u32();
-        e.forcedBossDestination = fieldId == dc::DistributedBossElevator::k_setBossOfficeZoneForce;
-        if (r.ok()) pushEvent(EventType::CogElevatorUp, e.doId); // the riders' cue to go
+        // These are directed calls, never required or RAM state on generate.
+        // clearFullNow can broadcast fillSlotN(0, 0) in this same network pump.
+        const uint32_t zone = r.u32();
+        const dc::ClassDesc* cls = findClass(e.classId);
+        if (!r.ok() || !e.active || !inZone() || !cls || !classHasField(*cls, fieldId) ||
+            zone < kDynamicZonesBegin || zone >= world::kDynamicZonesEnd || zone == zoneId()) return false;
+        if (!e.destZone) e.destZone = zone;
     } else return skipField(r, fieldId);
     return r.ok();
 }
@@ -5698,15 +5712,34 @@ void Client::clearCogObjects() {
     clearLevelObjects();
 }
 
+bool Client::rideCogHqElevator() {
+    if (!inZone() || !avatarId_) return false;
+    for (const CogElevator& e : cogElevators_) {
+        if (!e.active || !e.destZone) continue;
+        // The CJ and CEO arrivals keep the render parent. The other rides
+        // restore it after reaching the arena or level.
+        const bool visible = e.classId == dc::DistributedCJElevator::kClassId ||
+                             e.classId == dc::DistributedBBElevator::kClassId;
+        if (!sendSetParent(visible ? kParentRender : kParentHidden)) return false;
+        const uint32_t destination = e.destZone;
+        if (!changeZone(destination)) return false; // drops the old elevators and their destinations
+        TT_LOG("elevator: riding to zone %lu", static_cast<unsigned long>(destination));
+        return true;
+    }
+    return false;
+}
+
 bool Client::sendCogElevatorBoard(uint32_t doId) {
-    if (state_ != State::InZone || !findCogElevator(doId)) return false;
+    const CogElevator* elevator = findCogElevator(doId);
+    if (!inZone() || !elevator || elevator->destZone) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, doId, DistributedElevator, requestBoard);
     return finish(w);
 }
 
 bool Client::sendCogElevatorExit(uint32_t doId) {
-    if (state_ != State::InZone || !findCogElevator(doId)) return false;
+    const CogElevator* elevator = findCogElevator(doId);
+    if (!inZone() || !elevator || elevator->destZone) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, doId, DistributedElevator, requestExit);
     return finish(w);

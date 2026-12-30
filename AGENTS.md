@@ -1092,9 +1092,15 @@ Panda's cross-process accumulation noise. The shared loader keeps one active
 four-part clip set and at most one pending set, publishing after the GPU fence.
 Geometry plus the largest clip pair is 5,409,224 bytes; textures are 364,000 bytes.
 
-This is host/build-verified work, **not Azahar- or hardware-verified**. CEO remains an implementation plan; CFO and CJ are covered in sections 12–13. Full
+The CEO controller is in `world/ceo_battle.cpp`. The full
 contract, supported visual simplifications, asset manifest and mandatory Azahar
 checks are in `docs/design/bosses.md` and `docs/design/boss_assets.json`.
+
+For all four bosses and all four HQ facilities, process the directed
+destination once after the network update with `Client::rideCogHqElevator`.
+The server can clear the seat in the same update. Keep eligibility on
+the server and discard outstanding trips with the old zone's elevators.
+Street building entrances still require a closing elevator with our Toon aboard.
 
 
 ## 12. Cashbot CFO runtime (2026-10-24)
@@ -1124,9 +1130,7 @@ mandatory Azahar checks are in docs/design/bosses.md and cfo_assets.json.
 ## 13. Lawbot CJ runtime (2026-10-24)
 
 BossBattle's existing frame hook dispatches Lawbot encounters to `CjBattle`.
-Its lobby anchor is cached once at zone entry. A targeted CJ elevator destination
-remains valid when the AI clears its seat in the same TCP turn. The independent
-VP/CFO `BossBattle::board` implementation is unchanged. CJ child pools are bounded
+Its lobby anchor is cached once at zone entry. CJ child pools are bounded
 8/12/8/10 (cannons/chairs/gavels/lawyers); incoming snapshots publish transactionally.
 The real jury round uses guarded, owner-only ballistic shots and waits for the
 AI's LOAD before firing again. Defense evidence sends hitBoss(1), never the

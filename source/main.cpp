@@ -3359,6 +3359,7 @@ int main() {
                     grabRequested = 0;
                 }
             }
+            if (net.rideCogHqElevator()) remoteToons.clear();
             // A reconnect could not rejoin the dynamic zone we were in (a facility floor, a minigame,
             // a race, golf, an estate): the server freed it, and the session is back in a static zone. The old
             // place is empty, so end it and teleport the world to where the session is.
@@ -3910,11 +3911,9 @@ int main() {
             }
             cogBuildings.update(net, player.x(), player.y(), player.z(), nowMs);
             if (const u32 dest = cogBuildings.popDestination()) {
-                // The elevator left with us: into the Cog building / facility zone. The playground
-                // or HQ stays loaded underneath; the interior runtimes take over when their objects
-                // generate (cog_interior / level: factories, mints, DA offices, country clubs).
+                // A street building uses its own interior zone and closing seats.
                 TT_LOG("elevator: riding to zone %lu", static_cast<unsigned long>(dest));
-                net.sendSetParent(1); // hidden, like the trolley hand-off
+                net.sendSetParent(tt::net::kParentHidden);
                 net.changeZone(dest);
                 remoteToons.clear();
             }

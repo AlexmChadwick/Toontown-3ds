@@ -23,10 +23,14 @@ public:
     void setHeartbeat(bool) override {}
     int recvMessage(uint8_t*, uint32_t) override { return 0; }
     bool sendMessage(const uint8_t* body, uint32_t length) override {
+        if (blocked) return false;
         assert(length <= sizeof(bytes));
         std::memcpy(bytes, body, length);
         size = length;
         ++messages;
+        DatagramReader r(bytes, size);
+        if (r.u16() == msg::CLIENT_OBJECT_SET_FIELD && r.u32() == 42 &&
+            r.u16() == dc::DistributedNode::k_setParent) parent = r.u32();
         return true;
     }
     DatagramReader update(uint32_t object, uint16_t field) const {
@@ -37,16 +41,20 @@ public:
         return reader;
     }
     bool connected = false;
+    bool blocked = false;
+    uint32_t parent = 0;
     uint8_t bytes[256] = {};
     uint32_t size = 0;
     unsigned messages = 0;
 };
 
+#include "elevator_client.inc"
 #include "cfo_client.inc"
 #include "cj_client.inc"
 #include "ceo_client.inc"
 
 int main() {
+    testHqElevators();
     RecordingTransport transport;
     Client client;
     ClientConfig config;

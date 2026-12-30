@@ -224,13 +224,10 @@ void CogBuildings::update(net::Client& client, float x, float y, float z, uint32
                        unsigned(e.rejectReason));
             }
         }
+        // Do not request a second seat while the HQ handoff is pending.
+        if (e.destZone) return;
         bool aboard = false;
         for (uint32_t s : e.slots) aboard |= s == me && me != 0;
-        // Facility elevators send the riders their interior zone as they leave.
-        if (aboard && e.destZone && e.destZone != lastDest_) {
-            pendingDest_ = lastDest_ = e.destZone;
-            requestedElevator_ = 0;
-        }
         // Cog building elevators: when the doors close with us aboard, go inside
         // (DistributedElevatorExt.getZoneId: the building's interior zone).
         if (aboard && e.buildingDoId && (!strcmp(e.state, "closed") || !strcmp(e.state, "closing"))) {

@@ -65,6 +65,7 @@ constexpr int kChatLen = 96;
 constexpr int kEventQueue = 256;
 
 constexpr uint32_t kTtcPlayground = 2000;
+constexpr uint32_t kParentHidden = 1; // OTPGlobals.SPHidden
 constexpr uint32_t kParentRender = 2; // OTPGlobals.SPRender (DistributedNode.setParent)
 constexpr uint32_t kParentDonaldsBoat = 3; // ToontownGlobals.SPDonaldsBoat (DistributedBoat.generate)
 
@@ -439,15 +440,14 @@ struct CogElevator {
     uint8_t slotFlags[8] = {};
     uint8_t minLaff = 0;
     // Cog HQ facility elevators (factory / mint / DA office): which anchor they stand at
-    // (setEntranceId, or setMintId mapped to its origin) and where riding them leads
-    // (set*InteriorZone, sent to the riders when it leaves; 0 until then).
+    // (setEntranceId, or setMintId mapped to its origin).
     uint16_t classId = 0;
     int8_t origin = -1;
+    // Targeted HQ ride to a facility or boss office. Seat updates are independent.
     uint32_t destZone = 0;
     // DistributedCogKart (Bossbot HQ golf karts to the country clubs): placed by setPosHpr.
     float x = 0, y = 0, z = 0, h = 0;
     bool hasPose = false;
-    bool forcedBossDestination = false;
     uint32_t rejectAvatar = 0;
     uint8_t rejectReason = 0;
     uint32_t rejectSerial = 0;
@@ -1586,6 +1586,8 @@ public:
     bool knowsDoor(uint32_t doId) const;
     const CogBuilding* findCogBuilding(uint32_t doId) const;
     const CogElevator* findCogElevator(uint32_t doId) const;
+    // Start one server-directed HQ trip after processing this frame's messages.
+    bool rideCogHqElevator();
     bool sendCogElevatorBoard(uint32_t doId);
     bool sendCogElevatorExit(uint32_t doId);
     bool sendCogInteriorBuildingExit(uint32_t doId);

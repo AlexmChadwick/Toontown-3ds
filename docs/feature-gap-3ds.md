@@ -23,6 +23,15 @@ source coverage, with server limitations called out separately. They do
 not certify visual parity, device performance or a live multiplayer win.
 Historical runs in `docs/test-log.md` used development settings in some cases.
 
+## Changes since the audit
+
+The tables below retain the baseline ratings. The branch now handles
+all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
+This addresses the lost trips to the Factory, Mints, DA Offices, Cog Golf,
+VP and CFO. The CJ and CEO use the same path. See
+`tools/boss_test/elevator_client.inc` and the verification scope in
+`docs/test-log.md`. Stock boarding parties remain a separate gap.
+
 ## Places, tasks and services
 
 Stock `toonbase/ToontownGlobals.py` (`HoodHierarchy`) and

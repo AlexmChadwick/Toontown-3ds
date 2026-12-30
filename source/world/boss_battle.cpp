@@ -290,16 +290,6 @@ void BossBattle::leave(BossFrame& frame) {
 }
 
 void BossBattle::board(BossFrame& frame, uint32_t nowMs) {
-    for (int slot = 0; slot < net::kMaxCogElevators; ++slot) {
-        const net::CogElevator& elevator = frame.client.cogElevatorSlot(slot);
-        if (!elevator.active || (elevator.classId != dc::DistributedVPElevator::kClassId && elevator.classId != dc::DistributedCFOElevator::kClassId) || !elevator.destZone) continue;
-        if (!participant(elevator.slots, 8, frame.client.avatarId()) && !elevator.forcedBossDestination) continue;
-        if (elevator.destZone == frame.client.zoneId()) continue;
-        frame.client.sendSetParent(1);
-        frame.client.changeZone(elevator.destZone);
-        frame.remotes.clear();
-        return;
-    }
     // The rounds steps board again from the lobby: a reconnect returns the toon there (the boss
     // office dies with the session). They never teleport: board() also runs on the ride into the
     // office, before the boss object exists.

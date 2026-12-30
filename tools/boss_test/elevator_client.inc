@@ -1,0 +1,141 @@
+// Real client dispatch, including inherited required fields and quiet-zone interests.
+static void testHqElevators() {
+    namespace E = dc::DistributedElevator;
+    namespace F = dc::DistributedFactoryElevatorExt;
+    namespace M = dc::DistributedMintElevatorExt;
+    namespace L = dc::DistributedLawOfficeElevatorExt;
+    namespace K = dc::DistributedCogKart;
+    namespace B = dc::DistributedBossElevator;
+    struct Ride {
+        uint16_t cls, normal, forced;
+        uint32_t origin, parent;
+    };
+    const Ride rides[] = {
+        {F::kClassId, F::k_setFactoryInteriorZone, F::k_setFactoryInteriorZoneForce, 11200, kParentHidden},
+        {M::kClassId, M::k_setMintInteriorZone, M::k_setMintInteriorZoneForce, 12000, kParentHidden},
+        {L::kClassId, L::k_setLawOfficeInteriorZone, L::k_setLawOfficeInteriorZoneForce, 13200, kParentHidden},
+        {K::kClassId, K::k_setCountryClubInteriorZone, K::k_setCountryClubInteriorZoneForce, 10000, kParentHidden},
+        {dc::DistributedVPElevator::kClassId, B::k_setBossOfficeZone, B::k_setBossOfficeZoneForce, 11100, kParentHidden},
+        {dc::DistributedCFOElevator::kClassId, B::k_setBossOfficeZone, B::k_setBossOfficeZoneForce, 12100, kParentHidden},
+        {dc::DistributedCJElevator::kClassId, B::k_setBossOfficeZone, B::k_setBossOfficeZoneForce, 13100, kParentRender},
+        {dc::DistributedBBElevator::kClassId, B::k_setBossOfficeZone, B::k_setBossOfficeZoneForce, 10100, kParentRender},
+    };
+
+    RecordingTransport transport;
+    Client client;
+    assert(client.start(transport, ClientConfig{}));
+    client.avatarId_ = 42;
+    client.shardId_ = 123;
+    constexpr uint32_t elevator = 801, destination = 61001;
+    uint8_t buffer[128];
+    DatagramWriter w(buffer, sizeof(buffer));
+    auto deliver = [&](bool valid = true, uint32_t unread = 0) {
+        assert(w.ok());
+        DatagramReader r(w.data(), w.size());
+        client.handleMessage(r);
+        assert(r.ok() == valid && r.remaining() == unread);
+        w.reset();
+    };
+    auto generate = [&](const Ride& ride) {
+        client.state_ = State::InZone;
+        client.cfg_.zoneId = ride.origin;
+        w.u16(msg::CLIENT_ENTER_OBJECT_REQUIRED);
+        w.u32(elevator);
+        w.u32(client.shardId_);
+        w.u32(ride.origin);
+        w.u16(ride.cls);
+        w.u32(100); // building
+        w.u32(1);   // trip
+        w.u8(0);    // anti-shuffle
+        w.u8(0);    // min laff
+        if (ride.cls == F::kClassId || ride.cls == L::kClassId) w.u8(0);
+        if (ride.cls == M::kClassId) w.u16(12500);
+        if (ride.cls == K::kClassId) {
+            w.u16(10500);
+            for (int i = 0; i < 6; ++i) w.i16(0);
+        }
+        deliver();
+        assert(client.findCogElevator(elevator));
+    };
+    auto field = [&](uint16_t id) {
+        w.u16(msg::CLIENT_OBJECT_SET_FIELD);
+        w.u32(elevator);
+        w.u16(id);
+    };
+    auto seat = [&](uint32_t rider) {
+        field(E::k_fillSlot2);
+        w.u32(rider);
+        w.u8(0);
+        deliver(true, client.findCogElevator(elevator) ? 0 : 5);
+    };
+    auto interest = [&](uint32_t context, uint32_t zone) {
+        DatagramReader r(transport.bytes, transport.size);
+        assert(r.u16() == msg::CLIENT_ADD_INTEREST && r.u32() == context);
+        const uint16_t handle = r.u16();
+        assert(r.u32() == client.shardId_ && r.u32() == zone && r.ok() && !r.remaining());
+        client.handleInterestDone(context, handle);
+    };
+
+    for (const Ride& ride : rides) {
+        // Normal delivery on a single frame, split delivery, then party travel without a seat.
+        for (int mode = 0; mode < 3; ++mode) {
+            generate(ride);
+            seat(43);
+            seat(0);
+            field(E::k_rejectBoard);
+            w.u32(42);
+            w.u8(4);
+            deliver();
+            assert(!client.rideCogHqElevator());
+            if (mode != 2) seat(42);
+            assert(!client.rideCogHqElevator());
+            field(mode == 2 ? ride.forced : ride.normal);
+            w.u32(destination);
+            deliver();
+            assert(!client.sendCogElevatorBoard(elevator));
+            assert(!client.sendCogElevatorExit(elevator));
+            if (mode == 0) {
+                seat(0); // DistributedElevatorAI.clearFullNow
+                assert(!client.findCogElevator(elevator)->slots[2]);
+            } else if (mode == 2) {
+                field(ride.normal);
+                w.u32(destination + 1); // a pending destination cannot be replaced
+                deliver();
+            }
+            transport.parent = 0;
+            transport.blocked = true;
+            assert(!client.rideCogHqElevator() && client.inZone());
+            transport.blocked = false;
+            assert(client.rideCogHqElevator());
+            assert(transport.parent == ride.parent && client.state_ == State::ChangingZone);
+            assert(!client.findCogElevator(elevator));
+            if (mode == 1) seat(0); // late clear from the old interest
+            assert(!client.rideCogHqElevator());
+            interest(client.quietCtx_, 1);
+            interest(client.zoneCtx_, destination);
+            assert(client.inZone() && client.zoneId() == destination);
+            assert(!client.rideCogHqElevator());
+        }
+    }
+
+    generate(rides[0]);
+    field(B::k_setBossOfficeZone); // mismatched class
+    w.u32(destination);
+    deliver();
+    field(F::k_setFactoryInteriorZone);
+    w.u16(23); // truncated zone
+    deliver(false);
+    field(F::k_setFactoryInteriorZone);
+    w.u32(2000); // static zone
+    deliver();
+    assert(!client.rideCogHqElevator());
+    field(F::k_setFactoryInteriorZone);
+    w.u32(destination);
+    deliver();
+    w.u16(msg::CLIENT_OBJECT_LEAVING);
+    w.u32(elevator);
+    deliver();
+    assert(!client.rideCogHqElevator());
+    client.stop();
+    std::puts("HQ elevator destinations: eight classes, seat clear, forced, retry, interest and leave: PASS");
+}

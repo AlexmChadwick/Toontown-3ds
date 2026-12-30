@@ -54,18 +54,6 @@ C3D_Mtx scaleRoot() {
 }
 
 void CjBattle::board(BossFrame& frame, uint32_t nowMs) {
-    for (int index = 0; index < net::kMaxCogElevators; ++index) {
-        const net::CogElevator& elevator = frame.client.cogElevatorSlot(index);
-        if (!elevator.active || elevator.classId != dc::DistributedCJElevator::kClassId ||
-            !elevator.destZone || elevator.destZone == frame.client.zoneId()) continue;
-        // BossElevatorAI sends this field only to the rider, then immediately clears
-        // the seat. Receipt is the authorization; a same-frame empty slot is expected.
-        frame.client.sendSetParent(net::kParentRender);
-        frame.client.changeZone(elevator.destZone);
-        frame.remotes.clear();
-        TT_LOG("CJ: targeted elevator destination %lu", static_cast<unsigned long>(elevator.destZone));
-        return;
-    }
     const uint32_t zone = frame.place.zoneId();
     if (boardZone_ != zone) {
         boardZone_ = zone;

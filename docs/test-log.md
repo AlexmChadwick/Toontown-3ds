@@ -7,6 +7,16 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-30, Cog HQ elevator handoff based on 334ca725
+
+Linux host. Stock Panda DC loading produced 221 boss vectors with hash
+547155168. Confirmed the required field sizes for all eight elevator
+classes, including the 24 byte country club kart. The Cog building and
+facility runtime Python checks passed. The Mint and DA Office room check
+passed with 26 and 18 entries after baking from the reference resources.
+Native tests and Old 3DS replay are pending the shared build lock.
+These host checks have no device frame rate or memory figures.
+
 ### 2026-12-29, final Old 3DS replays on clean d6543d37
 
 Old Azahar 12bde37, 100% clock, software, mono, offscreen and silent.
