@@ -2932,7 +2932,7 @@ int main() {
         if (blockExitUntilClear) exitHere = {};
         // setToSuit stashes a Cog-owned block's Toon building, door and all.
         if (netStarted && exitHere.kind == tt::world::Exit::Door && !strncmp(exitHere.name, "tb", 2) &&
-            cogBuildings.blockOwned(net, static_cast<u32>(strtoul(exitHere.name + 2, nullptr, 10)), tt::net::plat::nowMs()))
+            cogBuildings.closesDoor(net, static_cast<u32>(strtoul(exitHere.name + 2, nullptr, 10)), tt::net::plat::nowMs()))
             exitHere = {};
         u32 travelTarget = 0;
         // An elevator ride has moved us off this street (Cog building / facility zone) while the

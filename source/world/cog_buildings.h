@@ -41,6 +41,9 @@ public:
     bool blockPoint(uint32_t block, float* x, float* y, float* z, float* h) const;
     // True while the Cogs own `block` on this street (its Toon building and door are gone).
     bool blockOwned(const net::Client& client, uint32_t block, uint32_t nowMs) const;
+    // blockOwned for a Toon touching the storefront door. Tells them it is closed
+    // when the Toon storefront is still drawn (its replacement is loading or missing).
+    bool closesDoor(const net::Client& client, uint32_t block, uint32_t nowMs);
     // Where the elevator we rode is taking us (a Cog building interior or a factory / mint /
     // DA office zone), once; 0 when not leaving. The caller changes zone.
     uint32_t popDestination() {
@@ -86,6 +89,14 @@ private:
     void drawSign(render::Renderer& renderer, int slot, const C3D_Mtx& landmark) const;
     void drawCogdo(render::Renderer& renderer, int slot) const;
     static int deptIndex(int8_t track);
+    static int facadeDept(const net::CogBuilding& b);
+    // The published slot already wearing this building's facade, or -1.
+    int facadeSlot(const net::CogBuilding& b) const;
+    // The published slot whose cab this elevator is, or -1 for a replaced
+    // building's elevator and for a facade that is still loading or missing.
+    // Boarding, clocks and the drawn doors all ask this.
+    int cabSlot(const net::Client& client, const net::CogElevator& e) const;
+    void cabRows(int slot, float rows[12]) const;
     static void zoneDrawHook(void* user, render::Model& model, bool far);
     static bool hideTest(void* user, const float* a, const float* b, const float* c);
     Block* blocks_ = nullptr;
@@ -157,6 +168,8 @@ private:
     Spot spots_[kMaxSpots] = {};
     uint32_t pendingDest_ = 0, lastDest_ = 0;
     uint32_t requestMs_ = 0;
+    uint32_t closedBlock_ = UINT32_MAX, closedStartMs_ = 0, closedSeenMs_ = 0;
+    bool closedNoticed_ = false;
     const char* message_ = nullptr;
     char rejectText_[64] = {};
     C2D_TextBuf clockBuf_ = nullptr;

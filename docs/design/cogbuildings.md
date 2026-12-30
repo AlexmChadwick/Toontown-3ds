@@ -13,7 +13,22 @@ street's existing DNA.  The wire declarations are in
 data, victor ids, and the timestamp in `net::CogBuilding` (`track` is `ord(dept)`).
 
 The street keeps one facade per block even when two object IDs overlap.
-The newest timestamp wins, with the higher ID breaking ties. During
+The newest server tick wins, with the higher ID breaking ties
+(`net::newerCogOwner`). Compare `stateTick`, never `stateStartMs`: the local
+time shifts by a few ms with the frame that read the message. Ticks widen
+past the 16-bit wrap once the clock is synced. Before that only their wire
+bits are compared, and the first sync widens the stored ones.
+
+One elevator per block is usable: the owner's, once the owner's own facade is
+published (`CogBuildings::cabSlot`). Boarding, countdown clocks and the drawn
+cab doors all ask that. The sender also refuses a replaced building's
+elevator. When the Toon door is gone but its replacement is loading or
+missing, the Toon mesh stays, there is no cab, and touching the door says it
+is closed (`closesDoor`).
+
+The victory run is decided once, after the whole generate or setState has
+parsed, since setVictorList may follow setState. Generating the same
+transition again keeps that decision. During
 `waitForVictors` the cab stays closed and its panel is dim. The return
 to the original storefront follows the opening, any visible victory run
 and the first half of the eight-second transformation. Takeover switches

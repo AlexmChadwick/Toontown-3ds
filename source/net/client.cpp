@@ -5822,7 +5822,11 @@ void Client::clearCogObjects() {
 }
 
 bool Client::sendCogElevatorBoard(uint32_t doId) {
-    if (state_ != State::InZone || !findCogElevator(doId)) return false;
+    const CogElevator* cab = findCogElevator(doId);
+    if (state_ != State::InZone || !cab) return false;
+    // A replaced building's cab can outlive it. The block's owner decides.
+    const CogBuilding* b = findCogBuilding(cab->buildingDoId);
+    if (b && cogBuildingOwner(b->block) != b) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, doId, DistributedElevator, requestBoard);
     return finish(w);

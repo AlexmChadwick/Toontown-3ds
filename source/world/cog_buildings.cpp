@@ -28,6 +28,7 @@ void CogBuildings::setZone(uint32_t zone, data::SnapshotBytes* exterior) {
     zone_ = zone;
     requestedElevator_ = 0;
     requestMs_ = 0;
+    closedBlock_ = UINT32_MAX;
     for (Anchor& a : anchors_) a = Anchor{};
 
     // Cog buildings and field offices only stand on streets. The Cog landmark, sign and
@@ -127,16 +128,12 @@ bool showsFacade(const Building& b, uint32_t nowMs) {
     return b.state == State::Cogdo || b.suitVictory;
 }
 
-bool newerOwner(const Building& a, const Building& b) {
-    if (a.stateStartMs != b.stateStartMs) return int32_t(a.stateStartMs - b.stateStartMs) > 0;
-    return a.doId > b.doId; // stable tie for simultaneous interest changes
-}
 } // namespace
 
 void CogBuildings::pumpAssets(const net::Client& client, uint32_t nowMs) {
     if (!numBlocks_) return;
     // Resolve the authoritative slots once per frame, before either eye.
-    // The elevator and interaction paths keep using live network state.
+    // cabSlot() admits an elevator only once its owner's facade is published.
     const Block* owned[kMaxHidden];
     uint8_t ownedDept[kMaxHidden];
     int numOwned = 0;
@@ -151,7 +148,7 @@ void CogBuildings::pumpAssets(const net::Client& client, uint32_t nowMs) {
         const Block* bk = findBlock(b.block);
         if (!bk) continue;
         auto& slot = owner[bk - blocks_];
-        if (!slot || newerOwner(b, client.cogBuildingSlot(slot - 1))) slot = uint8_t(n + 1);
+        if (!slot || newerCogOwner(b, client.cogBuildingSlot(slot - 1))) slot = uint8_t(n + 1);
     }
     for (int index = 0; index < numBlocks_; ++index) {
         if (!owner[index]) continue;
@@ -163,8 +160,7 @@ void CogBuildings::pumpAssets(const net::Client& client, uint32_t nowMs) {
             if (dropping(b)) ensureModels(b.cogdoDrop ? kFieldOffice : deptIndex(b.track), *bk);
             continue;
         }
-        const int dept = b.state == State::Cogdo || b.state == State::BecomingToonFromCogdo
-                             ? kFieldOffice : deptIndex(b.track);
+        const int dept = facadeDept(b);
         if (numOwned >= numHidden_ || hidden_[numOwned] != bk || hiddenDept_[numOwned] != dept)
             ensureModels(dept, *bk);
         visibleSlots_[numOwned] = static_cast<uint8_t>(n);
@@ -297,28 +293,13 @@ void CogBuildings::update(net::Client& client, float x, float y, float z, uint32
             }
         }
         if (requestedElevator_ && nowMs - requestMs_ > 5000) requestedElevator_ = 0;
-        if (e.buildingDoId == 0) continue;
-        const net::CogBuilding* b = client.findCogBuilding(e.buildingDoId);
-        if (!b) continue;
-        Anchor* a = nullptr;
-        for (Anchor& candidate : anchors_) if (candidate.used && candidate.block == b->block) a = &candidate;
-        if (!a) continue;
+        const int slot = cabSlot(client, e);
+        if (slot < 0) continue; // a replaced building, or its facade is not up yet
         // The elevator stands on the suit landmark's door origin, or (field office) on the
         // field office's door, 15.463 along the same suit origin.
-        float targetX = a->x, targetY = a->y, targetZ = a->z;
-        if (const Block* bk = findBlock(b->block)) {
-            if (b->state == net::CogBuildingState::Cogdo) {
-                const float* L = bk->landmark;
-                for (int j = 0; j < 3; ++j)
-                    (j == 0 ? targetX : j == 1 ? targetY : targetZ) =
-                        cogdoDoor_[0] * L[j] + cogdoDoor_[1] * L[3 + j] + cogdoDoor_[2] * L[6 + j] + L[9 + j];
-            } else {
-                float m[12];
-                elevatorMatrix(*bk, deptIndex(b->track), m);
-                targetX = m[9], targetY = m[10], targetZ = m[11];
-            }
-        }
-        const float dx = x - targetX, dy = y - targetY, dz = z - targetZ;
+        float cab[12];
+        cabRows(slot, cab);
+        const float dx = x - cab[9], dy = y - cab[10], dz = z - cab[11];
         if (dx * dx + dy * dy + dz * dz < kBoardRadius * kBoardRadius &&
             requestedElevator_ == 0 && client.sendCogElevatorBoard(e.doId)) {
             requestedElevator_ = e.doId;
@@ -331,24 +312,13 @@ void CogBuildings::update(net::Client& client, float x, float y, float z, uint32
 bool CogBuildings::suitElevatorPoint(const net::Client& client, float* x, float* y, float* z, float* h) const {
     for (int n = 0; n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
-        if (!e.active || e.buildingDoId == 0) continue;
-        const net::CogBuilding* b = client.findCogBuilding(e.buildingDoId);
-        if (!b || b->state != net::CogBuildingState::Suit) continue;
-        if (const Block* bk = findBlock(b->block)) {
-            float m[12];
-            elevatorMatrix(*bk, deptIndex(b->track), m);
-            *x = m[9], *y = m[10], *z = m[11];
-            *h = atan2f(-m[3], m[4]) / kDegToRad + 180.0f; // facing into the cab
-            return true;
-        }
-        for (const Anchor& a : anchors_) {
-            if (!a.used || a.block != b->block) continue;
-            *x = a.x;
-            *y = a.y;
-            *z = a.z;
-            *h = a.h;
-            return true;
-        }
+        const int slot = e.active ? cabSlot(client, e) : -1;
+        if (slot < 0 || hiddenDept_[slot] == kFieldOffice) continue;
+        float m[12];
+        cabRows(slot, m);
+        *x = m[9], *y = m[10], *z = m[11];
+        *h = atan2f(-m[3], m[4]) / kDegToRad + 180.0f; // facing into the cab
+        return true;
     }
     return false;
 }
@@ -445,6 +415,10 @@ bool inBox(const float* rows, const float* lo, const float* hi, const float* p, 
     return true;
 }
 } // namespace
+
+int CogBuildings::facadeDept(const Building& b) {
+    return b.state == State::Cogdo || b.state == State::BecomingToonFromCogdo ? kFieldOffice : deptIndex(b.track);
+}
 
 int CogBuildings::deptIndex(int8_t track) {
     switch (track) { // setSuitData sends ord(dept)
@@ -577,13 +551,52 @@ const CogBuildings::Block* CogBuildings::findBlock(uint32_t block) const {
 }
 
 bool CogBuildings::blockOwned(const net::Client& client, uint32_t block, uint32_t nowMs) const {
-    const Building* owner = nullptr;
-    for (int n = 0; n < net::kMaxCogBuildings; ++n) {
-        const Building& b = client.cogBuildingSlot(n);
-        if (b.active && b.block == block && b.state != State::Unknown && (!owner || newerOwner(b, *owner)))
-            owner = &b;
+    const Building* owner = client.cogBuildingOwner(block);
+    return owner && showsFacade(*owner, nowMs);
+}
+
+int CogBuildings::facadeSlot(const Building& b) const {
+    const int dept = facadeDept(b);
+    for (int i = 0; i < numHidden_; ++i)
+        if (hidden_[i]->block == b.block) return hiddenDept_[i] == dept ? i : -1;
+    return -1;
+}
+
+int CogBuildings::cabSlot(const net::Client& client, const net::CogElevator& e) const {
+    const Building* b = client.findCogBuilding(e.buildingDoId);
+    if (!b || client.cogBuildingOwner(b->block) != b) return -1;
+    if (b->state != State::Suit && (b->state != State::Cogdo || b->cogdoDrop)) return -1;
+    return facadeSlot(*b);
+}
+
+void CogBuildings::cabRows(int slot, float rows[12]) const {
+    const Block& block = *hidden_[slot];
+    if (hiddenDept_[slot] != kFieldOffice) {
+        elevatorMatrix(block, hiddenDept_[slot], rows);
+        return;
     }
-    return owner && showsFacade(*owner, nowMs) && findBlock(block);
+    // The field office's elevatorB, at its door along the suit origin (setupCogdo).
+    memcpy(rows, block.landmark, sizeof(block.landmark));
+    for (int j = 0; j < 3; ++j)
+        rows[9 + j] += cogdoDoor_[0] * rows[j] + cogdoDoor_[1] * rows[3 + j] + cogdoDoor_[2] * rows[6 + j];
+}
+
+bool CogBuildings::closesDoor(const net::Client& client, uint32_t block, uint32_t nowMs) {
+    if (!blockOwned(client, block, nowMs)) return false;
+    // The Toon mesh stays up while its replacement loads or if it cannot. Say
+    // that its door is shut. The short wait lets a ready facade appear first.
+    const bool touching = closedBlock_ == block && nowMs - closedSeenMs_ < 1000;
+    if (!touching) {
+        closedBlock_ = block;
+        closedStartMs_ = nowMs;
+        closedNoticed_ = false;
+    }
+    closedSeenMs_ = nowMs;
+    if (!closedNoticed_ && nowMs - closedStartMs_ >= 250 && facadeSlot(*client.cogBuildingOwner(block)) < 0) {
+        closedNoticed_ = true;
+        message_ = "This building's door is closed right now.";
+    }
+    return true;
 }
 
 // loadElevator: the elevator hangs on the landmark's *_door_origin, at unit scale.
@@ -919,9 +932,10 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     int floor = -1;
     if (b.state == State::BecomingToon)
         open = doorProgress(int32_t(drawMs - b.stateStartMs) / 1000.0f, 2.0f);
+    // An old skin waiting for its replacement keeps the cab shut.
     for (int n = 0; b.state == State::Suit && n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
-        if (!e.active || e.buildingDoId != b.doId) continue;
+        if (!e.active || e.buildingDoId != b.doId || cabSlot(client, e) != slot) continue;
         open = elevatorOpen(e.state, e.stateStartMs, drawMs);
         floor = e.floor;
         break;
@@ -1035,19 +1049,9 @@ const CogBuildings::HqElevator* CogBuildings::hqFor(const net::CogElevator& e) c
 bool CogBuildings::elevatorRows(const net::Client& client, const net::CogElevator& e, uint32_t nowMs,
                                 float rows[12]) const {
     if (e.buildingDoId) {
-        const net::CogBuilding* b = client.findCogBuilding(e.buildingDoId);
-        if (!b) return false;
-        const Block* bk = findBlock(b->block);
-        if (!bk) return false;
-        if (b->state == net::CogBuildingState::Cogdo) {
-            // The field office's elevatorB, at its door along the suit origin (setupCogdo).
-            memcpy(rows, bk->landmark, sizeof(bk->landmark));
-            for (int j = 0; j < 3; ++j)
-                rows[9 + j] += cogdoDoor_[0] * rows[j] + cogdoDoor_[1] * rows[3 + j] + cogdoDoor_[2] * rows[6 + j];
-            return true;
-        }
-        if (b->state != net::CogBuildingState::Suit) return false;
-        elevatorMatrix(*bk, deptIndex(b->track), rows);
+        const int slot = cabSlot(client, e);
+        if (slot < 0) return false;
+        cabRows(slot, rows);
         return true;
     }
     if (e.hasPose) {
@@ -1069,7 +1073,8 @@ bool CogBuildings::hasCountdown(const net::Client& client) const {
     if (!numBlocks_ && !numHq_ && !kart_.loaded()) return false;
     for (int n = 0; n < net::kMaxCogElevators; ++n) {
         const auto& e = client.cogElevatorSlot(n);
-        if (e.active && !strcmp(e.state, "waitCountdown") && e.classId != dc::DistributedElevatorInt::kClassId)
+        if (e.active && !strcmp(e.state, "waitCountdown") && e.classId != dc::DistributedElevatorInt::kClassId &&
+            (!e.buildingDoId || cabSlot(client, e) >= 0))
             return true;
     }
     return false;

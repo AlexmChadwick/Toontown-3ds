@@ -1,4 +1,5 @@
 // Run with tools/perf_test/hidden_replay.sh <data>/zones/*.tsb
+// Without files only the synthetic ownership checks run.
 #include <citro3d.h>
 #include <citro2d.h>
 #include <algorithm>
@@ -231,6 +232,8 @@ static void handover() {
         b.state = State::Suit;
         b.track = 'c';
         b.stateStartMs = start;
+        b.stateTick = 100;
+        b.tickSynced = true;
     }
     blocks[49].block = 65535;
     cog.indexBlocks();
@@ -246,6 +249,7 @@ static void handover() {
     next.doId = 450;
     next.track = 'l';
     next.stateStartMs += 200;
+    next.stateTick += 20;
     cog.pumpAssets(client, start + 200);
     assert(cog.numHidden_ == 49 && cog.visibleSlots_[0] == 49 && cog.hiddenDept_[0] == 1);
     const auto revision = cog.hideRevision_;
@@ -255,6 +259,7 @@ static void handover() {
     assert(cog.hideRevision_ == revision);
     std::swap(old, next);
     next.stateStartMs = start;
+    next.stateTick = 100;
     cog.pumpAssets(client, start);
     assert(cog.visibleSlots_[0] == 49 && cog.hideRevision_ == revision);
     next.state = State::Toon;
@@ -311,9 +316,180 @@ static void handover() {
 }
 void Mtx_Identity(C3D_Mtx* m) { *m = {}; }
 
+struct Sent : tt::net::Transport {
+    unsigned count = 0;
+    uint32_t doId = 0;
+    void connect(const char*, uint16_t) override {}
+    void disconnect() override {}
+    Status status() const override { return Status::Connected; }
+    uint32_t session() const override { return 1; }
+    const char* lastError() const override { return ""; }
+    bool sendMessage(const uint8_t* body, uint32_t len) override {
+        assert(len >= 8);
+        memcpy(&doId, body + 2, 4);
+        ++count;
+        return true;
+    }
+    int recvMessage(uint8_t*, uint32_t) override { return 0; }
+    void setHeartbeat(bool) override {}
+};
+
+// Boarding, countdowns and the storefront door must follow the facade on screen,
+// while a replaced building and its elevator are still in our interest.
+static void interaction() {
+    static tt::net::Client client;
+    Sent wire;
+    client.transport_ = &wire;
+    client.state_ = tt::net::State::InZone;
+    client.avatarId_ = 44;
+    using State = tt::net::CogBuildingState;
+    CogBuildings cog;
+    CogBuildings::Block block{};
+    block.block = 7;
+    for (int i : {0, 4, 8}) {
+        block.landmark[i] = 1;
+        for (auto& door : cog.doorOrigin_) door[i] = 1;
+    }
+    cog.doorOrigin_[0][9] = 10; // c, l and m cabs stand apart
+    cog.doorOrigin_[1][9] = 30;
+    cog.doorOrigin_[2][9] = 50;
+    cog.cogdoDoor_[0] = 70;
+    cog.blocks_ = &block;
+    cog.numBlocks_ = 1;
+    cog.exteriorOk_ = true;
+    cog.triedModels_ = ~0u;
+    cog.indexBlocks();
+    for (auto model : {&cog.cab_, &cog.leftDoor_, &cog.rightDoor_, &cog.landmarks_[0], &cog.landmarks_[1], &cog.cogdoShell_})
+        model->vertices_ = malloc(4);
+    uint32_t now = UINT32_MAX - 9000;
+    auto building = [&](int slot, uint32_t id, State state, char track, uint32_t tick) -> auto& {
+        auto& b = client.cogBuildings_[slot];
+        b = {};
+        b.active = b.tickSynced = true;
+        b.doId = id;
+        b.block = 7;
+        b.state = state;
+        b.track = track;
+        b.stateTick = tick;
+        b.stateStartMs = now;
+        auto& e = client.cogElevators_[slot];
+        e = {};
+        e.active = true;
+        e.doId = id + 100;
+        e.buildingDoId = id;
+        strcpy(e.state, "waitCountdown");
+        return b;
+    };
+    // Stand in each possible cab. Returns the elevator asked, 0 for none.
+    auto board = [&] {
+        uint32_t asked = 0;
+        for (float x : {10.f, 30.f, 50.f, 70.f}) {
+            cog.requestedElevator_ = 0;
+            const unsigned before = wire.count;
+            cog.update(client, x, 0, 0, now);
+            if (wire.count == before) continue;
+            assert(wire.count == before + 1 && !asked);
+            asked = wire.doId;
+        }
+        return asked;
+    };
+    // The x of the only clock shown, -1 for none.
+    auto clock = [&] {
+        float x = -1, rows[12];
+        for (int n = 0; n < 2; ++n) {
+            if (!client.cogElevators_[n].active || !cog.elevatorRows(client, client.cogElevators_[n], now, rows)) continue;
+            assert(x == -1);
+            x = rows[9];
+        }
+        assert(cog.hasCountdown(client) == (x != -1));
+        return x;
+    };
+    auto unavailable = [&](bool expected) {
+        cog.popMessage();
+        now += 2000; // a new visit to the door
+        assert(cog.closesDoor(client, 7, now) && !cog.popMessage());
+        assert(cog.closesDoor(client, 7, now + 249) && !cog.popMessage());
+        assert(cog.closesDoor(client, 7, now + 250) && !!cog.popMessage() == expected);
+        assert(cog.closesDoor(client, 7, now + 900) && !cog.popMessage()); // once per visit
+    };
+    auto pending = [&] { cog.triedModels_ &= ~(1u << 8); };
+    building(0, 200, State::Suit, 'c', 100);
+    assert(clock() == -1 && !board()); // no facade published yet
+    cog.pumpAssets(client, now);
+    assert(clock() == 10 && board() == 300);
+    unavailable(false);
+
+    // A newer Toon owner restores the door. The old elevator is still active.
+    building(1, 450, State::Toon, 'c', 120);
+    client.cogElevators_[1].active = false;
+    assert(clock() == -1 && !board() && !client.sendCogElevatorBoard(300));
+    cog.pumpAssets(client, now);
+    assert(!cog.numHidden_ && clock() == -1 && !board());
+    assert(!cog.closesDoor(client, 7, now));
+
+    // Two Cog owners with live elevators, in both slot orders. Until the new
+    // skin is ready the old one stays, with no cab to board on either.
+    for (bool swapped : {false, true}) {
+        client.cogBuildings_[1].active = client.cogElevators_[1].active = false;
+        building(0, 200, State::Suit, 'c', 100);
+        cog.pumpAssets(client, now);
+        assert(clock() == 10);
+        building(1, 450, State::Suit, 'l', 120);
+        if (swapped) {
+            std::swap(client.cogBuildings_[0], client.cogBuildings_[1]);
+            std::swap(client.cogElevators_[0], client.cogElevators_[1]);
+        }
+        pending();
+        cog.pumpAssets(client, now);
+        assert(cog.loading() && cog.numHidden_ == 1 && cog.hiddenDept_[0] == 0);
+        assert(clock() == -1 && !board());
+        unavailable(true);
+        cog.exteriorModels_.clear();
+        cog.pumpAssets(client, now);
+        assert(clock() == 30 && board() == 550);
+        assert(!client.sendCogElevatorBoard(300) && client.sendCogElevatorBoard(550));
+        unavailable(false);
+    }
+
+    // The drop has ended but the replacement is not ready: still the Toon mesh.
+    client.cogElevators_[0].active = client.cogBuildings_[0].active = false;
+    for (bool office : {false, true}) {
+        auto& b = building(1, 450, office ? State::Cogdo : State::BecomingSuit, 'l', 140);
+        b.cogdoDrop = office;
+        b.stateStartMs = now - 6800;
+        cog.numHidden_ = 0;
+        pending();
+        cog.pumpAssets(client, now);
+        assert(cog.loading() && !cog.numHidden_ && clock() == -1 && !board());
+        unavailable(true);
+        cog.exteriorModels_.clear();
+        cog.pumpAssets(client, now);
+        assert(cog.numHidden_ == 1 && clock() == -1 && !board()); // no cab until the drop state ends
+        unavailable(false);
+        b.state = office ? State::Cogdo : State::Suit;
+        b.cogdoDrop = false;
+        cog.pumpAssets(client, now);
+        assert(clock() == (office ? 70 : 30) && board() == 550);
+    }
+
+    // A landmark that failed to load never becomes boardable.
+    building(1, 450, State::Suit, 'm', 160);
+    cog.pumpAssets(client, now);
+    assert(!cog.numHidden_ && clock() == -1 && !board());
+    unavailable(true);
+    client.transport_ = nullptr;
+    cog.blocks_ = nullptr;
+    cog.numBlocks_ = 0;
+    puts("PASS cab ownership, pending and missing facades, clocks and closed doors");
+}
+
 int main(int argc, char** argv) {
     handover();
-    assert(argc > 1);
+    interaction();
+    if (argc < 2) {
+        puts("SKIP street masks: no .tsb files given");
+        return 0;
+    }
     for (int i = 1; i < argc; ++i) street(argv[i]);
     printf("%d street files, %u near + %u far models, %u cases, %llu triangles, %llu collapsed\n",
            argc - 1, nearModels, farModels, cases, triangles, collapsed);
