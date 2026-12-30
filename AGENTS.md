@@ -1101,6 +1101,9 @@ destination once after the network update with `Client::rideCogHqElevator`.
 The server can clear the seat in the same update. Keep eligibility on
 the server and discard outstanding trips with the old zone's elevators.
 Street building entrances still require a closing elevator with our Toon aboard.
+The book displays one piece for each set bit in the department mask from
+`CogDisguiseGlobals`. Level 50 has a zero merit requirement. Show the full
+meter and leave the admission decision to the AI.
 
 
 ## 12. Cashbot CFO runtime (2026-10-24)

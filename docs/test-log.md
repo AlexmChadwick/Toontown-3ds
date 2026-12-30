@@ -7,6 +7,15 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-30, disguise progress based on dc0f4e34
+
+Linux host. Regeneration from the pinned stock source reproduced
+`source/ui/disguise_tables.h` byte for byte. Ruff and strict mypy
+passed for the generator. The four masks contain 17, 14, 12 and 10
+parts. All four top ranks have a positive threshold at displayed
+level 49 and zero at level 50. Native and emulator checks are queued
+with the elevator tests. No device metrics from the generator checks.
+
 ### 2026-12-30, Cog HQ elevator handoff based on 334ca725
 
 Linux host. Stock Panda DC loading produced 221 boss vectors with hash

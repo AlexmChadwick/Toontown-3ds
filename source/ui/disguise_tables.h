@@ -81,6 +81,18 @@ constexpr MeritRange kMeritRanges[32] = {
     { 269, 43 },
 };
 
+// Each set bit in the department mask represents one collectible part.
+inline uint32_t suitPartPips(int dept, uint32_t parts) {
+    if (dept < 0 || dept >= 4) return 0;
+    uint32_t pips = 0, pip = 1;
+    for (uint32_t mask = kPartsBitmasks[dept]; mask; mask >>= 1, parts >>= 1) {
+        if (!(mask & 1u)) continue;
+        if (parts & 1u) pips |= pip;
+        pip <<= 1;
+    }
+    return pips;
+}
+
 inline uint16_t getNeededMerits(int dept, int type, int level) {
     if (dept < 0 || dept >= 4 || type < 0 || type >= 8) return 500;
     const int cogIdx = dept * 8 + type;
@@ -94,7 +106,7 @@ inline uint16_t getNeededMerits(int dept, int type, int level) {
 
 inline bool isReadyForPromotion(int dept, int type, int level, uint16_t merits) {
     const uint16_t needed = getNeededMerits(dept, type, level);
-    return needed > 0 && merits >= needed;
+    return merits >= needed;
 }
 
 } // namespace tt::ui

@@ -81,6 +81,27 @@ void testDisguiseTables() {
     assert(kPartsBitmasks[2] == 56447);
     assert(kPartsBitmasks[3] == 56411);
 
+    for (int dept = 0; dept < 4; ++dept) {
+        const uint32_t mask = kPartsBitmasks[dept];
+        const uint32_t full = (1u << kPartsPerSuit[dept]) - 1;
+        assert(suitPartPips(dept, mask) == full);
+        assert(suitPartPips(dept, ~mask) == 0);
+        uint32_t pip = 1;
+        for (uint32_t bit = 1; bit <= mask; bit <<= 1) {
+            if (!(mask & bit)) continue;
+            assert(suitPartPips(dept, bit) == pip);
+            assert(suitPartPips(dept, mask ^ bit) == (full ^ pip));
+            pip <<= 1;
+        }
+
+        // The final promotion still costs merits. Level 50 uses a zero requirement.
+        const uint16_t last = getNeededMerits(dept, 7, 48);
+        assert(last > 0 && !isReadyForPromotion(dept, 7, 48, last - 1));
+        assert(isReadyForPromotion(dept, 7, 48, last));
+        assert(getNeededMerits(dept, 7, 49) == 0);
+        assert(isReadyForPromotion(dept, 7, 49, 0));
+    }
+
     // Cog base levels
     assert(kCogBaseLevel[0] == 0);
     assert(kCogBaseLevel[7] == 7);

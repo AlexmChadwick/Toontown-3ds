@@ -25,9 +25,6 @@ const char* const kSuitNames[4][8] = {
       "Mover & Shaker", "Two-Face", "The Mingler", "Mr. Hollywood" },
 };
 
-// Where each department's suit parts come from (CogHQ facilities).
-const char* const kPartSource[4] = {"the Country Club", "the DA Offices", "the Cashbot Mint", "the Sellbot Factory"};
-
 // SuitPage.PANEL_COLORS / PANEL_COLORS_COMPLETE2 (department tabs and accents, as the gallery).
 constexpr u32 kPanel[4] = {theme::rgb(204, 199, 196), theme::rgb(191, 199, 204), theme::rgb(191, 209, 201),
                            theme::rgb(210, 194, 196)};
@@ -96,8 +93,9 @@ void PageDisguise::draw(float x, float y, float w, float h, const BookDrawContex
     const uint32_t parts = bdc.book ? bdc.book->cogParts[dept] : 0;
     const uint16_t merits = bdc.book ? bdc.book->cogMerits[dept] : 0;
     const int needed = kPartsPerSuit[dept];
-    const int have = __builtin_popcount(parts & ((1u << needed) - 1));
-    const bool suit = have >= needed;
+    const uint32_t pips = suitPartPips(dept, parts);
+    const int have = __builtin_popcount(pips);
+    const bool suit = have == needed;
 
     const float py = kDeptY + kDeptH + 5, pw = w - 12, ph = 156;
     theme::roundRect(x + 6, py, pw, ph, 8, theme::shade(kPanel[dept], 0.6f));
@@ -121,20 +119,21 @@ void PageDisguise::draw(float x, float y, float w, float h, const BookDrawContex
     ly += 16;
     const float pipW = (pw - 16) / needed;
     for (int p = 0; p < needed; p++) {
-        const bool got = parts & (1u << p);
+        const bool got = pips & (1u << p);
         theme::roundRect(x + 14 + p * pipW, ly, pipW - 2, 12, 3, got ? theme::shade(kDeptInk[dept], 0.7f) : theme::kGrey);
         theme::roundRect(x + 15 + p * pipW, ly + 1, pipW - 4, 10, 2, got ? kDeptInk[dept] : theme::kPaperShade);
     }
     ly += 18;
     if (!suit) {
-        text_.fit(x + 14, ly, theme::kTextSmall, theme::kInkSoft, pw - 20, "Win parts in %s.", kPartSource[dept]);
+        const char* hint = dept == 3 ? "Win parts in the Sellbot Factory." : "Complete ToonTasks for suit parts.";
+        text_.fit(x + 14, ly, theme::kTextSmall, theme::kInkSoft, pw - 20, "%s", hint);
         focus_.drawHighlight(); // padnav
         return;
     }
 
     // The merit meter toward the next promotion.
     const uint16_t need = getNeededMerits(dept, type, level);
-    const bool ready = need > 0 && merits >= need;
+    const bool ready = isReadyForPromotion(dept, type, level, merits);
     text_.draw(x + 14, ly, theme::kTextSmall, theme::kInk, "%s", kMeritNames[dept]);
     ly += 15;
     const float bw = pw - 20;
@@ -144,9 +143,10 @@ void PageDisguise::draw(float x, float y, float w, float h, const BookDrawContex
     theme::roundRect(x + 15, ly + 1, bw - 2, 14, 5, theme::kPaperShade);
     if (frac > 0) theme::roundRect(x + 15, ly + 1, (bw - 2) * frac, 14, 5, ready ? theme::kGreen : kDeptInk[dept]);
     text_.centered(x + 14 + bw * 0.5f, ly + 1, theme::kTextSmall, ready ? theme::kWhite : theme::kInk, bw - 8,
-                   need ? "%u of %u" : "%u", unsigned(merits), unsigned(need));
+                   need ? "%u of %u" : "Full", unsigned(merits), unsigned(need));
     ly += 20;
-    if (ready) text_.fit(x + 14, ly, theme::kTextSmall, theme::kGreenDark, pw - 20, "Ready for a promotion!");
+    if (ready) text_.fit(x + 14, ly, theme::kTextSmall, theme::kGreenDark, pw - 20, "%s",
+                         need ? "Ready for a promotion!" : "Ready for the boss!");
     focus_.drawHighlight(); // padnav
 }
 

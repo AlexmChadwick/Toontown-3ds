@@ -32,6 +32,12 @@ VP and CFO. The CJ and CEO use the same path. See
 `tools/boss_test/elevator_client.inc` and the verification scope in
 `docs/test-log.md`. Stock boarding parties remain a separate gap.
 
+The disguise page now uses the stock part masks and shows full readiness
+at level 50. Its hints point to the Factory for Sellbot parts and to
+ToonTasks for the other three suits. See `tools/gen_disguise_tables.py`,
+`ui/book_pages/page_disguise.cpp` and `tools/book_test/book_test.cpp`.
+These are display changes. The server still decides who can board.
+
 ## Places, tasks and services
 
 Stock `toonbase/ToontownGlobals.py` (`HoodHierarchy`) and
