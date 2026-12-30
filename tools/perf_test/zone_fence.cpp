@@ -42,7 +42,7 @@ static Impl& plan(Zone& zone, unsigned count, bool fenced = true) {
     z.models = new tt::render::Model[count];
     z.parkedModels = new tt::render::Model[count];
     z.planned = true;
-    if (fenced) zone.frameFence();
+    if (fenced) { zone.paceUploads(); zone.frameFence(); }
     return z;
 }
 
@@ -173,6 +173,39 @@ static void uploadBudget(bool newer, bool rate60, bool fenced, bool constrained 
         assert(zone.update({}) && mesh.calls == 3 && mesh.lastBudget == allowance);
     }
     assert(!zone.loading() && !z.inflightGeom && !syncs);
+}
+
+// Reload the main place mid frame. Neither the new zone nor a failed frame
+// begin (no frameFence) may grant another allowance.
+static void reloadedZone(bool newer, bool rate60) {
+    profile(newer, rate60);
+    const bool shared = rate60 || !newer;
+    const unsigned allowance = rate60 ? 3000 : 8000;
+    Zone zone;
+    auto& before = plan(zone, 1);
+    upload(before, 0, false, 1250).result = Stage::Result::Pending;
+    assert(zone.update({}));
+    zone.unload();
+    auto& z = plan(zone, 1, false);
+    auto& mesh = upload(z, 0, false, allowance - 1250);
+    mesh.result = Stage::Result::Pending;
+    for (unsigned i = 1; i <= 4; ++i) {
+        assert(zone.update({}) && mesh.calls == (shared ? 1 : i));
+        assert(mesh.lastBudget == (shared ? allowance - 1250 : allowance));
+    }
+    // Retirement still waits for the replacement's own first fence.
+    assert(!z.deferRetirement && zone.cardPending());
+    mesh.result = Stage::Result::Complete;
+    const unsigned calls = mesh.calls;
+    fence(zone);
+    assert(zone.update({}) && mesh.calls == calls + 1 && mesh.lastBudget == allowance);
+    assert(!zone.loading() && z.deferRetirement && !syncs);
+    // A begin with no zone loaded also starts a new frame.
+    zone.unload();
+    zone.frameFence();
+    auto& next = plan(zone, 1, false);
+    auto& first = upload(next, 0, false, 1000);
+    assert(zone.update({}) && first.lastBudget == allowance && !zone.loading());
 }
 
 static void stoppedClock(bool blocking, bool rate60) {
@@ -505,6 +538,7 @@ int main() {
         stoppedClock(false, fast);
         stoppedClock(true, fast);
     }
+    for (bool newer : {false, true}) for (bool fast : {false, true}) reloadedZone(newer, fast);
     cardReveal();
     interruptedUpload(false);
     interruptedUpload(true);

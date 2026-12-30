@@ -337,11 +337,6 @@ struct Zone::Impl {
     uint32_t retiredBytes = 0;
     uint32_t replacedGeom = 0, replacedTex = 0;
     bool deferRetirement = false;
-    struct UploadBudget {
-        uint32_t spentUs = 0;
-        bool nearUploaded = false;
-        bool nearPublished = false;
-    } uploads;
     bool submitted[kMaxChunks] = {}; // either eye since the last frameFence
     uint32_t deferredReadTick = 0;
     Job jobs[kJobs];
@@ -950,13 +945,13 @@ static void recountFrame(Zone::Impl& z) {
 
 #ifdef __3DS__
 void Zone::frameFence() {
+    uploads_ = {};
     if (!impl_) return;
     memset(impl_->submitted, 0, sizeof(impl_->submitted));
     while (impl_->retiredCount) impl_->retired[--impl_->retiredCount].unload();
     impl_->retiredBytes = 0;
     impl_->replacedGeom = impl_->replacedTex = 0;
     impl_->deferRetirement = true;
-    impl_->uploads = {};
 }
 
 void Zone::prepareStreetMask(uint32_t revision) {
@@ -1513,15 +1508,16 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     z.inflightTex=z.replacedTex;
     // The main place may update twice under a loading card and again
     // on reveal before FrameBegin. Share time across those updates on
-    // Old and at 60 Hz. Boot and room loaders have no recurring fence.
+    // Old and at 60 Hz, even if the zone was replaced since the fence.
+    // Boot and room loaders have no recurring fence.
     const bool highRate=tt::gpu::highFrameRate();
-    Impl::UploadBudget single;
-    const bool shareTime=z.deferRetirement && (highRate || !render::baseQuality().new3ds);
-    auto& spent=shareTime ? z.uploads.spentUs : single.spentUs;
-    const uint32_t limit=(highRate && z.deferRetirement) || render::activeQuality().fast ? 3000 : kUploadBudgetUs;
+    UploadBudget single;
+    const bool shareTime=paced_ && (highRate || !render::baseQuality().new3ds);
+    auto& spent=shareTime ? uploads_.spentUs : single.spentUs;
+    const uint32_t limit=(highRate && paced_) || render::activeQuality().fast ? 3000 : kUploadBudgetUs;
     // At 30 Hz keep the per-update publication limit. A second near
     // mesh can still finish under the card if the first left time.
-    auto& uploads=highRate && z.deferRetirement ? z.uploads : single;
+    auto& uploads=highRate && paced_ ? uploads_ : single;
     // An orbit can bring a missing mesh into view behind a long detail
     // upload. Spend the same budget on first coverage before replacements.
     {
@@ -2052,7 +2048,7 @@ void Zone::finishLoading(const Vec3& feet,CellChanged callback,void* user) {
 #ifdef __3DS__
         // Blocking loads cannot advance FrameBegin. Renew only the upload
         // allowance here, leaving the last frame's GPU references intact.
-        impl_->uploads = {};
+        uploads_ = {};
 #endif
         update(feet,callback,user);
 #ifndef __3DS__

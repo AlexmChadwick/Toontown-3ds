@@ -813,6 +813,7 @@ int main() {
         place.zone().frameFence();
         return true;
     };
+    place.zone().paceUploads(); // boot streamed without frames, everything below has them
     while (aptMainLoop()) {
         if (tt::crash::panicking()) { // another thread's report is on screen: stop drawing over it
             svcSleepThread(100 * 1000 * 1000);

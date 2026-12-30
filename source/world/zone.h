@@ -75,8 +75,13 @@ public:
     // true once the active read is done. Resume if the trip is abandoned.
     bool pauseReads();
     void resumeReads();
-    // After FrameBegin, free the main place's retired meshes from swaps and evictions.
+    // After FrameBegin, free the main place's retired meshes from swaps and
+    // evictions, and renew its upload allowance.
     void frameFence();
+    // The main place, once its frame loop starts: updates share one upload
+    // allowance until the next frameFence, across load() and unload() too.
+    // Boot and facility rooms never call this and keep a full one per update.
+    void paceUploads() { paced_ = true; }
     // Only between frameFence and the first eye. Spread street masks
     // across arrival frames without depending on them for correctness.
     void prepareStreetMask(uint32_t revision);
@@ -163,6 +168,14 @@ private:
     Impl* impl_ = nullptr;
     DrawHook drawHook_ = nullptr;
     void* drawHookUser_ = nullptr;
+#ifdef __3DS__
+    struct UploadBudget {
+        uint32_t spentUs = 0;
+        bool nearUploaded = false;
+        bool nearPublished = false;
+    } uploads_;
+    bool paced_ = false;
+#endif
     CollisionWorld collision_;
     char error_[128] = {};
 };

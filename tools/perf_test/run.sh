@@ -48,6 +48,8 @@ clang++ -Itools/perf_test/loader_stubs "${FLAGS[@]}" "${SANITIZERS[@]}" tools/pe
 clang++ -Itools/perf_test/fence_stubs -Itools/perf_test/loader_stubs -D__3DS__ "${FLAGS[@]}" "${SANITIZERS[@]}" \
     tools/perf_test/zone_fence.cpp source/world/collision.cpp -o "$OUT/zone_fence"
 "$OUT/zone_fence"
+# Boot streams without frames, so the shared upload allowance starts with the loop.
+test "$(rg -o 'paceUploads|while \(aptMainLoop' source/main.cpp | head -2 | tr '\n' ' ')" = 'paceUploads while (aptMainLoop '
 .venv/bin/python -I -B tools/factory_test/run_test.py > "$OUT/factory.log" 2>&1
 clang++ "${FLAGS[@]}" tools/perf_test/facility.cpp source/world/level_spec.cpp -o "$OUT/facility"
 "$OUT/facility"

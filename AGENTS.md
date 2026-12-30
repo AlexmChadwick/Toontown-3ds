@@ -180,6 +180,9 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   card. Keep the 30 fps publication limits per update. New at 30 keeps
   8 ms per update. Renew the main place upload allowance after a successful
   frame begin in the front end too. The picker can keep a live zone.
+  The allowance belongs to the main place, not to the loaded file: a
+  reload or a failed frame begin never grants another. Boot streaming,
+  blocking loads and facility rooms keep their own allowance.
   Use the same baked meshes, collision and server interests as before.
   Do not depend on a second asset pack.
 - Two consecutive full one-second windows of play in one place at one rate
