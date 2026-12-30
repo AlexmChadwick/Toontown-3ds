@@ -2306,6 +2306,19 @@ int readU32Array(DatagramReader& r, uint32_t* out, int cap) {
     return stored;
 }
 
+// For rosters that a frame can read between messages: whole IDs only. The
+// caller commits the copy after every field of the message has been read.
+bool readIds(DatagramReader& r, uint32_t (&out)[8], uint8_t* count) {
+    const Bytes ids = r.blob();
+    if (!r.ok() || ids.len % 4) {
+        r.fail();
+        return false;
+    }
+    DatagramReader each(ids.data, ids.len);
+    for (*count = 0; each.remaining() && *count < 8;) out[(*count)++] = each.u32();
+    return true;
+}
+
 int readI16Array(DatagramReader& r, int16_t* out, int cap) {
     const uint16_t bytes = r.u16();
     const int n = bytes / 2;
@@ -5497,8 +5510,12 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
         return r.ok();
     }
     if (fieldId == dc::DistributedBuilding::k_setVictorList) {
-        b.numVictors = readU32Array(r, b.victors, 8);
-        return r.ok();
+        uint32_t victors[8] = {};
+        uint8_t count = 0;
+        if (!readIds(r, victors, &count)) return false;
+        memcpy(b.victors, victors, sizeof(victors));
+        b.numVictors = count;
+        return true;
     }
     if (fieldId == dc::DistributedBuilding::k_setState) {
         char state[24];
@@ -5603,7 +5620,13 @@ bool Client::applyCogInteriorField(CogInterior& i, DatagramReader& r, uint16_t f
     else if (fieldId == dc::DistributedSuitInterior::k_setDistBldgDoId) i.buildingDoId = r.u32();
     else if (fieldId == dc::DistributedSuitInterior::k_setNumFloors) i.numFloors = r.i8();
     else if (fieldId == dc::DistributedSuitInterior::k_setToons) {
-        i.numToons = readU32Array(r, i.toons, 8); r.u16();
+        uint32_t toons[8] = {};
+        uint8_t count = 0;
+        if (!readIds(r, toons, &count)) return false;
+        r.u16(); // the AI's placeholder argument
+        if (!r.ok()) return false;
+        memcpy(i.toons, toons, sizeof(toons));
+        i.numToons = count;
     } else if (fieldId == dc::DistributedSuitInterior::k_setSuits) {
         // DistributedSuitInteriorAI.getSuits returns active IDs, reserve IDs
         // and one join threshold per reserve. Publish the three arrays together.
@@ -5718,15 +5741,29 @@ bool Client::handleCogInteriorEnter(uint32_t doId, DatagramReader& r, const uint
 
 bool Client::handleCogField(DatagramReader& r, uint32_t doId, uint16_t fieldId) {
     for (CogBuilding& b : cogBuildings_) if (b.active && b.doId == doId) {
-        if (applyCogBuildingField(b, r, fieldId)) pushEvent(EventType::CogBuildingState, doId);
+        // Frames read these objects directly. A rejected message must leave
+        // the live copy alone, not only suppress its event.
+        CogBuilding next = b;
+        if (applyCogBuildingField(next, r, fieldId)) {
+            b = next;
+            pushEvent(EventType::CogBuildingState, doId);
+        }
         return true;
     }
     for (CogElevator& e : cogElevators_) if (e.active && e.doId == doId) {
-        if (applyCogElevatorField(e, r, fieldId)) pushEvent(EventType::CogElevatorUp, doId);
+        CogElevator next = e;
+        if (applyCogElevatorField(next, r, fieldId)) {
+            e = next;
+            pushEvent(EventType::CogElevatorUp, doId);
+        }
         return true;
     }
     if (cogInterior_.active && cogInterior_.doId == doId) {
-        if (applyCogInteriorField(cogInterior_, r, fieldId)) pushEvent(EventType::CogInteriorState, doId);
+        CogInterior next = cogInterior_;
+        if (applyCogInteriorField(next, r, fieldId)) {
+            cogInterior_ = next;
+            pushEvent(EventType::CogInteriorState, doId);
+        }
         return true;
     }
     return false;
