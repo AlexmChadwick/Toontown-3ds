@@ -1281,8 +1281,10 @@ Keep the visual interval independent of boarding and acknowledgements.
 Replay this path with tools/perf_test/cog_elevator.cpp.
 
 Resolve one street facade per TSB block before publishing either eye.
-Prefer the newest state timestamp and use the larger object ID for
-exact ties. Keep the suit exterior with closed doors during waitForVictors.
+Prefer the newest server tick (`stateTick`, not local milliseconds) and
+use the larger object ID for exact ties. Admit boarding, clocks and open
+cab doors only through `CogBuildings::cabSlot`, so a replaced building or
+one whose facade is loading or missing has no cab. Keep the suit exterior with closed doors during waitForVictors.
 For static meshes, change the facade at the stock handoff. On takeover
 this is 6.8 seconds after the drop starts for both regular Cog buildings
 and Field Offices. Queue the replacement during the drop. A Field Office
@@ -1300,7 +1302,8 @@ sky, fog and outdoor movers stay off during the ride. Exercise the
 floor sequence with the cog_room replay in hidden_replay.sh.
 
 In a minigame place externally driven participants once before the
-first eye's selection. Use the same selected Toons and floor contacts
+first eye's selection. `placeExternal` publishes the drawn pose, so call it
+after `RemoteToons::update` and never from the eye loop. Use the same selected Toons and floor contacts
 in both eyes. Submit remote Toons and Cogs only in the common actor
 passes. Keep the purchase stage's suppression of Toon names and shadows.
 

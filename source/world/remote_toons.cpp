@@ -263,15 +263,28 @@ void RemoteToons::clear() {
     count_ = 0;
 }
 
-void RemoteToons::placeExternal(u32 doId, float x, float y, float z, float h) {
+void RemoteToons::placeExternal(u32 doId, float x, float y, float z, float h, bool glide) {
     Remote* r = find(doId);
     if (!r) return;
+    const bool first = !r->gamePlaced;
     r->tx = x;
     r->ty = y;
     r->tz = z;
     r->th = h;
     r->parent = net::kParentRender;
     r->gamePlaced = true;
+    if (!first && glide) return;
+    r->x = x;
+    r->y = y;
+    r->z = z;
+    r->h = wrapDeg(h);
+    if (first) { // arriving on the stage is not a stride
+        r->px = r->x, r->py = r->y, r->ph = r->h;
+        r->speed = r->gaitSpeed = r->turnRate = 0.0f;
+        r->smoothing = Remote::Smoothing::Follow;
+        r->inTunnelTrack = false;
+    }
+    updateWorldPose(*r);
 }
 
 void RemoteToons::setBattlePose(u32 doId, float x, float y, float z, float h, ToonAnim anim, bool once,
@@ -313,7 +326,8 @@ void RemoteToons::update(float dt) {
             r.phraseAge += dt;
             continue;
         }
-        const float px=r.x,py=r.y,ph=r.h;
+        // A placed toon already moved, after the last update.
+        const float px=r.gamePlaced?r.px:r.x,py=r.gamePlaced?r.py:r.y,ph=r.gamePlaced?r.ph:r.h;
         bool deriveSpeed = dt > 0.0f;
         if (r.inTunnelTrack) {
             r.tunnelAge += dt;
@@ -399,6 +413,7 @@ void RemoteToons::update(float dt) {
                 r.h = wrapDeg(r.h + wrapDeg(r.th - r.h) * k);
             }
         }
+        if (r.gamePlaced) r.px=r.x,r.py=r.y,r.ph=r.h;
         if (deriveSpeed) {
             // Forward speed along the heading, for Toon.setSpeed-style clip choice.
             float fwd = 0.0f;

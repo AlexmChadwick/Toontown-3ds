@@ -17,6 +17,7 @@ constexpr int kMaxMinigameCogs = 16;
 struct MinigamePlayer {
     uint32_t doId;
     float x, y, z, h;
+    bool glide = false; // the pose is a step the toon walks to, not a sample of its motion
 }; // DistributedMazeGame.__loadSuits: 4 per player
 
 } // namespace tt::game

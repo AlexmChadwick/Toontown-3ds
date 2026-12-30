@@ -4190,6 +4190,15 @@ int main() {
         float shadowPos[4 * (kToonShadows + tt::net::kMaxNpcs + tt::net::kMaxTreasures + tt::net::kMaxCChars + tt::net::kMaxSuits)];
         tt::world::ShadowSlope slopes[kToonShadows + tt::net::kMaxCChars];
         int toonShadows = 0, shadowCount = 0;
+        // Publish game-owned poses once, before either eye selects or draws an
+        // actor, casts its shadow or places its label.
+        if (minigame.active() && !golf.active()) {
+            tt::game::MinigamePlayer placed[tt::net::kMinigamePlayers];
+            const int numPlaced = minigame.placedPlayers(net, drawMs, placed, tt::net::kMinigamePlayers);
+            for (int i = 0; i < numPlaced; ++i)
+                remoteToons.placeExternal(placed[i].doId, placed[i].x, placed[i].y, placed[i].z, placed[i].h,
+                                          placed[i].glide);
+        }
         for (int e = 0; e < eyes; e++) {
             C3D_RenderTarget* target = e == 0 ? renderer.topLeft() : renderer.topRight();
             const int eyeSign = stereoActive ? (e == 0 ? -1 : 1) : 0;
@@ -4241,14 +4250,6 @@ int main() {
                 if (minigame.photoScene()) place.draw(renderer, player.cameraEye());
                 // ---- end qafix ----
                 minigame.draw(renderer);
-                // Sample game-owned poses once. Both game-placed and smoothed
-                // participants use the common actor and shadow passes below.
-                if (e == 0) {
-                    tt::game::MinigamePlayer placed[tt::net::kMinigamePlayers];
-                    const int numPlaced = minigame.placedPlayers(net, drawMs, placed, tt::net::kMinigamePlayers);
-                    for (int i = 0; i < numPlaced; ++i)
-                        remoteToons.placeExternal(placed[i].doId, placed[i].x, placed[i].y, placed[i].z, placed[i].h);
-                }
                 tt::prof::lap(tt::prof::kMinigameDraw); // the playground is hidden while we are away
             } else if (level.active()) {
                 level.draw(renderer, player.cameraEye());

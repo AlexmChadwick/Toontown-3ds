@@ -929,6 +929,7 @@ int MinigameSession::placedPlayers(const net::Client& client, uint32_t nowMs, Mi
                 p.y = tuggame::kDockY;
                 p.z = tuggame::kDockZ;
                 p.h = tuggame::kToonHeading;
+                p.glide = true; // the server sends whole pulls
                 return true;
             });
         }

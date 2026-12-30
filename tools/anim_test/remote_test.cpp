@@ -65,6 +65,7 @@ int main() {
         assert(actors.shadowPositions(pos,visible)==1);
         assert(near(pos[0],x) && near(pos[1],y) && near(pos[2],z));
         actors.draw(renderer,visible);
+        assert(near(submittedAt[0],x) && near(submittedAt[1],y) && near(submittedAt[2],z));
         assert(near(submittedHeading,h*3.14159265f/180));
     };
     auto anim=[&]() { return actors.avatar(peer.doId)->anim(); };
@@ -175,7 +176,47 @@ int main() {
     event(EventType::ClearSmoothing);
     event(EventType::Pose);
     actors.update(dt);
-    checkPose(9,4*k,0,0);
+    checkPose(9,4,0,0);
+    // Cannon flight: every frame draws the pose sampled for that frame, in
+    // both eyes, from the first placement on.
+    event(EventType::Despawn);
+    spawn(1);
+    peer.x=500;
+    event(EventType::Pose);
+    for (int frame=0;frame<6;++frame) {
+        const float fx=-20+8*frame,fy=3*frame,fz=5+7*frame-frame*frame,fh=350+frame*4;
+        actors.update(dt);
+        actors.placeExternal(peer.doId,fx,fy,fz,fh);
+        for (int eye=0;eye<2;++eye) checkPose(fx,fy,fz,fh-360);
+        float map[2];
+        assert(actors.mapPositions(map,1)==1 && near(map[0],fx) && near(map[1],fy));
+    }
+    // The gait follows the placements, and arriving is not a stride.
+    event(EventType::Despawn);
+    spawn(1);
+    actors.placeExternal(peer.doId,40,0,0,0);
+    actors.update(dt);
+    assert(anim()==kAnimNeutral);
+    for (int frame=1;frame<=20;++frame) {
+        actors.placeExternal(peer.doId,40,frame*16*dt,0,0);
+        actors.update(dt);
+    }
+    checkPose(40,20*16*dt,0,0);
+    assert(anim()==kAnimRun);
+    for (int frame=0;frame<30;++frame) {
+        actors.placeExternal(peer.doId,40,20*16*dt,0,0);
+        actors.update(dt);
+    }
+    assert(anim()==kAnimNeutral);
+    // Tug of War pulls arrive in steps. The first snaps, later ones are walked.
+    event(EventType::Despawn);
+    spawn(1);
+    actors.placeExternal(peer.doId,12,4,1,90,true);
+    checkPose(12,4,1,90);
+    actors.placeExternal(peer.doId,10,4,1,90,true);
+    checkPose(12,4,1,90);
+    actors.update(dt);
+    checkPose(12-2*k,4,1,90);
     // Irregular delivery, including two updates before the same draw, must
     // keep the latest target and let the gait settle when broadcasts cease.
     event(EventType::LeftZone);

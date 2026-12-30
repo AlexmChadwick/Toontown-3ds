@@ -29,9 +29,11 @@ public:
     // knock-knock lines; ignored for toons that are not here.
     void say(u32 doId, const char* phrase);
     void update(float dt);
-    // A game that places players from its own state (Race lanes, Pattern rows): the toon walks
-    // (smoothed, with the speed-chosen clip) to this pose instead of its last broadcast sample.
-    void placeExternal(u32 doId, float x, float y, float z, float h);
+    // A game that places players from its own state (Race lanes, Cannon shots) owns the pose
+    // instead of the last broadcast sample. Call once per frame after update() and before
+    // selectVisible(): this publishes the pose that both eyes, the shadows and the labels use.
+    // With glide the toon snaps to its first placement and walks (smoothed) to later ones.
+    void placeExternal(u32 doId, float x, float y, float z, float h, bool glide = false);
     // DistributedBattle runs the movie on every client: a Toon in our battle stands where the
     // battle puts it and plays the movie's clip (once from clipStartMs, or looped), this frame.
     void setBattlePose(u32 doId, float x, float y, float z, float h, ToonAnim anim, bool once, u32 clipStartMs);
@@ -96,6 +98,7 @@ private:
         float turnRate = 0;
         float distSq = 0;
         // Tunnel transition playback (source/world/transition.*)
+        float px = 0, py = 0, ph = 0; // game-placed pose at the last update, for the gait
         bool gamePlaced = false; // placeExternal owns the pose; broadcast samples are ignored
         bool battlePosed = false; // setBattlePose owns pose and clip this frame
         ToonAnim battleAnim = kAnimNeutral;
