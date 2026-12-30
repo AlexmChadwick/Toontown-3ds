@@ -219,6 +219,7 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   with a reduced Old 30 heap keep the open-only preview. The main
   thread allocates 256 KiB plus 512 bytes on the regular heap. The worker
   owns the buffer through any in-flight cancellation and closes the file.
+  Check for a free loader slot before allocating any optional read buffer.
   Keep the backing bytes alive until the memory stream closes. Reuse the
   usual incremental validator and fall back to normal cue loading on failure.
 

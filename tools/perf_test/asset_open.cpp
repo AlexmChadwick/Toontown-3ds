@@ -4,6 +4,7 @@
 #include "world/exit_probe.h"
 #include "audio/sfx_stage.h"
 #include <vector>
+#include <new>
 #include <cassert>
 #include <cerrno>
 #include <cstdlib>
@@ -18,6 +19,16 @@ static bool redirected = false;
 static LoadTicket cancelDuringOpen = kNoTicket;
 static size_t readLimit = 0;
 static bool failRead = false;
+
+// Count the preview buffers, the loader's only array allocations.
+static unsigned buffers;
+static bool failBuffer = false;
+void* operator new[](size_t size, const std::nothrow_t&) noexcept {
+    ++buffers;
+    return failBuffer ? nullptr : malloc(size);
+}
+void operator delete[](void* p) noexcept { free(p); }
+void operator delete[](void* p, size_t) noexcept { free(p); }
 
 static int observedOpen(const char* name, int flags) {
     assert(flags == O_RDONLY);
@@ -290,7 +301,16 @@ int main(int argc, char** argv) {
 
     LoadTicket full[Loader::kSlots];
     for (auto& t : full) { t = Loader::requestModel("busy"); assert(t); }
+    buffers = 0;
     assert(!Loader::requestOpen(path) && !Loader::requestRead(path) && !Loader::requestPrefix(path, 1));
+    assert(!Loader::requestPrefix(path, Loader::kMaxPrefixBytes) && !buffers);
+    // One free slot is enough, and a failed allocation must leave it free.
+    Loader::cancel(full[7]);
+    failBuffer = true;
+    assert(!Loader::requestRead(path) && !Loader::requestPrefix(path, 1) && buffers == 2);
+    failBuffer = false;
+    full[7] = Loader::requestRead(path);
+    assert(full[7] && buffers == 3 && !Loader::requestPrefix(path, 1) && buffers == 3);
     ExitProbe blocked;
     const unsigned before = checks;
     blocked.approach(2000, 2519, 0, checkZone);

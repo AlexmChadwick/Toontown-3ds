@@ -164,6 +164,16 @@ LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {
     return t;
 }
 
+// Only the main thread fills slots, so one that is free here stays free until
+// its next request. Optional reads check this before allocating their buffer.
+bool slotFree() {
+    LightLock_Lock(&gLock);
+    bool found = false;
+    for (const Slot& s : gSlots) found = found || s.state == SlotState::Free;
+    LightLock_Unlock(&gLock);
+    return found;
+}
+
 } // namespace
 
 void AssetLoader::init() {
@@ -213,7 +223,7 @@ LoadTicket AssetLoader::requestZoneCheck(u32 zone, ZoneCheck check) {
 }
 
 LoadTicket AssetLoader::requestRead(const char* path) {
-    if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path)) return kNoTicket;
+    if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path) || !slotFree()) return kNoTicket;
     FileBytes bytes;
     bytes.data.reset(new(std::nothrow) u8[FileBytes::capacity]);
     if (!bytes.data) return kNoTicket;
@@ -234,7 +244,7 @@ bool AssetLoader::takeRead(LoadTicket t, FileBytes& out) {
 
 LoadTicket AssetLoader::requestPrefix(const char* path, size_t count) {
     if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path) ||
-        !count || count > kMaxPrefixBytes) return kNoTicket;
+        !count || count > kMaxPrefixBytes || !slotFree()) return kNoTicket;
     FileBytes bytes;
     bytes.data.reset(new(std::nothrow) u8[count]);
     if (!bytes.data) return kNoTicket;
