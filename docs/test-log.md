@@ -7,6 +7,16 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-30, boss test fixtures on 9bfbd946
+
+Linux host, no device metrics. All four boss asset checks passed with
+96 clips each. The normal boss generator tests passed but the development
+mode failed because the test reserve lacked `requestDelete`. The updated
+fixture verifies removal of each reserve in weak mode and preservation
+of both HP values and reserves in normal mode. All three round numbers
+passed in both modes for VP, CFO, CJ and CEO, including both CFO planners.
+Ruff and mypy passed on the changed Python files.
+
 ### 2026-12-30, disguise progress based on dc0f4e34
 
 Linux host. Regeneration from the pinned stock source reproduced
