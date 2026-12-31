@@ -1,5 +1,7 @@
 // Record the face under each bottom-screen label using the real panel draw and input paths.
 #include "ui/battle_panel.h"
+#include "ui/book_pages/page_disguise.h"
+#include "ui/disguise_tables.h"
 #include "ui/inventory_art.h"
 #include "ui/pad_tables.h"
 #include "ui/suit_heads_atlas.h"
@@ -90,7 +92,30 @@ static void expect(const std::string& label, u32 ink, u32 face) {
     matches = 0;
 }
 
+static void checkMerits() {
+    PageDisguise page;
+    page.init();
+    net::OwnBookStats stats{};
+    BookDrawContext context;
+    context.book = &stats;
+    const char* names[] = {"Stock Options", "Jury Notices", "Cogbucks", "Merits"};
+    for (int dept = 0; dept < 4; ++dept) {
+        page.setActiveDept(dept);
+        stats.cogParts[dept] = (1u << kPartsPerSuit[dept]) - 1;
+        const int need = getNeededMerits(dept, 0, 0);
+        for (int value : {need / 2, need - 1, need}) {
+            stats.cogMerits[dept] = value;
+            expect(std::string(names[dept]) + "  " + std::to_string(value) + " of " + std::to_string(need),
+                   theme::kInk, theme::kPaper);
+            page.draw(0, 0, 320, 240, context);
+            assert(matches == 1);
+        }
+    }
+    page.shutdown();
+}
+
 int main() {
+    checkMerits();
     BattlePanel panel;
     assert(panel.init());
     world::BattleView view{};
