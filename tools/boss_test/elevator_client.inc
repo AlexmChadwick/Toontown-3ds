@@ -51,7 +51,7 @@ static void testHqElevators() {
         assert(!client.droppedEvents());
         return count;
     };
-    auto generate = [&](const Ride& ride, bool seated = false) {
+    auto generate = [&](const Ride& ride, bool seated = false, bool trailing = false) {
         assert(arrivals() == 0);
         client.state_ = State::InZone;
         client.cfg_.zoneId = ride.origin;
@@ -76,8 +76,9 @@ static void testHqElevators() {
             w.u32(42);
             w.u8(0);
         }
-        deliver();
-        assert(client.findCogElevator(elevator));
+        if (trailing) w.u8(0x63);
+        deliver(true, trailing ? 1 : 0);
+        if (!trailing) assert(client.findCogElevator(elevator));
     };
     auto field = [&](uint16_t id) {
         w.u16(msg::CLIENT_OBJECT_SET_FIELD);
@@ -121,6 +122,19 @@ static void testHqElevators() {
 
     // Both allocation orders, with the old Mint still visible when the new one closes.
     const Ride& mint = rides[1];
+    generate(mint, true, true);
+    assert(!client.findCogElevator(elevator));
+    field(mint.normal);
+    w.u32(destination);
+    deliver(true, 4);
+    assert(!client.hqRidePending());
+    generate(mint, true);
+    generate(mint, false, true);
+    assert(client.findCogElevator(elevator)->slots[2] == 42);
+    assign(mint, destination);
+    assert(client.hqRidePending());
+    client.clearCogObjects();
+
     for (uint32_t first : {801u, 802u}) {
         elevator = first;
         generate(mint);

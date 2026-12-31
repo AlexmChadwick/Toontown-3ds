@@ -5723,7 +5723,7 @@ bool Client::handleCogElevatorEnter(uint32_t doId, uint16_t classId, DatagramRea
         const uint16_t count = r.u16();
         for (uint16_t n = 0; n < count && ok; ++n) ok = applyCogElevatorField(tmp, r, r.u16());
     }
-    if (!ok || !r.ok()) {
+    if (!ok || !r.ok() || r.remaining()) {
         TT_LOG("net: elevator %u (class %u) failed to parse", unsigned(doId), unsigned(classId));
         return false;
     }
