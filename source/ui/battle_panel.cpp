@@ -440,7 +440,7 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         }
         C2D_Text name;
         textCache_.parse(&name, buf_, c.name, 1024);
-        theme::textFit(name, rx, kCogY + 1, 0.36f, c.active ? kInk : kInkSoft, x + kCogW - 3 - rx, 0.6f);
+        theme::textFit(name, rx, kCogY + 1, 0.36f, kInk, x + kCogW - 3 - rx, 0.6f);
         if (mode_ == Mode::Fire && v.phase == world::BattlePhase::Input && fireable(v, i)) {
             // FireCogPanel's avatar buttons: each Cog card is a pink-slip target.
             theme::roundRect(rx - 1, kCogY + 11, 26, 10, 4, theme::kRedDark, 0.57f);
@@ -449,7 +449,7 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
             theme::roundRect(rx - 1, kCogY + 11, 30, 10, 4, theme::kGreen, 0.57f);
             text(rx + 3, kCogY + 10, 0.32f, kInk, "Lured");
         } else if (c.level > 0) {
-            text(rx, kCogY + 10, 0.32f, kInkSoft, "Level %d", c.level);
+            text(rx, kCogY + 10, 0.32f, c.active ? kInkSoft : kInk, "Level %d", c.level);
         }
         if (loggedCog_[i] != c.doId || loggedHp_[i] != c.hp || loggedMax_[i] != c.maxHp) {
             loggedCog_[i] = c.doId;
@@ -469,10 +469,11 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         theme::paper(2, top, kW - 4, kBtnY - top - 4, 6.0f);
         text(10, top + 3, 0.5f, theme::kRedDark, "Cogs defeated: %d", v.cogsDefeated);
         // RewardPanel.incrementExp per track: a bar in the track colour on a darker frame, range =
-        // the next gag level's experience, value = our experience ("exp/next" centred), or the
+        // the next gag level's experience, value = our experience ("exp/next"), or the
         // uber "N to Go!" past regMaxSkill.
         constexpr int kRegMaxSkill = 10000, kUberSkill = 500;
-        constexpr float kBarX = 76, kBarW = 180, kBarH = 13;
+        // The value sits on the paper beside the bar, where the fill never runs under it.
+        constexpr float kBarX = 76, kBarW = 116, kBarH = 13, kValueX = kBarX + kBarW + 4, kValueW = 64;
         for (int i = 0; i < v.numRewardRows; i++) {
             const world::BattleRewardRow& r = v.reward[i];
             const float y = top + 22 + i * 18;
@@ -499,14 +500,14 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
             if (f > 0.0f) theme::roundRect(kBarX + 1, y + 2, (kBarW - 2) * f, kBarH - 2, 3, col, 0.55f);
             C2D_Text t;
             textCache_.parse(&t, buf_, label, 1024);
-            theme::textCentered(t, kBarX + kBarW * 0.5f, y + 0.5f, 0.38f, kInk, kBarW - 6, 0.6f);
-            if (r.earned > 0) text(kBarX + kBarW + 6, y, 0.44f, theme::kGreenDark, "+%d", r.earned);
+            theme::textCentered(t, kValueX + kValueW * 0.5f, y + 0.5f, 0.38f, kInk, kValueW, 0.6f);
+            if (r.earned > 0) text(kValueX + kValueW + 2, y, 0.44f, theme::kGreenDark, "+%d", r.earned);
         }
         drawToons(v, pad::battle::kToonsRewardX, pad::battle::kToonsRewardW);
         theme::button(pad::battle::kContinueX, pad::battle::kContinueY, pad::battle::kContinueW, pad::battle::kContinueH,
                       v.rewardSent ? theme::kGrey : theme::kGreen, v.rewardSent ? theme::kGreyDark : theme::kGreenDark);
         centered(pad::battle::kContinueX + pad::battle::kContinueW * 0.5f, pad::battle::kContinueY + 5, 0.5f,
-                 v.rewardSent ? kInkSoft : kInk, pad::battle::kContinueW - 8, "Continue");
+                 kInk, pad::battle::kContinueW - 8, "Continue");
         // ---- tutorial ---- Movie.playTutorialReward's TTDialog (Acknowledge) in GlobalDialogColor over the panel
         if (v.tutorialDialog) {
             constexpr float dx = 40, dy = 40, dw = kW - 80, dh = 100;
@@ -684,9 +685,12 @@ void BattlePanel::drawSos(const world::BattleView& v) {
         const u32 col = def && def->track < 7 ? theme::kTrackColors[def->track] : theme::rgb(0xF6, 0xD2, 0x60);
         theme::roundRect(cx, cy, pad::battle::kCardW, pad::battle::kCardH, 6, ok ? theme::shade(col, 0.6f) : theme::kGreyDark);
         theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, pad::battle::kCardH - 2, 5, ok ? theme::kPaper : theme::kGrey);
-        theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, 14, 5, ok ? col : theme::kGreyDark);
+        // Sound's blue is too dark under ink: its header stays paper over a line in the track colour.
+        const bool paperHeader = ok && def && def->track == world::kTrackSound;
+        theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, 14, 5, !ok ? theme::kGreyDark : paperHeader ? theme::kPaper : col);
+        if (paperHeader) theme::roundRect(cx + 3, cy + 14, pad::battle::kCardW - 6, 2, 1, col);
         centered(cx + pad::battle::kCardW * 0.5f, cy + 1, 0.36f, kInk, pad::battle::kCardW - 6, def ? sosTrackName(def->track, def->level) : "SOS");
-        centered(cx + pad::battle::kCardW * 0.5f, cy + 17, 0.38f, ok ? kInk : kInkSoft, pad::battle::kCardW - 6, def ? def->name : "Toon");
+        centered(cx + pad::battle::kCardW * 0.5f, cy + 17, 0.38f, kInk, pad::battle::kCardW - 6, def ? def->name : "Toon");
         const int stars = def ? def->stars : 1;
         for (int k = 0; k < stars; k++) {
             const float sx = cx + pad::battle::kCardW * 0.5f + (k - (stars - 1) * 0.5f) * 11.0f;
@@ -695,7 +699,7 @@ void BattlePanel::drawSos(const world::BattleView& v) {
         }
         char left[24];
         snprintf(left, sizeof left, "%u Remaining", unsigned(e.count)); // NPCFriendPanelRemaining
-        centered(cx + pad::battle::kCardW * 0.5f, cy + 47, 0.34f, ok ? theme::kGreenDark : kInkSoft, pad::battle::kCardW - 6, left);
+        centered(cx + pad::battle::kCardW * 0.5f, cy + 47, 0.34f, ok ? theme::kGreenDark : kInk, pad::battle::kCardW - 6, left);
     }
     smallButton(pad::battle::kBackX, kBtnY, pad::battle::kBackW, true, "BACK");
     const int views = (v.numSosCards + pad::battle::kSosPerView - 1) / pad::battle::kSosPerView;
@@ -783,7 +787,7 @@ void BattlePanel::drawToons(const world::BattleView& v, float x0, float w) {
         // Over the card art (z 0.55): at the default text depth the readout was hidden behind it.
         C2D_Text hpText;
         textCache_.parse(&hpText, buf_, num, 1024);
-        theme::textCentered(hpText, mx, kBtnY + ch * 0.68f, 0.34f, gone ? kInkSoft : low ? theme::kRedDark : kInk,
+        theme::textCentered(hpText, mx, kBtnY + ch * 0.68f, 0.34f, !gone && low ? theme::kRedDark : kInk,
                             cw * 0.62f, 0.6f);
         // TownBattleToonPanel.setValues while choosing: the chosen gag, Pass, SOS or Fire ("?" until then).
         const bool picking = !gone && (v.phase == world::BattlePhase::Input || v.phase == world::BattlePhase::Chosen);

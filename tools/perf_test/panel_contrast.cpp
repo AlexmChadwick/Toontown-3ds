@@ -4,7 +4,9 @@
 #include "ui/book_pages/page_disguise.h"
 #include "ui/disguise_tables.h"
 #include "ui/inventory_art.h"
+#include "ui/gag_data.h"
 #include "ui/pad_tables.h"
+#include "ui/sos_tables.h"
 #include "ui/suit_heads_atlas.h"
 #include "ui/tutorial_art.h"
 #include <cassert>
@@ -174,11 +176,94 @@ static void checkGalleryCounts() {
     page.shutdown();
 }
 
+static void checkLabel(BattlePanel& panel, const world::BattleView& view, const char* label, u32 ink, u32 face) {
+    expect(label, ink, face);
+    panel.draw(view, {});
+    assert(matches == 1);
+}
+
+// Departed Cogs and Toons, and SOS cards without calls, are grey.
+static void checkGreyCards() {
+    BattlePanel panel;
+    assert(panel.init());
+    world::BattleView view{};
+    view.phase = world::BattlePhase::Input;
+    view.numCogs = 1;
+    view.cogs[0].doId = 1;
+    view.cogs[0].level = 3;
+    snprintf(view.cogs[0].name, sizeof view.cogs[0].name, "Flunky");
+    view.numToons = 1;
+    view.toons[0].doId = 2;
+    view.toons[0].hp = 5;
+    view.toons[0].maxHp = 40;
+    view.toons[0].running = true;
+    checkLabel(panel, view, "Flunky", theme::kInk, theme::kGrey);
+    checkLabel(panel, view, "Level 3", theme::kInk, theme::kGrey);
+    checkLabel(panel, view, "5/40", theme::kInk, theme::kGrey);
+    view.cogs[0].active = view.toons[0].active = true;
+    view.toons[0].running = false;
+    checkLabel(panel, view, "Flunky", theme::kInk, theme::kPaper);
+    checkLabel(panel, view, "Level 3", theme::kInkSoft, theme::kPaper);
+    checkLabel(panel, view, "5/40", theme::kRedDark, theme::kPaper);
+
+    view.canSos = true;
+    view.numSosCards = 1;
+    panel.handleInput(0, {}, view, {});
+    panel.handleInput(KEY_TOUCH, {u16(pad::battle::kSosX + 10), u16(pad::battle::kRow2Y + 8)}, view, {});
+    for (int track = 0; track < world::kTrackDrop + 1; ++track) {
+        const SosCardDef* card = nullptr;
+        for (const SosCardDef& def : kSosCards)
+            if (def.track == track) card = &def;
+        if (!card) continue;
+        view.sosCards[0].npcId = card->npcId;
+        const char* header = sosTrackName(card->track, card->level);
+        view.sosCards[0].count = 2;
+        checkLabel(panel, view, header, theme::kInk, track == world::kTrackSound ? theme::kPaper : theme::kTrackColors[track]);
+        checkLabel(panel, view, card->name, theme::kInk, theme::kPaper);
+        checkLabel(panel, view, "2 Remaining", theme::kGreenDark, theme::kPaper);
+        view.sosCards[0].count = 0;
+        checkLabel(panel, view, header, theme::kInk, theme::kGreyDark);
+        checkLabel(panel, view, card->name, theme::kInk, theme::kGrey);
+        checkLabel(panel, view, "0 Remaining", theme::kInk, theme::kGrey);
+    }
+    panel.shutdown();
+}
+
+// Reward values at an empty, half and nearly full bar, and past the last regular gag.
+static void checkRewards() {
+    BattlePanel panel;
+    assert(panel.init());
+    world::BattleView view{};
+    view.phase = world::BattlePhase::Reward;
+    view.numRewardRows = 1;
+    for (int track = 0; track < gags::kTracks; ++track) {
+        view.reward[0].track = track;
+        const int next = gags::kLevelExp[track][1];
+        for (int value : {0, next / 2, next - 1, 9999, 10250}) {
+            view.reward[0].orig = value;
+            int range = 0;
+            for (int l = gags::kLevels - 1; l >= 0 && value < gags::kLevelExp[track][l]; --l) range = gags::kLevelExp[track][l];
+            const std::string label = value < 10000 ? std::to_string(value) + "/" + std::to_string(range) : "250 to Go!";
+            checkLabel(panel, view, label.c_str(), theme::kInk, theme::kPaper);
+        }
+        view.reward[0].orig = 0;
+        view.reward[0].earned = 5;
+        checkLabel(panel, view, "+5", theme::kGreenDark, theme::kPaper);
+        view.reward[0].earned = 0;
+    }
+    checkLabel(panel, view, "Continue", theme::kInk, theme::kGreen);
+    view.rewardSent = true;
+    checkLabel(panel, view, "Continue", theme::kInk, theme::kGrey);
+    panel.shutdown();
+}
+
 int main() {
     checkMerits();
     checkTabs<PageDisguise>();
     checkTabs<PageCogs>();
     checkGalleryCounts();
+    checkGreyCards();
+    checkRewards();
     BattlePanel panel;
     assert(panel.init());
     world::BattleView view{};

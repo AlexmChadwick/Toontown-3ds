@@ -93,7 +93,10 @@ void PageSos::draw(float x, float y, float w, float h, const BookDrawContext& bd
         const u32 col = cardColor(def);
         theme::roundRect(cx, cy, cardW, cardH, 6, theme::shade(col, 0.6f));
         theme::roundRect(cx + 1, cy + 1, cardW - 2, cardH - 2, 5, theme::kPaper);
-        theme::roundRect(cx + 1, cy + 1, cardW - 2, 16, 5, col);
+        // As the battle panel: Sound's header is paper over a line in the track colour.
+        const bool paperHeader = def && def->track == 3;
+        theme::roundRect(cx + 1, cy + 1, cardW - 2, 16, 5, paperHeader ? theme::kPaper : col);
+        if (paperHeader) theme::roundRect(cx + 3, cy + 16, cardW - 6, 2, 1, col);
         text_.centered(cx + cardW * 0.5f, cy + 2, theme::kTextTiny, theme::kInk, cardW - 6, "%s",
                        def ? sosTrackName(def->track, def->level) : "SOS");
         text_.centered(cx + cardW * 0.5f, cy + 20, theme::kTextTiny, theme::kInk, cardW - 6, "%s",
