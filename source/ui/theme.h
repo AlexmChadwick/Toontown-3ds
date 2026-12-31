@@ -101,6 +101,7 @@ void purchaseButton(float x, float y, float w, float h, bool enabled = true, boo
 u32 pillInk(Pill style);
 // Blend from a toward b (0..1), per channel including alpha.
 u32 mix(u32 a, u32 b, float t);
+u32 shopTrackFill(int track, bool unlocked);
 // A darker shade of `c` (for lips and outlines), scale 0..1.
 u32 shade(u32 c, float scale);
 

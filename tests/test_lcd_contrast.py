@@ -39,6 +39,26 @@ class LcdContrast(unittest.TestCase):
         ink = re.search(r'\b(k\w+), pad::battle::kContinueW - 8, "Continue"', panel)[1]
         self.check_pair(ink, COLORS[fill])
 
+    def test_shops(self):
+        tracks = re.search(r"kTrackColors\[7\] = \{([^}]+)", THEME)[1]
+        colors = [rgb(args) for args in re.findall(r"rgb\(([^)]+)\)", tracks)]
+        self.assertEqual(len(colors), 7)
+        theme = (UI / "theme.cpp").read_text()
+        locked, sound = map(float, re.findall(r"mix\(color, kPaper, ([.0-9]+)f\)", theme))
+        blue = int(re.search(r"track == (\d+) \? mix", theme)[1])
+        for file in ("shop_panel.cpp", "minigame_purchase_panel.cpp"):
+            panel = (UI / file).read_text()
+            self.assertIn("theme::shopTrackFill(t, profile_.trackAccess[t])", panel)
+            ink = re.search(r"DrawText\(&trackText_[^;]+theme::(k\w+)\);", panel)[1]
+            error = re.search(r"note_\[0\] \? theme::(k\w+) :", panel)[1]
+            self.check_pair(error, COLORS["kPaper"])
+            for i, color in enumerate(colors):
+                for mix in (locked, sound if i == blue else 0):
+                    with self.subTest(shop=file, track=i, paper=mix):
+                        fill = tuple(int(c + (p - c) * mix + .5)
+                                     for c, p in zip(color, COLORS["kPaper"]))
+                        self.check_pair(ink, fill)
+
 
 if __name__ == "__main__":
     unittest.main()
