@@ -8,6 +8,8 @@ ZONES = (1000, 1100, 1200, 1300, 2000, 2100, 2200, 2300, 3000, 3100, 3200, 3300,
          4000, 4100, 4200, 4300, 5000, 5100, 5200, 5300, 6000, 8000, 9000, 9100,
          9200, 10000, 10100, 11000, 11100, 11200, 12000, 12100, 13000, 13100,
          13200, 17000, 20000)
+STREETS = (1100, 1200, 1300, 2100, 2200, 2300, 3100, 3200, 3300, 4100, 4200,
+           4300, 5100, 5200, 5300, 9100, 9200)
 # GolfGlobals.HoleInfo indexes layouts, including alternate blockers on
 # the same terrain. The older 18 holeN files do not satisfy these paths.
 GOLF_HOLES = range(36)
@@ -47,8 +49,11 @@ def assets(root, boot=False):
 
 def validate(files):
     required = {"toon/clothes.ttx", "toon/eyes.ttx", "suit/departments.ttx", "suit/rental.ttx",
-                "interiors/2605.ttm", "audio/1000.tsnd", "animprops/hq_periscope.tta"} | ANCHORS | TABLES
+                "interiors/2605.ttm", "interiors/20501.ttm", "interiors/20502.ttm",
+                "cogbldg/cogbldg.tcb", "audio/1000.tsnd", "animprops/hq_periscope.tta"} | ANCHORS | TABLES
     required.update(f"zones/{zone}.{ext}" for zone in ZONES for ext in ("tz", "pts", "tmap"))
+    required.update(f"zones/{zone}.{ext}" for zone in STREETS for ext in ("tsp", "tsb"))
+    required.update(f"cogbldg/floor_{floor}.{ext}" for floor in range(3) for ext in ("ttm", "ttc"))
     required.update(("golf/golf_cart3.ttm", "golf/putter.ttm"))
     required.update(f"golf/hole_{hole}.{ext}" for hole in GOLF_HOLES for ext in ("ttm", "gph"))
     missing = required.difference(files)
@@ -75,6 +80,23 @@ def validate(files):
              for ext in (".ttm", ".ttc", ".pts")]
     if len(rooms[0]) < 539 or not rooms[0] == rooms[1] == rooms[2]:
         raise ValueError("incomplete interior set")
+    # Model::load opens the sibling texture pool only for a v2 mesh.
+    pooled = False
+    for room in rooms[0]:
+        with files[f"interiors/{room}.ttm"].open("rb") as f:
+            header = f.read(6)
+        if header not in (b"TTM1\x01\0", b"TTM1\x02\0"):
+            raise ValueError(f"invalid interior model {room}")
+        pooled |= header == b"TTM1\x02\0"
+    if pooled:
+        pool = files.get("interiors/textures.ttp")
+        if pool is None:
+            raise ValueError("pooled interiors need interiors/textures.ttp")
+        with pool.open("rb") as f:
+            header = f.read(32)
+        if (len(header) != 32 or header[:8] != b"TTP1\x01\0\0\0"
+                or struct.unpack_from("<I", header, 12)[0] != pool.stat().st_size):
+            raise ValueError("invalid interiors/textures.ttp")
     for zone in ZONES:
         with files[f"zones/{zone}.tz"].open("rb") as f:
             header = f.read(12)

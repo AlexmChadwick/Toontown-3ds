@@ -39,9 +39,18 @@ class StageGame(unittest.TestCase):
             write(base.with_suffix(".tz"), struct.pack("<4sII", b"TZ01", version, zone))
             write(base.with_suffix(".pts"), b"current")
             write(base.with_suffix(".tmap"))
-        for room in range(2605, 2605 + 539):
+        for street in (1100, 1200, 1300, 2100, 2200, 2300, 3100, 3200, 3300, 4100, 4200,
+                       4300, 5100, 5200, 5300, 9100, 9200):
+            for ext in ("tsp", "tsb"):
+                write(self.data / f"zones/{street}.{ext}")
+        write(self.data / "cogbldg/cogbldg.tcb")
+        for floor in range(3):
+            for ext in ("ttm", "ttc"):
+                write(self.data / f"cogbldg/floor_{floor}.{ext}")
+        for room in (*range(2605, 2605 + 537), 20501, 20502):
             for ext in ("ttm", "ttc", "pts"):
-                write(self.data / f"interiors/{room}.{ext}")
+                write(self.data / f"interiors/{room}.{ext}",
+                      struct.pack("<4sH", b"TTM1", 1) if ext == "ttm" else b"x")
         for group in game.GROUPS:
             if not (self.data / group).exists():
                 write(self.data / group / "sample.ttm")
@@ -96,6 +105,40 @@ class StageGame(unittest.TestCase):
                     self.stage()
                 self.assertFalse(self.dest.exists())
                 path.unlink()
+
+    def test_critical_cog_files(self):
+        files = game.assets(self.data)
+        for name in ("zones/2100.tsp", "zones/9200.tsb", "cogbldg/cogbldg.tcb",
+                     "cogbldg/floor_0.ttm", "cogbldg/floor_2.ttc"):
+            with self.subTest(name=name):
+                incomplete = files.copy()
+                del incomplete[name]
+                with self.assertRaisesRegex(ValueError, name):
+                    game.validate(incomplete)
+
+    def test_pooled_tutorial_room(self):
+        rooms = self.data / "interiors"
+        write(rooms / "20502.ttm", struct.pack("<4sH", b"TTM1", 2))
+        pool = rooms / "textures.ttp"
+        header = struct.pack("<4sHHII4I", b"TTP1", 1, 0, 1, 256, 0, 0, 0, 0)
+        for content in (None, b"bad", header):
+            with self.subTest(content=content):
+                if content:
+                    write(pool, content)
+                with self.assertRaisesRegex(ValueError, "textures.ttp"):
+                    self.stage()
+                self.assertFalse(self.dest.exists())
+        write(pool, header + bytes(224))
+        self.stage()
+        self.assertEqual((self.dest / "data/interiors/textures.ttp").read_bytes(), pool.read_bytes())
+
+    def test_tutorial_rooms_cannot_be_replaced_by_unrelated_rooms(self):
+        rooms = self.data / "interiors"
+        for ext in ("ttm", "ttc", "pts"):
+            (rooms / f"20501.{ext}").rename(rooms / f"3200.{ext}")
+        with self.assertRaisesRegex(ValueError, "20501"):
+            self.stage()
+        self.assertFalse(self.dest.exists())
 
     def test_reject_symlink(self):
         (self.data / "toon/extra.ttm").symlink_to(self.boot / "ttc_sz.ttm")
