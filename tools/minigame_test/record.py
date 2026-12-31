@@ -89,3 +89,25 @@ def cannon() -> None:
 
 
 cannon()
+
+
+def ring() -> None:
+    ai = game("Ring", "enterSwimming setToonGotRing",
+              RingGameGlobals=SimpleNamespace(NUM_RING_GROUPS=16, ENDLESS_GAME=False))
+    ai.avIdList = [42, 43, 44, 45]
+    ai.numPlayers = 4
+    ai.scoreDict = {}
+    ai.isSinglePlayer = lambda: False
+    ai.gameFSM.getCurrentState().getName.return_value = "swimming"
+    ai.logPerfectGame = ai.gameOver = Mock()
+    ai.enterSwimming()
+    for group in range(16):
+        for ai.sender in ai.avIdList:
+            ai.setToonGotRing(int(group != 0 or ai.sender != 45))
+    assert ai.scoreDict == {42: 33.5, 43: 33.5, 44: 33.5, 45: 22.5}
+    record(ai, "ringMiss", "setRingGroupResults")
+    record(ai, "ringClear", "setRingGroupResults")
+    assert ai.messages == [("setRingGroupResults", [0])] * 14
+
+
+ring()

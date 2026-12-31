@@ -357,6 +357,10 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         phaseMs_ = nowMs;
         break;
 
+    case EventType::RingGroupResults:
+        if (isRing_ && mg && ev.doId == mg->doId) ring_.groupResult(uint8_t(ev.arg));
+        break;
+
     case EventType::TargetRoundDone:
         if (isTarget_) {
             target_.nextRound();

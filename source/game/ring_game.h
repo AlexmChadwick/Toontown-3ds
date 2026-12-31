@@ -21,6 +21,7 @@ public:
     }
     void init(net::Client& client, uint32_t nowMs, bool autoPlay);
     void shutdown();
+    void groupResult(uint8_t misses);
     void update(net::Client& client, const circlePosition& pad, u32 kDown, float dt, uint32_t nowMs);
     void draw(render::Renderer& renderer);
 
@@ -48,7 +49,9 @@ private:
     int slot_ = 0;
     int numPlayers_ = 1;
     int ringsCollected_ = 0;
-    bool perfect_ = true;
+    int reported_ = 0;
+    int results_ = 0;
+    int teamHits_ = 0;
     int nextGroup_ = 0;
 
     float toonX_ = 0.0f;

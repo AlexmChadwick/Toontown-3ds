@@ -38,7 +38,7 @@ void RingGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
 
     uint32_t seed = mg ? mg->doId : 1001;
     RandomNumGen rng(seed); // DistributedMinigame.randomNumGen: __generateRings is its only user
-    const uint32_t hood = mg ? (mg->trolleyZone - mg->trolleyZone % 1000) : 2000;
+    const uint32_t hood = mg ? mg->safezone() : 2000;
     for (int i = 0; i < ringgame::kMaxRings; ++i)
         colorIndices_[i] = (mg && mg->ringColorIndices[i] >= 0) ? mg->ringColorIndices[i] % 7 : i; // setColorIndices
     const int colorIdx = colorIndices_[slot_ < ringgame::kMaxRings ? slot_ : 0];
@@ -54,7 +54,7 @@ void RingGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     autoPlay_ = autoPlay;
     startMs_ = nowMs;
     ringsCollected_ = 0;
-    perfect_ = true;
+    reported_ = results_ = teamHits_ = 0;
     nextGroup_ = 0;
 
     // __placeToon: lined up TOON_INITIAL_SPACING apart.
@@ -130,24 +130,28 @@ void RingGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
             const bool hit = ringgame::checkCollision(toonX_, toonZ_, rx, rz);
             passedMs_[i] = nowMs;
             groupHit_[i] = hit;
-            if (hit) {
-                ringsCollected_++;
-                client.sendRingToonGotRing(1);
-            } else {
-                perfect_ = false;
-                client.sendRingToonGotRing(0);
-            }
+            if (hit) ++ringsCollected_;
             snprintf(lines_[2], sizeof(lines_[2]), "Rings: %d / 16", ringsCollected_);
             TT_LOG("ring_game: passed group %d, hit=%d, total=%d", i, hit ? 1 : 0, ringsCollected_);
         }
     }
 
-    if (nextGroup_ >= ringgame::kNumRingGroups && !done_) {
+    // The AI indexes these by arrival order. Retry a full send queue in order.
+    while (reported_ < nextGroup_ && client.sendRingToonGotRing(groupHit_[reported_])) ++reported_;
+    if (reported_ == ringgame::kNumRingGroups && !done_) {
         done_ = true;
-        const int score = ringgame::calcScore(ringsCollected_, perfect_, numPlayers_);
-        snprintf(lines_[0], sizeof(lines_[0]), "Course complete! %s", perfect_ ? "PERFECT!" : "");
-        snprintf(lines_[1], sizeof(lines_[1]), "You earned %d jellybeans!", score);
+        snprintf(lines_[0], sizeof(lines_[0]), "Course complete!");
+        if (!results_) snprintf(lines_[1], sizeof(lines_[1]), "Waiting for results...");
     }
+}
+
+void RingGame::groupResult(uint8_t misses) {
+    if (numPlayers_ < 2 || results_ == ringgame::kNumRingGroups) return;
+    ++results_;
+    if (!misses) ++teamHits_;
+    // Each clean group adds half a point. PurchaseUp supplies the final award,
+    // including the bonus based on how many Toons swam a perfect course.
+    snprintf(lines_[1], sizeof(lines_[1]), "Team clears: %d / %d", teamHits_, results_);
 }
 
 void RingGame::toonPose(float* x, float* y, float* z, float* h) const {

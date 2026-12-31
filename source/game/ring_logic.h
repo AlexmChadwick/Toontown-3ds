@@ -38,7 +38,6 @@ constexpr RingColor kRingColors[7] = {
 // __generateRings: randomNumGen.choice(difficultyPatterns[hood]) (source/game/ring_tables.h).
 void getDifficultyPattern(uint32_t hood, RandomNumGen& rng, int* outPattern);
 bool checkCollision(float toonX, float toonZ, float ringX, float ringZ);
-int calcScore(int ringsCollected, bool perfect, int numPlayers);
 
 // RingTracks: the path one ring follows over a normalized t in [0, 1).
 struct RingTrack {

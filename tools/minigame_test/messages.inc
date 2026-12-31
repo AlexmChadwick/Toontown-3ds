@@ -4,3 +4,5 @@ constexpr Message peerWins{dc::DistributedPairingGame::k_openCardResult, 11, {0,
 constexpr Message localFlip{dc::DistributedPairingGame::k_openCardResult, 11, {1, 0, 42, 0, 0, 0, 255, 255, 0, 0, 0}};
 constexpr Message peerShot{dc::DistributedCannonGame::k_setCannonWillFire, 16, {43, 0, 0, 0, 237, 23, 0, 0, 0, 0, 0, 0, 32, 28, 0, 0}};
 constexpr Message localShot{dc::DistributedCannonGame::k_setCannonWillFire, 16, {42, 0, 0, 0, 237, 23, 0, 0, 0, 0, 0, 0, 32, 28, 0, 0}};
+constexpr Message ringMiss{dc::DistributedRingGame::k_setRingGroupResults, 1, {8}};
+constexpr Message ringClear{dc::DistributedRingGame::k_setRingGroupResults, 1, {0}};

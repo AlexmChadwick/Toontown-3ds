@@ -214,17 +214,6 @@ bool checkCollision(float toonX, float toonZ, float ringX, float ringZ) {
     return d2 <= double(kRingRadiusSqrd);
 }
 
-int calcScore(int ringsCollected, bool perfect, int numPlayers) {
-    int score = ringsCollected;
-    if (perfect) {
-        int bonus = 5;
-        if (numPlayers == 3) bonus = 10;
-        else if (numPlayers >= 4) bonus = 18;
-        score += bonus;
-    }
-    return score > 1 ? score : 1;
-}
-
 void generateRings(uint32_t hood, int numRings, RandomNumGen& rng, RingTrackGroup* outGroups) {
     int pattern[kNumRingGroups];
     getDifficultyPattern(hood, rng, pattern);

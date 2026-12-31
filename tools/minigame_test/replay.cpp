@@ -7,6 +7,7 @@
 #define private public
 #include "game/pairing_game.h"
 #include "game/cannon_game.h"
+#include "game/ring_game.h"
 #undef private
 #include "net/dc_generated.h"
 #include "net/msg_types.h"
@@ -110,8 +111,29 @@ static void cannon() {
     assert(g.isDone() && r.wire.count == 2);
 }
 
+static void ring() {
+    Round r(4);
+    game::RingGame g;
+    g.init(r.client, 0, false);
+    r.wire.blocked = true;
+    g.update(r.client, {}, 0, 0, 53000);
+    assert(!g.isDone());
+    r.wire.blocked = false;
+    g.update(r.client, {}, 0, 0, 53100);
+    assert(g.isDone() && r.wire.count == 16 && !strstr(g.line(1), "earned"));
+    r.receive(ringMiss);
+    for (int i = 1; i < 16; ++i) r.receive(ringClear);
+    Event ev;
+    while (r.client.pollEvent(ev)) {
+        assert(ev.type == EventType::RingGroupResults);
+        g.groupResult(uint8_t(ev.arg));
+    }
+    assert(!strcmp(g.line(1), "Team clears: 15 / 16"));
+}
+
 int main() {
     pairing();
     cannon();
+    ring();
     puts("Stock minigame replays passed");
 }
