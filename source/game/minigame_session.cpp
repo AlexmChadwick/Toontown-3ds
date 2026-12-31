@@ -357,6 +357,14 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         phaseMs_ = nowMs;
         break;
 
+    case EventType::TugGameType:
+        if (isTug_ && mg && ev.doId == mg->doId) tug_.arrange(*mg);
+        break;
+
+    case EventType::TugStopSignal:
+        if (isTug_ && mg && ev.doId == mg->doId) tug_.finish(mg->tugResult);
+        break;
+
     case EventType::RingGroupResults:
         if (isRing_ && mg && ev.doId == mg->doId) ring_.groupResult(uint8_t(ev.arg));
         break;
@@ -929,18 +937,7 @@ int MinigameSession::placedPlayers(const net::Client& client, uint32_t nowMs, Mi
             return true;
         });
     } else if (isTug_) {
-        // DistributedTugOfWarGame.calculatePositions and moveToons (toon vs Cog only): each toon at its
-        // dock slot by avIdList order, facing the Cog, pulled by the server's offset. Toon vs toon places
-        // the other toon at a shuffled slot upstream, which the 3DS does not reproduce yet: not placed.
-        if (mg->tugGameType == tuggame::kTugOfWarToonVsCog) {
-            forOthers([&](int i, MinigamePlayer& p) {
-                p.x = tuggame::toonX(mg->numParticipants, i, mg->tugOffsets[i]);
-                p.y = tuggame::kDockY;
-                p.z = tuggame::kDockZ;
-                p.h = tuggame::kToonHeading;
-                return true;
-            });
-        }
+        forOthers([&](int i, MinigamePlayer& p) { return tug_.playerPose(i, p); });
     } else if (isVine_) {
         // DistributedVineGame.toonInfo: the reported vine state of each other toon.
         forOthers([&](int i, MinigamePlayer& p) {

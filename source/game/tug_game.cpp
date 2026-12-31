@@ -1,5 +1,6 @@
 #include "core/gpu_sync.h"
 #include "game/tug_game.h"
+#include "game/panda_rng.h"
 #include "world/toon_avatar.h"
 
 #include <cmath>
@@ -53,23 +54,18 @@ void TugGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
         for (int i = 0; i < numPlayers_; ++i) {
             if (mg->participants[i] == client.avatarId()) slot_ = i;
         }
-        suitLevel_ = mg->tugSuitType;
     }
-    // calculatePositions (toon vs Cog): every toon's dock slot, and the Cog's.
-    for (int i = 0; i < net::kMinigamePlayers; ++i) {
-        toonX_[i] = i < numPlayers_ ? tuggame::toonX(numPlayers_, i, 0.0f) : 0.0f;
-    }
-    toonBaseX_ = tuggame::dockX(tuggame::toonDockIndex(numPlayers_, slot_));
-    cogBaseX_ = tuggame::dockX(tuggame::suitDockIndex(numPlayers_));
+    arranged_ = false;
+    versusCog_ = false;
+    for (int i = 0; i < numPlayers_; ++i) baseX_[i] = toonX_[i] = 0;
+    if (mg) arrange(*mg);
 
     state_ = State::WaitGo;
     done_ = false;
     autoPlay_ = autoPlay;
     startMs_ = nowMs;
     lastUpdateMs_ = nowMs;
-    toonOffset_ = 0.0f;
     suitOffset_ = 0.0f;
-    won_ = false;
     tracker_.reset();
 
     readySent_ = false; // reportPlayerReady waits for setGameStart (see update)
@@ -79,6 +75,37 @@ void TugGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     snprintf(lines_[2], sizeof(lines_[2]), "Get Ready...");
 
     TT_LOG("tug_game: init slot %d/%d, waiting for go signal", slot_, numPlayers_);
+}
+
+void TugGame::arrange(const net::Minigame& mg) {
+    if (arranged_ || !mg.tugTypeReceived) return;
+    arranged_ = true;
+    versusCog_ = mg.tugGameType == tuggame::kTugOfWarToonVsCog;
+    suitLevel_ = mg.tugSuitType;
+    cogBaseX_ = tuggame::dockX(tuggame::suitDockIndex(numPlayers_));
+    for (int i = 0; i < numPlayers_; ++i) order_[i] = i;
+    if (!versusCog_) {
+        RandomNumGen rng(mg.doId);
+        rng.shuffle(order_, numPlayers_);
+    }
+    // calculatePositions shuffles before sorting by hand height within each
+    // team. Preserve shuffle order within a side on the handheld.
+    constexpr int teams[5][4] = {{}, {2}, {2, 7}, {1, 2, 7}, {1, 2, 7, 8}};
+    for (int i = 0; i < numPlayers_; ++i) {
+        int dock = versusCog_ ? tuggame::toonDockIndex(numPlayers_, i) : teams[numPlayers_][i];
+        baseX_[order_[i]] = toonX_[order_[i]] = tuggame::dockX(dock);
+    }
+}
+
+void TugGame::finish(net::Minigame::TugResult result) {
+    using Result = net::Minigame::TugResult;
+    state_ = State::ContestOver;
+    done_ = true;
+    const char* outcome = result == Result::Win ? "Your team won!" :
+                          result == Result::Loss ? "Your team lost." :
+                          result == Result::Tie ? "It's a tie!" : "Contest ended.";
+    snprintf(lines_[0], sizeof(lines_[0]), "%s", outcome);
+    lines_[1][0] = lines_[2][0] = 0;
 }
 
 void TugGame::shutdown() {
@@ -92,22 +119,19 @@ void TugGame::shutdown() {
 void TugGame::update(net::Client& client, const circlePosition& pad, u32 kDown, float dt, uint32_t nowMs) {
     const net::Minigame* mg = client.minigame();
 
+    if (!mg || done_) return;
+    if (mg->tugStopped) return finish(mg->tugResult);
+    arrange(*mg);
+    if (!arranged_ || !mg->started) return;
     if (state_ == State::WaitGo) {
-        // The AI's game FSM only enters waitClientsReady on setGameStart; a reportPlayerReady
-        // before that is lost and the contest never gets its sendGoSignal.
-        if (mg && mg->started && !readySent_) {
-            client.sendTugPlayerReady(0); // toons are side 0 in toon vs cog
-            readySent_ = true;
-            startMs_ = nowMs;
-        }
-        if ((mg && mg->tugGo) || (readySent_ && nowMs - startMs_ > 15000)) {
+        if (!readySent_) readySent_ = client.sendTugPlayerReady(side(slot_));
+        if (readySent_ && mg->tugGo) {
             state_ = State::Tugging;
-            startMs_ = nowMs;
-            lastUpdateMs_ = nowMs;
-            TT_LOG("tug_game: Go signal received, contest started!");
+            startMs_ = lastUpdateMs_ = nowMs;
         }
         return;
     }
+    if (state_ == State::WaitResult) return;
 
     const float elapsedSec = static_cast<int>(nowMs - startMs_) / 1000.0f;
     const float idealRate = tuggame::targetRateAt(elapsedSec);
@@ -140,44 +164,26 @@ void TugGame::update(net::Client& client, const circlePosition& pad, u32 kDown, 
         // Send current key rate every 0.2s
         if ((nowMs - lastUpdateMs_) >= 200) {
             lastUpdateMs_ = nowMs;
-            const float force = tuggame::computeForce(tracker_.rate(), idealRate, 1.0f, tracker_.award());
+            // The AI computes right force minus left force. Both are magnitudes.
+            const float advantage = numPlayers_ == 3 && side(slot_) == 1 ? 2.0f : 1.0f;
+            const float force = tuggame::isAllOut(elapsedSec) ? .75f * tracker_.rate() :
+                tuggame::computeForce(tracker_.rate(), idealRate, advantage, tracker_.award());
             client.sendTugKeyRate(tracker_.rate(), force);
         }
 
-        // Apply offsets from server
-        if (mg) {
-            toonOffset_ = mg->tugOffsets[slot_] / tuggame::kHandycap;
-            suitOffset_ = mg->tugSuitOffset;
-            for (int i = 0; i < numPlayers_; ++i) {
-                toonX_[i] = tuggame::toonX(numPlayers_, i, mg->tugOffsets[i]);
-            }
-
-            if (mg->tugStopped) {
-                state_ = State::ContestOver;
-                done_ = true;
-            }
+        suitOffset_ = mg->tugSuitOffset;
+        int losing = -1;
+        for (int i = 0; i < numPlayers_; ++i) {
+            toonX_[i] = baseX_[i] + mg->tugOffsets[i] / tuggame::kHandycap;
+            if (side(i) ? tuggame::checkCogFallen(toonX_[i]) : tuggame::checkToonFallen(toonX_[i]))
+                losing = side(i);
         }
-
-        const float toonX = toonBaseX_ + toonOffset_;
-        const float cogX = cogBaseX_ + suitOffset_;
-
-        // Check falling into water/mud
-        if (tuggame::checkToonFallen(toonX)) {
-            client.sendTugEndOfContest(0); // toon lost
-            state_ = State::ContestOver;
-            done_ = true;
-            won_ = false;
-            TT_LOG("tug_game: Toon fell into water!");
-        } else if (tuggame::checkCogFallen(cogX)) {
-            client.sendTugEndOfContest(1); // cog lost
-            state_ = State::ContestOver;
-            done_ = true;
-            won_ = true;
-            TT_LOG("tug_game: Cog fell into water!");
-        } else if (elapsedSec >= tuggame::kGameDuration) {
-            state_ = State::ContestOver;
-            done_ = true;
-            won_ = (toonX - toonBaseX_) < (cogX - cogBaseX_);
+        if (versusCog_ && tuggame::checkCogFallen(cogBaseX_ + suitOffset_)) losing = 1;
+        if (elapsedSec >= tuggame::kGameDuration || (losing >= 0 && client.sendTugEndOfContest(losing))) {
+            state_ = State::WaitResult;
+            snprintf(lines_[0], sizeof(lines_[0]), "Waiting for results...");
+            lines_[1][0] = lines_[2][0] = 0;
+            return;
         }
 
         snprintf(lines_[0], sizeof(lines_[0]), "Pull! Alternate Left / Right");
@@ -185,23 +191,22 @@ void TugGame::update(net::Client& client, const circlePosition& pad, u32 kDown, 
         snprintf(lines_[2], sizeof(lines_[2]), "Time: %d", timeLeft > 0 ? timeLeft : 0);
     }
 
-    if (state_ == State::ContestOver) {
-        if (won_) {
-            snprintf(lines_[0], sizeof(lines_[0]), "You Won! The Cog got soaked!");
-            snprintf(lines_[1], sizeof(lines_[1]), "You earned %d jellybeans!", tuggame::kWinBeans);
-        } else {
-            snprintf(lines_[0], sizeof(lines_[0]), "Too bad! You took a mud bath.");
-            snprintf(lines_[1], sizeof(lines_[1]), "You got %d jellybeans.", tuggame::kLossBeans);
-        }
-        lines_[2][0] = 0;
-    }
+}
+
+bool TugGame::playerPose(int i, MinigamePlayer& p) const {
+    if (!arranged_ || i < 0 || i >= numPlayers_) return false;
+    p.x = toonX_[i];
+    p.y = tuggame::kDockY;
+    p.z = kDockZ;
+    p.h = side(i) ? tuggame::kCogHeading : tuggame::kToonHeading;
+    return true;
 }
 
 void TugGame::toonPose(float* x, float* y, float* z, float* h) const {
-    *x = toonBaseX_ + toonOffset_;
+    *x = toonX_[slot_];
     *y = tuggame::kDockY;
     *z = kDockZ;
-    *h = tuggame::kToonHeading; // facing right towards cog
+    *h = side(slot_) ? tuggame::kCogHeading : tuggame::kToonHeading;
 }
 
 void TugGame::camera(C3D_FVec* eye, C3D_FVec* target) const {
@@ -213,7 +218,7 @@ void TugGame::camera(C3D_FVec* eye, C3D_FVec* target) const {
 }
 
 int TugGame::cogs(MinigameCog* out, int max) const {
-    if (max < 1) return 0;
+    if (!versusCog_ || max < 1) return 0;
     // createSuits: the Cog's dock slot, hpr 120, pulled by the server's suit offset.
     MinigameCog& c = out[0];
     c.x = cogBaseX_ + suitOffset_;
@@ -243,12 +248,17 @@ void TugGame::draw(render::Renderer& renderer) {
         renderer.drawModel(dock_, m);
     }
 
-    // One rope per toon, from its hand to the Cog's hand (numRopes = numPlayers for toon vs Cog).
-    if (rope_.loaded()) {
-        const float cogX = cogBaseX_ + suitOffset_;
-        for (int i = 0; i < numPlayers_; ++i) {
-            const float fromX = toonX_[i] + kHandReach;
-            const float toX = cogX - kHandReach;
+    // Connect adjacent hands in dock order, including the Cog only in its mode.
+    if (arranged_ && rope_.loaded()) {
+        const int ends = numPlayers_ + int(versusCog_);
+        auto hand = [&](int i) {
+            if (i == numPlayers_) return cogBaseX_ + suitOffset_ - kHandReach;
+            const int slot = order_[i];
+            return toonX_[slot] + (side(slot) ? -kHandReach : kHandReach);
+        };
+        for (int i = 1; i < ends; ++i) {
+            const float fromX = hand(i - 1);
+            const float toX = hand(i);
             const float midX = (fromX + toX) * 0.5f;
             const float len = std::abs(toX - fromX);
             if (len <= 0.0f) continue;

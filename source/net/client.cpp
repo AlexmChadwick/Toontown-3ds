@@ -4202,6 +4202,7 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         m.tugGameType = r.u8();
         m.tugSuitType = r.u8();
         if (!r.ok()) return false;
+        m.tugTypeReceived = true;
         if (announce) pushEventArg(EventType::TugGameType, m.doId, (m.tugGameType << 8) | m.tugSuitType);
     } else if (fieldId == dc::DistributedTugOfWarGame::k_sendGoSignal) {
         const uint16_t bytes = r.u16();
@@ -4210,21 +4211,29 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         m.tugGo = true;
         if (announce) pushEvent(EventType::TugGoSignal, m.doId);
     } else if (fieldId == dc::DistributedTugOfWarGame::k_sendStopSignal) {
-        const uint16_t wlen = r.u16(); r.skip(wlen);
-        const uint16_t llen = r.u16(); r.skip(llen);
-        const uint16_t tlen = r.u16(); r.skip(tlen);
+        using Result = Minigame::TugResult;
+        Result result = Result::None;
+        for (auto group : {Result::Win, Result::Loss, Result::Tie}) {
+            const uint16_t bytes = r.u16();
+            if (bytes % 4 || bytes > r.remaining()) return false;
+            for (int i = 0; i < bytes / 4; ++i)
+                if (r.u32() == avatarId_) result = group;
+        }
         if (!r.ok()) return false;
+        m.tugResult = result;
         m.tugStopped = true;
         if (announce) pushEvent(EventType::TugStopSignal, m.doId);
     } else if (fieldId == dc::DistributedTugOfWarGame::k_sendCurrentPosition) {
         const uint16_t avBytes = r.u16();
         uint32_t avs[kMinigamePlayers] = {};
+        if (avBytes % 4 || avBytes > 4 * kMinigamePlayers) return false;
         const int avCount = int(avBytes / 4);
         for (int i = 0; i < avCount && r.ok(); ++i) {
             uint32_t av = r.u32();
             if (i < kMinigamePlayers) avs[i] = av;
         }
         const uint16_t offBytes = r.u16();
+        if (offBytes != 2 * avCount || offBytes > r.remaining()) return false;
         const int offCount = int(offBytes / 2);
         for (int i = 0; i < offCount && r.ok(); ++i) {
             int16_t off = r.i16();

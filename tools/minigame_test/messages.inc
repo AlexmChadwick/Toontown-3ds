@@ -14,3 +14,8 @@ constexpr Message zone1234{dc::DistributedMinigame::k_setTrolleyZone, 4, {232, 3
 constexpr Message seed1234{dc::DistributedTargetGame::k_setTargetSeed, 4, {210, 4, 0, 0}};
 constexpr Message score1234{dc::DistributedTargetGame::k_setSingleScore, 6, {17, 0, 42, 0, 0, 0}};
 constexpr float center1234[] = {125.942455f, 515.527911f};
+constexpr Message teams{dc::DistributedTugOfWarGame::k_sendGameType, 2, {0, 2}};
+constexpr Message tugGo{dc::DistributedTugOfWarGame::k_sendGoSignal, 4, {2, 0, 0, 1}};
+constexpr Message rightFalls{dc::DistributedTugOfWarGame::k_sendCurrentPosition, 16, {8, 0, 43, 0, 0, 0, 42, 0, 0, 0, 4, 0, 8, 238, 16, 220}};
+constexpr Message leftWins{dc::DistributedTugOfWarGame::k_sendStopSignal, 14, {4, 0, 43, 0, 0, 0, 4, 0, 42, 0, 0, 0, 0, 0}};
+constexpr Message versusCog{dc::DistributedTugOfWarGame::k_sendGameType, 2, {1, 2}};

@@ -3,12 +3,14 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 #include <cstring>
 #define private public
 #include "game/pairing_game.h"
 #include "game/cannon_game.h"
 #include "game/ring_game.h"
 #include "game/target_game.h"
+#include "game/tug_game.h"
 #undef private
 #include "net/dc_generated.h"
 #include "net/msg_types.h"
@@ -156,10 +158,47 @@ static void target() {
     check(zone1234, seed1234, score1234, center1234);
 }
 
+static void tug() {
+    namespace tug = dc::DistributedTugOfWarGame;
+    for (int slot : {0, 1}) {
+        Round r;
+        r.client.avatarId_ += slot;
+        game::TugGame g;
+        g.init(r.client, 1000, false);
+        g.update(r.client, {}, 0, 0, 1100);
+        assert(!r.wire.count);
+        r.receive(teams);
+        g.update(r.client, {}, 0, 0, 1200);
+        assert(r.wire.last(tug::k_reportPlayerReady).u8() == 1 - slot);
+        game::MinigamePlayer peer;
+        assert(g.playerPose(1 - slot, peer) && peer.x == (slot ? 6 : -6));
+        assert(g.cogs(nullptr, 1) == 0);
+        r.receive(tugGo);
+        g.update(r.client, {}, 0, 0, 1300);
+        g.update(r.client, {}, KEY_A, .01f, 1550);
+        auto force = r.wire.last(tug::k_reportCurrentKeyRate);
+        assert(force.u32() == 1 && force.i16() > 0);
+        r.receive(rightFalls);
+        g.update(r.client, {}, 0, .01f, 1600);
+        assert(r.wire.last(tug::k_reportEndOfContest).u8() == 1 && !g.isDone());
+        r.receive(leftWins);
+        g.update(r.client, {}, 0, .01f, 1700);
+        assert(g.isDone() && strstr(g.line(0), slot ? "won" : "lost"));
+    }
+    Round r(1);
+    game::TugGame g;
+    r.receive(versusCog);
+    g.init(r.client, 1000, false);
+    g.update(r.client, {}, 0, 0, 1100);
+    game::MinigameCog suit;
+    assert(r.wire.last(tug::k_reportPlayerReady).u8() == 0 && g.cogs(&suit, 1) == 1);
+}
+
 int main() {
     pairing();
     cannon();
     ring();
     target();
+    tug();
     puts("Stock minigame replays passed");
 }

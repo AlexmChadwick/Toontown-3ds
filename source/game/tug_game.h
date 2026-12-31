@@ -25,6 +25,9 @@ public:
     }
     void init(net::Client& client, uint32_t nowMs, bool autoPlay);
     void shutdown();
+    void arrange(const net::Minigame& mg);
+    void finish(net::Minigame::TugResult result);
+    bool playerPose(int i, MinigamePlayer& p) const;
     void update(net::Client& client, const circlePosition& pad, u32 kDown, float dt, uint32_t nowMs);
     void draw(render::Renderer& renderer);
 
@@ -40,7 +43,7 @@ public:
 
 private:
     world::BasicAssetBatch<8> assetBatch_;
-    enum class State : uint8_t { WaitGo, Tugging, ContestOver };
+    enum class State : uint8_t { WaitGo, Tugging, WaitResult, ContestOver };
 
     State state_ = State::WaitGo;
     bool done_ = false;
@@ -53,10 +56,12 @@ private:
     int numPlayers_ = 1;
     tuggame::KeyTracker tracker_;
 
-    float toonOffset_ = 0.0f;
+    bool arranged_ = false;
+    bool versusCog_ = false;
+    int order_[net::kMinigamePlayers] = {};
+    float baseX_[net::kMinigamePlayers] = {};
+    int side(int slot) const { return baseX_[slot] > 0 ? 1 : 0; }
     float suitOffset_ = 0.0f;
-    bool won_ = false;
-    float toonBaseX_ = tuggame::kLeftDockX;  // this toon's dock slot
     float cogBaseX_ = tuggame::kRightDockX;  // the Cog's dock slot
     float toonX_[net::kMinigamePlayers] = {}; // every toon's dock x plus its server offset (ropes)
     int suitLevel_ = 1;                       // sendGameType suit: the Cog head code

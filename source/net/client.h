@@ -973,6 +973,9 @@ struct Minigame {
     bool cannonFired[kMinigamePlayers] = {};
 
     // Tug of War:
+    enum class TugResult { None, Win, Loss, Tie };
+    TugResult tugResult = TugResult::None;
+    bool tugTypeReceived = false;
     uint8_t tugGameType = 0;
     uint8_t tugSuitType = 1;
     float tugOffsets[kMinigamePlayers] = {};

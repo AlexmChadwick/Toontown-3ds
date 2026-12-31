@@ -146,3 +146,47 @@ def target() -> None:
 
 
 target()
+
+
+def tug() -> None:
+    import math
+    import runpy
+    from direct.showbase.RandomNumGen import RandomNumGen
+    constants = SimpleNamespace(**runpy.run_path(str(games / "TugOfWarGameGlobals.py")))
+    tasks = Mock()
+    methods = ("setGameReady __initGameVars reportPlayerReady enterSendGoSignal "
+               "reportCurrentKeyRate calculateOffsets reportEndOfContest "
+               "enterContestOver __processResults")
+    ai = game("TugOfWar", methods, TugOfWarGameGlobals=constants,
+              random=Mock(randrange=Mock(side_effect=[2, 9, 2, 3])),
+              math=math, DistributedMinigameAI=Mock(), taskMgr=tasks)
+    ai.numPlayers = 2
+    ai.isSinglePlayer = lambda: False
+    ai.setGameReady()
+    record(ai, "teams", "sendGameType")
+    ai.side, ai.forceDict, ai.offsetDict = {}, [{}, {}], {}
+    ai.timerExpired = ai.calcTimeBonus = ai.taskName = ai.gameOver = Mock()
+    ai.suitOffset = ai.howManyReported = ai.contestEnded = 0
+    ai.keyRateDict, ai.scoreDict = {}, {}
+    ai.timeBonus = 2
+    ai.winners, ai.losers, ai.tieers = [], [], []
+    order = ai.avIdList.copy()
+    RandomNumGen(1001).shuffle(order)
+    assert order == [43, 42]
+    for side, ai.sender in enumerate(order):
+        ai.reportPlayerReady(side)
+    ai.enterSendGoSignal()
+    record(ai, "tugGo", "sendGoSignal")
+    for _ in range(23):
+        for ai.sender in order:
+            ai.reportCurrentKeyRate(6, 10 if ai.sender == 43 else 0)
+    ai.messages = ai.messages[-1:]
+    record(ai, "rightFalls", "sendCurrentPosition")
+    ai.reportEndOfContest(1)
+    ai.enterContestOver()
+    record(ai, "leftWins", "sendStopSignal")
+    ai.setGameReady()
+    record(ai, "versusCog", "sendGameType")
+
+
+tug()
