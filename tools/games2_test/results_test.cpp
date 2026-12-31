@@ -5,6 +5,7 @@
 #define private public
 #include "net/client.h"
 #undef private
+#include "game/pattern_logic.h"
 
 using namespace tt;
 using namespace tt::net;
@@ -47,7 +48,37 @@ static void raceResults() {
     }
 }
 
+static void patternResults() {
+    Minigame game{};
+    game.numParticipants = 2;
+    game.participants[0] = 43;
+    game.participants[1] = 42;
+    const uint8_t target[] = {0, 3}, wrong[] = {1, 2};
+    packet.blob(wrong, 2);
+    packet.blob(target, 2);
+    packet.u16(0);
+    packet.u16(0);
+    packet.u32(42);
+    deliver(game, dc::DistributedPatternGame::k_setPlayerPatterns);
+    patterngame::Simulation sim;
+    sim.init();
+    sim.setTargetPattern(target, 2);
+    auto accept = [&](uint32_t avatar) {
+        int slot = game.participantSlot(avatar);
+        sim.acceptResult(game.patternAnswers[slot], game.patternLengths[slot],
+                         game.numParticipants > 1, game.patternFastestAvId == avatar);
+    };
+    accept(42);
+    accept(42);
+    assert(sim.score == 3 && sim.isPerfect);
+    sim.setTargetPattern(target, 2);
+    accept(43);
+    assert(sim.score == 3 && !sim.isPerfect);
+    assert(game.participantSlot(99) == -1);
+}
+
 int main() {
+    patternResults();
     raceResults();
     std::puts("Multiplayer minigame results PASS");
 }

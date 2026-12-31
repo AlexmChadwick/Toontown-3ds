@@ -948,6 +948,12 @@ struct Minigame {
     uint16_t classId;
     uint32_t participants[kMinigamePlayers];
     int numParticipants;
+    int participantSlot(uint32_t avatar) const {
+        if (avatar)
+            for (int i = 0; i < numParticipants && i < kMinigamePlayers; ++i)
+                if (participants[i] == avatar) return i;
+        return -1;
+    }
     uint32_t trolleyZone;
     int32_t difficultyOverride; // raw int32 (value / 65536), kNoDifficultyOverride when unset
     int32_t zoneOverride;       // -1 = none
@@ -1092,6 +1098,8 @@ struct Minigame {
     // Pattern:
     uint8_t patternSeq[16] = {};
     int patternSeqLen = 0;
+    uint8_t patternAnswers[kMinigamePlayers][16] = {};
+    uint8_t patternLengths[kMinigamePlayers] = {};
     uint32_t patternFastestAvId = 0;
     uint32_t patternRemoteButtonAv = 0;
     uint8_t patternRemoteButtonIdx = 0;

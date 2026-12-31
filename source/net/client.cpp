@@ -4110,13 +4110,6 @@ bool Client::handleTrolleyEnter(uint32_t doId, DatagramReader& r, const uint16_t
     return true;
 }
 
-// The participant index (avIdList order) of avId in a minigame, or -1.
-static int participantSlot(const Minigame& m, uint32_t avId) {
-    for (int i = 0; i < m.numParticipants && i < kMinigamePlayers; ++i)
-        if (m.participants[i] == avId) return i;
-    return -1;
-}
-
 bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId, bool announce) {
     namespace M = dc::DistributedMinigame;
     if (fieldId == M::k_setParticipants) {
@@ -4396,7 +4389,7 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         const float vineT = r.u32() / 10000.0f;
         const bool facingRight = r.i8() != 0;
         if (!r.ok()) return false;
-        if (const int i = participantSlot(m, av); i >= 0) {
+        if (const int i = m.participantSlot(av); i >= 0) {
             Minigame::VineRemote& v = m.vineRemote[i];
             v.mode = Minigame::VineRemote::Mode::Attached;
             v.vineIndex = vineIndex;
@@ -4411,7 +4404,7 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         const float vineT = r.u32() / 10000.0f;
         const int8_t climbDir = r.i8();
         if (!r.ok()) return false;
-        if (const int i = participantSlot(m, av); i >= 0) {
+        if (const int i = m.participantSlot(av); i >= 0) {
             Minigame::VineRemote& v = m.vineRemote[i];
             v.vineT = vineT;
             v.climbDir = climbDir;
@@ -4427,7 +4420,7 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         const float velX = r.i16() / 100.0f;
         const float velZ = r.i16();
         if (!r.ok()) return false;
-        if (const int i = participantSlot(m, av); i >= 0) {
+        if (const int i = m.participantSlot(av); i >= 0) {
             Minigame::VineRemote& v = m.vineRemote[i];
             v.mode = Minigame::VineRemote::Mode::Jumping;
             v.vineIndex = vineIndex;
@@ -4447,7 +4440,7 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         const float velZ = r.i16();
         r.i8(); // fallingInfo: the bat or spider hit; it does not move the toon
         if (!r.ok()) return false;
-        if (const int i = participantSlot(m, av); i >= 0) {
+        if (const int i = m.participantSlot(av); i >= 0) {
             Minigame::VineRemote& v = m.vineRemote[i];
             v.mode = Minigame::VineRemote::Mode::Falling;
             v.vineIndex = vineIndex;
@@ -4466,7 +4459,7 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         const float velZ = r.i16();
         r.i8(); // fallingInfo
         if (!r.ok()) return false;
-        if (const int i = participantSlot(m, av); i >= 0) {
+        if (const int i = m.participantSlot(av); i >= 0) {
             Minigame::VineRemote& v = m.vineRemote[i];
             v.mode = Minigame::VineRemote::Mode::Falling;
             v.vineIndex = -1;
@@ -4623,12 +4616,18 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         if (!r.ok()) return false;
         if (announce) pushEvent(EventType::PatternSetPattern, m.doId);
     } else if (fieldId == dc::DistributedPatternGame::k_setPlayerPatterns) {
-        for (int p = 0; p < 4; ++p) {
-            uint16_t pBytes = r.u16();
-            for (uint16_t i = 0; i < pBytes && r.ok(); ++i) r.u8();
+        Bytes answers[kMinigamePlayers];
+        for (Bytes& answer : answers) {
+            answer = r.blob();
+            if (!r.ok() || answer.len > sizeof(m.patternAnswers[0])) return false;
         }
-        m.patternFastestAvId = r.u32();
+        const uint32_t fastest = r.u32();
         if (!r.ok()) return false;
+        for (int i = 0; i < kMinigamePlayers; ++i) {
+            m.patternLengths[i] = uint8_t(answers[i].len);
+            if (answers[i].len) memcpy(m.patternAnswers[i], answers[i].data, answers[i].len);
+        }
+        m.patternFastestAvId = fastest;
         if (announce) pushEventArg(EventType::PatternSetPlayerPatterns, m.patternFastestAvId, 0);
     } else if (fieldId == dc::DistributedPatternGame::k_remoteButtonPressed) {
         m.patternRemoteButtonAv = r.u32();

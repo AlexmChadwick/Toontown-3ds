@@ -12,6 +12,7 @@ void Simulation::init() {
     targetLen = 0;
     inputLen = 0;
     hasWrong = false;
+    resolved = false;
     std::memset(targetPattern, 0, sizeof(targetPattern));
     std::memset(inputPattern, 0, sizeof(inputPattern));
 }
@@ -23,6 +24,7 @@ void Simulation::setTargetPattern(const uint8_t* pattern, int len) {
     round++;
     inputLen = 0;
     hasWrong = false;
+    resolved = false;
     std::memset(inputPattern, 0, sizeof(inputPattern));
 }
 
@@ -40,6 +42,15 @@ bool Simulation::inputButton(uint8_t buttonIndex) {
 
     inputPattern[inputLen++] = buttonIndex;
     return correct;
+}
+
+void Simulation::acceptResult(const uint8_t* answer, int len, bool multiplayer, bool fastest) {
+    if (resolved || !targetLen || len < 0 || len > kMaxPatternLen) return;
+    resolved = true;
+    inputLen = len;
+    std::memcpy(inputPattern, answer, len);
+    hasWrong = false;
+    finishRound(0, multiplayer, fastest);
 }
 
 bool Simulation::finishRound(float totalTime, bool isMultiplayer, bool isFastest) {

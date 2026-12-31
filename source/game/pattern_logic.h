@@ -21,6 +21,8 @@ struct Simulation {
     uint8_t inputPattern[kMaxPatternLen] = {};
     int inputLen = 0;
     bool hasWrong = false;
+    bool resolved = false;
+    void acceptResult(const uint8_t* answer, int len, bool multiplayer, bool fastest);
 
     void init();
     void setTargetPattern(const uint8_t* pattern, int len);

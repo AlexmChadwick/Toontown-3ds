@@ -32,7 +32,6 @@ int pingPongFrame(int index, int numFrames) {
 
 bool PatternGame::init(const char* root) {
     sim_.init();
-    timer_ = 0.0f;
     roundTime_ = 0.0f;
     readySent_ = false;
     waitingForPattern_ = true;
@@ -79,6 +78,15 @@ void PatternGame::onSetPattern(const uint8_t* pattern, int len) {
     showTime_ = 0.0f;
 }
 
+void PatternGame::onResults(const net::Minigame& game, uint32_t avatar) {
+    const int slot = game.participantSlot(avatar);
+    if (slot < 0 || sim_.resolved || !sim_.targetLen) return;
+    sim_.acceptResult(game.patternAnswers[slot], game.patternLengths[slot],
+                      game.numParticipants > 1, game.patternFastestAvId == avatar);
+    waitingForPattern_ = true;
+    readySent_ = false;
+}
+
 void PatternGame::update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs) {
     (void)pad;
     (void)nowMs;
@@ -111,25 +119,13 @@ void PatternGame::update(net::Client& client, const circlePosition& pad, u32 key
         if (autoPlay_ && sim_.inputLen < sim_.targetLen &&
             roundTime_ >= float(sim_.inputLen + 1) * .5f)
             pressed = sim_.targetPattern[sim_.inputLen];
-        if (pressed >= 0) {
+        if (pressed >= 0 && sim_.inputLen < sim_.targetLen) {
             bool ok = sim_.inputButton((uint8_t)pressed);
             client.sendPatternButton((uint8_t)pressed, ok ? 0 : 1);
-
-            if (sim_.inputLen >= sim_.targetLen) {
-                patternSubmitted_ = true;
-                client.sendPatternResult(sim_.inputPattern, (uint8_t)sim_.inputLen, (uint16_t)(roundTime_ * 1000.0f));
-                sim_.finishRound(roundTime_, false, false);
-                waitingForPattern_ = true;
-                timer_ = 0.0f;
-            }
         }
-
-        if (roundTime_ >= patterngame::kInputTimeout) {
-            patternSubmitted_ = true;
-            client.sendPatternResult(sim_.inputPattern, (uint8_t)sim_.inputLen, (uint16_t)(roundTime_ * 1000.0f));
-            sim_.finishRound(roundTime_, false, false);
-            waitingForPattern_ = true;
-            timer_ = 0.0f;
+        if (sim_.inputLen >= sim_.targetLen || roundTime_ >= patterngame::kInputTimeout) {
+            patternSubmitted_ = client.sendPatternResult(sim_.inputPattern, uint8_t(sim_.inputLen),
+                                                        uint16_t(roundTime_ * 1000.0f));
         }
     }
 }
@@ -203,7 +199,7 @@ const char* PatternGame::line(int i) const {
         return lines_[1];
     }
     if (i == 2) {
-        std::snprintf(lines_[2], sizeof(lines_[2]), "Score: %d beans", sim_.score);
+        std::snprintf(lines_[2], sizeof(lines_[2]), "Points: %d", sim_.score);
         return lines_[2];
     }
     return "";

@@ -371,7 +371,7 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         break;
 
     case EventType::PatternSetPlayerPatterns:
-        if (isPattern_) pattern_.onResults();
+        if (isPattern_ && mg) pattern_.onResults(*mg, client.avatarId());
         break;
 
     case EventType::MazeTreasureGrabbed:
