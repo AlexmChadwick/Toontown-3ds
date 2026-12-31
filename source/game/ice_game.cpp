@@ -24,7 +24,9 @@ bool IceGame::init(const char* root, int players, int slot, uint32_t doId, uint3
     hood_ = hood;
     numTreasures_ = numPenalties_ = 0;
     setupMatch_ = -1;
-    slot_ = (slot >= 0 && slot < 4) ? slot : 0;
+    slot_ = (slot >= 0 && slot < players && slot < net::kMinigamePlayers) ? slot : -1;
+    hasScore_ = false;
+    points_ = 0;
     state_ = State::Aiming;
     aimAngle_ = 45.0f;
     aimForce_ = 50.0f;
@@ -130,7 +132,7 @@ void IceGame::onServer(net::EventType event, const net::Minigame& game) {
             sim_.tires[i].moving = false;
         }
     } else if (event == net::EventType::IceScores) {
-        for (int i = 0; i < game.iceScoreCount; ++i) sim_.scores[i] = game.iceScores[i];
+        hasScore_ = game.iceScoreAt(slot_, points_);
     } else if (event == net::EventType::IceTreasureGrabbed) {
         if (game.iceGrabbedItem < uint32_t(numTreasures_)) treasures_[game.iceGrabbedItem].grabbed = true;
     } else if (event == net::EventType::IcePenaltyGrabbed) {
@@ -149,6 +151,7 @@ void IceGame::onServer(net::EventType event, const net::Minigame& game) {
 
 void IceGame::update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs) {
     (void)nowMs;
+    if (slot_ < 0) return;
 
     if (state_ == State::Aiming) {
         // Aim angle & force using Circle Pad
@@ -288,8 +291,8 @@ void IceGame::tirePose(int index, float* x, float* y) const {
 
 void IceGame::toonPose(float* x, float* y, float* z, float* h) const {
     // DistributedIceGame.forceLocalToonToTire: the local toon rides its own tire.
-    if (x) *x = sim_.tires[slot_].x;
-    if (y) *y = sim_.tires[slot_].y;
+    if (x) *x = slot_ >= 0 ? sim_.tires[slot_].x : 0.0f;
+    if (y) *y = slot_ >= 0 ? sim_.tires[slot_].y : 0.0f;
     if (z) *z = 0.8f;
     if (h) *h = aimAngle_;
 }
@@ -299,18 +302,19 @@ const char* IceGame::line(int i) const {
         std::snprintf(lines_[0], sizeof(lines_[0]), "Match %d / %d", sim_.curMatch + 1, icegame::kNumMatches);
         return lines_[0];
     }
+    if (slot_ < 0) return "";
     if (i == 1) {
         if (state_ == State::Aiming) {
             std::snprintf(lines_[1], sizeof(lines_[1]), "Angle: %.0f deg  Force: %.0f%% (A: Launch)", aimAngle_, aimForce_);
         } else if (state_ == State::Sliding) {
-            std::snprintf(lines_[1], sizeof(lines_[1]), "Sliding... Dist: %.1f", sim_.tires[0].distanceToCenter());
+            std::snprintf(lines_[1], sizeof(lines_[1]), "Sliding... Dist: %.1f", sim_.tires[slot_].distanceToCenter());
         } else {
-            std::snprintf(lines_[1], sizeof(lines_[1]), "Scored! Dist: %.1f", sim_.tires[0].distanceToCenter());
+            std::snprintf(lines_[1], sizeof(lines_[1]), "Scored! Dist: %.1f", sim_.tires[slot_].distanceToCenter());
         }
         return lines_[1];
     }
-    if (i == 2) {
-        std::snprintf(lines_[2], sizeof(lines_[2]), "Score: %d beans", sim_.scores[0]);
+    if (i == 2 && hasScore_) {
+        std::snprintf(lines_[2], sizeof(lines_[2]), "Points: %d", points_);
         return lines_[2];
     }
     return "";

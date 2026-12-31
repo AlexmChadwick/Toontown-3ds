@@ -14,15 +14,6 @@ namespace tt::game {
 
 namespace {
 
-// This client's avIdList index in the minigame (0 when it is not listed).
-int mySlot(const net::Client& client) {
-    const net::Minigame* mg = client.minigame();
-    if (!mg) return 0;
-    for (int i = 0; i < mg->numParticipants && i < net::kMinigamePlayers; ++i)
-        if (mg->participants[i] == client.avatarId()) return i;
-    return 0;
-}
-
 constexpr const char* kDir = "sdmc:/3ds/toontown3ds/data/minigames/";
 constexpr u16 kRaceGameId = 1;      // ToontownGlobals.RaceGameId
 constexpr u16 kCannonGameId = 2;    // ToontownGlobals.CannonGameId
@@ -265,7 +256,8 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
             setPhase(Phase::Rules);
             phaseMs_ = nowMs;
         } else if (isIce_) {
-            ice_.init(kDir, mg->numParticipants, mySlot(client), mg->doId, mg->trolleyZone - mg->trolleyZone % 1000);
+            ice_.init(kDir, mg->numParticipants, mg->participantSlot(client.avatarId()), mg->doId,
+                      mg->trolleyZone - mg->trolleyZone % 1000);
             setPhase(Phase::Rules);
             phaseMs_ = nowMs;
         } else if (isRace_) {

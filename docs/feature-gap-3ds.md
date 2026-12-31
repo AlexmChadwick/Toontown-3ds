@@ -16,7 +16,7 @@ source coverage, with server limitations called out separately. They do
 not certify visual parity, device performance or a live multiplayer win.
 Historical runs in `docs/test-log.md` used development settings in some cases.
 
-The 109 ratings include 41 Implemented, 37 Partial and 31 Missing.
+The 109 ratings include 40 Implemented, 38 Partial and 31 Missing.
 
 ## Places, tasks and services
 
@@ -94,7 +94,7 @@ every score or remote animation was tested with four players.
 | 10 Toon Slingshot | Partial | `minigame_session.cpp:245-246` builds targets before the AI sends the layout seed after joins. No rebuild on `TargetSetSeed`, so coordinates can score on the wrong layout. Zero is a valid seed. See `minigame/DistributedTargetGameAI.py:51-62,103`. |
 | 11 Toon Memory Game | Partial | `pairing_game.cpp:70-121` waits for a local flip. If another Toon wins the same card, `minigame/DistributedPairingGameAI.py:178-181` ignores the duplicate and the pending request can block input for the round. |
 | 12 Jungle Vines | Partial | `vine_game.cpp` tracks banana winners and the local score from `minigame/DistributedVineGameAI.py:117-136,197-216`. Other riders’ bonuses and the finish times are absent. |
-| 13 Ice Slide | Implemented | `ice_game.cpp` handles shots, penalties, end positions and scoring. |
+| 13 Ice Slide | Partial | `ice_game.cpp` shows the local tire distance and points in avatar order. The full placement and bonus breakdown from `minigame/DistributedIceGameAI.py:180-203` is absent. |
 | 14 Cog Thief | Partial | `cog_thief_game.cpp:104-123` sends throws. Local hits and losses in `cog_thief_logic.cpp` diverge from server goals, validated hits, barrel carries, drops and thefts. `minigame/DistributedCogThiefGameAI.py:369-399` can still score a perfect defense. |
 | 15 Toon Escape | Implemented | `two_d_game.cpp` handles platform sections, enemies, treasure and victory. |
 | 16 Photo Fun | Implemented | `photo_game.cpp` handles photo scores and film depletion. |

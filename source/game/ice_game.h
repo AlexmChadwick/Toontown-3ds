@@ -33,7 +33,6 @@ public:
     // The tire of the participant at avIdList index 'index' (every toon rides its own tire).
     void tirePose(int index, float* x, float* y) const;
     bool isDone() const { return sim_.isDone; }
-    int score() const { return sim_.scores[0]; }
 
     const char* title() const { return "Ice Slide"; }
     const char* line(int i) const;
@@ -44,7 +43,9 @@ public:
 private:
     world::BasicAssetBatch<8> assetBatch_;
     icegame::Simulation sim_;
-    int slot_ = 0; // this toon's avIdList index: its tire is sim_.tires[slot_]
+    int points_ = 0;
+    bool hasScore_ = false;
+    int slot_ = -1; // this toon's avIdList index: its tire is sim_.tires[slot_]
     enum class State {
         Aiming,
         WaitChoices,

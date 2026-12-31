@@ -132,7 +132,26 @@ static void vineResults() {
     }
 }
 
+static void iceResults() {
+    Minigame mg{};
+    mg.numParticipants = 2;
+    mg.participants[0] = 43;
+    mg.participants[1] = 42;
+    packet.i8(1);
+    packet.i8(0);
+    packet.u16(4);
+    packet.i16(7);
+    packet.i16(12);
+    deliver(mg, dc::DistributedIceGame::k_setScores);
+    int points = 0;
+    assert(mg.iceScoreAt(mg.participantSlot(42), points) && points == 12);
+    assert(!mg.iceScoreAt(mg.participantSlot(99), points));
+    mg.iceScoreCount = 1;
+    assert(!mg.iceScoreAt(mg.participantSlot(42), points));
+}
+
 int main() {
+    iceResults();
     vineResults();
     catchResults();
     mazeResults();

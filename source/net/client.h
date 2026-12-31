@@ -1109,6 +1109,11 @@ struct Minigame {
     int iceInputCount = 0, icePositionCount = 0, iceScoreCount = 0; // qafix
     float iceFinalPositions[4][3] = {};
     int16_t iceScores[4] = {};
+    bool iceScoreAt(int slot, int& points) const {
+        if (slot < 0 || slot >= numParticipants || slot >= iceScoreCount || slot >= kMinigamePlayers) return false;
+        points = iceScores[slot];
+        return true;
+    }
     int8_t iceMatch = 0;
     int8_t iceRound = 0;
     char iceState[32] = {};
