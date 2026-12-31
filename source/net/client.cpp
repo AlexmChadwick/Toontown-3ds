@@ -228,6 +228,9 @@ TT_SIG(DistributedCatchGame, claimCatch, "u32,u32");
 TT_SIG(DistributedCatchGame, setObjectCaught, "u32,u32");
 TT_SIG(DistributedCatchGame, hitBySuit, "u32,i16");
 TT_SIG(PurchaseManager, setPlayerIds, "u32,u32,u32,u32");
+TT_SIG(PurchaseManager, setNewbieIds, "u32[]");
+TT_SIG(PurchaseManager, setMetagameRound, "i8");
+TT_SIG(NewbiePurchaseManager, setOwnedNewbieId, "u32");
 TT_SIG(PurchaseManager, setMinigamePoints, "u8,u8,u8,u8");
 TT_SIG(PurchaseManager, setPlayerMoney, "u8,u8,u8,u8");
 TT_SIG(PurchaseManager, setPlayerStates, "u8,u8,u8,u8");
@@ -4741,6 +4744,18 @@ bool Client::applyPurchaseField(Purchase& p, DatagramReader& r, uint16_t fieldId
     namespace P = dc::PurchaseManager;
     if (fieldId == P::k_setPlayerIds) {
         for (int i = 0; i < kMinigamePlayers; ++i) p.playerIds[i] = r.u32();
+    } else if (fieldId == P::k_setNewbieIds) {
+        const Bytes ids = r.blob();
+        if (!r.ok() || ids.len % 4 || ids.len > 4 * kMinigamePlayers) return false;
+        DatagramReader list(ids.data, ids.len);
+        p.localNewbie = false;
+        while (list.remaining()) {
+            if (list.u32() == avatarId_) p.localNewbie = true;
+        }
+    } else if (fieldId == P::k_setMetagameRound) {
+        p.metagameRound = r.i8();
+    } else if (fieldId == dc::NewbiePurchaseManager::k_setOwnedNewbieId) {
+        p.ownedNewbieId = r.u32();
     } else if (fieldId == P::k_setMinigamePoints) {
         for (int i = 0; i < kMinigamePlayers; ++i) p.minigamePoints[i] = r.u8();
     } else if (fieldId == P::k_setPlayerMoney) {
@@ -4763,7 +4778,7 @@ bool Client::applyPurchaseField(Purchase& p, DatagramReader& r, uint16_t fieldId
         p.exitMsg = true;
         if (announce) pushEvent(EventType::PurchaseExit, p.doId);
     } else {
-        skipField(r, fieldId); // setNewbieIds, setCountdown, setMetagameRound, setVotesArray, ...
+        skipField(r, fieldId); // setVotesArray, ...
     }
     return r.ok();
 }
@@ -4782,6 +4797,18 @@ bool Client::handlePurchaseEnter(uint32_t doId, uint16_t classId, DatagramReader
     if (!ok || !r.ok()) {
         TT_LOG("net: purchase manager %u generate did not parse", unsigned(doId));
         return false;
+    }
+    // PurchaseManager.calcHasLocalToon: first riders get separate shops even
+    // though every manager in the zone carries the same game roster.
+    if (!avatarId_) return true;
+    if (classId == dc::NewbiePurchaseManager::kClassId) {
+        if (tmp.ownedNewbieId != avatarId_) return true;
+    } else {
+        bool playing = false;
+        for (uint32_t id : tmp.playerIds) if (id == avatarId_) playing = true;
+        constexpr int kFinalMetagameRound = 5; // TravelGameGlobals.FinalMetagameRoundIndex
+        const bool shared = tmp.metagameRound >= 0 && tmp.metagameRound < kFinalMetagameRound;
+        if (!playing || (tmp.localNewbie && !shared)) return true;
     }
     tmp.active = true;
     purchase_ = tmp;

@@ -135,7 +135,12 @@ int main() {
         assert(c.handleMinigameEnter(910, tt::dc::DistributedCatchGame::kClassId, fields, nullptr, 0, false));
     };
     auto shop = [&] {
-        assert(c.handlePurchaseEnter(911, tt::dc::PurchaseManager::kClassId, fields, nullptr, 0, false));
+        uint8_t players[4 * kMinigamePlayers] = {};
+        DatagramWriter w(players, sizeof(players));
+        w.u32(c.avatarId());
+        DatagramReader roster(players, sizeof(players));
+        constexpr uint16_t ids = tt::dc::PurchaseManager::k_setPlayerIds;
+        assert(c.handlePurchaseEnter(911, tt::dc::PurchaseManager::kClassId, roster, &ids, 1, false));
     };
     game();
     shop();

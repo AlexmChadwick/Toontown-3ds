@@ -206,6 +206,7 @@ WANTED = {
     'PurchaseManager': ['setPlayerIds', 'setNewbieIds', 'setMinigamePoints', 'setPlayerMoney',
                         'setPlayerStates', 'setCountdown', 'setMetagameRound', 'setVotesArray',
                         'requestExit', 'requestPlayAgain', 'setInventory', 'setPurchaseExit'],
+    'NewbiePurchaseManager': ['setOwnedNewbieId'],
     'DistributedBuilding': ['setBlock', 'setSuitData', 'setVictorList', 'setState'],
     'DistributedSuitInterior': ['setZoneId', 'setExtZoneId', 'setDistBldgDoId', 'setNumFloors',
                                 'setToons', 'setSuits', 'setState', 'setAvatarJoined',

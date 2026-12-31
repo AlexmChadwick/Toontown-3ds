@@ -2033,6 +2033,13 @@ constexpr const char* sig_setInventory = "blob,i16,u8";
 constexpr const char* sig_setPurchaseExit = "";
 } // namespace PurchaseManager
 
+namespace NewbiePurchaseManager {
+constexpr uint16_t kClassId = 177;
+constexpr uint16_t k_setOwnedNewbieId = 1145;
+constexpr uint16_t kw_setOwnedNewbieId = 0x007;
+constexpr const char* sig_setOwnedNewbieId = "u32";
+} // namespace NewbiePurchaseManager
+
 namespace DistributedBuilding {
 constexpr uint16_t kClassId = 199;
 constexpr uint16_t k_setBlock = 1188;
@@ -4356,10 +4363,6 @@ constexpr uint16_t kClassId = 84;
 namespace DistributedMinigameTemplate {
 constexpr uint16_t kClassId = 122;
 } // namespace DistributedMinigameTemplate
-
-namespace NewbiePurchaseManager {
-constexpr uint16_t kClassId = 177;
-} // namespace NewbiePurchaseManager
 
 namespace DistributedDDTreasure {
 constexpr uint16_t kClassId = 183;

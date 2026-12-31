@@ -1122,6 +1122,9 @@ struct Minigame {
 struct Purchase {
     uint32_t doId;
     uint16_t classId;
+    int8_t metagameRound = -1;
+    bool localNewbie;
+    uint32_t ownedNewbieId;
     uint32_t playerIds[kMinigamePlayers];
     uint8_t minigamePoints[kMinigamePlayers];
     uint8_t playerMoney[kMinigamePlayers]; // before the payout

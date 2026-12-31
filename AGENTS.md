@@ -893,7 +893,9 @@ server.
   going sad back to the playground.
 - ✅ **Trolley and minigames** (`world/trolley.*`, `game/minigame_session.*`,
   `game/catch_logic.*`): boarding, the minigame framework, the Catching game, and the
-  PurchaseManager exit. Other games are aborted (the AI pays 1–7 beans).
+  PurchaseManager exit. Keep only the local rider's manager. First rides
+  use the manager owned by that Toon except during shared metagame rounds
+  before the final round. Other games are aborted (the AI pays 1 to 7 beans).
   `AI_MINIGAME_ID=<id> tools/server/start.sh` forces a game.
 - ✅ **Fishing** (practice mode; the stock AI spawns no spots), the **Gag Shop clerk**,
   **boat riding**, **minimaps**, the **Gags tab**, a **frame profiler** (Debug tab),

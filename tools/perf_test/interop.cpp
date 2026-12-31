@@ -904,6 +904,69 @@ static void replacement(Client& c, Wire& wire) {
     assert(!c.takeRelocation(&relocated));
 }
 
+static void trolleyPurchase() {
+    static Client c;
+    Wire wire;
+    namespace pm = tt::dc::PurchaseManager;
+    auto generate = [&](uint32_t id, uint32_t owner, int round = -1, uint32_t first = 123) {
+        uint8_t data[96];
+        DatagramWriter w(data, sizeof(data));
+        w.u16(msg::CLIENT_ENTER_OBJECT_REQUIRED);
+        w.u32(id);
+        w.u32(c.shardId_);
+        w.u32(c.zoneId());
+        w.u16(owner ? tt::dc::NewbiePurchaseManager::kClassId : pm::kClassId);
+        for (uint32_t player : {first, 456u, 789u, 0u}) w.u32(player);
+        w.u16(owner ? 0 : 8);
+        if (!owner) { w.u32(456); w.u32(first); }
+        w.u32(7); // four scores
+        w.u32(0); // money
+        w.u32(0); // states
+        w.i16(0);
+        w.i8(round);
+        w.u16(0); // votes
+        if (owner) w.u32(owner);
+        assert(w.ok());
+        DatagramReader r(data, w.size());
+        c.handleMessage(r);
+        assert(r.ok() && !r.remaining());
+    };
+    // DistributedMinigameAI creates one manager per first ride, then a
+    // shared manager with the same roster but excluding those riders.
+    enter(c, wire, 62000);
+    generate(910, 123);
+    generate(911, 456);
+    generate(912, 0);
+    assert(c.purchase() && c.purchase()->doId == 910);
+    Event ev;
+    int opened = 0;
+    while (c.pollEvent(ev)) {
+        if (ev.type == EventType::PurchaseUp) {
+            assert(ev.doId == 910);
+            ++opened;
+        }
+    }
+    assert(opened == 1);
+    c.handleLeaving(911);
+    assert(c.sendPurchaseExit() && c.sendPurchaseInventory());
+    wire.field(0, 910, pm::k_requestExit);
+    wire.field(1, 910, pm::k_setInventory);
+    c.handleLeaving(910);
+    assert(!c.purchase());
+
+    enter(c, wire, 62000);
+    c.avatarId_ = 789;
+    generate(912, 0);
+    generate(910, 123);
+    assert(c.purchase() && c.purchase()->doId == 912);
+    enter(c, wire, 62000);
+    generate(913, 0, -1, 888); // absent from the roster
+    generate(914, 0, 5); // last metagame round splits first rides again
+    assert(!c.purchase());
+    generate(915, 0, 4);
+    assert(c.purchase() && c.purchase()->doId == 915);
+}
+
 static void busyBoard(Client& c, Wire& wire) {
     namespace g = tt::groups;
     enter(c, wire, 2000);
@@ -972,6 +1035,7 @@ int main() {
     board(c, wire);
     joinTravel(c, wire);
     replacement(c, wire);
+    trolleyPurchase();
     busyBoard(c, wire);
     puts("Gameplay interop checks passed");
 }
