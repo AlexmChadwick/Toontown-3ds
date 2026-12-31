@@ -18,7 +18,8 @@ public:
     void connect(const char*, uint16_t) override { connected = true; }
     void disconnect() override { connected = false; }
     Status status() const override { return connected ? Status::Connected : Status::Disconnected; }
-    uint32_t session() const override { return 1; }
+    uint32_t sessionId = 1;
+    uint32_t session() const override { return sessionId; }
     const char* lastError() const override { return ""; }
     void setHeartbeat(bool) override {}
     int recvMessage(uint8_t*, uint32_t) override { return 0; }

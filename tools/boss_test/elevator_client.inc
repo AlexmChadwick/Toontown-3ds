@@ -148,8 +148,8 @@ static void testHqElevators() {
     client.clearCogObjects();
 
     for (const Ride& ride : rides) {
-        // Assignment first, late clear, forced travel, or a clear one update before assignment.
-        for (int mode = 0; mode < 4; ++mode) {
+        // Assignment first, late clear, forced travel, and clear first across or within one update.
+        for (int mode = 0; mode < 5; ++mode) {
             generate(ride);
             seat(43);
             seat(0);
@@ -158,11 +158,24 @@ static void testHqElevators() {
             w.u8(4);
             deliver();
             assert(!client.rideCogHqElevator());
-            if (mode != 2) seat(42);
+            if (mode != 2) {
+                assert(client.sendCogElevatorBoard(elevator));
+                assert(!transport.update(elevator, E::k_requestBoard).remaining());
+                seat(42);
+            }
             assert(!client.rideCogHqElevator());
-            if (mode == 3) {
+            if (mode >= 3) {
+                field(E::k_setElevatorTripId); // exitWaitCountdown starts a new trip
+                w.u32(2);
+                deliver();
                 seat(0);
-                assert(!pump() && client.zoneId() == ride.origin);
+                if (mode == 3) {
+                    const unsigned sent = transport.messages;
+                    client.update(client.now_ + 5100);
+                    assert(!client.rideCogHqElevator() && client.zoneId() == ride.origin);
+                    assert(!client.sendCogElevatorBoard(elevator)); // proximity timer expired
+                    assert(transport.messages == sent);
+                }
             }
             field(mode == 2 ? ride.forced : ride.normal);
             w.u32(destination);
@@ -274,6 +287,48 @@ static void testHqElevators() {
         }
     }
 
+    // Lose the socket before assignment, while waiting for quiet, and after quiet.
+    for (const Ride& ride : rides) {
+        for (unsigned sends : {0u, 3u, 5u}) {
+            generate(ride);
+            assert(client.sendCogElevatorBoard(elevator));
+            seat(42);
+            seat(0);
+            assert(!pump() && client.zoneId() == ride.origin);
+            const uint32_t ctx = client.nextContext_;
+            transport.messages = 0;
+            transport.record = true;
+            if (sends) {
+                assign(ride, destination);
+                assert(pump());
+                if (sends == 5) interest(ctx, 1);
+            }
+            checkTravel(ride, ctx, sends);
+            transport.connected = false;
+            assert(!pump() && client.state_ == State::Backoff && client.zoneId() == ride.origin);
+            assert(!client.hqRidePending() && !client.findCogElevator(elevator));
+            checkTravel(ride, ctx, sends);
+            transport.record = false;
+            client.update(client.backoffUntil_);
+            ++transport.sessionId;
+            assert(!pump() && client.state_ == State::Hello);
+            // Resume at owner arrival after login, with no elevator or boss generated.
+            client.avatarId_ = 42;
+            client.shardId_ = 123;
+            client.setState(State::EnterZone);
+            client.timeSynced_ = true;
+            client.zoneReadyMs_ = client.now_;
+            assert(!pump() && client.inZone() && client.zoneId() == ride.origin);
+            assert(transport.parent == kParentRender);
+            const unsigned rejoined = transport.messages;
+            generate(ride);
+            assign(ride, destination); // old ID, no new boarding
+            assert(!pump() && client.zoneId() == ride.origin && transport.messages == rejoined);
+            assert(!client.hqRidePending() && client.restoreHqParent(false));
+            client.clearCogObjects();
+        }
+    }
+
     generate(rides[0]);
     seat(42);
     field(B::k_setBossOfficeZone); // mismatched class
@@ -299,5 +354,5 @@ static void testHqElevators() {
     deliver();
     assert(!client.rideCogHqElevator());
     client.stop();
-    std::puts("HQ elevator destinations: eight classes, seat clear, forced, retry, interest and leave: PASS");
+    std::puts("HQ elevator destinations: eight classes, two IDs, clear orders, reboard, queue retries, render and reconnect: PASS");
 }

@@ -33,16 +33,14 @@ or where the AI seated us. A zero fill preserves this binding even across
 updates. A replacement, local rejection or exit, object removal or reset
 cancels it. Forced travel needs no binding. The payload contains only a
 zone, so an old message for the same ID cannot be distinguished by trip.
-The client keeps
-the render parent for CJ and CEO and hides the Toon during other rides.
+The client keeps the render parent for CJ and CEO and hides the Toon during other rides.
 Facilities restore the render parent after the entrance assets load.
 VP and CFO restore it at arena readiness independently of early
 `avatarEnter`. A full queue holds movement until the parent is sent.
 After queuing the parent, travel retains the target while dropping old
 elevators. It retries each unsent location and interest, in order, for
 the quiet zone and then the destination. Only a matching queued interest
-can advance travel. Street buildings
-still use the closing seats and building ID in `CogBuildings::update`.
+can advance travel. Street buildings still use the closing seats and building ID in `CogBuildings::update`.
 See `tools/boss_test/elevator_client.inc` for all eight classes.
 
 To reproduce one trip on Linux, run from the repository root with an
@@ -56,10 +54,15 @@ Choose `vp`, `cfo`, `cj`, `ceo`, `factory`, `mint`, `law` or `golf`.
 ```
 
 The loopback fixture gives a level 50 Toon all four suits and sends
-the seat, destination and seat clear in one write. It requires a
+the seat, destination and seat clear in order. Use `--clear-first` to
+delay the assignment until after the clear. Only the host test controls
+the exact update boundaries. The replay requires a
 single boarding request, a matching location and interest, and a
 confirmed arrival. Allow more wall time with `--seconds` on a slow host.
-The fixture ends at entry. Only live AI can verify admission and rewards.
+By default the fixture ends at entry. Add `--ready` for VP, CFO or any
+facility to load the arena or entrance and check that render precedes
+the first pose. VP and CFO must also register before render. CJ and CEO
+stay visible on departure. Only live AI can verify admission and rewards.
 
 The VP lobby boarding anchor is baked from `SellbotHQLobby/elevator_locator`, currently
 `(0, -82.356003, 28.000799)`. Walk within five units and press A; B exits a seated
