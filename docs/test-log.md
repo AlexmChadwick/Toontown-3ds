@@ -5,6 +5,27 @@
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-31, offline development CIA, Azahar 2126.2 on Linux, 739ce5f
+
+TTC idle and forward run. Memory is heap used / linear free / VRAM free in
+KiB, sampled at boot and as peak used / minimum free during the run.
+Late starts are shown as late / total for the first idle window and the
+three forward windows. Capture time is the final screenshot frame in ms.
+
+| Mode | Wing sets | Boot | Run | Run fps | Run CPU ms | First idle | Forward | Capture ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Old 30 | 6 | 4667/16044/3181 | 4669/14248/4194 | 29.9 | 2.42-2.50 | 1/31 | 0/90 | 142.43 |
+| Old 60 | 6 | 4667/16044/3181 | 4669/14432/4194 | 59.8 | 2.25-2.43 | 2/60 | 0/180 | 142.43 |
+| New 30 | 6 | 4665/16044/3181 | 4666/14248/4194 | 29.9 | 2.91-3.03 | 1/31 | 0/90 | 192.57 |
+| New 60 | 6 | 4665/16044/3181 | 4666/14248/4194 | 59.8 | 2.82-2.97 | 2/60 | 0/180 | 125.72 |
+| Old 30 | 0 | 4666/16697/3181 | 4667/14901/4194 | 29.9 | 2.42-2.50 | 1/31 | 0/90 | 226.00 |
+| New 60 | 0 | 4663/16697/3181 | 4664/14901/4194 | 59.8 | 2.82-2.97 | 2/60 | 0/180 | 259.43 |
+
+All six runs finished without emulator panics. Boot and run captures on
+both screens had the expected dimensions and nonblack pixels. Both Old
+rates passed `cia_profile.py --capture`. Audio was silent in all runs
+because `ndspInit` returned `0xD880A7FA`.
+
 ### 2026-12-31, zone streaming, Linux x86_64, 739ce5f
 
 | Check | Result |

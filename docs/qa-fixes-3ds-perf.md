@@ -13,6 +13,7 @@
 | Linux check | Result |
 | --- | --- |
 | ARM 3DSX and CIA, memory calls and CIA profile | Passed. No compiler warnings in `source/`. Toolchain warnings are listed in `docs/test-log.md`. |
+| Installed CIA on Linux, Azahar 2126.2 | Offline TTC idle, forward run and both screen captures passed in Old and New modes at 30 and 60 fps. Audio playback and physical hardware untested. |
 | ASan and UBSan fence tests | Passed. Rejected all seven independent changes to the streaming rules. |
 | Host performance and retention suites | Passed, including the generated factory fixtures |
 | Zone files and view sweep | All 37 zones passed. The 14,400-frame trace matched 1262d443 byte for byte, with no budget overruns. |
@@ -21,3 +22,4 @@
 | Frame loop startup | Passed with the call active and rejected the commented call |
 | Checklist format | Rejected both extraneous paragraphs independently |
 | Upload rules in `AGENTS.md`, `zone.h` and this checklist | Rejected incorrect budgets in all six cases |
+| ShellCheck, Bash syntax, `git diff --check` and DC file comparison | Passed |
