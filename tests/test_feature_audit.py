@@ -8,6 +8,12 @@ AUDIT = (DOCS / "feature-gap-3ds.md").read_text()
 
 
 class FeatureAudit(unittest.TestCase):
+    def test_audit_links(self):
+        self.assertFalse(list(DOCS.glob("qa-fixes-*-gap.md")))
+        for page in ("feature-gap-3ds.md", "test-log.md"):
+            for link in re.findall(r"\]\(([^):#]+\.md)(?:#[^)]*)?\)", (DOCS / page).read_text()):
+                self.assertTrue((DOCS / link).is_file(), link)
+
     def test_scope_and_ratings(self):
         counts = Counter(re.findall(r"^\| [^|]+ \| (Implemented|Partial|Missing) \|", AUDIT, re.M))
         self.assertEqual(sum(counts.values()), 109)

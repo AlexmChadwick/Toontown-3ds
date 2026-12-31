@@ -15,7 +15,7 @@ of data and 1,393,300 of BSS. The total of 4,086,740 leaves 107,564 bytes
 under 4 MiB. `memory_calls.sh` passed. No source warnings. The four shader
 newline warnings and toolchain `crtn.o` stack note remain.
 
-The [QA checks](qa-fixes-3ds-gap.md) cover all 29 findings. Counted
+Counted
 109 features and checked the 46 Implemented source paths. Generated gag
 and disguise tables matched the tracked files. The four boss manifest
 checks, normal and weak stock generator checks, book tests and production
