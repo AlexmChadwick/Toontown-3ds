@@ -1014,7 +1014,7 @@ ref/resources/*.jpg ─┘      ├─ dna.py        DNA text parser + storage r
 
 - **Python rule.** Run Python with `-I`. Use only stock wheels. Every tool is
   deterministic (same input gives byte-identical output) and prints a budget report.
-  Use the library versions pinned in the README. Baked values must not come from
+  Use the library versions pinned in the README. Zone and collision bytes must not come from
   BLAS (`np.dot`, `@`) or from tie order in `np.argpartition`: both depend on the CPU.
   A release bake must match the near-detail reference hashes to be called reproducible.
 - **Budgets fail the bake.** The baker fails if a zone exceeds its sub-budget, and
