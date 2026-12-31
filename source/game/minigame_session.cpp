@@ -118,7 +118,7 @@ void MinigameSession::begin(net::Client& client, u32 zone, u16 gameId, u32 homeH
     isPhoto_ = (gameId == kPhotoGameId);
 
     joinedSent_ = readySent_ = doneSent_ = exitedSent_ = purchaseExitSent_ = false;
-    fruitsCaught_ = anvilsHit_ = 0;
+    catches_ = {};
     returnHood_ = 0;
 
     // Trolley.handlePlayMinigame: setParent(SPHidden), then hood's quiet zone.
@@ -298,8 +298,16 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         TT_LOG("minigame: game %u starts", unsigned(gameId_));
         break;
 
+    case EventType::CatchCaught:
+        if (isCatch_ && catches_.caught(sched_, uint32_t(ev.arg), ev.doId, client.avatarId())) {
+            if (catchgame::dropTypeGood(sched_.drops[ev.arg].type)) eating_ = 16 / 24.0f;
+            else stunned_ = 44 / 42.0f;
+            snprintf(lines_[0], sizeof(lines_[0]), "Caught %d of %d", catches_.fruit, sched_.numFruits);
+        }
+        break;
+
     case EventType::CatchEveryoneDone:
-        snprintf(lines_[0], sizeof(lines_[0]), "You caught %d of %d!", fruitsCaught_, sched_.numFruits);
+        snprintf(lines_[0], sizeof(lines_[0]), "You caught %d of %d!", catches_.fruit, sched_.numFruits);
         lines_[1][0] = 0;
         break;
 
@@ -642,7 +650,7 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
             if (autoPlay_) {
                 float best = 1e9f;
                 for (const Live& l : live_) {
-                    if (l.num < 0 || l.caught || !catchgame::dropTypeGood(sched_.drops[l.num].type) || l.z >= best) continue;
+                    if (l.num < 0 || catches_.drops.hidden(l.num) || !catchgame::dropTypeGood(sched_.drops[l.num].type) || l.z >= best) continue;
                     best = l.z;
                     const float dx = l.x - tx_, dy = l.y - ty_, d = sqrtf(dx * dx + dy * dy);
                     ax = d > 0.3f ? dx / d : 0.0f;
@@ -666,6 +674,10 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
             ty_ = ty_ < -hh ? -hh : ty_ > hh ? hh : ty_;
 
             while (nextDrop_ < sched_.numDrops && sched_.drops[nextDrop_].t <= t) {
+                if (catches_.drops.hidden(nextDrop_)) {
+                    ++nextDrop_;
+                    continue;
+                }
                 const catchgame::Drop& d = sched_.drops[nextDrop_];
                 for (Live& l : live_) {
                     if (l.num >= 0) continue;
@@ -675,7 +687,6 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
                     l.spawnT = d.t;
                     l.x = static_cast<float>(x), l.y = static_cast<float>(y);
                     l.h = static_cast<float>(d.spin * 360.0);
-                    l.caught = false;
                     break;
                 }
                 nextDrop_++;
@@ -686,8 +697,8 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
                 const catchgame::Drop& d = sched_.drops[l.num];
                 const double z = sched_.objectZ(d.type, t - l.spawnT);
                 l.z = static_cast<float>(z);
-                if (z < 0 || l.caught) {
-                    if (z < 0) l.num = -1;
+                if (z < 0 || catches_.drops.hidden(l.num)) {
+                    l.num = -1;
                     continue;
                 }
                 const bool good = catchgame::dropTypeGood(d.type);
@@ -695,16 +706,7 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
                 if (good) r *= lerpf(1.0f, 1.3f, static_cast<float>(sched_.difficulty));
                 const float dx = l.x - tx_, dy = l.y - ty_;
                 if (z < kToonReach && dx * dx + dy * dy < (r + kToonCatchRadius) * (r + kToonCatchRadius) && stunned_ <= 0) {
-                    l.caught = true;
-                    client.sendCatchClaim(static_cast<u32>(l.num), d.type);
-                    if (good) {
-                        fruitsCaught_++;
-                        eating_=16/24.0f;
-                    } else {
-                        anvilsHit_++;
-                        stunned_ = 44/42.0f; // CatchGameToonSD inclusive frame-12 fall interval
-                    }
-                    snprintf(lines_[0], sizeof(lines_[0]), "Caught %d of %d", fruitsCaught_, sched_.numFruits);
+                    if (client.sendCatchClaim(static_cast<u32>(l.num), d.type)) catches_.drops.claim(l.num);
                 }
             }
 
@@ -714,7 +716,7 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
                     doneSent_ = true;
                     setPhase(Phase::Done);
                     phaseMs_ = nowMs;
-                    TT_LOG("minigame: catch done, %d of %d fruits, %d anvils", fruitsCaught_, sched_.numFruits, anvilsHit_);
+                    TT_LOG("minigame: catch done, %d of %d fruits, %d anvils", catches_.fruit, sched_.numFruits, catches_.anvils);
                 }
             }
             const int left = static_cast<int>(catchgame::kGameDuration - t);
@@ -1143,7 +1145,7 @@ void MinigameSession::draw(render::Renderer& renderer) {
         Mtx_Identity(&m);
         if (ground_.loaded()) renderer.drawModel(ground_, m);
         for (const Live& l : live_) {
-            if (l.num < 0 || l.caught) continue;
+            if (l.num < 0 || catches_.drops.hidden(l.num)) continue;
             render::Model& model = objects_[sched_.drops[l.num].type];
             if (!model.loaded()) continue;
             Mtx_Identity(&m);

@@ -16,7 +16,7 @@ source coverage, with server limitations called out separately. They do
 not certify visual parity, device performance or a live multiplayer win.
 Historical runs in `docs/test-log.md` used development settings in some cases.
 
-The 109 ratings include 43 Implemented, 35 Partial and 31 Missing.
+The 109 ratings include 42 Implemented, 36 Partial and 31 Missing.
 
 ## Places, tasks and services
 
@@ -89,7 +89,7 @@ every score or remote animation was tested with four players.
 | 5 Ring Game | Partial | `ring_game.cpp:135-149` reports hits but displays a local award. `ring_logic.cpp:217-225` omits half a point per team success and bases the bonus on party size. Stock `minigame/DistributedRingGameAI.py:115-142` counts perfect players. |
 | 6 Maze Game | Partial | `maze_game.cpp` counts confirmed pickups and the team clear bonus. The display gives the team count and local points without a per-player breakdown of the awards in `minigame/DistributedMazeGameAI.py:71-116`. |
 | 7 Tug-of-War | Partial | `tug_game.cpp:99-172` readies side zero and resolves against a Cog. The opposing Toon teams in `minigame/DistributedTugOfWarGameAI.py:65-82` need side assignment, reversed force and team results. |
-| 8 Catching Game | Implemented | `catch_logic.cpp` and `minigame_session.cpp` schedule drops and send claims and completion. |
+| 8 Catching Game | Partial | `minigame_session.cpp` retires each drop for all riders and counts local wins. The other riders’ catch totals from `minigame/DistributedCatchGame.py:559-576` are absent. |
 | 9 Treasure Dive | Partial | `diving_game.cpp:99-102,230-259,324` uses three chests, reports normal hits while carrying and resets all chests on recovery. Stock `minigame/DistributedDivingGame.py:228,616,660,779` uses one per player and shares ownership, drops and recovery. |
 | 10 Toon Slingshot | Partial | `minigame_session.cpp:245-246` builds targets before the AI sends the layout seed after joins. No rebuild on `TargetSetSeed`, so coordinates can score on the wrong layout. Zero is a valid seed. See `minigame/DistributedTargetGameAI.py:51-62,103`. |
 | 11 Toon Memory Game | Partial | `pairing_game.cpp:70-121` waits for a local flip. If another Toon wins the same card, `minigame/DistributedPairingGameAI.py:178-181` ignores the duplicate and the pending request can block input for the round. |

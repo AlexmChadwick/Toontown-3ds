@@ -5,6 +5,7 @@
 #define private public
 #include "net/client.h"
 #undef private
+#include "game/catch_logic.h"
 #include "game/maze_logic.h"
 #include "game/pickups.h"
 #include "game/pattern_logic.h"
@@ -92,7 +93,25 @@ static void mazeResults() {
     assert(game::maze::calculateScore(pickups.mine, true) == 10);
 }
 
+static void catchResults() {
+    game::catchgame::Schedule schedule{};
+    schedule.numDrops = 3;
+    schedule.drops[0].type = schedule.drops[1].type = game::catchgame::kApple;
+    schedule.drops[2].type = game::catchgame::kAnvil;
+    game::catchgame::Results results;
+    results.drops.claim(0);
+    assert(!results.caught(schedule, 0, 43, 42));
+    assert(!results.caught(schedule, 0, 42, 42));
+    assert(results.drops.hidden(0) && !results.fruit);
+    assert(results.caught(schedule, 1, 42, 42));
+    assert(!results.caught(schedule, 1, 42, 42));
+    assert(results.caught(schedule, 2, 42, 42));
+    assert(results.fruit == 1 && results.anvils == 1);
+    assert(!results.caught(schedule, 3, 42, 42));
+}
+
 int main() {
+    catchResults();
     mazeResults();
     patternResults();
     raceResults();

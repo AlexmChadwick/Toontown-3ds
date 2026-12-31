@@ -143,7 +143,6 @@ private:
         int num = -1;     // drop index (objNum)
         double spawnT = 0; // game time it was spawned
         float x = 0, y = 0, z = 0, h = 0;
-        bool caught = false;
     };
     void setPhase(Phase p);
     void loadCatch(int numPlayers);
@@ -180,7 +179,7 @@ private:
     catchgame::Schedule sched_;
     int nextDrop_ = 0;
     Live live_[kMaxLive];
-    int fruitsCaught_ = 0, anvilsHit_ = 0;
+    catchgame::Results catches_;
     float stunned_ = 0.0f, eating_ = 0.0f;
     float tx_ = 0, ty_ = 0, th_ = 0, speed_ = 0;
     render::Model ground_;

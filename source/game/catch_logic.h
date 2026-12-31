@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include "game/pickups.h"
 
 namespace tt::game::catchgame {
 
@@ -106,6 +107,18 @@ public:
     double objectZ(int type, double elapsed) const;
     double onscreenDuration(int type) const { return type == kAnvil ? 0.4 * baselineOnscreen : baselineOnscreen; }
     double fallDuration(int type) const { return onscreenDuration(type) + offscreenTime; }
+};
+
+struct Results {
+    Pickups<kMaxDrops> drops;
+    int fruit = 0, anvils = 0;
+
+    bool caught(const Schedule& schedule, uint32_t item, uint32_t winner, uint32_t local) {
+        if (!drops.resolve(item, schedule.numDrops, winner, local) || winner != local) return false;
+        if (dropTypeGood(schedule.drops[item].type)) ++fruit;
+        else ++anvils;
+        return true;
+    }
 };
 
 // What the AI will pay for fruitsCaught fruits (DistributedCatchGameAI.gameOver, before the
