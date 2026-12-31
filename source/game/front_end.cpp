@@ -148,8 +148,10 @@ bool FrontEnd::init(world::ToonCache* cache) {
     return textBuf_ != nullptr;
 }
 
-void FrontEnd::setServer(const char* host, int port, bool online) {
-    if (online) snprintf(serverLine_, sizeof(serverLine_), "Server: %s:%d", host, port);
+void FrontEnd::setServer(const config::Settings& settings) {
+    canConnect_ = settings.canConnect();
+    if (canConnect_) snprintf(serverLine_, sizeof(serverLine_), "Server: %s:%d", settings.host, settings.port);
+    else if (settings.online) snprintf(serverLine_, sizeof(serverLine_), "Check guest.bin on the SD card or set token= in server.txt.");
     else snprintf(serverLine_, sizeof(serverLine_), "Online play is off in server.txt");
 }
 
@@ -420,7 +422,7 @@ Action FrontEnd::update(u32 down, u32 held, const touchPosition& touch, float dt
 
     switch (screen_) {
     case Screen::Title:
-        if (TT_BUTTON((Button{40, 70, 240, 48}), "Play online", true, true)) {
+        if (TT_BUTTON((Button{40, 70, 240, 48}), "Play online", true, canConnect_)) {
             go(Screen::Connecting);
             action = Action::StartOnline;
         }
@@ -1499,7 +1501,7 @@ void FrontEnd::drawBottom(C3D_RenderTarget* bottom) {
     switch (screen_) {
     case Screen::Title:
         text(10, 8, 0.5f, kBSoft, "A or tap to play. Toons and progress live on the server.");
-        TT_BUTTON((Button{40, 70, 240, 48}), "Play online", true, true);
+        TT_BUTTON((Button{40, 70, 240, 48}), "Play online", true, canConnect_);
         TT_BUTTON((Button{40, 130, 240, 40}), "Play offline", false, true);
         text(12, 176, 0.42f, kBSoft, "%s", serverLine_[0] ? serverLine_ : "Server: sdmc:/3ds/toontown3ds/server.txt");
         // Without the console's DSP firmware dump (sdmc:/3ds/dspfirm.cdc) the game runs silent.

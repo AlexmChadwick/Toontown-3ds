@@ -11,6 +11,7 @@
 #include <citro2d.h>
 #include <citro3d.h>
 
+#include "core/config.h"
 #include "game/mat_preview.h"
 #include "game/menu_music.h"
 #include "game/room_sounds.h"
@@ -38,7 +39,7 @@ public:
     // net may be null until StartOnline has been handled.
     void setNet(net::Client* net) { net_ = net; }
     // Shown on the title screen so a wrong server.txt is obvious before connecting.
-    void setServer(const char* host, int port, bool online);
+    void setServer(const config::Settings& settings);
     // Back to the title (e.g. after a fatal disconnect in the world).
     void reset();
     // A reconnect may have returned a different roster for this account.
@@ -182,6 +183,7 @@ private:
     render::Model pickArt_; // AvatarChooser's background + squares and the trashcan (pick_a_toon.ttm)
     bool pickArtTried_ = false;
     char serverLine_[96] = "";
+    bool canConnect_ = false;
 };
 
 } // namespace tt::game

@@ -19,6 +19,8 @@ def check(cia):
         raise ValueError("New 3DS speedup service missing")
     if b"dsp::DSP" not in services:
         raise ValueError("DSP service missing")
+    if b"ssl:C" not in services:
+        raise ValueError("guest ID random service missing")
     caps = struct.unpack_from("<28I", cia, ex + 0x370)
     ranges = set(zip(caps, caps[1:]))
     if (0xff81ff00, 0xff81ff80) not in ranges:

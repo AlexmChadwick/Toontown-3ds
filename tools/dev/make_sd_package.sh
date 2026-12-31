@@ -64,14 +64,14 @@ if [ ! -e "$APPDIR/server.txt" ]; then
     cat > "$APPDIR/server.txt" <<'EOF'
 # Toontown 3DS server settings. Read at startup from sdmc:/3ds/toontown3ds/server.txt.
 # One key=value per line; '#' starts a comment. Unknown keys and a missing file are fine
-# (defaults apply: host 127.0.0.1, port 7198, token 3ds-player, online 1).
+# (defaults come from source/core/config.h).
 #
 # Replace host with the LAN IP of the computer running tools/server/start.sh.
 # On a 3DS, 127.0.0.1 means the console itself, so it will not reach your PC.
 host=192.168.1.20
 port=7198
-# Any token works on a dev server; each new token creates an account and a toon.
-token=3ds-player
+# Leave token unset for a separate guest account per SD card.
+# Set token= to your own development account name to reuse it.
 # 1 = connect to the server above; 0 = offline (no network at all).
 online=1
 EOF

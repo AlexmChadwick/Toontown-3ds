@@ -5,8 +5,7 @@
 //   token=my-toon       # dev servers create an account per token
 //   online=1            # 0 = offline (no network at all)
 //
-// With no server.txt the build's baked-in server is used (TT_DEFAULT_HOST / _PORT / _TOKEN,
-// set by the release build), so a fresh install needs nothing on the SD card.
+// Without a configured play token, online installs keep a guest ID beside server.txt.
 //   platform=mac        # debug: platform-badge platform we report (default n3ds)
 //
 // sdmc:/3ds/toontown3ds/platform.txt (one word: a name or enum number) overrides platform=.
@@ -19,7 +18,7 @@
 #define TT_DEFAULT_PORT 7198
 #endif
 #ifndef TT_DEFAULT_TOKEN
-#define TT_DEFAULT_TOKEN "alex-3ds"
+#define TT_DEFAULT_TOKEN ""
 #endif
 
 namespace tt::config {
@@ -37,6 +36,7 @@ struct Settings {
     bool groups = false; // groups=1 only on servers with TTGroupsManager
     bool badges = false; // badges=1 only on servers with TTPlatformManager
     char platform[16] = ""; // empty = N3DS (net/platform_badge.h names)
+    bool canConnect() const { return online && token[0]; }
 };
 
 // Missing file or unknown keys are fine; defaults stay.

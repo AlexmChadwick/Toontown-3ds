@@ -173,13 +173,18 @@ sdmc:/3ds/toontown3ds/server.txt        server settings (see below)
    ```
    host=192.168.1.20   # LAN IP of the PC running tools/server/start.sh
    port=7198           # astrond client agent
-   token=my-toon       # any token works on a dev server; each one creates an account
+   # token=            # optional, use your own existing development account
    online=1            # 0 = offline, no network at all
    ```
 
-   Without a local override the client uses the built-in settings in
-   `source/core/config.h`. For LAN development, use the PC's LAN address
-   and allow TCP 7198 through its firewall.
+   Without a local override the client uses the server in `source/core/config.h`.
+   On first online startup without a token, it saves a guest ID in
+   `sdmc:/3ds/toontown3ds/guest.bin`. Keep this file to return to your Toons.
+   Give each friend a fresh install. Sharing a guest file or token means sharing
+   an account, and a second login disconnects the first. If you used an earlier
+   build's shared default, the new guest starts with an empty roster. Explicit
+   tokens in existing settings still take priority. For LAN development, use
+   the PC's LAN address and allow TCP 7198 through its firewall.
 
 ## Bake the SD data set
 

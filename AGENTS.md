@@ -67,6 +67,10 @@ on 2026-10-23.
 - **Login.** `AstronLoginManager` (doId **4670**, the only anonymous uberdog) handles it.
   - Send `requestLogin(token)`. The server replies `loginResponse(JSON blob)`.
   - A dev server accepts any token and auto-creates the account.
+  - With no explicit token, save a random 16-byte guest ID in `guest.bin`
+    beside server.txt before login. Keep it out of packages and logs. Disable
+    online play if the ID cannot be read or saved. The CIA needs `ssl:C`
+    for libctru's random data service.
   - One request may be outstanding at a time. Violations, bad DNA and duplicate logins
     are **ejected** by the server.
 - **Avatars.**

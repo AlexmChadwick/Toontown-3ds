@@ -3,6 +3,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#ifdef __3DS__
+#include <3ds.h>
+#endif
 
 #include "core/log.h"
 
@@ -22,6 +25,49 @@ char* trim(char* s) {
 namespace {
 
 Settings loadServer(const char* path);
+
+// The stock development server uses the entire play token as the account key.
+// Save a new key before using it. Never replace a damaged or unreadable one.
+bool loadGuest(const char* serverPath, Settings& s) {
+    char path[512];
+    const char* slash = strrchr(serverPath, '/');
+    const size_t dir = slash ? size_t(slash + 1 - serverPath) : 0;
+    if (dir + sizeof("guest.bin") > sizeof(path)) return false;
+    memcpy(path, serverPath, dir);
+    memcpy(path + dir, "guest.bin", sizeof("guest.bin"));
+
+    unsigned char id[16]{};
+    FILE* file = fopen(path, "rb");
+    if (file) {
+        const bool ok = fread(id, 1, sizeof(id), file) == sizeof(id) &&
+                        fgetc(file) == EOF && !ferror(file);
+        fclose(file);
+        if (!ok) return false;
+    } else {
+#ifdef __3DS__
+        if (R_FAILED(sslcInit(0))) return false;
+        const bool generated = R_SUCCEEDED(sslcGenerateRandomData(id, sizeof(id)));
+        sslcExit();
+#else
+        FILE* random = fopen("/dev/urandom", "rb");
+        if (!random) return false;
+        const bool generated = fread(id, 1, sizeof(id), random) == sizeof(id);
+        fclose(random);
+#endif
+        if (!generated) return false;
+        file = fopen(path, "wbx");
+        if (!file) return false;
+        const bool written = fwrite(id, 1, sizeof(id), file) == sizeof(id);
+        if (fclose(file) || !written) {
+            remove(path);
+            return false;
+        }
+    }
+    strcpy(s.token, "3ds-");
+    for (size_t i = 0; i < sizeof(id); ++i)
+        snprintf(s.token + 4 + 2 * i, 3, "%02x", unsigned(id[i]));
+    return true;
+}
 
 // Platform-badge debug override: platform.txt beside server.txt (first word wins).
 void loadPlatformOverride(const char* serverPath, Settings& s) {
@@ -46,6 +92,8 @@ void loadPlatformOverride(const char* serverPath, Settings& s) {
 
 Settings load(const char* path) {
     Settings s = loadServer(path);
+    if (s.online && !s.token[0] && !loadGuest(path, s))
+        TT_LOG("config: could not read or create guest.bin, online play unavailable");
     loadPlatformOverride(path, s);
     return s;
 }

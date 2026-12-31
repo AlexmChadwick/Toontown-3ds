@@ -139,6 +139,7 @@ AccessControlInfo:
     - ptm:u
     - ptm:sysm
     - soc:U
+    - ssl:C
 
 SystemControlInfo:
   SaveDataSize: 0KB

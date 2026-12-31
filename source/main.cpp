@@ -528,6 +528,7 @@ int main() {
     bool netConnReady = false;
     // Starts the client; manual = the front end picks/creates the toon.
     auto startNet = [&](bool manual) {
+        if (!settings.canConnect()) return false;
         if (netStarted) return net.connect() || net.inZone();
         if (!netConnReady) netConnReady = netConn.init();
         if (!netConnReady) return false;
@@ -722,7 +723,7 @@ int main() {
     // straight into the world with automatic login (when online).
     static tt::game::FrontEnd frontEnd;
     frontEnd.init(&toonCache);
-    frontEnd.setServer(settings.host, settings.port, settings.online);
+    frontEnd.setServer(settings);
     bool inFrontEnd = !autotest.active() || autotest.frontEndScript();
     u64 entryStart = 0; // keep drawing the menu until the foreground is ready
     bool releaseFrontEndArt = false; // FrontEnd::releaseArt at the next frame fence
@@ -737,7 +738,7 @@ int main() {
     }
     TT_LOG("boot: TTC foreground ready=%d wait=%lu ms", int(place.streamReady()),
            static_cast<unsigned long>(osGetTime() - sceneryStart));
-    if (!inFrontEnd && settings.online) startNet(false);
+    if (!inFrontEnd && settings.canConnect()) startNet(false);
     // Front-end music: ToontownStart's tt_theme (title, connecting, Pick-A-Toon) and MakeAToon.music
     // (create_a_toon) from the SD set; the playground track if they are missing.
     tt::game::MenuMusic frontEndMusic;
