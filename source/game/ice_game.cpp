@@ -118,7 +118,9 @@ void IceGame::onSetMatchAndRound(uint8_t match, uint8_t round) {
     if (round == 0 && setupMatch_ != match) setupStartOfMatch(); // enterInputChoice, curRound 0
 }
 
-void IceGame::onServer(net::EventType event, const net::Minigame& game) {
+void IceGame::onServer(const net::Event& ev, const net::Minigame& game) {
+    const auto event = ev.type;
+    const auto item = uint32_t(ev.arg);
     if (event == net::EventType::IceTireInputs) {
         for (int i = 0; i < game.iceInputCount; ++i)
             sim_.setChoice(i, game.iceChoicesForce[i], game.iceChoicesDir[i]);
@@ -132,9 +134,9 @@ void IceGame::onServer(net::EventType event, const net::Minigame& game) {
     } else if (event == net::EventType::IceScores) {
         for (int i = 0; i < game.iceScoreCount; ++i) sim_.scores[i] = game.iceScores[i];
     } else if (event == net::EventType::IceTreasureGrabbed) {
-        if (game.iceGrabbedItem < uint32_t(numTreasures_)) treasures_[game.iceGrabbedItem].grabbed = true;
+        if (item < uint32_t(numTreasures_)) treasures_[item].grabbed = true;
     } else if (event == net::EventType::IcePenaltyGrabbed) {
-        if (game.iceGrabbedItem < uint32_t(numPenalties_)) penalties_[game.iceGrabbedItem].grabbed = true;
+        if (item < uint32_t(numPenalties_)) penalties_[item].grabbed = true;
     } else if (event == net::EventType::IceNewState) {
         if (!std::strcmp(game.iceState, "inputChoice")) {
             state_ = State::Aiming;
@@ -303,14 +305,14 @@ const char* IceGame::line(int i) const {
         if (state_ == State::Aiming) {
             std::snprintf(lines_[1], sizeof(lines_[1]), "Angle: %.0f deg  Force: %.0f%% (A: Launch)", aimAngle_, aimForce_);
         } else if (state_ == State::Sliding) {
-            std::snprintf(lines_[1], sizeof(lines_[1]), "Sliding... Dist: %.1f", sim_.tires[0].distanceToCenter());
+            std::snprintf(lines_[1], sizeof(lines_[1]), "Sliding... Dist: %.1f", sim_.tires[slot_].distanceToCenter());
         } else {
-            std::snprintf(lines_[1], sizeof(lines_[1]), "Scored! Dist: %.1f", sim_.tires[0].distanceToCenter());
+            std::snprintf(lines_[1], sizeof(lines_[1]), "Scored! Dist: %.1f", sim_.tires[slot_].distanceToCenter());
         }
         return lines_[1];
     }
     if (i == 2) {
-        std::snprintf(lines_[2], sizeof(lines_[2]), "Score: %d beans", sim_.scores[0]);
+        std::snprintf(lines_[2], sizeof(lines_[2]), "Score: %d", score());
         return lines_[2];
     }
     return "";

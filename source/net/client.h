@@ -1109,8 +1109,6 @@ struct Minigame {
     int16_t iceTimerStart = 0;
     float iceChoicesForce[kMinigamePlayers] = {};
     float iceChoicesDir[kMinigamePlayers] = {};
-    uint32_t iceGrabbedAv = 0;
-    uint32_t iceGrabbedItem = 0;
 
     // Race:
     int16_t raceTimerStart = 0;

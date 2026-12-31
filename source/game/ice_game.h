@@ -33,12 +33,12 @@ public:
     // The tire of the participant at avIdList index 'index' (every toon rides its own tire).
     void tirePose(int index, float* x, float* y) const;
     bool isDone() const { return sim_.isDone; }
-    int score() const { return sim_.scores[0]; }
+    int score() const { return sim_.scores[slot_]; }
 
     const char* title() const { return "Ice Slide"; }
     const char* line(int i) const;
 
-    void onServer(net::EventType event, const net::Minigame& game);
+    void onServer(const net::Event& ev, const net::Minigame& game);
     void onSetMatchAndRound(uint8_t match, uint8_t round);
 
 private:

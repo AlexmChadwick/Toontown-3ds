@@ -414,7 +414,7 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
     case EventType::IceScores:
     case EventType::IceTreasureGrabbed:
     case EventType::IcePenaltyGrabbed:
-        if (isIce_ && mg) ice_.onServer(ev.type, *mg);
+        if (isIce_ && mg) ice_.onServer(ev, *mg);
         break;
 
     case EventType::IceMatchAndRound:

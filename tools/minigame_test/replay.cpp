@@ -10,6 +10,7 @@
 #include "game/cannon_game.h"
 #include "game/ring_game.h"
 #include "game/target_game.h"
+#include "game/ice_game.h"
 #include "game/tug_game.h"
 #include "game/diving_game.h"
 #include "game/cog_thief_game.h"
@@ -398,7 +399,39 @@ static void thief() {
     assert(barrel.stolen && cog.carryingBarrel == -1 && !strcmp(g.line(0), "Barrels: 3/4"));
 }
 
+static void ice() {
+    namespace ice = dc::DistributedIceGame;
+    Round r;
+    r.client.avatarId_ = 43;
+    game::IceGame g;
+    g.init("", 2, 1, 1001, 1000);
+    g.onSetMatchAndRound(0, 0);
+    assert(g.numTreasures_ == 2 && g.numPenalties_ == 1);
+    auto batch = [&](int item) {
+        r.receive({ice::k_setTreasureGrabbed, 8, {42, 0, 0, 0, uint8_t(item)}});
+        r.receive({ice::k_setPenaltyGrabbed, 8, {42, 0, 0, 0, 0}});
+        r.receive({ice::k_setPenaltyGrabbed, 8, {42, 0, 0, 0, 1}});
+        r.receive({ice::k_setScores, 8, {0, 0, 4, 0, 3, 0, 9, 0}});
+        Event ev;
+        while (r.client.pollEvent(ev)) g.onServer(ev, r.mg);
+        assert(!g.treasures_[0].grabbed && g.penalties_[0].grabbed && !g.penalties_[1].grabbed);
+    };
+    batch(1);
+    assert(g.treasures_[1].grabbed);
+    batch(2);
+    assert(!g.treasures_[2].grabbed);
+    // Exercise a third treasure in the bounded pool as well.
+    g.numTreasures_ = 3;
+    batch(2);
+    assert(g.treasures_[2].grabbed);
+    g.state_ = game::IceGame::State::Sliding;
+    g.sim_.tires[1].x = 3;
+    g.sim_.tires[1].y = 4;
+    assert(strstr(g.line(1), "Dist: 5.0") && g.score() == 9 && !strcmp(g.line(2), "Score: 9"));
+}
+
 int main() {
+    ice();
     pairing();
     cannon();
     ring();

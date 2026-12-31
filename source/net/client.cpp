@@ -4704,15 +4704,15 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         if (!r.ok()) return false;
         if (announce) pushEvent(EventType::IceAvatarChoice, m.doId);
     } else if (fieldId == dc::DistributedIceGame::k_setTreasureGrabbed) {
-        m.iceGrabbedAv = r.u32();
-        m.iceGrabbedItem = r.u32();
+        const uint32_t avatar = r.u32();
+        const uint32_t item = r.u32();
         if (!r.ok()) return false;
-        if (announce) pushEventArg(EventType::IceTreasureGrabbed, m.iceGrabbedAv, int32_t(m.iceGrabbedItem));
+        if (announce) pushEventArg(EventType::IceTreasureGrabbed, avatar, int32_t(item));
     } else if (fieldId == dc::DistributedIceGame::k_setPenaltyGrabbed) {
-        m.iceGrabbedAv = r.u32();
-        m.iceGrabbedItem = r.u32();
+        const uint32_t avatar = r.u32();
+        const uint32_t item = r.u32();
         if (!r.ok()) return false;
-        if (announce) pushEventArg(EventType::IcePenaltyGrabbed, m.iceGrabbedAv, int32_t(m.iceGrabbedItem));
+        if (announce) pushEventArg(EventType::IcePenaltyGrabbed, avatar, int32_t(item));
 
     // ---- DistributedRaceGame ----
     } else if (fieldId == dc::DistributedRaceGame::k_setTimerStartTime) {
