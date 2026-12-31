@@ -5149,10 +5149,21 @@ both movie acknowledgements and the reward acknowledgement.
 One floor setup triggered a street interest the fixture did not handle.
 The first isolated replay showed the old seat position, but host inode
 exhaustion prevented saving its full log. The table uses the repeat.
-After the car disappeared, the rebuilt client acknowledged both floors
-and landed at Y -39.5 instead of staying at the seat at Y 42.5. The
+The old build held the seat at Y 42.5. The rebuilt client acknowledged
+both floors and landed at the new entrance at Y -39.5. The
 interior replay injected floor events and did not run a full building
 battle. Catch ran for its full schedule with three scripted riders. The
 client submitted inventory to its own shop and returned to zone 2000.
 Guest creation reached the tutorial handoff. The fixture has no tutorial
 manager. No live AI, physical console timing or speaker test was performed.
+
+Linux passed 11 packaging tests, 45 host checks, the sanitizer performance
+suite, 16 selected gameplay suites including 1628 network vectors, and
+the Groups, platform, tutorial, pad navigation and book suites. Temporary
+paths were redirected to scratch and the host run reused common network
+objects. The interior bake comparison passed after regenerating three
+older prop files in the staged data. GCC 14 needed data sections for
+`battle_hit`. Clang also passed that test with the original flags.
+The Old 30 view sweep covered 1440 frames with peaks of 123 draws and
+14998 triangles. The ARM image used 4089296 bytes of code and static data.
+The only native build warning concerned devkitARM's `crtn.o` stack note.
