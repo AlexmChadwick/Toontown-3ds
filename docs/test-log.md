@@ -5111,3 +5111,48 @@ starts after startup, including character creation and script changes.
 The first full-slider movement check had zero misses but only recorded
 idle in the startup sample. An independent repeat passed --check-60
 with all seven steps represented and 0/780 late starts.
+
+## 2026-12-31 | 3DS release sweep
+
+Linux, Old 3DS Azahar unless marked New, 30 fps, loopback only. The
+early guest build and `09761dad` used the same guest logic. The rebuilt
+client includes `c3b19cc3`. FPS columns are the median and range of
+logged samples, including loads. Memory columns show the highest used
+heap and lowest free linear and VRAM samples during play, in KiB.
+
+| Run | Median fps | Range | Heap | Linear free | VRAM free |
+| --- | ---: | --- | ---: | ---: | ---: |
+| New guest, login and avatar creation | 29.9 | 29.9 to 30.3 | 7270 | 10806 | 4194 |
+| Loopy Lane and Punchline Place, both returns | 29.9 | 5.0 to 30.4 | 7271 | 10675 | 4194 |
+| Tunnel before login, stopped in playground | 29.9 | 29.9 to 30.1 | 6880 | 11066 | 4194 |
+| Zone 2132 and two four-Cog rounds | 29.9 | 10.0 to 30.4 | 7706 | 10723 | 4194 |
+| Floor fixture with unintended street travel | 29.9 | 18.6 to 30.0 | 7305 | 10322 | 4194 |
+| Floor replay before fix | 29.9 | 27.9 to 29.9 | 7303 | 9418 | 4194 |
+| Catch before fix, wrong shop rejected | 29.9 | 24.9 to 30.4 | 7312 | 8698 | 4194 |
+| Rebuilt 3DSX, Catch and purchase | 29.9 | 29.8 to 30.4 | 7312 | 8698 | 4194 |
+| Installed CIA without SD game data | 29.9 | 29.9 to 30.6 | 6984 | 10806 | 4194 |
+| CIA floor replay with stale SD files | 29.9 | 28.9 to 30.5 | 8233 | 9361 | 4194 |
+| New 3DS Azahar, full 3DSX | 29.9 | 29.9 to 30.4 | 7071 | 10804 | 4194 |
+
+Boot samples had 14195 KiB linear and 3181 KiB VRAM free. Heap used
+was 5922 KiB on the small 3DSX, 6373 and 7624 on the CIA and 6370
+on the full 3DSX. Both full packages verified 8434 files. The CIA
+installed and captured non-black boot and run frames on both screens.
+
+The first tunnel trigger ran before login. Starting in idle let the
+client join the district first. The two street returns used touch and
+pad. The 5 fps sample was during travel. The four-Cog replay on 2132
+used the two Sound rounds from `tools/perf_test/four_cogs.py` with a
+street interest. Battle samples were 29.9 to 30.0 fps. The client sent
+both movie acknowledgements and the reward acknowledgement.
+
+One floor setup triggered a street interest the fixture did not handle.
+The first isolated replay showed the old seat position, but host inode
+exhaustion prevented saving its full log. The table uses the repeat.
+After the car disappeared, the rebuilt client acknowledged both floors
+and landed at Y -39.5 instead of staying at the seat at Y 42.5. The
+interior replay injected floor events and did not run a full building
+battle. Catch ran for its full schedule with three scripted riders. The
+client submitted inventory to its own shop and returned to zone 2000.
+Guest creation reached the tutorial handoff. The fixture has no tutorial
+manager. No live AI, physical console timing or speaker test was performed.
