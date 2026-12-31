@@ -5331,3 +5331,17 @@ icon, 8,470 game files, 164 boot files and marker in 39 directories,
 | 37bfefa0 development | 15,681,056 | `277c2427ef3d482d560af6d110e20ce6a01828e01cdb6251eda4ee507e721de7` |
 | Fixed development | 15,680,956 | `592c771b16b327987d5f65e3cdff9db5ba6ed095989191c3260fe83d6319afde` |
 | Fixed full game | 1,140,802,440 | `b901a1ecafdc1c9156c7b4fdf1a74b0cabd2b3bd1e96ed2d8a04107fc6d65f4d` |
+
+After the Python lint fixes, reran the estate, tailor, golf, facility,
+racing contract, minigame order and release checks under the lock. The
+full package matched byte for byte. Ruff and mypy passed for eight Python
+files, ShellCheck passed for the two changed shell scripts and
+`git diff --check` passed. No DC file changed.
+
+Separately baked zone 2200 with `TT_ATLAS_WORLD_DETAIL=1` and
+`--separate-boat` using Panda3D 1.10.15, NumPy 2.6.0 and Pillow 13.0.0.
+Both this bake and the packaged zone passed `tz.validate` at 23,998,720
+bytes. Their SHA-256 prefixes were `bd2ddaa302ce` and `b582deb14f26`,
+respectively. The optional 23-zone test expects `d533af8d8638` for this
+zone. Its reference data was unavailable. Kept the scratch bake separate
+and left the expected hashes unchanged.

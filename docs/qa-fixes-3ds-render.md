@@ -63,3 +63,9 @@ update, resolve fixtures from `TT_UPSTREAM` or `ref/open-toontown` and compile
 the probe with the client's GNU C++17 and hard-float flags. Full packaging now
 accepts the existing `.tmz` and `.trt` files. No client or DC changes were needed
 during verification. See the [test log](test-log.md) for hashes and fixture limits.
+
+Ruff and mypy passed on the eight Python files checked. ShellCheck passed
+on both changed runners. A second locked full build after lint fixes was
+byte-identical. The optional world-detail hash check remains open. A fresh
+Linux bake of zone 2200 validated structurally but differed from the stored
+reference hash. The packaged data and expected hashes were left intact.
