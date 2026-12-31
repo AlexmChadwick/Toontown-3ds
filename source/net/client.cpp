@@ -696,6 +696,7 @@ void Client::resetWorld() {
     resetTutorialSession();
     // ---- end tutorial ----
     timeSynced_ = false;
+    hqHidden_ = false;
     districtCtx_ = uberCtx_ = zoneCtx_ = 0;
     streetInterestRetry_ = false;
     districtsDone_ = uberDone_ = zoneDone_ = false;
@@ -3566,11 +3567,13 @@ bool Client::sendSetParent(uint32_t token) {
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_OWN_UPDATE(w, DistributedNode, setParent);
     w.u32(token);
-    return finish(w);
+    if (!finish(w)) return false;
+    if (token == kParentRender) hqHidden_ = false;
+    return true;
 }
 
 bool Client::sendPosHpr(float x, float y, float z, float h, float p, float r) {
-    if (state_ != State::InZone) return false;
+    if (state_ != State::InZone || hqHidden_) return false;
     ownX_ = x;
     ownY_ = y;
     ownZ_ = z;
@@ -3587,7 +3590,7 @@ bool Client::sendPosHpr(float x, float y, float z, float h, float p, float r) {
 }
 
 bool Client::sendStop() {
-    if (state_ != State::InZone) return false;
+    if (state_ != State::InZone || hqHidden_) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_OWN_UPDATE(w, DistributedSmoothNode, setSmStop);
     w.i16(networkTime(now_));
@@ -5756,8 +5759,16 @@ bool Client::rideCogHqElevator() {
     if (!sendSetParent(visible ? kParentRender : kParentHidden)) return false;
     const uint32_t destination = hqRide_.destination;
     if (!changeZone(destination)) return false;
+    hqHidden_ = !visible;
     TT_LOG("elevator: riding to zone %lu", static_cast<unsigned long>(destination));
     return true;
+}
+
+bool Client::restoreHqParent(bool sceneReady) {
+    if (!hqHidden_) return true;
+    // Returning to a static place can also end a ride whose assets failed.
+    if (!inZone() || (!sceneReady && zoneId() >= kDynamicZonesBegin)) return false;
+    return sendSetParent(kParentRender);
 }
 
 bool Client::sendCogElevatorBoard(uint32_t doId) {

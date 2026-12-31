@@ -35,6 +35,9 @@ cancels it. Forced travel needs no binding. The payload contains only a
 zone, so an old message for the same ID cannot be distinguished by trip.
 The client keeps
 the render parent for CJ and CEO and hides the Toon during other rides.
+Facilities restore the render parent after the entrance assets load.
+VP and CFO restore it at arena readiness independently of early
+`avatarEnter`. A full queue holds movement until the parent is sent.
 Changing zones drops the elevator and its destination. Street buildings
 still use the closing seats and building ID in `CogBuildings::update`.
 See `tools/boss_test/elevator_client.inc` for all eight classes.

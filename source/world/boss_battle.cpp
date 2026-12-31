@@ -570,10 +570,7 @@ void BossBattle::updateFight(BossFrame& frame, const net::BossState& state, uint
     }
     rescuedToon_.play(rescuedAnim, 1);
     rescuedToon_.update(frame.dt);
-    if (!entered_) {
-        frame.client.sendSetParent(net::kParentRender);
-        entered_ = frame.client.sendBossEnter();
-    }
+    if (!entered_) entered_ = frame.client.sendBossEnter();
     for (int index = 0; index < state.numBarriers; ++index) {
         const net::BossBarrier& barrier = state.barriers[index];
         float delay = bossBarrierDelay(barrier.name);
@@ -1154,7 +1151,8 @@ bool BossBattle::frame(BossFrame& frame) {
             }
         }
     }
-    if (ready_) updateFight(frame, state, nowMs);
+    // Registration can finish during loading. Visibility still needs its own successful send.
+    if (ready_ && frame.client.restoreHqParent(true)) updateFight(frame, state, nowMs);
     prof::lap(prof::kBossUpdate);
     if (!::tt::gpu::frameBegin()) return true;
     prof::lap(prof::kWait);

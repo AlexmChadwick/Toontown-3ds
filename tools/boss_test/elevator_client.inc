@@ -112,6 +112,7 @@ static void testHqElevators() {
         interest(client.quietCtx_, 1);
         interest(client.zoneCtx_, destination);
         assert(client.inZone() && client.zoneId() == destination);
+        assert(client.restoreHqParent(true));
     }
     elevator = 801;
     generate(mint);
@@ -147,8 +148,8 @@ static void testHqElevators() {
     client.clearCogObjects();
 
     for (const Ride& ride : rides) {
-        // Normal delivery on a single frame, split delivery, then party travel without a seat.
-        for (int mode = 0; mode < 3; ++mode) {
+        // Assignment first, late clear, forced travel, or a clear one update before assignment.
+        for (int mode = 0; mode < 4; ++mode) {
             generate(ride);
             seat(43);
             seat(0);
@@ -159,6 +160,10 @@ static void testHqElevators() {
             assert(!client.rideCogHqElevator());
             if (mode != 2) seat(42);
             assert(!client.rideCogHqElevator());
+            if (mode == 3) {
+                seat(0);
+                assert(!pump() && client.zoneId() == ride.origin);
+            }
             field(mode == 2 ? ride.forced : ride.normal);
             w.u32(destination);
             deliver();
@@ -185,6 +190,27 @@ static void testHqElevators() {
             interest(client.zoneCtx_, destination);
             assert(client.inZone() && client.zoneId() == destination);
             assert(!client.rideCogHqElevator());
+            if (ride.origin == 11100 || ride.origin == 12100) {
+                client.boss_.active = true;
+                client.boss_.doId = 900;
+                assert(client.sendBossEnter()); // asset loading won the race
+                assert(!transport.update(900, dc::DistributedBossCog::k_avatarEnter).remaining());
+            }
+            const unsigned before = transport.messages;
+            if (ride.parent == kParentHidden) {
+                assert(!client.restoreHqParent(false));
+                assert(!client.sendPosHpr(1, 2, 3, 4, 0, 0) && !client.sendStop());
+                transport.blocked = true;
+                assert(!client.restoreHqParent(true));
+                transport.blocked = false;
+                assert(!client.sendPosHpr(1, 2, 3, 4, 0, 0));
+                assert(transport.messages == before && transport.parent == kParentHidden);
+            }
+            assert(client.restoreHqParent(true) && client.restoreHqParent(true));
+            assert(transport.parent == kParentRender);
+            assert(transport.messages == before + (ride.parent == kParentHidden ? 1u : 0u));
+            assert(client.sendPosHpr(1, 2, 3, 4, 0, 0));
+            assert(transport.update(42, dc::DistributedSmoothNode::k_setSmPosHpr).i16() == 10);
         }
     }
 

@@ -2502,7 +2502,8 @@ int main() {
             !shop.active() && !tailor.active() && !serviceClerks.active() && !cogInterior.active() &&
             !level.active() && squishAge < 0.0f && !water.swimming() && !player.onPlatform() &&
             !localToon.disguise() && !localToon.bodyLocked() && !localToon.actionActive();
-        if (!racing.driving() && !moleThrown && !((level.active() && level.loadingAssets()) ||
+        const bool riderReady = !netStarted || net.restoreHqParent(level.active() && !level.loadingAssets());
+        if (riderReady && !racing.driving() && !moleThrown && !((level.active() && level.loadingAssets()) ||
                                    (cogInterior.active() && cogInterior.loadingAssets())))
             player.update(in, dt, sadWalk);
         if (moleThrown) {

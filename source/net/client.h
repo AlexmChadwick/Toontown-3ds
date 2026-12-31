@@ -1586,6 +1586,8 @@ public:
     const CogElevator* findCogElevator(uint32_t doId) const;
     // Start one server-directed HQ trip after processing this frame's messages.
     bool rideCogHqElevator();
+    // A hidden rider must return to render before moving, even after early avatarEnter.
+    bool restoreHqParent(bool sceneReady);
     bool hqRidePending() const { return hqRide_.destination != 0; }
     bool sendCogElevatorBoard(uint32_t doId);
     bool sendCogElevatorExit(uint32_t doId);
@@ -2169,6 +2171,7 @@ private:
         uint32_t elevator = 0, destination = 0;
         bool seated = false, forced = false;
     } hqRide_;
+    bool hqHidden_ = false;
     void cancelHqBoarding(uint32_t elevator);
     CogElevator cogElevators_[kMaxCogElevators] = {};
     CogInterior cogInterior_{};
