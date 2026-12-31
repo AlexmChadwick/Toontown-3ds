@@ -436,10 +436,16 @@ static void testHqElevators() {
     field(F::k_setFactoryInteriorZone);
     w.u32(destination);
     deliver();
+    assert(client.hqRidePending());
     w.u16(msg::CLIENT_OBJECT_LEAVING);
     w.u32(elevator);
     deliver();
     assert(!client.rideCogHqElevator());
+    assert(!client.hqRidePending());
+    ++elevator;
+    generate(rides[0]);
+    assert(client.sendCogElevatorBoard(elevator));
+    assert(!transport.update(elevator, E::k_requestBoard).remaining());
     client.stop();
     std::puts("HQ elevator destinations: eight classes, two IDs, clear orders, reboard, queue retries, render and reconnect: PASS");
 }
