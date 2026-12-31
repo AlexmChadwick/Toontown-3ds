@@ -149,7 +149,7 @@ def inventory(f, base, length):
     files = table(f, base, fields[5:9], False)
     require(0 in dirs, "missing root directory")
     pending = [(0, "")]
-    paths = {"": None}
+    paths: dict[str, tuple[int, int] | None] = {"": None}
     while pending:
         parent, prefix = pending.pop()
         entry = dirs.pop(parent)
