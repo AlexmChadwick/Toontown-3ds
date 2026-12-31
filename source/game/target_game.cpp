@@ -113,11 +113,10 @@ void TargetGame::update(net::Client& client, const circlePosition& pad, u32 keys
         if (flight_.mode == targetgame::FlightMode::Landed && !scoreReported_) {
             // enterScore: the landing spot goes to the AI, which scores it.
             scoreReported_ = true;
-            score_ = targetgame::evaluateScore(targets_, numTargets_, flight_.x, flight_.y);
             client.sendTargetScore(static_cast<int32_t>(flight_.x), static_cast<int32_t>(flight_.y));
             client.sendTargetPlayerDone();
             isDone_ = true;
-            TT_LOG("target game: landed at (%.1f, %.1f) score=%d", flight_.x, flight_.y, score_);
+            TT_LOG("target game: landed at (%.1f, %.1f)", flight_.x, flight_.y);
         }
     }
 }
@@ -355,11 +354,11 @@ const char* TargetGame::line(int i) const {
         } else if (flight_.mode == targetgame::FlightMode::Bouncing) {
             std::snprintf(lines_[1], sizeof(lines_[1]), "Bounce!");
         } else {
-            std::snprintf(lines_[1], sizeof(lines_[1]), "Score: %d", score_);
+            std::snprintf(lines_[1], sizeof(lines_[1]), "Landed!");
         }
         break;
     case 2:
-        std::snprintf(lines_[2], sizeof(lines_[2]), "Round: %d/3", round_);
+        std::snprintf(lines_[2], sizeof(lines_[2]), "Round: %d/3   Best: %d", round_, score_);
         break;
     }
     return lines_[i];

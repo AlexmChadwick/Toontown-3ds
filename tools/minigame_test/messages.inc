@@ -9,6 +9,7 @@ constexpr Message ringMiss{dc::DistributedRingGame::k_setRingGroupResults, 1, {8
 constexpr Message ringClear{dc::DistributedRingGame::k_setRingGroupResults, 1, {0}};
 constexpr Message zone0{dc::DistributedMinigame::k_setTrolleyZone, 4, {208, 7, 0, 0}};
 constexpr Message seed0{dc::DistributedTargetGame::k_setTargetSeed, 4, {0, 0, 0, 0}};
+constexpr Message boundaryScore{dc::DistributedTargetGame::k_setSingleScore, 6, {10, 0, 42, 0, 0, 0}};
 constexpr Message score0{dc::DistributedTargetGame::k_setSingleScore, 6, {16, 0, 42, 0, 0, 0}};
 constexpr float center0[] = {92.993900f, 726.797632f};
 constexpr Message zone1234{dc::DistributedMinigame::k_setTrolleyZone, 4, {232, 3, 0, 0}};

@@ -143,6 +143,16 @@ static void ring() {
     assert(!strcmp(g.line(1), "Team clears: 15 / 16"));
 }
 
+static void land(game::TargetGame& g, Round& r, float x, float y) {
+    g.flight_.mode = targetgame::FlightMode::Bouncing;
+    g.flight_.x = x;
+    g.flight_.y = y;
+    g.flight_.z = .1f;
+    g.flight_.zVel = -1;
+    g.update(r.client, {}, 0, .01f, 2200);
+    assert(g.flightMode() == targetgame::FlightMode::Landed);
+}
+
 static void target() {
     Round r;
     game::TargetGame g;
@@ -165,6 +175,27 @@ static void target() {
     };
     check(zone0, seed0, score0, center0);
     check(zone1234, seed1234, score1234, center1234);
+
+    r.receive(zone0);
+    r.receive(seed0);
+    g.prepare("", r.mg);
+    Event ev;
+    while (r.client.pollEvent(ev)) {}
+    land(g, r, 78.1f, 726.8f);
+    assert(g.score() == 0);
+    r.receive(boundaryScore);
+    Message peer = score0;
+    peer.payload[2] = 43;
+    r.receive(peer);
+    while (r.client.pollEvent(ev)) {
+        assert(ev.type == EventType::TargetSingleScore);
+        g.onScore(ev, r.client.avatarId());
+    }
+    assert(g.score() == 10 && strstr(g.line(2), "Best: 10"));
+    g.nextRound();
+    assert(strstr(g.line(2), "Best: 10"));
+    land(g, r, 0, 15);
+    assert(g.score() == 10 && strstr(g.line(2), "Best: 10"));
 }
 
 static void tug() {

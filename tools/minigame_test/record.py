@@ -193,6 +193,15 @@ def target() -> None:
         record(ai, f"seed{seed}", "setTargetSeed")
         x, y, _ = ai.targetsPlaced[0]
         ai.scoreDict = {42: 0}
+        if seed == 0:
+            ai.setScore(78.1, 726.8)
+            assert ai.messages.pop() == ("setSingleScore", [16, 42])
+            ai.scoreDict[42] = 0
+            ai.setScore(78, 726)
+            assert ai.scoreDict[42] == 10
+            record(ai, "boundaryScore", "setSingleScore")
+            ai.setScore(0, 15)
+            assert not ai.messages and ai.scoreDict[42] == 10
         ai.setScore(round(x), round(y))
         record(ai, f"score{seed}", "setSingleScore")
         print(f"constexpr float center{seed}[] = {{{x:.6f}f, {y:.6f}f}};")

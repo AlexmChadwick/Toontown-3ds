@@ -373,6 +373,10 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         if (isTarget_ && mg && ev.doId == mg->doId) target_.prepare(kDir, *mg);
         break;
 
+    case EventType::TargetSingleScore:
+        if (isTarget_) target_.onScore(ev, client.avatarId());
+        break;
+
     case EventType::TargetRoundDone:
         if (isTarget_) {
             target_.nextRound();

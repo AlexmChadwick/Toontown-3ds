@@ -28,6 +28,9 @@ public:
     bool fieldReady() const { return numTargets_ > 0; }
     void shutdown();
     void nextRound();
+    void onScore(const net::Event& ev, u32 avatarId) {
+        if (ev.doId == avatarId && ev.arg > score_) score_ = ev.arg;
+    }
 
     void update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs);
     void draw(render::Renderer& renderer);
