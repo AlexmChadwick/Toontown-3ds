@@ -1,3 +1,5 @@
+#include <initializer_list>
+
 // Real client dispatch, including inherited required fields and quiet-zone interests.
 static void testHqElevators() {
     namespace E = dc::DistributedElevator;
@@ -26,7 +28,12 @@ static void testHqElevators() {
     assert(client.start(transport, ClientConfig{}));
     client.avatarId_ = 42;
     client.shardId_ = 123;
-    constexpr uint32_t elevator = 801, destination = 61001;
+    constexpr uint32_t destination = 61001;
+    uint32_t elevator = 801;
+    auto pump = [&] {
+        client.update(client.now_ + 16);
+        return client.rideCogHqElevator();
+    };
     uint8_t buffer[128];
     DatagramWriter w(buffer, sizeof(buffer));
     auto deliver = [&](bool valid = true, uint32_t unread = 0) {
@@ -75,6 +82,69 @@ static void testHqElevators() {
         assert(r.u32() == client.shardId_ && r.u32() == zone && r.ok() && !r.remaining());
         client.handleInterestDone(context, handle);
     };
+
+    auto assign = [&](const Ride& ride, uint32_t zone) {
+        field(ride.normal);
+        w.u32(zone);
+        deliver();
+    };
+
+    // Both allocation orders, with the old Mint still visible when the new one closes.
+    const Ride& mint = rides[1];
+    for (uint32_t first : {801u, 802u}) {
+        elevator = first;
+        generate(mint);
+        elevator = first == 801 ? 802 : 801;
+        generate(mint);
+        elevator = 801;
+        assert(client.sendCogElevatorBoard(elevator));
+        elevator = 802;
+        assert(client.sendCogElevatorBoard(elevator));
+        seat(42);
+        seat(0);
+        assert(!pump() && client.zoneId() == mint.origin);
+        elevator = 801;
+        assign(mint, destination + 1);
+        assert(!pump() && client.zoneId() == mint.origin);
+        elevator = 802;
+        assign(mint, destination);
+        assert(pump());
+        interest(client.quietCtx_, 1);
+        interest(client.zoneCtx_, destination);
+        assert(client.inZone() && client.zoneId() == destination);
+    }
+    elevator = 801;
+    generate(mint);
+    transport.blocked = true;
+    assert(!client.sendCogElevatorBoard(elevator));
+    transport.blocked = false;
+    assign(mint, destination);
+    assert(!pump());
+    assert(client.sendCogElevatorBoard(elevator));
+    field(E::k_rejectBoard);
+    w.u32(42);
+    w.u8(4);
+    deliver();
+    assign(mint, destination);
+    assert(!pump());
+    seat(42);
+    assert(client.sendCogElevatorExit(elevator));
+    assign(mint, destination);
+    assert(!pump());
+    seat(42);
+    field(E::k_emptySlot2);
+    w.u32(42);
+    w.u8(0);
+    w.i16(0);
+    w.i16(0);
+    deliver();
+    assign(mint, destination);
+    assert(!pump());
+    seat(42);
+    generate(mint); // replacement object, same ID
+    assign(mint, destination);
+    assert(!pump());
+    client.clearCogObjects();
 
     for (const Ride& ride : rides) {
         // Normal delivery on a single frame, split delivery, then party travel without a seat.
@@ -130,7 +200,7 @@ static void testHqElevators() {
     w.u32(destination);
     w.u8(1); // a valid zone followed by an extra byte must not publish
     deliver(true, 1);
-    assert(!client.findCogElevator(elevator)->destZone);
+    assert(!client.hqRidePending());
     field(F::k_setFactoryInteriorZone);
     w.u32(2000); // static zone
     deliver();

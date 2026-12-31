@@ -1098,7 +1098,10 @@ checks are in `docs/design/bosses.md` and `docs/design/boss_assets.json`.
 
 For all four bosses and all four HQ facilities, process the directed
 destination once after the network update with `Client::rideCogHqElevator`.
-The server can clear the seat in the same update. Keep eligibility on
+Bind normal destinations to the successfully requested or locally
+confirmed elevator across zero seat fills and network updates. A confirmed
+seat suppresses automatic reboarding while waiting for the destination.
+Forced travel needs no seat. Keep eligibility on
 the server and discard outstanding trips with the old zone's elevators.
 Street building entrances still require a closing elevator with our Toon aboard.
 The book displays one piece for each set bit in the department mask from

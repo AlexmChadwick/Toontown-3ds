@@ -209,6 +209,7 @@ void CogBuildings::update(net::Client& client, float x, float y, float z, uint32
                    b.track > 0 ? char(b.track) : '?', int(b.numFloors), found ? found->state : "(none)");
         }
     }
+    if (client.hqRidePending()) return;
     const uint32_t me = client.avatarId();
     for (int n = 0; n < net::kMaxCogElevators; ++n) {
         const net::CogElevator& e = client.cogElevatorSlot(n);
@@ -224,8 +225,6 @@ void CogBuildings::update(net::Client& client, float x, float y, float z, uint32
                        unsigned(e.rejectReason));
             }
         }
-        // Do not request a second seat while the HQ handoff is pending.
-        if (e.destZone) return;
         bool aboard = false;
         for (uint32_t s : e.slots) aboard |= s == me && me != 0;
         // Cog building elevators: when the doors close with us aboard, go inside

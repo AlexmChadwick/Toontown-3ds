@@ -1509,6 +1509,7 @@ void Client::handleLeaving(uint32_t doId) {
     }
     for (CogElevator& e : cogElevators_) {
         if (e.active && e.doId == doId) {
+            if (hqRide_.elevator == doId) hqRide_ = {};
             e.active = false;
             return;
         }
@@ -5534,6 +5535,17 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
     return skipField(r, fieldId);
 }
 
+static bool isHqElevator(uint16_t cls) {
+    return cls == dc::DistributedFactoryElevatorExt::kClassId || cls == dc::DistributedMintElevatorExt::kClassId ||
+           cls == dc::DistributedLawOfficeElevatorExt::kClassId || cls == dc::DistributedCogKart::kClassId ||
+           cls == dc::DistributedVPElevator::kClassId || cls == dc::DistributedCFOElevator::kClassId ||
+           cls == dc::DistributedCJElevator::kClassId || cls == dc::DistributedBBElevator::kClassId;
+}
+
+void Client::cancelHqBoarding(uint32_t elevator) {
+    if (hqRide_.elevator == elevator && !hqRide_.forced) hqRide_ = {};
+}
+
 bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t fieldId) {
     if (fieldId == dc::DistributedElevator::k_setBldgDoId) e.buildingDoId = r.u32();
     else if (fieldId == dc::DistributedElevator::k_setState) {
@@ -5546,20 +5558,31 @@ bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t f
     } else if (fieldId >= dc::DistributedElevator::k_fillSlot0 &&
                fieldId <= dc::DistributedElevator::k_fillSlot7) {
         const int n = fieldId - dc::DistributedElevator::k_fillSlot0;
-        e.slots[n] = r.u32(); e.slotFlags[n] = r.u8();
+        const uint32_t rider = r.u32();
+        const uint8_t flags = r.u8();
+        if (!r.ok()) return false;
+        e.slots[n] = rider;
+        e.slotFlags[n] = flags;
+        if (e.active && !r.remaining() && rider && rider == avatarId_ && isHqElevator(e.classId) &&
+            !hqRidePending()) hqRide_ = {e.doId, 0, true, false};
     } else if (fieldId >= dc::DistributedElevator::k_emptySlot0 &&
                fieldId <= dc::DistributedElevator::k_emptySlot7) {
         // emptySlotN(avId uint32, reason int8, timestamp int16, timeSent int16) in toon.dc.
         const int n = fieldId - dc::DistributedElevator::k_emptySlot0;
-        e.slots[n] = 0;
-        r.u32();
+        const uint32_t exiting = r.u32();
         r.i8();
         r.i16();
         r.i16();
+        if (!r.ok()) return false;
+        if (e.active && !r.remaining() && avatarId_ && (exiting == avatarId_ || e.slots[n] == avatarId_))
+            cancelHqBoarding(e.doId);
+        e.slots[n] = 0;
     } else if (fieldId == dc::DistributedElevator::k_rejectBoard) {
         e.rejectAvatar = r.u32();
         e.rejectReason = r.u8();
+        if (!r.ok()) return false;
         ++e.rejectSerial;
+        if (e.active && !r.remaining() && e.rejectAvatar == avatarId_) cancelHqBoarding(e.doId);
     } else if (fieldId == dc::DistributedElevator::k_setElevatorTripId) e.tripId = r.u32();
     else if (fieldId == dc::DistributedElevator::k_setMinLaff) e.minLaff = r.u8();
     else if (fieldId == dc::DistributedFactoryElevatorExt::k_setEntranceId ||
@@ -5591,7 +5614,13 @@ bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t f
         const dc::ClassDesc* cls = findClass(e.classId);
         if (!r.ok() || r.remaining() || !e.active || !inZone() || !cls || !classHasField(*cls, fieldId) ||
             zone < kDynamicZonesBegin || zone >= world::kDynamicZonesEnd || zone == zoneId()) return false;
-        if (!e.destZone) e.destZone = zone;
+        const bool forced = fieldId == dc::DistributedFactoryElevatorExt::k_setFactoryInteriorZoneForce ||
+                            fieldId == dc::DistributedMintElevatorExt::k_setMintInteriorZoneForce ||
+                            fieldId == dc::DistributedLawOfficeElevatorExt::k_setLawOfficeInteriorZoneForce ||
+                            fieldId == dc::DistributedCogKart::k_setCountryClubInteriorZoneForce ||
+                            fieldId == dc::DistributedBossElevator::k_setBossOfficeZoneForce;
+        if (hqRidePending() || (!forced && e.doId != hqRide_.elevator)) return false;
+        hqRide_ = {e.doId, zone, hqRide_.seated && !forced, forced};
     } else return skipField(r, fieldId);
     return r.ok();
 }
@@ -5665,6 +5694,11 @@ bool Client::handleCogElevatorEnter(uint32_t doId, uint16_t classId, DatagramRea
         TT_LOG("net: elevator %u (class %u) failed to parse", unsigned(doId), unsigned(classId));
         return false;
     }
+    if (hqRide_.elevator == doId) hqRide_ = {};
+    if (!hqRidePending() && avatarId_ && isHqElevator(classId)) {
+        for (uint32_t rider : tmp.slots)
+            if (rider == avatarId_) hqRide_ = {doId, 0, true, false};
+    }
     tmp.active = true; *dst = tmp; pushEvent(EventType::CogElevatorUp, doId);
     TT_LOG("net: elevator %u class %u building %u state %s", unsigned(doId), unsigned(classId),
            unsigned(tmp.buildingDoId), tmp.state);
@@ -5707,42 +5741,44 @@ void Client::clearCogObjects() {
         if (b.active) pushEvent(EventType::CogBuildingGone, b.doId);
         b = CogBuilding{};
     }
+    hqRide_ = {};
     for (CogElevator& e : cogElevators_) e = CogElevator{};
     cogInterior_ = CogInterior{};
     clearLevelObjects();
 }
 
 bool Client::rideCogHqElevator() {
-    if (!inZone() || !avatarId_) return false;
-    for (const CogElevator& e : cogElevators_) {
-        if (!e.active || !e.destZone) continue;
-        // The CJ and CEO arrivals keep the render parent. The other rides
-        // restore it after reaching the arena or level.
-        const bool visible = e.classId == dc::DistributedCJElevator::kClassId ||
-                             e.classId == dc::DistributedBBElevator::kClassId;
-        if (!sendSetParent(visible ? kParentRender : kParentHidden)) return false;
-        const uint32_t destination = e.destZone;
-        if (!changeZone(destination)) return false; // drops the old elevators and their destinations
-        TT_LOG("elevator: riding to zone %lu", static_cast<unsigned long>(destination));
-        return true;
-    }
-    return false;
+    if (!inZone() || !avatarId_ || !hqRidePending()) return false;
+    const CogElevator* elevator = findCogElevator(hqRide_.elevator);
+    if (!elevator) return false;
+    const bool visible = elevator->classId == dc::DistributedCJElevator::kClassId ||
+                         elevator->classId == dc::DistributedBBElevator::kClassId;
+    if (!sendSetParent(visible ? kParentRender : kParentHidden)) return false;
+    const uint32_t destination = hqRide_.destination;
+    if (!changeZone(destination)) return false;
+    TT_LOG("elevator: riding to zone %lu", static_cast<unsigned long>(destination));
+    return true;
 }
 
 bool Client::sendCogElevatorBoard(uint32_t doId) {
     const CogElevator* elevator = findCogElevator(doId);
-    if (!inZone() || !elevator || elevator->destZone) return false;
+    if (!inZone() || !elevator || hqRidePending()) return false;
+    // A confirmed ride outlives the proximity controller's five second retry timer.
+    if (hqRide_.elevator == doId && hqRide_.seated) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, doId, DistributedElevator, requestBoard);
-    return finish(w);
+    if (!finish(w)) return false;
+    if (isHqElevator(elevator->classId)) hqRide_ = {doId, 0, false, false};
+    return true;
 }
 
 bool Client::sendCogElevatorExit(uint32_t doId) {
-    const CogElevator* elevator = findCogElevator(doId);
-    if (!inZone() || !elevator || elevator->destZone) return false;
+    if (!inZone() || !findCogElevator(doId) || hqRidePending()) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, doId, DistributedElevator, requestExit);
-    return finish(w);
+    if (!finish(w)) return false;
+    cancelHqBoarding(doId);
+    return true;
 }
 
 bool Client::sendCogInteriorBuildingExit(uint32_t doId) {

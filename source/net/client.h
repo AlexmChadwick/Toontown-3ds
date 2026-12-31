@@ -443,8 +443,6 @@ struct CogElevator {
     // (setEntranceId, or setMintId mapped to its origin).
     uint16_t classId = 0;
     int8_t origin = -1;
-    // Targeted HQ ride to a facility or boss office. Seat updates are independent.
-    uint32_t destZone = 0;
     // DistributedCogKart (Bossbot HQ golf karts to the country clubs): placed by setPosHpr.
     float x = 0, y = 0, z = 0, h = 0;
     bool hasPose = false;
@@ -1588,6 +1586,7 @@ public:
     const CogElevator* findCogElevator(uint32_t doId) const;
     // Start one server-directed HQ trip after processing this frame's messages.
     bool rideCogHqElevator();
+    bool hqRidePending() const { return hqRide_.destination != 0; }
     bool sendCogElevatorBoard(uint32_t doId);
     bool sendCogElevatorExit(uint32_t doId);
     bool sendCogInteriorBuildingExit(uint32_t doId);
@@ -2165,6 +2164,12 @@ private:
     // ---- battle section: DistributedBattle parse state ----
     Battle battles_[kMaxBattles] = {};
     CogBuilding cogBuildings_[kMaxCogBuildings] = {};
+    // A seat clear can precede the directed field by several network updates.
+    struct HqRide {
+        uint32_t elevator = 0, destination = 0;
+        bool seated = false, forced = false;
+    } hqRide_;
+    void cancelHqBoarding(uint32_t elevator);
     CogElevator cogElevators_[kMaxCogElevators] = {};
     CogInterior cogInterior_{};
     LevelObj levels_[kMaxLevels] = {};

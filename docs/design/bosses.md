@@ -28,7 +28,12 @@ boss elevator closes. The AI sends `setBossOfficeZone` to the rider, then
 `DistributedElevatorAI.clearFullNow` can clear that seat in the same update.
 The force variant can arrive without a seat. The four facilities use the
 same sequence with their own interior fields. `Client::rideCogHqElevator`
-consumes a matching dynamic destination after network dispatch. It keeps
+accepts a normal assignment only on the elevator we successfully requested
+or where the AI seated us. A zero fill preserves this binding even across
+updates. A replacement, local rejection or exit, object removal or reset
+cancels it. Forced travel needs no binding. The payload contains only a
+zone, so an old message for the same ID cannot be distinguished by trip.
+The client keeps
 the render parent for CJ and CEO and hides the Toon during other rides.
 Changing zones drops the elevator and its destination. Street buildings
 still use the closing seats and building ID in `CogBuildings::update`.
