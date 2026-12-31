@@ -30,7 +30,7 @@ constexpr u32 kBinderDark = rgb(0x52, 0x10, 0x0C);
 // Text.
 constexpr u32 kInk = rgb(0x2A, 0x1A, 0x0C);
 constexpr u32 kPurchaseInk = rgb(0x00, 0x1A, 0xB3), kPurchaseInkOff = rgb(0x00, 0x00, 0x66);
-constexpr u32 kInkSoft = rgb(0x7A, 0x66, 0x50);
+constexpr u32 kInkSoft = rgb(0x56, 0x45, 0x36);
 constexpr u32 kWhite = rgb(0xFF, 0xFF, 0xFF);
 // Candy accents.
 constexpr u32 kYellow = rgb(0xFF, 0xD3, 0x3C);
@@ -101,6 +101,9 @@ void purchaseButton(float x, float y, float w, float h, bool enabled = true, boo
 u32 pillInk(Pill style);
 // Blend from a toward b (0..1), per channel including alpha.
 u32 mix(u32 a, u32 b, float t);
+// Track label fill for the gag shops and battle rows. Locked tracks mix toward paper.
+// Unlocked Sound uses a lighter blue so dark ink stays at 4.5:1 or better.
+u32 shopTrackFill(int track, bool unlocked);
 // A darker shade of `c` (for lips and outlines), scale 0..1.
 u32 shade(u32 c, float scale);
 

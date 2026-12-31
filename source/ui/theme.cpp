@@ -246,6 +246,13 @@ void unclip() {
 
 u32 mix(u32 a, u32 b, float t) { return lerpColor(a, b, t); }
 
+u32 shopTrackFill(int track, bool unlocked) {
+    const u32 color = kTrackColors[track];
+    if (!unlocked) return mix(color, kPaper, 0.55f);
+    // Sound (track 3) is a mid blue; mix toward paper so kInk stays readable.
+    return track == 3 ? mix(color, kPaper, 0.20f) : color;
+}
+
 u32 shade(u32 c, float s) {
     const u32 r = u32((c & 0xFF) * s), g = u32(((c >> 8) & 0xFF) * s), b = u32(((c >> 16) & 0xFF) * s);
     return r | g << 8 | b << 16 | (c & 0xFF000000u);
