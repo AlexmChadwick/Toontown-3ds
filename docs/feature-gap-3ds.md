@@ -25,7 +25,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 84 ratings include 40 Implemented, 31 Partial and 13 Missing. The tables below retain those ratings. The branch now handles
+The 88 ratings include 40 Implemented, 32 Partial and 16 Missing. The tables below retain those ratings. The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
 This addresses the lost trips to the Factory, Mints, DA Offices, Cog Golf,
 VP and CFO. The CJ and CEO use the same path. See
@@ -203,3 +203,13 @@ identify layouts. The actual ride must use the server's dynamic zone.
 | Friends, invitations and visits | Partial | Stock `friends/FriendsListPanel.py` and `friends/FriendInviter.py`. `net/client_friends.cpp` implements requests, replies, status and teleport queries. `main.cpp` shows invites but lacks a roster, invite/answer/remove controls and unrestricted friend visits. The pin lacks the expected FriendManager. |
 | True Friends and typed chat | Missing | No secret exchange or free text composer in `ui/chat_menu.cpp` or `render/ui.cpp`. See `friends/ToontownFriendSecret.py`. |
 | Groups extension | Implemented | `net/groups_client.cpp` and `ui/book_pages/page_groups.cpp` provide create, browse, join, leave and conditional travel. `docs/design/groups.md` requires `groups=1` and TTGroupsManager 4722. Stock lacks that service. Cross-district joins still require manual travel. This extension is independent of stock boarding parties. |
+
+
+## Cog gallery and district news
+
+| Feature | Status | Client evidence and gap against stock |
+|---|---|---|
+| Cog gallery | Partial | `net/client_book.cpp:86-118` decodes counts, status and unlocks. `ui/book_pages/page_cogs.cpp:102-128` shows heads, quotas and earned flags but lacks the stock search controls. |
+| Active Cog radar | Missing | The earned flag gives no location results. Compare `shtiker/SuitPage.py:298,523`. |
+| Active building radar | Missing | No department building lookup or results as in `shtiker/SuitPage.py:562`. |
+| Invasion notices | Missing | No start, progress or end notices from `ai/NewsManager.py:61`. These describe district events independently of a player's CJ summons. |
