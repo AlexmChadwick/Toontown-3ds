@@ -74,6 +74,9 @@ KiB from the same periodic samples. Boot measurements are separate.
 | VP with captures | 12.0 to 29.9 | 6214 | 13791 | 4194 |
 | CJ, arrival only | 20.1 to 30.8 | 6215 | 13791 | 4194 |
 | CEO, arrival only | 19.8 to 30.8 | 6289 | 13791 | 4194 |
+| Factory, rebuilt props | 15.6 to 30.2 | 6621 | 12407 | 4194 |
+| Coin Mint, 70 s cutoff, incomplete | 14.3 to 30.8 | 6323 | 13791 | 4194 |
+| Coin Mint, rebuilt trains | 12.0 to 30.3 | 7988 | 11261 | 4194 |
 
 Boot heap used, linear free and VRAM free were 5917, 16697 and 3181 KiB
 on the first VP run and 5919, 16044 and 3181 KiB thereafter. The test
@@ -82,6 +85,13 @@ on Factory and freight trains on Mint. Rebuilt these with the butterfly,
 HQ elevator, level prop and Cashbot train bakers in the test copy. The
 second VP capture showed level 50, 17 Bossbot parts, a full meter and
 the boss prompt. Sparse suits were checked in the host draw test.
+
+After the rebake, Factory passed with no missing assets. The first Mint
+repeat hit the 70 second wall time limit just after the server received
+the destination interest. The game log ended at boarding, before any
+arrival or render check. The same Mint replay with a 155 second limit
+passed with no missing assets. Both completed repeats sent the hidden
+parent, the render parent and the first destination pose in that order.
 
 The fixture uses one Toon and a loopback server. Timings include loading
 and host contention. No live eligibility, peer rendering, combat, reward
