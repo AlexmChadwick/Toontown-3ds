@@ -25,7 +25,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 93 ratings include 40 Implemented, 32 Partial and 21 Missing. The tables below retain those ratings. The branch now handles
+The 96 ratings include 40 Implemented, 32 Partial and 24 Missing. The tables below retain those ratings. The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
 This addresses the lost trips to the Factory, Mints, DA Offices, Cog Golf,
 VP and CFO. The CJ and CEO use the same path. See
@@ -232,3 +232,12 @@ both laff and promotion rejections (`building/DistributedVPElevatorAI.py:14-23`)
 The AI decides admission. `world/suits.cpp:286-294` chooses a full or
 rental look from the part mask and type alone, without paid status or
 holiday state.
+
+
+## Codes and estate activities
+
+| Feature | Status | Client evidence and gap against stock |
+|---|---|---|
+| Code redemption | Missing | No code form in `ui/book_pages/page_options.cpp` or exchange matching `shtiker/OptionsPage.py:466` and `coderedemption/TTCodeRedemptionMgr.py:26-32`. The pinned `coderedemption/TTCodeRedemptionMgrAI.py:4` is also a stub. |
+| Estate cannon | Missing | No enter, aim or fire action in `world/estate.cpp` as in `estate/DistributedCannon.py:214,513`. The trolley cannon is separate. |
+| Estate fireworks | Missing | No trigger or fireworks show in `world/estate.cpp` as in `estate/DistributedFireworksCannon.py:62-80`. Both activities also depend on estate generation, absent on this pin. |
