@@ -18,7 +18,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 105 ratings include 43 Implemented, 32 Partial and 30 Missing.
+The 109 ratings include 46 Implemented, 32 Partial and 31 Missing.
 
 The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
@@ -251,3 +251,13 @@ holiday state.
 | Playground laff treasure pickup | Implemented | `main.cpp:3585-3592` requests a grab on contact. Stock `safezone/DistributedSZTreasureAI.py:8-22` checks laff and applies healing. |
 | Classic character walks and speech | Implemented | `net/client.cpp` decodes walk and chat events. `world/cchar.cpp:519-567,640-651` and `main.cpp:3315,3767,4559` run paths and show speech balloons. These are character events, separate from looping scenery in `world/anim_props.cpp`. |
 | Emotes | Implemented | `main.cpp:2297-2318,2895` starts an allowed emote from the menu, plays the clip and sends its end. |
+
+
+## Book records and banking
+
+| Feature | Status | Client evidence and gap against stock |
+|---|---|---|
+| Gag inventory, training frames and experience | Implemented | `ui/book_pages/page_inventory.cpp:17-40` passes counts, XP and the training mask to `ui/gag_table.cpp:26-84`. `net/client_book.cpp:80` reads track progress. |
+| Kart history and trophies | Implemented | `net/client_book.cpp:183-198` and `ui/book_pages/page_trophies.cpp:42-62` show tickets, qualifications, wins, Grand Prix wins and earned cups. |
+| Golf trophies and cups | Implemented | `net/client_book.cpp` decodes golf history. `ui/book_pages/page_trophies.cpp:64-86` derives trophies, championship cups and course statistics. |
+| Estate bank transfers | Missing | The clerk shows the balance, but no deposit or withdrawal controls match `estate/BankGUI.py` in `world/estate.cpp` or the native panels. |
