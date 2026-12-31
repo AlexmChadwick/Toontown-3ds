@@ -14,14 +14,8 @@ DOCS = ROOT / "docs"
 
 
 class ReleaseDocs(unittest.TestCase):
-    def test_release_recipe(self):
-        guide = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertNotIn("Status: **Phase 1**", guide)
-        recipe = guide.split("## Bake the SD data set", 1)[1].split("\n## ", 1)[0]
-        self.assertNotIn("536", recipe)
-        self.assertIn("539 interiors", recipe)
-        self.assertIn("bash tools/pipeline/bake_sd_all.sh --release", recipe)
-        # Record calls from the actual shell recipe without needing game art or a server.
+    def release_bake(self, zones_match=True):
+        """Record calls from the actual shell recipe without needing game art or a server."""
         with tempfile.TemporaryDirectory(prefix="release inputs ") as tmp:
             root = Path(tmp)
             for directory in ("ref/resources/phase_3", "ref/open-toontown/toontown",
@@ -31,7 +25,9 @@ class ReleaseDocs(unittest.TestCase):
                 shutil.copy(ROOT / path, root / path)
             stub = root / ".venv/bin/python"
             stub.write_text('#!/bin/sh\necho "$@" >> calls\n'
-                            'echo "world=$TT_ATLAS_WORLD_DETAIL ttc=$TT_ATLAS_TTC_DETAIL $@" >> environment\ncase "$*" in *street_catalog*) echo 1000 20000;; esac\n')
+                            'echo "world=$TT_ATLAS_WORLD_DETAIL ttc=$TT_ATLAS_TTC_DETAIL zones=$TT_DETAIL_ZONES $@" >> environment\n'
+                            'case "$*" in *street_catalog*) echo 1000 20000;; '
+                            f'*test_near_detail*) exit {0 if zones_match else 1};; esac\n')
             stub.chmod(0o755)
             server = root / "server python"
             shutil.copy(stub, server)
@@ -39,9 +35,23 @@ class ReleaseDocs(unittest.TestCase):
             result = subprocess.run(["bash", "tools/pipeline/bake_sd_all.sh", "--release"], cwd=root,
                                     env={"PATH": f"{stub.parent}:/usr/bin:/bin", "TT_SERVER_PY": str(server)}, text=True,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
-            self.assertEqual(result.returncode, 0, result.stdout)
-            calls = (root / "calls").read_text()
-            environment = (root / "environment").read_text().splitlines()
+            self.assertIn(result.returncode, (0, 3), result.stdout)
+            return (root / "calls").read_text(), (root / "environment").read_text().splitlines(), result.returncode
+
+    def test_release_recipe(self):
+        guide = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("Status: **Phase 1**", guide)
+        recipe = guide.split("## Bake the SD data set", 1)[1].split("\n## ", 1)[0]
+        self.assertNotIn("536", recipe)
+        self.assertIn("539 interiors", recipe)
+        self.assertIn("bash tools/pipeline/bake_sd_all.sh --release", recipe)
+        self.assertIn("numpy==", guide)
+        self.assertIn("pillow==", guide)
+        self.assertNotIn("verified zones", guide)
+        calls, environment, status = self.release_bake()
+        self.assertEqual(status, 0)
+        # A finished bake whose zones differ from the reference must not pass.
+        self.assertEqual(self.release_bake(zones_match=False)[2], 3)
         for command in ("bake_interior.py --all", "bake_interior.py --tutorial", "bake_suit_paths.py",
                         "bake_cog_exterior.py --global --zone streets", "bake_cogbldg.py",
                         "bake_golf.py --resources", "bake_golf_physics.py --resources", "bake_knock_doors.py",
@@ -57,7 +67,9 @@ class ReleaseDocs(unittest.TestCase):
             self.assertTrue(line.startswith("world=1 ttc=1 "), line)
         self.assertNotIn("--equipment-only", calls)
         self.assertLess(calls.index("--tutorial"), calls.index("ttm_pool.py"))
-        self.assertIn("stage_game.py --check", calls.splitlines()[-1])
+        self.assertIn("stage_game.py --check", calls.splitlines()[-2])
+        self.assertIn("test_near_detail.py", calls.splitlines()[-1])
+        self.assertIn("zones=sdmc-out/3ds/toontown3ds/data/zones ", environment[-1])
 
     @unittest.skipUnless(platform.system() == "Linux" and platform.machine() == "x86_64", "Linux x86_64 setup")
     def test_setup_checks_the_packaged_micromamba(self):

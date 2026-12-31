@@ -38,7 +38,7 @@ baseline; New 3DS gets optional extras only.
 3. **For the asset pipeline** use Python 3.12 with stock Panda3D, NumPy and Pillow.
    ```bash
    uv venv -p 3.12 .venv
-   uv pip install --python .venv panda3d==1.10.15 numpy pillow
+   uv pip install --python .venv panda3d==1.10.15 numpy==2.6.0 pillow==13.0.0
    ```
 4. **Upstream reference repos** live in `ref/` as pinned, shallow git submodules.
    You need them only to re-bake assets or regenerate `dc_generated.h`. The
@@ -78,7 +78,7 @@ interiors, character packs, sound, and the other game assets. A partial
 developer bake or a directory of changed files alone is insufficient.
 
 When baking the release assets, enable `TT_ATLAS_WORLD_DETAIL=1` for
-the 23 verified zones in `tools/pipeline/near_detail.py` and
+the 23 zones listed in `tools/pipeline/near_detail.py` and
 `TT_ATLAS_TTC_DETAIL=1` for zone 2000. The first option uses tile IDs
 from the current source art and layout. Revalidate them after art changes.
 Check the result in the pipeline virtual environment with
@@ -211,13 +211,21 @@ TT_DETAIL_ZONES="$DATA/zones" .venv/bin/python -I -B tools/pipeline/test_near_de
 ```
 
 The release command enables both atlas detail options, runs all six
-development lanes in sequence and adds the release assets. The final
-`--check` can also be run separately on an existing bake. It calls the
-same `validate()` as both package builders and checks the boot files
-against [the release manifest](tools/release/required_paths_v1.txt).
-The separate near-detail test compares all 23 zone files byte for byte
-with the reference hashes. A successful package check alone does not
-establish a match with those textures.
+development lanes in sequence and adds the release assets. It then runs
+the two checks shown after it, which also work on an existing bake.
+`--check` calls the same `validate()` as both package builders and checks
+the boot files against
+[the release manifest](tools/release/required_paths_v1.txt). The
+near-detail test compares all 23 zone files byte for byte with the
+reference hashes. The command exits with status 3 if the data set is
+complete but those zones differ.
+
+**The bake is not yet reproducible against the reference hashes.** They do
+not match a Linux bake. Zone bytes do not depend on the x86-64
+processor, but Panda3D rounds some collision coordinates differently on
+other platforms. Do not describe a release as reproducible, or its zones
+as verified, until the near-detail test passes. Review the zone changes
+before replacing a reference hash.
 
 | Output | Generators in `tools/pipeline/` |
 | --- | --- |

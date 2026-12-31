@@ -243,6 +243,11 @@ if [[ ${1:-} == --release ]]; then
     clips=$(sed -n 's|^data/toon/torso_[^_]*_[0-9]*_\(.*\)\.jnt$|\1|p' tools/release/required_paths_v1.txt | sort -u | paste -sd, -)
     step hands py tools/pipeline/bake_toon_hands.py --clips "$clips"
     py tools/release/stage_game.py --check "$DATA"
+    # A complete data set can still hold different zones than the reviewed ones.
+    if ! TT_DETAIL_ZONES="$DATA/zones" py tools/pipeline/test_near_detail.py; then
+        echo "The data set is complete, but its near-detail zones do not match the reference hashes" >&2
+        exit 3
+    fi
     exit 0
 fi
 
