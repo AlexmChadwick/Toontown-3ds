@@ -13,7 +13,9 @@ need hardware.
 | Binary checks | `memory_calls.sh` and `cia_profile.py` passed. ELF text, data and BSS total 4,088,572 bytes. |
 | Host performance and streaming | `perf_test/run.sh`, retention and all 37 zone files passed. The sweep covered 16 viewpoints in six modes, 14,400 frames, zero budget overruns. |
 | Fence tests with ASan and UBSan | Passed. The checks rejected independent changes to overlap staging, missing mesh settlement, free linear space, blocking time, frame budget preservation and both 60 fps near limits. |
-| Other Linux checks | Camera sphere, 194 pad checks, platform and Groups passed. |
+| Baseline comparison | The sweep CSV matched 1262d443 byte for byte. Restoring the earlier streaming and blocking implementations separately failed `coverageOverlap` and `stoppedClock`. |
+| `round_host.sh` | 44 of 44 passed with Clang. Use `-fdata-sections -fuse-ld=lld` for `battle_hit` and the six 236,032-byte trolley meshes from `bake_street.py --points-only --separate-boat`. |
+| Other Linux checks | Camera sphere, 194 pad checks, platform, Groups, boss and local network suites passed. |
 
 ### 2026-12-30, Linux host checks, 97df8dc3
 
