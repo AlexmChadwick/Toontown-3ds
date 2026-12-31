@@ -16,7 +16,7 @@ source coverage, with server limitations called out separately. They do
 not certify visual parity, device performance or a live multiplayer win.
 Historical runs in `docs/test-log.md` used development settings in some cases.
 
-The 109 ratings include 46 Implemented, 32 Partial and 31 Missing.
+The 109 ratings include 45 Implemented, 33 Partial and 31 Missing.
 
 ## Places, tasks and services
 
@@ -82,7 +82,7 @@ every score or remote animation was tested with four players.
 | Feature | Status | Native path and gap |
 |---|---|---|
 | Boarding, rules, game, payout purchase and return | Implemented | `world/trolley.cpp`, `minigame_session.cpp` and `net/client.cpp` handle stock `safezone/DistributedTrolleyAI.py` and `minigame/DistributedMinigameAI.py`. `docs/dec20-trolley-runs.md` covers two short rides. |
-| 1 Race Game | Implemented | `race_game.cpp` sends choices and receives chance squares and server choices. |
+| 1 Race Game | Partial | `race_game.cpp` plays the server moves and chance cards. In-play bean bonuses from `minigame/DistributedRaceGameAI.py:186-216` are absent. The purchase shows the final award. |
 | 2 Cannon Game | Partial | `cannon_game.cpp:168-175` sends flight duration at launch. Stock `minigame/DistributedCannonGameAI.py:93-111` needs confirmed fire time plus flight duration on the game clock. A late shot can end play early and change the award. |
 | 3 Tag Game | Implemented | `tag_game.cpp` handles tag changes and treasure requests. |
 | 4 Match Minnie | Implemented | `pattern_game.cpp` handles pattern playback, button input and results. |

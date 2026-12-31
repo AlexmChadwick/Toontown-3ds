@@ -934,6 +934,15 @@ struct GolfHole {
 // handed us). Game-specific required fields are skipped through the generated tables.
 constexpr int kMinigamePlayers = 4;
 constexpr int32_t kNoDifficultyOverride = 2147483647; // MinigameGlobals.NoDifficultyOverride
+// The initial move and up to one chance reward per racer.
+struct RaceTurns {
+    static constexpr int kMaxTurns = 1 + kMinigamePlayers;
+    int count = 0;
+    int8_t choices[kMaxTurns][kMinigamePlayers] = {};
+    uint8_t positions[kMaxTurns][kMinigamePlayers] = {};
+    int8_t rewards[kMaxTurns][kMinigamePlayers] = {};
+};
+
 struct Minigame {
     uint32_t doId;
     uint16_t classId;
@@ -1105,10 +1114,7 @@ struct Minigame {
     int16_t raceTimerStart = 0;
     uint32_t raceAvatarChose = 0;
     uint8_t raceChancePositions[kMinigamePlayers] = {};
-    int8_t raceServerChoices[kMinigamePlayers * 4] = {};
-    uint8_t raceServerPositions[kMinigamePlayers * 4] = {};
-    int8_t raceServerRewards[kMinigamePlayers * 4] = {};
-    int raceServerChoiceCount = 0;
+    RaceTurns raceTurns;
 
     // Photo Fun:
     uint32_t photoScoreAv = 0;

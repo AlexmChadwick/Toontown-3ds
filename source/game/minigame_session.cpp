@@ -380,8 +380,7 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
 
     case EventType::RaceServerChoices:
         if (isRace_ && mg)
-            race_.onSetServerChoices(mg->raceServerChoices, mg->raceServerPositions, mg->raceServerRewards,
-                                     mg->raceServerChoiceCount, mg->numParticipants);
+            race_.onSetServerChoices(mg->raceTurns, mg->numParticipants);
         break;
 
     case EventType::PatternSetPattern:

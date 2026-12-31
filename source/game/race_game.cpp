@@ -97,7 +97,7 @@ bool RaceGame::init(const char* root) {
     selectedChoice_ = 1;
     choiceSubmitted_ = false;
     timer_ = 0.0f;
-    numTurns_ = 0;
+    turns_.count = 0;
     turn_ = 0;
     step_ = Step::Idle;
     stepTime_ = stepLength_ = walkDelay_ = walkDuration_ = 0.0f;
@@ -153,31 +153,24 @@ void RaceGame::onSetChancePositions(const uint8_t* positions, int count) {
     }
 }
 
-void RaceGame::onSetServerChoices(const int8_t* choices, const uint8_t* positions, const int8_t* rewards, int count,
-                                  int numPlayers) {
-    numRacers_ = numPlayers < 1 ? 1 : numPlayers > 4 ? 4 : numPlayers;
-    // A walk or card still playing from the last turn ends where it was going.
-    if (step_ != Step::Idle)
-        for (int i = 0; i < 4; ++i) shownPos_[i] = numTurns_ > 0 ? turnPos_[numTurns_ - 1][i] : shownPos_[i];
-    numTurns_ = count / numRacers_;
-    if (numTurns_ > kMaxTurns) numTurns_ = kMaxTurns;
-    for (int t = 0; t < numTurns_; ++t)
+void RaceGame::onSetServerChoices(const net::RaceTurns& turns, int numPlayers) {
+    if (step_ != Step::Idle && turns_.count)
+        for (int i = 0; i < numRacers_; ++i) shownPos_[i] = turns_.positions[turns_.count - 1][i];
+    numRacers_ = numPlayers;
+    turns_ = turns;
+    for (int t = 0; t < turns_.count; ++t)
         for (int i = 0; i < 4; ++i) {
-            const int k = t * numRacers_ + i;
-            const bool in = i < numRacers_;
-            turnChoice_[t][i] = in ? choices[k] : 0;
-            // setServerChoices clamps every position to 0..NumberToWin.
-            turnPos_[t][i] = in ? (positions[k] > racegame::kNumberToWin ? racegame::kNumberToWin : positions[k])
-                                : uint8_t(shownPos_[i]);
-            turnReward_[t][i] = in && rewards ? rewards[k] : -1;
+            auto& pos = turns_.positions[t][i];
+            if (i >= numRacers_) pos = uint8_t(shownPos_[i]);
+            else if (pos > racegame::kNumberToWin) pos = racegame::kNumberToWin;
         }
     choiceSubmitted_ = false;
-    if (numTurns_ == 0) {
+    if (turns_.count == 0) {
         step_ = Step::Idle; // no one moved
         return;
     }
     for (int i = 0; i < numRacers_; ++i)
-        if (turnPos_[numTurns_ - 1][i] >= racegame::kNumberToWin) sim_.isDone = true;
+        if (turns_.positions[turns_.count - 1][i] >= racegame::kNumberToWin) sim_.isDone = true;
     startTurn(0);
 }
 
@@ -186,7 +179,7 @@ void RaceGame::startTurn(int turn) {
     walkDuration_ = 0.0f;
     for (int i = 0; i < 4; ++i) {
         walkFrom_[i] = shownPos_[i];
-        walkTo_[i] = turnPos_[turn][i];
+        walkTo_[i] = turns_.positions[turn][i];
         sim_.positions[i] = walkTo_[i]; // moveAvatars: avatarPositions, then moveCamera
         const float d = walkDuration(walkTo_[i] - walkFrom_[i]);
         if (i < numRacers_ && d > walkDuration_) walkDuration_ = d; // getLongestLerpTime
@@ -203,7 +196,7 @@ void RaceGame::startTurn(int turn) {
 
 void RaceGame::startCard(int fromPlayer) {
     for (int i = fromPlayer; i < numRacers_; ++i) {
-        if (turnReward_[turn_][i] < 0 || turnReward_[turn_][i] >= racegame::kNumRewards) continue;
+        if (turns_.rewards[turn_][i] < 0 || turns_.rewards[turn_][i] >= racegame::kNumRewards) continue;
         cardPlayer_ = i;
         markerPos_[i] = -1; // hideChanceMarker
         markerHideIn_[i] = -1.0f;
@@ -213,7 +206,7 @@ void RaceGame::startCard(int fromPlayer) {
         return;
     }
     cardPlayer_ = -1;
-    if (turn_ + 1 < numTurns_) {
+    if (turn_ + 1 < turns_.count) {
         startTurn(turn_ + 1);
     } else {
         step_ = Step::Idle; // walkDone
@@ -343,7 +336,7 @@ bool RaceGame::cardUp() const {
 void RaceGame::draw2D(C3D_RenderTarget* target, const char* (*nameOf)(int lane, void* ctx), void* ctx) {
     (void)target;
     if (step_ != Step::Card || stepTime_ < kCardText || stepTime_ >= kCardEnd || cardPlayer_ < 0) return;
-    const int reward = turnReward_[turn_][cardPlayer_];
+    const int reward = turns_.rewards[turn_][cardPlayer_];
     const int key = turn_ * 4 + cardPlayer_;
     if (!cardBuf_) cardBuf_ = C2D_TextBufNew(160);
     if (!cardBuf_) return;
@@ -458,10 +451,7 @@ const char* RaceGame::line(int i) const {
         std::snprintf(lines_[1], sizeof(lines_[1]), "Select Move: %d spaces (Left/Right, A: Move)", selectedChoice_);
         return lines_[1];
     }
-    if (i == 2) {
-        std::snprintf(lines_[2], sizeof(lines_[2]), "Score: %d beans", sim_.scores[0]);
-        return lines_[2];
-    }
+    // The purchase manager supplies the final award for this avatar.
     return "";
 }
 

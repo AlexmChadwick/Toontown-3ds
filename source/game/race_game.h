@@ -43,16 +43,13 @@ public:
     bool isDone() const { return sim_.isDone && step_ == Step::Idle; }
     // The chance card in front of the camera (render, so it hides the 3D nametags behind it).
     bool cardUp() const;
-    int score() const { return sim_.scores[0]; }
     bool toonRunning() const { return step_ == Step::Walk && walkTo_[lane_] != walkFrom_[lane_] && stepTime_ >= walkDelay_; }
 
     const char* title() const { return "Race Game"; }
     const char* line(int i) const;
 
     void onSetChancePositions(const uint8_t* positions, int count);
-    // setServerChoices: `count` entries, numPlayers per server turn (a chance reward adds a turn).
-    void onSetServerChoices(const int8_t* choices, const uint8_t* positions, const int8_t* rewards, int count,
-                            int numPlayers);
+    void onSetServerChoices(const net::RaceTurns& turns, int numPlayers);
     void shutdownText();
 
 private:
@@ -64,12 +61,8 @@ private:
     // enterMoveAvatars' task list, played back: each turn walks (turn 0 after showNumbers /
     // showMatches' 1.25 s), then each reward drawn on it shows the chance card (showChanceRewards).
     enum class Step { Idle, Walk, Card };
-    static constexpr int kMaxTurns = 4;
-    int numTurns_ = 0;
+    net::RaceTurns turns_;
     int turn_ = 0;
-    int8_t turnChoice_[kMaxTurns][4] = {};
-    uint8_t turnPos_[kMaxTurns][4] = {};
-    int8_t turnReward_[kMaxTurns][4] = {};
     Step step_ = Step::Idle;
     float stepTime_ = 0.0f;
     float stepLength_ = 0.0f;

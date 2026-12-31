@@ -1,0 +1,53 @@
+// Exercise the production minigame decoder and scoring rules without a renderer.
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#define private public
+#include "net/client.h"
+#undef private
+
+using namespace tt;
+using namespace tt::net;
+
+static Client client;
+static uint8_t buffer[256];
+static DatagramWriter packet(buffer, sizeof(buffer));
+
+static void deliver(Minigame& game, uint16_t field) {
+    assert(packet.ok());
+    DatagramReader reader(packet.data(), packet.size());
+    assert(client.applyMinigameField(game, reader, field, false));
+    assert(reader.ok() && !reader.remaining());
+    packet.reset();
+}
+
+static void raceResults() {
+    Minigame game{};
+    game.numParticipants = 4;
+    // All start at 4. Three bean cards, then lane four moves an extra space.
+    int8_t choices[20] = {1, 2, 3, 4};
+    choices[19] = 1;
+    uint8_t positions[20];
+    int8_t rewards[20];
+    std::memset(rewards, -1, sizeof(rewards));
+    for (int i = 0; i < 20; ++i) positions[i] = 5 + i % 4;
+    positions[19] = 9;
+    rewards[0] = rewards[5] = rewards[10] = 19;
+    rewards[15] = 0;
+    rewards[19] = 7;
+    for (int length = 20; length >= 16; length -= 4) {
+        packet.blob(choices, 20);
+        packet.blob(positions, 20);
+        packet.blob(rewards, length);
+        deliver(game, dc::DistributedRaceGame::k_setServerChoices);
+        const RaceTurns& turns = game.raceTurns;
+        assert(turns.count == 5 && turns.choices[4][3] == 1);
+        assert(turns.rewards[3][3] == 0 && turns.rewards[4][3] == (length == 20 ? 7 : -1));
+        for (int i = 0; i < 4; ++i) assert(turns.positions[4][i] == (i == 3 ? 9 : 5 + i));
+    }
+}
+
+int main() {
+    raceResults();
+    std::puts("Multiplayer minigame results PASS");
+}
