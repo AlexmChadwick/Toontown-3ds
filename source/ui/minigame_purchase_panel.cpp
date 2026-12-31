@@ -305,10 +305,8 @@ void MinigamePurchasePanel::draw() {
     for (int t = 0; t < gags::kTracks; t++) {
         const float y = kGridY + t * kCellH;
         theme::roundRect(kNameX, y + 1, kGridX - kNameX - 3, kCellH - 3, 4,
-                         profile_.trackAccess[t] ? theme::kTrackColors[t]
-                                                 : theme::mix(theme::kTrackColors[t], theme::kPaper, 0.55f), 0.2f);
-        C2D_DrawText(&trackText_[t], C2D_WithColor, kNameX + 4, y + 4, 0.5f, 0.4f, 0.4f,
-                     profile_.trackAccess[t] ? theme::kInk : theme::kInkSoft);
+                         theme::shopTrackFill(t, profile_.trackAccess[t]), 0.2f);
+        C2D_DrawText(&trackText_[t], C2D_WithColor, kNameX + 4, y + 4, 0.5f, 0.4f, 0.4f, theme::kInk);
         for (int l = 0; l < kCols; l++) {
             const float x = kGridX + l * kCellW;
             const bool open = profile_.trackAccess[t] && shop::expLevel(t, profile_.experience[t]) >= l;
@@ -323,11 +321,11 @@ void MinigamePurchasePanel::draw() {
             theme::roundRect(x + in, y + in, kCellW - 2 - 2 * in, kCellH - 2 - 2 * in, 3, bg, 0.25f);
             if (open) world::GagAtlas::instance().drawIcon(t, l, x + 2, y + 2, 16.0f, 0.3f, canBuy ? 1.0f : 0.45f);
             C2D_DrawText(&cellText_[t][l], C2D_WithColor, x + (open ? 19 : 6), y + 4, 0.5f, 0.40f, 0.40f,
-                         !open ? theme::kInkSoft : canBuy || hasBought ? theme::kInk : theme::kInkSoft);
+                         theme::kInk);
         }
     }
 
-    C2D_DrawText(&infoText_, C2D_WithColor, 6, kInfoY - 2, 0.5f, 0.45f, 0.45f, note_[0] ? theme::kRed : theme::kInk);
+    C2D_DrawText(&infoText_, C2D_WithColor, 6, kInfoY - 2, 0.5f, 0.45f, 0.45f, note_[0] ? theme::kRedDark : theme::kInk);
 
     drawBeanJar(beansText_, kJarX, kBtnY - 4, kJarH, 0.3f); // PurchaseBase.pointDisplay
     // Purchase's PurchScrn_BTN buttons; Done is its backToPlayground (sendPurchaseExit).
