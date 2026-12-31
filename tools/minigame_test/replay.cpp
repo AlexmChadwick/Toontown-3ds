@@ -1,0 +1,91 @@
+// Exercise production network parsing, game updates and outgoing DC payloads.
+// Only the device, rendering, assets and transport are replaced.
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#define private public
+#include "game/pairing_game.h"
+#undef private
+#include "net/dc_generated.h"
+#include "net/msg_types.h"
+
+using namespace tt;
+using namespace tt::net;
+struct Message {
+    uint16_t field;
+    uint32_t size;
+    uint8_t payload[64];
+};
+#include "messages.inc"
+
+struct Wire : Transport {
+    void connect(const char*, uint16_t) override {}
+    void disconnect() override {}
+    Status status() const override { return Status::Connected; }
+    uint32_t session() const override { return 1; }
+    const char* lastError() const override { return ""; }
+    void setHeartbeat(bool) override {}
+    int recvMessage(uint8_t*, uint32_t) override { return 0; }
+    bool sendMessage(const uint8_t* body, uint32_t len) override {
+        if (blocked) return false;
+        assert(len <= sizeof(bytes));
+        memcpy(bytes, body, len);
+        size = len;
+        ++count;
+        return true;
+    }
+    DatagramReader last(uint16_t field) const {
+        DatagramReader r(bytes, size);
+        assert(r.u16() == msg::CLIENT_OBJECT_SET_FIELD && r.u32() == 1001 && r.u16() == field);
+        return r;
+    }
+    bool blocked = false;
+    int count = 0;
+    uint32_t size = 0;
+    uint8_t bytes[128] = {};
+};
+
+struct Round {
+    Wire wire;
+    Client client;
+    Minigame& mg = client.minigame_;
+    explicit Round(int players = 2) {
+        client.transport_ = &wire;
+        client.avatarId_ = 42;
+        mg.active = mg.started = true;
+        mg.gameStartMs = 1000;
+        mg.doId = 1001;
+        mg.trolleyZone = 2000;
+        mg.numParticipants = players;
+        for (int i = 0; i < players; ++i) mg.participants[i] = 42 + i;
+    }
+    void receive(const Message& msg) {
+        DatagramReader r(msg.payload, msg.size);
+        assert(client.applyMinigameField(mg, r, msg.field, true));
+        assert(r.ok() && r.remaining() == 0);
+    }
+};
+
+static void pairing() {
+    Round r;
+    game::PairingGame g;
+    g.init(r.client, 0, false);
+    g.update(r.client, {}, KEY_A, .01f, 1100);
+    assert(r.wire.last(dc::DistributedPairingGame::k_openCardRequest).i16() == 0);
+    r.receive(peerOther);
+    g.update(r.client, {}, KEY_DRIGHT | KEY_A, .01f, 1200);
+    assert(r.wire.count == 1 && g.pendingCard_ == 0);
+    r.receive(peerWins);
+    g.update(r.client, {}, KEY_A, .01f, 1300);
+    assert(r.wire.count == 2 && g.flips_ == 2);
+    assert(r.wire.last(dc::DistributedPairingGame::k_openCardRequest).i16() == 1);
+    r.receive(localFlip);
+    g.update(r.client, {}, KEY_A, .01f, 1400);
+    assert(g.flips_ == 3 && g.pendingCard_ == -1 && r.wire.count == 2);
+}
+
+int main() {
+    pairing();
+    puts("Stock minigame replays passed");
+}

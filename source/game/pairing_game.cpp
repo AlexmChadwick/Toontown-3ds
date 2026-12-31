@@ -70,7 +70,9 @@ void PairingGame::update(net::Client& client, const circlePosition& pad, u32 dow
     net::PairingAnswer answer;
     while (client.popPairingAnswer(answer)) {
         if (answer.up < 0 || answer.up >= totalCards_) continue;
-        if (answer.avatar == client.avatarId()) pendingCard_ = -1;
+        // The AI ignores duplicate requests. The winning broadcast resolves
+        // this card even when a different Toon opened it.
+        if (answer.up == pendingCard_) pendingCard_ = -1;
         turn(answer.up, FaceUp);
         if (answer.match >= 0 && answer.match < totalCards_ &&
             cardStatus_[answer.match] != Matched) {
