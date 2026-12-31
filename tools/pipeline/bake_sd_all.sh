@@ -131,12 +131,14 @@ lane_world() {
     local coghq=$!
     # One process per zone; zone 1000 leaves the moving boat to bake_boat.py.
     local rc=0
-    printf '%s\n' $zones | xargs -P "$STREET_JOBS" -I{} bash -c '
-        z=$1; extra=; [[ $z == 1000 ]] && extra=--separate-boat
-        '"$(declare -f step py)"'
-        LOG='"$LOG"' PYBIN='"$PYBIN"'
-        step street-$z py tools/pipeline/bake_street.py --zone $z $extra --resources '"$RES"' --out '"$Z"'
-    ' _ {} || rc=$?
+    export -f step py
+    export LOG PYBIN
+    # shellcheck disable=SC2016 # The child shell expands its three positional arguments.
+    printf '%s\n' "$zones" | xargs -P "$STREET_JOBS" -n 1 bash -c '
+        extra=()
+        [[ $3 == 1000 ]] && extra+=(--separate-boat)
+        step "street-$3" py tools/pipeline/bake_street.py --zone "$3" "${extra[@]}" --resources "$1" --out "$2"
+    ' _ "$RES" "$Z" || rc=$?
     wait $coghq || rc=$?
     [[ $rc == 0 ]] || return $rc
     # Facility elevator anchors (elevator_origin_<n>) appended to the Cog HQ .pts sidecars:

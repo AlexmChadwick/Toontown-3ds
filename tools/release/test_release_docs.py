@@ -18,7 +18,7 @@ class ReleaseDocs(unittest.TestCase):
         self.assertIn("539 interiors", recipe)
         self.assertIn("bash tools/pipeline/bake_sd_all.sh --release", recipe)
         # Record calls from the actual shell recipe without needing game art or a server.
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(prefix="release inputs ") as tmp:
             root = Path(tmp)
             for directory in ("ref/resources/phase_3", "ref/open-toontown/toontown",
                               "tools/pipeline", "tools/release", "tools/server/.venv/bin", ".venv/bin"):
@@ -41,6 +41,8 @@ class ReleaseDocs(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIn(command, recipe)
                 self.assertIn(command, calls)
+        self.assertIn("bake_street.py --zone 1000 --separate-boat --resources", calls)
+        self.assertIn("bake_street.py --zone 20000 --resources", calls)
         self.assertNotIn("--equipment-only", calls)
         self.assertLess(calls.index("--tutorial"), calls.index("ttm_pool.py"))
         self.assertIn("stage_game.py --check", calls.splitlines()[-1])
