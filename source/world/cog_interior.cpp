@@ -73,6 +73,7 @@ void CogInterior::loadFloor(int floor) {
     if (loadedFloor_ == floor)
         return;
     loadedFloor_ = floor;
+    spawned_ = false; // The new floor has its own entrance, even on a repeated layout.
     if (!metadataLoaded_) loadMetadata();
     // DistributedSuitInterior chooses its first, middle and final modules by
     // currentFloor, not a cyclic sequence.
@@ -209,8 +210,14 @@ void CogInterior::update(net::Client& client, float x, float y, float z, uint32_
             }
             inElevatorSphere_ = inside;
         }
+    } else {
+        // DistributedSuitInteriorAI.exitResting deletes the car without emptySlot.
+        elevatorSeat_ = -1;
+        elevatorDoId_ = 0;
+        elevatorState_[0] = 0;
+        inElevatorSphere_ = false;
+        requestedBoard_ = false;
     }
-    else inElevatorSphere_ = false;
     if (requestedBoard_ && nowMs - requestedBoardMs_ >= kBoardRetryMs) requestedBoard_ = false;
     if (i->zoneId != zoneId_ || strcmp(i->state, state_) != 0 ||
         i->stateStartMs != lastStateStartMs_) {

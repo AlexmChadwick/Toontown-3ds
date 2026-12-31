@@ -932,7 +932,8 @@ server.
 - ✅ **Kart racing** (`racing2`, `docs/design/racing.md`): stock purchase, Practice boarding and
   barriers are seen in Azahar. Lap counting on the device is being verified.
 - ✅ **Multi-floor Cog buildings**: interior elevators (`DistributedElevatorInt`), countdown and
-  boarding. Merged, not yet run in Azahar.
+  boarding. Release the seat when the interior car is deleted and spawn at
+  the new floor entrance once. Full ascent still needs an Azahar pass.
 - ✅ **Toon Escape and Photo Fun** are real games (`games2`). All 16 trolley games run their
   lifecycle against the stock AI (`tools/dev/minigame_pass.sh`). A visual-fidelity pass per game is
   in progress.

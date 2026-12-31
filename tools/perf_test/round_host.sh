@@ -61,6 +61,10 @@ run battle_round -Itools/perf_test/stubs tools/perf_test/battle_round.cpp source
     source/net/*.cpp source/game/*_logic.cpp source/game/name_tables.cpp source/quest/quest_{data,text}.cpp \
     source/world/{toon_dna,suit_path,level_spec}.cpp source/ui/gag_data.cpp tools/nettest/log_host.cpp -lpthread
 run battle_cache -O2 tools/perf_test/battle_cache.cpp
+run cog_floor -iquote tools/perf_test/cog_stubs -iquote tools/perf_test/stubs -Itools/perf_test/stubs \
+    tools/perf_test/cog_floor.cpp source/world/{cog_interior,collision}.cpp \
+    source/net/*.cpp source/game/*_logic.cpp source/game/name_tables.cpp source/quest/quest_{data,text}.cpp \
+    source/world/{toon_dna,suit_path,level_spec}.cpp tools/nettest/log_host.cpp -lpthread
 run audio_target -O2 -iquote tools/perf_test/loader_stubs -Itools/perf_test/loader_stubs tools/perf_test/audio_target.cpp
 run boat_sounds -O2 tools/perf_test/boat_sounds.cpp
 run room_sounds -O2 tools/perf_test/room_sounds.cpp
