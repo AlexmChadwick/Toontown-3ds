@@ -32,9 +32,17 @@ class Harness:
     def generateDinerSuits(self):
         return self.invokeSuitPlanner()
 
+expected = {
+    'toontown.suit.DistributedSellbotBossAI',
+    'toontown.suit.DistributedCashbotBossAI',
+    'toontown.suit.DistributedLawbotBossAI',
+    'toontown.suit.DistributedBossbotBossAI',
+}
+assert dev._BOSS_GENERATORS == expected, dev._BOSS_GENERATORS ^ expected
+
 for weak in ('0', '1'):
     os.environ['AI_DEV_WEAK_COGS'] = weak
-    for name in sorted(dev._BOSS_GENERATORS):
+    for name in sorted(expected):
         short = name.rsplit('.', 1)[1]
         tree = ast.parse((upstream / (short + '.py')).read_text())
         cls = next(node for node in tree.body if isinstance(node, ast.ClassDef))
