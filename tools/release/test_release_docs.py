@@ -32,7 +32,7 @@ class ReleaseDocs(unittest.TestCase):
             shutil.copy(stub, root / ".venv/bin/ffmpeg")
             result = subprocess.run(["bash", "tools/pipeline/bake_sd_all.sh", "--release"], cwd=root,
                                     env={"PATH": f"{stub.parent}:/usr/bin:/bin"}, text=True,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
             self.assertEqual(result.returncode, 0, result.stdout)
             calls = (root / "calls").read_text()
         for command in ("bake_interior.py --all", "bake_interior.py --tutorial", "bake_suit_paths.py",

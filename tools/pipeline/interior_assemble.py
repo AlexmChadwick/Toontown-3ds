@@ -12,13 +12,12 @@ Re-implements the deterministic layout, colour selection, and node hierarchy fro
 - toontown/building/DistributedDoor.py
 """
 import collections
-import math
 import os
 import random
 import re
 from panda3d.core import ModelNode, NodePath, Point3, Vec4
 
-from interior_dna import InteriorDNAStore
+import dna
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -288,7 +287,6 @@ def _add_tutorial_street_view(root, loader, resources):
     interior's own door and NPC origins stay the only ones in the .pts.
     """
     import assemble
-    import dna
     store = dna.Storage(loader, resources)
     for f in TUTORIAL_STORAGE_FILES:
         store.load(os.path.join(resources, f))
@@ -352,7 +350,7 @@ def parse_dna_landmarks(dna_path):
     return results
 
 
-_DNA_CACHE = {}
+_DNA_CACHE: dict[str, dna.Node] = {}
 
 
 class _SignStorage:
@@ -397,7 +395,6 @@ def get_landmark_sign(zone_id, block, resources, loader, store):
     is the interior zone's own branch: interior = cell - cell % 100 + 500 + block, hence
     branch = zone - zone % 100 - 500 (2601 -> 2100, 2518 -> 2000).
     """
-    import dna
     import sign_text
 
     branch = zone_id - zone_id % 100 - 500
@@ -846,7 +843,6 @@ def extract_anchors(root):
 
 def compute_spawn_data(root, zone_id, block, spec):
     """Compute spawn points and sidecar metadata for <zone>.json."""
-    door_origin = root.find('**/door_origin*')
     door_exit = {'x': 0.0, 'y': 0.0, 'z': 0.025, 'h': 180.0}
     doors = []
 

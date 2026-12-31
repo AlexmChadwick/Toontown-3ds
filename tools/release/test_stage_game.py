@@ -11,11 +11,11 @@ from unittest.mock import patch
 
 if __package__:
     from . import build_full_3dsx as homebrew
-    from . import stage_game as game
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import build_full_3dsx as homebrew
-    import stage_game as game
+
+game = homebrew.stage_game
 
 
 def write(path, content=b"x"):
@@ -51,7 +51,7 @@ class StageGame(unittest.TestCase):
         cmd = [sys.executable, "-I", "-B", game.__file__, "--check", self.data]
         subprocess.run(cmd, check=True)
         (self.data / "interiors/20502.pts").unlink()
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        result = subprocess.run(cmd, capture_output=True, text=True, check=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("interiors/20502.pts", result.stderr)
 
@@ -159,7 +159,7 @@ class StageGame(unittest.TestCase):
                         homebrew.build(self.data, root / "full.3dsx")
                     result = subprocess.run(["bash", str(cia), str(root / "full.cia")],
                                             env=dict(os.environ, DATA=str(self.data), STAGE=str(self.dest)),
-                                            capture_output=True, text=True)
+                                            capture_output=True, text=True, check=False)
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn(name, result.stderr)
                     self.assertFalse(self.dest.exists())
