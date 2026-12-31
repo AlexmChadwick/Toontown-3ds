@@ -57,19 +57,19 @@ a touch player's A still jumps.
 | Toon tab, online (`render/ui.cpp`) | Open Shtiker Book | touch, START | D-Down focuses it, A opens (START still works) |
 | Toon tab, offline | Body / Shirt / Shorts targets and the 27 colour swatches | touch only | D-Pad across targets and the swatch grid, A picks |
 | Setup tab (`render/ui.cpp`) | Stereo 3D, Stress [-], Stress [+] | touch only | D-Pad focus, A presses |
-| Gags tab, Debug tab | display only (no controls) | — | — |
+| Gags tab, Debug tab | display only (no controls) | - | - |
 | Battle (`ui/battle_panel.cpp`) | gag grid (7 tracks × 7 levels) | touch only | starts on the first usable gag (like TownBattle); D-Pad moves, locked or unusable gags skipped; A attacks |
 | Battle | target cog (up to 4) | touch only | L / R cycle the target; or D-Up to the cog row and A |
 | Battle | Pass, Run | touch only | D-Down below the grid, A presses (Run is skipped when not allowed) |
 | Battle | reward Continue | touch only | A or START (Battle ignores a second rewardDone) |
-| Battle | Fire / SOS | not in this client's battle panel | — |
+| Battle | Fire / SOS | not in this client's battle panel | - |
 | Shtiker Book (`ui/book.cpp`) | page turn, page tabs, close | touch; L / R and D-Left / D-Right turn pages; START closes | L / R turn pages; B or START closes; D-Left / D-Right turn pages unless the page uses them |
 | Book: Map page | Home, 8 hood buttons | touch only | D-Pad focus, A presses |
 | Book: Options page | Stereo, LOD, Music −/+, SFX −/+, then (only while SELECT has the Debug tab on) Debug HUD and Stress −/+, Quit | touch only | D-Pad focus, A presses |
 | Book: Cogs, Disguise pages | 4 department tabs | touch only | D-Left / D-Right step through them (highlighted) |
 | Book: Fish page | genus < / > | touch; D-Left / D-Right were unreachable (the book took them) | D-Left / D-Right press < / > (highlighted) |
 | Book: SOS page | "[Page n/2]" (more than 8 cards) | touch only | D-Left / D-Right flip it |
-| Book: Gags, Tasks, Trophies pages | display only | — | D-Left / D-Right turn the page |
+| Book: Gags, Tasks, Trophies pages | display only | - | D-Left / D-Right turn the page |
 | Quest talk (`ui/quest_panel.cpp`) | dialog Next / Done | A or a tap | unchanged; logged |
 | Quest talk | quest cards, Cancel | touch; B cancels | nothing is focused until the D-Pad is used (so mashing A through the pages never accepts a quest); D-Pad, A chooses; B cancels |
 | Quest talk | track cards (2 columns), Later | touch; B cancels | D-Pad over the 2-column grid, A chooses; B cancels |
@@ -81,11 +81,11 @@ a touch player's A still jumps.
 | Minigame purchase (`ui/minigame_purchase_panel.cpp`) | gag grid, [-] [+] Done Cancel | as the Gag Shop | as the Gag Shop (`purchase_grid`, `purchase`) |
 | Service clerks (`ui/service_clerk_panel.cpp`) | menu, pets, bodies, accessories, buttons | D-Pad, A, B, L / R, Y, touch | unchanged; now logged `padnav: clerk ...` |
 | Fishing (`world/fishing.cpp`) | aim, cast power, cast, leave | Circle Pad aims; hold / release A casts; B leaves; no touch | D-Left / D-Right also aim (the Circle Pad wins) |
-| Trolley / minigame info panel | display only | — | — |
+| Trolley / minigame info panel | display only | - | - |
 | Boss battles (`world/boss_battle.cpp`, `cj_battle.cpp`) | pie throw / evidence fire | B (hold / release) and a touch shortcut | unchanged: B already does it; their Cog rounds use the battle panel above |
 | CEO, CFO, Cogdo (`world/ceo_battle.cpp`, `cfo_*`, `cogdo_runtime.cpp`) | no bottom-screen touch input besides the battle panel | buttons | unchanged |
 | Pick-A-Toon (`game/front_end.cpp`) | six slot squares, trashcan, Name Your Toon!, Logout | touch, D-Pad cursor over pills | D-Pad moves the gold ring between squares (`padnav: pick focus <n>`, previews the Toon up top); A plays (or makes a Toon in an empty square); Y deletes, X names an open-named Toon, B logs out (`padnav: pick activate ...`) |
-| Golf, racing, minigames (`game/*`) | out of scope (other agents own these files) | — | — |
+| Golf, racing, minigames (`game/*`) | out of scope (other agents own these files) | - | - |
 
 Book page rectangles that differ from their touch areas (the touch areas are kept as they were):
 - the Cogs / Disguise department tabs are drawn 6 px left and 6 px lower than their touch areas;
