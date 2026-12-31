@@ -5,6 +5,8 @@
 #define private public
 #include "net/client.h"
 #undef private
+#include "game/maze_logic.h"
+#include "game/pickups.h"
 #include "game/pattern_logic.h"
 
 using namespace tt;
@@ -77,7 +79,21 @@ static void patternResults() {
     assert(game.participantSlot(99) == -1);
 }
 
+static void mazeResults() {
+    game::Pickups<game::maze::kMaxTreasures> pickups;
+    pickups.claim(0);
+    assert(pickups.hidden(0) && !pickups.taken && !pickups.mine);
+    assert(pickups.resolve(0, 25, 43, 42));
+    assert(!pickups.resolve(0, 25, 42, 42) && !pickups.mine);
+    for (int i = 1; i < 25; ++i) assert(pickups.resolve(i, 25, 42, 42));
+    assert(pickups.taken == 25 && pickups.mine == 24);
+    assert(game::maze::calculateScore(pickups.mine, false) == 2);
+    assert(!pickups.resolve(24, 25, 42, 42));
+    assert(game::maze::calculateScore(pickups.mine, true) == 10);
+}
+
 int main() {
+    mazeResults();
     patternResults();
     raceResults();
     std::puts("Multiplayer minigame results PASS");

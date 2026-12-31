@@ -34,10 +34,8 @@ void MazeGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     maze::setMaze(numPlayers); // load: MazeData.mazeNames[numPlayers - 1]
     const maze::MazeInfo& m = maze::maze();
     numTreasures_ = m.numTreasures < maze::kMaxTreasures ? m.numTreasures : maze::kMaxTreasures;
-    for (int i = 0; i < maze::kMaxTreasures; ++i) treasureTaken_[i] = false;
-    treasuresCollected_ = 0;
-    treasuresGone_ = 0;
-    score_ = 0;
+    treasures_ = {};
+    allTaken_ = false;
 
     // onstage, in its RandomNumGen(doId) order: the start spots, one RNG per Toon, then the suits.
     rng_.reseed(mg ? mg->doId : 0);
@@ -103,10 +101,18 @@ void MazeGame::shutdown() {
 }
 
 void MazeGame::onTreasureGrabbed(uint32_t avId, uint32_t index) {
-    (void)avId;
-    if (index >= uint32_t(numTreasures_)) return;
-    treasureTaken_[index] = true; // showGrab (ours was hidden at the grab)
-    ++treasuresGone_;
+    if (treasures_.resolve(index, numTreasures_, avId, avId_)) refreshScore();
+}
+
+void MazeGame::onAllTaken() {
+    allTaken_ = true;
+    done_ = true;
+    refreshScore();
+}
+
+void MazeGame::refreshScore() {
+    std::snprintf(lines_[0], sizeof(lines_[0]), "Treasures: %d / %d", treasures_.taken, numTreasures_);
+    std::snprintf(lines_[2], sizeof(lines_[2]), "Jellybeans: %d", maze::calculateScore(treasures_.mine, allTaken_));
 }
 
 void MazeGame::startHit(net::Client& client, uint32_t nowMs) {
@@ -147,7 +153,7 @@ void MazeGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
         remaining = 0.0f;
         done_ = true; // timerExpired
     }
-    if (mg->mazeAllTaken) done_ = true;
+    if (mg->mazeAllTaken) { onAllTaken(); return; }
 
     if (flying_) {
         flyT_ += dt;
@@ -171,7 +177,7 @@ void MazeGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
             float best = 1e9f, tx = 0.0f, ty = 0.0f;
             const maze::MazeInfo& m = maze::maze();
             for (int i = 0; i < numTreasures_; ++i) {
-                if (treasureTaken_[i]) continue;
+                if (treasures_.hidden(i)) continue;
                 const float dx = m.treasures[i][0] - toonX_, dy = m.treasures[i][1] - toonY_;
                 if (dx * dx + dy * dy < best) best = dx * dx + dy * dy, tx = m.treasures[i][0], ty = m.treasures[i][1];
             }
@@ -196,13 +202,10 @@ void MazeGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
         const maze::MazeInfo& m = maze::maze();
         constexpr float kGrabSq = maze::kTreasureGrabRadius * maze::kTreasureGrabRadius;
         for (int i = 0; i < numTreasures_; ++i) {
-            if (treasureTaken_[i]) continue;
+            if (treasures_.hidden(i)) continue;
             const float dx = toonX_ - m.treasures[i][0], dy = toonY_ - m.treasures[i][1];
             if (dx * dx + dy * dy < kGrabSq) {
-                treasureTaken_[i] = true; // __treasureGrabbed: showGrab, claimTreasure
-                ++treasuresCollected_;
-                client.sendMazeClaimTreasure(i);
-                score_ = maze::calculateScore(treasuresCollected_, false);
+                if (client.sendMazeClaimTreasure(i)) treasures_.claim(i);
             }
         }
     }
@@ -219,9 +222,7 @@ void MazeGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
         }
     }
 
-    std::snprintf(lines_[0], sizeof(lines_[0]), "Treasures: %d / %d", treasuresGone_, numTreasures_);
     std::snprintf(lines_[1], sizeof(lines_[1]), "Time: %d s", int(std::ceil(remaining)));
-    std::snprintf(lines_[2], sizeof(lines_[2]), "Jellybeans: %d", score_ > 0 ? score_ : 1);
 }
 
 void MazeGame::draw(render::Renderer& renderer) {
@@ -233,7 +234,7 @@ void MazeGame::draw(render::Renderer& renderer) {
     if (!treasureModel_.loaded()) return;
     const maze::MazeInfo& info = maze::maze();
     for (int i = 0; i < numTreasures_; ++i) {
-        if (treasureTaken_[i]) continue;
+        if (treasures_.hidden(i)) continue;
         const float tx = info.treasures[i][0], ty = info.treasures[i][1];
         // Only the ones near the follow camera's view (the maze is up to 100 x 80).
         if (std::abs(tx - toonX_) > 30.0f || std::abs(ty - toonY_) > 26.0f) continue;

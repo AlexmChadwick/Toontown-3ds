@@ -5,6 +5,7 @@
 #include <citro3d.h>
 
 #include "game/maze_logic.h"
+#include "game/pickups.h"
 #include "game/minigame_cog.h"
 #include "game/panda_rng.h"
 #include "net/client.h"
@@ -30,6 +31,7 @@ public:
     // setTreasureGrabbed from the AI (another player's grab hides it here too).
     void onTreasureGrabbed(uint32_t avId, uint32_t index);
 
+    void onAllTaken();
     void toonPose(float* x, float* y, float* z, float* h) const;
     int cogs(MinigameCog* out, int max) const;
     bool toonRunning() const { return isRunning_ && !flying_; }
@@ -54,10 +56,9 @@ private:
     float toonH_ = 180.0f;
 
     int numTreasures_ = 0;
-    bool treasureTaken_[maze::kMaxTreasures] = {};
-    int treasuresCollected_ = 0; // ours
-    int treasuresGone_ = 0;      // everyone's (the goal bar)
-    int score_ = 0;
+    Pickups<maze::kMaxTreasures> treasures_;
+    bool allTaken_ = false;
+    void refreshScore();
 
     RandomNumGen rng_;                          // DistributedMinigame.randomNumGen (doId)
     RandomNumGen toonRng_[net::kMinigamePlayers]; // onstage's toonRNGs

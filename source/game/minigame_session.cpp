@@ -378,6 +378,10 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         if (isMaze_) maze_.onTreasureGrabbed(ev.doId, uint32_t(ev.arg)); // setTreasureGrabbed(avId, n)
         break;
 
+    case EventType::MazeAllTreasuresTaken:
+        if (isMaze_) maze_.onAllTaken();
+        break;
+
     case EventType::RaceServerChoices:
         if (isRace_ && mg)
             race_.onSetServerChoices(mg->raceTurns, mg->numParticipants);
