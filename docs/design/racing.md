@@ -1,16 +1,16 @@
-# Goofy Speedway — racing2
+# Goofy Speedway - racing2
 
 Native C++ runtime and offline original assets for the pinned unmodified Open Toontown server.
 Host/build verification is recorded below; no Azahar or hardware run was performed by this branch.
 
 ## Stock path and authority
 
-A fresh toon has KartDNA body -1 and 200 tickets (`DistributedToonAI.py:181–185`).
-The starter body costs 100. `DistributedNPCKartClerkAI.py:60–83` requires the
+A fresh toon has KartDNA body -1 and 200 tickets (`DistributedToonAI.py:181-185`).
+The starter body costs 100. `DistributedNPCKartClerkAI.py:60-83` requires the
 current clerk session, validates tickets and changes the authoritative body/ticket fields.
 The client requests this purchase and waits for those owner resends. It never grants a kart.
 
-`DistributedRacePadAI.considerAllAboard:95–112` permits one racer in Practice;
+`DistributedRacePadAI.considerAllAboard:95-112` permits one racer in Practice;
 ToonBattle and Circuit require at least two. Practice costs zero. Stock pads change
 track signs every 15 seconds, so the diagnostic waits for forward Screwball Practice.
 `ToontownAIRepository` creates RaceManagerAI and the DNA starting blocks. There is

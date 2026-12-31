@@ -7,6 +7,13 @@ DOCS = ROOT / "docs"
 
 
 class ReleaseDocs(unittest.TestCase):
+    def test_document_punctuation(self):
+        for path in (*ROOT.glob("*.md"), *DOCS.rglob("*.md")):
+            with self.subTest(path=path.relative_to(ROOT)):
+                lines = path.read_text(encoding="utf-8").splitlines()
+                bad = [i for i, line in enumerate(lines, 1) if "\u2013" in line or "\u2014" in line]
+                self.assertEqual(bad, [], "non-ASCII dashes on the listed lines")
+
     def test_release_evidence(self):
         guide = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("## Release testing", guide)

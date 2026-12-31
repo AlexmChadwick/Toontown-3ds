@@ -11,7 +11,7 @@ No protocol, DC, baked format, collision approximation or server simulation chan
 All frame owners now separate update, draw, shared-loader publication, GPU/vblank
 wait, bottom UI, frame end and audio. Previously front-end, boss and Cogdo early
 returns put their whole frame, including GPU wait, into `audio`. Consequently the
-old 33–37 ms figures cannot be treated as pure CPU costs or compared directly to
+old 33-37 ms figures cannot be treated as pure CPU costs or compared directly to
 new `busy`. Uninstrumented tails now remain visible as `other`.
 
 Screenshot dump I/O formerly landed in `dplace` (or another following section).

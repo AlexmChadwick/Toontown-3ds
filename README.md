@@ -21,7 +21,7 @@ plan, and [docs/test-log.md](docs/test-log.md) for measured results.
    - If pkg.devkitpro.org is unreachable for you (it served us a Cloudflare block
      page), [tools/toolchain/bootstrap_from_source.sh](tools/toolchain/bootstrap_from_source.sh)
      builds the same toolchain from GitHub/GNU sources into `~/devkitpro`, without
-     sudo, in about 30–60 min. The script collects the exact steps that worked on our
+     sudo, in about 30-60 min. The script collects the exact steps that worked on our
      machine but has not yet been re-run end to end from a clean state.
    - Otherwise, on macOS install the `devkitpro-pacman` .pkg, then:
    ```bash
