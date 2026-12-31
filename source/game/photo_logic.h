@@ -13,6 +13,7 @@ struct Assignment {
     int subjectIndex = 0;
     char poseName[32] = {};
     float playerScores[kMaxPlayers] = {};
+    float attempts[kMaxPlayers] = {};
     int highScorer = -1;
 };
 
@@ -46,7 +47,9 @@ public:
     void generateAssignments(uint32_t seed);
     void getSubjectPose(int subjectIndex, float gameTime, SubjectPose& outPose) const;
     PhotoShotResult evaluateShot(int playerIdx, float camX, float camY, float camZ, float camH, float camP, float gameTime);
-    bool submitAIScore(uint32_t avId, int playerIdx, int assignmentIdx, float stars);
+    bool recordAttempt(int playerIdx, int assignmentIdx, float stars);
+    bool submitAIScore(int playerIdx, int assignmentIdx, float stars);
+    void targetLabel(int index, char (&label)[64]) const;
     void calculateScores();
 };
 

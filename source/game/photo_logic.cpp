@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace tt::photogame {
@@ -106,7 +107,7 @@ void Simulation::init(int players, uint32_t hoodId, uint32_t seed) {
         assignments[a].poseName[0] = '\0';
         assignments[a].highScorer = -1;
         for (int p = 0; p < kMaxPlayers; ++p) {
-            assignments[a].playerScores[p] = 0.0f;
+            assignments[a].playerScores[p] = assignments[a].attempts[p] = 0.0f;
         }
     }
     generateAssignments(seed);
@@ -350,14 +351,7 @@ PhotoShotResult Simulation::evaluateShot(int playerIdx, float camX, float camY, 
             if (assignments[a].subjectIndex == bestSubject &&
                 std::strcmp(assignments[a].poseName, bestPose.poseName) == 0) {
                 res.assignmentIndex = a;
-                if (res.stars > assignments[a].playerScores[playerIdx]) {
-                    assignments[a].playerScores[playerIdx] = res.stars;
-                    int high = assignments[a].highScorer;
-                    if (high == -1 || res.stars > assignments[a].playerScores[high]) {
-                        assignments[a].highScorer = playerIdx;
-                    }
-                    res.newHighScore = true;
-                }
+                res.newHighScore = recordAttempt(playerIdx, a, res.stars);
                 break;
             }
         }
@@ -366,10 +360,24 @@ PhotoShotResult Simulation::evaluateShot(int playerIdx, float camX, float camY, 
     return res;
 }
 
-bool Simulation::submitAIScore(uint32_t avId, int playerIdx, int assignmentIdx, float stars) {
-    (void)avId;
-    if (assignmentIdx < 0 || assignmentIdx >= kOnscreenAssignments) return false;
-    if (playerIdx < 0 || playerIdx >= numPlayers) playerIdx = 0;
+void Simulation::targetLabel(int index, char (&label)[64]) const {
+    const auto& target = assignments[index];
+    std::snprintf(label, sizeof(label), "L/R %d/%d  Toon %d  %s", index + 1, kOnscreenAssignments,
+                  target.subjectIndex + 1, target.poseName);
+}
+
+bool Simulation::recordAttempt(int playerIdx, int assignmentIdx, float stars) {
+    if (playerIdx < 0 || playerIdx >= numPlayers || assignmentIdx < 0 || assignmentIdx >= kOnscreenAssignments)
+        return false;
+    auto& target = assignments[assignmentIdx];
+    if (stars <= target.playerScores[playerIdx] || stars <= target.attempts[playerIdx]) return false;
+    target.attempts[playerIdx] = stars;
+    return true;
+}
+
+bool Simulation::submitAIScore(int playerIdx, int assignmentIdx, float stars) {
+    if (assignmentIdx < 0 || assignmentIdx >= kOnscreenAssignments || stars > kNumStars) return false;
+    if (playerIdx < 0 || playerIdx >= numPlayers) return false;
 
     if (stars > assignments[assignmentIdx].playerScores[playerIdx]) {
         assignments[assignmentIdx].playerScores[playerIdx] = stars;

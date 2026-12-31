@@ -19,7 +19,7 @@ int main() {
     const int film = first.filmUsed[0];
     first.evaluateShot(0, 0.0f, 50.0f, 27.0f, -87.8752f, -0.378549f, 0.0f);
     assert(first.filmUsed[0] == film + 1);
-    assert(first.submitAIScore(42, 0, 0, 3.0f));
-    assert(!first.submitAIScore(42, 0, 0, 2.0f));
+    assert(first.submitAIScore(0, 0, 3.0f));
+    assert(!first.submitAIScore(0, 0, 2.0f));
     return 0;
 }

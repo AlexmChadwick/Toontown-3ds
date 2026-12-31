@@ -25,10 +25,11 @@ float padAxis(int v) {
 
 } // namespace
 
-bool PhotoGame::init(const char* root, unsigned hood, uint32_t gameDoId) {
-    (void)root;
+void PhotoGame::init(unsigned hood, const net::Minigame& game, uint32_t avatar) {
+    slot_ = game.participantSlot(avatar);
+    target_ = 0;
     const auto* data = photogame::getHoodPhotoData(hood);
-    sim_.init(1, hood, gameDoId);
+    sim_.init(game.numParticipants, hood, game.doId);
     swivel_.h = data->startH;
     swivel_.p = data->startP;
     if (data->hasRoot) {
@@ -49,7 +50,6 @@ bool PhotoGame::init(const char* root, unsigned hood, uint32_t gameDoId) {
     shotCooldown_ = 0.0f;
     TT_LOG("mgpass: photo start hood=%u film=%d tripod=%.2f,%.2f,%.2f", hood, sim_.maxFilm, eyeX_, eyeY_, eyeZ_);
 
-    return true;
 }
 
 void PhotoGame::shutdown() {
@@ -62,7 +62,11 @@ void PhotoGame::update(net::Client& client, const circlePosition& pad, u32 keysD
                        u32 nowMs, bool autoAim) {
     (void)nowMs;
 
-    if (sim_.isDone) return;
+    if (sim_.isDone || slot_ < 0) return;
+    if (keysDown & (KEY_L | KEY_R)) {
+        constexpr int count = photogame::kOnscreenAssignments;
+        target_ = (target_ + (keysDown & KEY_R ? 1 : count - 1)) % count;
+    }
 
     timeRemaining_ -= dt;
     elapsed_ += dt;
@@ -90,24 +94,24 @@ void PhotoGame::update(net::Client& client, const circlePosition& pad, u32 keysD
         fire = (keysDown & KEY_A) != 0;
     }
 
-    if (fire && sim_.filmUsed[0] < sim_.maxFilm) {
+    if (fire && sim_.filmUsed[slot_] < sim_.maxFilm) {
         const photogame::PhotoShotResult shot =
-            sim_.evaluateShot(0, eyeX_, eyeY_, eyeZ_, swivel_.h, swivel_.p, elapsed_);
+            sim_.evaluateShot(slot_, eyeX_, eyeY_, eyeZ_, swivel_.h, swivel_.p, elapsed_);
         shotCooldown_ = kAutoShotCooldownSec;
         if (shot.assignmentIndex >= 0 && shot.newHighScore) {
             client.sendPhotoScore(static_cast<uint8_t>(shot.subjectIndex), shot.poseName, shot.stars);
             TT_LOG("mgpass: photo score subject=%d pose=%s stars=%.0f", shot.subjectIndex, shot.poseName, shot.stars);
         }
         // Upstream sends filmOut once, when the last frame is used (__testCollisions).
-        if (sim_.filmUsed[0] == sim_.maxFilm) {
+        if (sim_.filmUsed[slot_] == sim_.maxFilm) {
             client.sendPhotoFilmOut();
             TT_LOG("mgpass: photo film out");
         }
     }
 }
 
-void PhotoGame::onAIScore(uint32_t avId, uint8_t assignment, float stars) {
-    if (sim_.submitAIScore(avId, 0, assignment, stars)) {
+void PhotoGame::onAIScore(int slot, uint8_t assignment, float stars) {
+    if (sim_.submitAIScore(slot, assignment, stars)) {
         TT_LOG("mgpass: photo AI score assignment=%u stars=%.0f", assignment, stars);
     }
 }
@@ -161,16 +165,24 @@ void PhotoGame::toonPose(float* x, float* y, float* z, float* h) const {
 }
 
 const char* PhotoGame::line(int i) const {
+    if (slot_ < 0) return "";
     if (i == 0) {
-        std::snprintf(lines_[0], sizeof(lines_[0]), "Film: %d / %d  Time: %.0fs", sim_.maxFilm - sim_.filmUsed[0], sim_.maxFilm, timeRemaining_);
+        std::snprintf(lines_[0], sizeof(lines_[0]), "Film: %d / %d  Time: %.0fs", sim_.maxFilm - sim_.filmUsed[slot_], sim_.maxFilm, timeRemaining_);
         return lines_[0];
     }
     if (i == 1) {
-        std::snprintf(lines_[1], sizeof(lines_[1]), "Heading %.0f  Tilt %.0f  (A: snap)", swivel_.h, swivel_.p);
+        sim_.targetLabel(target_, lines_[1]);
         return lines_[1];
     }
     if (i == 2) {
-        std::snprintf(lines_[2], sizeof(lines_[2]), "Frame the assigned subject and pose");
+        const auto& target = sim_.assignments[target_];
+        const int best = target.highScorer;
+        if (best < 0) return "A to snap a photo";
+        if (best == slot_)
+            std::snprintf(lines_[2], sizeof(lines_[2]), "A to snap   Your lead: %.1f stars", target.playerScores[best]);
+        else
+            std::snprintf(lines_[2], sizeof(lines_[2]), "A to snap   You %.1f   Best P%d %.1f",
+                          target.playerScores[slot_], best + 1, target.playerScores[best]);
         return lines_[2];
     }
     return "";

@@ -3750,7 +3750,9 @@ int main() {
                     float x = 0, y = 0, z = 0, h = 0;
                     const char* clip = "neutral";
                     minigame.photoSubjectPose(i, &x, &y, &z, &h, &clip);
-                    if (zoneActors.spawnLocalNpc(0x7F00E000u + i, name, dnaNet, x, y, z, h)) photoSpawned = i + 1;
+                    char label[48];
+                    snprintf(label, sizeof label, "Toon %d  %.36s", i + 1, name);
+                    if (zoneActors.spawnLocalNpc(0x7F00E000u + i, label, dnaNet, x, y, z, h)) photoSpawned = i + 1;
                 }
                 TT_LOG("photo: %d subjects", photoSpawned);
             }

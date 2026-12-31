@@ -269,7 +269,7 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
             phaseMs_ = nowMs;
         } else if (isPhoto_) {
             // ---- games2 ----: PhotoGameBase seeds assignments with its distributed object id.
-            photo_.init(kDir, home_, mg->doId);
+            photo_.init(home_, *mg, client.avatarId());
             setPhase(Phase::Rules);
             phaseMs_ = nowMs;
         } else {
@@ -430,7 +430,8 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         if (isTwoD_) twoD_.handleEveryoneDone();
         break;
     case EventType::PhotoNewAIScore:
-        if (isPhoto_) photo_.onAIScore(ev.doId, uint8_t(ev.arg >> 24), float(ev.arg & 0xffffff) / 100.0f);
+        if (isPhoto_ && mg)
+            photo_.onAIScore(mg->participantSlot(ev.doId), uint8_t(ev.arg >> 24), float(ev.arg & 0xffffff) / 100.0f);
         break;
     case EventType::DivingCrabMoving:
         // doId = the setCrabMoving timestamp, arg packed by net/client.cpp.

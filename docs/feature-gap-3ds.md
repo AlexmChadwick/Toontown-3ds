@@ -16,7 +16,7 @@ source coverage, with server limitations called out separately. They do
 not certify visual parity, device performance or a live multiplayer win.
 Historical runs in `docs/test-log.md` used development settings in some cases.
 
-The 109 ratings include 39 Implemented, 39 Partial and 31 Missing.
+The 109 ratings include 38 Implemented, 40 Partial and 31 Missing.
 
 ## Places, tasks and services
 
@@ -97,7 +97,7 @@ every score or remote animation was tested with four players.
 | 13 Ice Slide | Partial | `ice_game.cpp` shows the local tire distance and points in avatar order. The full placement and bonus breakdown from `minigame/DistributedIceGameAI.py:180-203` is absent. |
 | 14 Cog Thief | Partial | `cog_thief_game.cpp:104-123` sends throws. Local hits and losses in `cog_thief_logic.cpp` diverge from server goals, validated hits, barrel carries, drops and thefts. `minigame/DistributedCogThiefGameAI.py:369-399` can still score a perfect defense. |
 | 15 Toon Escape | Partial | `two_d_game.cpp` counts the first accepted winner for each section and treasure. It omits the treasure value breakdown from `minigame/DistributedTwoDGameAI.py:169-191`. |
-| 16 Photo Fun | Implemented | `photo_game.cpp` handles photo scores and film depletion. |
+| 16 Photo Fun | Partial | `photo_game.cpp` pages through numbered subjects and poses with L/R. `photo_logic.cpp` tracks confirmed bests by player. The assignment thumbnails in `minigame/DistributedPhotoGame.py:552-559` are absent. |
 | 100 Trolley Tracks | Missing | `net/dc_generated.h` describes `DistributedTravelGame` but `minigame_session.cpp` has no route voting or metagame controller. See stock `minigame/DistributedTravelGameAI.py`. The template is a development class. |
 
 ## Estates, sports and parties

@@ -6,6 +6,7 @@
 #define private public
 #include "net/client.h"
 #undef private
+#include "game/photo_logic.h"
 #include "game/two_d_logic.h"
 #include "game/vine_logic.h"
 #include "game/catch_logic.h"
@@ -166,7 +167,33 @@ static void escapeResults() {
     assert(!sim.treasureVisible(1, 0) && sim.treasureCount() == 1);
 }
 
+static void photoResults() {
+    Minigame mg{};
+    mg.numParticipants = 2;
+    mg.participants[0] = 43;
+    mg.participants[1] = 42;
+    photogame::Simulation sim;
+    sim.init(mg.numParticipants, 2000, 3);
+    for (int i = 0; i < photogame::kOnscreenAssignments; ++i) {
+        char label[64], subject[16];
+        sim.targetLabel(i, label);
+        std::snprintf(subject, sizeof(subject), "Toon %d", sim.assignments[i].subjectIndex + 1);
+        assert(std::strstr(label, subject) && sim.assignments[i].poseName[0]);
+        assert(std::strstr(label, sim.assignments[i].poseName));
+    }
+    const int local = mg.participantSlot(42);
+    assert(sim.submitAIScore(mg.participantSlot(43), 0, 5));
+    assert(sim.recordAttempt(local, 0, 4));
+    const auto& target = sim.assignments[0];
+    assert(target.playerScores[local] == 0 && target.highScorer == 0);
+    assert(sim.submitAIScore(local, 0, 4));
+    assert(target.playerScores[local] == 4 && target.playerScores[0] == 5);
+    assert(!sim.submitAIScore(mg.participantSlot(99), 1, 5));
+    assert(sim.scores[local] == 5 && sim.scores[0] == 6);
+}
+
 int main() {
+    photoResults();
     escapeResults();
     iceResults();
     vineResults();
