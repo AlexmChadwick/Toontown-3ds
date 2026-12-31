@@ -22,6 +22,7 @@ public:
     }
     void init(net::Client& client, uint32_t nowMs, bool autoPlay);
     void shutdown();
+    void onResult(const net::Event& event, uint32_t local);
     void update(net::Client& client, const circlePosition& pad, u32 kDown, float dt, uint32_t nowMs);
     void draw(render::Renderer& renderer);
 
@@ -73,9 +74,8 @@ private:
 
     vine::VineSpec course_[vine::kNumVines] = {};
     vine::VineToonState toon_;
-    bool bananaTaken_[vine::kNumVines - 1] = {};
-    int bananas_ = 0;
-    int score_ = 1;
+    vine::Results results_;
+    void refreshResults();
 
     char lines_[3][48] = {};
 

@@ -390,6 +390,11 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         if (isMaze_) maze_.onAllTaken();
         break;
 
+    case EventType::VineTreasureGrabbed:
+    case EventType::VineSetScore:
+        if (isVine_) vine_.onResult(ev, client.avatarId());
+        break;
+
     case EventType::RaceServerChoices:
         if (isRace_ && mg)
             race_.onSetServerChoices(mg->raceTurns, mg->numParticipants);

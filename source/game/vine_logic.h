@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include "game/pickups.h"
 
 namespace tt::game::vine {
 
@@ -9,7 +10,6 @@ constexpr int kNumVines = 20;          // VineGameGlobals.NumVines
 constexpr float kVineSpacing = 30.0f;  // VineXIncrement
 constexpr float kVineTopZ = 30.0f;     // VineHeight: the pivot every SwingVine hangs from
 constexpr float kGameDuration = 70.0f; // GameDuration
-constexpr float kBaseBonus = 5.0f;     // DistributedVineGameAI.checkForEndVine
 constexpr float kBonusPerSecond = 0.4f; // BonusPerSecondLeft
 constexpr float kGravity = -32.0f;     // DistributedVineGame.Gravity (applied as -Gravity)
 constexpr float kJumpSpeed = 64.0f;    // DistributedVineGame.JumpSpeed, scaled by the vine t
@@ -107,7 +107,20 @@ struct ReportedToon {
 bool reportedPosition(const ReportedToon& r, const VineSpec* course, float gameTime, float elapsed, float& outX,
                       float& outZ);
 
-// Final score calculation matching DistributedVineGameAI.py:checkForEndVine
-int calculateScore(int treasures, float timeLeft, bool reachedEnd);
+struct Results {
+    Pickups<kNumVines - 1> bananas;
+    uint32_t score = 0;
+    bool scored = false;
+
+    void setScore(uint32_t winner, uint32_t local, uint32_t points) {
+        if (winner && winner == local) {
+            score = points;
+            scored = true;
+        }
+    }
+};
+
+// Reference calculation for host comparisons. Live scores come from setScore.
+int calculateScore(int treasures, float timeLeft, bool reachedEnd, int hoodBonus);
 
 } // namespace tt::game::vine

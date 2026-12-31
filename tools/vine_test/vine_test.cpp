@@ -63,7 +63,7 @@ int main() {
         {5, 10.0f, true}, {10, 25.0f, true}, {15, 45.0f, true}
     };
     for (const auto& st : scoreTests) {
-        const int sc = calculateScore(st.treas, st.timeLeft, st.reached);
+        const int sc = calculateScore(st.treas, st.timeLeft, st.reached, 5); // Donald's Dock
         std::printf("score: treas=%2d time=%4.1f end=%d -> %2d\n", st.treas, st.timeLeft, int(st.reached), sc);
     }
 

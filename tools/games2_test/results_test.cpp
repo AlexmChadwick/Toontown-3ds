@@ -1,10 +1,12 @@
 // Exercise the production minigame decoder and scoring rules without a renderer.
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 #include <cstring>
 #define private public
 #include "net/client.h"
 #undef private
+#include "game/vine_logic.h"
 #include "game/catch_logic.h"
 #include "game/maze_logic.h"
 #include "game/pickups.h"
@@ -110,7 +112,28 @@ static void catchResults() {
     assert(!results.caught(schedule, 3, 42, 42));
 }
 
+static void vineResults() {
+    namespace vine = game::vine;
+    Minigame mg{};
+    for (int hood : {2000, 9000}) {
+        mg.trolleyZone = hood;
+        vine::Results results;
+        results.bananas.claim(0);
+        assert(results.bananas.resolve(0, 19, 43, 42));
+        assert(!results.bananas.resolve(0, 19, 42, 42) && !results.bananas.mine);
+        // Ten seconds left in Toontown Central and Donald's Dreamland.
+        int points = vine::calculateScore(0, 10, true, hood == 2000 ? 4 : 9);
+        packet.u32(42);
+        packet.u32(points);
+        deliver(mg, dc::DistributedVineGame::k_setScore);
+        results.setScore(mg.vineScoreAv, 42, mg.vineScoreVal);
+        results.setScore(43, 42, 99);
+        assert(results.scored && results.score == (hood == 2000 ? 8u : 13u));
+    }
+}
+
 int main() {
+    vineResults();
     catchResults();
     mazeResults();
     patternResults();

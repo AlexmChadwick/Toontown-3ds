@@ -212,10 +212,10 @@ bool reportedPosition(const ReportedToon& r, const VineSpec* course, float gameT
     return true;
 }
 
-int calculateScore(int treasures, float timeLeft, bool reachedEnd) {
+int calculateScore(int treasures, float timeLeft, bool reachedEnd, int hoodBonus) {
     int score = treasures;
     if (reachedEnd && timeLeft > 0.0f) {
-        int bonus = int(kBaseBonus + kBonusPerSecond * timeLeft);
+        int bonus = int(hoodBonus + kBonusPerSecond * timeLeft);
         if (bonus < 0) bonus = 0;
         score += bonus;
     }

@@ -78,9 +78,10 @@ void VineGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
 
     toon_ = {};
     vine::attachToVine(toon_, 0, course_[0], vine::swingAngle(course_[0], gameTime_), vine::kVineStartingT);
-    for (bool& taken : bananaTaken_) taken = false;
-    bananas_ = 0;
-    score_ = 1;
+    results_ = {};
+    announced_ = false;
+    sentClimbDir_ = 0;
+    lastClimbSendMs_ = 0;
 
     char path[96];
     std::snprintf(path, sizeof(path), "%svine_background.ttm", kDir);
@@ -106,7 +107,7 @@ void VineGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
 
     std::snprintf(lines_[0], sizeof(lines_[0]), "Vine: 1 / 20");
     std::snprintf(lines_[1], sizeof(lines_[1]), "Bananas: 0  (Time: 70 s)");
-    std::snprintf(lines_[2], sizeof(lines_[2]), "Jellybeans: 1");
+    lines_[2][0] = 0;
 }
 
 void VineGame::shutdown() {
@@ -306,13 +307,10 @@ void VineGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
         } else {
             // Banana pickup between vines (the treasure grab sphere).
             const int between = toon_.lastJumpVine;
-            if (between >= 0 && between < last && !bananaTaken_[between]) {
+            if (between >= 0 && between < last && !results_.bananas.hidden(between)) {
                 const float bananaX = between * vine::kVineSpacing + kBananaOffsetX;
                 if (std::abs(toon_.posX - bananaX) < kBananaGrabX && std::abs(toon_.posZ - bananaZ_[between]) < kBananaGrabZ) {
-                    bananaTaken_[between] = true;
-                    bananas_++;
-                    client.sendVineClaimTreasure(between);
-                    score_ = vine::calculateScore(bananas_, timeRemaining_, false);
+                    if (client.sendVineClaimTreasure(between)) results_.bananas.claim(between);
                 }
             }
 
@@ -326,7 +324,6 @@ void VineGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
                 if (caughtVine == last) {
                     toon_.state = vine::State::Finished;
                     client.sendVineReachedEndVine(int8_t(caughtVine));
-                    score_ = vine::calculateScore(bananas_, timeRemaining_, true);
                     done_ = true;
                 }
             }
@@ -334,8 +331,22 @@ void VineGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
     }
 
     std::snprintf(lines_[0], sizeof(lines_[0]), "Vine: %d / 20", toon_.currentVine + 1);
-    std::snprintf(lines_[1], sizeof(lines_[1]), "Bananas: %d  (Time: %d s)", bananas_, int(std::ceil(timeRemaining_)));
-    std::snprintf(lines_[2], sizeof(lines_[2]), "Jellybeans: %d", score_);
+    refreshResults();
+}
+
+void VineGame::onResult(const net::Event& event, uint32_t local) {
+    if (event.type == net::EventType::VineSetScore)
+        results_.setScore(event.doId, local, uint32_t(event.arg));
+    else
+        results_.bananas.resolve(uint32_t(event.arg), vine::kNumVines - 1, event.doId, local);
+    // The final vine stops movement before the score arrives.
+    refreshResults();
+}
+
+void VineGame::refreshResults() {
+    std::snprintf(lines_[1], sizeof(lines_[1]), "Bananas: %d  (Time: %d s)", results_.bananas.mine,
+                  int(std::ceil(timeRemaining_)));
+    if (results_.scored) std::snprintf(lines_[2], sizeof(lines_[2]), "Points: %u", unsigned(results_.score));
 }
 
 void VineGame::draw(render::Renderer& renderer) {
@@ -423,7 +434,7 @@ void VineGame::draw(render::Renderer& renderer) {
     }
     if (bananaModel_.loaded()) {
         for (int i = 0; i < vine::kNumVines - 1; ++i) {
-            if (bananaTaken_[i]) continue;
+            if (results_.bananas.hidden(i)) continue;
             Mtx_Identity(&m);
             Mtx_Translate(&m, i * vine::kVineSpacing + kBananaOffsetX, 0.0f, bananaZ_[i], true);
             Mtx_Scale(&m, kBananaScale, kBananaScale, kBananaScale);
