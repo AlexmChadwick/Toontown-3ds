@@ -21,13 +21,16 @@ else
     exit 1
 fi
 
-FLAGS=(-std=c++17 -Wall -Wextra -D__3DS__ -DARM11 -Os -mfloat-abi=soft -march=armv6k -mtune=mpcore -mtp=soft -fno-rtti -fno-exceptions)
+# Match the client build. Newlib exposes fmemopen in the GNU dialect.
+FLAGS=(-std=gnu++17 -Wall -Wextra -D__3DS__ -DARM11 -O2 -mfloat-abi=hard -march=armv6k -mtune=mpcore -mtp=soft -fno-rtti -fno-exceptions)
 INCS=(-I"$ROOT/source" -I"$INC_CTRU" -I"$INC_C3D" -I"$INC_C2D")
 
-"$CXX" "${FLAGS[@]}" -c "$ROOT/source/render/ui.cpp" -o /tmp/toontown-ui.o "${INCS[@]}"
-"$CXX" "${FLAGS[@]}" -c "$ROOT/tools/ui_size/check.cpp" -o /tmp/toontown-ui-size.o "${INCS[@]}"
+out=$(mktemp -d)
+trap 'rm -rf -- "$out"' EXIT
+"$CXX" "${FLAGS[@]}" -c "$ROOT/source/render/ui.cpp" -o "$out/toontown-ui.o" "${INCS[@]}"
+"$CXX" "${FLAGS[@]}" -c "$ROOT/tools/ui_size/check.cpp" -o "$out/toontown-ui-size.o" "${INCS[@]}"
 
-LINE="$(arm-none-eabi-nm -S /tmp/toontown-ui-size.o | awk '/kUiBytes/ {print $2}')"
+LINE="$(arm-none-eabi-nm -S "$out/toontown-ui-size.o" | awk '/kUiBytes/ {print $2}')"
 SIZE=$((16#$LINE))
 echo "sizeof(Ui)=$SIZE"
 if [ "$SIZE" -gt $((112 * 1024)) ]; then
