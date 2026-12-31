@@ -30,8 +30,8 @@ public:
     bool toonRunning() const { return true; } // swimming animation
     void camera(C3D_FVec* eye, C3D_FVec* target) const;
 
-    // fishSpawn: the AI spawned fish `fishCode` at `spawnerId` with lane offset `offset`.
-    void spawnFish(uint32_t fishCode, uint32_t spawnerId, uint32_t offset);
+    void spawnFish(const net::Event& ev, const net::Client& client, uint32_t nowMs);
+    void updateFish(uint32_t nowMs);
     // setCrabMoving(crabId, timestamp, rand1, rand2, crabX, dir); startMs is the timestamp, local.
     void moveCrab(int crabId, uint32_t startMs, int rand1, int rand2, int crabX, int dir);
 
@@ -39,7 +39,9 @@ public:
     bool isDone() const { return done_; }
 
 private:
-    static constexpr int kMaxFish = 24;
+    // Six lanes, at least 150 centiseconds between accepted spawns. Bear
+    // and nurse last 25 seconds, longer than even TTC's 22.5 second PBJ.
+    static constexpr int kMaxFish = diving::kNumSpawners * ((2500 + 149) / 150);
     static constexpr int kFishTypeCount = 6;
 
     world::BasicAssetBatch<14> assetBatch_;
@@ -52,7 +54,9 @@ private:
         uint16_t id = 0;     // the spawner's running count: the AI's fishArray key
         int dir = 1;
         float offset = 0.0f; // fishSpawn lane offset
-        float elapsed = 0.0f;
+        uint32_t startMs = 0;
+        float duration = 0;
+        bool expired(uint32_t nowMs) const { return int32_t(nowMs - startMs) >= duration * 1000; }
         float x = 0.0f;
         float z = 0.0f;
     };
@@ -72,6 +76,8 @@ private:
     int recoveries_ = 0;
 
     Fish fish_[kMaxFish];
+    int16_t lastSpawn_[diving::kNumSpawners] = {};
+    static void placeFish(Fish& f, uint32_t nowMs, float speedMult);
     uint16_t spawnCount_[diving::kNumSpawners] = {};
     // setGameReady's King Crabs (NUMCRABS per hood) on the seabed at z -40; each asks the AI
     // (getCrabMoving) for its next walk-and-leap Sequence once the last one ends.

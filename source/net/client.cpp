@@ -4338,12 +4338,13 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         if (!r.ok()) return false;
         if (announce) pushEventArg(EventType::DivingIncrementScore, m.divingScoreAv, int32_t(m.divingScoreNewSpot));
     } else if (fieldId == dc::DistributedDivingGame::k_fishSpawn) {
-        m.divingFishSpawnTs = r.i16();
-        m.divingFishSpawnCode = r.u32();
-        m.divingFishSpawnerId = r.u32();
-        m.divingFishSpawnOffset = r.u16();
-        if (!r.ok()) return false;
-        if (announce) pushEventArg(EventType::DivingFishSpawn, m.doId, int32_t((m.divingFishSpawnerId << 16) | (m.divingFishSpawnCode & 0xffff)));
+        const int16_t stamp = r.i16();
+        const uint32_t code = r.u32();
+        const uint32_t lane = r.u32();
+        const uint16_t offset = r.u16();
+        if (!r.ok() || code >= 6 || lane >= 6 || offset >= 10) return false;
+        if (announce) pushEventArg(EventType::DivingFishSpawn, uint16_t(stamp),
+                                   int32_t((uint32_t(offset) << 16) | (code << 8) | lane));
     } else if (fieldId == dc::DistributedDivingGame::k_setCrabMoving) {
         m.divingCrabId = r.u32();
         const int16_t ts = r.i16();

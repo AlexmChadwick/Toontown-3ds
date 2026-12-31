@@ -64,24 +64,54 @@ float fishHeading(int type, int dir) {
 }
 } // namespace
 
-void DivingGame::spawnFish(uint32_t fishCode, uint32_t spawnerId, uint32_t offset) {
-    // createFish returns nothing for an unknown code, so no fish id is used up.
-    if (fishCode >= uint32_t(kFishTypeCount) || spawnerId >= uint32_t(diving::kNumSpawners)) return;
-    const uint16_t id = spawnCount_[spawnerId]++;
+void DivingGame::spawnFish(const net::Event& ev, const net::Client& client, uint32_t nowMs) {
+    const int16_t stamp = int16_t(ev.doId);
+    const uint8_t lane = uint8_t(ev.arg);
+    const uint8_t code = uint8_t(uint32_t(ev.arg) >> 8);
+    if (lane >= diving::kNumSpawners || code >= kFishTypeCount) return;
+    // Filter per lane before assigning the running fish id, including across clock wrap.
+    if (spawnCount_[lane] && std::abs(int(int16_t(stamp - lastSpawn_[lane]))) < 150) return;
+    lastSpawn_[lane] = stamp;
+    Fish fish;
+    fish.active = true;
+    fish.type = code;
+    fish.spawner = lane;
+    fish.id = spawnCount_[lane]++;
+    fish.dir = diving::kSpawnerDir[lane];
+    fish.offset = float(uint32_t(ev.arg) >> 16);
+    fish.startMs = client.networkToLocal(stamp, nowMs);
+    fish.duration = kFishTypes[code].duration * kLagComp * (code == 2 || code == 4 ? 1.0f : speedMult_);
+    if (fish.expired(nowMs)) return;
     for (Fish& f : fish_) {
-        if (f.active) continue;
-        f = Fish{};
-        f.active = true;
-        f.type = uint8_t(fishCode);
-        f.spawner = uint8_t(spawnerId);
-        f.id = id;
-        f.dir = diving::kSpawnerDir[spawnerId];
-        f.offset = float(offset);
-        f.x = (spawnerId % 2 == 0) ? -kSpawnX : kSpawnX;
-        f.z = diving::kSpawnerZ[spawnerId];
+        if (f.active && !f.expired(nowMs)) continue;
+        f = fish;
+        placeFish(f, nowMs, speedMult_);
         return;
     }
-    TT_LOG("diving: fish pool full, spawn %u dropped", unsigned(id));
+    TT_LOG("diving: fish pool full, spawn %u dropped", unsigned(fish.id));
+}
+
+void DivingGame::placeFish(Fish& f, uint32_t nowMs, float speedMult) {
+    const float elapsed = std::max(0, int(int32_t(nowMs - f.startMs))) / 1000.0f;
+    const float t = elapsed / f.duration;
+    const float startX = f.dir > 0 ? -kSpawnX : kSpawnX;
+    f.x = startX + float(f.dir) * kFishCrossDist * t;
+    f.z = diving::kSpawnerZ[f.spawner];
+    if (f.type == 1) {
+        const float wave = kFishWavePeriod * kLagComp * speedMult;
+        const float phase = 2.0f * kPi * easeInOut(std::fmod(elapsed / wave, 1.0f)) + f.offset * 3.0f;
+        f.z += std::sin(phase) * kFishWaveAmplitude;
+    } else if (f.type == 0 || f.type == 3 || f.type == 5) {
+        f.z += (f.offset - 4.0f) / 2.0f * t;
+    }
+}
+
+void DivingGame::updateFish(uint32_t nowMs) {
+    for (Fish& f : fish_) {
+        if (!f.active) continue;
+        if (f.expired(nowMs)) f.active = false;
+        else placeFish(f, nowMs, speedMult_);
+    }
 }
 
 void DivingGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
@@ -265,31 +295,9 @@ void DivingGame::update(net::Client& client, const circlePosition& pad, u32 kDow
     // Update swimmer physics
     diving::updateSwimmer(swimmer_, inputX, inputZ, dt);
 
-    // AI fish: advance each crossing fish and hit-test the swimmer (the server counts the hit by
-    // the fish id and spawner, as DistributedDivingGame.fishCollision does).
+    updateFish(nowMs);
     for (Fish& f : fish_) {
         if (!f.active) continue;
-        // fishSpawn: bear and nurse cross in 20 * LAG_COMP, the rest scale with SPEEDMULT.
-        const float duration = kFishTypes[f.type].duration * kLagComp * (f.type == 2 || f.type == 4 ? 1.0f : speedMult_);
-        f.elapsed += dt;
-        if (f.elapsed >= duration) {
-            f.active = false;
-            continue;
-        }
-        const float t = f.elapsed / duration;
-        const float startX = (f.spawner % 2 == 0) ? -kSpawnX : kSpawnX;
-        f.x = startX + float(f.dir) * kFishCrossDist * t;
-        const float z0 = diving::kSpawnerZ[f.spawner];
-        if (f.type == 1) {
-            const float wave = kFishWavePeriod * kLagComp * speedMult_;
-            const float phase = 2.0f * kPi * std::fmod(f.elapsed / wave, 1.0f) + f.offset * 3.0f;
-            f.z = z0 + std::sin(phase) * kFishWaveAmplitude;
-        } else if (f.type == 0 || f.type == 3 || f.type == 5) {
-            f.z = z0 + (f.offset - 4.0f) / 2.0f * t;
-        } else {
-            f.z = z0;
-        }
-
         if (!hitPending_ && !recovering_ && swimmer_.freezeTimer <= 0.0f) {
             const float dx = swimmer_.x - f.x;
             const float dz = swimmer_.z - f.z;

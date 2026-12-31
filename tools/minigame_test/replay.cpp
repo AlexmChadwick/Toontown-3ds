@@ -352,8 +352,7 @@ static void dive() {
     assert(g.chests_[1].x == 7 && !g.chests_[1].owner && g.chests_[0].owner == 42);
     g.swimmer_.x = 0;
     g.swimmer_.z = 25;
-    g.spawnFish(0, 0, 4);
-    g.fish_[0].elapsed = 9;
+    g.spawnFish({EventType::DivingFishSpawn, uint16_t(-790), 4 << 16}, r.client, 1100);
     g.update(r.client, {}, 0, 0, 1100);
     auto fish = r.wire.last(dive::k_handleFishCollision);
     assert(fish.u32() == 42 && !fish.u32() && !fish.u32());
@@ -389,6 +388,51 @@ static void dive() {
     r.receive(recover);
     deliver();
     assert(g.recoveries_ == 2 && !g.swimmer_.hasTreasure && g.chests_[0].x == 7);
+}
+
+static void fishWaves() {
+    Round r;
+    r.mg.trolleyZone = 9000;
+    r.mg.started = false;
+    game::DivingGame g;
+    g.init(r.client, 10000, false);
+    auto spawn = [&](int ts, int lane, int type, int offset) {
+        r.receive({dc::DistributedDivingGame::k_fishSpawn, 12,
+                   {uint8_t(ts), uint8_t(ts >> 8), uint8_t(type), 0, 0, 0, uint8_t(lane), 0, 0, 0,
+                    uint8_t(offset), 0}});
+    };
+    auto deliver = [&](uint32_t now) {
+        Event ev;
+        while (r.client.pollEvent(ev)) g.spawnFish(ev, r.client, now);
+        g.updateFish(now);
+    };
+    auto live = [&]() {
+        int n = 0;
+        for (const auto& f : g.fish_) if (f.active) ++n;
+        return n;
+    };
+    for (int wave = 0; wave < 5; ++wave)
+        for (int lane = 0; lane < 6; ++lane)
+            spawn(1000 + wave * 160, lane, lane < 4 ? 0 : 3, lane);
+    spawn(1789, 0, 0, 9); // 149 centiseconds since the last accepted spawn
+    deliver(16400);
+    assert(live() == 30 && g.spawnCount_[0] == 5);
+    for (int i = 0; i < 30; ++i) assert(g.fish_[i].offset == i % 6);
+    assert(std::abs(g.fish_[0].x - 2) < .001f && std::abs(g.fish_[0].z - 23.72f) < .001f);
+    assert(g.fish_[24].x == -30);
+    r.mg.started = true;
+    r.mg.gameStartMs = 17000;
+    g.update(r.client, {}, 0, 0, 17000);
+    assert(std::abs(g.fish_[0].x - 5) < .001f);
+    g.init(r.client, 310000, false);
+    // Maximum lifetime in every lane bounds even mixes outside the stock selection tables.
+    for (int wave = 0; wave < 18; ++wave) {
+        for (int lane = 0; lane < 6; ++lane) spawn(31000 + wave * 150, lane, 2, 4);
+        deliver(310000 + wave * 1500);
+    }
+    assert(live() == 102 && g.spawnCount_[5] == 18);
+    deliver(361000);
+    assert(live() == 0);
 }
 
 static void thief() {
@@ -582,6 +626,7 @@ int main() {
     targetRetries();
     tug();
     dive();
+    fishWaves();
     thief();
     puts("Stock minigame replays passed");
 }

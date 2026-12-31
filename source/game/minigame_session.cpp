@@ -465,12 +465,7 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         }
         break;
     case EventType::DivingFishSpawn:
-        // arg = spawnerId << 16 | fishcode (net/client.cpp). The lane offset is only in the latest
-        // minigame state, which is the spawn that just arrived unless two land in one frame.
-        if (isDiving_) {
-            diving_.spawnFish(uint32_t(ev.arg) & 0xffffu, uint32_t(ev.arg) >> 16,
-                              mg ? mg->divingFishSpawnOffset : 0u);
-        }
+        if (isDiving_) diving_.spawnFish(ev, client, nowMs);
         break;
     // ---- games2 ----
 
@@ -489,6 +484,7 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
         return;
     }
     if (onStage() && stageTime_ >= 0.0f) stageTime_ += dt;
+    if (isDiving_ && (phase_ == Phase::Rules || phase_ == Phase::WaitStart)) diving_.updateFish(nowMs);
     u32 kDown = hidKeysDown();
     // Test-only physical button presses: use each game's regular input/sender path.
     const bool autoPress = autoPlay_ && phase_ == Phase::Play && int(inPhase * 2) != int((inPhase - dt) * 2);

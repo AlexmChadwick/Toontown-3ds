@@ -1014,10 +1014,6 @@ struct Minigame {
     uint32_t divingGrabbedChest = 0;
     uint32_t divingScoreAv = 0;
     uint32_t divingScoreNewSpot = 0;
-    int16_t divingFishSpawnTs = 0;
-    uint32_t divingFishSpawnCode = 0;
-    uint32_t divingFishSpawnerId = 0;
-    uint16_t divingFishSpawnOffset = 0;
     uint32_t divingCrabId = 0;
     int8_t divingCrabRand1 = 0;
     int8_t divingCrabRand2 = 0;
