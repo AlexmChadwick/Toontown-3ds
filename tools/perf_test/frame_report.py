@@ -1,6 +1,7 @@
 """Summarize a completed 3DS autotest log by target and scene."""
 import argparse
 from collections import defaultdict
+from itertools import groupby
 from pathlib import Path
 import re
 from statistics import mean
@@ -68,6 +69,14 @@ def check_timing(log, required):
 
 
 def check_motion(log):
+    steps = re.findall(r"autotest: step (\d+) '([^']+)'", log)
+    if steps != [(str(i), label) for i, label in enumerate(MOTION)]:
+        raise ValueError('expected only the seven motion steps in order')
+    # A step can span several windows. The first window is exempt from
+    # cadence checks, but its label still belongs to the motion route.
+    labels = (match[1] for match in PACE.finditer(log))
+    if tuple(label for label, _ in groupby(labels)) != MOTION:
+        raise ValueError('unexpected or out-of-order motion samples')
     return check_timing(log, MOTION)
 
 

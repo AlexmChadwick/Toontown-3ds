@@ -40,8 +40,23 @@ def window(label, counts='starts 60 late 0 longest 1'):
 startup = ('boot: Old 3DS, romfs 00000000\ndisplay: 60 fps target\n' +
            window('idle', 'starts 58 late 1 longest 71'))
 finish = 'autotest: finished\n'
-motion = startup + ''.join(window(step) for step in module['MOTION']) + finish
+steps = [f"autotest: step {i} '{label}'\n" for i, label in enumerate(module['MOTION'])]
+motion = startup + ''.join(record + window(label) for record, label in zip(steps, module['MOTION'])) + finish
 assert check_motion(motion) == 420
+assert check_motion(motion.replace(steps[2], window('run forward') + steps[2])) == 480
+for bad in (motion.replace(finish, window('stress 64 toons') + finish),
+            motion.replace(finish, "autotest: step 75 'stress 64 toons'\n" + finish),
+            motion.replace(steps[2], steps[2] * 2),
+            motion.replace(steps[2], '').replace(steps[3], steps[3] + steps[2]),
+            motion.replace(steps[4], ''),
+            motion.replace(steps[1], steps[1].replace('step 1', 'step 2')),
+            motion.replace(finish, window('walk (B)') + finish),
+            motion.replace('[idle]', '[stress 64 toons]', 2)):
+    try:
+        check_motion(bad)
+    except ValueError:
+        continue
+    raise AssertionError('accepted unexpected motion steps or samples at passing cadence')
 for bad in (log, motion + motion, motion.replace(finish, ''), motion.replace(window('idle'), ''),
             motion.replace(window('reverse'), ''), motion.replace('60 late 0 longest 1', '0 late 0 longest 0'),
             motion.replace(finish, 'shot: path ok\n' + finish),
