@@ -95,15 +95,23 @@ def cannon() -> None:
     import runpy
 
     constants = SimpleNamespace(**runpy.run_path(str(games / "CannonGameGlobals.py")))
+    tasks = Mock()
     ai = game(
         "Cannon",
-        "__playing _checkCannonRange setCannonLit",
+        "__playing _checkCannonRange setCannonLit setToonWillLandInWater",
+        taskMgr=tasks,
         CannonGameGlobals=constants,
     )
     ai.getCurrentGameTime = lambda: 61.25
     for ai.sender, label in [(43, "peerShot"), (42, "localShot")]:
         ai.setCannonLit(0, 72)
         record(ai, label, "setCannonWillFire")
+    ai.scoreDict = {}
+    ai.taskName = ai.toonLandedInWater = Mock()
+    ai.setToonWillLandInWater(66.65)
+    record(ai, "water", "announceToonWillLandInWater")
+    assert ai.scoreDict == {42: 10, 43: 10}
+    assert round(tasks.doMethodLater.call_args.args[0], 2) == 5.4
 
 
 cannon()
@@ -228,6 +236,11 @@ def tug() -> None:
     order = ai.avIdList.copy()
     RandomNumGen(1001).shuffle(order)
     assert order == [43, 42]
+    for count in (3, 4):
+        team = list(range(42, 42 + count))
+        RandomNumGen(1001).shuffle(team)
+        sides = ", ".join(str(int(team.index(42 + i) >= 2)) for i in range(count))
+        print(f"constexpr int sides{count}[] = {{{sides}}};")
     for side, ai.sender in enumerate(order):
         ai.reportPlayerReady(side)
     ai.enterSendGoSignal()
@@ -323,12 +336,12 @@ def thief() -> None:
     ai.cogHitBarrel(90200, 0, 0, 4.3, 4, 0)
     record(ai, "carry", "makeCogCarryBarrel")
     record(ai, "flee", "updateSuitGoal")
-    ai.pieHitSuit(42, 90300, 0, 4.3, 5, 0)
+    ai.pieHitSuit(42, 90500, 0, 4.3, 5, 0)
     record(ai, "pieDrop", "makeCogDropBarrel")
     record(ai, "pieReset", "updateSuitGoal")
     ai.chaseBarrel(0, 0)
-    ai.cogHitBarrel(90400, 0, 0, 4.3, 5, 0)
-    ai.cogAtReturnPos(90500, 0, 0)
+    ai.cogHitBarrel(90600, 0, 0, 4.3, 5, 0)
+    ai.cogAtReturnPos(91000, 0, 0)
     record(ai, "seekDropped", "updateSuitGoal")
     record(ai, "carryAgain", "makeCogCarryBarrel")
     record(ai, "fleeAgain", "updateSuitGoal")

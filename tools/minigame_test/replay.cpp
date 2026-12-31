@@ -44,7 +44,11 @@ struct Wire : Transport {
     }
     DatagramReader last(uint16_t field) const {
         DatagramReader r(bytes, size);
-        assert(r.u16() == msg::CLIENT_OBJECT_SET_FIELD && r.u32() == 1001 && r.u16() == field);
+        assert(r.u16() == msg::CLIENT_OBJECT_SET_FIELD && r.u32() == 1001);
+        const auto actual = r.u16();
+        if (actual != field) std::fprintf(stderr, "After %d sends expected field %u, got %u\n",
+                                          count, unsigned(field), unsigned(actual));
+        assert(actual == field);
         return r;
     }
     bool blocked = false;
@@ -110,7 +114,10 @@ static void cannon() {
     r.wire.blocked = false;
     g.update(r.client, {}, 0, .01f, 62510);
     auto report = r.wire.last(dc::DistributedCannonGame::k_setToonWillLandInWater);
-    assert(report.i32() == 6125 + std::lround(g.flight_.timeOfImpact * 100));
+    const int impact = report.i32();
+    assert(impact == 6125 + std::lround(g.flight_.timeOfImpact * 100));
+    r.receive(water);
+    assert(r.mg.cannonLandedAv == 42 && std::lround(r.mg.cannonLandTime * 100) == impact);
     assert(report.remaining() == 0);
     g.update(r.client, {}, 0, .01f, 69000);
     assert(g.isDone() && r.wire.count == 2);
@@ -186,6 +193,18 @@ static void tug() {
         r.receive(leftWins);
         g.update(r.client, {}, 0, .01f, 1700);
         assert(g.isDone() && strstr(g.line(0), slot ? "won" : "lost"));
+    }
+    for (int n : {3, 4}) {
+        for (int slot = 0; slot < n; ++slot) {
+            Round round(n);
+            round.client.avatarId_ += slot;
+            round.receive(teams);
+            game::TugGame game;
+            game.init(round.client, 1000, false);
+            game.update(round.client, {}, 0, 0, 1100);
+            auto side = round.wire.last(tug::k_reportPlayerReady).u8();
+            assert(side == (n == 3 ? sides3 : sides4)[slot]);
+        }
     }
     Round r(1);
     game::TugGame g;
@@ -288,35 +307,36 @@ static void thief() {
     auto contact = r.wire.last(thief::k_cogHitBarrel);
     assert(contact.i32() == 90200 && contact.i8() == 0 && contact.i8() == 0);
     assert(cog.carryingBarrel < 0);
-    g.update(r.client, {}, 0, .01f, 2100);
+    // A confirmed Toon hit blocks a throw until recovery finishes.
+    g.update(r.client, {}, KEY_A, .01f, 2100);
     assert(r.wire.count == 2);
     r.receive(carry);
     r.receive(flee);
     g.tx_ = 4.3f;
     g.ty_ = 8;
     g.th_ = 180;
-    g.update(r.client, {}, KEY_A, 0, 3000);
+    g.update(r.client, {}, KEY_A, 0, 5000);
     auto pie = r.wire.last(thief::k_throwingPie);
-    assert(pie.u32() == 42 && pie.i32() == 90300 && pie.i32() == 18000);
+    assert(pie.u32() == 42 && pie.i32() == 90500 && pie.i32() == 18000);
     assert(pie.i32() == 430 && pie.i32() == 800 && pie.i32() == 0);
-    g.update(r.client, {}, 0, .04f, 3001);
+    g.update(r.client, {}, 0, .04f, 5001);
     auto splat = r.wire.last(thief::k_pieHitSuit);
-    assert(splat.u32() == 42 && splat.i32() == 90300 && splat.i8() == 0);
+    assert(splat.u32() == 42 && splat.i32() == 90500 && splat.i8() == 0);
     assert(cog.hitPending && barrel.carriedByCog == 0);
     r.receive(pieDrop);
     r.receive(pieReset);
-    g.update(r.client, {}, 0, 0, 3100);
+    g.update(r.client, {}, 0, 0, 5100);
     assert(!cog.hitPending && cog.pos.x == 35 && barrel.carriedByCog < 0 && barrel.pos.y == 5);
     r.receive(seekDropped);
     r.receive(carryAgain);
     r.receive(fleeAgain);
-    g.update(r.client, {}, 0, 5, 5000);
+    g.update(r.client, {}, 0, 5, 10000);
     assert(cog.pos.x == 14 && cog.pos.y == 28 && !barrel.stolen);
     auto back = r.wire.last(thief::k_cogAtReturnPos);
-    assert(back.i32() == 90500 && back.i8() == 0 && back.i8() == 0);
+    assert(back.i32() == 91000 && back.i8() == 0 && back.i8() == 0);
     r.receive(stolen);
     r.receive(theftDrop);
-    g.update(r.client, {}, 0, .01f, 5100);
+    g.update(r.client, {}, 0, .01f, 10100);
     assert(barrel.stolen && cog.carryingBarrel == -1 && !strcmp(g.line(0), "Barrels: 3/4"));
 }
 
