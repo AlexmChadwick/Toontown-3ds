@@ -1,8 +1,8 @@
 """Stage the complete game in a fresh RomFS without touching developer files."""
 import argparse
-from pathlib import Path
 import shutil
 import struct
+from pathlib import Path
 
 ZONES = (1000, 1100, 1200, 1300, 2000, 2100, 2200, 2300, 3000, 3100, 3200, 3300,
          4000, 4100, 4200, 4300, 5000, 5100, 5200, 5300, 6000, 8000, 9000, 9100,
@@ -11,14 +11,23 @@ ZONES = (1000, 1100, 1200, 1300, 2000, 2100, 2200, 2300, 3000, 3100, 3200, 3300,
 # GolfGlobals.HoleInfo indexes layouts, including alternate blockers on
 # the same terrain. The older 18 holeN files do not satisfy these paths.
 GOLF_HOLES = range(36)
-GROUPS = set("""animprops audio boss butterfly chars clerks cogbldg cogdo estate
-factory fishing golf interiors level minigames mint props racing stage suit toon zones""".split())
-FORMATS = set(""".gph .tta .ttm .jnt .ttc .tlf .tz .tmap .tsnd .box .tcb .tlv .ttx
-.pts .kkd .tmz .trc .trt .tcp .tsp .tsb .tap .thq .ttp .bcfnt""".split())
-TABLES = set("""boss/ceo_scene.bin boss/cfo_npcs.bin boss/cj_npcs.bin boss/cj_scene.bin
-boss/vp_npcs.bin boss/vp_scene.bin cogbldg/suit_exterior.bin cogdo/maze_cells.bin
-cogdo/maze_coolers.bin cogdo/points.bin cogdo/shop_owners.bin estate/estate_spec.bin
-factory/level_spec.bin mint/room_spec.bin stage/room_spec.bin""".split())
+GROUPS = {
+    "animprops", "audio", "boss", "butterfly", "chars", "clerks", "cogbldg", "cogdo", "estate",
+    "factory", "fishing", "golf", "interiors", "level", "minigames", "mint", "props", "racing",
+    "stage", "suit", "toon", "zones",
+}
+FORMATS = {
+    ".gph", ".tta", ".ttm", ".jnt", ".ttc", ".tlf", ".tz", ".tmap", ".tsnd", ".box", ".tcb",
+    ".tlv", ".ttx", ".pts", ".kkd", ".tmz", ".trc", ".trt", ".tcp", ".tsp", ".tsb", ".tap",
+    ".thq", ".ttp", ".bcfnt",
+}
+TABLES = {
+    "boss/ceo_scene.bin", "boss/cfo_npcs.bin", "boss/cj_npcs.bin", "boss/cj_scene.bin",
+    "boss/vp_npcs.bin", "boss/vp_scene.bin", "cogbldg/suit_exterior.bin", "cogdo/maze_cells.bin",
+    "cogdo/maze_coolers.bin", "cogdo/points.bin", "cogdo/shop_owners.bin",
+    "estate/estate_spec.bin", "factory/level_spec.bin", "mint/room_spec.bin",
+    "stage/room_spec.bin",
+}
 BOOT = {"audio/ttc_nbrhood.tsnd", "ttc_sz.ttm", "fonts/impress.bcfnt", "fonts/mickey.bcfnt"}
 ANCHORS = {f"boss/{boss}_lobby_anchor.txt" for boss in ("ceo", "cfo", "cj", "vp")}
 

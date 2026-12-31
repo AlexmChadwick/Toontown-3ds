@@ -1,9 +1,9 @@
 """Run with python3 -B tools/release/test_stage_game.py. No game data needed."""
-from pathlib import Path
 import shutil
 import struct
 import tempfile
 import unittest
+from pathlib import Path
 
 if __package__:
     from . import build_full_3dsx as homebrew

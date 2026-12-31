@@ -2,14 +2,15 @@
 import argparse
 import hashlib
 import os
-from pathlib import Path
 import struct
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 if __package__:
-    from . import stage_game, verify_content as rom
+    from . import stage_game
+    from . import verify_content as rom
 else:
     import stage_game
     import verify_content as rom

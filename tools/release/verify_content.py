@@ -9,11 +9,11 @@ title.app after verification. Hash consistency does not authenticate signatures.
 import argparse
 import hashlib
 import os
-from pathlib import Path
 import struct
 import sys
 import tempfile
-
+from contextlib import nullcontext
+from pathlib import Path
 
 CHUNK = 1024 * 1024
 END = 0xFFFFFFFF
@@ -220,8 +220,7 @@ def verify(f, stage, extract=None):
         require(not os.path.lexists(extract), f"output already exists: {extract}")
         require(stage.resolve() not in extract.resolve().parents, "keep extraction outside staging")
     sha = hashlib.sha256()
-    out = tempfile.NamedTemporaryFile(dir=extract.parent) if extract is not None else None
-    try:
+    with (tempfile.NamedTemporaryFile(dir=extract.parent) if extract is not None else nullcontext()) as out:
         for pos in range(0, n, CHUNK):
             buf = read(f, base + pos, min(n - pos, CHUNK))
             sha.update(buf)
@@ -231,9 +230,6 @@ def verify(f, stage, extract=None):
         if out is not None:
             out.flush()
             os.link(out.name, extract)
-    finally:
-        if out is not None:
-            out.close()
     print(f"PASS RomFS: {info[0]} files, {info[1]} subdirectories, {info[2]} payload bytes")
     print(f"PASS TMD, NCCH RomFS and IVFC hashes. NCCH: {n} bytes, SHA-256 {sha.hexdigest()}")
     if extract is not None:
