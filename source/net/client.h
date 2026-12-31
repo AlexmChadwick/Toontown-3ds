@@ -950,6 +950,18 @@ struct Minigame {
     bool active;
 
     // ---- game-specific minigame state ----
+    // MinigameGlobals.getSafezoneId / getDifficulty, including forced games.
+    uint32_t safezone() const {
+        return zoneOverride > 0 ? uint32_t(zoneOverride) : trolleyZone / 1000 * 1000;
+    }
+    float difficulty() const {
+        if (difficultyOverride != kNoDifficultyOverride) return difficultyOverride / 65536.0f;
+        constexpr uint32_t zones[] = {2000, 1000, 5000, 4000, 3000, 9000};
+        for (int i = 0; i < 6; ++i)
+            if (zones[i] == safezone()) return i / 5.0f;
+        return 0;
+    }
+
     // Cannon:
     float cannonZRot[kMinigamePlayers] = {};
     // Every cannon starts at CANNON_ANGLE_MIN (cannonPositionDict = [0, ANGLE_MIN], DistributedCannonGame.py).

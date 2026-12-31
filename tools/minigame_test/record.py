@@ -75,3 +75,17 @@ def pairing() -> None:
 
 
 pairing()
+
+
+def cannon() -> None:
+    import runpy
+    constants = SimpleNamespace(**runpy.run_path(str(games / "CannonGameGlobals.py")))
+    ai = game("Cannon", "__playing _checkCannonRange setCannonLit",
+              CannonGameGlobals=constants)
+    ai.getCurrentGameTime = lambda: 61.25
+    for ai.sender, label in [(43, "peerShot"), (42, "localShot")]:
+        ai.setCannonLit(0, 72)
+        record(ai, label, "setCannonWillFire")
+
+
+cannon()

@@ -4963,7 +4963,7 @@ bool Client::sendCannonToonWillLandInWater(float landTime) {
     if (!minigame_.active) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, minigame_.doId, DistributedCannonGame, setToonWillLandInWater);
-    w.i32(int32_t(landTime * 100.0f));
+    w.i32(int32_t(landTime * 100.0f + 0.5f));
     return finish(w);
 }
 

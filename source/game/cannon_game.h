@@ -42,12 +42,14 @@ public:
 
 private:
     world::BasicAssetBatch<8> assetBatch_;
-    enum class State : uint8_t { Aiming, Flying, Landed, Won };
+    enum class State : uint8_t { Aiming, Lit, Flying, Landed, Won };
 
     State state_ = State::Aiming;
     bool done_ = false;
     bool autoPlay_ = false;
-    uint32_t startMs_ = 0;
+    float previousFire_ = -1.0f;
+    float impactTime_ = 0.0f;
+    bool reportPending_ = false;
     uint32_t stateMs_ = 0;
     uint32_t lastBroadcastMs_ = 0;
 

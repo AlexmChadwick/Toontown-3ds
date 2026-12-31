@@ -42,11 +42,7 @@ void CannonGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
         }
     }
 
-    float diff = 0.0f;
-    if (mg && mg->difficultyOverride != net::kNoDifficultyOverride) {
-        diff = mg->difficultyOverride / 65536.0f;
-    }
-
+    const float diff = mg ? mg->difficulty() : 0.0f;
     uint32_t seed = mg ? mg->doId : 1001;
     RandomNumGen rng(seed);
     towerPos_ = cannongame::getTowerPosition(rng, diff);
@@ -54,7 +50,7 @@ void CannonGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     state_ = State::Aiming;
     done_ = false;
     autoPlay_ = autoPlay;
-    startMs_ = nowMs;
+    reportPending_ = false;
     stateMs_ = nowMs;
     lastBroadcastMs_ = nowMs;
 
@@ -95,7 +91,9 @@ void CannonGame::shutdown() {
 
 void CannonGame::update(net::Client& client, const circlePosition& pad, u32 kDown, float dt, uint32_t nowMs) {
     const float cx = cannongame::cannonX(slot_, numPlayers_);
-    const float inGameSec = static_cast<int>(nowMs - startMs_) / 1000.0f;
+    const auto* mg = client.minigame();
+    if (!mg || !mg->started) return;
+    const float inGameSec = int32_t(nowMs - mg->gameStartMs) / 1000.0f;
     const int timeLeft = static_cast<int>(cannongame::kGameTime - inGameSec);
 
     switch (state_) {
@@ -164,22 +162,32 @@ void CannonGame::update(net::Client& client, const circlePosition& pad, u32 kDow
         toonZ_ = cannongame::kCannonZ;
         toonH_ = zRot_;
 
-        if (kDown & KEY_A) {
-            client.sendCannonLit(zRot_, angle_);
-            flight_ = cannongame::calcFlight(cx, zRot_, angle_, towerPos_);
-            if (flight_.hitWhat == cannongame::HitType::Water) {
-                client.sendCannonToonWillLandInWater(flight_.timeOfImpact);
-            }
-            state_ = State::Flying;
-            stateMs_ = nowMs;
-            camPullback_ = 20.0f; // info['maxCamPullback'] = CAMERA_PULLBACK_MIN
-            TT_LOG("cannon_game: fired (rot=%.1f, ang=%.1f), impact in %.2fs (hit=%d)", zRot_, angle_, flight_.timeOfImpact, int(flight_.hitWhat));
+        if ((kDown & KEY_A) && client.sendCannonLit(zRot_, angle_)) {
+            previousFire_ = mg->cannonFired[slot_] ? mg->cannonFireTime[slot_] : -1.0f;
+            state_ = State::Lit;
+            snprintf(lines_[0], sizeof(lines_[0]), "Fuse lit!");
         }
         break;
     }
 
+    case State::Lit: {
+        // setCannonWillFire supplies game seconds and the quantized launch angles.
+        const float fire = mg->cannonFireTime[slot_];
+        if (!mg->cannonFired[slot_] || fire <= previousFire_ || fire > inGameSec) break;
+        zRot_ = mg->cannonZRot[slot_];
+        angle_ = mg->cannonAngle[slot_];
+        flight_ = cannongame::calcFlight(cx, zRot_, angle_, towerPos_);
+        impactTime_ = fire + flight_.timeOfImpact;
+        reportPending_ = flight_.hitWhat == cannongame::HitType::Water;
+        camPullback_ = 20.0f;
+        state_ = State::Flying;
+        TT_LOG("cannon_game: fire %.2f impact %.2f hit %d", fire, impactTime_, int(flight_.hitWhat));
+        [[fallthrough]];
+    }
     case State::Flying: {
-        const float t = std::fmin(static_cast<int>(nowMs - stateMs_) / 1000.0f, flight_.timeOfImpact);
+        if (reportPending_ && client.sendCannonToonWillLandInWater(impactTime_)) reportPending_ = false;
+        const float remaining = std::fmax(0.0f, impactTime_ - inGameSec);
+        const float t = std::fmax(0.0f, flight_.timeOfImpact - remaining);
         const cannongame::Vec3 pos = cannongame::trajectoryPos(flight_.startPos, flight_.startVel, t);
         const cannongame::Vec3 vel = cannongame::trajectoryVel(flight_.startVel, t);
 
@@ -222,14 +230,13 @@ void CannonGame::update(net::Client& client, const circlePosition& pad, u32 kDow
         lines_[1][0] = 0;
         snprintf(lines_[2], sizeof(lines_[2]), "Time: %d", timeLeft > 0 ? timeLeft : 0);
 
-        if (t >= flight_.timeOfImpact) {
+        if (remaining == 0 && !reportPending_) {
             if (flight_.hitWhat == cannongame::HitType::Water) {
                 state_ = State::Won;
                 done_ = true;
                 toonZ_ = towerPos_.z + cannongame::kTowerHeight;
                 snprintf(lines_[0], sizeof(lines_[0]), "SPLASH! Direct hit on the tower!");
-                snprintf(lines_[1], sizeof(lines_[1]), "You earned %d jellybeans!", flight_.score);
-                TT_LOG("cannon_game: landed in water, score %d", flight_.score);
+                lines_[1][0] = 0;
             } else {
                 state_ = State::Landed;
                 stateMs_ = nowMs;
@@ -265,7 +272,7 @@ void CannonGame::toonPose(float* x, float* y, float* z, float* h) const {
     *y = toonY_;
     *z = toonZ_;
     *h = toonH_;
-    if(state_==State::Aiming) {
+    if(state_ == State::Aiming || state_ == State::Lit) {
         C3D_Mtx barrel;Mtx_Identity(&barrel);
         Mtx_Translate(&barrel,toonX_,toonY_,toonZ_+cannongame::kBarrelPivotZ,true);
         Mtx_RotateZ(&barrel,zRot_*kPi/180,true);Mtx_RotateX(&barrel,angle_*kPi/180,true);
@@ -338,7 +345,7 @@ void CannonGame::draw(render::Renderer& renderer) {
 
 void CannonGame::applyAnimation(world::ToonAvatar& avatar) const {
     using namespace world;
-    avatar.setHeadOnly(state_==State::Aiming);
+    avatar.setHeadOnly(state_ == State::Aiming || state_ == State::Lit);
     // DistributedCannonGame.__loadToonInCannon: the head sits in the barrel at (0, 6, 0) with
     // hpr (0, -45, 0), so its world pitch is the barrel pitch minus 45.
     avatar.setHeadPitch(angle_-45);

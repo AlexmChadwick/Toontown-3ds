@@ -6,6 +6,7 @@
 #include <cstring>
 #define private public
 #include "game/pairing_game.h"
+#include "game/cannon_game.h"
 #undef private
 #include "net/dc_generated.h"
 #include "net/msg_types.h"
@@ -85,7 +86,32 @@ static void pairing() {
     assert(g.flips_ == 3 && g.pendingCard_ == -1 && r.wire.count == 2);
 }
 
+static void cannon() {
+    Round r;
+    game::CannonGame g;
+    g.init(r.client, 100, false);
+    g.towerPos_ = {-6, 28, 0};
+    g.angle_ = 72;
+    g.update(r.client, {}, KEY_A, .01f, 62000);
+    assert(r.wire.count == 1 && r.wire.last(dc::DistributedCannonGame::k_setCannonLit).i32() == 0);
+    r.receive(peerShot);
+    g.update(r.client, {}, KEY_A, .01f, 62200);
+    assert(r.wire.count == 1 && !g.toonRunning());
+    r.receive(localShot);
+    r.wire.blocked = true;
+    g.update(r.client, {}, 0, .01f, 62500);
+    assert(g.toonRunning() && g.reportPending_);
+    r.wire.blocked = false;
+    g.update(r.client, {}, 0, .01f, 62510);
+    auto report = r.wire.last(dc::DistributedCannonGame::k_setToonWillLandInWater);
+    assert(report.i32() == 6125 + std::lround(g.flight_.timeOfImpact * 100));
+    assert(report.remaining() == 0);
+    g.update(r.client, {}, 0, .01f, 69000);
+    assert(g.isDone() && r.wire.count == 2);
+}
+
 int main() {
     pairing();
+    cannon();
     puts("Stock minigame replays passed");
 }
