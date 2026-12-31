@@ -4,7 +4,7 @@
 # Output (default dist/sd/, merge it into the root of the SD card):
 #   3ds/toontown3ds/toontown3ds.3dsx        Homebrew Launcher app
 #   3ds/toontown3ds/data/...                baked SD data set (zones, interiors, toon, audio, chars, ...)
-#   3ds/toontown3ds/server.txt              placeholder server config (created once, never overwritten)
+#   3ds/toontown3ds/server.txt              server config template (created once, never overwritten)
 #
 # The .cia is not part of this tree: install it with FBI (see README.md "Install on a 3DS").
 #
@@ -66,16 +66,16 @@ if [ ! -e "$APPDIR/server.txt" ]; then
 # One key=value per line; '#' starts a comment. Unknown keys and a missing file are fine
 # (defaults come from source/core/config.h).
 #
-# Replace host with the LAN IP of the computer running tools/server/start.sh.
+# To use a local server, uncomment these lines and set the computer's LAN IP.
 # On a 3DS, 127.0.0.1 means the console itself, so it will not reach your PC.
-host=192.168.1.20
-port=7198
+# host=192.168.1.20
+# port=7198
 # Leave token unset for a separate guest account per SD card.
 # Set token= to your own development account name to reuse it.
-# 1 = connect to the server above; 0 = offline (no network at all).
+# 1 = connect using the built-in server or your override. 0 = offline.
 online=1
 EOF
-    echo "created $APPDIR/server.txt (placeholder: edit host=)"
+    echo "created $APPDIR/server.txt (using the built-in server)"
 else
     echo "kept existing $APPDIR/server.txt"
 fi

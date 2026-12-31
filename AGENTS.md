@@ -1034,7 +1034,7 @@ ref/resources/*.jpg ─┘      ├─ dna.py        DNA text parser + storage r
 | `tools/server/` | local Open Toontown server (`setup.sh` on macOS, `setup_linux.sh` on Linux x86_64, `start.sh`, `stop.sh`, `smoke_test.py` bot) |
 | `tools/pipeline/ttm_pool.py` | one shared `textures.ttp` per model directory (interiors), TTM v2; `tz.py <files>` repacks `.tz` to v3 |
 | `tools/dev/azahar_test.sh` | unattended Old 3DS emulator pass (restores the user's Azahar config) |
-| `tools/dev/make_sd_package.sh` | assembles `dist/sd/` (3DSX + SD data set + placeholder `server.txt`) for the SD card; rsync, no network |
+| `tools/dev/make_sd_package.sh` | assembles `dist/sd/` with the 3DSX and SD data set using rsync. The `server.txt` template keeps built-in defaults and preserves existing settings. |
 | `tools/pipeline/bake_sky.py` | the hood skies (TT_sky + its two cloud groups, BR_sky, MM_sky, DL_sky, cog_sky) → `romfs/baked/sky/*.ttm` |
 | `tools/pipeline/bake_cog_exterior.py` | the street look of a Cog-owned building: suit landmarks, suit walls / door, cab icons (`data/cogbldg`), cogdo walls for field offices, per street `<zone>.tsb` hide boxes + Cog flats and `<zone>_cogsign.ttm` signs (Cog building and field office) (`docs/design/cogbuildings.md`) |
 | `tools/pipeline/bake_hq_elevators.py` | the Cog HQ elevators upstream loads at run time (factory, mint / DA office with their sign text, VP / CFO / CJ / CEO lobby elevators) → `data/cogbldg/hqelev_*` + per zone `<zone>.thq` / `<zone>_hqsign.ttm`; drawn while the server's elevator exists (`docs/design/cogbuildings.md`) |

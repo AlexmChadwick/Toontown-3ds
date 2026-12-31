@@ -128,7 +128,7 @@ installation. The full 3DSX still needs a console check.
 
 ### Assemble a developer SD card
 
-To assemble the SD-card tree (the 3DSX, the SD data set and a placeholder `server.txt`)
+To assemble the SD-card tree (the 3DSX, the SD data set and a `server.txt` template)
 in `dist/sd/`, run `make` and then:
 ```bash
 tools/dev/make_sd_package.sh
@@ -177,7 +177,9 @@ sdmc:/3ds/toontown3ds/server.txt        server settings (see below)
    online=1            # 0 = offline, no network at all
    ```
 
-   Without a local override the client uses the server in `source/core/config.h`.
+   Fresh SD packages use the server in `source/core/config.h`. If an older
+   package left the example `host=192.168.1.20` in your settings, comment
+   out that line to use the built-in server.
    On first online startup without a token, it saves a guest ID in
    `sdmc:/3ds/toontown3ds/guest.bin`. Keep this file to return to your Toons.
    Give each friend a fresh install. Sharing a guest file or token means sharing

@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 import struct
+import subprocess
 import tempfile
 import unittest
 
@@ -94,6 +95,21 @@ class StageGame(unittest.TestCase):
                     self.stage()
                 self.assertFalse(self.dest.exists())
                 path.write_bytes(original)
+
+    @unittest.skipUnless(shutil.which("rsync"), "SD packaging requires rsync")
+    def test_sd_package_defaults(self):
+        package = Path(__file__).resolve().parents[1] / "dev/make_sd_package.sh"
+        app = self.data.parent / "test.3dsx"
+        write(app)
+        command = ["bash", str(package), "--src", str(self.data), "--3dsx", str(app),
+                   "--out", str(self.dest)]
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+        server = self.dest / "3ds/toontown3ds/server.txt"
+        self.assertNotRegex(server.read_text(), r"(?m)^\s*(host|port|token)\s*=")
+        custom = "host=127.0.0.1\nport=7100\ntoken=existing\n"
+        server.write_text(custom)
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+        self.assertEqual(server.read_text(), custom)
 
     def test_reject_non_game_data(self):
         for name in ("data/zones/2000.tz", "toon/other.bin", "audio/data/other.ttm",
