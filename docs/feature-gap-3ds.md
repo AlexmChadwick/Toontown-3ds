@@ -16,21 +16,7 @@ source coverage, with server limitations called out separately. They do
 not certify visual parity, device performance or a live multiplayer win.
 Historical runs in `docs/test-log.md` used development settings in some cases.
 
-## Changes since the audit
-
 The 109 ratings include 46 Implemented, 32 Partial and 31 Missing.
-
-All eight HQ rides now retain the assigned destination across a seat
-clear or full send queue. Facilities, VP and CFO restore the Toon to
-render when the scene is ready. CJ and CEO keep the Toon visible.
-See the [boarding protocol and Linux replay](design/bosses.md#entry-authority-and-departure)
-and [checks for each QA finding](qa-fixes-3ds-gap.md).
-
-The disguise page now uses the stock part masks and shows full readiness
-at level 50. Its hints point to the Factory for Sellbot parts and to
-ToonTasks for the other three suits. See `tools/gen_disguise_tables.py`,
-`ui/book_pages/page_disguise.cpp` and `tools/book_test/disguise_draw.cpp`.
-These are display changes. The server still decides who can board.
 
 ## Places, tasks and services
 
@@ -145,39 +131,29 @@ identify layouts. The actual ride must use the server's dynamic zone.
 | Cog buildings | Implemented | `world/cog_buildings.cpp`, `world/cog_interior.cpp` and `main.cpp` handle takeovers, seats, floors, battles, reserves and victor return. See `building/DistributedSuitInteriorAI.py`. The street elevator uses its building and seat, separate from targeted HQ rides. |
 | Cogdominiums and Field Offices | Partial | `world/cogdo_runtime.cpp` and `world/cogdo_maze.cpp` support the maze and suite battle used by `cogdominium/DistributedCogdoInteriorAI.py`. Flying is absent, crane and boardroom are development paths. See `docs/design/cogdo.md`. |
 | Sellbot courtyard 11000, lobby 11100, factory approach 11200 | Implemented | `coghq/SellbotCogHQLoader.py`, `tools/pipeline/bake_coghq.py` and `world/transition.cpp` cover Oak Street, the tunnels and lobby. |
-| Sellbot Factory 11500, front and side | Partial | `coghq/DistributedFactoryAI.py`. `world/level.cpp` and `world/level_games.cpp` implement the factory, switches, crates, lifts and foreman. `CogBuildings::update` could lose the assigned zone after seat clearing. |
+| Sellbot Factory 11500, front and side | Partial | `coghq/DistributedFactoryAI.py`. `world/level.cpp` and `world/level_games.cpp` implement the factory, switches, crates, lifts and foreman. |
 | Cashbot yard 12000 and lobby 12100 | Implemented | `coghq/CashbotCogHQLoader.py`, `world/cashbot_trains.cpp` and `world/transition.cpp` cover the train yard and lobby. |
-| Cashbot Coin, Dollar and Bullion Mints 12500, 12600, 12700 | Partial | `coghq/DistributedMintAI.py`. `net/client.cpp` maps all three entrances. `tools/pipeline/bake_facility_floors.py`, `net/client_level.cpp` and `world/level.cpp` supply rooms, hazards and battles. At baseline a cleared seat could discard the Mint assignment. |
+| Cashbot Coin, Dollar and Bullion Mints 12500, 12600, 12700 | Partial | `coghq/DistributedMintAI.py`. `net/client.cpp` maps all three entrances. `tools/pipeline/bake_facility_floors.py`, `net/client_level.cpp` and `world/level.cpp` supply rooms, hazards and battles. |
 | Lawbot plaza 13000, lobby 13100 and office exterior 13200 | Implemented | `coghq/LawbotCogHQLoader.py`, `tools/pipeline/bake_coghq.py` and `world/transition.cpp` cover the two plaza door destinations. |
-| Lawbot DA Offices A to D, 13300 to 13600 | Partial | `coghq/LawOfficeManagerAI.py:20,43-48` creates the stage. `coghq/DistributedStageAI.py:40,115` drives rooms and floor changes. `world/level.cpp`, `world/level_games.cpp` and `net/client_level.cpp` cover floors, lasers, cameras and battles. At baseline the exterior elevator could lose the assignment. |
+| Lawbot DA Offices A to D, 13300 to 13600 | Partial | `coghq/LawOfficeManagerAI.py:20,43-48` creates the stage. `coghq/DistributedStageAI.py:40,115` drives rooms and floor changes. `world/level.cpp`, `world/level_games.cpp` and `net/client_level.cpp` cover floors, lasers, cameras and battles. |
 | Bossbot hub 10000 and lobby 10100 | Implemented | `coghq/BossbotCogHQLoader.py`, `tools/pipeline/bake_coghq.py` and `world/transition.cpp` cover the MiniGolf tunnel and lobby. |
-| Bossbot Cog Golf, Front Three, Middle Six, Back Nine 10500 to 10700 | Partial | `coghq/DistributedCountryClubAI.py`. `world/level.cpp`, `world/level_games.cpp` and `net/client_level.cpp` handle mazes, moles, greens, floors and battles. At baseline a cleared kart seat could discard the assignment. |
+| Bossbot Cog Golf, Front Three, Middle Six, Back Nine 10500 to 10700 | Partial | `coghq/DistributedCountryClubAI.py`. `world/level.cpp`, `world/level_games.cpp` and `net/client_level.cpp` handle mazes, moles, greens, floors and battles. |
 | Stock boarding parties | Missing | `building/DistributedBoardingPartyAI.py` defines invitations, acceptance, kick, leave, group board and Go. `net/client.cpp` has individual elevator requests. No stock party controller or invite UI. See `hood/CashbotHQDataAI.py` for party creation. |
-| Sellbot VP | Partial | `suit/DistributedSellbotBossAI.py`. `world/boss_battle.cpp`, `world/boss_logic.cpp` and `net/client_boss.cpp` cover two Cog rounds, cage, pies, hatch stuns and reward. At baseline seat clearing could prevent entry. The introduction omits the Toon walk-in (`docs/design/bosses.md`). |
-| Cashbot CFO | Partial | `suit/DistributedCashbotBossAI.py`. `world/boss_battle.cpp`, `world/cfo_mechanics.cpp` and `net/client_cfo.cpp` cover Cogs, crane, goons, safes and reward confirmation. The CFO shared the VP entry bug at baseline. `world/cfo_logic.cpp` approximates the cable and the earned unite lacks a use action. |
+| Sellbot VP | Partial | `suit/DistributedSellbotBossAI.py`. `world/boss_battle.cpp`, `world/boss_logic.cpp` and `net/client_boss.cpp` cover two Cog rounds, cage, pies, hatch stuns and reward. The introduction omits the Toon walk-in (`docs/design/bosses.md`). |
+| Cashbot CFO | Partial | `suit/DistributedCashbotBossAI.py`. `world/boss_battle.cpp`, `world/cfo_mechanics.cpp` and `net/client_cfo.cpp` cover Cogs, crane, goons, safes and reward confirmation. `world/cfo_logic.cpp` approximates the cable and the earned unite lacks a use action. |
 | Lawbot CJ | Partial | `suit/DistributedLawbotBossAI.py`. `world/cj_battle.cpp`, `world/cj_logic.cpp` and `net/client_cj.cpp` implement boarding, Cogs, jury cannons, evidence and scales. Chair hits use simplified boxes. No action to spend the resulting summons. |
 | Bossbot CEO | Partial | `suit/DistributedBossbotBossAI.py`. `world/ceo_battle.cpp`, `world/ceo_logic.cpp` and `net/client_ceo.cpp` handle waiters, belts, feeding, diner fights, water, golf and pink slips. Only eight nearest seated diners are displayed. Full multiplayer serving through payout needs verification. |
 
 ### Boarding and progression
 
-1. Stock `building/DistributedBossElevatorAI.py:20-40`,
-   `coghq/DistributedFactoryElevatorExtAI.py:32-33`,
-   `DistributedMintElevatorExtAI.py:40-42`,
-   `DistributedLawOfficeElevatorExtAI.py:32-33` and
-   `DistributedCogKartAI.py:42-44` send a destination to each rider.
-   `building/DistributedElevatorAI.py:144-151` immediately broadcasts
-   `fillSlotN(0, 0)`. Forced group travel also sends a targeted zone.
-2. `Client::applyCogElevatorField` accepts a normal assignment only on
-   the requested or confirmed elevator. At the audit revision `CogBuildings::update` required
-   `aboard` and `BossBattle::board` required a seat for a regular VP/CFO
-   trip. Both could run after the seat cleared. `CjBattle::board` and
-   `CeoBattle::board` already used the targeted message. A seat by itself
-   must never manufacture an HQ destination.
+The four facility ratings include a shared entry limitation at the audited
+revision. Clearing the seat could drop a rider's assigned zone. See the
+[boarding protocol](design/bosses.md#entry-authority-and-departure).
 
 | Feature | Status | Stock contract, client evidence and gap |
 |---|---|---|
-| Suit parts and disguises | Partial | `net/client_book.cpp` receives masks. `world/suits.cpp`, `world/remote_toons.cpp` and `main.cpp` render full or rental suits. At baseline `ui/book_pages/page_disguise.cpp` counted low contiguous bits. With the actual `coghq/CogDisguiseGlobals.py` masks it showed 5/10 Sellbot, 9/12 Cashbot, 11/14 Lawbot and 17/17 Bossbot for complete suits. Its hints also missed `quest/Quests.py` suit part rewards. |
-| Merits, Cogbucks, Jury Notices, Stock Options and promotions | Partial | `ui/disguise_tables.h` and `page_disguise.cpp` show rank and thresholds. At baseline both required a positive threshold to say ready. A level 50 top suit needs zero. Stock `toon/DistributedToonAI.py:1420-1426` accepts merits at or above the requirement. This display error is independent of server admission. |
+| Suit parts and disguises | Partial | `net/client_book.cpp` receives masks and `world/suits.cpp` renders disguises. The audited `ui/book_pages/page_disguise.cpp` missed noncontiguous parts from `coghq/CogDisguiseGlobals.py` and the task rewards in `quest/Quests.py`. |
+| Merits, Cogbucks, Jury Notices, Stock Options and promotions | Partial | The audited `ui/disguise_tables.h` and `ui/book_pages/page_disguise.cpp` excluded the zero requirement at level 50 from readiness. See `toon/DistributedToonAI.py:1420-1426`. |
 | VP SOS cards | Implemented | `net/client_book.cpp`, `ui/book_pages/page_sos.cpp`, `ui/battle_panel.cpp` and `world/battle.cpp` list rescued Toons and call an eligible NPC by ID. See `shtiker/NPCFriendPage.py` and `battle/MovieNPCSOS.py`. |
 | CFO unites | Missing | `BossBattle::frame` confirms a reward. No owned charge list, Resistance menu or `reqSCResistance` sender in `net/client.cpp` or `ui/chat_menu.cpp`. See `speedchat/TTSCResistanceMenu.py` and `toon/DistributedToonAI.py`. |
 | CJ summons | Partial | `net/client_boss.cpp` receives and counts summons. `ui/book_pages/page_cogs.cpp` lacks the single Cog, building and invasion use dialog of `shtiker/SummonCogDialog.py`. |
