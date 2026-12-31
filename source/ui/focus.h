@@ -30,10 +30,13 @@
 #endif
 typedef uint32_t u32;
 typedef uint8_t u8;
+#ifndef TT_TOUCHPOSITION_DEFINED
+#define TT_TOUCHPOSITION_DEFINED
 struct touchPosition {
     uint16_t px;
     uint16_t py;
 };
+#endif
 #endif
 
 namespace tt::ui {
