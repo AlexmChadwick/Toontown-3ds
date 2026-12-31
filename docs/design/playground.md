@@ -34,7 +34,7 @@ party hats are **not** created: `findFishingSpots` and `findPartyHats` return `[
 (`ai/ToontownAIRepository.py:405-409`).
 
 Interior zones are `branch - branch%100 + 500 + block`
-(`building/DistributedBuildingMgrAI.py:199`), which gives **2513–2522** for the TTC
+(`building/DistributedBuildingMgrAI.py:199`), which gives **2513-2522** for the TTC
 playground. The DNA blocks are `szNN:` in `phase_4/dna/toontown_central_sz.dna`:
 
 | Block | Building | building_type |
@@ -75,7 +75,7 @@ Subclasses add their own `setMovie` signatures:
 | PartyPerson (1882) | `(uint8, uint32, uint32, uint32[], int16)` | `answer(uint8)` |
 
 Mode constants are in `toon/NPCToons.py:9-36`:
-- `QUEST_MOVIE_*` 0–11
+- `QUEST_MOVIE_*` 0-11
 - `PURCHASE_MOVIE_*`
 - `SELL_MOVIE_*`
 
@@ -111,10 +111,10 @@ NPCs in TTC (`toon/NPCToons.py:250-592`, names at `toonbase/TTLocalizerEnglish.p
 | 2516 | 2003 Professor Pete |
 | 2518 | 2005 Librarian Larry |
 | 2519 (gag shop) | 2006 and 2011 clerks |
-| 2520 (HQ) | 2007–2010, type `NPC_HQ` |
+| 2520 (HQ) | 2007-2010, type `NPC_HQ` |
 | 2521 (clothing) | 2004 Tammy, the tailor |
-| 2522 (pet shop) | 2013–2015 pet clerks |
-| 2513 (Toon Hall) | 2018–2020 scientists |
+| 2522 (pet shop) | 2013-2015 pet clerks |
+| 2513 (Toon Hall) | 2018-2020 scientists |
 
 **Interaction trigger.**
 - The trigger is an intangible `CollisionTube` from (0, 1, 0) to (0, 1, 5), radius
@@ -224,7 +224,7 @@ On the client:
 - Gag shop, pet shop and HQ furniture and colours are also seeded by `zoneId`
   (DistributedGagshopInterior.py:24-90). Because the seed is just the zone id, **the
   baker can reproduce each interior offline** by running the same Python RNG, and emit
-  one `.tz` per interior zone (2513–2522).
+  one `.tz` per interior zone (2513-2522).
 - Door origins: `door_origin` exists in every interior. `hqTT.bam` has `door_origin_0/1`
   and `door_trigger_0/1`. Standard exterior door triggers are made by DNA `door` nodes
   (DNADoor in libtoontown), so **the DNA baker must emit a trigger volume plus an origin
@@ -432,7 +432,7 @@ local catches that never reach the collection). What it draws follows `Distribut
    (:168-182).
 
 The graph is in `CCharPaths.py:5-48`:
-- Nodes a–i, for example a = (17, -17, 4.025) and f = (-106.15, -4, -2.5).
+- Nodes a-i, for example a = (17, -17, 4.025) and f = (-106.15, -4, -2.5).
 - Waypoint lists per edge, each with a raycast flag.
 - Copy it verbatim into a C++ table.
 
@@ -476,6 +476,6 @@ Effort is in focused dev-days and assumes the Phase 3 networking and toon pipeli
 | 6 | Doors → interiors (gag shop, HQ, toon interiors baked per zone id) | Med-High | 4 | 2 days baker (seeded RNG, triggers/origins), 2 days client FSM |
 | 7 | Mickey walking + chat | Med (charm) | 3 | 54-joint skinning split is the cost |
 | 8 | NPC interaction (avatarEnter → setMovie bubble → setMovieDone) | Low until quests/shops exist | 1 | |
-| 9 | Trolley boarding + one forced minigame + PurchaseManager | High | 8–12 | Boarding 2 d; per-minigame 3–5 d; purchase screen 3 d |
-| — | Fishing | n/a | — | Server-side stubs: do not build |
-| — | Butterflies, knock-knock doors, party gate | Low | — | Skip |
+| 9 | Trolley boarding + one forced minigame + PurchaseManager | High | 8-12 | Boarding 2 d; per-minigame 3-5 d; purchase screen 3 d |
+| - | Fishing | n/a | - | Server-side stubs: do not build |
+| - | Butterflies, knock-knock doors, party gate | Low | - | Skip |

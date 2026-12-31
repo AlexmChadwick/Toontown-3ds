@@ -113,8 +113,8 @@ Required-field order in ENTER_OBJECT follows declaration order (inherited fields
   tart/fruitpieslice/creampieslice/fruitpie/creampie/cake/cake. Squirt is
   flower/waterglass/waterballoon/bottle/firehose/stormcloud/stormcloud.
 - Accuracy is in `AvPropAccuracy` (:581): throw 75, squirt 95.
-- Damage ranges are in `AvPropDamage` (:638): throw L0 4–6, squirt L0 3–4.
-- The group/single target table is `AvPropTargetCat` (:689). Throw L0–4 and squirt L0–4
+- Damage ranges are in `AvPropDamage` (:638): throw L0 4-6, squirt L0 3-4.
+- The group/single target table is `AvPropTargetCat` (:689). Throw L0-4 and squirt L0-4
   are single target.
 
 **Special "track" values** (`battle/BattleBase.py:25-35`):
@@ -242,11 +242,11 @@ Required-field order in ENTER_OBJECT follows declaration order (inherited fields
 |---|---|---|---|
 | FaceOff | Suit taunts for 3.5 s. Suit walks and toon runs to slot 0 over `dist/4.8` s (`BattleBase.py:252-257`, `DistributedBattle.py:73-152`) | `faceOffDone` (only toons[0]) | `faceoffTime + 3.5 + 2.0` (`DistributedBattleAI.py:54-63`) |
 | WaitForInput | Show the gag menu and a 20 s countdown (`CLIENT_INPUT_TIMEOUT`, `TTLocalizerEnglishProperty.py:9`) | `requestAttack` / `toonRequestRun` / `timeout` | 22 s (`BattleBase.py:162`) → movie with what was chosen |
-| MakeMovie | nothing (0.8 s delay when there are >1 toons) | — | — |
+| MakeMovie | nothing (0.8 s delay when there are >1 toons) | - | - |
 | PlayMovie | Play `setMovie` (§5) | `movieDone` | `12·(toons+NPC) + 12·suits + 2` s; 5 s after the first responder (:1276-1289, :938-957) |
-| WaitForJoin | transient | — | — |
+| WaitForJoin | transient | - | - |
 | Reward | Play the victory/reward panel (§7) | `rewardDone` | 120 s (`REWARD_TIMEOUT`); 5 s after the first responder |
-| Resume | Leave the battle and go back to walk | — | — |
+| Resume | Leave the battle and go back to walk | - | - |
 
 - The battle object is deleted after Resume (`DistributedBattleAI.py:125-133`).
 - `battleId` goes back to 0 (`DistributedBattleBaseAI.py:1660-1664`).
@@ -488,15 +488,15 @@ assets. All were verified with `find`.
 | Work | Effort |
 |---|---|
 | Suit bake (suitC + heads + 8 animations, dept textures) | 2 d |
-| Suit DO + path (port of the libtoontown path search; the fallback is 1 d) | 3–4 d |
+| Suit DO + path (port of the libtoontown path search; the fallback is 1 d) | 3-4 d |
 | Battle protocol / FSM / setMembers / setMovie decoders, plus dcgen work | 3 d |
 | Gag UI (bottom screen) + timer | 2 d |
 | Movie playback (2 gags + generic suit attack + death) | 3 d |
 | Reward panel | 1 d |
-| **Total** | **≈14–15 dev-days** |
+| **Total** | **≈14-15 dev-days** |
 
 Full parity (all 7 tracks × 7 levels, lure/trap state, around 100 suit attacks, multi-toon
-join/adjust, SOS/NPC/pets, building battles) is **≈60–90 dev-days**, and it is
+join/adjust, SOS/NPC/pets, building battles) is **≈60-90 dev-days**, and it is
 particle-heavy.
 
 ## Client implementation status (street cogs walking, no battles)
@@ -559,7 +559,7 @@ the authoritative spec is the docstring of `tools/pipeline/bake_suit_paths.py`:
 | Edge | 6 each | u16 start index, u16 end index, u16 zone (the visgroup it is in) |
 | Battle cell | 16 each | u16 zone, u8 width, u8 height, f32 x y z |
 
-The 17 files total 115 KB (4–10 KB each); at runtime one graph is resident (about 10 KB).
+The 17 files total 115 KB (4-10 KB each); at runtime one graph is resident (about 10 KB).
 Output is in `sdmc-out/3ds/toontown3ds/data/zones/<2100,2200,2300,1100,1200,1300,3100,3200,
 3300,4100,4200,4300,5100,5200,5300,9100,9200>.tsp` (gitignored; regenerate with
 `.venv/bin/python -I tools/pipeline/bake_suit_paths.py`).

@@ -360,7 +360,7 @@ Path report (durations and waypoint coordinates are in each file):
 | goofy_9000.paths | 13 | 24 | 5.2 |
 | pluto_4000.paths | 26 | 56 | 5.5 |
 
-## Offline test record — 2026-10-23
+## Offline test record - 2026-10-23
 
 - Full bake: 18 CharDNA types, 30 models, 112 exact-12-Hz clips, 24 path files,
   644 exported directed edges. All supported AnimDict entries are present.
