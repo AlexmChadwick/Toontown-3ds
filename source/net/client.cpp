@@ -4205,9 +4205,11 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         m.tugTypeReceived = true;
         if (announce) pushEventArg(EventType::TugGameType, m.doId, (m.tugGameType << 8) | m.tugSuitType);
     } else if (fieldId == dc::DistributedTugOfWarGame::k_sendGoSignal) {
-        const uint16_t bytes = r.u16();
-        r.skip(bytes);
-        if (!r.ok()) return false;
+        if (r.u16() != 2) return false;
+        const uint8_t first = r.u8();
+        const uint8_t second = r.u8();
+        if (!r.ok() || first > 1 || second != 1 - first) return false;
+        m.tugFirstButton = first;
         m.tugGo = true;
         if (announce) pushEvent(EventType::TugGoSignal, m.doId);
     } else if (fieldId == dc::DistributedTugOfWarGame::k_sendStopSignal) {

@@ -51,6 +51,9 @@ private:
     bool readySent_ = false;
     uint32_t startMs_ = 0;
     uint32_t lastUpdateMs_ = 0;
+    uint32_t rateTickMs_ = 0;
+    float autoTimer_ = 0;
+    int padDirection_ = -1;
 
     int slot_ = 0;
     int numPlayers_ = 1;

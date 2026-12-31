@@ -982,6 +982,7 @@ struct Minigame {
     float tugOffsets[kMinigamePlayers] = {};
     float tugSuitOffset = 0.0f;
     bool tugGo = false;
+    uint8_t tugFirstButton = 0;
     bool tugStopped = false;
 
     // Ring:

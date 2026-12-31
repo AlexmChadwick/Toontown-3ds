@@ -265,9 +265,19 @@ static void tug() {
         assert(g.cogs(nullptr, 1) == 0);
         r.receive(tugGo);
         g.update(r.client, {}, 0, 0, 1300);
-        g.update(r.client, {}, KEY_A, .01f, 1550);
+        g.update(r.client, {}, KEY_B, .01f, 1310); // wrong first
+        g.update(r.client, {}, KEY_DLEFT, .01f, 1320);
+        g.update(r.client, {}, KEY_A, .01f, 1330); // alias of Left
+        assert(g.tracker_.rate() == 0 && g.tracker_.expected() == 1);
+        g.update(r.client, {}, 0, .01f, 1400);
+        assert(g.tracker_.rate() == 1);
+        g.update(r.client, {}, 0, .01f, 1550);
         auto force = r.wire.last(tug::k_reportCurrentKeyRate);
         assert(force.u32() == 1 && force.i16() > 0);
+        g.update(r.client, {}, KEY_DRIGHT, .01f, 1560);
+        g.update(r.client, {}, KEY_B, .01f, 1570);
+        g.update(r.client, {}, 0, .01f, 1600);
+        assert(g.tracker_.rate() == 2 && g.tracker_.expected() == 0);
         r.receive(rightFalls);
         g.update(r.client, {}, 0, .01f, 1600);
         assert(r.wire.last(tug::k_reportEndOfContest).u8() == 1 && !g.isDone());
@@ -275,6 +285,19 @@ static void tug() {
         g.update(r.client, {}, 0, .01f, 1700);
         assert(g.isDone() && strstr(g.line(0), slot ? "won" : "lost"));
     }
+    Round reversed;
+    reversed.receive(teams);
+    reversed.receive({tug::k_sendGoSignal, 4, {2, 0, 1, 0}});
+    game::TugGame reverse;
+    reverse.init(reversed.client, 1000, false);
+    reverse.update(reversed.client, {}, 0, 0, 1000);
+    reverse.update(reversed.client, {}, KEY_A, 0, 1010);
+    assert(reverse.tracker_.expected() == 1);
+    reverse.update(reversed.client, {}, KEY_B, 0, 1020);
+    reverse.update(reversed.client, {}, 0, 0, 1100);
+    assert(reverse.tracker_.rate() == 1 && reverse.tracker_.expected() == 0);
+    reverse.update(reversed.client, {}, 0, 0, 2100);
+    assert(reverse.tracker_.rate() == 0);
     for (int n : {3, 4}) {
         for (int slot = 0; slot < n; ++slot) {
             Round round(n);

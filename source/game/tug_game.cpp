@@ -66,7 +66,8 @@ void TugGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     startMs_ = nowMs;
     lastUpdateMs_ = nowMs;
     suitOffset_ = 0.0f;
-    tracker_.reset();
+    autoTimer_ = 0;
+    padDirection_ = -1;
 
     readySent_ = false; // reportPlayerReady waits for setGameStart (see update)
 
@@ -127,7 +128,8 @@ void TugGame::update(net::Client& client, const circlePosition& pad, u32 kDown, 
         if (!readySent_) readySent_ = client.sendTugPlayerReady(side(slot_));
         if (readySent_ && mg->tugGo) {
             state_ = State::Tugging;
-            startMs_ = lastUpdateMs_ = nowMs;
+            startMs_ = lastUpdateMs_ = rateTickMs_ = nowMs;
+            tracker_.reset(mg->tugFirstButton);
         }
         return;
     }
@@ -138,28 +140,25 @@ void TugGame::update(net::Client& client, const circlePosition& pad, u32 kDown, 
     const int timeLeft = static_cast<int>(tuggame::kGameDuration - elapsedSec);
 
     if (state_ == State::Tugging) {
-        // Player input: alternate Left / Right or A / B
-        if (kDown & KEY_DLEFT) tracker_.press(0);
-        else if (kDown & KEY_DRIGHT) tracker_.press(1);
-        else if (kDown & KEY_A) tracker_.press(2);
-        else if (kDown & KEY_B) tracker_.press(3);
-        else if (pad.dx < -70) tracker_.press(0);
-        else if (pad.dx > 70) tracker_.press(1);
-
-        // AutoPlay: press keys automatically at ideal rate
-        if (autoPlay_) {
-            static float autoTimer = 0.0f;
-            static int autoKey = 0;
-            autoTimer += dt;
-            const float interval = 1.0f / (idealRate > 0 ? idealRate : 6.0f);
-            if (autoTimer >= interval) {
-                autoTimer = 0.0f;
-                autoKey = 1 - autoKey;
-                tracker_.press(autoKey);
-            }
+        while (nowMs - rateTickMs_ >= 100 && rateTickMs_ - startMs_ < 40000) {
+            rateTickMs_ += 100;
+            tracker_.tick(tuggame::targetRateAt((rateTickMs_ - startMs_) / 1000.0f));
         }
 
-        tracker_.update(dt, idealRate);
+        const int direction = pad.dx < -70 ? 0 : pad.dx > 70 ? 1 : -1;
+        if (kDown & (KEY_DLEFT | KEY_A)) tracker_.press(0);
+        else if (kDown & (KEY_DRIGHT | KEY_B)) tracker_.press(1);
+        else if (direction >= 0 && direction != padDirection_) tracker_.press(direction);
+        padDirection_ = direction;
+
+        if (autoPlay_) {
+            autoTimer_ += dt;
+            const float interval = 1.0f / idealRate;
+            if (autoTimer_ >= interval) {
+                autoTimer_ -= interval;
+                tracker_.press(tracker_.expected());
+            }
+        }
 
         // Send current key rate every 0.2s
         if ((nowMs - lastUpdateMs_) >= 200) {
@@ -186,7 +185,7 @@ void TugGame::update(net::Client& client, const circlePosition& pad, u32 kDown, 
             return;
         }
 
-        snprintf(lines_[0], sizeof(lines_[0]), "Pull! Alternate Left / Right");
+        snprintf(lines_[0], sizeof(lines_[0]), "Next: %s", tracker_.expected() ? "Right or B" : "Left or A");
         snprintf(lines_[1], sizeof(lines_[1]), "Speed: %d (Target: %.0f)", tracker_.rate(), idealRate);
         snprintf(lines_[2], sizeof(lines_[2]), "Time: %d", timeLeft > 0 ? timeLeft : 0);
     }

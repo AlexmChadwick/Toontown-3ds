@@ -88,51 +88,41 @@ class KeyTracker {
 public:
     static constexpr int kMaxKeys = 32;
 
-    void reset() {
-        count_ = 0;
-        lastButton_ = -1;
+    void reset(int first) {
+        count_ = rate_ = 0;
+        expected_ = first;
         rateMatchAward_ = 0.0f;
     }
 
     void press(int button) {
-        if (button != lastButton_) {
-            lastButton_ = button;
-            if (count_ < kMaxKeys) {
-                // insert at head
-                for (int i = count_; i > 0; --i) ttl_[i] = ttl_[i - 1];
-                ttl_[0] = 1.0f;
-                count_++;
-            }
-        }
+        if (button != expected_ || count_ == kMaxKeys) return;
+        expected_ = 1 - expected_;
+        ttl_[count_++] = 1.0;
     }
 
-    void update(float dt, float idealRate) {
-        // Decay active keys
-        int newCount = 0;
+    // __updateKeyPressRateTask uses Python doubles and samples every 0.1 s.
+    void tick(float idealRate) {
+        int live = 0;
         for (int i = 0; i < count_; ++i) {
-            ttl_[i] -= dt;
-            if (ttl_[i] > 0.0f) {
-                ttl_[newCount++] = ttl_[i];
-            }
+            ttl_[i] -= 0.1;
+            if (ttl_[i] > 0) ttl_[live++] = ttl_[i];
         }
-        count_ = newCount;
-
-        const int rate = count_;
-        const int idealInt = static_cast<int>(idealRate);
-        if (rate == idealInt || rate == idealInt + 1) {
-            rateMatchAward_ += 0.3f * (dt / 0.1f);
-        } else {
+        count_ = rate_ = live;
+        if (rate_ == idealRate || rate_ == idealRate + 1)
+            rateMatchAward_ += 0.3f;
+        else
             rateMatchAward_ = 0.0f;
-        }
     }
 
-    int rate() const { return count_; }
+    int expected() const { return expected_; }
+    int rate() const { return rate_; }
     float award() const { return rateMatchAward_; }
 
 private:
-    float ttl_[kMaxKeys] = {};
+    double ttl_[kMaxKeys] = {};
     int count_ = 0;
-    int lastButton_ = -1;
+    int rate_ = 0;
+    int expected_ = 0;
     float rateMatchAward_ = 0.0f;
 };
 
