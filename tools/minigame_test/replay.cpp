@@ -512,7 +512,7 @@ static void mazeClaims() {
     g.numSuits_ = 0;
     g.numTreasures_ = 2;
     const auto& pos = game::maze::maze().treasures[0];
-    g.toonX_ = pos[0];
+    g.toonX_ = pos[0] - 1; // stay outside the adjacent treasure's 2.14-unit radius
     g.toonY_ = pos[1];
     r.wire.blocked = true;
     g.update(r.client, {}, 0, 0, 1100);
