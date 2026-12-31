@@ -7,6 +7,7 @@ inline u64 osGetTime() { return 0; }
 struct C2D_Image;
 struct C2D_Text { std::string str; };
 using C2D_Font = void*;
+constexpr u32 C2D_Color32(u8 r, u8 g, u8 b, u8 a) { return u32(r) | u32(g) << 8 | u32(b) << 16 | u32(a) << 24; }
 using C2D_TextBuf = int*;
 constexpr int C2D_WithColor = 1, C2D_WordWrap = 2, C2D_AlignLeft = 0;
 inline C2D_TextBuf C2D_TextBufNew(size_t) { return new int; }

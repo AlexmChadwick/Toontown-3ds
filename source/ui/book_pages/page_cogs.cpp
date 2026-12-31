@@ -89,8 +89,8 @@ void PageCogs::draw(float x, float y, float w, float h, const BookDrawContext& b
         const float tx = kDeptX + d * kDeptStep;
         theme::button(tx, on ? kDeptY : kDeptY + 2, kDeptW, kDeptH + (on ? 2 : 0), on ? kPanel[2][d] : kPanel[0][d],
                       theme::shade(on ? kPanel[2][d] : kPanel[0][d], 0.6f), false, 5.0f);
-        text_.centered(tx + kDeptW * 0.5f, (on ? kDeptY : kDeptY + 2) + 1, theme::kTextSmall,
-                       on ? theme::kInk : theme::kInkSoft, kDeptW - 6, "%s", kDeptNames[d]);
+        text_.centered(tx + kDeptW * 0.5f, (on ? kDeptY : kDeptY + 2) + 1, theme::kTextSmall, theme::kInk, kDeptW - 6, "%s",
+                       kDeptNames[d]);
     }
 
     constexpr float kGap = 3.0f;
@@ -114,8 +114,8 @@ void PageCogs::draw(float x, float y, float w, float h, const BookDrawContext& b
         text_.centered(cx + cellW * 0.5f, cy + 41, theme::kTextTiny, theme::kInk, cellW - 6, "%s",
                        kCogNames[activeDept_][i]);
         if (status >= net::kCogDefeated)
-            text_.centered(cx + cellW * 0.5f, cy + 54, theme::kTextTiny, tier ? theme::kRedDark : theme::kInkSoft,
-                           cellW - 6, "%u of %d", count, kCogQuotas[tier ? 1 : 0][i]);
+            text_.centered(cx + cellW * 0.5f, cy + 54, theme::kTextTiny, theme::kInk, cellW - 6, "%u of %d",
+                           count, kCogQuotas[tier ? 1 : 0][i]);
     }
 
     // The radars (SuitPage.CogRadar / BuildingRadar), once earned from the Cog Suit quotas.

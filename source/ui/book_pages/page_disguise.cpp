@@ -87,8 +87,8 @@ void PageDisguise::draw(float x, float y, float w, float h, const BookDrawContex
         const u32 face = on ? kPanelGold[d] : kPanel[d];
         theme::button(tx, on ? kDeptY : kDeptY + 2, kDeptW, kDeptH + (on ? 2 : 0), face, theme::shade(face, 0.6f),
                       false, 5.0f);
-        text_.centered(tx + kDeptW * 0.5f, (on ? kDeptY : kDeptY + 2) + 1, theme::kTextSmall,
-                       on ? theme::kInk : theme::kInkSoft, kDeptW - 6, "%s", kDeptNames[d]);
+        text_.centered(tx + kDeptW * 0.5f, (on ? kDeptY : kDeptY + 2) + 1, theme::kTextSmall, theme::kInk, kDeptW - 6, "%s",
+                       kDeptNames[d]);
     }
     const int dept = activeDept_;
     const uint8_t type = bdc.book ? (bdc.book->cogTypes[dept] & 7) : 0;

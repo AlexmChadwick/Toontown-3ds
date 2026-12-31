@@ -1,5 +1,6 @@
 // Record the face under each bottom-screen label using the real panel draw and input paths.
 #include "ui/battle_panel.h"
+#include "ui/book_pages/page_cogs.h"
 #include "ui/book_pages/page_disguise.h"
 #include "ui/disguise_tables.h"
 #include "ui/inventory_art.h"
@@ -32,17 +33,18 @@ void C2D_DrawText(const C2D_Text* t, int, float x, float y, float, float sx, flo
     float w, h;
     C2D_TextGetDimensions(t, sx, sy, &w, &h);
     assert(x >= 0 && x + w <= 320 && y >= 0 && y + h <= 240);
-    x += w / 2;
     y += h / 2;
-    for (auto it = faces.rbegin(); it != faces.rend(); ++it) {
-        if (x < it->x || x >= it->x + it->w || y < it->y || y >= it->y + it->h) continue;
+    // Sample along the whole label: a meter can end under any of its glyphs.
+    for (int i = 0; i <= 16; ++i) {
+        const float px = x + w * (0.02f + 0.06f * i);
+        auto it = faces.rbegin();
+        while (it != faces.rend() && (px < it->x || px >= it->x + it->w || y < it->y || y >= it->y + it->h)) ++it;
+        assert(it != faces.rend() && "missing label face");
         assert(it->color == background && ink == foreground);
         double a = luminance(ink), b = luminance(it->color);
         assert((std::max(a, b) + 0.05) / (std::min(a, b) + 0.05) >= 4.5);
-        ++matches;
-        return;
     }
-    assert(false && "missing label face");
+    ++matches;
 }
 
 namespace tt::ui::theme {
@@ -52,14 +54,26 @@ void roundRect(float x, float y, float w, float h, float, u32 color, float) {
 void button(float x, float y, float w, float h, u32 face, u32, bool, float, float) {
     faces.push_back({x, y, w, h, face});
 }
-void textCentered(const C2D_Text& t, float x, float y, float scale, u32 color, float, float z) {
+void textCentered(const C2D_Text& t, float x, float y, float scale, u32 color, float maxW, float z) {
     float w;
     C2D_TextGetDimensions(&t, scale, scale, &w, nullptr);
+    if (maxW > 0 && w > maxW) {
+        scale *= maxW / w;
+        w = maxW;
+    }
     C2D_DrawText(&t, 0, x - w / 2, y, z, scale, scale, color);
 }
 void sky(float, float) {}
-void paper(float, float, float, float, float, u32, u32, float) {}
-void textFit(const C2D_Text&, float, float, float, u32, float, float) {}
+void paper(float x, float y, float w, float h, float, u32 fill, u32 edge, float) {
+    faces.push_back({x, y, w, h, edge});
+    faces.push_back({x + 2, y + 2, w - 4, h - 4, fill});
+}
+void textFit(const C2D_Text& t, float x, float y, float scale, u32 color, float maxW, float z) {
+    float w;
+    C2D_TextGetDimensions(&t, scale, scale, &w, nullptr);
+    if (maxW > 0 && w > maxW) scale *= maxW / w;
+    C2D_DrawText(&t, 0, x, y, z, scale, scale, color);
+}
 u32 shade(u32 c, float) { return c; }
 u32 mix(u32 c, u32, float) { return c; }
 }
@@ -114,8 +128,57 @@ static void checkMerits() {
     page.shutdown();
 }
 
+// Every department tab on both pages, with each department selected in turn.
+template <class Page>
+static void checkTabs() {
+    constexpr u32 kFace[4] = {theme::rgb(204, 199, 196), theme::rgb(191, 199, 204), theme::rgb(191, 209, 201),
+                              theme::rgb(210, 194, 196)};
+    constexpr u32 kGold[4] = {theme::rgb(230, 185, 82), theme::rgb(210, 185, 115), theme::rgb(204, 191, 83),
+                              theme::rgb(223, 172, 89)};
+    const char* names[] = {"Bossbot", "Lawbot", "Cashbot", "Sellbot"};
+    Page page;
+    page.init();
+    net::OwnBookStats stats{};
+    BookDrawContext context;
+    context.book = &stats;
+    for (int active = 0; active < 4; ++active) {
+        touchPosition touch{u16(pad::book::kDeptX + active * pad::book::kDeptStep + 5), u16(pad::book::kDeptY + 5)};
+        assert(page.handleInput(KEY_TOUCH, touch, context) == KEY_TOUCH);
+        for (int d = 0; d < 4; ++d) {
+            expect(names[d], theme::kInk, d == active ? kGold[d] : kFace[d]);
+            page.draw(0, 0, 320, 240, context);
+            assert(matches == 1);
+        }
+    }
+    page.shutdown();
+}
+
+static void checkGalleryCounts() {
+    PageCogs page;
+    page.init();
+    net::OwnBookStats stats{};
+    BookDrawContext context;
+    context.book = &stats;
+    const struct { u32 status, face; const char* label; } tiers[] = {
+        {net::kCogDefeated, theme::rgb(204, 199, 196), "7 of 30"},
+        {net::kCogComplete1, theme::rgb(179, 185, 139), "7 of 45"},
+        {net::kCogComplete2, theme::rgb(230, 185, 82), "7 of 45"},
+    };
+    stats.cogCount[0] = 7;
+    for (const auto& tier : tiers) {
+        stats.cogStatus[0] = tier.status;
+        expect(tier.label, theme::kInk, tier.face);
+        page.draw(0, 0, 320, 240, context);
+        assert(matches == 1);
+    }
+    page.shutdown();
+}
+
 int main() {
     checkMerits();
+    checkTabs<PageDisguise>();
+    checkTabs<PageCogs>();
+    checkGalleryCounts();
     BattlePanel panel;
     assert(panel.init());
     world::BattleView view{};
