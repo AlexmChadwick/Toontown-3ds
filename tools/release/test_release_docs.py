@@ -21,23 +21,25 @@ class ReleaseDocs(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="release inputs ") as tmp:
             root = Path(tmp)
             for directory in ("ref/resources/phase_3", "ref/open-toontown/toontown",
-                              "tools/pipeline", "tools/release", "tools/server/.venv/bin", ".venv/bin"):
+                              "tools/pipeline", "tools/release", ".venv/bin"):
                 (root / directory).mkdir(parents=True)
             for path in ("tools/pipeline/bake_sd_all.sh", "tools/release/required_paths_v1.txt"):
                 shutil.copy(ROOT / path, root / path)
             stub = root / ".venv/bin/python"
             stub.write_text('#!/bin/sh\necho "$@" >> calls\ncase "$*" in *street_catalog*) echo 1000 20000;; esac\n')
             stub.chmod(0o755)
-            shutil.copy(stub, root / "tools/server/.venv/bin/python")
+            server = root / "server python"
+            shutil.copy(stub, server)
             shutil.copy(stub, root / ".venv/bin/ffmpeg")
             result = subprocess.run(["bash", "tools/pipeline/bake_sd_all.sh", "--release"], cwd=root,
-                                    env={"PATH": f"{stub.parent}:/usr/bin:/bin"}, text=True,
+                                    env={"PATH": f"{stub.parent}:/usr/bin:/bin", "TT_SERVER_PY": str(server)}, text=True,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
             self.assertEqual(result.returncode, 0, result.stdout)
             calls = (root / "calls").read_text()
         for command in ("bake_interior.py --all", "bake_interior.py --tutorial", "bake_suit_paths.py",
                         "bake_cog_exterior.py --global --zone streets", "bake_cogbldg.py",
-                        "bake_golf.py --resources", "bake_golf_physics.py --resources", "stage_game.py --check"):
+                        "bake_golf.py --resources", "bake_golf_physics.py --resources", "bake_knock_doors.py",
+                        "stage_game.py --check"):
             with self.subTest(command=command):
                 self.assertIn(command, recipe)
                 self.assertIn(command, calls)

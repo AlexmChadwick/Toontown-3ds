@@ -197,11 +197,13 @@ Start from a clean checkout with the pinned submodules and the Python
 environment above. Keep the committed `romfs/baked`, `data/cogdo` and
 `data/racing` files. The latter two directories are under
 `sdmc-out/3ds/toontown3ds/`. Install Bash 4 or newer and FFmpeg.
-The knock door generator also needs the Open Toontown Panda3D fork in
-`tools/server/.venv`. Run the server setup once. No running district is needed.
+The knock door generator needs the Open Toontown Panda3D fork pinned in
+`tools/server/setup_linux.sh`. If you have it installed, export
+`TT_SERVER_PY=/path/to/that/python`. Otherwise run
+`JOBS=2 bash tools/server/setup_linux.sh` once to create the default
+`tools/server/.venv`. No running district is needed.
 
 ```bash
-JOBS=2 bash tools/server/setup_linux.sh
 DATA=sdmc-out/3ds/toontown3ds/data
 TT_TOON_JOBS=2 TT_STREET_JOBS=1 bash tools/pipeline/bake_sd_all.sh --release
 .venv/bin/python -I -B tools/release/stage_game.py --check "$DATA"
@@ -213,6 +215,9 @@ development lanes in sequence and adds the release assets. The final
 `--check` can also be run separately on an existing bake. It calls the
 same `validate()` as both package builders and checks the boot files
 against [the release manifest](tools/release/required_paths_v1.txt).
+The separate near-detail test compares all 23 zone files byte for byte
+with the reference hashes. A successful package check alone does not
+establish a match with those textures.
 
 | Output | Generators in `tools/pipeline/` |
 | --- | --- |

@@ -9,6 +9,7 @@
 #
 # Environment:
 #   TT_BAKE_LOG         log directory (default sdmc-out/bake-logs/<timestamp>)
+#   TT_SERVER_PY        Python with panda3d.toontown for door triggers
 #   TT_ETC1_THREADS     ETC1 encoder threads per baker process (default 2)
 #   TT_TOON_JOBS        bake_toon.py worker processes (default 3)
 #   TT_STREET_JOBS      street/playground .tz bakes run at once (default 2)
@@ -51,6 +52,7 @@ cd "$(dirname "$0")/../.."
 ROOT=$PWD
 
 PYBIN=$ROOT/.venv/bin/python
+SERVER_PY=${TT_SERVER_PY:-$ROOT/tools/server/.venv/bin/python}
 [[ -x $PYBIN ]] || { echo "missing $PYBIN (see README prerequisites)" >&2; exit 1; }
 for d in ref/resources/phase_3 ref/open-toontown/toontown; do
     [[ -d $d ]] || { echo "missing $d: check out the ref/ submodules" >&2; exit 1; }
@@ -148,10 +150,10 @@ lane_world() {
     step suit-paths py tools/pipeline/bake_suit_paths.py --out "$Z"
     step minimap py tools/pipeline/bake_minimap.py --zones-dir "$Z" --out-dir "$Z" \
         --preview-dir sdmc-out/previews/minimap
-    if [[ -x tools/server/.venv/bin/python ]] && tools/server/.venv/bin/python -I -c 'import panda3d.toontown' 2>/dev/null; then
-        step knock nice -n 19 tools/server/.venv/bin/python -I -B tools/pipeline/bake_knock_doors.py --out "$Z"
+    if "$SERVER_PY" -I -B -c 'import panda3d.toontown' 2>/dev/null; then
+        step knock nice -n 19 "$SERVER_PY" -I -B tools/pipeline/bake_knock_doors.py --out "$Z"
     else
-        echo "[$(date +%T)] skip  knock (no tools/server/.venv with panda3d.toontown; zones/*.kkd not baked)"
+        echo "[$(date +%T)] skip  knock (missing panda3d.toontown in $SERVER_PY; zones/*.kkd not baked)"
     fi
 }
 
@@ -221,7 +223,7 @@ LANES=(toon world interiors level battle misc)
 
 if [[ ${1:-} == --release ]]; then
     [[ $# == 1 ]] || { echo "--release runs all lanes" >&2; exit 2; }
-    if ! tools/server/.venv/bin/python -I -B -c 'import panda3d.toontown' 2>/dev/null; then
+    if ! "$SERVER_PY" -I -B -c 'import panda3d.toontown' 2>/dev/null; then
         echo "Release door triggers require the server Python environment (see README)" >&2
         exit 1
     fi
