@@ -43,10 +43,19 @@ static void testHqElevators() {
         assert(r.ok() == valid && r.remaining() == unread);
         w.reset();
     };
-    auto generate = [&](const Ride& ride) {
+    auto arrivals = [&] {
+        unsigned count = 0;
+        Event event;
+        while (client.pollEvent(event))
+            if (event.type == EventType::EnteredZone) ++count;
+        assert(!client.droppedEvents());
+        return count;
+    };
+    auto generate = [&](const Ride& ride, bool seated = false) {
+        assert(arrivals() == 0);
         client.state_ = State::InZone;
         client.cfg_.zoneId = ride.origin;
-        w.u16(msg::CLIENT_ENTER_OBJECT_REQUIRED);
+        w.u16(seated ? msg::CLIENT_ENTER_OBJECT_REQUIRED_OTHER : msg::CLIENT_ENTER_OBJECT_REQUIRED);
         w.u32(elevator);
         w.u32(client.shardId_);
         w.u32(ride.origin);
@@ -56,10 +65,16 @@ static void testHqElevators() {
         w.u8(0);    // anti-shuffle
         w.u8(0);    // min laff
         if (ride.cls == F::kClassId || ride.cls == L::kClassId) w.u8(0);
-        if (ride.cls == M::kClassId) w.u16(12500);
+        if (ride.cls == M::kClassId) w.u16(elevator == 801 ? 12500 : 12600);
         if (ride.cls == K::kClassId) {
             w.u16(10500);
             for (int i = 0; i < 6; ++i) w.i16(0);
+        }
+        if (seated) {
+            w.u16(1);
+            w.u16(E::k_fillSlot2);
+            w.u32(42);
+            w.u8(0);
         }
         deliver();
         assert(client.findCogElevator(elevator));
@@ -81,6 +96,7 @@ static void testHqElevators() {
         const uint16_t handle = r.u16();
         assert(r.u32() == client.shardId_ && r.u32() == zone && r.ok() && !r.remaining());
         client.handleInterestDone(context, handle);
+        assert(arrivals() == (zone == destination ? 1u : 0u));
     };
 
     auto assign = [&](const Ride& ride, uint32_t zone) {
@@ -114,7 +130,19 @@ static void testHqElevators() {
         assert(client.inZone() && client.zoneId() == destination);
         assert(client.restoreHqParent(true));
     }
+    // Either a successful request or the local seat in a generate can identify the ride.
     elevator = 801;
+    for (bool seated : {false, true}) {
+        generate(mint, seated);
+        if (!seated) assert(client.sendCogElevatorBoard(elevator));
+        seat(0);
+        assert(!pump());
+        assign(mint, destination);
+        assert(pump());
+        interest(client.quietCtx_, 1);
+        interest(client.zoneCtx_, destination);
+        assert(client.restoreHqParent(true));
+    }
     generate(mint);
     transport.blocked = true;
     assert(!client.sendCogElevatorBoard(elevator));
@@ -320,6 +348,7 @@ static void testHqElevators() {
             client.zoneReadyMs_ = client.now_;
             assert(!pump() && client.inZone() && client.zoneId() == ride.origin);
             assert(transport.parent == kParentRender);
+            assert(arrivals() == 1);
             const unsigned rejoined = transport.messages;
             generate(ride);
             assign(ride, destination); // old ID, no new boarding
