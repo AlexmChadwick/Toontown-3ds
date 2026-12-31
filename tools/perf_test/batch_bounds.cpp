@@ -53,7 +53,40 @@ static void checkLegacyHide(Model& model, bool finite) {
     assert(model.indices()[4] == 4 && model.indices()[5] == 5);
 }
 
+static void checkTextureRecovery() {
+    ModelStaging job;
+    Model model;
+    constexpr u32 chain = 512 + 128 + 32; // ETC1, 32x32 down to 8x8
+    struct {
+        Fixture mesh;
+        TexEntry texture{32, 32, GPU_ETC1, 3, 0, 0, sizeof(Fixture) + sizeof(TexEntry), chain, {}};
+        u8 pixels[chain]{};
+    } file;
+    file.mesh.h.numTextures = 1;
+    file.mesh.h.texTableOffset = sizeof(Fixture);
+    for (u32 declared : {chain - 1, chain}) {
+        file.texture.dataSize = declared;
+        FILE* f = tmpfile();
+        assert(f && fwrite(&file, sizeof(file), 1, f) == 1);
+        assert(job.read(f, 0, sizeof(file)));
+        fclose(f);
+        assert(job.pump(model, 1000) == Result::Pending);
+        if (declared != chain) {
+            assert(job.pump(model, 1000) == Result::Error);
+            assert(!job.pending() && !model.loaded() && !liveTextures && !linearLocked);
+        } else {
+            // Reuse both objects on the next frame after the failed upload.
+            assert(job.pump(model, 1000) == Result::Pending);
+            assert(job.pump(model, 1000) == Result::Complete);
+            assert(model.loaded() && liveTextures == 1 && !linearLocked);
+            model.unload();
+            assert(!liveTextures && !linearLocked);
+        }
+    }
+}
+
 int main() {
+    checkTextureRecovery();
     ModelStaging job;
     Model model, parked;
     for (bool absolute : {false, true}) {
