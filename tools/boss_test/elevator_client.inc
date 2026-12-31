@@ -193,6 +193,25 @@ static void testHqElevators() {
     interest(client.zoneCtx_, destination);
     assert(client.restoreHqParent(true));
 
+    generate(vp);
+    seat(43);
+    exitSeat(43);
+    assert(!client.findCogElevator(elevator)->slots[2]);
+    seat(42);
+    client.update(client.now_ + 1000);
+    exitSeat(0);
+    assert(client.findCogElevator(elevator)->slots[2] == 42);
+    exitSeat(43);
+    assert(client.findCogElevator(elevator)->slots[2] == 42);
+    seat(0);
+    client.update(client.now_ + 5100);
+    assert(!pump() && !client.sendCogElevatorBoard(elevator));
+    assign(vp, destination);
+    assert(pump());
+    interest(client.quietCtx_, 1);
+    interest(client.zoneCtx_, destination);
+    assert(client.restoreHqParent(true));
+
     generate(mint);
     seat(42);
     generate(mint); // replacement object, same ID

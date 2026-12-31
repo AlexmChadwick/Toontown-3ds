@@ -5604,9 +5604,12 @@ bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t f
         r.i16();
         r.i16();
         if (!r.ok()) return false;
-        if (e.active && !r.remaining() && avatarId_ && (exiting == avatarId_ || e.slots[n] == avatarId_))
-            cancelHqBoarding(e.doId);
-        e.slots[n] = 0;
+        if (e.active && !r.remaining() && avatarId_ && exiting == avatarId_) cancelHqBoarding(e.doId);
+        // clearEmptyNow sends zero a second later, when the seat may already be reused.
+        if (exiting && exiting == e.slots[n]) {
+            e.slots[n] = 0;
+            e.slotFlags[n] = 0;
+        }
     } else if (fieldId == dc::DistributedElevator::k_rejectBoard) {
         e.rejectAvatar = r.u32();
         e.rejectReason = r.u8();
