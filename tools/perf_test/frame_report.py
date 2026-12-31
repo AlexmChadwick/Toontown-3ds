@@ -9,6 +9,7 @@ from statistics import mean
 PACE = re.compile(r'pacing: \[(.*?)\] target (30|60) starts (\d+) late (\d+) longest (\d+) vblanks')
 RATE = re.compile(r'stats: \[(.*?)\] fps (\d+\.\d+) ')
 TARGET = re.compile(r'display: (30|60) fps target')
+EVENT = re.compile(r"autotest: step \d+ '([^']+)'|pacing: \[(.*?)\]|stats: \[.*?\] fps |autotest: (finished)")
 MOTION = ('idle', 'run forward', 'run + turn right', 'running jump',
           'walk (B)', 'camera orbit (L)', 'reverse')
 STREETS = ('travel: Loopy Lane', 'travel: Playground touch',
@@ -68,6 +69,26 @@ def check_timing(log, required):
     return count
 
 
+def check_order(log):
+    """Tie each window after startup to the step in progress, up to the finish record."""
+    active = None
+    finished = False
+    windows = 0
+    for event in EVENT.finditer(log):
+        step, label, finish = event.groups()
+        if finished:
+            raise ValueError('record after the finish: ' + event[0])
+        if step:
+            active = step
+        elif finish:
+            finished = True
+        elif label is not None:
+            windows += 1
+            # Startup ends before or after the first step record.
+            if label != active and not (windows == 1 and active is None):
+                raise ValueError(f'{label} sample recorded during {active}')
+
+
 def check_motion(log):
     steps = re.findall(r"autotest: step (\d+) '([^']+)'", log)
     if steps != [(str(i), label) for i, label in enumerate(MOTION)]:
@@ -77,6 +98,7 @@ def check_motion(log):
     labels = (match[1] for match in PACE.finditer(log))
     if tuple(label for label, _ in groupby(labels)) != MOTION:
         raise ValueError('unexpected or out-of-order motion samples')
+    check_order(log)
     return check_timing(log, MOTION)
 
 
@@ -91,6 +113,7 @@ def check_hq(log):
              hq + '1', 'enter back', 'inside back', 'approach door_origin_0', 'outside front')
     if re.findall(r"autotest: step \d+ '([^']+)'", log) != ['ttc_hq: ' + s for s in steps]:
         raise ValueError('expected only the Central HQ route in order')
+    check_order(log)
     expected = []
     for zone in (2520, 2000, 2520, 2000):
         expected.extend([f'transition: door out start -> zone {zone}', f'load: cover zone {zone}',

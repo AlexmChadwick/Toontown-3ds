@@ -694,6 +694,7 @@ bool Runner::apply(float dt, circlePosition& pad, u32& held, u32& down, touchPos
     stepFrames_ = stepStarted_ ? stepFrames_ + 1 : 1;
     if (!stepStarted_) {
         TT_LOG("autotest: step %d '%s'", step_, s.label);
+        loggedLabel_ = s.label;
         if (!strcmp(s.label, "fe: typed name")) {
             game::FrontEnd::setTestTypedName("Little Pepper");
         }

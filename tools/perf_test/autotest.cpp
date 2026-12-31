@@ -28,6 +28,8 @@ int main() {
     assert(enabled.captureEnabled());
     int views = 0, attacks = 0, runs = 0, touches = 0, traces = 0, streetShots = 0;
     unsigned motion = 0;
+    const char* step = nullptr;
+    int boundaries = 0;
     for (int frame = 0; frame < 110 * 30 && enabled.active(); ++frame) {
         circlePosition a{}, b{};
         touchPosition ta{}, tb{};
@@ -55,7 +57,16 @@ int main() {
             streetShots += !std::strncmp(shot, "streetturn_", 11);
         }
         assert(!disabled.pendingShot());
+        // A window logged between frames names the step already announced, even
+        // on the frame where label() has moved on or the script has run out.
+        if (enabled.stepTime() == 0 && step) {
+            ++boundaries;
+            assert(!std::strcmp(enabled.loggedLabel(), step) && std::strcmp(enabled.label(), step));
+        }
+        if (enabled.stepBegan()) step = enabled.loggedLabel();
+        assert(!enabled.stepBegan() || enabled.stepTime() == 0 || !std::strcmp(enabled.label(), step));
     }
+    assert(boundaries >= 5);
     assert(!enabled.active() && !disabled.active());
     assert(motion == 63 && streetShots == 2 && traces > 1 && !enabled.traceOrbit());
     assert(views == 4 && attacks > 1 && runs == 1 && touches == 1);

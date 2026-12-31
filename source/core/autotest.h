@@ -48,6 +48,9 @@ public:
     // Overrides input for this frame. Returns false when the script is finished.
     bool apply(float dt, circlePosition& pad, u32& held, u32& down, touchPosition& touch, int& stressToons);
     const char* label() const;
+    // The last step written to the log. label() moves on a frame earlier, so timing windows use
+    // this one: each window then follows the record of the step it names.
+    const char* loggedLabel() const { return loggedLabel_ ? loggedLabel_ : label(); }
     // A script started part-way ("from <label>") holds still until the game is in a zone.
     void setReady() { ready_ = true; }
     bool waiting() const { return active_ && !ready_; }
@@ -83,6 +86,7 @@ private:
     bool ready_ = true; // false: started part-way, waiting for setReady()
     float t_ = 0.0f;
     bool stepStarted_ = false;
+    const char* loggedLabel_ = nullptr;
     int stepFrames_ = 0; // frames of the current step so far
     const char* pendingShot_ = nullptr;
     float nextSeriesShot_ = 0.0f;

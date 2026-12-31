@@ -44,6 +44,9 @@ steps = [f"autotest: step {i} '{label}'\n" for i, label in enumerate(module['MOT
 motion = startup + ''.join(record + window(label) for record, label in zip(steps, module['MOTION'])) + finish
 assert check_motion(motion) == 420
 assert check_motion(motion.replace(steps[2], window('run forward') + steps[2])) == 480
+assert check_motion(motion.replace(finish, window('reverse') * 2 + finish)) == 540
+assert check_motion(motion.replace(startup, startup.split('pacing:')[0]).replace(
+    steps[0], steps[0] + window('idle', 'starts 58 late 1 longest 71'))) == 420
 for bad in (motion.replace(finish, window('stress 64 toons') + finish),
             motion.replace(finish, "autotest: step 75 'stress 64 toons'\n" + finish),
             motion.replace(steps[2], steps[2] * 2),
@@ -51,7 +54,13 @@ for bad in (motion.replace(finish, window('stress 64 toons') + finish),
             motion.replace(steps[4], ''),
             motion.replace(steps[1], steps[1].replace('step 1', 'step 2')),
             motion.replace(finish, window('walk (B)') + finish),
-            motion.replace('[idle]', '[stress 64 toons]', 2)):
+            motion.replace('[idle]', '[stress 64 toons]', 2),
+            # Every window keeps a passing cadence. Only the order of the records is wrong.
+            motion.replace(steps[6] + window('reverse'), window('reverse') * 2 + steps[6]),
+            motion.replace(steps[6] + window('reverse'), window('reverse') + steps[6] + window('reverse')),
+            motion.replace(window('reverse') + finish, finish + window('reverse')),
+            motion.replace(window('reverse') + finish, window('reverse') + finish + window('reverse')),
+            motion.replace(steps[2], '').replace(window('run + turn right'), window('run + turn right') + steps[2])):
     try:
         check_motion(bad)
     except ValueError:
@@ -117,6 +126,7 @@ assert check_hq(hq) == 37 * 60
 for bad in (hq.replace('zone 2520', 'zone 2000', 1), hq.replace('enter back', 'enter front'),
             hq.replace('60 late 0', '30 late 0'), hq.replace('59.8', '35.0'),
             hq.replace(finish, 'prof: late 2 vblanks\n' + finish),
+            re.sub(r"(\[\d+\] autotest: step 9 [^\n]+\n)(.*?)(?=\[\d+\] autotest: finished)", r'\2\1', hq, flags=re.S),
             hq.replace('transition: door in complete in zone 2000', ''),
             hq.replace('autotest: finished', 'PANIC: failed\n' + finish),
             *(re.sub(rf'\[{t}\] pacing: [^\n]+\nstats: [^\n]+\n', '', hq)

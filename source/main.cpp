@@ -868,17 +868,17 @@ int main() {
         }
         if (autotest.active() && secondElapsed) {
             TT_LOG("pacing: [%s] target %u starts %lu late %lu longest %lu vblanks submitted %lu",
-                   autotest.label(), uiState.highFrameRate ? 60u : 30u, (unsigned long)pacing.intervals,
+                   autotest.loggedLabel(), uiState.highFrameRate ? 60u : 30u, (unsigned long)pacing.intervals,
                    (unsigned long)pacing.missed, (unsigned long)pacing.longest, (unsigned long)pacing.submitted);
             TT_LOG("stats: [%s] fps %.1f cpu %.2f gpu %.2f cmdbuf %.0f%% skipped %lu draws %lu tris %lu uniforms %lu texbinds %lu vbo %lu",
-                   autotest.label(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
+                   autotest.loggedLabel(), fps, frameCpuMs(), C3D_GetDrawingTime(), lastCmdBufUsage * 100.0f,
                    static_cast<unsigned long>(lastStats.modelsSkipped),
                    static_cast<unsigned long>(lastStats.drawCalls), static_cast<unsigned long>(lastStats.triangles),
                    static_cast<unsigned long>(lastStats.uniformUploads),
                    static_cast<unsigned long>(lastStats.textureBinds),
                    static_cast<unsigned long>(lastStats.bufferBinds));
             TT_LOG("stats: [%s] heap %uK linfree %luK vramfree %luK toons %d remote %d pos %.1f,%.1f,%.1f h %.0f",
-                   autotest.label(), static_cast<unsigned>(mallinfo().uordblks / 1024),
+                   autotest.loggedLabel(), static_cast<unsigned>(mallinfo().uordblks / 1024),
                    static_cast<unsigned long>(tt::mem::linearFreeBytes() / 1024),
                    static_cast<unsigned long>(vramSpaceFree() / 1024), uiState.stressToons, remoteToons.count(),
                    player.x(), player.y(), player.z(), player.headingDeg());
