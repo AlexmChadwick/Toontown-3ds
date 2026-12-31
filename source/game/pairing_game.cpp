@@ -14,7 +14,8 @@ constexpr float kRadians = 3.14159265f / 180;
 void PairingGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     done_ = false;
     autoPlay_ = autoPlay;
-    startMs_ = nowMs;
+    (void)nowMs;
+    glowCard_ = -1;
     matches_ = flips_ = score_ = cursor_ = 0;
     pendingCard_ = -1;
     autoDelay_ = 0;
@@ -31,6 +32,11 @@ void PairingGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
         pairing::generateDeck(mg->pairingDeckSeed, mg->numParticipants, deck_, totalCards_);
         deckReady_ = true; // zero is a valid random seed
     }
+    // calcBonusTraversal visits opposite columns in pairs, skipping empty slots.
+    int count = 0;
+    for (int i = 0; i < 4; ++i)
+        for (int col : {i, i + 4})
+            for (int card = col; card < totalCards_; card += 8) traversal_[count++] = card;
     duration_ = timeRemaining_ = 120 - 30 * difficulty;
     for (int i = 0; i < pairing::kMaxDeckCards; ++i) {
         matchedAge_[i] = 0;
@@ -66,7 +72,9 @@ void PairingGame::update(net::Client& client, const circlePosition& pad, u32 dow
     const auto* mg = client.minigame();
     if (!mg || !mg->started) return;
     // Start at the AI's timestamp, not during four seconds of rules/loading.
-    timeRemaining_ = std::max(0.0f, duration_ - float(int32_t(nowMs - mg->gameStartMs)) / 1000);
+    const int elapsed = std::max(0, int(int32_t(nowMs - mg->gameStartMs)));
+    glowCard_ = traversal_[(elapsed / 500) % totalCards_];
+    timeRemaining_ = std::max(0.0f, duration_ - float(elapsed) / 1000);
     net::PairingAnswer answer;
     while (client.popPairingAnswer(answer)) {
         if (answer.up < 0 || answer.up >= totalCards_) continue;
@@ -111,18 +119,10 @@ void PairingGame::update(net::Client& client, const circlePosition& pad, u32 dow
         }
     }
     if (request && deckReady_ && pendingCard_ < 0 && cursor_ < totalCards_ && cardStatus_[cursor_] == FaceDown) {
-        int traversal[pairing::kMaxDeckCards], count = 0;
-        for (int i = 0; i < 4; ++i)
-            for (int j = 0; j < 2; ++j)
-                for (int row = 0; row < 5; ++row) {
-                    const int card = row * 8 + i + j * 4;
-                    if (card < totalCards_) traversal[count++] = card;
-                }
-        const int tick = int((nowMs - mg->gameStartMs) / 500u) % count;
-        if (client.sendPairingOpenCard(int16_t(cursor_), int16_t(traversal[tick]))) {
+        if (client.sendPairingOpenCard(int16_t(cursor_), int16_t(glowCard_))) {
             pendingCard_ = cursor_;
             autoDelay_ = 0;
-            TT_LOG("pairing: request card %d glow %d", cursor_, traversal[tick]);
+            TT_LOG("pairing: request card %d glow %d", cursor_, glowCard_);
         }
     }
     std::snprintf(lines_[0], sizeof(lines_[0]), "Matches: %d / %d", matches_, totalCards_ / 2);
@@ -143,6 +143,20 @@ void PairingGame::draw(render::Renderer& renderer) {
         Mtx_RotateY(&m, roll_[i] * kRadians, true); // Panda roll is about Y
         renderer.drawModel(model, m);
     }
+    if (glowCard_ < 0) return;
+    // Keep the bonus frame on the board while the card turns beneath it.
+    constexpr float outer = 1.96f, inner = 1.62f;
+    constexpr float frame[][3] = {
+        {-outer, -outer, .15f}, {outer, -outer, .15f}, {outer, outer, .15f}, {-outer, outer, .15f},
+        {-inner, -inner, .15f}, {inner, -inner, .15f}, {inner, inner, .15f}, {-inner, inner, .15f}};
+    constexpr u16 indices[] = {0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5,
+                               2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7};
+    constexpr u8 gold[][4] = {
+        {255, 160, 0, 255}, {255, 160, 0, 255}, {255, 160, 0, 255}, {255, 160, 0, 255},
+        {255, 240, 80, 255}, {255, 240, 80, 255}, {255, 240, 80, 255}, {255, 240, 80, 255}};
+    Mtx_Identity(&m);
+    Mtx_Translate(&m, (glowCard_ % 8) * 4.0f, (glowCard_ / 8) * (totalCards_ <= 32 ? 5.0f : 4.0f), 0, true);
+    renderer.drawAdditive(m, frame, gold, 8, indices, 24, true);
 }
 // Upstream walks the Toon over the board (OrthoWalk) to the card it flips; here it stands at
 // the near edge of the card under the cursor.

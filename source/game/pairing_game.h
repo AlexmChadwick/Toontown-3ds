@@ -41,7 +41,8 @@ private:
 
     bool done_ = false;
     bool autoPlay_ = false;
-    uint32_t startMs_ = 0;
+    uint8_t traversal_[pairing::kMaxDeckCards] = {};
+    int glowCard_ = -1;
     float duration_ = 120;
     float timeRemaining_ = 90.0f;
 

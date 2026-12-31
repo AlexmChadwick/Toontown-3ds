@@ -3,6 +3,13 @@
 #include <citro3d.h>
 namespace tt::render {
 struct Renderer {
+    int glowDraws = 0;
+    float glowY = 0;
+    bool drawAdditive(const C3D_Mtx& m, const float (*)[3], const u8 (*)[4], u32, const u16*, u32, bool) {
+        ++glowDraws;
+        glowY = m.r[1].w;
+        return true;
+    }
     void drawModel(Model&, const C3D_Mtx&) {}
     void drawMorph(Model&, Anim&, unsigned, unsigned, float, const C3D_Mtx&) {}
     void setBaseTint(float, float, float, float) {}

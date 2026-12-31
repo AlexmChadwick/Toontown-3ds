@@ -100,6 +100,26 @@ static void pairing() {
     assert(g.flips_ == 3 && g.pendingCard_ == -1 && r.wire.count == 2);
 }
 
+static void memoryGlow() {
+    Round r;
+    game::PairingGame g;
+    render::Renderer renderer;
+    g.init(r.client, 0, false);
+    g.update(r.client, {}, KEY_A, .01f, 1499);
+    g.draw(renderer);
+    auto first = r.wire.last(dc::DistributedPairingGame::k_openCardRequest);
+    assert(first.i16() == 0 && first.i16() == 0 && renderer.glowDraws == 1 && renderer.glowY == 0);
+    r.receive(peerWins);
+    g.update(r.client, {}, KEY_DRIGHT | KEY_A, .01f, 1500);
+    g.draw(renderer);
+    auto next = r.wire.last(dc::DistributedPairingGame::k_openCardRequest);
+    assert(next.i16() == 1 && next.i16() == 8 && renderer.glowDraws == 2);
+    assert(renderer.glowY == (g.totalCards_ <= 32 ? 5 : 4));
+    g.update(r.client, {}, 0, .01f, 2000);
+    g.draw(renderer);
+    assert(renderer.glowDraws == 3 && g.glowCard_ == 16 && r.wire.count == 2);
+}
+
 static void cannon() {
     Round r;
     game::CannonGame g;
@@ -499,6 +519,7 @@ int main() {
     race();
     ice();
     pairing();
+    memoryGlow();
     cannon();
     ring();
     target();
