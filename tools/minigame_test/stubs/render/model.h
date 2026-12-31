@@ -7,7 +7,8 @@ struct Anim {
     float fps() const { return 24; }
 };
 struct Model {
-    bool loaded() const { return false; }
+    bool ready = false;
+    bool loaded() const { return ready; }
     void unload() {}
 };
 }

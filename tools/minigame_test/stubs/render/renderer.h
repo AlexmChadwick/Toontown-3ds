@@ -10,7 +10,12 @@ struct Renderer {
         glowY = m.r[1].w;
         return true;
     }
-    void drawModel(Model&, const C3D_Mtx&) {}
+    Model* lastModel = nullptr;
+    float modelY = 0;
+    void drawModel(Model& model, const C3D_Mtx& m) {
+        lastModel = &model;
+        modelY = m.r[1].w;
+    }
     void drawMorph(Model&, Anim&, unsigned, unsigned, float, const C3D_Mtx&) {}
     void setUvShift(float, float) {}
     void setBaseTint(float, float, float, float) {}

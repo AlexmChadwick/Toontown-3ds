@@ -90,7 +90,7 @@ void Simulation::move(int index, const Vec3& target, float dt) {
 }
 
 bool Simulation::pieTouches(int index) const {
-    if (!pie.active) return false;
+    if (!pie.active || !pie.released) return false;
     const Vec3& pos = cogs[index].pos;
     const float dx = pos.x - pie.pos.x, dy = pos.y - pie.pos.y;
     // Pie sphere (0.5) against the Cog's vertical tube (1.25, z 0 to 4).
@@ -98,32 +98,26 @@ bool Simulation::pieTouches(int index) const {
     return dx * dx + dy * dy + dz * dz <= 1.75f * 1.75f;
 }
 
-void Simulation::step(float dt) {
-    // Pie movement
-    if (pie.active) {
-        pie.pos.x += pie.vel.x * dt;
-        pie.pos.y += pie.vel.y * dt;
-        // The original 30 Hz tick advances the pie before applying gravity.
-        constexpr float gravity = 25.0f, tick = 1.0f / 30.0f;
-        pie.pos.z += dt < tick ? (pie.vel.z + 0.5f * gravity * (tick - dt)) * dt
-                               : pie.vel.z * dt;
-        pie.vel.z -= gravity * dt;
-
-        // Check ground hit
-        if (pie.pos.z <= 0.0f) {
-            pie.active = false;
-        }
-    }
+void Simulation::updatePie(float secondsSinceThrow) {
+    if (!pie.active || secondsSinceThrow < kPieRelease) return;
+    pie.released = true;
+    const float t = secondsSinceThrow - kPieRelease;
+    pie.pos = {pie.origin.x + pie.vel.x * t, pie.origin.y + pie.vel.y * t,
+               pie.origin.z + (pie.vel.z - 16.0f * t) * t};
+    if (pie.pos.z <= 0) pie.active = false;
 }
 
 bool Simulation::throwPie(float toonX, float toonY, float toonHeading) {
     if (pie.active) return false;
-    float rad = toonHeading * 3.14159265f / 180.0f;
-    float dirX = -std::sin(rad);
-    float dirY = std::cos(rad);
+    const float rad = toonHeading * 3.14159265f / 180.0f;
+    const float s = std::sin(rad), c = std::cos(rad);
+    pie = Pie{};
     pie.active = true;
-    pie.pos = {toonX + dirX * 1.5f, toonY + dirY * 1.5f, 2.5f};
-    pie.vel = {dirX * 35.0f, dirY * 35.0f, 6.0f};
+    pie.heading = rad;
+    // getTossPieInterval rotates the hand offset into world space. At power
+    // zero the one-second, 100-unit trajectory starts at (0,100,16) times 0.6.
+    pie.pos = pie.origin = {toonX + .52f * c - .97f * s, toonY + .52f * s + .97f * c, 2.24f};
+    pie.vel = {-60 * s, 60 * c, 9.6f};
     return true;
 }
 

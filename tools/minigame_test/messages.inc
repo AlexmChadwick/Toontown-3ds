@@ -38,10 +38,10 @@ constexpr Message seekToon{dc::DistributedCogThiefGame::k_updateSuitGoal, 30, {1
 constexpr Message toonReset{dc::DistributedCogThiefGame::k_updateSuitGoal, 30, {144, 95, 1, 0, 244, 95, 1, 0, 6, 0, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 140, 10, 0, 0, 0, 0, 0, 0}};
 constexpr Message carry{dc::DistributedCogThiefGame::k_makeCogCarryBarrel, 22, {144, 95, 1, 0, 88, 96, 1, 0, 0, 0, 174, 1, 0, 0, 144, 1, 0, 0, 0, 0, 0, 0}};
 constexpr Message flee{dc::DistributedCogThiefGame::k_updateSuitGoal, 30, {144, 95, 1, 0, 88, 96, 1, 0, 0, 3, 2, 0, 0, 0, 0, 0, 0, 0, 174, 1, 0, 0, 144, 1, 0, 0, 0, 0, 0, 0}};
-constexpr Message pieDrop{dc::DistributedCogThiefGame::k_makeCogDropBarrel, 22, {144, 95, 1, 0, 132, 97, 1, 0, 0, 0, 174, 1, 0, 0, 244, 1, 0, 0, 0, 0, 0, 0}};
-constexpr Message pieReset{dc::DistributedCogThiefGame::k_updateSuitGoal, 30, {144, 95, 1, 0, 132, 97, 1, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 172, 13, 0, 0, 8, 7, 0, 0, 0, 0, 0, 0}};
+constexpr Message pieDrop{dc::DistributedCogThiefGame::k_makeCogDropBarrel, 22, {144, 95, 1, 0, 207, 97, 1, 0, 0, 0, 86, 2, 0, 0, 49, 3, 0, 0, 0, 0, 0, 0}};
+constexpr Message pieReset{dc::DistributedCogThiefGame::k_updateSuitGoal, 30, {144, 95, 1, 0, 207, 97, 1, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 172, 13, 0, 0, 8, 7, 0, 0, 0, 0, 0, 0}};
 constexpr Message seekDropped{dc::DistributedCogThiefGame::k_updateSuitGoal, 30, {144, 95, 1, 0, 144, 95, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 172, 13, 0, 0, 8, 7, 0, 0, 0, 0, 0, 0}};
-constexpr Message carryAgain{dc::DistributedCogThiefGame::k_makeCogCarryBarrel, 22, {144, 95, 1, 0, 232, 97, 1, 0, 0, 0, 174, 1, 0, 0, 244, 1, 0, 0, 0, 0, 0, 0}};
-constexpr Message fleeAgain{dc::DistributedCogThiefGame::k_updateSuitGoal, 30, {144, 95, 1, 0, 232, 97, 1, 0, 0, 3, 2, 0, 0, 0, 0, 0, 0, 0, 174, 1, 0, 0, 244, 1, 0, 0, 0, 0, 0, 0}};
+constexpr Message carryAgain{dc::DistributedCogThiefGame::k_makeCogCarryBarrel, 22, {144, 95, 1, 0, 232, 97, 1, 0, 0, 0, 86, 2, 0, 0, 49, 3, 0, 0, 0, 0, 0, 0}};
+constexpr Message fleeAgain{dc::DistributedCogThiefGame::k_updateSuitGoal, 30, {144, 95, 1, 0, 232, 97, 1, 0, 0, 3, 2, 0, 0, 0, 0, 0, 0, 0, 86, 2, 0, 0, 49, 3, 0, 0, 0, 0, 0, 0}};
 constexpr Message stolen{dc::DistributedCogThiefGame::k_markBarrelStolen, 9, {144, 95, 1, 0, 120, 99, 1, 0, 0}};
 constexpr Message theftDrop{dc::DistributedCogThiefGame::k_makeCogDropBarrel, 22, {144, 95, 1, 0, 120, 99, 1, 0, 0, 0, 84, 242, 255, 255, 240, 10, 0, 0, 0, 0, 0, 0}};

@@ -83,8 +83,13 @@ struct Cog {
     int32_t hitStamp = 0;
 };
 
+constexpr float kPieRelease = 16.0f / 24.0f;
+
 struct Pie {
     bool active = false;
+    bool released = false;
+    float heading = 0;
+    Vec3 origin = {};
     Vec3 pos = {};
     Vec3 vel = {};
 };
@@ -104,7 +109,7 @@ struct Simulation {
 
     void init(int cogCount = 5, float speed = kCogSpeedTTC);
     void apply(const Command& cmd);
-    void step(float dt); // advance the local pie
+    void updatePie(float secondsSinceThrow);
     void move(int index, const Vec3& target, float dt);
     bool pieTouches(int index) const;
     bool throwPie(float toonX, float toonY, float toonHeading);

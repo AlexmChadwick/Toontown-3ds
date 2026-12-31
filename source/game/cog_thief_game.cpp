@@ -60,6 +60,7 @@ bool CogThiefGame::init(const char* root, u32 hood, int numPlayers, int slot) {
     assetBatch_.load(barrelModel_, path);
     std::snprintf(path, sizeof(path), "%scogthief_tank.ttm", root);
     assetBatch_.load(tankModel_, path);
+    assetBatch_.load(pieModel_, "sdmc:/3ds/toontown3ds/data/racing/creampie.ttm");
 
     sim_.init(numCogs, cogSpeed);
     slot_ = slot >= 0 && slot < net::kMinigamePlayers ? slot : 0;
@@ -81,6 +82,7 @@ void CogThiefGame::shutdown() {
     groundModel_.unload();
     barrelModel_.unload();
     tankModel_.unload();
+    pieModel_.unload();
     isDone_ = true;
 }
 
@@ -180,13 +182,14 @@ void CogThiefGame::update(net::Client& client, const circlePosition& pad, u32 ke
     if (ty_ < -cogthief::kStageHalfHeight) ty_ = -cogthief::kStageHalfHeight;
     if (ty_ > cogthief::kStageHalfHeight) ty_ = cogthief::kStageHalfHeight;
 
-    if ((keysDown & KEY_A) && timer_ >= nextThrow_ && !sim_.pie.active &&
+    if ((keysDown & KEY_A) && pieModel_.loaded() && timer_ >= nextThrow_ && !sim_.pie.active &&
         client.sendCogThiefPie(stamp, tx_, ty_, 0, th_)) {
+        throwMs_ = nowMs;
         sim_.throwPie(tx_, ty_, th_);
         nextThrow_ = timer_ + 1;
     }
 
-    sim_.step(dt);
+    sim_.updatePie((nowMs - throwMs_) / 1000.0f);
     // CogThief turns to face where it walks (Panda heading: 0 faces +Y).
     for (int i = 0; i < sim_.numCogs; ++i) {
         advanceCog(client, i, dt, stamp);
@@ -206,6 +209,16 @@ void CogThiefGame::draw(render::Renderer& renderer) {
         Mtx_Identity(&model);
         Mtx_Translate(&model, 0.0f, 0.0f, 0.0f, false);
         renderer.drawModel(tankModel_, model);
+    }
+
+    const auto& pie = sim_.pie;
+    if (pie.active && pieModel_.loaded()) {
+        Mtx_Identity(&model);
+        Mtx_Translate(&model, pie.pos.x, pie.pos.y, pie.pos.z, true);
+        Mtx_RotateZ(&model, pie.heading, true);
+        Mtx_RotateX(&model, -0.78539816f, true);
+        Mtx_Scale(&model, .9f, .9f, .9f);
+        renderer.drawModel(pieModel_, model);
     }
 
     if (barrelModel_.loaded()) {
@@ -244,6 +257,7 @@ const char* CogThiefGame::line(int i) const {
         break;
     }
     case 1:
+        if (!pieModel_.loaded()) return "Pie model unavailable";
         std::snprintf(lines_[1], sizeof(lines_[1]), "Press A to Throw Pie!");
         break;
     case 2: {

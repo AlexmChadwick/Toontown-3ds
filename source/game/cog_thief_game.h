@@ -61,6 +61,8 @@ private:
     render::Model groundModel_;
     render::Model barrelModel_;
     render::Model tankModel_;
+    render::Model pieModel_;
+    uint32_t throwMs_ = 0;
 
     mutable char lines_[3][64] = {};
 };
