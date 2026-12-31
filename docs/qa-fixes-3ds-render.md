@@ -36,3 +36,30 @@ the exclusive `/workspace/.native-build.lock`.
 
 The stereo checks record submitted transforms on the host. Physical stereo,
 live peers, sleep and resume, emulator captures and device budgets remain open.
+
+### Full host and build results
+
+The full Linux host run passed, including all 48 checks in
+`tools/perf_test/round_host.sh`, the renderer, animation, zone, network,
+collision, UI, battle, minigame and service tests. The optimized street
+replay matched the sanitizer run. The 14,400-frame sweep found no lost
+foreground chunks or submission count mismatches. At Loopy, the New
+profile exceeded 8 MiB of simulated texture use in three frames at each
+rate. The host publishes loads without device admission and fences.
+
+Clean devkitARM 16.1.0 builds passed for the review head and the fixed
+client. Both fixed packages passed their checks.
+
+| Output | Bytes | Check |
+| --- | ---: | --- |
+| Review head `37bfefa0`, development | 15,681,056 | Clean build and memory call checks |
+| Fixed `toontown3ds.3dsx` | 15,680,956 | Clean build, memory call checks and 4,093,028 bytes of ELF text, data and BSS |
+| Fixed `toontown3ds-full.3dsx` | 1,140,802,440 | Same executable and icon as development, exact RomFS comparison of 8,635 files |
+
+The host run exposed stale golf replay types and event timing, machine-specific
+fixture paths and an ARM size probe that hid newlib's `fmemopen` declaration.
+The updated tests use the production golf types, apply snapshots on a frame
+update, resolve fixtures from `TT_UPSTREAM` or `ref/open-toontown` and compile
+the probe with the client's GNU C++17 and hard-float flags. Full packaging now
+accepts the existing `.tmz` and `.trt` files. No client or DC changes were needed
+during verification. See the [test log](test-log.md) for hashes and fixture limits.

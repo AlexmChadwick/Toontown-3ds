@@ -5282,3 +5282,52 @@ replay passed four floors with sparse seats. Remote placement, per-eye
 Cannon positions, Tug of War and the main-loop order passed. The renderer
 replayed 12,693 ordered draws across 37 zones and matched 65,536 actor
 matrices. No device FPS, heap, linear or VRAM measurements on the host.
+
+### 2026-12-31 | 3DS rendering QA fixes | Linux suites and 3DSX builds
+
+Ran native commands under the exclusive native build lock using isolated
+scratch trees. The fixed client source matches f32147f5. The optimized
+street and Cog room replays matched the sanitizer checks above.
+
+- All 48 checks in `tools/perf_test/round_host.sh` passed. The 30/60 Hz
+  player test counted 6,506 of 18,000 door poses inside 2.5 units. The
+  alternating and next-frame TTC orbits missed no resident chunks across
+  3,600 Old and New samples. The 14,400-frame sweep reported zero close
+  losses and zero submission count differences. Loopy had three simulated
+  texture peaks above 8 MiB at each New rate, up to 9,060 KiB at 30 and
+  8,374 KiB at 60. All Old rows stayed within budget. The host's
+  `completeLoads()` omits device admission and GPU fences.
+- `tools/perf_test/run.sh` passed, including the capture sequence for four
+  TTC views, 140 attack shots, a run and a battle touch. The zone suite
+  passed six format tests and 37 zones with 975 floor samples and 444
+  malformed files. The suit suite compared 7,207,208 poses with no errors.
+- Network tests passed 1,628 DC vectors, local two-client and reconnect
+  cases. The remaining host suites passed, including collision, pad
+  navigation (348 checks), avatar, battle, building, boss, clerk, estate,
+  racing, golf and other minigame tests. The ARM UI probe measured 104,888
+  bytes against 112 KiB. No physical device, live server or emulator run.
+- Ground splitting, far colour, near detail, TTC detail and fidelity
+  comparison tests passed 72 cases. The optional `TT_DETAIL_ZONES` hash
+  test was skipped. The available 37-zone pack is a different bake from
+  the 23-zone reference. No visual fidelity result follows from these runs.
+
+Used `make clean` and `make -j3` with devkitARM 16.1.0 for each client.
+Both passed `tools/perf_test/memory_calls.sh`. ELF text + data + BSS rose
+from 4,092,020 to 4,093,028 bytes, leaving 101,276 bytes below 4 MiB.
+Both builds printed four assembler end-of-comment warnings for generated
+shader data and a missing GNU-stack note warning for the toolchain's
+`crtn.o`.
+
+The full build used a scratch copy of the Linux data pack with the factory,
+mint, office and interior prop fixtures regenerated from the pinned sources.
+The previous fish and star props differed from fresh bakes. The interior
+suite passed with the regenerated models. The seven release tests passed,
+including a real 3DSX round trip. Full verification compared the executable,
+icon, 8,470 game files, 164 boot files and marker in 39 directories,
+1,137,393,112 payload bytes.
+
+| 3DSX | Bytes | SHA-256 |
+| --- | ---: | --- |
+| 37bfefa0 development | 15,681,056 | `277c2427ef3d482d560af6d110e20ce6a01828e01cdb6251eda4ee507e721de7` |
+| Fixed development | 15,680,956 | `592c771b16b327987d5f65e3cdff9db5ba6ed095989191c3260fe83d6319afde` |
+| Fixed full game | 1,140,802,440 | `b901a1ecafdc1c9156c7b4fdf1a74b0cabd2b3bd1e96ed2d8a04107fc6d65f4d` |
