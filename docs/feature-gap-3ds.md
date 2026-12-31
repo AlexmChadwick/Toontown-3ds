@@ -25,7 +25,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 84 ratings include 41 Implemented, 33 Partial and 10 Missing. The tables below retain those ratings. The branch now handles
+The 84 ratings include 40 Implemented, 31 Partial and 13 Missing. The tables below retain those ratings. The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
 This addresses the lost trips to the Factory, Mints, DA Offices, Cog Golf,
 VP and CFO. The CJ and CEO use the same path. See
@@ -125,18 +125,18 @@ every score or remote animation was tested with four players.
 
 | Feature | Status | Stock contract, client evidence and gap |
 |---|---|---|
-| Go Home, estate grounds and house doors | Partial | `net/client.cpp` (`requestHome`) and `world/estate.cpp` support a manager reply, six fixed plots and an owner door. Stock `estate/EstateManagerAI.py` is a stub. `main.cpp` reports unavailable. A fixture in `tools/nettest/run_tests.sh` exercises the reply. |
+| Go Home, estate grounds and house doors | Partial | `main.cpp` and `Client::requestHome` support a fixture reply and six plots. `world/estate.cpp:47-55` tests within ten units of the origin, away from every plot at Y = 18 or -18. `net/client.cpp` keeps a single door ID without matching it to the owner's plot. Stock `estate/EstateManagerAI.py` is a stub. |
 | House interior, closet and accessories | Partial | `world/estate.cpp` loads a fixed shell. `net/client.cpp` skips wallpaper and window blobs. `ui/closet_panel.cpp` resends the current DNA. Missing full outfit, surface and trunk editors from `estate/DistributedHouseInterior.py`, `ClosetGUI.py` and `TrunkGUI.py`. |
-| Furniture and attic | Partial | `Client::applyFurnitureField` records poses but `Estate::draw` draws four fixed models. Missing selection, placement, attic and director controls from `estate/DistributedFurnitureManager.py`. |
+| Furniture and attic | Missing | `Client::applyFurnitureField` stores poses, but `world/estate.cpp` draws four fixed models. No player can select or place a server item or use the attic as in `estate/DistributedFurnitureManager.py`. |
 | Gardening | Missing | No planting, jellybean recipes, watering, harvesting, selling, statues or tool progression in `world/estate.cpp`. See `estate/DistributedGarden.py`, `DistributedFlower.py` and `DistributedGagTree.py`. |
 | Doodles and pet shop | Partial | `net/client_clerks.cpp`, `ui/service_clerk_panel.cpp` and `world/pets.cpp` cover offers, adoption requests and a tinted pet model. `Pets::update` is empty. No care, training or selectable battle trick. `pets/PetManagerAI.py` returns empty offers. |
 | Cattlelog, phone, orders and gifts | Missing | No shopping or delivery path matching `catalog/CatalogScreen.py` or `estate/DistributedPhone.py` in `world/estate.cpp` or `net/client.cpp`. `catalog/CatalogManagerAI.py` also leaves delivery empty. |
-| Mailbox | Partial | `net/client.cpp` records the object and defines `sendMailboxEnter` and `sendMailboxExit`. No player action to read or accept deliveries in `main.cpp`. `estate/DistributedMailboxAI.py` is a stub. |
-| Bank | Partial | `net/client.cpp` tracks bank money and has enter/exit helpers. No transfer panel matching `estate/BankGUI.py`. |
-| Kart purchase, accessories, pads and results | Implemented | `net/client_clerks.cpp`, `world/clerk_kart_preview.cpp`, `net/client_racing.cpp` and `world/racing.cpp` implement the stock `toon/DistributedNPCKartClerkAI.py` and `racing/DistributedRacePadAI.py` exchanges including ticket updates. |
+| Mailbox | Missing | No action to open the mailbox, view deliveries or accept an item. `net/client.cpp` records an ID and has unused enter and exit helpers. Separately, `estate/DistributedMailboxAI.py` is a stub. |
+| Bank | Partial | `ui/service_clerk_panel.cpp:366-368` displays the bank balance from `net/client.cpp`. Estate transfers are rated separately. |
+| Kart purchase, accessories, pads and results | Partial | `net/client_clerks.cpp:341-359` buys bodies and accessories. `net/client_racing.cpp` and `world/racing.cpp` cover pads, tickets and results. No controls to equip or delete owned accessories as in `shtiker/KartPage.py:343-349`. |
 | Speedway Practice, Toon Battle and Circuit | Partial | `world/racing.cpp` and `world/racing_logic.cpp` cover steering, laps, gags, results and next race. Wall response approximates stock physics. Multiplayer series and payout need a live check. See `racing/DistributedRaceAI.py` and `docs/design/racing.md`. |
 | Chip 'n Dale's mini golf | Partial | `net/client_golf.cpp`, `world/golf.cpp` and `game/golf_logic.cpp` handle karts, courses, peer turns, swings, replay and rewards. Trajectories still differ on layouts 12, 14 and 32 per `docs/dec21-golf-runs.md`. See `golf/DistributedGolfHoleAI.py`. |
-| Party planner | Partial | `ui/service_clerk_panel.cpp` and `net/client_clerks.cpp` handle clerk messages and decline. No party purchase editor. `uberdog/DistributedPartyManagerAI.py` returns false from `canBuyParties`. |
+| Party planner | Missing | `ui/service_clerk_panel.cpp:390` and `net/client_clerks.cpp:378-381` only decline. There is no plan or purchase flow. The pinned `uberdog/DistributedPartyManagerAI.py` also disables purchases through `canBuyParties`. |
 | Hosting, invitations, attendance and party games | Missing | No party place or activities in `main.cpp` or `world/place.cpp` for `parties/PartyPlanner.py` and `parties/DistributedParty.py`. Stock `ai/ToontownAIRepository.py` also returns no party hats. |
 
 ## Cog buildings, headquarters and bosses
