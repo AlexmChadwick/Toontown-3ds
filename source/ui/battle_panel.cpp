@@ -443,11 +443,11 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         theme::textFit(name, rx, kCogY + 1, 0.36f, c.active ? kInk : kInkSoft, x + kCogW - 3 - rx, 0.6f);
         if (mode_ == Mode::Fire && v.phase == world::BattlePhase::Input && fireable(v, i)) {
             // FireCogPanel's avatar buttons: each Cog card is a pink-slip target.
-            theme::roundRect(rx - 1, kCogY + 11, 26, 10, 4, theme::kRed, 0.57f);
+            theme::roundRect(rx - 1, kCogY + 11, 26, 10, 4, theme::kRedDark, 0.57f);
             text(rx + 3, kCogY + 10, 0.32f, theme::kWhite, "Fire");
         } else if (c.lured) {
             theme::roundRect(rx - 1, kCogY + 11, 30, 10, 4, theme::kGreen, 0.57f);
-            text(rx + 3, kCogY + 10, 0.32f, theme::kWhite, "Lured");
+            text(rx + 3, kCogY + 10, 0.32f, kInk, "Lured");
         } else if (c.level > 0) {
             text(rx, kCogY + 10, 0.32f, kInkSoft, "Level %d", c.level);
         }
@@ -506,7 +506,7 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         theme::button(pad::battle::kContinueX, pad::battle::kContinueY, pad::battle::kContinueW, pad::battle::kContinueH,
                       v.rewardSent ? theme::kGrey : theme::kGreen, v.rewardSent ? theme::kGreyDark : theme::kGreenDark);
         centered(pad::battle::kContinueX + pad::battle::kContinueW * 0.5f, pad::battle::kContinueY + 5, 0.5f,
-                 v.rewardSent ? kInkSoft : theme::kWhite, pad::battle::kContinueW - 8, "Continue");
+                 kInk, pad::battle::kContinueW - 8, "Continue");
         // ---- tutorial ---- Movie.playTutorialReward's TTDialog (Acknowledge) in GlobalDialogColor over the panel
         if (v.tutorialDialog) {
             constexpr float dx = 40, dy = 40, dw = kW - 80, dh = 100;
