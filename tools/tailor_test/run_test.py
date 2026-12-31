@@ -10,7 +10,6 @@ import subprocess
 import tempfile
 from typing import Any
 
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 UPSTREAM = pathlib.Path(os.environ.get("TT_UPSTREAM", ROOT / "ref/open-toontown")) / "toontown/toon/ToonDNA.py"
 

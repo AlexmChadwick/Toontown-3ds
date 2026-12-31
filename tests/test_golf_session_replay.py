@@ -1,9 +1,8 @@
 """Host replay of GolfSession's production event loop with an in-memory client."""
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-
+from pathlib import Path
 
 # Use the actual course and hole methods without linking the hardware renderer.
 # Keep the real movie, reduction and wire types. Stub the recorder, transport and GPU.
@@ -342,7 +341,7 @@ class GolfSessionReplay(unittest.TestCase):
             subprocess.run(['c++', '-std=c++17', '-I', str(source_dir),
                             str(source_dir / 'game/golf_logic.cpp'), '-x', 'c++', '-', '-o', str(binary)],
                            input=HOST.replace("SESSION_FIELDS", fields) + methods + REPLAY, text=True, check=True)
-            run = subprocess.run([str(binary)], capture_output=True, text=True)
+            run = subprocess.run([str(binary)], capture_output=True, text=True, check=False)
             self.assertEqual(run.returncode, 0, run.stderr)
 
 

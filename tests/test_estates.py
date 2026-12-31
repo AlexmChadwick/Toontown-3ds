@@ -20,7 +20,7 @@ mod = importlib.util.module_from_spec(spec)
 sys.path.insert(0, str(upstream))
 try:
     spec.loader.exec_module(mod)
-except Exception:
+except ImportError:
     # The table source is still checked directly when Panda imports are unavailable.
     source = (upstream / "toontown/pets/PetDNA.py").read_text()
     assert "NumFields = 9" in source and "'body': 4" in source
@@ -28,6 +28,7 @@ else:
     assert mod.NumFields == 9 and mod.Fields["body"] == 4
 sys.path.insert(0, str(ROOT / "tools/pipeline"))
 import tz
+
 asset_dir = ROOT / "sdmc-out/3ds/toontown3ds/data/estate"
 tz_files = list(asset_dir.glob("*.tz"))
 if tz_files:
