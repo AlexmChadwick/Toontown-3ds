@@ -479,7 +479,7 @@ bool Model::loadFrom(FILE* f, u32 base, const char* label, FILE* pool) {
             loadprof::addRead(texEntries[i].dataSize, static_cast<u32>(loadprof::nowUs() - tr));
         }
         loadprof::addTexUpload(static_cast<u32>(loadprof::nowUs() - t0));
-        if (ok) linearBytes_ += textures_[i].size;
+        if (ok) linearBytes_ += texEntries[i].dataSize;
         if (ok && i < 32 && signFontTexture(texEntries[i])) signFonts_ |= 1u << i;
     }
     free(blob);
@@ -819,7 +819,7 @@ ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
             if (tex->maxLevel > 0) C3D_TexSetFilterMipmap(tex, GPU_LINEAR);
             C3D_TexSetWrap(tex, static_cast<GPU_TEXTURE_WRAP_PARAM>(e.wrapS),
                            static_cast<GPU_TEXTURE_WRAP_PARAM>(e.wrapT));
-            dst.linearBytes_ += tex->size;
+            dst.linearBytes_ += e.dataSize;
             if (texDone_ < 32 && signFontTexture(e)) dst.signFonts_ |= 1u << texDone_;
             texDone_++;
             texReady_ = false;

@@ -69,7 +69,6 @@ static void checkTextureRecovery() {
         FILE* f = tmpfile();
         assert(f && fwrite(&file, sizeof(file), 1, f) == 1);
         assert(job.read(f, 0, sizeof(file)));
-        fclose(f);
         assert(job.pump(model, 1000) == Result::Pending);
         if (declared != chain) {
             assert(job.pump(model, 1000) == Result::Error);
@@ -79,9 +78,18 @@ static void checkTextureRecovery() {
             assert(job.pump(model, 1000) == Result::Pending);
             assert(job.pump(model, 1000) == Result::Complete);
             assert(model.loaded() && liveTextures == 1 && !linearLocked);
+            constexpr u32 expected = sizeof(file.mesh.vertices) + sizeof(file.mesh.indices) + chain;
+            Model retired;
+            model.swap(retired);
+            assert(!model.linearBytes() && retired.linearBytes() == expected);
+            retired.unload();
+            assert(!retired.linearBytes() && !liveTextures && !linearLocked);
+
+            assert(model.loadFrom(f, 0) && model.linearBytes() == expected);
             model.unload();
-            assert(!liveTextures && !linearLocked);
+            assert(!model.linearBytes() && !liveTextures && !linearLocked);
         }
+        fclose(f);
     }
 }
 
