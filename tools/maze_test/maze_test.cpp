@@ -38,8 +38,8 @@ int main() {
         {0, 0}, {5, 0}, {11, 0}, {12, 0}, {23, 0}, {24, 0}, {100, 0}, {197, 0}, {197, 1}
     };
     for (int i = 0; i < 9; ++i) {
-        int s = calculateScore(scores[i][0], scores[i][1] != 0);
-        std::printf("score: taken=%3d all=%d -> %2d\n", scores[i][0], scores[i][1], s);
+        double s = calculateScore(scores[i][0], scores[i][1] != 0);
+        std::printf("score: taken=%3d all=%d -> %.6f\n", scores[i][0], scores[i][1], s);
     }
 
     return 0;

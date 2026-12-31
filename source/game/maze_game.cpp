@@ -34,10 +34,9 @@ void MazeGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     maze::setMaze(numPlayers); // load: MazeData.mazeNames[numPlayers - 1]
     const maze::MazeInfo& m = maze::maze();
     numTreasures_ = m.numTreasures < maze::kMaxTreasures ? m.numTreasures : maze::kMaxTreasures;
-    for (int i = 0; i < maze::kMaxTreasures; ++i) treasureTaken_[i] = false;
+    for (int i = 0; i < maze::kMaxTreasures; ++i) claims_[i] = Claim::Available;
     treasuresCollected_ = 0;
     treasuresGone_ = 0;
-    score_ = 0;
 
     // onstage, in its RandomNumGen(doId) order: the start spots, one RNG per Toon, then the suits.
     rng_.reseed(mg ? mg->doId : 0);
@@ -90,9 +89,14 @@ void MazeGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     TT_LOG("maze: %s doId=%lu players=%d slot=%d start=(%.0f, %.0f) suits=%d hood=%lu difficulty=%.2f",
            m.model, static_cast<unsigned long>(mg ? mg->doId : 0), numPlayers, slot_, double(toonX_),
            double(toonY_), numSuits_, static_cast<unsigned long>(hood), difficulty);
-    std::snprintf(lines_[0], sizeof(lines_[0]), "Treasures: 0 / %d", numTreasures_);
+    showCounts();
     std::snprintf(lines_[1], sizeof(lines_[1]), "Time: 60 s");
-    std::snprintf(lines_[2], sizeof(lines_[2]), "Score: 1 bean");
+}
+
+void MazeGame::showCounts() {
+    std::snprintf(lines_[0], sizeof(lines_[0]), "Treasures: %d / %d", treasuresGone_, numTreasures_);
+    std::snprintf(lines_[2], sizeof(lines_[2]), "Yours: %d%s", treasuresCollected_,
+                  treasuresGone_ == numTreasures_ ? "  Team bonus: +8" : "");
 }
 
 void MazeGame::shutdown() {
@@ -103,10 +107,11 @@ void MazeGame::shutdown() {
 }
 
 void MazeGame::onTreasureGrabbed(uint32_t avId, uint32_t index) {
-    (void)avId;
-    if (index >= uint32_t(numTreasures_)) return;
-    treasureTaken_[index] = true; // showGrab (ours was hidden at the grab)
+    if (index >= uint32_t(numTreasures_) || claims_[index] == Claim::Taken) return;
+    claims_[index] = Claim::Taken;
     ++treasuresGone_;
+    if (avId == avId_) ++treasuresCollected_;
+    showCounts();
 }
 
 void MazeGame::startHit(net::Client& client, uint32_t nowMs) {
@@ -148,6 +153,7 @@ void MazeGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
         done_ = true; // timerExpired
     }
     if (mg->mazeAllTaken) done_ = true;
+    if (done_) return;
 
     if (flying_) {
         flyT_ += dt;
@@ -171,7 +177,7 @@ void MazeGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
             float best = 1e9f, tx = 0.0f, ty = 0.0f;
             const maze::MazeInfo& m = maze::maze();
             for (int i = 0; i < numTreasures_; ++i) {
-                if (treasureTaken_[i]) continue;
+                if (claims_[i] != Claim::Available) continue;
                 const float dx = m.treasures[i][0] - toonX_, dy = m.treasures[i][1] - toonY_;
                 if (dx * dx + dy * dy < best) best = dx * dx + dy * dy, tx = m.treasures[i][0], ty = m.treasures[i][1];
             }
@@ -196,15 +202,17 @@ void MazeGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
         const maze::MazeInfo& m = maze::maze();
         constexpr float kGrabSq = maze::kTreasureGrabRadius * maze::kTreasureGrabRadius;
         for (int i = 0; i < numTreasures_; ++i) {
-            if (treasureTaken_[i]) continue;
+            if (claims_[i] != Claim::Available) continue;
             const float dx = toonX_ - m.treasures[i][0], dy = toonY_ - m.treasures[i][1];
-            if (dx * dx + dy * dy < kGrabSq) {
-                treasureTaken_[i] = true; // __treasureGrabbed: showGrab, claimTreasure
-                ++treasuresCollected_;
-                client.sendMazeClaimTreasure(i);
-                score_ = maze::calculateScore(treasuresCollected_, false);
-            }
+            if (dx * dx + dy * dy < kGrabSq) claims_[i] = Claim::Retry;
         }
+    }
+
+    // A blocked claim survives leaving the tile or getting hit by a suit.
+    for (int i = 0; i < numTreasures_; ++i) {
+        if (claims_[i] != Claim::Retry) continue;
+        if (!client.sendMazeClaimTreasure(i)) break;
+        claims_[i] = Claim::Pending;
     }
 
     maze::thinkSuits(suits_, numSuits_, curT);
@@ -219,9 +227,7 @@ void MazeGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
         }
     }
 
-    std::snprintf(lines_[0], sizeof(lines_[0]), "Treasures: %d / %d", treasuresGone_, numTreasures_);
     std::snprintf(lines_[1], sizeof(lines_[1]), "Time: %d s", int(std::ceil(remaining)));
-    std::snprintf(lines_[2], sizeof(lines_[2]), "Jellybeans: %d", score_ > 0 ? score_ : 1);
 }
 
 void MazeGame::draw(render::Renderer& renderer) {
@@ -233,7 +239,7 @@ void MazeGame::draw(render::Renderer& renderer) {
     if (!treasureModel_.loaded()) return;
     const maze::MazeInfo& info = maze::maze();
     for (int i = 0; i < numTreasures_; ++i) {
-        if (treasureTaken_[i]) continue;
+        if (claims_[i] == Claim::Taken) continue;
         const float tx = info.treasures[i][0], ty = info.treasures[i][1];
         // Only the ones near the follow camera's view (the maze is up to 100 x 80).
         if (std::abs(tx - toonX_) > 30.0f || std::abs(ty - toonY_) > 26.0f) continue;

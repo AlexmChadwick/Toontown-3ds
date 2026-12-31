@@ -54,10 +54,11 @@ private:
     float toonH_ = 180.0f;
 
     int numTreasures_ = 0;
-    bool treasureTaken_[maze::kMaxTreasures] = {};
+    enum class Claim : uint8_t { Available, Retry, Pending, Taken };
+    Claim claims_[maze::kMaxTreasures] = {};
+    void showCounts();
     int treasuresCollected_ = 0; // ours
     int treasuresGone_ = 0;      // everyone's (the goal bar)
-    int score_ = 0;
 
     RandomNumGen rng_;                          // DistributedMinigame.randomNumGen (doId)
     RandomNumGen toonRng_[net::kMinigamePlayers]; // onstage's toonRNGs

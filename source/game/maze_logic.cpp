@@ -85,8 +85,8 @@ void doOrthoCollisions(float oldX, float oldY, float newX, float newY, float& ou
     outY = curY + offsetY;
 }
 
-int calculateScore(int treasuresTaken, bool allTaken) {
-    int score = treasuresTaken / 12;
+double calculateScore(int treasuresTaken, bool allTaken) {
+    double score = treasuresTaken / 12.0;
     if (score < 1) score = 1;
     if (allTaken) score += 8;
     return score;

@@ -12,6 +12,7 @@
 #include "game/target_game.h"
 #include "game/ice_game.h"
 #include "game/race_game.h"
+#include "game/maze_game.h"
 #include "game/tug_game.h"
 #include "game/diving_game.h"
 #include "game/cog_thief_game.h"
@@ -460,7 +461,41 @@ static void race() {
     }
 }
 
+static void mazeClaims() {
+    namespace maze = dc::DistributedMazeGame;
+    Round r;
+    game::MazeGame g;
+    g.init(r.client, 1000, false);
+    g.numSuits_ = 0;
+    g.numTreasures_ = 2;
+    const auto& pos = game::maze::maze().treasures[0];
+    g.toonX_ = pos[0];
+    g.toonY_ = pos[1];
+    r.wire.blocked = true;
+    g.update(r.client, {}, 0, 0, 1100);
+    assert(!r.wire.count && !g.treasuresCollected_);
+    g.toonX_ = 0;
+    g.toonY_ = 0;
+    r.wire.blocked = false;
+    g.update(r.client, {}, 0, 0, 1200);
+    g.update(r.client, {}, 0, 0, 1250);
+    assert(r.wire.count == 1 && !r.wire.last(maze::k_claimTreasure).u32());
+    assert(!g.treasuresGone_ && !g.treasuresCollected_);
+    r.receive({maze::k_setTreasureGrabbed, 8, {43}});
+    r.receive({maze::k_setTreasureGrabbed, 8, {42}});
+    r.receive({maze::k_setTreasureGrabbed, 8, {42, 0, 0, 0, 1}});
+    r.receive({maze::k_allTreasuresTaken, 0, {}});
+    Event ev;
+    while (r.client.pollEvent(ev))
+        if (ev.type == EventType::MazeTreasureGrabbed) g.onTreasureGrabbed(ev.doId, uint32_t(ev.arg));
+    g.update(r.client, {}, 0, 0, 1300);
+    assert(g.isDone() && g.treasuresGone_ == 2 && g.treasuresCollected_ == 1);
+    assert(strstr(g.line(2), "Yours: 1  Team bonus: +8"));
+    assert(game::maze::calculateScore(15, true) == 9.25 && game::maze::calculateScore(0, true) == 9);
+}
+
 int main() {
+    mazeClaims();
     race();
     ice();
     pairing();

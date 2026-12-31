@@ -37,7 +37,7 @@ bool isWalkable(int tx, int ty, const Tile* reject = nullptr, int numReject = 0)
 void doOrthoCollisions(float oldX, float oldY, float newX, float newY, float& outX, float& outY);
 
 // Score formula matching DistributedMazeGameAI.py
-int calculateScore(int treasuresTaken, bool allTaken);
+double calculateScore(int treasuresTaken, bool allTaken);
 
 enum Direction : uint8_t {
     DirUp = 0,

@@ -93,8 +93,8 @@ def main():
 
     # Scoring tests
     for taken, all_taken in [(0, 0), (5, 0), (11, 0), (12, 0), (23, 0), (24, 0), (100, 0), (197, 0), (197, 1)]:
-        score = max(1, taken // 12) + (8 if all_taken else 0)
-        print(f"score: taken={taken:3d} all={all_taken} -> {score:2d}")
+        score = max(1, taken / 12) + (8 if all_taken else 0)
+        print(f"score: taken={taken:3d} all={all_taken} -> {score:.6f}")
 
 if __name__ == '__main__':
     main()
