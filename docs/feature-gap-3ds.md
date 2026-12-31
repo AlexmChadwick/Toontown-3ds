@@ -25,7 +25,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 96 ratings include 40 Implemented, 32 Partial and 24 Missing. The tables below retain those ratings. The branch now handles
+The 100 ratings include 40 Implemented, 32 Partial and 28 Missing. The tables below retain those ratings. The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
 This addresses the lost trips to the Factory, Mints, DA Offices, Cog Golf,
 VP and CFO. The CJ and CEO use the same path. See
@@ -241,3 +241,13 @@ holiday state.
 | Code redemption | Missing | No code form in `ui/book_pages/page_options.cpp` or exchange matching `shtiker/OptionsPage.py:466` and `coderedemption/TTCodeRedemptionMgr.py:26-32`. The pinned `coderedemption/TTCodeRedemptionMgrAI.py:4` is also a stub. |
 | Estate cannon | Missing | No enter, aim or fire action in `world/estate.cpp` as in `estate/DistributedCannon.py:214,513`. The trolley cannon is separate. |
 | Estate fireworks | Missing | No trigger or fireworks show in `world/estate.cpp` as in `estate/DistributedFireworksCannon.py:62-80`. Both activities also depend on estate generation, absent on this pin. |
+
+
+## Player decisions
+
+| Feature | Status | Client evidence and gap against stock |
+|---|---|---|
+| Discard a Just For Fun task | Missing | No discard control in `ui/book_pages/page_quests.cpp` for `shtiker/QuestPage.py:171-175` and `toon/DistributedToonAI.py:1664-1681`. |
+| Change a submitted attack | Missing | `ui/battle_panel.cpp` locks the choice after submission. No `UN_ATTACK` path to reopen it as in `battle/DistributedBattleBaseAI.py:1054-1063`. |
+| Call a friend for battle help | Missing | `world/battle.cpp` offers NPC SOS cards only. The player SOS request in `battle/DistributedBattleBaseAI.py:1028` needs a friend target. |
+| Trolley Play Again | Missing | `ui/minigame_purchase_panel.cpp:147` offers exit without `shtiker/PurchaseManagerAI.py:173`'s repeat ride request. Trolley Tracks voting is separate. |
