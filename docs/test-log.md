@@ -5270,3 +5270,15 @@ packs, while Debug differed at 2,217 pixels. The name tracked each eye
 and the control hint and Debug lines were clear of the laff pocket in
 these samples. No sustained timing, live takeover or physical stereo
 claim. All private emulator processes were closed.
+
+### 2026-12-31 | 3DS rendering QA fixes | Host regressions
+
+Linux x86-64, client f32147f5, Clang 21 with ASan and UBSan. All five
+regressions in `docs/qa-fixes-3ds-render.md` passed. The production field
+reader handled rejected rider lists, tick ties and wrap, clock sync and
+victory generation order. The street replay passed ownership, boarding,
+clocks, closed doors and 42,208 mask cases on all 17 streets. The room
+replay passed four floors with sparse seats. Remote placement, per-eye
+Cannon positions, Tug of War and the main-loop order passed. The renderer
+replayed 12,693 ordered draws across 37 zones and matched 65,536 actor
+matrices. No device FPS, heap, linear or VRAM measurements on the host.

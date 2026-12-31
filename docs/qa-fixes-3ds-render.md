@@ -20,3 +20,19 @@ The review flagged no slop to remove.
   Cog elevator. It used to accept boarding at an invisible one.
 - The minigame order check reads `source/main.cpp`, since the main loop does
   not build on the host. The pose test covers coordinates, not the live loop.
+
+## Linux verification on 2026-12-31
+
+All five regression tests passed with the client code from f32147f5.
+Clang 21 built the C++ fixtures with assertions, AddressSanitizer and
+UndefinedBehaviorSanitizer enabled. The native builds and runs shared
+the exclusive `/workspace/.native-build.lock`.
+
+| Findings | Run | Result |
+| --- | --- | --- |
+| 1 | `SANITIZE=1 bash tools/perf_test/hidden_replay.sh "$TT_DATA"/zones/*.tsb` | Boarding requests, clock positions and closed doors followed the published facade in both slot orders, including pending and missing replacements. All 42,208 mask cases passed on 660 near and 660 far models across 17 streets. |
+| 2, 4, 5 | `tools/perf_test/cog_elevator.cpp` linked with the production network readers | Passed both arrival orders, equal and wrapped ticks, first clock sync, rejected partial messages, both victory field orders and repeated generation. The room replay in `hidden_replay.sh` also passed four floors, sparse seats and release on entering battle. |
+| 3 | `tools/anim_test/run.py` and `tools/anim_test/minigame_order_test.py` | Passed first placement, six consecutive Cannon poses in both eyes, map positions, shadows, Tug of War motion and main-loop ordering. The animation reader compared 79,234 key pairs across 2,442 clips. |
+
+The stereo checks record submitted transforms on the host. Physical stereo,
+live peers, sleep and resume, emulator captures and device budgets remain open.
