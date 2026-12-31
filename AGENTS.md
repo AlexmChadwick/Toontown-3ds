@@ -177,15 +177,14 @@ The playground and Cog HQ baker raises the grid until the far view fits 130 draw
   overrides, water fog and game lenses. Set the near / keep / must radii
   to 52 / 68 / 24. Optional upgrades have soft limits of 80 draws and 8,500
   triangles. Close geometry, existing cover and hard admission caps still
-  take priority. At 60 fps both devices share a single 3 ms zone upload
-  budget across main place updates between fences. At 30, Old shares
-  8 ms across those same updates, including the reveal after the loading
-  card. Keep the 30 fps publication limits per update. New at 30 keeps
-  8 ms per update. Renew the main place upload allowance after a successful
-  frame begin in the front end too. The picker can keep a live zone.
-  The allowance belongs to the main place, not to the loaded file: a
-  reload or a failed frame begin never grants another. Boot streaming,
-  blocking loads and facility rooms keep their own allowance.
+  take priority. Main place updates share 3 ms between fences on both
+  models at 60 fps and 8 ms on Old at 30 fps, including the reveal
+  after the loading card. Only a successful frame begin renews these
+  shared budgets, including in the picker and across zone reloads.
+  New at 30 fps gets 8 ms per update. Both models limit near uploads
+  and publications per update at 30 fps and per frame at 60 fps.
+  Blocking loads get a separate 8 ms per pass. Boot streaming and
+  facility rooms use per-update budgets.
   Use the same baked meshes, collision and server interests as before.
   Do not depend on a second asset pack.
 - Two consecutive full one-second windows of play in one place at one rate
@@ -808,7 +807,7 @@ server.
   The frame cap counts that shown mesh,
   not the near mesh that is still loading, so a published far stays in the cone
   while its near read is in flight. Vertex, index and texture upload are sliced
-  at 64 KB inside the 10 ms pump budget. A clock that does not move during the
+  at 64 KB within the upload budget in section 3. A clock that does not move during the
   copy still ends the pump after one slice, and frames at or above 50 ms log a
   hitch. Up to two on-screen signs (letter decals on `palette_2tmlc`, ranked by
   letter-batch screen density, out to twice `lodNear`) may take a near mesh.
@@ -826,9 +825,8 @@ server.
   Up to two picked signs on Old 3DS
   sample only their sign-letter textures (palette_2tmlc) one mip finer.
   Refresh resident signs when the selection changes and restore the original
-  filtering for a sign that leaves the pair. Biasing the whole chunk caused
-  aliasing on Toon Hall's plaza tiles. GPU upload stays near
-  8 ms and at most two mesh publishes run per `Place::update`. Near upgrades stop
+  filtering for a sign that leaves the pair. Publish at most two meshes
+  per `Place::update`. Near upgrades stop
   at 130 draws. Before an in-cone chunk is dropped for the frame caps, earlier near chunks (not
   the cell, farthest first) step down to far: lodMust near meshes had spent Daisy Gardens' 15k
   triangles and its hedge backdrop vanished. `warmAround` fills a ring outside the cone after the cone is at its chosen LOD; a finished warm

@@ -75,12 +75,11 @@ public:
     // true once the active read is done. Resume if the trip is abandoned.
     bool pauseReads();
     void resumeReads();
-    // After FrameBegin, free the main place's retired meshes from swaps and
-    // evictions, and renew its upload allowance.
+    // After a successful FrameBegin, free retired meshes and renew shared budgets.
     void frameFence();
-    // The main place, once its frame loop starts: updates share one upload
-    // allowance until the next frameFence, across load() and unload() too.
-    // Boot and facility rooms never call this and keep a full one per update.
+    // Main place updates share 3 ms between fences at 60 fps and 8 ms on
+    // Old at 30 fps, even across reloads. New at 30 fps gets 8 ms per update.
+    // Boot and facility rooms keep per-update budgets.
     void paceUploads() { paced_ = true; }
     // Only between frameFence and the first eye. Spread street masks
     // across arrival frames without depending on them for correctness.
@@ -125,7 +124,7 @@ public:
     // e.g. the rooms behind an open facility door (otp/level/VisibilityExtender). The next
     // update() replans and calls back when the set changes.
     void setExtraVisible(const uint16_t* zones, int count);
-    // Blocks until the current plan is resident (arrival in a new zone).
+    // Wait for the cone plan. Blocking loads get a separate 8 ms per pass.
     void finishLoading(const Vec3& feet, CellChanged callback = nullptr, void* user = nullptr);
     // Renderer performs frustum culling; distance is measured to chunk AABB. placement: a
     // zone -> world 3x4 (rows: x axis, y axis, z axis, origin; a facility room on its floor),
