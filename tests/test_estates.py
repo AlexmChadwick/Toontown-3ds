@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-import importlib.util, pathlib, struct, sys
+import importlib.util
+import pathlib
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 dc = ROOT / "source/net/dc_generated.h"
@@ -10,8 +12,9 @@ assert "namespace DistributedPet" in text
 assert "namespace DistributedCloset" in text
 assert "sendClosetDNA" in (ROOT / "source/net/client.h").read_text()
 
-upstream = pathlib.Path("/Users/alexchadwick/toontown-3ds/ref/open-toontown")
+upstream = ROOT / "ref/open-toontown"
 spec = importlib.util.spec_from_file_location("petdna", upstream / "toontown/pets/PetDNA.py")
+assert spec is not None and spec.loader is not None
 mod = importlib.util.module_from_spec(spec)
 sys.path.insert(0, str(upstream))
 try:
@@ -23,7 +26,7 @@ except Exception:
 else:
     assert mod.NumFields == 9 and mod.Fields["body"] == 4
 sys.path.insert(0, str(ROOT / "tools/pipeline"))
-import tz
+tz = importlib.import_module("tz")
 asset_dir = ROOT / "sdmc-out/3ds/toontown3ds/data/estate"
 tz_files = list(asset_dir.glob("*.tz"))
 if tz_files:
