@@ -164,6 +164,7 @@ public:
     const CollisionWorld& collision() const { return collision_; }
 
 private:
+    bool updateStreaming(const Vec3& feet, CellChanged callback, void* user, float reach, bool blocking);
     bool fail(const char* message);
     Impl* impl_ = nullptr;
     DrawHook drawHook_ = nullptr;

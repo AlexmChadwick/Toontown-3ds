@@ -10,7 +10,11 @@ static bool highRate;
 constexpr unsigned SYSCLOCK_ARM11 = 268000000;
 static uint64_t ticks;
 static uint64_t svcGetSystemTick() { return ticks; }
-static void svcSleepThread(long long) { assert(false); }
+static unsigned expectedSleeps;
+static void svcSleepThread(long long ns) {
+    assert(ns == 2000000 && expectedSleeps);
+    --expectedSleeps;
+}
 namespace tt::render {
 ModelStaging::Result ModelStaging::pump(Model& model, unsigned budget) {
     assert(bytes && budget);
@@ -240,7 +244,27 @@ static void stoppedClock(bool blocking, bool rate60) {
         fence(zone);
         assert(zone.update({}));
     }
-    assert(!zone.cardPending() && mesh.calls == 2 && mesh.lastBudget == (rate60 ? 3000u : 8000u));
+    assert(!zone.cardPending() && mesh.calls == 2);
+    assert(mesh.lastBudget == (rate60 && !blocking ? 3000u : 8000u));
+}
+
+static void blockingAllowance(bool newer, bool rate60) {
+    profile(newer, rate60);
+    Zone zone;
+    auto& z = plan(zone, 4);
+    upload(z, 0, false, 1250);
+    assert(zone.update({}) && z.resident[0]);
+    auto& a = upload(z, 1, false, 4000);
+    auto& b = upload(z, 2, false, 500);
+    expectedSleeps = 1; // one near publication per blocking pass
+    zone.finishLoading({});
+    assert(!expectedSleeps && !zone.loading() && !syncs);
+    assert(a.calls == 1 && a.lastBudget == 8000 && b.calls == 1 && b.lastBudget == 8000);
+    assert(zone.uploads_.nearUploaded == rate60 && zone.uploads_.nearPublished == rate60);
+    // No intervening fence. The far upload gets exactly the time left
+    // by the first near upload, or a full per-update slice on New at 30.
+    auto& far = upload(z, 3, true, 500);
+    assert(zone.update({}) && far.lastBudget == (rate60 ? 1750u : newer ? 8000u : 6750u));
 }
 
 static void cardReveal() {
@@ -644,7 +668,10 @@ int main() {
         stoppedClock(false, fast);
         stoppedClock(true, fast);
     }
-    for (bool newer : {false, true}) for (bool fast : {false, true}) reloadedZone(newer, fast);
+    for (bool newer : {false, true}) for (bool fast : {false, true}) {
+        reloadedZone(newer, fast);
+        blockingAllowance(newer, fast);
+    }
     cardReveal();
     interruptedUpload(false);
     interruptedUpload(true);

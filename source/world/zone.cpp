@@ -976,6 +976,10 @@ void Zone::prepareStreetMask(uint32_t revision) {
 #endif
 
 bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) {
+    return updateStreaming(feet,callback,user,reach,false);
+}
+bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,float reach,
+                           [[maybe_unused]] bool blocking) {
     if (!impl_) return fail("zone: update before load");
     Impl& z=*impl_;
     int next=cellAt(feet,reach);
@@ -1516,15 +1520,18 @@ bool Zone::update(const Vec3& feet,CellChanged callback,void* user,float reach) 
     // The main place may update twice under a loading card and again
     // on reveal before FrameBegin. Share time across those updates on
     // Old and at 60 Hz, even if the zone was replaced since the fence.
-    // Boot and room loaders have no recurring fence.
+    // Blocking passes have no frame begin. Give each a local 8 ms without
+    // consuming or replenishing the main place's remaining time or near slots.
     const bool highRate=tt::gpu::highFrameRate();
     UploadBudget single;
-    const bool shareTime=paced_ && (highRate || !render::baseQuality().new3ds);
+    const bool paced=paced_ && !blocking;
+    const bool shareTime=paced && (highRate || !render::baseQuality().new3ds);
     auto& spent=shareTime ? uploads_.spentUs : single.spentUs;
-    const uint32_t limit=(highRate && paced_) || render::activeQuality().fast ? 3000 : kUploadBudgetUs;
+    const bool fast=!blocking && ((highRate && paced) || render::activeQuality().fast);
+    const uint32_t limit=fast ? 3000 : kUploadBudgetUs;
     // At 30 Hz keep the per-update publication limit. A second near
     // mesh can still finish under the card if the first left time.
-    auto& uploads=highRate && paced_ ? uploads_ : single;
+    auto& uploads=highRate && paced ? uploads_ : single;
     // An orbit can bring a missing mesh into view behind a long detail
     // upload. Spend the same budget on first coverage before replacements.
     {
@@ -2105,12 +2112,7 @@ void Zone::finishLoading(const Vec3& feet,CellChanged callback,void* user) {
     resumeReads();
 #endif
     for (int guard=0; guard<3000 && impl_; ++guard) {
-#ifdef __3DS__
-        // Blocking loads cannot advance FrameBegin. Renew only the upload
-        // allowance here, leaving the last frame's GPU references intact.
-        uploads_ = {};
-#endif
-        update(feet,callback,user);
+        updateStreaming(feet,callback,user,kFloorReach,true);
 #ifndef __3DS__
         completeLoads(); // the device loader finishes inside update(); host tests publish here
 #endif

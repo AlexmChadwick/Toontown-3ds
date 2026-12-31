@@ -854,9 +854,10 @@ server.
   vertex, index and inline-texture span in one shot (`ModelStaging::read`).
   Keep that span inside the chunk: TZ3 pool pages live in the same file
   beyond unrelated chunks. Read adjacent pages straight into staging and
-  seek over gaps. The main thread uploads within the 8 ms pump budget.
-  Street and playground arrival does not call `finishLoading`. `finishLoading`
-  (boss / cogdo) waits for the full cone plan, not the card and not the warm ring.
+  seek over gaps. Street and playground arrival streams through regular updates.
+  On return from a boss or Cogdo battle, `finishLoading` waits for the full cone
+  plan. Each blocking pass has its own 8 ms and leaves the main frame's
+  upload time and near mesh limits intact.
   Textures are already tiled at bake time, and new bakes store absolute indices
   (TTM header flags bit 0) when the model fits in 16-bit indices.
 - ✅ **All 536 building interiors** (`bake_interior.py`, `docs/design/interiors.md`),
