@@ -90,6 +90,20 @@ static void testHqElevators() {
         w.u8(0);
         deliver(true, client.findCogElevator(elevator) ? 0 : 5);
     };
+    auto state = [&](const char* name) {
+        field(E::k_setState);
+        w.string(name);
+        w.i16(0);
+        deliver();
+    };
+    auto exitSeat = [&](uint32_t rider) {
+        field(E::k_emptySlot2);
+        w.u32(rider);
+        w.u8(0);
+        w.i16(0);
+        w.i16(0);
+        deliver();
+    };
     auto interest = [&](uint32_t context, uint32_t zone) {
         DatagramReader r(transport.bytes, transport.size);
         assert(r.u16() == msg::CLIENT_ADD_INTEREST && r.u32() == context);
@@ -156,19 +170,30 @@ static void testHqElevators() {
     deliver();
     assign(mint, destination);
     assert(!pump());
+    // A confirmed exit releases the ride. A silently ignored request does not.
     seat(42);
+    state("waitEmpty");
     assert(client.sendCogElevatorExit(elevator));
+    exitSeat(42);
     assign(mint, destination);
     assert(!pump());
-    seat(42);
-    field(E::k_emptySlot2);
-    w.u32(42);
-    w.u8(0);
-    w.i16(0);
-    w.i16(0);
-    deliver();
-    assign(mint, destination);
-    assert(!pump());
+    client.clearCogObjects();
+    const Ride& vp = rides[4];
+    generate(vp, true);
+    state("waitCountdown");
+    assert(client.sendCogElevatorExit(elevator));
+    assert(!transport.update(elevator, E::k_requestExit).remaining());
+    state("closing");
+    const unsigned beforeClose = transport.messages;
+    assert(!client.sendCogElevatorExit(elevator) && transport.messages == beforeClose);
+    assign(vp, destination);
+    seat(0);
+    assert(pump());
+    interest(client.quietCtx_, 1);
+    interest(client.zoneCtx_, destination);
+    assert(client.restoreHqParent(true));
+
+    generate(mint);
     seat(42);
     generate(mint); // replacement object, same ID
     assign(mint, destination);

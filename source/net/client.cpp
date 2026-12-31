@@ -5811,12 +5811,13 @@ bool Client::sendCogElevatorBoard(uint32_t doId) {
 }
 
 bool Client::sendCogElevatorExit(uint32_t doId) {
-    if (!inZone() || !findCogElevator(doId) || hqRidePending()) return false;
+    const CogElevator* elevator = findCogElevator(doId);
+    if (!inZone() || !elevator || hqRidePending()) return false;
+    if (strcmp(elevator->state, "waitEmpty") && strcmp(elevator->state, "waitCountdown")) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_UPDATE(w, doId, DistributedElevator, requestExit);
-    if (!finish(w)) return false;
-    cancelHqBoarding(doId);
-    return true;
+    // Closing can win the race. Only the AI's explicit emptySlot confirms an exit.
+    return finish(w);
 }
 
 bool Client::sendCogInteriorBuildingExit(uint32_t doId) {

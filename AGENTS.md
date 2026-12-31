@@ -1101,7 +1101,8 @@ destination once after the network update with `Client::rideCogHqElevator`.
 Bind normal destinations to the successfully requested or locally
 confirmed elevator across zero seat fills and network updates. A confirmed
 seat suppresses automatic reboarding while waiting for the destination.
-Forced travel needs no seat. For facilities and VP/CFO restore the render
+Request exits only in waitEmpty and waitCountdown. Preserve the ride until
+the server confirms the local exit. Forced travel needs no seat. For facilities and VP/CFO restore the render
 parent at scene readiness before movement. Retry a blocked send even if
 boss registration succeeded during loading. Once the parent is queued,
 travel owns the destination. Retry each unsent location or interest in
