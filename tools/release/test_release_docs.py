@@ -26,7 +26,8 @@ class ReleaseDocs(unittest.TestCase):
             for path in ("tools/pipeline/bake_sd_all.sh", "tools/release/required_paths_v1.txt"):
                 shutil.copy(ROOT / path, root / path)
             stub = root / ".venv/bin/python"
-            stub.write_text('#!/bin/sh\necho "$@" >> calls\ncase "$*" in *street_catalog*) echo 1000 20000;; esac\n')
+            stub.write_text('#!/bin/sh\necho "$@" >> calls\n'
+                            'echo "world=$TT_ATLAS_WORLD_DETAIL ttc=$TT_ATLAS_TTC_DETAIL $@" >> environment\ncase "$*" in *street_catalog*) echo 1000 20000;; esac\n')
             stub.chmod(0o755)
             server = root / "server python"
             shutil.copy(stub, server)
@@ -36,6 +37,7 @@ class ReleaseDocs(unittest.TestCase):
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
             self.assertEqual(result.returncode, 0, result.stdout)
             calls = (root / "calls").read_text()
+            environment = (root / "environment").read_text().splitlines()
         for command in ("bake_interior.py --all", "bake_interior.py --tutorial", "bake_suit_paths.py",
                         "bake_cog_exterior.py --global --zone streets", "bake_cogbldg.py",
                         "bake_golf.py --resources", "bake_golf_physics.py --resources", "bake_knock_doors.py",
@@ -45,6 +47,10 @@ class ReleaseDocs(unittest.TestCase):
                 self.assertIn(command, calls)
         self.assertIn("bake_street.py --zone 1000 --separate-boat --resources", calls)
         self.assertIn("bake_street.py --zone 20000 --resources", calls)
+        streets = [line for line in environment if "bake_street.py" in line]
+        self.assertEqual(len(streets), 2)
+        for line in streets:
+            self.assertTrue(line.startswith("world=1 ttc=1 "), line)
         self.assertNotIn("--equipment-only", calls)
         self.assertLess(calls.index("--tutorial"), calls.index("ttm_pool.py"))
         self.assertIn("stage_game.py --check", calls.splitlines()[-1])
