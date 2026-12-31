@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-import importlib.util, pathlib, struct, sys
+import importlib.util
+import os
+import pathlib
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 dc = ROOT / "source/net/dc_generated.h"
@@ -10,8 +13,9 @@ assert "namespace DistributedPet" in text
 assert "namespace DistributedCloset" in text
 assert "sendClosetDNA" in (ROOT / "source/net/client.h").read_text()
 
-upstream = pathlib.Path("/Users/alexchadwick/toontown-3ds/ref/open-toontown")
+upstream = pathlib.Path(os.environ.get("TT_UPSTREAM", ROOT / "ref/open-toontown"))
 spec = importlib.util.spec_from_file_location("petdna", upstream / "toontown/pets/PetDNA.py")
+assert spec is not None and spec.loader is not None
 mod = importlib.util.module_from_spec(spec)
 sys.path.insert(0, str(upstream))
 try:

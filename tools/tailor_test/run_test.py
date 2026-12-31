@@ -4,18 +4,19 @@
 from __future__ import annotations
 
 import ast
+import os
 import pathlib
 import subprocess
-import sys
 import tempfile
+from typing import Any
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-UPSTREAM = ROOT.parent / "toontown-3ds" / "ref" / "open-toontown" / "toontown" / "toon" / "ToonDNA.py"
+UPSTREAM = pathlib.Path(os.environ.get("TT_UPSTREAM", ROOT / "ref/open-toontown")) / "toontown/toon/ToonDNA.py"
 
 
 def assignments(tree):
-    values = {}
+    values: dict[str, Any] = {}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             try:
@@ -44,7 +45,7 @@ def main():
     girl_bottoms = values["GirlBottoms"]
     tailor_collections = values["TailorCollections"]
     make_a_toon = values["MAKE_A_TOON"]
-    expected = {
+    expected: dict[str, dict[str, list[tuple[int, ...]]]] = {
         "shirts": {
             "m": [(shirt_styles[s][0], c[0], shirt_styles[s][1], c[1])
                   for s in tailor_collections[make_a_toon][0] for c in shirt_styles[s][2]],
@@ -61,7 +62,6 @@ def main():
     }
 
     pos = 0
-    actual = {"shirts": {}, "bottoms": {}}
     for kind, gender in (("shirts", "m"), ("shirts", "f"), ("bottoms", "m"), ("bottoms", "f")):
         name, count = lines[pos].split()
         assert name == kind and int(count) >= 1
@@ -71,7 +71,6 @@ def main():
             row = tuple(map(int, lines[pos].split()))
             rows.append(row[:4] if kind == "shirts" else (row[0], row[1], bool(row[2])))
             pos += 1
-        actual[kind][gender] = rows
         assert rows == expected[kind][gender], (kind, gender, rows, expected[kind][gender])
 
     dna = tuple(map(int, lines[pos].split()[1:]))
