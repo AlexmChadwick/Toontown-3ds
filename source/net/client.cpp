@@ -5589,7 +5589,7 @@ bool Client::applyCogElevatorField(CogElevator& e, DatagramReader& r, uint16_t f
         // clearFullNow can broadcast fillSlotN(0, 0) in this same network pump.
         const uint32_t zone = r.u32();
         const dc::ClassDesc* cls = findClass(e.classId);
-        if (!r.ok() || !e.active || !inZone() || !cls || !classHasField(*cls, fieldId) ||
+        if (!r.ok() || r.remaining() || !e.active || !inZone() || !cls || !classHasField(*cls, fieldId) ||
             zone < kDynamicZonesBegin || zone >= world::kDynamicZonesEnd || zone == zoneId()) return false;
         if (!e.destZone) e.destZone = zone;
     } else return skipField(r, fieldId);

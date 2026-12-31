@@ -119,12 +119,18 @@ static void testHqElevators() {
     }
 
     generate(rides[0]);
+    seat(42);
     field(B::k_setBossOfficeZone); // mismatched class
     w.u32(destination);
     deliver();
     field(F::k_setFactoryInteriorZone);
     w.u16(23); // truncated zone
     deliver(false);
+    field(F::k_setFactoryInteriorZone);
+    w.u32(destination);
+    w.u8(1); // a valid zone followed by an extra byte must not publish
+    deliver(true, 1);
+    assert(!client.findCogElevator(elevator)->destZone);
     field(F::k_setFactoryInteriorZone);
     w.u32(2000); // static zone
     deliver();
