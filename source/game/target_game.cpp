@@ -110,15 +110,15 @@ void TargetGame::update(net::Client& client, const circlePosition& pad, u32 keys
             onTramp = dx * dx + dy * dy + dz * dz < r * r;
         }
         flight_.step(steerX, steerY, dt, onTramp);
-        if (flight_.mode == targetgame::FlightMode::Landed && !scoreReported_) {
-            // enterScore: the landing spot goes to the AI, which scores it.
-            scoreReported_ = true;
-            client.sendTargetScore(static_cast<int32_t>(flight_.x), static_cast<int32_t>(flight_.y));
-            client.sendTargetPlayerDone();
-            isDone_ = true;
+        if (flight_.mode == targetgame::FlightMode::Landed)
             TT_LOG("target game: landed at (%.1f, %.1f)", flight_.x, flight_.y);
-        }
     }
+
+    // The AI releases its barrier on playerDone. Queue the coordinates first.
+    if (flight_.mode != targetgame::FlightMode::Landed || isDone_) return;
+    if (!scoreReported_)
+        scoreReported_ = client.sendTargetScore(static_cast<int32_t>(flight_.x), static_cast<int32_t>(flight_.y));
+    if (scoreReported_) isDone_ = client.sendTargetPlayerDone();
 }
 
 namespace {

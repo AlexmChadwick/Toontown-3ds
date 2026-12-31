@@ -35,7 +35,7 @@ struct Wire : Transport {
     void setHeartbeat(bool) override {}
     int recvMessage(uint8_t*, uint32_t) override { return 0; }
     bool sendMessage(const uint8_t* body, uint32_t len) override {
-        if (blocked) return false;
+        if (blocked || count == blockAfter) return false;
         assert(len <= sizeof(bytes));
         memcpy(bytes, body, len);
         size = len;
@@ -52,6 +52,7 @@ struct Wire : Transport {
         return r;
     }
     bool blocked = false;
+    int blockAfter = -1;
     int count = 0;
     uint32_t size = 0;
     uint8_t bytes[128] = {};
@@ -196,6 +197,32 @@ static void target() {
     assert(strstr(g.line(2), "Best: 10"));
     land(g, r, 0, 15);
     assert(g.score() == 10 && strstr(g.line(2), "Best: 10"));
+}
+
+static void targetRetries() {
+    namespace target = dc::DistributedTargetGame;
+    for (int limit : {0, 1}) {
+        Round r;
+        r.receive(seed0);
+        game::TargetGame g;
+        g.prepare("", r.mg);
+        r.wire.blockAfter = limit;
+        land(g, r, 78.1f, 726.8f);
+        assert(!g.isDone() && r.wire.count == limit);
+        r.wire.blockAfter = 1;
+        g.update(r.client, {}, 0, .01f, 2300);
+        assert(!g.isDone() && r.wire.count == 1);
+        auto score = r.wire.last(target::k_setScore);
+        assert(score.i32() == 78 && score.i32() == 726 && !score.remaining());
+        r.wire.blockAfter = -1;
+        g.update(r.client, {}, 0, .01f, 2400);
+        g.update(r.client, {}, 0, .01f, 2500);
+        assert(g.isDone() && r.wire.count == 2);
+        assert(!r.wire.last(target::k_setPlayerDone).remaining());
+        g.nextRound();
+        land(g, r, 0, 15);
+        assert(g.isDone() && r.wire.count == 4);
+    }
 }
 
 static void tug() {
@@ -376,6 +403,7 @@ int main() {
     cannon();
     ring();
     target();
+    targetRetries();
     tug();
     dive();
     thief();
