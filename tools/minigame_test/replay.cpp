@@ -11,6 +11,7 @@
 #include "game/ring_game.h"
 #include "game/target_game.h"
 #include "game/ice_game.h"
+#include "game/race_game.h"
 #include "game/tug_game.h"
 #include "game/diving_game.h"
 #include "game/cog_thief_game.h"
@@ -430,7 +431,37 @@ static void ice() {
     assert(strstr(g.line(1), "Dist: 5.0") && g.score() == 9 && !strcmp(g.line(2), "Score: 9"));
 }
 
+static void race() {
+    for (int choice = 0; choice <= 4; ++choice) {
+        Round r;
+        game::RaceGame g;
+        g.init("");
+        const uint8_t chance[] = {3, 2};
+        g.onSetChancePositions(chance, 2);
+        auto press = [&](u32 keys) { g.update(r.client, {}, keys, .01f, 1000, true); };
+        if (!choice) press(KEY_DLEFT);
+        for (int i = 1; i < choice; ++i) press(KEY_DRIGHT);
+        assert(g.selectedChoice_ == choice && !r.wire.count);
+        r.wire.blocked = true;
+        press(KEY_A);
+        assert(!g.choiceSubmitted_ && g.selectedChoice_ == choice);
+        r.wire.blocked = false;
+        press(0);
+        assert(!r.wire.count);
+        press(KEY_A);
+        press(KEY_A);
+        assert(r.wire.count == 1 && g.choiceSubmitted_);
+        assert(r.wire.last(dc::DistributedRaceGame::k_setAvatarChoice).u8() == choice);
+        const int8_t moves[] = {int8_t(choice), 0};
+        const uint8_t positions[] = {uint8_t(choice), 0};
+        g.onSetServerChoices(moves, positions, nullptr, 2, 2);
+        g.update(r.client, {}, 0, 10, 11000, false);
+        assert(g.shownPos_[0] == choice && !strstr(g.line(2), "bean"));
+    }
+}
+
 int main() {
+    race();
     ice();
     pairing();
     cannon();

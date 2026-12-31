@@ -487,9 +487,8 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
     if (onStage() && stageTime_ >= 0.0f) stageTime_ += dt;
     u32 kDown = hidKeysDown();
     // Test-only physical button presses: use each game's regular input/sender path.
-    if (autoPlay_ && (isTarget_ || isCogThief_ || isTwoD_ || isTag_ || isIce_ || isRace_ || isPhoto_) &&
-        phase_ == Phase::Play && int(inPhase * 2) != int((inPhase - dt) * 2))
-        kDown |= KEY_A;
+    const bool autoPress = autoPlay_ && phase_ == Phase::Play && int(inPhase * 2) != int((inPhase - dt) * 2);
+    if (autoPress && (isTarget_ || isCogThief_ || isTwoD_ || isTag_ || isIce_ || isPhoto_)) kDown |= KEY_A;
 
     switch (phase_) {
     case Phase::Rules:
@@ -641,8 +640,7 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
         }
 
         if (isRace_) {
-            race_.setAutoAim(autoPlay_);
-            race_.update(client, pad, kDown, dt, nowMs);
+            race_.update(client, pad, kDown, dt, nowMs, autoPress);
             if (race_.isDone() && !doneSent_) {
                 doneSent_ = true;
                 setPhase(Phase::Done);

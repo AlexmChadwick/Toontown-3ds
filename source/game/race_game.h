@@ -26,7 +26,7 @@ public:
     bool init(const char* root);
     void shutdown();
 
-    void update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs);
+    void update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs, bool autoMove);
     void draw(render::Renderer& renderer);
     // showChanceCardText: the reward in red sign-font OnscreenText at aspect2d (0, 0.2), scale 0.14,
     // wordwrap 14, over the card. `nameOf` gives a lane's Toon name (getAvatar(picker).getName()).
@@ -35,15 +35,12 @@ public:
     void camera(C3D_FVec* eye, C3D_FVec* target) const;
     void toonPose(float* x, float* y, float* z, float* h) const;
     void setLane(int lane) { lane_ = lane; }
-    // Test hook (autotest): the next submitted move steps onto our chance square when it can.
-    void setAutoAim(bool on) { autoAim_ = on; }
     // Where a lane's toon stands on the board (its current place), in scene units.
     void lanePose(int lane, float* x, float* y, float* z, float* h) const;
     // walkDone: the win movie starts once every turn's walk and chance card has played.
     bool isDone() const { return sim_.isDone && step_ == Step::Idle; }
     // The chance card in front of the camera (render, so it hides the 3D nametags behind it).
     bool cardUp() const;
-    int score() const { return sim_.scores[0]; }
     bool toonRunning() const { return step_ == Step::Walk && walkTo_[lane_] != walkFrom_[lane_] && stepTime_ >= walkDelay_; }
 
     const char* title() const { return "Race Game"; }
@@ -98,7 +95,7 @@ private:
 
     mutable char lines_[3][64] = {};
     int lane_ = 0; // our avIdList index: the lane we run in
-    bool autoAim_ = false;
+    bool manualChoice_ = false;
     int numRacers_ = 1;
     // DistributedRaceGame.moveCamera: eased (posQuatInterval 0.75 s) from the last view.
     void moveCamera();

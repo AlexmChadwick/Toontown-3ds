@@ -95,7 +95,7 @@ void hprRows(float h, float p, float r, float m[3][3]) {
 bool RaceGame::init(const char* root) {
     sim_.init(1);
     selectedChoice_ = 1;
-    choiceSubmitted_ = false;
+    choiceSubmitted_ = manualChoice_ = false;
     timer_ = 0.0f;
     numTurns_ = 0;
     turn_ = 0;
@@ -171,7 +171,7 @@ void RaceGame::onSetServerChoices(const int8_t* choices, const uint8_t* position
                                 : uint8_t(shownPos_[i]);
             turnReward_[t][i] = in && rewards ? rewards[k] : -1;
         }
-    choiceSubmitted_ = false;
+    choiceSubmitted_ = manualChoice_ = false;
     if (numTurns_ == 0) {
         step_ = Step::Idle; // no one moved
         return;
@@ -238,7 +238,7 @@ float RaceGame::lanePlace(int lane) const {
     return walkFrom_[lane] + (walkTo_[lane] - walkFrom_[lane]) * (t > 1.0f ? 1.0f : t);
 }
 
-void RaceGame::update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs) {
+void RaceGame::update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs, bool autoMove) {
     (void)pad;
     (void)nowMs;
 
@@ -251,23 +251,18 @@ void RaceGame::update(net::Client& client, const circlePosition& pad, u32 keysDo
     if (sim_.isDone) return;
 
     // inputChoice comes after walkDone: no move is chosen while the last turn still plays.
-    if (!choiceSubmitted_ && step_ == Step::Idle) {
-        if (keysDown & (KEY_DLEFT | KEY_Y)) {
-            selectedChoice_ = (selectedChoice_ > 0) ? selectedChoice_ - 1 : 4;
-        } else if (keysDown & (KEY_DRIGHT | KEY_A)) {
-            selectedChoice_ = (selectedChoice_ < 4) ? selectedChoice_ + 1 : 0;
-        }
-
-        if (keysDown & (KEY_A | KEY_START)) {
-            const int toChance = sim_.chancePositions[lane_] - shownPos_[lane_];
-            if (autoAim_ && sim_.chancePositions[lane_] >= 0 && toChance >= 1)
-                selectedChoice_ = toChance <= 4 ? toChance : toChance - 4 >= 1 && toChance - 4 <= 4 ? toChance - 4 : 4;
-            choiceSubmitted_ = true;
-            client.sendRaceChoice(selectedChoice_);
-
-            // DistributedRaceGame.setServerChoices owns movement and the next turn.
-
-        }
+    if (choiceSubmitted_ || step_ != Step::Idle) return;
+    if (keysDown & (KEY_DLEFT | KEY_Y | KEY_DRIGHT | KEY_A | KEY_START)) manualChoice_ = true;
+    if (keysDown & (KEY_A | KEY_START)) {
+        choiceSubmitted_ = client.sendRaceChoice(selectedChoice_);
+    } else if (keysDown & (KEY_DLEFT | KEY_Y)) {
+        selectedChoice_ = selectedChoice_ > 0 ? selectedChoice_ - 1 : 4;
+    } else if (keysDown & KEY_DRIGHT) {
+        selectedChoice_ = selectedChoice_ < 4 ? selectedChoice_ + 1 : 0;
+    } else if (autoMove && !manualChoice_) {
+        const int distance = sim_.chancePositions[lane_] - shownPos_[lane_];
+        if (distance > 0) selectedChoice_ = distance <= 8 ? (distance - 1) % 4 + 1 : 4;
+        choiceSubmitted_ = client.sendRaceChoice(selectedChoice_);
     }
 }
 
@@ -458,10 +453,7 @@ const char* RaceGame::line(int i) const {
         std::snprintf(lines_[1], sizeof(lines_[1]), "Select Move: %d spaces (Left/Right, A: Move)", selectedChoice_);
         return lines_[1];
     }
-    if (i == 2) {
-        std::snprintf(lines_[2], sizeof(lines_[2]), "Score: %d beans", sim_.scores[0]);
-        return lines_[2];
-    }
+    if (i == 2 && choiceSubmitted_) return "Waiting for other racers";
     return "";
 }
 
