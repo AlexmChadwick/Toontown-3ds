@@ -135,15 +135,15 @@ void PageDisguise::draw(float x, float y, float w, float h, const BookDrawContex
     const uint16_t need = getNeededMerits(dept, type, level);
     const bool ready = isReadyForPromotion(dept, type, level, merits);
     text_.draw(x + 14, ly, theme::kTextSmall, theme::kInk, "%s", kMeritNames[dept]);
-    ly += 15;
     const float bw = pw - 20;
+    text_.centered(x + 14 + bw * 0.75f, ly, theme::kTextSmall, theme::kInk, bw * 0.5f,
+                   need ? "%u of %u" : "Full", unsigned(merits), unsigned(need));
+    ly += 15;
     float frac = need ? float(merits) / float(need) : 1.0f;
     frac = frac < 0 ? 0 : frac > 1 ? 1 : frac;
     theme::roundRect(x + 14, ly, bw, 16, 6, theme::kGreyDark);
     theme::roundRect(x + 15, ly + 1, bw - 2, 14, 5, theme::kPaperShade);
     if (frac > 0) theme::roundRect(x + 15, ly + 1, (bw - 2) * frac, 14, 5, ready ? theme::kGreen : kDeptInk[dept]);
-    text_.centered(x + 14 + bw * 0.5f, ly + 1, theme::kTextSmall, ready ? theme::kWhite : theme::kInk, bw - 8,
-                   need ? "%u of %u" : "Full", unsigned(merits), unsigned(need));
     ly += 20;
     if (ready) text_.fit(x + 14, ly, theme::kTextSmall, theme::kGreenDark, pw - 20, "%s",
                          need ? "Ready for a promotion!" : "Ready for the boss!");
