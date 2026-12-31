@@ -18,7 +18,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 102 ratings include 40 Implemented, 32 Partial and 30 Missing.
+The 105 ratings include 43 Implemented, 32 Partial and 30 Missing.
 
 The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
@@ -248,3 +248,6 @@ holiday state.
 |---|---|---|
 | Picnic basket seats | Missing | No join or leave action as in `safezone/DistributedPicnicBasket.py:118,278`. `hood/OZHoodDataAI.py:49,149,175` creates baskets separately from game tables. |
 | Melodyland piano | Missing | No floor trigger, speed or direction control from `safezone/DistributedMMPiano.py:99-111` and `safezone/DistributedMMPianoAI.py:27,37`. The pinned startup in `hood/MMHoodDataAI.py:19-30` does not spawn a piano. |
+| Playground laff treasure pickup | Implemented | `main.cpp:3585-3592` requests a grab on contact. Stock `safezone/DistributedSZTreasureAI.py:8-22` checks laff and applies healing. |
+| Classic character walks and speech | Implemented | `net/client.cpp` decodes walk and chat events. `world/cchar.cpp:519-567,640-651` and `main.cpp:3315,3767,4559` run paths and show speech balloons. These are character events, separate from looping scenery in `world/anim_props.cpp`. |
+| Emotes | Implemented | `main.cpp:2297-2318,2895` starts an allowed emote from the menu, plays the clip and sends its end. |
