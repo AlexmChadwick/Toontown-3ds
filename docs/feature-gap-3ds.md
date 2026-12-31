@@ -18,7 +18,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 100 ratings include 40 Implemented, 32 Partial and 28 Missing.
+The 102 ratings include 40 Implemented, 32 Partial and 30 Missing.
 
 The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
@@ -55,7 +55,7 @@ in those places have their own ratings.
 | Daisy Gardens 5000, Elm Street 5100, Maple Street 5200, Oak Street 5300 | Implemented | `street_catalog.py` DG and `world/dg_flower.cpp` include the interactive flower. Oak Street connects to Sellbot HQ. |
 | Donald's Dreamland 9000, Lullaby Lane 9100, Pajama Place 9200 | Implemented | `street_catalog.py` DL and `world/anim_props.cpp`. Stock has two streets here. Pajama Place connects to Cashbot HQ. |
 | Chip 'n Dale's Acorn Acres 6000 and MiniGolf 17000 | Implemented | `street_catalog.py` OZ/GZ, `world/waterfall.cpp` and `world/water.cpp`. The golf zone links to Bossbot HQ. |
-| Picnic table games | Missing | `tools/pipeline/runtime_props.py` places tables and solids. No seat or game controller for stock `safezone/DistributedPicnicTable.py` in `main.cpp`. |
+| Picnic table games | Missing | `tools/pipeline/runtime_props.py` places tables and solids. No controller for Checkers, Chinese Checkers or Find Four as in stock `safezone/DistributedPicnicTable.py` in `main.cpp`. |
 | Goofy Speedway 8000 | Implemented | `street_catalog.py` GS, `world/gs_blimp.cpp` and `world/gs_leaderboard.cpp` include pad signs and standings. |
 | Interiors, doors, landmarks and tailor | Implemented | `tools/pipeline/bake_interior.py`, `world/transition.cpp`, `world/interior_life.cpp`, `ui/tailor_panel.cpp` cover traversal, knock-knock doors and clothing selection. See stock `building/DistributedDoor.py`. |
 | Map travel and district selection | Partial | `ui/book_pages/page_map.cpp` and `main.cpp` handle teleport access. `ui/book_pages/page_options.cpp` lists districts without a stock district switch action. |
@@ -241,3 +241,10 @@ holiday state.
 | Change a submitted attack | Missing | `ui/battle_panel.cpp` locks the choice after submission. No `UN_ATTACK` path to reopen it as in `battle/DistributedBattleBaseAI.py:1054-1063`. |
 | Call a friend for battle help | Missing | `world/battle.cpp` offers NPC SOS cards only. The player SOS request in `battle/DistributedBattleBaseAI.py:1028` needs a friend target. |
 | Trolley Play Again | Missing | `ui/minigame_purchase_panel.cpp:147` offers exit without `shtiker/PurchaseManagerAI.py:173`'s repeat ride request. Trolley Tracks voting is separate. |
+
+## Playground activities and character events
+
+| Feature | Status | Client evidence and gap against stock |
+|---|---|---|
+| Picnic basket seats | Missing | No join or leave action as in `safezone/DistributedPicnicBasket.py:118,278`. `hood/OZHoodDataAI.py:49,149,175` creates baskets separately from game tables. |
+| Melodyland piano | Missing | No floor trigger, speed or direction control from `safezone/DistributedMMPiano.py:99-111` and `safezone/DistributedMMPianoAI.py:27,37`. The pinned startup in `hood/MMHoodDataAI.py:19-30` does not spawn a piano. |
