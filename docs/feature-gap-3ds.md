@@ -25,8 +25,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 84 baseline ratings include 48 implemented, 26 partial and 10
-missing. The tables below retain those ratings. The branch now handles
+The 84 ratings include 41 Implemented, 33 Partial and 10 Missing. The tables below retain those ratings. The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
 This addresses the lost trips to the Factory, Mints, DA Offices, Cog Golf,
 VP and CFO. The CJ and CEO use the same path. See
@@ -105,19 +104,19 @@ every score or remote animation was tested with four players.
 |---|---|---|
 | Boarding, rules, game, payout purchase and return | Implemented | `world/trolley.cpp`, `minigame_session.cpp` and `net/client.cpp` handle stock `safezone/DistributedTrolleyAI.py` and `minigame/DistributedMinigameAI.py`. `docs/dec20-trolley-runs.md` covers two short rides. |
 | 1 Race Game | Implemented | `race_game.cpp` sends choices and receives chance squares and server choices. |
-| 2 Cannon Game | Implemented | `cannon_game.cpp` sends aim, firing and water landing. |
+| 2 Cannon Game | Partial | `cannon_game.cpp:168-175` sends flight duration at launch. Stock `minigame/DistributedCannonGameAI.py:93-111` needs confirmed fire time plus flight duration on the game clock. A late shot can end play early and change the award. |
 | 3 Tag Game | Implemented | `tag_game.cpp` handles tag changes and treasure requests. |
 | 4 Match Minnie | Implemented | `pattern_game.cpp` handles pattern playback, button input and results. |
-| 5 Ring Game | Implemented | `ring_game.cpp` reports rings collected. |
+| 5 Ring Game | Partial | `ring_game.cpp:135-149` reports hits but displays a local award. `ring_logic.cpp:217-225` omits half a point per team success and bases the bonus on party size. Stock `minigame/DistributedRingGameAI.py:115-142` counts perfect players. |
 | 6 Maze Game | Implemented | `maze_game.cpp` reports treasure and suit collisions. |
-| 7 Tug-of-War | Implemented | `tug_game.cpp` sends readiness, key rate and contest end. |
+| 7 Tug-of-War | Partial | `tug_game.cpp:99-172` readies side zero and resolves against a Cog. The opposing Toon teams in `minigame/DistributedTugOfWarGameAI.py:65-82` need side assignment, reversed force and team results. |
 | 8 Catching Game | Implemented | `catch_logic.cpp` and `minigame_session.cpp` schedule drops and send claims and completion. |
-| 9 Treasure Dive | Implemented | `diving_game.cpp` handles treasure recovery, fish and crabs. |
-| 10 Toon Slingshot | Implemented | `target_game.cpp` reports score and completion. |
-| 11 Toon Memory Game | Implemented | `pairing_game.cpp` opens cards and reports completion. |
+| 9 Treasure Dive | Partial | `diving_game.cpp:99-102,230-259,324` uses three chests, reports normal hits while carrying and resets all chests on recovery. Stock `minigame/DistributedDivingGame.py:228,616,660,779` uses one per player and shares ownership, drops and recovery. |
+| 10 Toon Slingshot | Partial | `minigame_session.cpp:245-246` builds targets before the AI sends the layout seed after joins. No rebuild on `TargetSetSeed`, so coordinates can score on the wrong layout. Zero is a valid seed. See `minigame/DistributedTargetGameAI.py:51-62,103`. |
+| 11 Toon Memory Game | Partial | `pairing_game.cpp:70-121` waits for a local flip. If another Toon wins the same card, `minigame/DistributedPairingGameAI.py:178-181` ignores the duplicate and the pending request can block input for the round. |
 | 12 Jungle Vines | Implemented | `vine_game.cpp` reports jumps, grabs, falls and the last vine. |
 | 13 Ice Slide | Implemented | `ice_game.cpp` handles shots, penalties, end positions and scoring. |
-| 14 Cog Thief | Implemented | `cog_thief_game.cpp` and `cog_thief_logic.cpp` handle pie throws and thieves. |
+| 14 Cog Thief | Partial | `cog_thief_game.cpp:104-123` sends throws. Local hits and losses in `cog_thief_logic.cpp` diverge from server goals, validated hits, barrel carries, drops and thefts. `minigame/DistributedCogThiefGameAI.py:369-399` can still score a perfect defense. |
 | 15 Toon Escape | Implemented | `two_d_game.cpp` handles platform sections, enemies, treasure and victory. |
 | 16 Photo Fun | Implemented | `photo_game.cpp` handles photo scores and film depletion. |
 | 100 Trolley Tracks | Missing | `net/dc_generated.h` describes `DistributedTravelGame` but `minigame_session.cpp` has no route voting or metagame controller. See stock `minigame/DistributedTravelGameAI.py`. The template is a development class. |
