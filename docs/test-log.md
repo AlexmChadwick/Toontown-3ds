@@ -7,6 +7,64 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-30, HQ ride retries and restored visibility
+
+Linux devkitARM with runtime source at `40826bde` built the development `.3dsx` and `.cia`
+under the shared build lock. The ELF has 2,551,012 bytes of text, 142,428
+of data and 1,393,300 of BSS. The total of 4,086,740 leaves 107,564 bytes
+under 4 MiB. `memory_calls.sh` passed. No source warnings. The four shader
+newline warnings and toolchain `crtn.o` stack note remain.
+
+The [QA checks](qa-fixes-3ds-gap.md) cover all 29 findings. Counted
+109 features and checked the 46 Implemented source paths. Generated gag
+and disguise tables matched the tracked files. The four boss manifest
+checks, normal and weak stock generator checks, book tests and production
+disguise page draw test passed. Ruff and mypy passed for the two changed
+Python scripts. ShellCheck and Bash syntax checks passed for the book runner.
+
+The first sanitized client run passed the elevator tests and then stopped
+at a missing CFO vector file. After packing all 221 Panda vectors into
+the isolated test tree, the client checks passed. The repeated trips filled
+the test's unconsumed event queue. Follow-up `84ae513e` drains it and
+checks for one arrival at destination, none at quiet and zero drops.
+That expanded test passed in the full boss suite. Removing the CFO
+generator from a temporary copy failed the independent name check.
+
+Old 3DS, mono, Azahar 2126.2, Linux, 100% clock. The local fixture sent
+a clear before each assignment. The host test controls the exact update
+boundary. Every passing replay below required one board and one arrival
+in synthetic zone 61001. On the six hidden routes `--ready` also checked
+the render parent before the first pose. VP and CFO sent `avatarEnter`
+before render. CJ and CEO retain render at departure.
+
+FPS spans all reported samples, including scene changes and captures.
+Memory columns are peak heap used and minimum linear and VRAM free in
+KiB from the same periodic samples. Boot measurements are separate.
+
+| Route | FPS | Heap | Linear free | VRAM free |
+|---|---:|---:|---:|---:|
+| VP, initial data | 17.8 to 30.8 | 6212 | 14444 | 4194 |
+| Factory, initial data | 10.0 to 30.2 | 6618 | 12886 | 4194 |
+| Coin Mint, initial data | 2.3 to 30.2 | 7985 | 11962 | 4194 |
+| DA Office A | 3.5 to 30.8 | 7143 | 12293 | 4194 |
+| Front Three | 12.3 to 30.3 | 7272 | 10539 | 4194 |
+| CFO | 15.7 to 30.0 | 6214 | 13791 | 4194 |
+| VP with captures | 12.0 to 29.9 | 6214 | 13791 | 4194 |
+| CJ, arrival only | 20.1 to 30.8 | 6215 | 13791 | 4194 |
+| CEO, arrival only | 19.8 to 30.8 | 6289 | 13791 | 4194 |
+
+Boot heap used, linear free and VRAM free were 5917, 16697 and 3181 KiB
+on the first VP run and 5919, 16044 and 3181 KiB thereafter. The test
+copy lacked TTC wings and HQ doors on the first VP run, 16 game props
+on Factory and freight trains on Mint. Rebuilt these with the butterfly,
+HQ elevator, level prop and Cashbot train bakers in the test copy. The
+second VP capture showed level 50, 17 Bossbot parts, a full meter and
+the boss prompt. Sparse suits were checked in the host draw test.
+
+The fixture uses one Toon and a loopback server. Timings include loading
+and host contention. No live eligibility, peer rendering, combat, reward
+or physical hardware result is inferred.
+
 ### 2026-12-30, Cog HQ boarding and disguise verification
 
 Linux devkitARM builds passed at dc0f4e34 and 9bfbd946. The latter
