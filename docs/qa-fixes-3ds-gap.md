@@ -12,6 +12,8 @@ gaps remain gameplay work. Findings 18 through 20 change the client.
 Numbers in the first column refer to the report. A source check compares
 the reachable player action and messages with the named stock code. For
 runtime results and emulator limits see the [test log](test-log.md).
+Follow-up `84ae513e` checks one arrival per trip, no dropped events and
+independent request and generated-seat cases for findings 18, 20 and 26.
 
 | Finding | Commit | Check |
 |---|---|---|

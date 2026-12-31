@@ -20,18 +20,16 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 The 109 ratings include 46 Implemented, 32 Partial and 31 Missing.
 
-The branch now handles
-all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
-This addresses the lost trips to the Factory, Mints, DA Offices, Cog Golf,
-VP and CFO. The CJ and CEO use the same path. See
-`tools/boss_test/elevator_client.inc`, the [Linux replay](design/bosses.md#entry-authority-and-departure)
-and the verification scope in `docs/test-log.md`. Stock boarding parties
-remain a separate gap.
+All eight HQ rides now retain the assigned destination across a seat
+clear or full send queue. Facilities, VP and CFO restore the Toon to
+render when the scene is ready. CJ and CEO keep the Toon visible.
+See the [boarding protocol and Linux replay](design/bosses.md#entry-authority-and-departure)
+and [checks for each QA finding](qa-fixes-3ds-gap.md).
 
 The disguise page now uses the stock part masks and shows full readiness
 at level 50. Its hints point to the Factory for Sellbot parts and to
 ToonTasks for the other three suits. See `tools/gen_disguise_tables.py`,
-`ui/book_pages/page_disguise.cpp` and `tools/book_test/book_test.cpp`.
+`ui/book_pages/page_disguise.cpp` and `tools/book_test/disguise_draw.cpp`.
 These are display changes. The server still decides who can board.
 
 ## Places, tasks and services
@@ -55,7 +53,7 @@ in those places have their own ratings.
 | Daisy Gardens 5000, Elm Street 5100, Maple Street 5200, Oak Street 5300 | Implemented | `street_catalog.py` DG and `world/dg_flower.cpp` include the interactive flower. Oak Street connects to Sellbot HQ. |
 | Donald's Dreamland 9000, Lullaby Lane 9100, Pajama Place 9200 | Implemented | `street_catalog.py` DL and `world/anim_props.cpp`. Stock has two streets here. Pajama Place connects to Cashbot HQ. |
 | Chip 'n Dale's Acorn Acres 6000 and MiniGolf 17000 | Implemented | `street_catalog.py` OZ/GZ, `world/waterfall.cpp` and `world/water.cpp`. The golf zone links to Bossbot HQ. |
-| Picnic table games | Missing | `tools/pipeline/runtime_props.py` places tables and solids. No controller for Checkers, Chinese Checkers or Find Four as in stock `safezone/DistributedPicnicTable.py` in `main.cpp`. |
+| Picnic table games | Missing | `tools/pipeline/runtime_props.py` places tables and solids. `main.cpp` has no controller for Checkers, Chinese Checkers or Find Four. See stock `safezone/DistributedPicnicTable.py`. |
 | Goofy Speedway 8000 | Implemented | `street_catalog.py` GS, `world/gs_blimp.cpp` and `world/gs_leaderboard.cpp` include pad signs and standings. |
 | Interiors, doors, landmarks and tailor | Implemented | `tools/pipeline/bake_interior.py`, `world/transition.cpp`, `world/interior_life.cpp`, `ui/tailor_panel.cpp` cover traversal, knock-knock doors and clothing selection. See stock `building/DistributedDoor.py`. |
 | Map travel and district selection | Partial | `ui/book_pages/page_map.cpp` and `main.cpp` handle teleport access. `ui/book_pages/page_options.cpp` lists districts without a stock district switch action. |
@@ -169,10 +167,10 @@ identify layouts. The actual ride must use the server's dynamic zone.
    `DistributedCogKartAI.py:42-44` send a destination to each rider.
    `building/DistributedElevatorAI.py:144-151` immediately broadcasts
    `fillSlotN(0, 0)`. Forced group travel also sends a targeted zone.
-2. `Client::applyCogElevatorField` stores the destination and updates the
-   seat independently. At the audit revision `CogBuildings::update` required
+2. `Client::applyCogElevatorField` accepts a normal assignment only on
+   the requested or confirmed elevator. At the audit revision `CogBuildings::update` required
    `aboard` and `BossBattle::board` required a seat for a regular VP/CFO
-   trip. Either test could run after the seat is gone. `CjBattle::board` and
+   trip. Both could run after the seat cleared. `CjBattle::board` and
    `CeoBattle::board` already used the targeted message. A seat by itself
    must never manufacture an HQ destination.
 
@@ -194,7 +192,6 @@ identify layouts. The actual ride must use the server's dynamic zone.
 | True Friends and typed chat | Missing | No secret exchange or free text composer in `ui/chat_menu.cpp` or `render/ui.cpp`. See `friends/ToontownFriendSecret.py`. |
 | Groups extension | Implemented | `net/groups_client.cpp` and `ui/book_pages/page_groups.cpp` provide create, browse, join, leave and conditional travel. `docs/design/groups.md` requires `groups=1` and TTGroupsManager 4722. Stock lacks that service. Cross-district joins still require manual travel. This extension is independent of stock boarding parties. |
 
-
 ## Cog gallery and district news
 
 | Feature | Status | Client evidence and gap against stock |
@@ -203,7 +200,6 @@ identify layouts. The actual ride must use the server's dynamic zone.
 | Active Cog radar | Missing | The earned flag gives no location results. Compare `shtiker/SuitPage.py:298,523`. |
 | Active building radar | Missing | No department building lookup or results as in `shtiker/SuitPage.py:562`. |
 | Invasion notices | Missing | No start, progress or end notices from `ai/NewsManager.py:61`. These describe district events independently of a player's CJ summons. |
-
 
 ## Seasonal activities and access
 
@@ -223,7 +219,6 @@ The AI decides admission. `world/suits.cpp:286-294` chooses a full or
 rental look from the part mask and type alone, without paid status or
 holiday state.
 
-
 ## Codes and estate activities
 
 | Feature | Status | Client evidence and gap against stock |
@@ -231,7 +226,6 @@ holiday state.
 | Code redemption | Missing | No code form in `ui/book_pages/page_options.cpp` or exchange matching `shtiker/OptionsPage.py:466` and `coderedemption/TTCodeRedemptionMgr.py:26-32`. The pinned `coderedemption/TTCodeRedemptionMgrAI.py:4` is also a stub. |
 | Estate cannon | Missing | No enter, aim or fire action in `world/estate.cpp` as in `estate/DistributedCannon.py:214,513`. The trolley cannon is separate. |
 | Estate fireworks | Missing | No trigger or fireworks show in `world/estate.cpp` as in `estate/DistributedFireworksCannon.py:62-80`. Both activities also depend on estate generation, absent on this pin. |
-
 
 ## Player decisions
 
@@ -248,10 +242,9 @@ holiday state.
 |---|---|---|
 | Picnic basket seats | Missing | No join or leave action as in `safezone/DistributedPicnicBasket.py:118,278`. `hood/OZHoodDataAI.py:49,149,175` creates baskets separately from game tables. |
 | Melodyland piano | Missing | No floor trigger, speed or direction control from `safezone/DistributedMMPiano.py:99-111` and `safezone/DistributedMMPianoAI.py:27,37`. The pinned startup in `hood/MMHoodDataAI.py:19-30` does not spawn a piano. |
-| Playground laff treasure pickup | Implemented | `main.cpp:3585-3592` requests a grab on contact. Stock `safezone/DistributedSZTreasureAI.py:8-22` checks laff and applies healing. |
-| Classic character walks and speech | Implemented | `net/client.cpp` decodes walk and chat events. `world/cchar.cpp:519-567,640-651` and `main.cpp:3315,3767,4559` run paths and show speech balloons. These are character events, separate from looping scenery in `world/anim_props.cpp`. |
-| Emotes | Implemented | `main.cpp:2297-2318,2895` starts an allowed emote from the menu, plays the clip and sends its end. |
-
+| Playground laff treasure pickup | Implemented | `main.cpp:3586-3593` requests a grab on contact. Stock `safezone/DistributedSZTreasureAI.py:8-22` checks laff and applies healing. |
+| Classic character walks and speech | Implemented | `net/client.cpp` decodes walk and chat events. `world/cchar.cpp:519-567,640-651` and `main.cpp:3316,3768,4560` run paths and show speech balloons. These are character events, separate from looping scenery in `world/anim_props.cpp`. |
+| Emotes | Implemented | `main.cpp:2297-2318,2896` starts an allowed emote from the menu, plays the clip and sends its end. |
 
 ## Book records and banking
 
