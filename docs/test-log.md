@@ -1,35 +1,30 @@
 # Test log
 
-One entry per meaningful change. Always state emulator vs. hardware, Old vs. New 3DS mode.
-
 **Important:** Azahar's CPU timings are *emulated* and moved by about 40% between Azahar
 2123.3 and 2126.2 for the same build. Its GPU time is a constant 0.50 ms. Use
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
-### 2026-12-30, host checks for the 3DS performance QA fixes
+### 2026-12-31, zone streaming, Linux x86_64, 739ce5f
 
-97df8dc3 against ece8a5b2 on Linux x86_64. No emulator, console or CIA.
-The .3dsx build finished with no compiler warnings in source, and
-memory_calls.sh passed. tools/perf_test/run.sh, boss, network, platform,
-Groups, pad navigation, camera sphere and both zone suites passed.
+| Check | Result |
+| --- | --- |
+| ARM development builds | 3DSX and CIA passed. No warnings in `source/`. The assembler reported four missing newlines in shader input and the linker flagged the toolchain's `crtn.o` stack note. |
+| Binary checks | `memory_calls.sh` and `cia_profile.py` passed. ELF text, data and BSS total 4,088,572 bytes. |
+| Host performance and streaming | `perf_test/run.sh`, retention and all 37 zone files passed. The sweep covered 16 viewpoints in six modes, 14,400 frames, zero budget overruns. |
+| Fence tests with ASan and UBSan | Passed. The checks rejected independent changes to overlap staging, missing mesh settlement, free linear space, blocking time, frame budget preservation and both 60 fps near limits. |
+| Other Linux checks | Camera sphere, 194 pad checks, platform and Groups passed. |
 
-round_host.sh stops at battle_hit on Linux because GNU ld keeps a section
-it should drop. With the harness from 53726339 copied into the build tree
-only, 43 of 44 checks passed. ride_preview rejected the installed December
-22 trolley, which is 304512 bytes against a limit of 262144. A trolley
-baked from this tree is 236032 bytes and that check then passed.
+### 2026-12-30, Linux host checks, 97df8dc3
 
-These did not pass here and failed the same way on ece8a5b2:
-
-* Suit paths and the second stage of maze and ring need a server Panda
-  build that is not on this machine.
-* interiorlife finds two older interior props in the installed data.
-* mintoffice needs mint/room_spec.bin, which that data lacks.
-* test_golf_session_replay fails even with the newer harness.
-
-Golf, tailor, estates and ui_size failed as committed, on paths, data or
-compiler flags. They passed with baked hole physics and that harness.
+| Check | Result |
+| --- | --- |
+| 3DSX, memory, performance, boss, network, platform, Groups, pad, camera and zone suites | Passed |
+| `round_host.sh` | GNU ld failed on `battle_hit`. The installed 304,512-byte trolley exceeded the 262,144-byte limit for `ride_preview`. The 236,032-byte bake passed. |
+| Suit paths, maze and ring | Missing server Panda build |
+| Interior life and mint office | Two outdated props and a missing `mint/room_spec.bin` |
+| Golf session replay | Failed |
+| Golf, tailor, estates and UI size | Passed only with local harness changes and baked hole physics |
 
 ### 2026-12-29, final Old 3DS replays on clean d6543d37
 

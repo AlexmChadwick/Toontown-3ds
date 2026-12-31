@@ -12,6 +12,11 @@
 
 | Linux check | Result |
 | --- | --- |
+| ARM 3DSX and CIA, memory calls and CIA profile | Passed. No compiler warnings in `source/`. Toolchain warnings are listed in `docs/test-log.md`. |
+| ASan and UBSan fence tests | Passed. Rejected all seven independent changes to the streaming rules. |
+| Host performance and retention suites | Passed, including the generated factory fixtures |
+| Zone files and view sweep | All 37 zones passed. No budget overrun in 14,400 frames. |
+| Camera, pad navigation, platform and Groups | Passed |
 | Frame loop startup | Passed with the call active and rejected the commented call |
 | Checklist format | Rejected both extraneous paragraphs independently |
 | Upload rules in `AGENTS.md`, `zone.h` and this checklist | Rejected incorrect budgets in all six cases |
