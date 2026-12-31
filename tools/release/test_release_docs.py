@@ -14,6 +14,13 @@ class ReleaseDocs(unittest.TestCase):
                 bad = [i for i, line in enumerate(lines, 1) if "\u2013" in line or "\u2014" in line]
                 self.assertEqual(bad, [], "non-ASCII dashes on the listed lines")
 
+    def test_export_whitespace(self):
+        for path in (ROOT / "qa").glob("gate*/*.txt"):
+            with self.subTest(path=path.relative_to(ROOT)):
+                lines = path.read_bytes().splitlines()
+                self.assertTrue(lines[-1].strip())
+                self.assertFalse(any(line != line.rstrip() for line in lines))
+
     def test_release_evidence(self):
         guide = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("## Release testing", guide)
