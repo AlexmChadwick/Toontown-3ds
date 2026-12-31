@@ -9,8 +9,6 @@ constexpr int kNumVines = 20;          // VineGameGlobals.NumVines
 constexpr float kVineSpacing = 30.0f;  // VineXIncrement
 constexpr float kVineTopZ = 30.0f;     // VineHeight: the pivot every SwingVine hangs from
 constexpr float kGameDuration = 70.0f; // GameDuration
-constexpr float kBaseBonus = 5.0f;     // DistributedVineGameAI.checkForEndVine
-constexpr float kBonusPerSecond = 0.4f; // BonusPerSecondLeft
 constexpr float kGravity = -32.0f;     // DistributedVineGame.Gravity (applied as -Gravity)
 constexpr float kJumpSpeed = 64.0f;    // DistributedVineGame.JumpSpeed, scaled by the vine t
 constexpr float kToonVerticalRate = 0.25f; // ToonVerticalRate: t per second while climbing
@@ -107,7 +105,7 @@ struct ReportedToon {
 bool reportedPosition(const ReportedToon& r, const VineSpec* course, float gameTime, float elapsed, float& outX,
                       float& outZ);
 
-// Final score calculation matching DistributedVineGameAI.py:checkForEndVine
-int calculateScore(int treasures, float timeLeft, bool reachedEnd);
+// Raw points for host comparisons. In play the AI broadcasts setScore.
+int calculateScore(int treasures, int vineIndex, double timeLeft, uint32_t hood);
 
 } // namespace tt::game::vine

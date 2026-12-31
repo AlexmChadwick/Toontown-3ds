@@ -212,14 +212,12 @@ bool reportedPosition(const ReportedToon& r, const VineSpec* course, float gameT
     return true;
 }
 
-int calculateScore(int treasures, float timeLeft, bool reachedEnd) {
-    int score = treasures;
-    if (reachedEnd && timeLeft > 0.0f) {
-        int bonus = int(kBaseBonus + kBonusPerSecond * timeLeft);
-        if (bonus < 0) bonus = 0;
-        score += bonus;
-    }
-    return (score < 1) ? 1 : score;
+int calculateScore(int treasures, int vineIndex, double timeLeft, uint32_t hood) {
+    if (vineIndex != kNumVines - 1) return treasures + vineIndex / 5;
+    const int base = hood == 9000 ? 9 : hood == 3000 ? 8 : hood == 4000 ? 7 :
+                     hood == 5000 ? 6 : hood == 1000 ? 5 : 4;
+    const int bonus = int(base + 0.4 * timeLeft);
+    return treasures + (bonus > 0 ? bonus : 0);
 }
 
 } // namespace tt::game::vine

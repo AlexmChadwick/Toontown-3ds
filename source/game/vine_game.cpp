@@ -80,7 +80,6 @@ void VineGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     vine::attachToVine(toon_, 0, course_[0], vine::swingAngle(course_[0], gameTime_), vine::kVineStartingT);
     for (bool& taken : bananaTaken_) taken = false;
     bananas_ = 0;
-    score_ = 1;
 
     char path[96];
     std::snprintf(path, sizeof(path), "%svine_background.ttm", kDir);
@@ -106,7 +105,11 @@ void VineGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
 
     std::snprintf(lines_[0], sizeof(lines_[0]), "Vine: 1 / 20");
     std::snprintf(lines_[1], sizeof(lines_[1]), "Bananas: 0  (Time: 70 s)");
-    std::snprintf(lines_[2], sizeof(lines_[2]), "Jellybeans: 1");
+    lines_[2][0] = 0;
+}
+
+void VineGame::onScore(const net::Event& ev, uint32_t avatarId) {
+    if (ev.doId == avatarId) std::snprintf(lines_[2], sizeof(lines_[2]), "Score: %lu", (unsigned long)uint32_t(ev.arg));
 }
 
 void VineGame::shutdown() {
@@ -312,7 +315,6 @@ void VineGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
                     bananaTaken_[between] = true;
                     bananas_++;
                     client.sendVineClaimTreasure(between);
-                    score_ = vine::calculateScore(bananas_, timeRemaining_, false);
                 }
             }
 
@@ -326,7 +328,6 @@ void VineGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
                 if (caughtVine == last) {
                     toon_.state = vine::State::Finished;
                     client.sendVineReachedEndVine(int8_t(caughtVine));
-                    score_ = vine::calculateScore(bananas_, timeRemaining_, true);
                     done_ = true;
                 }
             }
@@ -335,7 +336,6 @@ void VineGame::update(net::Client& client, const circlePosition& pad, u32 kDown,
 
     std::snprintf(lines_[0], sizeof(lines_[0]), "Vine: %d / 20", toon_.currentVine + 1);
     std::snprintf(lines_[1], sizeof(lines_[1]), "Bananas: %d  (Time: %d s)", bananas_, int(std::ceil(timeRemaining_)));
-    std::snprintf(lines_[2], sizeof(lines_[2]), "Jellybeans: %d", score_);
 }
 
 void VineGame::draw(render::Renderer& renderer) {

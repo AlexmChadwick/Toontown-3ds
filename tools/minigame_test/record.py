@@ -210,6 +210,45 @@ def target() -> None:
 target()
 
 
+def vines() -> None:
+    constants = SimpleNamespace(
+        GameDuration=70, NumVines=20, BonusPerSecondLeft=0.4, BaseBonusOnEndVine={9000: 9}
+    )
+    ai = game("Vine", "awardPartialBeans checkForEndVine", VineGameGlobals=constants)
+    ai.toonInfo = {42: [13], 43: [19]}
+    ai.scoreDict = {42: 3, 43: 4}
+    ai.calculatedPartialBeans = False
+    ai.finishedBonus, ai.finishedTimeLeft = {}, {}
+    ai.getCurrentGameTime = lambda: 60
+    ai.getSafezoneId = lambda: 9000
+    ai.awardPartialBeans()
+    ai.checkForEndVine(43)
+    assert ai.scoreDict == {42: 5, 43: 17}
+    record(ai, "vinePartial", "setScore")
+    record(ai, "vineFinish", "setScore")
+
+
+def pattern() -> None:
+    ai = game(
+        "Pattern", "__acceptPlayerPattern __gotAllPatterns",
+        PatternGameGlobals=SimpleNamespace(NUM_ROUNDS=4),
+    )
+    ai.pattern = [0, 1, 2]
+    ai.numPlayers, ai.round = 2, 1
+    ai.results = [None, None]
+    ai.scoreDict = {42: 0, 43: 0}
+    ai.fastestTime = 10
+    ai._DistributedPatternGameAI__acceptPlayerPattern(42, ai.pattern, 3)
+    ai._DistributedPatternGameAI__acceptPlayerPattern(43, ai.pattern, 2)
+    ai._DistributedPatternGameAI__gotAllPatterns()
+    assert ai.fastestAvId == 43 and ai.scoreDict == {42: 3, 43: 3}
+    record(ai, "danceResult", "setPlayerPatterns")
+
+
+vines()
+pattern()
+
+
 def tug() -> None:
     import math
     import runpy

@@ -4643,13 +4643,16 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         if (!r.ok()) return false;
         if (announce) pushEvent(EventType::PatternSetPattern, m.doId);
     } else if (fieldId == dc::DistributedPatternGame::k_setPlayerPatterns) {
-        for (int p = 0; p < 4; ++p) {
-            uint16_t pBytes = r.u16();
-            for (uint16_t i = 0; i < pBytes && r.ok(); ++i) r.u8();
+        int matches = 0;
+        for (int p = 0; p < kMinigamePlayers; ++p) {
+            const auto steps = r.blob();
+            if (!r.ok()) return false;
+            if (steps.len && int(steps.len) == m.patternSeqLen && !std::memcmp(steps.data, m.patternSeq, steps.len))
+                matches |= 1 << p;
         }
         m.patternFastestAvId = r.u32();
         if (!r.ok()) return false;
-        if (announce) pushEventArg(EventType::PatternSetPlayerPatterns, m.patternFastestAvId, 0);
+        if (announce) pushEventArg(EventType::PatternSetPlayerPatterns, m.patternFastestAvId, matches);
     } else if (fieldId == dc::DistributedPatternGame::k_remoteButtonPressed) {
         m.patternRemoteButtonAv = r.u32();
         m.patternRemoteButtonIdx = r.u8();

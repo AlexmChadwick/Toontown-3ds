@@ -13,6 +13,8 @@
 #include "game/ice_game.h"
 #include "game/race_game.h"
 #include "game/maze_game.h"
+#include "game/pattern_game.h"
+#include "game/vine_game.h"
 #include "game/tug_game.h"
 #include "game/diving_game.h"
 #include "game/cog_thief_game.h"
@@ -537,7 +539,38 @@ static void mazeClaims() {
     assert(game::maze::calculateScore(15, true) == 9.25 && game::maze::calculateScore(0, true) == 9);
 }
 
+static void roundResults() {
+    for (int slot : {0, 1}) {
+        Round r;
+        r.client.avatarId_ += slot;
+        r.mg.trolleyZone = 9000;
+        game::VineGame vines;
+        vines.init(r.client, 1000, false);
+        assert(!*vines.line(2));
+        r.receive(vinePartial);
+        r.receive(vineFinish);
+        Event ev;
+        while (r.client.pollEvent(ev)) {
+            assert(ev.type == EventType::VineSetScore);
+            vines.onScore(ev, r.client.avatarId());
+        }
+        assert(!strcmp(vines.line(2), slot ? "Score: 17" : "Score: 5"));
+
+        game::PatternGame dance;
+        dance.init("");
+        r.receive({dc::DistributedPatternGame::k_setPattern, 5, {3, 0, 0, 1, 2}});
+        assert(r.client.pollEvent(ev) && ev.type == EventType::PatternSetPattern);
+        dance.onSetPattern(r.mg.patternSeq, r.mg.patternSeqLen);
+        r.receive(danceResult);
+        assert(r.client.pollEvent(ev) && ev.type == EventType::PatternSetPlayerPatterns);
+        dance.onResults(ev, slot, r.client.avatarId());
+        assert(strstr(dance.line(2), "Correct") && !strstr(dance.line(2), "bean"));
+        assert(bool(strstr(dance.line(2), "fastest")) == bool(slot));
+    }
+}
+
 int main() {
+    roundResults();
     mazeClaims();
     race();
     ice();

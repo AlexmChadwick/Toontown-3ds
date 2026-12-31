@@ -16,6 +16,9 @@ constexpr Message zone1234{dc::DistributedMinigame::k_setTrolleyZone, 4, {232, 3
 constexpr Message seed1234{dc::DistributedTargetGame::k_setTargetSeed, 4, {210, 4, 0, 0}};
 constexpr Message score1234{dc::DistributedTargetGame::k_setSingleScore, 6, {17, 0, 42, 0, 0, 0}};
 constexpr float center1234[] = {125.942455f, 515.527911f};
+constexpr Message vinePartial{dc::DistributedVineGame::k_setScore, 8, {42, 0, 0, 0, 5, 0, 0, 0}};
+constexpr Message vineFinish{dc::DistributedVineGame::k_setScore, 8, {43, 0, 0, 0, 17, 0, 0, 0}};
+constexpr Message danceResult{dc::DistributedPatternGame::k_setPlayerPatterns, 18, {3, 0, 0, 1, 2, 3, 0, 0, 1, 2, 0, 0, 0, 0, 43, 0, 0, 0}};
 constexpr Message teams{dc::DistributedTugOfWarGame::k_sendGameType, 2, {0, 2}};
 constexpr int sides3[] = {1, 0, 0};
 constexpr int sides4[] = {0, 1, 0, 1};

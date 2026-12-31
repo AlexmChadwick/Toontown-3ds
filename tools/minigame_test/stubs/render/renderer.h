@@ -12,6 +12,7 @@ struct Renderer {
     }
     void drawModel(Model&, const C3D_Mtx&) {}
     void drawMorph(Model&, Anim&, unsigned, unsigned, float, const C3D_Mtx&) {}
+    void setUvShift(float, float) {}
     void setBaseTint(float, float, float, float) {}
 };
 }

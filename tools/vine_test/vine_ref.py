@@ -21,7 +21,7 @@ LOCAL_RADIUS = 1.5
 TUBE_RADIUS = 0.5
 JUMP_BUFFER = 0.5
 FELL_T = 0.1
-BASE_BONUS = 5.0
+BASE_BONUS = 5.0  # Donald's Dock
 BONUS_PER_SECOND = 0.4
 
 
@@ -125,7 +125,6 @@ def main():
         if reached and time_left > 0.0:
             bonus = max(0, int(BASE_BONUS + BONUS_PER_SECOND * time_left))
             score += bonus
-        score = max(1, score)
         print(f"score: treas={treas:2d} time={time_left:4.1f} end={int(reached)} -> {score:2d}")
 
 

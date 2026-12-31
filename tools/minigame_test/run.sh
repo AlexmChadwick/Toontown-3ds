@@ -11,5 +11,5 @@ fi
 "${CXX:-clang++}" -std=c++17 -Wall -Wextra -Werror -fno-exceptions -fno-rtti \
     -fsanitize=address,undefined -ffunction-sections -fdata-sections -Wl,--gc-sections \
     -I"$suite/stubs" -Isource "$suite/replay.cpp" tools/nettest/log_host.cpp \
-    source/net/{client,datagram}.cpp source/game/{pairing,cannon,ring,target,tug,diving,cog_thief,ice,race,maze}_{game,logic}.cpp -o "$out/replay"
+    source/net/{client,datagram}.cpp source/game/{pairing,cannon,ring,target,tug,diving,cog_thief,ice,race,maze,pattern,vine}_{game,logic}.cpp -o "$out/replay"
 "$out/replay"

@@ -390,8 +390,12 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         if (isTag_ && mg) tag_.setIt(mg->tagItAvId);
         break;
 
+    case EventType::VineSetScore:
+        if (isVine_) vine_.onScore(ev, client.avatarId());
+        break;
+
     case EventType::PatternSetPlayerPatterns:
-        if (isPattern_) pattern_.onResults();
+        if (isPattern_ && mg) pattern_.onResults(ev, mySlot(client), client.avatarId());
         break;
 
     case EventType::MazeTreasureGrabbed:
