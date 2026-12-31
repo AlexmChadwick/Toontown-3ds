@@ -87,6 +87,15 @@ on 2026-10-23.
   - `setSmStop` (81): send it when movement stops.
   - `setAnimState("run"|"walk"|"neutral", int16/1000 multiplier, T)` (479).
 - **Heartbeat.** Send `CLIENT_HEARTBEAT(5)` every 10 s. The server times out at 60 s.
+- Trolley games follow the AI clock and broadcasts. Add confirmed cannon
+  fire time to flight duration. Report Ring groups in order and display
+  the server award at purchase. Await Tug type, shuffle Toon teams with
+  the game doId and send force magnitudes on the assigned side. Await
+  the Slingshot seed including zero. Keep one Dive chest per participant
+  and change ownership on broadcasts. Any winning Memory flip of the
+  requested card clears the request. Consume Cog Thief goal, carry, drop
+  and theft messages in order. A peer hit alone cannot reset a suit.
+  Run `tools/minigame_test/run.sh` on Linux for the seven DC replays.
 - **Anti-cheat.** Sending any field that is not `clsend`, or not `ownsend` on our own
   object, gets us disconnected. The client must whitelist outgoing fields at compile
   time.

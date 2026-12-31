@@ -7,6 +7,58 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-31, trolley protocol in Old 3DS Azahar
+
+QA-20261119-1465 rows 31, 34, 36, 38, 39, 40 and 43. Linux devkitARM
+built the development 3DSX and CIA at `6197fb87` under the shared lock.
+The ELF has 2,558,684 bytes of text, 142,428 of data and 1,395,956 of BSS.
+That leaves 97,236 bytes under 4 MiB. No source warnings. The four shader
+newline warnings and the toolchain `crtn.o` stack warning remain.
+`memory_calls.sh` and all 49 fixed model paths in `trolley_paths.py`
+passed with the full development data set.
+
+Azahar 2126.2 on Linux ran the 3DSX in Old 3DS mode at the 30 fps setting.
+Each game passed a short scripted ride and a second ride using selected
+stock AI methods from `2b366a23` for game messages. A local test server
+supplied two participant IDs, controlled clocks, a simulated peer, game
+exit and a fixed eight-bean purchase. All 14 runs reached play, submitted
+inventory and returned to TTC without a parse error. The shop amount checks
+the purchase path only. No live Astron district or physical device was used.
+
+The second set of rides exercised the following exchanges.
+
+- Cannon confirmed launch at 61.25 s. The AI announced the 3DS water
+  report at 66.54 s for this tower and shot.
+- Ring sent all 16 results. The game showed 15 team clears. Stock AI
+  awarded 28.5 points to the perfect swimmer and 22.5 to the other.
+- Tug sent the assigned side and positive force. The AI moved the right
+  Toon past the edge and accepted losing side 1. The game showed a win.
+- Dive picked up chest 0 and recovered it. The AI sent new spot 22 and
+  the client showed one recovery.
+- Slingshot received seed zero after joining, built 28 TTC targets and
+  sent (10, 229). The AI returned 21 and the 3DS displayed 21.
+- Memory lost the first request to the peer on card 1. The AI ignored
+  the duplicate. Card 2 opened for the local Toon and play reached 13 flips.
+- Cog Thief sent both `pieHitSuit` and `hitBySuit`, each followed by a
+  server goal reset. A separate Cog touched a barrel, received a carry
+  and return goal, then reported arrival. The server marked one stolen
+  and dropped it. The HUD showed 3/4.
+
+Each row gives the lowest sampled fps, peak heap used, minimum linear free
+and minimum VRAM free in KiB between game start and exit. These are guest
+samples. The first Slingshot launch could not open the display and had
+no samples. The measured runs used isolated Xvfb displays.
+
+| Game | Short fps | Heap | Linear | VRAM | AI fps | Heap | Linear | VRAM |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Cannon | 29.9 | 6945 | 9321 | 4194 | 29.9 | 7337 | 9321 | 4194 |
+| Ring | 29.9 | 5931 | 10318 | 4194 | 29.9 | 5931 | 10318 | 4194 |
+| Tug | 29.9 | 5932 | 10019 | 4194 | 29.9 | 5931 | 10019 | 4194 |
+| Dive | 29.9 | 5933 | 9486 | 4194 | 29.9 | 5933 | 9486 | 4194 |
+| Slingshot | 29.5 | 7130 | 9241 | 4194 | 29.0 | 7130 | 9241 | 4194 |
+| Memory | 29.9 | 5934 | 10191 | 4194 | 29.9 | 5934 | 10191 | 4194 |
+| Cog Thief | 29.9 | 5934 | 9967 | 4194 | 29.9 | 5934 | 9967 | 4194 |
+
 ### 2026-12-30, HQ ride retries and restored visibility
 
 Linux devkitARM with runtime source at `40826bde` built the development `.3dsx` and `.cia`
