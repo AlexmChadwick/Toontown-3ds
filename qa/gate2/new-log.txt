@@ -1468,4 +1468,4 @@ s
 [4004400093298] prof: [play] max: dplace 1.3 dshadow 0.0 dtoons 0.2 dact 0.1 balln 0.1 hud 0.0
 [4004400093298] prof: [play] max: ui 1.4 audio 0.0 wait 29.2 fend 0.3 feupd 0.0 fedraw 0.0
 [4004400093298] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
-[4004400093298] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 
+[4004400093298] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0
