@@ -152,10 +152,15 @@ def _pick(err, *arrays):
 
 
 def _top(err, r):
-    """Indices (N, r) of the r smallest entries per row (unordered)."""
+    """Indices (N, r) of the r smallest entries per row (unordered).
+
+    Ties decide which candidates survive, so every CPU must break them alike. NumPy
+    selects 32 and 64-bit values with AVX2 / AVX-512 where it can, and that picks other
+    ties than its scalar code. There is no vector path for long double.
+    """
     if r >= err.shape[1]:
         return np.broadcast_to(np.arange(err.shape[1]), err.shape).copy()
-    return np.argpartition(err, r - 1, axis=1)[:, :r]
+    return np.argpartition(err.astype(np.longdouble), r - 1, axis=1)[:, :r]
 
 
 def _encode_mode_individual(s0, s1):
