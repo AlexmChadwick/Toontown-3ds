@@ -54,6 +54,7 @@ int main() {
 
         // Test boat recovery
         if (checkBoatRecovery(s)) {
+            s.hasTreasure = false; // simulate the recovery broadcast
             recoveries++;
         }
 

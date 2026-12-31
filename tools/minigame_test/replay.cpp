@@ -11,6 +11,7 @@
 #include "game/ring_game.h"
 #include "game/target_game.h"
 #include "game/tug_game.h"
+#include "game/diving_game.h"
 #undef private
 #include "net/dc_generated.h"
 #include "net/msg_types.h"
@@ -194,11 +195,82 @@ static void tug() {
     assert(r.wire.last(tug::k_reportPlayerReady).u8() == 0 && g.cogs(&suit, 1) == 1);
 }
 
+static void dive() {
+    namespace dive = dc::DistributedDivingGame;
+    for (int n = 1; n <= 4; ++n) {
+        Round r(n);
+        game::DivingGame g;
+        g.init(r.client, 1000, false);
+        assert(g.chestCount_ == n && g.chests_[n-1].x == -15 + 10 * (n-1));
+    }
+    Round r;
+    game::DivingGame g;
+    g.init(r.client, 1000, false);
+    g.crabs_[0].requested = true;
+    auto deliver = [&]() {
+        Event ev;
+        while (r.client.pollEvent(ev)) g.onServer(ev, r.client);
+    };
+    g.swimmer_.x = -15;
+    g.swimmer_.z = -36;
+    g.update(r.client, {}, 0, 0, 1000);
+    g.update(r.client, {}, 0, 0, 1020);
+    assert(r.wire.count == 1 && r.wire.last(dive::k_pickupTreasure).u32() == 0);
+    assert(!g.swimmer_.hasTreasure);
+    r.receive(grab);
+    r.receive(peerGrab);
+    deliver();
+    assert(g.swimmer_.hasTreasure && g.chests_[1].owner == 43);
+    r.receive(peerRecover);
+    deliver();
+    assert(g.chests_[1].x == 7 && !g.chests_[1].owner && g.chests_[0].owner == 42);
+    g.swimmer_.x = 0;
+    g.swimmer_.z = 25;
+    g.spawnFish(0, 0, 4);
+    g.fish_[0].elapsed = 9;
+    g.update(r.client, {}, 0, 0, 1100);
+    auto fish = r.wire.last(dive::k_handleFishCollision);
+    assert(fish.u32() == 42 && !fish.u32() && !fish.u32());
+    auto status = fish.blob();
+    assert(status.len == 8 && !memcmp(status.data, "treasure", 8));
+    r.receive(drop);
+    r.receive(fishHit);
+    deliver();
+    assert(!g.swimmer_.hasTreasure && g.swimmer_.freezeTimer == 3 && !g.chests_[0].owner);
+    g.fish_[0].active = false;
+    g.update(r.client, {}, 0, 4, 5100);
+    assert(g.chests_[0].available());
+    r.receive(grab);
+    deliver();
+    g.swimmer_.x = 20;
+    g.swimmer_.z = -38;
+    g.update(r.client, {}, 0, 0, 5200);
+    auto crab = r.wire.last(dive::k_handleCrabCollision);
+    assert(crab.u32() == 42);
+    status = crab.blob();
+    assert(status.len == 8 && !memcmp(status.data, "treasure", 8));
+    r.receive(drop);
+    r.receive(crabHit);
+    deliver();
+    g.update(r.client, {}, 0, 4, 9200);
+    r.receive(grab);
+    deliver();
+    g.swimmer_.x = 0;
+    g.swimmer_.z = 34;
+    g.update(r.client, {}, 0, 0, 9300);
+    assert(!r.wire.last(dive::k_treasureRecovered).remaining());
+    assert(g.recoveries_ == 1 && g.swimmer_.hasTreasure);
+    r.receive(recover);
+    deliver();
+    assert(g.recoveries_ == 2 && !g.swimmer_.hasTreasure && g.chests_[0].x == 7);
+}
+
 int main() {
     pairing();
     cannon();
     ring();
     target();
     tug();
+    dive();
     puts("Stock minigame replays passed");
 }

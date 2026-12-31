@@ -1,5 +1,6 @@
 #include "game/diving_game.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include "core/log.h"
@@ -86,7 +87,7 @@ void DivingGame::spawnFish(uint32_t fishCode, uint32_t spawnerId, uint32_t offse
 void DivingGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     done_ = false;
     autoPlay_ = autoPlay;
-    startMs_ = nowMs;
+    (void)nowMs;
     timeRemaining_ = diving::kGameDuration;
 
     swimmer_ = {};
@@ -94,19 +95,21 @@ void DivingGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
     swimmer_.z = 34.0f;
 
     recoveries_ = 0;
-    score_ = 5;
+    const auto* mg = client.minigame();
+    chestCount_ = mg ? std::clamp(mg->numParticipants, 1, net::kMinigamePlayers) : 1;
+    pendingChest_ = -1;
+    recovering_ = hitPending_ = false;
 
     // DivingTreasure: treasureNode at (-15 + 10 * i, 0.25, -36).
-    for (int i = 0; i < 3; ++i) {
-        chests_[i] = {-15.0f + 10.0f * float(i), diving::kSeabedZ, true};
+    for (int i = 0; i < chestCount_; ++i) {
+        chests_[i] = {-15.0f + 10.0f * float(i), diving::kSeabedZ};
     }
 
     for (Fish& f : fish_) f = Fish{};
     for (uint16_t& c : spawnCount_) c = 0;
 
     // setGameReady's difficultyPatterns[hood]: NUMCRABS, SPEEDMULT.
-    const net::Minigame* mg = client.minigame();
-    const uint32_t hood = mg ? mg->trolleyZone - mg->trolleyZone % 1000 : 2000;
+    const uint32_t hood = mg ? mg->safezone() : 2000;
     numCrabs_ = 1;
     speedMult_ = 1.0f;
     switch (hood) {
@@ -142,7 +145,7 @@ void DivingGame::init(net::Client& client, uint32_t nowMs, bool autoPlay) {
 
     std::snprintf(lines_[0], sizeof(lines_[0]), "Treasures: 0");
     std::snprintf(lines_[1], sizeof(lines_[1]), "Depth: 0.0 m  (Time: 65 s)");
-    std::snprintf(lines_[2], sizeof(lines_[2]), "Jellybeans: 5");
+    lines_[2][0] = 0;
 }
 
 void DivingGame::shutdown() {
@@ -156,15 +159,81 @@ void DivingGame::shutdown() {
     done_ = true;
 }
 
+void DivingGame::followOwner(diving::ChestState& chest, const net::Client& client) {
+    if (chest.owner == client.avatarId()) {
+        chest.x = swimmer_.x;
+        chest.z = swimmer_.z + 3;
+    } else if (const auto* peer = client.findToon(chest.owner)) {
+        chest.x = std::clamp(peer->x, diving::kMinX, diving::kMaxX);
+        chest.z = std::clamp(peer->z, diving::kMinZ, diving::kMaxZ) + 3;
+    }
+}
+
+void DivingGame::onServer(const net::Event& ev, const net::Client& client) {
+    using net::EventType;
+    const auto* mg = client.minigame();
+    if (!mg || !ev.doId) return;
+    int slot = 0;
+    while (slot < mg->numParticipants && mg->participants[slot] != ev.doId) ++slot;
+    if (slot == mg->numParticipants) return;
+    const bool local = ev.doId == client.avatarId();
+    if (ev.type == EventType::DivingPerformFishCollision || ev.type == EventType::DivingPerformCrabCollision) {
+        if (local) {
+            hitPending_ = false;
+            diving::applyObstacleHit(swimmer_);
+        }
+        return;
+    }
+    int held = -1;
+    for (int i = 0; i < chestCount_; ++i)
+        if (chests_[i].owner == ev.doId) held = i;
+    if (ev.type == EventType::DivingTreasureGrabbed) {
+        if (ev.arg < 0 || ev.arg >= chestCount_) return;
+        if (local) pendingChest_ = -1;
+        if (held >= 0) return;
+        // The AI echoes competing grabs. Its last accepted grab reparents this chest.
+        auto& chest = chests_[ev.arg];
+        if (chest.owner == client.avatarId()) swimmer_.hasTreasure = recovering_ = false;
+        chest.owner = ev.doId;
+        chest.cooldown = chest.falling = 0;
+        if (local) swimmer_.hasTreasure = true;
+        followOwner(chest, client);
+        return;
+    }
+    if (held < 0) return;
+    auto& chest = chests_[held];
+    if (ev.type == EventType::DivingIncrementScore && ev.arg >= 0 && ev.arg < 30) {
+        ++recoveries_;
+        chest = {float(ev.arg - 15), diving::kSeabedZ};
+        chest.cooldown = 3.5f; // shrink, wait and grow at the new spot
+    } else if (ev.type == EventType::DivingTreasureDropped) {
+        followOwner(chest, client);
+        chest.owner = 0;
+        chest.dropZ = chest.z;
+        chest.falling = 10 * std::abs(chest.z - diving::kSeabedZ) / 72;
+        chest.cooldown = 1;
+    } else return;
+    if (local) swimmer_.hasTreasure = recovering_ = false;
+}
+
 void DivingGame::update(net::Client& client, const circlePosition& pad, u32 kDown, float dt, uint32_t nowMs) {
     (void)kDown;
-    (void)nowMs;
-    if (done_) return;
-
-    timeRemaining_ -= dt;
-    if (timeRemaining_ <= 0.0f) {
-        timeRemaining_ = 0.0f;
+    const auto* mg = client.minigame();
+    if (done_ || !mg || !mg->started) return;
+    timeRemaining_ = diving::kGameDuration - int32_t(nowMs - mg->gameStartMs) / 1000.0f;
+    if (timeRemaining_ <= 0) {
         done_ = true;
+        return;
+    }
+    for (int i = 0; i < chestCount_; ++i) {
+        auto& c = chests_[i];
+        if (c.owner) followOwner(c, client);
+        c.cooldown = std::max(0.0f, c.cooldown - dt);
+        if (c.falling > 0) {
+            c.falling = std::max(0.0f, c.falling - dt);
+            float duration = 10 * std::abs(c.dropZ - diving::kSeabedZ) / 72;
+            c.z = c.dropZ + (diving::kSeabedZ - c.dropZ) * easeIn(1 - c.falling / duration);
+        }
     }
 
     // Input
@@ -180,9 +249,9 @@ void DivingGame::update(net::Client& client, const circlePosition& pad, u32 kDow
         // If no treasure, dive down to nearest chest
         if (!swimmer_.hasTreasure) {
             inputZ = -1.0f;
-            int targetChest = 1;
-            for (int i = 0; i < 3; ++i) {
-                if (chests_[i].available) { targetChest = i; break; }
+            int targetChest = 0;
+            for (int i = 0; i < chestCount_; ++i) {
+                if (chests_[i].available()) { targetChest = i; break; }
             }
             float dx = chests_[targetChest].x - swimmer_.x;
             inputX = (dx > 1.0f) ? 0.8f : (dx < -1.0f) ? -0.8f : 0.0f;
@@ -221,13 +290,12 @@ void DivingGame::update(net::Client& client, const circlePosition& pad, u32 kDow
             f.z = z0;
         }
 
-        if (swimmer_.freezeTimer <= 0.0f) {
+        if (!hitPending_ && !recovering_ && swimmer_.freezeTimer <= 0.0f) {
             const float dx = swimmer_.x - f.x;
             const float dz = swimmer_.z - f.z;
             const float reach = kFishTypes[f.type].radius + kReachMargin;
             if (dx * dx + dz * dz < reach * reach) {
-                diving::applyObstacleHit(swimmer_);
-                client.sendDivingFishCollision(client.avatarId(), f.id, f.spawner, "normal");
+                hitPending_ = client.sendDivingFishCollision(client.avatarId(), f.id, f.spawner, status());
             }
         }
     }
@@ -235,28 +303,14 @@ void DivingGame::update(net::Client& client, const circlePosition& pad, u32 kDow
     updateCrabs(client, nowMs);
     animTime_ += dt;
 
-    // Check chest pickup
-    for (int i = 0; i < 3; ++i) {
-        if (diving::checkChestPickup(swimmer_, chests_[i])) {
-            client.sendDivingPickupTreasure(i);
-            break;
+    if (!hitPending_ && pendingChest_ < 0 && !recovering_) {
+        for (int i = 0; i < chestCount_; ++i) {
+            if (diving::checkChestPickup(swimmer_, chests_[i])) {
+                if (client.sendDivingPickupTreasure(i)) pendingChest_ = i;
+                break;
+            }
         }
-    }
-
-    // Check boat recovery
-    if (diving::checkBoatRecovery(swimmer_)) {
-        recoveries_++;
-        score_ = diving::calculateScore(recoveries_);
-        client.sendDivingTreasureRecovered();
-        // Respawn chests
-        for (int i = 0; i < 3; ++i) {
-            chests_[i].available = true;
-        }
-    }
-
-    // Server score sync if minigame active
-    if (client.minigame() && client.minigame()->divingScoreAv != 0) {
-        score_ = diving::calculateScore(recoveries_);
+        if (diving::checkBoatRecovery(swimmer_)) recovering_ = client.sendDivingTreasureRecovered();
     }
 
     // Depth in meters (surface at 36 = 0m, bottom at -38 = 74m)
@@ -264,7 +318,7 @@ void DivingGame::update(net::Client& client, const circlePosition& pad, u32 kDow
 
     std::snprintf(lines_[0], sizeof(lines_[0]), "Treasures: %d", recoveries_);
     std::snprintf(lines_[1], sizeof(lines_[1]), "Depth: %.1f m  (Time: %d s)", depthM, int(std::ceil(timeRemaining_)));
-    std::snprintf(lines_[2], sizeof(lines_[2]), "Jellybeans: %d", score_);
+    std::snprintf(lines_[2], sizeof(lines_[2]), "%s", swimmer_.hasTreasure ? "Swim to the boat!" : "Dive for treasure!");
 }
 
 void DivingGame::moveCrab(int crabId, uint32_t startMs, int rand1, int rand2, int crabX, int dir) {
@@ -272,8 +326,8 @@ void DivingGame::moveCrab(int crabId, uint32_t startMs, int rand1, int rand2, in
     Crab& c = crabs_[crabId];
     // setCrabMoving: aim past the treasures' mean x, then walk, leap and fall back.
     float meanX = 0.0f;
-    for (const auto& chest : chests_) meanX += chest.x;
-    meanX /= 3.0f;
+    for (int i = 0; i < chestCount_; ++i) meanX += chests_[i].x;
+    meanX /= float(chestCount_);
     int goalX = int(meanX + float(dir) * (float(rand1) / 10.0f) * 12.0f + 4.0f);
     if (goalX > 20) goalX = 20;
     else if (goalX < -20) goalX = 20; // as stock
@@ -315,13 +369,12 @@ void DivingGame::updateCrabs(net::Client& client, uint32_t nowMs) {
         c.requested = client.sendDivingGetCrabMoving(uint32_t(i), int16_t(c.x), int8_t(c.direction));
         break;
     }
-    if (swimmer_.freezeTimer > 0.0f) return;
+    if (hitPending_ || recovering_ || swimmer_.freezeTimer > 0.0f) return;
     for (int i = 0; i < numCrabs_; ++i) {
         const float dx = swimmer_.x - crabs_[i].x, dz = swimmer_.z - (crabs_[i].z + 1.0f);
         const float reach = kCrabHitRadius + kReachMargin;
         if (dx * dx + dz * dz < reach * reach) {
-            diving::applyObstacleHit(swimmer_);
-            client.sendDivingCrabCollision(client.avatarId(), "normal");
+            hitPending_ = client.sendDivingCrabCollision(client.avatarId(), status());
             break;
         }
     }
@@ -340,8 +393,8 @@ void DivingGame::draw(render::Renderer& renderer) {
         renderer.drawModel(boatModel_, m);
     }
     if (chestModel_.loaded()) {
-        for (int i = 0; i < 3; ++i) {
-            if (chests_[i].available) {
+        for (int i = 0; i < chestCount_; ++i) {
+            if (chests_[i].cooldown <= 1) {
                 // treasureNode: position, then scale 0.04; the chest-local offset is baked.
                 Mtx_Identity(&m);
                 Mtx_Translate(&m, chests_[i].x, kTreasureY, chests_[i].z, true);

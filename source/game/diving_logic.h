@@ -28,17 +28,21 @@ struct SwimmerState {
 struct ChestState {
     float x = 0.0f;
     float z = kSeabedZ;
-    bool available = true;
+    uint32_t owner = 0;
+    float cooldown = 0;
+    float dropZ = kSeabedZ;
+    float falling = 0;
+    bool available() const { return !owner && cooldown <= 0; }
 };
 
 // Updates swimmer physics: drag, input acceleration, buoyancy, bounds clamping
 void updateSwimmer(SwimmerState& s, float inputX, float inputZ, float dt);
 
-// Chest collision check: returns true if chest was picked up
-bool checkChestPickup(SwimmerState& s, ChestState& chest);
+// Chest collision check: the broadcast commits ownership
+bool checkChestPickup(const SwimmerState& s, const ChestState& chest);
 
-// Boat recovery check: returns true if treasure was recovered
-bool checkBoatRecovery(SwimmerState& s);
+// Boat recovery check: the broadcast confirms recovery
+bool checkBoatRecovery(const SwimmerState& s);
 
 // Collision with fish or crab: drops treasure and sets 3.0s freeze
 void applyObstacleHit(SwimmerState& s);

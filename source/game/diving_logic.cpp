@@ -65,26 +65,16 @@ void updateSwimmer(SwimmerState& s, float inputX, float inputZ, float dt) {
     else if (s.z > kMaxZ) { s.z = kMaxZ; s.zVel = 0.0f; }
 }
 
-bool checkChestPickup(SwimmerState& s, ChestState& chest) {
-    if (s.hasTreasure || !chest.available || s.freezeTimer > 0.0f) return false;
+bool checkChestPickup(const SwimmerState& s, const ChestState& chest) {
+    if (s.hasTreasure || !chest.available() || s.freezeTimer > 0.0f) return false;
     const float dx = s.x - chest.x;
     const float dz = s.z - chest.z;
     constexpr float kPickupRadius = 2.0f;
-    if (dx * dx + dz * dz < kPickupRadius * kPickupRadius) {
-        s.hasTreasure = true;
-        chest.available = false;
-        return true;
-    }
-    return false;
+    return dx * dx + dz * dz < kPickupRadius * kPickupRadius;
 }
 
-bool checkBoatRecovery(SwimmerState& s) {
-    if (!s.hasTreasure || s.freezeTimer > 0.0f) return false;
-    if (s.z >= kBoatZ && std::abs(s.x) <= kBoatRadiusX) {
-        s.hasTreasure = false;
-        return true;
-    }
-    return false;
+bool checkBoatRecovery(const SwimmerState& s) {
+    return s.hasTreasure && s.freezeTimer <= 0 && s.z >= kBoatZ && std::abs(s.x) <= kBoatRadiusX;
 }
 
 void applyObstacleHit(SwimmerState& s) {

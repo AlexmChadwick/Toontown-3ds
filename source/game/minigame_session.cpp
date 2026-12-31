@@ -440,6 +440,13 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
     case EventType::PhotoNewAIScore:
         if (isPhoto_) photo_.onAIScore(ev.doId, uint8_t(ev.arg >> 24), float(ev.arg & 0xffffff) / 100.0f);
         break;
+    case EventType::DivingTreasureGrabbed:
+    case EventType::DivingTreasureDropped:
+    case EventType::DivingIncrementScore:
+    case EventType::DivingPerformFishCollision:
+    case EventType::DivingPerformCrabCollision:
+        if (isDiving_) diving_.onServer(ev, client);
+        break;
     case EventType::DivingCrabMoving:
         // doId = the setCrabMoving timestamp, arg packed by net/client.cpp.
         if (isDiving_) {

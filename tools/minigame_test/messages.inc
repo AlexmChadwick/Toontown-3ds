@@ -19,3 +19,10 @@ constexpr Message tugGo{dc::DistributedTugOfWarGame::k_sendGoSignal, 4, {2, 0, 0
 constexpr Message rightFalls{dc::DistributedTugOfWarGame::k_sendCurrentPosition, 16, {8, 0, 43, 0, 0, 0, 42, 0, 0, 0, 4, 0, 8, 238, 16, 220}};
 constexpr Message leftWins{dc::DistributedTugOfWarGame::k_sendStopSignal, 14, {4, 0, 43, 0, 0, 0, 4, 0, 42, 0, 0, 0, 0, 0}};
 constexpr Message versusCog{dc::DistributedTugOfWarGame::k_sendGameType, 2, {1, 2}};
+constexpr Message grab{dc::DistributedDivingGame::k_setTreasureGrabbed, 8, {42, 0, 0, 0, 0, 0, 0, 0}};
+constexpr Message peerGrab{dc::DistributedDivingGame::k_setTreasureGrabbed, 8, {43, 0, 0, 0, 1, 0, 0, 0}};
+constexpr Message peerRecover{dc::DistributedDivingGame::k_incrementScore, 10, {43, 0, 0, 0, 22, 0, 0, 0, 123, 0}};
+constexpr Message drop{dc::DistributedDivingGame::k_setTreasureDropped, 6, {42, 0, 0, 0, 123, 0}};
+constexpr Message fishHit{dc::DistributedDivingGame::k_performFishCollision, 14, {42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 123, 0}};
+constexpr Message crabHit{dc::DistributedDivingGame::k_performCrabCollision, 6, {42, 0, 0, 0, 123, 0}};
+constexpr Message recover{dc::DistributedDivingGame::k_incrementScore, 10, {42, 0, 0, 0, 22, 0, 0, 0, 123, 0}};

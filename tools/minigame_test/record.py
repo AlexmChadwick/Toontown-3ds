@@ -190,3 +190,36 @@ def tug() -> None:
 
 
 tug()
+
+
+def dive() -> None:
+    ai = game("Diving", "pickupTreasure treasureRecovered handleFishCollision handleCrabCollision",
+              random=Mock(random=Mock(return_value=0.75)),
+              globalClockDelta=Mock(getFrameNetworkTime=Mock(return_value=123)))
+    ai.scoreDict = {42: 0, 43: 0}
+    ai.scoreTracking = {42: [0]*5, 43: [0]*5}
+    ai.REWARDMOD = 1.5
+    ai.pickupTreasure(0)
+    ai.sender = 43
+    ai.pickupTreasure(1)
+    ai.treasureRecovered()
+    ai.sender = 42
+    ai.handleFishCollision(42, 0, 0, "treasure")
+    ai.pickupTreasure(0)
+    ai.handleCrabCollision(42, "treasure")
+    ai.pickupTreasure(0)
+    ai.treasureRecovered()
+    assert ai.scoreTracking[42] == [1, 1, 3, 2, 1]
+    record(ai, "grab", "setTreasureGrabbed")
+    record(ai, "peerGrab", "setTreasureGrabbed")
+    record(ai, "peerRecover", "incrementScore")
+    record(ai, "drop", "setTreasureDropped")
+    record(ai, "fishHit", "performFishCollision")
+    assert ai.messages.pop(0) == ("setTreasureGrabbed", [42, 0])
+    assert ai.messages.pop(0) == ("setTreasureDropped", [42, 123])
+    record(ai, "crabHit", "performCrabCollision")
+    assert ai.messages.pop(0) == ("setTreasureGrabbed", [42, 0])
+    record(ai, "recover", "incrementScore")
+
+
+dive()

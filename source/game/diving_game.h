@@ -21,6 +21,7 @@ public:
     }
     void init(net::Client& client, uint32_t nowMs, bool autoPlay);
     void shutdown();
+    void onServer(const net::Event& ev, const net::Client& client);
     void update(net::Client& client, const circlePosition& pad, u32 kDown, float dt, uint32_t nowMs);
     void draw(render::Renderer& renderer);
 
@@ -58,13 +59,17 @@ private:
 
     bool done_ = false;
     bool autoPlay_ = false;
-    uint32_t startMs_ = 0;
     float timeRemaining_ = diving::kGameDuration;
 
     diving::SwimmerState swimmer_;
-    diving::ChestState chests_[3];
+    diving::ChestState chests_[net::kMinigamePlayers];
+    int chestCount_ = 0;
+    int pendingChest_ = -1;
+    bool recovering_ = false;
+    bool hitPending_ = false;
+    void followOwner(diving::ChestState& chest, const net::Client& client);
+    const char* status() const { return swimmer_.hasTreasure ? "treasure" : "normal"; }
     int recoveries_ = 0;
-    int score_ = 5;
 
     Fish fish_[kMaxFish];
     uint16_t spawnCount_[diving::kNumSpawners] = {};
