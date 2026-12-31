@@ -6,6 +6,7 @@
 #define private public
 #include "net/client.h"
 #undef private
+#include "game/two_d_logic.h"
 #include "game/vine_logic.h"
 #include "game/catch_logic.h"
 #include "game/maze_logic.h"
@@ -150,7 +151,23 @@ static void iceResults() {
     assert(!mg.iceScoreAt(mg.participantSlot(42), points));
 }
 
+static void escapeResults() {
+    twodgame::Course course{};
+    course.numTreasures = 2;
+    course.treasures[1].section = 1;
+    twodgame::Simulation sim;
+    sim.init(&course, 1, 3);
+    assert(sim.treasureVisible(0, 0) && sim.treasureVisible(1, 0));
+    sim.confirmTreasure(0, 0, 43, 42);
+    sim.confirmTreasure(0, 0, 42, 42);
+    assert(!sim.treasureVisible(0, 0) && !sim.treasureCount());
+    sim.confirmTreasure(1, 0, 42, 42);
+    sim.confirmTreasure(1, 0, 42, 42);
+    assert(!sim.treasureVisible(1, 0) && sim.treasureCount() == 1);
+}
+
 int main() {
+    escapeResults();
     iceResults();
     vineResults();
     catchResults();

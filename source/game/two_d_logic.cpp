@@ -352,6 +352,7 @@ int Course::findTreasure(int section, int index) const {
 
 void Simulation::init(const Course* course, int startIndex, float headCenterZ) {
     course_ = course;
+    treasureCount_ = 0;
     // __placeToon: ToonStartingPosition + (avIdList index, 0, 0), H -90.
     x_ = kToonStartingPosition[0] + float(startIndex);
     y_ = kToonStartingPosition[1];
@@ -419,8 +420,11 @@ void Simulation::enemyKilled(int enemy, float t) {
     treasureShowAt_[treasure] = t + kEnemyTreasurePopup;
 }
 
-void Simulation::hideTreasure(int treasure) {
-    if (treasure >= 0 && treasure < course_->numTreasures) treasureHidden_[treasure] = true;
+void Simulation::confirmTreasure(int section, int index, uint32_t winner, uint32_t local) {
+    const int item = course_->findTreasure(section, index);
+    if (!winner || item < 0 || treasureHidden_[item]) return;
+    treasureHidden_[item] = true;
+    if (winner == local) ++treasureCount_;
 }
 
 void Simulation::respawnPoint(float* x, float* z) const {

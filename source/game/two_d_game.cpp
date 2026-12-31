@@ -13,7 +13,7 @@ bool TwoDGame::init(const char* root, unsigned hood) {
     hood_ = hood;
     timer_ = 0.0f;
     controls_ = {};
-    score_ = treasureCount_ = 0;
+    score_ = 0;
     completed_ = isDone_ = courseAssembled_ = false;
     const char* names[] = { "twod_block00", "twod_block01", "twod_block02", "twod_block03" };
     char path[256];
@@ -68,6 +68,7 @@ void TwoDGame::handleSetSections(const net::Client& client) {
         TT_LOG("mgpass: twod invalid setSectionsSelected count=%d", count);
         return;
     }
+    localAvatar_ = client.avatarId();
     sim_.init(&course_, localIndex, 3.0f);
     controls_ = {};
     autopilot_.reset();
@@ -75,8 +76,8 @@ void TwoDGame::handleSetSections(const net::Client& client) {
     TT_LOG("mgpass: twod sections=%d blocks=%d enemies=%d treasures=%d", count, course_.numBlocks, course_.numEnemies, course_.numTreasures);
 }
 
-void TwoDGame::handleTreasureGrabbed(uint32_t, uint8_t section, uint8_t treasure) {
-    if (courseAssembled_) sim_.hideTreasure(course_.findTreasure(section, treasure));
+void TwoDGame::handleTreasureGrabbed(uint32_t winner, uint8_t section, uint8_t treasure) {
+    if (courseAssembled_) sim_.confirmTreasure(section, treasure, winner, localAvatar_);
 }
 
 void TwoDGame::handleEveryoneDone() {
@@ -100,7 +101,6 @@ void TwoDGame::sendEvents(net::Client& client, const twodgame::Input& input, con
     if (input.shoot && sim_.shooting(timer_)) client.sendTwoDShootGun(client.avatarId(), stamp);
     for (int i = 0; i < events.treasureGrabs; ++i) {
         client.sendTwoDClaimTreasure(events.treasureSection[i], events.treasureIndex[i]);
-        ++treasureCount_;
         TT_LOG("mgpass: twod treasure section=%u index=%u", events.treasureSection[i], events.treasureIndex[i]);
     }
     for (int i = 0; i < events.enemyShots; ++i) {
@@ -236,7 +236,7 @@ void TwoDGame::toonPose(float* x, float* y, float* z, float* h) const {
 
 const char* TwoDGame::line(int i) const {
     const int left = courseAssembled_ ? std::max(0, int(twodgame::hoodRules(hood_).gameDuration - timer_)) : 0;
-    if (i == 0) std::snprintf(lines_[0], sizeof(lines_[0]), "Treasures: %d  Time: %d s", treasureCount_, left);
+    if (i == 0) std::snprintf(lines_[0], sizeof(lines_[0]), "Treasures: %d  Time: %d s", courseAssembled_ ? sim_.treasureCount() : 0, left);
     else if (i == 1) std::snprintf(lines_[1], sizeof(lines_[1]), "%s", courseAssembled_ ? "Pad: move  A: jump  B: squirt" : "Receiving AI course...");
     else if (i == 2) std::snprintf(lines_[2], sizeof(lines_[2]), "Progress: %d%%", courseAssembled_ && course_.gameLength > 0.0f ? int(100.0f * (sim_.x() - twodgame::kGameStartX) / course_.gameLength) : 0);
     return i >= 0 && i < 3 ? lines_[i] : "";

@@ -47,7 +47,7 @@ private:
     float timer_ = 0.0f;
     twodgame::StepControls controls_;
     int score_ = 0;
-    int treasureCount_ = 0;
+    uint32_t localAvatar_ = 0;
     bool completed_ = false;
     bool isDone_ = false;
     bool courseAssembled_ = false;

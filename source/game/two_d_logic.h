@@ -249,8 +249,8 @@ public:
     void step(const Input& in, float t, float dt, Events* ev);
     // Server said the enemy is dead (setEnemyShot health <= 0): death track and its treasure.
     void enemyKilled(int enemy, float t);
-    // setTreasureGrabbed by another toon: hideTreasure.
-    void hideTreasure(int treasure);
+    void confirmTreasure(int section, int index, uint32_t winner, uint32_t local);
+    int treasureCount() const { return treasureCount_; }
 
     float x() const { return x_; }
     float z() const { return z_; }
@@ -313,6 +313,7 @@ private:
     float standingX_ = 0.0f, standingZ_ = 0.0f;
     // Per-game state of the course objects.
     bool enemyAlive_[kMaxEnemies] = {};
+    int treasureCount_ = 0;
     bool treasureHidden_[kMaxTreasures] = {};  // hideTreasure (grabbed by anyone)
     bool treasureGrabbed_[kMaxTreasures] = {}; // our claim sent: TwoDTreasure.ignoreAll
     float treasureShowAt_[kMaxTreasures] = {}; // enemy treasures: popup time, < 0 hidden
