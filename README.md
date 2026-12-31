@@ -4,12 +4,6 @@ Unofficial native Nintendo 3DS client for [Open Toontown](https://github.com/ope
 written in C++ on devkitARM + libctru + citro3d/citro2d. Targets **Old 3DS** as the
 baseline; New 3DS gets optional extras only.
 
-Status: **Phase 1** (renderer skeleton). It shows the Toontown Central playground
-terrain, the gazebo, the mailboxes and a controllable, tinted toon on the top screen,
-and a five-tab touch UI on the bottom screen. There is no collision, animation or
-networking yet. See [AGENTS.md](AGENTS.md) for architecture, budgets and the phase
-plan, and [docs/test-log.md](docs/test-log.md) for measured results.
-
 > Toontown Online assets belong to The Walt Disney Company. The baked assets in
 > `romfs/baked/` and the `ref/resources` submodule are included as-is and are **not**
 > covered by this project's MIT license; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -41,10 +35,10 @@ plan, and [docs/test-log.md](docs/test-log.md) for measured results.
 
    Put them in `$DEVKITPRO/tools/bin` and make them executable. Plain `make` does
    not need them. `make cia` stops with a message naming the missing tool.
-3. **For the asset pipeline (Phase 1+):** Python 3.12 + stock `panda3d==1.10.15`.
+3. **For the asset pipeline** use Python 3.12 with stock Panda3D, NumPy and Pillow.
    ```bash
    uv venv -p 3.12 .venv
-   uv pip install --python .venv panda3d==1.10.15
+   uv pip install --python .venv panda3d==1.10.15 numpy pillow
    ```
 4. **Upstream reference repos** live in `ref/` as pinned, shallow git submodules.
    You need them only to re-bake assets or regenerate `dc_generated.h`. The
@@ -60,7 +54,7 @@ The frame scheduler uses the internal citro3d 1.7.1 queue wait
 queue-clearing semantics before updating citro3d. Run the pacing checks in
 `tools/perf_test/round_host.sh` and test HOME Close on both device profiles.
 
-Pre-baked Phase 1 assets are committed in `romfs/baked/`. To re-bake them from
+The boot assets are committed in `romfs/baked/`. To refresh them from
 `ref/resources` (needs the submodules and the Python venv), run:
 ```bash
 make assets
@@ -78,7 +72,7 @@ produces the small development `toontown3ds.cia` for use with external data.
 
 ### Build a single installer
 
-After `make`, point `DATA` at the complete baked game data directory. It
+After `make`, point `DATA` at the [complete release bake](#complete-release-bake-on-linux). It
 must contain the current TTC zone, all 37 zone and minimap sets, the 539
 interiors, character packs, sound, and the other game assets. A partial
 developer bake or a directory of changed files alone is insufficient.
@@ -190,28 +184,44 @@ sdmc:/3ds/toontown3ds/server.txt        server settings (see below)
 
 ## Bake the SD data set
 
-The baker scripts need the upstream submodules and the Python venv from the
-prerequisites (Python 3.12, `panda3d==1.10.15`). Run from the repo root:
+### Partial developer builds
+
+`make assets` refreshes the boot set and Toon parts. For individual
+systems, run a development lane such as `bash tools/pipeline/bake_sd_all.sh interiors`.
+Use `--list` to see the lanes. These commands can leave required release
+files missing.
+
+### Complete release bake on Linux
+
+Start from a clean checkout with the pinned submodules and the Python
+environment above. Keep the committed `romfs/baked`, `data/cogdo` and
+`data/racing` files. The latter two directories are under
+`sdmc-out/3ds/toontown3ds/`. Install Bash 4 or newer and FFmpeg.
+The knock door generator also needs the Open Toontown Panda3D fork in
+`tools/server/.venv`. Run the server setup once. No running district is needed.
 
 ```bash
-make assets                 # bake_phase1.sh: TTC boot set into romfs/baked/,
-                            # toon parts into sdmc-out/3ds/toontown3ds/data/toon/
-.venv/bin/python -I tools/pipeline/bake_street.py --zone all   # zones/*.tz: playgrounds and streets
-.venv/bin/python -I tools/pipeline/bake_hoods.py              # zones/*.ttm|ttc and audio/<zone>.tsnd (playground music)
-.venv/bin/python -I tools/pipeline/bake_minimap.py            # zones/*.tmap (run after bake_street)
-.venv/bin/python -I tools/pipeline/bake_suit_paths.py         # zones/*.tsp (cog walk graphs)
-.venv/bin/python -I tools/pipeline/bake_boat.py --resources ref/resources  # Donald's Dock boat
-.venv/bin/python -I tools/pipeline/bake_street.py --zone 1000 --separate-boat  # 1000.tz without the boat
-.venv/bin/python -I tools/pipeline/bake_interior.py --all     # interiors/ (536 buildings)
-.venv/bin/python -I tools/pipeline/bake_char.py              # chars/ (classic characters)
-.venv/bin/python -I tools/pipeline/char_paths_bin.py sdmc-out/3ds/toontown3ds/data/chars  # chars/*.tcp walk graphs
+JOBS=2 bash tools/server/setup_linux.sh
+DATA=sdmc-out/3ds/toontown3ds/data
+TT_TOON_JOBS=2 TT_STREET_JOBS=1 bash tools/pipeline/bake_sd_all.sh --release
+.venv/bin/python -I -B tools/release/stage_game.py --check "$DATA"
+TT_DETAIL_ZONES="$DATA/zones" .venv/bin/python -I -B tools/pipeline/test_near_detail.py
 ```
 
-Order matters. `bake_minimap.py` reads the zone files, and the 1000 street bake is
-redone after `bake_boat.py`. Output goes to `sdmc-out/3ds/toontown3ds/data/`, which
-`tools/dev/make_sd_package.sh` packages. The bakers are deterministic. Each one prints a
-budget report and fails if a budget is exceeded. `bake_audio.py` (footstep and UI
-sounds) writes to `romfs/baked/audio` by default. Pass `--out` to write elsewhere.
+The release command enables both atlas detail options, runs all six
+development lanes in sequence and adds the release assets. The final
+`--check` can also be run separately on an existing bake. It calls the
+same `validate()` as both package builders and checks the boot files
+against [the release manifest](tools/release/required_paths_v1.txt).
+
+| Output | Generators in `tools/pipeline/` |
+| --- | --- |
+| 37 zone and minimap sets | `bake_street.py` for each playground and street including 20000, with `--separate-boat` for 1000, and `bake_coghq.py --zone all --audio`. Run `bake_boat.py`, `bake_minimap.py` and `bake_knock_doors.py` after the zones. |
+| Street and elevator data | `bake_suit_paths.py` writes walk graphs (`.tsp`). `bake_cog_exterior.py --global --zone streets` writes building data (`.tsb`) and signs. `bake_hq_elevators.py --global --zone all` writes elevator data. |
+| 539 interiors | `bake_interior.py --all --no-preview` writes 537 playground and street rooms. `bake_interior.py --tutorial --no-preview` adds 20501 and 20502. Run `bake_interior_props.py`, then `ttm_pool.py "$DATA/interiors"`. |
+| Cog floors and facilities | `bake_cogbldg.py --resources ref/resources` writes floors 0 through 2. `bake_level.py --level all`, `bake_level_props.py` and `bake_facility_floors.py` supply facility layouts. `bake_factory.py` and `bake_mintoffice.py` also use `--resources ref/resources`. |
+| 36 golf layouts | Run `bake_golf.py --resources ref/resources` with all terrain enabled and `bake_golf_physics.py --resources ref/resources` for matching `hole_0` through `hole_35` model and physics pairs. |
+| Characters, audio and activities | The Toon, battle and miscellaneous lanes include `bake_toon.py`, `battle_toon_extras.py`, `bake_char.py`, `char_paths_bin.py`, `battle_audio.py` and `bake_audio.py`. Release steps include `bake_toon_hands.py`, `bake_race_town.py` and the extra scenery and minigame models. |
 
 ## Run the local server
 

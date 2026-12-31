@@ -463,7 +463,7 @@ def _load_npc_data(resources):
 
 
 def get_all_interior_specs(resources):
-    """Extract complete interior specs for all 536 buildings across all hoods and streets."""
+    """Extract complete interior specs for all buildings across hoods and streets."""
     npc_toons = _load_npc_data(resources)
     specs = {}
 

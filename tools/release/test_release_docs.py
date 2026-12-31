@@ -1,5 +1,8 @@
 """Release guide and evidence checks, run from a source checkout."""
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -7,6 +10,41 @@ DOCS = ROOT / "docs"
 
 
 class ReleaseDocs(unittest.TestCase):
+    def test_release_recipe(self):
+        guide = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("Status: **Phase 1**", guide)
+        recipe = guide.split("## Bake the SD data set", 1)[1].split("\n## ", 1)[0]
+        self.assertNotIn("536", recipe)
+        self.assertIn("539 interiors", recipe)
+        self.assertIn("bash tools/pipeline/bake_sd_all.sh --release", recipe)
+        # Record calls from the actual shell recipe without needing game art or a server.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for directory in ("ref/resources/phase_3", "ref/open-toontown/toontown",
+                              "tools/pipeline", "tools/release", "tools/server/.venv/bin", ".venv/bin"):
+                (root / directory).mkdir(parents=True)
+            for path in ("tools/pipeline/bake_sd_all.sh", "tools/release/required_paths_v1.txt"):
+                shutil.copy(ROOT / path, root / path)
+            stub = root / ".venv/bin/python"
+            stub.write_text('#!/bin/sh\necho "$@" >> calls\ncase "$*" in *street_catalog*) echo 1000 20000;; esac\n')
+            stub.chmod(0o755)
+            shutil.copy(stub, root / "tools/server/.venv/bin/python")
+            shutil.copy(stub, root / ".venv/bin/ffmpeg")
+            result = subprocess.run(["bash", "tools/pipeline/bake_sd_all.sh", "--release"], cwd=root,
+                                    env={"PATH": f"{stub.parent}:/usr/bin:/bin"}, text=True,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            calls = (root / "calls").read_text()
+        for command in ("bake_interior.py --all", "bake_interior.py --tutorial", "bake_suit_paths.py",
+                        "bake_cog_exterior.py --global --zone streets", "bake_cogbldg.py",
+                        "bake_golf.py --resources", "bake_golf_physics.py --resources", "stage_game.py --check"):
+            with self.subTest(command=command):
+                self.assertIn(command, recipe)
+                self.assertIn(command, calls)
+        self.assertNotIn("--equipment-only", calls)
+        self.assertLess(calls.index("--tutorial"), calls.index("ttm_pool.py"))
+        self.assertIn("stage_game.py --check", calls.splitlines()[-1])
+
     def test_document_punctuation(self):
         for path in (*ROOT.glob("*.md"), *DOCS.rglob("*.md")):
             with self.subTest(path=path.relative_to(ROOT)):

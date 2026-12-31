@@ -47,6 +47,14 @@ class StageGame(unittest.TestCase):
     def stage(self):
         game.stage(self.data, self.boot, self.dest)
 
+    def test_check_release_inputs(self):
+        cmd = [sys.executable, "-I", "-B", game.__file__, "--check", self.data]
+        subprocess.run(cmd, check=True)
+        (self.data / "interiors/20502.pts").unlink()
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("interiors/20502.pts", result.stderr)
+
     def test_full_package(self):
         ignored = ("toon/index.json", "zones/before/2000.tz", "zones/2000.paths")
         for name in ignored:

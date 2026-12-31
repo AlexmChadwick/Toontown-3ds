@@ -116,7 +116,7 @@ def validate(files):
                 raise ValueError(f"invalid zone {zone}")
 
 
-def stage(data, baked, dest):
+def checked_assets(data, baked):
     files = assets(data)
     validate(files)
     boot = assets(baked, boot=True)
@@ -125,6 +125,11 @@ def stage(data, baked, dest):
         raise ValueError(f"incomplete boot assets, missing {len(missing)} including {min(missing)}")
     # Place always reads this boot path, including when the zone streams from data.
     boot["ttc_sz.pts"] = files["zones/2000.pts"]
+    return files, boot
+
+
+def stage(data, baked, dest):
+    files, boot = checked_assets(data, baked)
     dest.mkdir()
     for group, entries in (("baked", boot), ("data", files)):
         for name, path in entries.items():
@@ -137,7 +142,15 @@ def stage(data, baked, dest):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="validate the release inputs without copying")
     parser.add_argument("data", type=Path)
-    parser.add_argument("dest", type=Path)
+    parser.add_argument("dest", type=Path, nargs="?")
     args = parser.parse_args()
-    stage(args.data, Path(__file__).resolve().parents[2] / "romfs/baked", args.dest)
+    baked = Path(__file__).resolve().parents[2] / "romfs/baked"
+    if args.check and args.dest is None:
+        files, boot = checked_assets(args.data, baked)
+        print(f"Validated {len(files)} game files and {len(boot)} boot files")
+    elif not args.check and args.dest is not None:
+        stage(args.data, baked, args.dest)
+    else:
+        parser.error("specify --check or a staging destination")

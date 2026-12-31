@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Bake the complete SD data set (sdmc-out/3ds/toontown3ds/data/) from ref/resources and
-# ref/open-toontown. Runs every SD baker in dependency order; independent groups ("lanes")
-# run in parallel. Nothing under ref/, romfs/ or source/ is written.
+# Bake SD data from ref/resources and ref/open-toontown. Development lanes run in
+# parallel. A release runs them in sequence and verifies the complete data set.
 #
-#   tools/pipeline/bake_sd_all.sh              # every lane
+#   tools/pipeline/bake_sd_all.sh --release    # all release inputs, including knock doors
+#   tools/pipeline/bake_sd_all.sh              # every development lane
 #   tools/pipeline/bake_sd_all.sh world toon   # only these lanes (re-run after a failure)
 #   tools/pipeline/bake_sd_all.sh --list       # print the lanes and their steps
 #
@@ -36,8 +36,7 @@
 #                                    by tools/server/setup.sh into tools/server/.venv). Runs only
 #                                    when that interpreter exists (step "knock" in the world lane);
 #                                    otherwise zones/*.kkd is skipped (knock-knock jokes inactive).
-#   bake_factory.py, bake_mintoffice.py  legacy outputs data/factory, data/mint, data/stage are not
-#                                    opened by the runtime (superseded by data/level from bake_level).
+#   bake_factory.py, bake_mintoffice.py  legacy outputs are included only for release packaging.
 #   bake_zone_fixes.py               only re-runs bake_street/bake_coghq for 7 zones plus a report;
 #                                    the world lane already bakes those zones.
 #   Bakers that also write committed files are wrapped so those copies land in $LOG/scratch:
@@ -217,6 +216,31 @@ EOF2
 }
 
 LANES=(toon world interiors level battle misc)
+
+if [[ ${1:-} == --release ]]; then
+    [[ $# == 1 ]] || { echo "--release runs all lanes" >&2; exit 2; }
+    if ! tools/server/.venv/bin/python -I -B -c 'import panda3d.toontown' 2>/dev/null; then
+        echo "Release door triggers require the server Python environment (see README)" >&2
+        exit 1
+    fi
+    export TT_ATLAS_WORLD_DETAIL=1 TT_ATLAS_TTC_DETAIL=1
+    for lane in "${LANES[@]}"; do
+        "lane_$lane"
+    done
+    step cog-exterior py tools/pipeline/bake_cog_exterior.py --global --zone streets
+    step hq-elevators py tools/pipeline/bake_hq_elevators.py --global --zone all
+    step factory py tools/pipeline/bake_factory.py --resources "$RES"
+    step mintoffice py tools/pipeline/bake_mintoffice.py --resources "$RES"
+    for name in race_town br_snow cashbot_train dg_flower waterfall butterfly fishing_ripples diving_crab; do
+        step "$name" py "tools/pipeline/bake_$name.py"
+    done
+    step target-scene py tools/pipeline/bake_target_scene.py --header "$SCRATCH/target_scene.h"
+    # The hand baker skips existing battle tracks.
+    clips=$(sed -n 's|^data/toon/torso_[^_]*_[0-9]*_\(.*\)\.jnt$|\1|p' tools/release/required_paths_v1.txt | sort -u | paste -sd, -)
+    step hands py tools/pipeline/bake_toon_hands.py --clips "$clips"
+    py tools/release/stage_game.py --check "$DATA"
+    exit 0
+fi
 
 if [[ ${1:-} == --list ]]; then
     for l in "${LANES[@]}"; do

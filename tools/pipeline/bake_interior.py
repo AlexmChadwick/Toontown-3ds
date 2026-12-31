@@ -4,7 +4,7 @@
 Assembles upstream PC-identical interiors to .ttm, .ttc, .pts, and .json sidecars.
 
 Usage:
-    # Bake everything (all playgrounds and streets: 536 interiors)
+    # Bake the 537 playground and street interiors
     .venv/bin/python -I tools/pipeline/bake_interior.py --all
 
     # Bake all playground interiors (31 buildings across TTC, DD, BR, MM, DG, DL, GS)
@@ -13,7 +13,7 @@ Usage:
     # Bake all TTC playground interiors (8 buildings)
     .venv/bin/python -I tools/pipeline/bake_interior.py --all-ttc
 
-    # Bake all street interiors (505 buildings)
+    # Bake all street interiors (506 buildings)
     .venv/bin/python -I tools/pipeline/bake_interior.py --all-streets
 
     # Bake by hood or street
@@ -324,7 +324,7 @@ def main():
     ap = argparse.ArgumentParser(description='Bake Toontown Central, playground, and street building interiors.')
     ap.add_argument('--zone', type=int, help='Interior zone ID (e.g. 2519 or 2601)')
     ap.add_argument('--block', type=int, help='DNA building block number')
-    ap.add_argument('--all', action='store_true', help='Bake all 536 interiors across all playgrounds and streets')
+    ap.add_argument('--all', action='store_true', help='Bake all 537 interiors across all playgrounds and streets')
     ap.add_argument('--all-hoods', action='store_true', help='Bake all playground interiors across all 7 hoods')
     ap.add_argument('--all-streets', action='store_true', help='Bake all street interiors across all 6 hoods')
     ap.add_argument('--all-ttc', action='store_true', help='Bake all 8 TTC playground interiors')
