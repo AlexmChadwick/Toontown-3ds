@@ -214,6 +214,66 @@ static void testHqElevators() {
         }
     }
 
+    auto checkTravel = [&](const Ride& ride, uint32_t context, unsigned count) {
+        assert(transport.messages == count && count <= 5);
+        for (unsigned index = 0; index < count; ++index) {
+            auto r = transport.sent(index);
+            const uint32_t zone = index <= 2 ? 1 : destination;
+            if (index == 0) {
+                assert(r.u16() == msg::CLIENT_OBJECT_SET_FIELD && r.u32() == 42);
+                assert(r.u16() == dc::DistributedNode::k_setParent && r.u32() == ride.parent);
+            } else if (index % 2) {
+                assert(r.u16() == msg::CLIENT_OBJECT_LOCATION && r.u32() == 42);
+                assert(r.u32() == 123 && r.u32() == zone);
+            } else {
+                assert(r.u16() == msg::CLIENT_ADD_INTEREST && r.u32() == context + (index == 4));
+                assert(r.u16() == 3 && r.u32() == 123 && r.u32() == zone);
+            }
+            assert(r.ok() && !r.remaining());
+        }
+    };
+    for (const Ride& ride : rides) {
+        for (unsigned stop = 0; stop < 5; ++stop) {
+            generate(ride);
+            assert(client.sendCogElevatorBoard(elevator));
+            seat(42);
+            seat(0);
+            assert(!pump() && client.zoneId() == ride.origin);
+            assign(ride, destination);
+            const uint32_t ctx = client.nextContext_;
+            transport.messages = 0;
+            transport.record = true;
+            transport.blockAt = stop;
+            assert(pump() == (stop != 0));
+            if (stop >= 3) interest(ctx, 1);
+            checkTravel(ride, ctx, stop);
+            if (!stop) {
+                assert(client.inZone() && client.hqRidePending());
+            } else {
+                assert(client.changingZone() && client.targetZone_ == destination);
+                assert(!client.zoneCtx_ && client.quietCtx_ == (stop < 3 ? 0 : ctx));
+                assert(client.nextContext_ == ctx + (stop >= 3));
+                client.handleInterestDone(0, 3);
+                client.handleInterestDone(client.nextContext_, 3);
+                assert(client.changingZone() && !pump());
+                checkTravel(ride, ctx, stop);
+            }
+            assert(client.zoneId() == (stop == 4 ? destination : ride.origin));
+            transport.blockAt = ~0u;
+            assert(pump() == (stop == 0));
+            if (stop < 3) interest(ctx, 1);
+            checkTravel(ride, ctx, 5);
+            client.handleInterestDone(ctx, 3); // duplicate quiet acknowledgement
+            client.handleInterestDone(ctx + 1, 2); // wrong handle
+            assert(client.changingZone() && !pump());
+            interest(ctx + 1, destination);
+            assert(client.inZone() && client.zoneId() == destination && !pump());
+            checkTravel(ride, ctx, 5);
+            transport.record = false;
+            assert(client.restoreHqParent(true));
+        }
+    }
+
     generate(rides[0]);
     seat(42);
     field(B::k_setBossOfficeZone); // mismatched class

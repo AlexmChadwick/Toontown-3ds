@@ -38,7 +38,10 @@ the render parent for CJ and CEO and hides the Toon during other rides.
 Facilities restore the render parent after the entrance assets load.
 VP and CFO restore it at arena readiness independently of early
 `avatarEnter`. A full queue holds movement until the parent is sent.
-Changing zones drops the elevator and its destination. Street buildings
+After queuing the parent, travel retains the target while dropping old
+elevators. It retries each unsent location and interest, in order, for
+the quiet zone and then the destination. Only a matching queued interest
+can advance travel. Street buildings
 still use the closing seats and building ID in `CogBuildings::update`.
 See `tools/boss_test/elevator_client.inc` for all eight classes.
 

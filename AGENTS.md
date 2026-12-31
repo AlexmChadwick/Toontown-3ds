@@ -1103,7 +1103,9 @@ confirmed elevator across zero seat fills and network updates. A confirmed
 seat suppresses automatic reboarding while waiting for the destination.
 Forced travel needs no seat. For facilities and VP/CFO restore the render
 parent at scene readiness before movement. Retry a blocked send even if
-boss registration succeeded during loading. Keep eligibility on
+boss registration succeeded during loading. Once the parent is queued,
+travel owns the destination. Retry each unsent location or interest in
+order and publish contexts only after enqueue. Keep eligibility on
 the server and discard outstanding trips with the old zone's elevators.
 Street building entrances still require a closing elevator with our Toon aboard.
 The book displays one piece for each set bit in the department mask from

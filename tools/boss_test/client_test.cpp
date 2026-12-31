@@ -23,7 +23,12 @@ public:
     void setHeartbeat(bool) override {}
     int recvMessage(uint8_t*, uint32_t) override { return 0; }
     bool sendMessage(const uint8_t* body, uint32_t length) override {
-        if (blocked) return false;
+        if (blocked || messages == blockAt) return false;
+        if (record) {
+            assert(messages < 8 && length <= sizeof(history[0]));
+            std::memcpy(history[messages], body, length);
+            lengths[messages] = length;
+        }
         assert(length <= sizeof(bytes));
         std::memcpy(bytes, body, length);
         size = length;
@@ -41,7 +46,14 @@ public:
         return reader;
     }
     bool connected = false;
-    bool blocked = false;
+    bool blocked = false, record = false;
+    unsigned blockAt = ~0u;
+    uint8_t history[8][32] = {};
+    uint32_t lengths[8] = {};
+    DatagramReader sent(unsigned index) const {
+        assert(index < messages);
+        return DatagramReader(history[index], lengths[index]);
+    }
     uint32_t parent = 0;
     uint8_t bytes[256] = {};
     uint32_t size = 0;

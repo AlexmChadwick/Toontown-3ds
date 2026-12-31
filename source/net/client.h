@@ -2003,8 +2003,9 @@ private:
     void beginUpdate(DatagramWriter& w, uint32_t doId, uint16_t fieldId);
     bool finish(DatagramWriter& w);
     void sendHello();
-    bool sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone);
-    bool sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n);
+    bool finishInterest(DatagramWriter& w, uint32_t& context);
+    bool sendAddInterest(uint32_t& context, uint16_t handle, uint32_t parent, uint32_t zone);
+    bool sendAddInterestMultiple(uint32_t& context, uint16_t handle, uint32_t parent, const uint32_t* zones, int n);
     bool sendPlaceInterest(uint32_t zone);
     void dropZoneObjects();
     uint32_t targetZone_ = 0;
@@ -2014,7 +2015,9 @@ private:
     int numVisZones_ = 0;
     bool streetInterestRetry_ = false;
     uint32_t quietCtx_ = 0;
-    bool quietDone_ = false;
+    enum class TravelStep : uint8_t { Idle, QuietLocation, QuietInterest, WaitQuiet, Location, Interest, WaitZone };
+    TravelStep travelStep_ = TravelStep::Idle;
+    void pumpTravel();
     bool sendSetLocation(uint32_t doId, uint32_t parent, uint32_t zone);
     void sendRequestLogin();
     void sendRequestAvatarList();

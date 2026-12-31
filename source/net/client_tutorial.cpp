@@ -69,9 +69,8 @@ void Client::enterTutorialZone() {
     cfg_.zoneId = tutorialZones_.shop;
     TT_LOG("net: entering the Toontorial: Tutorial Tom's interior, zone %u", unsigned(cfg_.zoneId));
     sendSetLocation(avatarId_, shardId_, cfg_.zoneId);
-    zoneCtx_ = nextContext_;
     zoneDone_ = false;
-    sendAddInterest(kZoneInterest, shardId_, cfg_.zoneId);
+    sendAddInterest(zoneCtx_, kZoneInterest, shardId_, cfg_.zoneId);
 }
 
 void Client::sendRequestTutorial() {

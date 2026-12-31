@@ -697,7 +697,8 @@ void Client::resetWorld() {
     // ---- end tutorial ----
     timeSynced_ = false;
     hqHidden_ = false;
-    districtCtx_ = uberCtx_ = zoneCtx_ = 0;
+    travelStep_ = TravelStep::Idle;
+    districtCtx_ = uberCtx_ = zoneCtx_ = quietCtx_ = 0;
     streetInterestRetry_ = false;
     districtsDone_ = uberDone_ = zoneDone_ = false;
     zoneReadyMs_ = 0;
@@ -758,6 +759,7 @@ void Client::update(uint32_t nowMs) {
 
     if (!pumpMessages()) return;
 
+    if (changingZone()) pumpTravel();
     friendsUpdate(); // friends hook (client_friends.cpp)
     maybeFinishEnterZone();
     // Door generation can finish after the local exit movie. Wait for
@@ -1572,7 +1574,21 @@ void Client::handleLeaving(uint32_t doId) {
 }
 
 void Client::handleInterestDone(uint32_t context, uint16_t handle) {
-    (void)handle;
+    if (!context) return;
+    if (changingZone()) {
+        if (handle != kZoneInterest) return;
+        if (travelStep_ == TravelStep::WaitQuiet && context == quietCtx_) {
+            travelStep_ = TravelStep::Location;
+            pumpTravel();
+        } else if (travelStep_ == TravelStep::WaitZone && context == zoneCtx_) {
+            travelStep_ = TravelStep::Idle;
+            zoneDone_ = true;
+            setState(State::InZone);
+            TT_LOG("net: now in zone %u", unsigned(cfg_.zoneId));
+            pushEvent(EventType::EnteredZone, avatarId_);
+        }
+        return;
+    }
     if (context == districtCtx_ && !districtsDone_) {
         districtsDone_ = true;
         if (state_ == State::Districts) {
@@ -1583,19 +1599,6 @@ void Client::handleInterestDone(uint32_t context, uint16_t handle) {
         uberDone_ = true;
     } else if (context == zoneCtx_) {
         zoneDone_ = true;
-    } else if (context == quietCtx_ && state_ == State::ChangingZone && !quietDone_) {
-        // In the quiet zone: everything from the old zone is gone. Now open the new one.
-        quietDone_ = true;
-        cfg_.zoneId = targetZone_;
-        sendSetLocation(avatarId_, shardId_, targetZone_);
-        zoneDone_ = false;
-        sendPlaceInterest(targetZone_);
-    }
-    if (state_ == State::ChangingZone && quietDone_ && zoneDone_) {
-        setState(State::InZone);
-        TT_LOG("net: now in zone %u", unsigned(cfg_.zoneId));
-        pushEvent(EventType::EnteredZone, avatarId_);
-        return;
     }
     if (state_ == State::EnterZone && uberDone_ && zoneDone_ && zoneReadyMs_ == 0) {
         zoneReadyMs_ = now_ ? now_ : 1;
@@ -1638,8 +1641,7 @@ void Client::handleLoginManagerField(DatagramReader& r, uint16_t fieldId) {
             return;
         }
         if (state_ != State::Login) return;
-        districtCtx_ = nextContext_;
-        sendAddInterest(kDistrictInterest, kGameRootId, kDistrictsZone);
+        sendAddInterest(districtCtx_, kDistrictInterest, kGameRootId, kDistrictsZone);
         setState(State::Districts);
     } else if (fieldId == dc::AstronLoginManager::k_avatarListResponse) {
         Bytes list = r.blob();
@@ -3153,8 +3155,7 @@ void Client::enterZone() {
         // ToontownClientRepository.enterTutorialQuestion: only the uber zone (where the
         // TutorialManager lives) until enterTutorial names our zone (client_tutorial.cpp).
         TT_LOG("net: entering district %u \"%s\" for the Toontorial", unsigned(shardId_), districtName());
-        uberCtx_ = nextContext_;
-        sendAddInterest(kUberInterest, shardId_, kManagementZone);
+        sendAddInterest(uberCtx_, kUberInterest, shardId_, kManagementZone);
         maybeRequestTutorial();
         return;
     }
@@ -3162,8 +3163,7 @@ void Client::enterZone() {
     TT_LOG("net: entering district %u \"%s\" zone %u", unsigned(shardId_), districtName(),
            unsigned(cfg_.zoneId));
     sendSetLocation(avatarId_, shardId_, cfg_.zoneId);
-    uberCtx_ = nextContext_;
-    sendAddInterest(kUberInterest, shardId_, kManagementZone);
+    sendAddInterest(uberCtx_, kUberInterest, shardId_, kManagementZone);
     sendPlaceInterest(cfg_.zoneId);
 }
 
@@ -3290,23 +3290,30 @@ void Client::sendHello() {
     finish(w);
 }
 
-bool Client::sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone) {
+bool Client::finishInterest(DatagramWriter& w, uint32_t& context) {
+    if (!finish(w)) return false;
+    context = nextContext_;
+    if (++nextContext_ == 0) nextContext_ = 1; // zero means no outstanding interest
+    return true;
+}
+
+bool Client::sendAddInterest(uint32_t& context, uint16_t handle, uint32_t parent, uint32_t zone) {
     DatagramWriter w = beginMessage(msg::CLIENT_ADD_INTEREST);
-    w.u32(nextContext_++);
+    w.u32(nextContext_);
     w.u16(handle);
     w.u32(parent);
     w.u32(zone);
-    return finish(w);
+    return finishInterest(w, context);
 }
 
-bool Client::sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n) {
+bool Client::sendAddInterestMultiple(uint32_t& context, uint16_t handle, uint32_t parent, const uint32_t* zones, int n) {
     DatagramWriter w = beginMessage(msg::CLIENT_ADD_INTEREST_MULTIPLE);
-    w.u32(nextContext_++);
+    w.u32(nextContext_);
     w.u16(handle);
     w.u32(parent);
     w.u16(static_cast<uint16_t>(n));
     for (int i = 0; i < n; ++i) w.u32(zones[i]);
-    return finish(w);
+    return finishInterest(w, context);
 }
 
 void Client::dropZoneObjects() {
@@ -3372,11 +3379,9 @@ bool Client::sendPlaceInterest(uint32_t cellZone) {
     for (int i = 0; i < numVisZones_; ++i) {
         if (visZones_[i] != cellZone && visZones_[i] != branchZone) zones[n++] = visZones_[i];
     }
-    const uint32_t context = nextContext_;
-    const bool sent = n == 1 ? sendAddInterest(kZoneInterest, shardId_, cellZone)
-                             : sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
+    const bool sent = n == 1 ? sendAddInterest(zoneCtx_, kZoneInterest, shardId_, cellZone)
+                             : sendAddInterestMultiple(zoneCtx_, kZoneInterest, shardId_, zones, n);
     if (!sent) return false;
-    zoneCtx_ = context;
     if (isStreetCell(cellZone)) TT_LOG("net: street cell %u (%d zones in interest)", unsigned(cellZone), n);
     return true;
 }
@@ -3410,7 +3415,8 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     targetZone_ = tutorialZones_.toNetwork(zoneId);
     // Retire the old street context even if the destination interest
     // cannot be queued after the quiet zone acknowledgement.
-    zoneCtx_ = 0;
+    quietCtx_ = zoneCtx_ = 0;
+    zoneDone_ = false;
     streetInterestRetry_ = false;
     numVisZones_ = numVisZones < kMaxVisZones ? numVisZones : kMaxVisZones;
     for (int i = 0; i < numVisZones_; ++i) visZones_[i] = visZones[i];
@@ -3418,17 +3424,38 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     pendingDoorExit_ = 0;
     TT_LOG("net: changing zone %u -> %u (%d vis zones)", unsigned(cfg_.zoneId), unsigned(targetZone_), numVisZones_);
     if (!safeZoneLoader(targetZone_)) setSafeZone(false);
-    sendSetLocation(avatarId_, shardId_, kQuietZone);
-    quietCtx_ = nextContext_;
-    quietDone_ = false;
-    sendAddInterest(kZoneInterest, shardId_, kQuietZone);
+    if (cfg_.zoneId < kDynamicZonesBegin) lastStaticZone_ = cfg_.zoneId;
     // Door, tunnel and activity travel bypass the book's map controls.
     // A late reply to a previous Join must not take us away again.
     groupsCancelTravel();
     cancelHome();
     dropZoneObjects();
     setState(State::ChangingZone);
+    travelStep_ = TravelStep::QuietLocation;
+    pumpTravel();
     return true;
+}
+
+// Once travel owns the destination, a full queue only suspends the next send.
+// Wait states advance exclusively on the corresponding interest acknowledgement.
+void Client::pumpTravel() {
+    if (travelStep_ == TravelStep::QuietLocation) {
+        if (!sendSetLocation(avatarId_, shardId_, kQuietZone)) return;
+        travelStep_ = TravelStep::QuietInterest;
+    }
+    if (travelStep_ == TravelStep::QuietInterest) {
+        if (!sendAddInterest(quietCtx_, kZoneInterest, shardId_, kQuietZone)) return;
+        travelStep_ = TravelStep::WaitQuiet;
+    }
+    if (travelStep_ == TravelStep::Location) {
+        if (!sendSetLocation(avatarId_, shardId_, targetZone_)) return;
+        cfg_.zoneId = targetZone_;
+        travelStep_ = TravelStep::Interest;
+    }
+    if (travelStep_ == TravelStep::Interest) {
+        if (!sendPlaceInterest(targetZone_)) return;
+        travelStep_ = TravelStep::WaitZone;
+    }
 }
 
 bool Client::sendSetLocation(uint32_t doId, uint32_t parent, uint32_t zone) {
