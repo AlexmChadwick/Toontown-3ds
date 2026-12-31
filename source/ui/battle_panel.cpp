@@ -443,11 +443,11 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         theme::textFit(name, rx, kCogY + 1, 0.36f, c.active ? kInk : kInkSoft, x + kCogW - 3 - rx, 0.6f);
         if (mode_ == Mode::Fire && v.phase == world::BattlePhase::Input && fireable(v, i)) {
             // FireCogPanel's avatar buttons: each Cog card is a pink-slip target.
-            theme::roundRect(rx - 1, kCogY + 11, 26, 10, 4, theme::kRed, 0.57f);
+            theme::roundRect(rx - 1, kCogY + 11, 26, 10, 4, theme::kRedDark, 0.57f);
             text(rx + 3, kCogY + 10, 0.32f, theme::kWhite, "Fire");
         } else if (c.lured) {
             theme::roundRect(rx - 1, kCogY + 11, 30, 10, 4, theme::kGreen, 0.57f);
-            text(rx + 3, kCogY + 10, 0.32f, theme::kWhite, "Lured");
+            text(rx + 3, kCogY + 10, 0.32f, kInk, "Lured");
         } else if (c.level > 0) {
             text(rx, kCogY + 10, 0.32f, kInkSoft, "Level %d", c.level);
         }
@@ -493,10 +493,14 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
                 snprintf(label, sizeof label, "%d/%d", value, range);
             }
             const float f = range > 0 ? (value >= range ? 1.0f : float(value) / float(range)) : 1.0f;
-            const u32 col = theme::kTrackColors[r.track];
+            const u32 col = theme::shopTrackFill(r.track, true);
             text(10, y, 0.42f, kInk, "%s", theme::kTrackTitles[r.track]);
             theme::roundRect(kBarX, y + 1, kBarW, kBarH, 4, theme::shade(col, 0.7f));
             if (f > 0.0f) theme::roundRect(kBarX + 1, y + 2, (kBarW - 2) * f, kBarH - 2, 3, col, 0.55f);
+            // Opaque paper under the count so empty, partial and full bars keep kInk on paper.
+            constexpr float kLabelW = 78.0f;
+            theme::roundRect(kBarX + (kBarW - kLabelW) * 0.5f, y + 1.5f, kLabelW, kBarH - 1.0f, 3, theme::kPaper,
+                             0.58f);
             C2D_Text t;
             textCache_.parse(&t, buf_, label, 1024);
             theme::textCentered(t, kBarX + kBarW * 0.5f, y + 0.5f, 0.38f, kInk, kBarW - 6, 0.6f);
@@ -506,7 +510,7 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         theme::button(pad::battle::kContinueX, pad::battle::kContinueY, pad::battle::kContinueW, pad::battle::kContinueH,
                       v.rewardSent ? theme::kGrey : theme::kGreen, v.rewardSent ? theme::kGreyDark : theme::kGreenDark);
         centered(pad::battle::kContinueX + pad::battle::kContinueW * 0.5f, pad::battle::kContinueY + 5, 0.5f,
-                 v.rewardSent ? kInkSoft : theme::kWhite, pad::battle::kContinueW - 8, "Continue");
+                 kInk, pad::battle::kContinueW - 8, "Continue");
         // ---- tutorial ---- Movie.playTutorialReward's TTDialog (Acknowledge) in GlobalDialogColor over the panel
         if (v.tutorialDialog) {
             constexpr float dx = 40, dy = 40, dw = kW - 80, dh = 100;
@@ -556,7 +560,8 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
         invTintBegin();
         drawInvMenu(pad::battle::kFrameX, pad::battle::kFrameY, pad::battle::kFrameW, pad::battle::kFrameH, 0.5f);
         for (int t = 0; t < gags::kTracks; t++) {
-            drawInvRow(pad::battle::kRowX, rowY[t], pad::battle::kRowW, rowH[t], kGridX, 0.52f, theme::kTrackColors[t]);
+            drawInvRow(pad::battle::kRowX, rowY[t], pad::battle::kRowW, rowH[t], kGridX, 0.52f,
+                       theme::shopTrackFill(t, owned[t]));
             for (int l = 0; l < levels[t]; l++) {
                 // makePressable: Up (Rollover under the focus) in PressableImageColor; makeUnpressable:
                 // Flat in UnpressableImageColor.
@@ -569,7 +574,8 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
     } else {
         theme::paper(1, kGridY - 3, kW - 2, kGridH + 4, 5.0f);
         for (int t = 0; t < gags::kTracks; t++) {
-            theme::roundRect(pad::battle::kRowX, rowY[t], pad::battle::kRowW, rowH[t], 4, theme::kTrackColors[t], 0.52f);
+            theme::roundRect(pad::battle::kRowX, rowY[t], pad::battle::kRowW, rowH[t], 4,
+                             theme::shopTrackFill(t, owned[t]), 0.52f);
             for (int l = 0; l < levels[t]; l++)
                 theme::roundRect(cellX(l), rowY[t], kCellW, rowH[t], 4, ok[t][l] ? kInvPressable : theme::kGrey, 0.54f);
         }
@@ -588,7 +594,7 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
             ls *= room / lw;
             C2D_TextGetDimensions(&label, ls, ls, &lw, &lh);
         }
-        drawOutlinedText(label, pad::battle::kRowX + 4, y + (h - lh) * 0.5f, 0.56f, ls, theme::rgb(0x33, 0x33, 0x33),
+        drawOutlinedText(label, pad::battle::kRowX + 4, y + (h - lh) * 0.5f, 0.56f, ls, kInk,
                          owned[t] ? theme::kWhite : theme::rgb(0xFF, 0xFF, 0xFF, 0x90));
         if (!levels[t]) continue;
         // The icons stay inside their cells and the outlined counts end
@@ -611,8 +617,8 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
             C2D_TextGetDimensions(&n, ns, ns, &nw, &nh);
             // text_pos (0.07, -0.04), right-aligned: the count sits in the bottom-right corner.
             drawOutlinedText(n, x + kCellW - 3 - nw, y + h - nh + 1, 0.6f, ns,
-                             ok[t][l] ? theme::kWhite : theme::rgb(0xFF, 0xFF, 0xFF, 0x60),
-                             ok[t][l] ? theme::rgb(0x00, 0x2A, 0x55) : theme::rgb(0x20, 0x20, 0x20, 0x60));
+                             ok[t][l] ? kInk : kInkSoft,
+                             ok[t][l] ? theme::kWhite : theme::rgb(0x20, 0x20, 0x20, 0x60));
         }
     }
     drawButtons(v, g);
@@ -638,7 +644,7 @@ void BattlePanel::smallButton(float x, float y, float w, bool enabled, const cha
         C2D_TextGetDimensions(&t, s, s, &tw, &th);
     }
     drawOutlinedText(t, x + (w - tw) * 0.5f, y + (pad::battle::kSmallH - th) * 0.5f, 0.6f, s,
-                     enabled ? theme::kWhite : theme::rgb(0xD8, 0xD8, 0xD8), theme::rgb(0x00, 0x2A, 0x55, enabled ? 0xFF : 0x80));
+                     enabled ? kInk : theme::kWhite, theme::rgb(0x00, 0x2A, 0x55, enabled ? 0xFF : 0x80));
 }
 
 void BattlePanel::drawButtons(const world::BattleView& v, const BattleGags& g) {
@@ -681,7 +687,7 @@ void BattlePanel::drawSos(const world::BattleView& v) {
         const SosCardDef* def = findSosCard(e.npcId);
         const bool ok = sosCallable(v, first + i);
         const float cx = pad::battle::kCardX + (i % 4) * (pad::battle::kCardW + pad::battle::kCardGap), cy = pad::battle::kCardY + (i / 4) * (pad::battle::kCardH + pad::battle::kCardGap);
-        const u32 col = def && def->track < 7 ? theme::kTrackColors[def->track] : theme::rgb(0xF6, 0xD2, 0x60);
+        const u32 col = def && def->track < 7 ? theme::shopTrackFill(def->track, true) : theme::rgb(0xF6, 0xD2, 0x60);
         theme::roundRect(cx, cy, pad::battle::kCardW, pad::battle::kCardH, 6, ok ? theme::shade(col, 0.6f) : theme::kGreyDark);
         theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, pad::battle::kCardH - 2, 5, ok ? theme::kPaper : theme::kGrey);
         theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, 14, 5, ok ? col : theme::kGreyDark);

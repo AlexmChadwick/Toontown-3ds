@@ -216,7 +216,7 @@ void purchaseButton(float x, float y, float w, float h, bool enabled, bool down,
 }
 
 u32 pillInk(Pill style) {
-    return style == Pill::Red ? kWhite : style == Pill::Grey ? kInkSoft : kInk;
+    return style == Pill::Red ? kWhite : kInk;
 }
 
 void paper(float x, float y, float w, float h, float r, u32 fill, u32 edge, float z) {
