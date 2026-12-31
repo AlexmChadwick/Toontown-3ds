@@ -18,7 +18,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 109 ratings include 46 Implemented, 32 Partial and 31 Missing.
+The 109 ratings include 53 Implemented, 25 Partial and 31 Missing.
 
 All eight HQ rides now retain the assigned destination across a seat
 clear or full send queue. Facilities, VP and CFO restore the Toon to
@@ -93,23 +93,28 @@ classes. Names and IDs follow `toonbase/TTLocalizerEnglish.py` and
 These ratings cover the playable game and its messages. They do not imply
 every score or remote animation was tested with four players.
 
+The [stock AI replays](../tools/minigame_test/README.md) and
+[Old 3DS loopback rides](test-log.md#2026-12-31-trolley-protocol-in-old-3ds-azahar)
+cover QA-20261119-1465 rows 31, 34, 36, 38, 39, 40 and 43. The replays
+use stock DC payloads. The rides use a simulated peer and purchase manager.
+
 | Feature | Status | Native path and gap |
 |---|---|---|
 | Boarding, rules, game, payout purchase and return | Implemented | `world/trolley.cpp`, `minigame_session.cpp` and `net/client.cpp` handle stock `safezone/DistributedTrolleyAI.py` and `minigame/DistributedMinigameAI.py`. `docs/dec20-trolley-runs.md` covers two short rides. |
 | 1 Race Game | Implemented | `race_game.cpp` sends choices and receives chance squares and server choices. |
-| 2 Cannon Game | Partial | `cannon_game.cpp:168-175` sends flight duration at launch. Stock `minigame/DistributedCannonGameAI.py:93-111` needs confirmed fire time plus flight duration on the game clock. A late shot can end play early and change the award. |
+| 2 Cannon Game | Implemented | `cannon_game.cpp` waits for the local fire confirmation and reports fire time plus flight duration. The AI confirmed 66.54 s for a 61.25 s launch in Azahar. |
 | 3 Tag Game | Implemented | `tag_game.cpp` handles tag changes and treasure requests. |
 | 4 Match Minnie | Implemented | `pattern_game.cpp` handles pattern playback, button input and results. |
-| 5 Ring Game | Partial | `ring_game.cpp:135-149` reports hits but displays a local award. `ring_logic.cpp:217-225` omits half a point per team success and bases the bonus on party size. Stock `minigame/DistributedRingGameAI.py:115-142` counts perfect players. |
+| 5 Ring Game | Implemented | `ring_game.cpp` sends hits in order and counts server group clears. `minigame_session.cpp` shows the purchase award. The two-player ride displayed 15 of 16 team clears. |
 | 6 Maze Game | Implemented | `maze_game.cpp` reports treasure and suit collisions. |
-| 7 Tug-of-War | Partial | `tug_game.cpp:99-172` readies side zero and resolves against a Cog. The opposing Toon teams in `minigame/DistributedTugOfWarGameAI.py:65-82` need side assignment, reversed force and team results. |
+| 7 Tug-of-War | Implemented | `tug_game.cpp` uses the AI game type, shared shuffle, assigned side, signed offsets and server result. The AI subtracts the left force from the right. Within a team the 3DS keeps shuffle order instead of sorting by hand height. |
 | 8 Catching Game | Implemented | `catch_logic.cpp` and `minigame_session.cpp` schedule drops and send claims and completion. |
-| 9 Treasure Dive | Partial | `diving_game.cpp:99-102,230-259,324` uses three chests, reports normal hits while carrying and resets all chests on recovery. Stock `minigame/DistributedDivingGame.py:228,616,660,779` uses one per player and shares ownership, drops and recovery. |
-| 10 Toon Slingshot | Partial | `minigame_session.cpp:245-246` builds targets before the AI sends the layout seed after joins. No rebuild on `TargetSetSeed`, so coordinates can score on the wrong layout. Zero is a valid seed. See `minigame/DistributedTargetGameAI.py:51-62,103`. |
-| 11 Toon Memory Game | Partial | `pairing_game.cpp:70-121` waits for a local flip. If another Toon wins the same card, `minigame/DistributedPairingGameAI.py:178-181` ignores the duplicate and the pending request can block input for the round. |
+| 9 Treasure Dive | Implemented | `diving_game.cpp` keeps one chest per player, reports carrying status and applies grabs, drops and recovery to the affected chest. The two-player replay covers fish and crab hits and a peer recovery. |
+| 10 Toon Slingshot | Implemented | `target_game.cpp` and `minigame_session.cpp` wait for the field seed before readying. The replay checks seeds 0 and 1234. The AI scored a seed-zero landing at (10, 229) for 21 points. |
+| 11 Toon Memory Game | Implemented | `pairing_game.cpp` clears a pending flip when any Toon wins that card. The AI ignored a duplicate on card 1 and accepted the next local request on card 2. |
 | 12 Jungle Vines | Implemented | `vine_game.cpp` reports jumps, grabs, falls and the last vine. |
 | 13 Ice Slide | Implemented | `ice_game.cpp` handles shots, penalties, end positions and scoring. |
-| 14 Cog Thief | Partial | `cog_thief_game.cpp:104-123` sends throws. Local hits and losses in `cog_thief_logic.cpp` diverge from server goals, validated hits, barrel carries, drops and thefts. `minigame/DistributedCogThiefGameAI.py:369-399` can still score a perfect defense. |
+| 14 Cog Thief | Implemented | `cog_thief_game.cpp`, `cog_thief_logic.cpp` and `net/client.cpp` follow AI goals and resets, report pie and Toon hits, and apply carry, drop and theft in order. Cogs approach goals in straight lines. The ride ended with three barrels after one confirmed theft. |
 | 15 Toon Escape | Implemented | `two_d_game.cpp` handles platform sections, enemies, treasure and victory. |
 | 16 Photo Fun | Implemented | `photo_game.cpp` handles photo scores and film depletion. |
 | 100 Trolley Tracks | Missing | `net/dc_generated.h` describes `DistributedTravelGame` but `minigame_session.cpp` has no route voting or metagame controller. See stock `minigame/DistributedTravelGameAI.py`. The template is a development class. |

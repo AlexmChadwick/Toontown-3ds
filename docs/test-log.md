@@ -7,6 +7,42 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-31, seven stock minigame replays
+
+Linux host at `d2607845`. All seven [protocol tests](../tools/minigame_test/README.md)
+passed with ASan and UBSan. Re-recording with Panda3D 1.10.15 against the
+pinned Open Toontown AI gave identical DC payloads. The tests use the
+native field reader, game logic and senders with a recording transport.
+They do not measure device memory or frame time.
+
+- The late Cannon vector launched at 61.25 s and landed at 66.65 s.
+  Stock AI scheduled 5.40 s and scored 10 for each player. The replay
+  ignored the peer launch and retried a blocked water report.
+- Four swimmers and one missed group gave three perfect scores of 33.5
+  and one score of 22.5. The client retried its reports in order, showed
+  team clears and left earnings to the purchase manager.
+- Tug covered every seat from one to four players. The two-player
+  replay tested both sides against the same server offsets and result.
+- Dive covered one through four chests, two owners, fish and crab drops,
+  local and peer recovery and availability after a drop. The client
+  starts cooldowns on receipt of the broadcast.
+- Slingshot matched the AI's first target and value in TTC with seed 0
+  and Donald's Dock with seed 1234. A repeat seed kept round two intact.
+- Memory held the request through an unrelated flip, then released it
+  when the peer won the contested card.
+- Cog Thief covered simultaneous goals, both hit reports, a pie drop and
+  reset, another pickup and a confirmed theft. The first test attempted
+  to fire during recovery. The revised test checks that this input is
+  blocked and throws again after recovery.
+
+All seven existing game suites passed, including 150 Cannon shots,
+3,840 Ring track lines, 288 Tug forces and 150 Dive frames. The stock
+Ring track script used an empty `panda3d.otp` import stub for the unused
+extension. The older Pairing and trolley progress checks passed with a
+host loader stub for Pairing. Network unit tests passed 1,628 descriptor
+vectors, followed by single and dual clients, estate and reconnect tests.
+Ruff, mypy, Bash syntax and ShellCheck passed for the replay scripts.
+
 ### 2026-12-31, trolley protocol in Old 3DS Azahar
 
 QA-20261119-1465 rows 31, 34, 36, 38, 39, 40 and 43. Linux devkitARM
