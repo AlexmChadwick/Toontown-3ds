@@ -1,0 +1,21 @@
+"""Release guide and evidence checks, run from a source checkout."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCS = ROOT / "docs"
+
+
+class ReleaseDocs(unittest.TestCase):
+    def test_release_evidence(self):
+        guide = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("## Release testing", guide)
+        self.assertIn("(docs/test-log.md)", guide)
+        self.assertTrue((DOCS / "test-log.md").is_file())
+        self.assertFalse(list(DOCS.glob("release-sweep-*.md")))
+        progress = (DOCS / "PROGRESS.md").read_text(encoding="utf-8")
+        self.assertRegex(progress, r"^# [^\n]+\s+## \d{4}-\d{2}-\d{2}")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,8 +1,5 @@
 # Progress log
 
-Dated entries: what was done, how it was verified, and what is next. Test numbers live in
-`docs/test-log.md`; architecture and decisions in `AGENTS.md`.
-
 ## 2026-10-30 (render overhaul) - sharper near zones, farther draw distance, ground split
 
 ### Done
