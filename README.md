@@ -258,6 +258,24 @@ Load `toontown3ds.3dsx` via File → Load File, or install the `.cia` with
 System → *Old 3DS*) for all budget measurements. An unattended scripted test exists;
 see [docs/test-log.md](docs/test-log.md). Record results there.
 
+## Release testing
+
+The following checks are still owed on physical hardware. Start with an
+Old 3DS at 30 fps, then repeat on a New 3DS.
+
+- Install the full CIA on a clean card and with an older data folder present.
+  Launch the 3DSX through Homebrew Launcher too. Check both screens and
+  sound with DSP firmware installed.
+- On two fresh cards, log in together without a token override. Create a
+  Toon on each, finish the tutorial and restart. Verify each card keeps
+  its own roster. Check reconnect after HOME and sleep.
+- With a live district, cross the playground, take a tunnel, finish a street
+  battle and clear a multi-floor Cog building. Verify the second floor
+  releases the Toon and the victory returns everyone to the street.
+- Ride the trolley together with a first-time rider and a returning player.
+  Check the gag purchase, jellybeans and quest credit after both return.
+  Record frame times, heap, linear memory and VRAM during play and travel.
+
 ## Controls
 
 | Input | Action |
