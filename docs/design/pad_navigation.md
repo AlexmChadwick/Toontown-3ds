@@ -62,7 +62,8 @@ a touch player's A still jumps.
 | Battle | target cog (up to 4) | touch only | L / R cycle the target; or D-Up to the cog row and A |
 | Battle | Pass, Run | touch only | D-Down below the grid, A presses (Run is skipped when not allowed) |
 | Battle | reward Continue | touch only | A or START (Battle ignores a second rewardDone) |
-| Battle | Fire / SOS | not in this client's battle panel | - |
+| Battle | Fire | unavailable | D-Pad to Fire below the grid, A opens. Use the D-Pad to focus an eligible Cog and A to fire. B returns to attacks. |
+| Battle | SOS | unavailable | D-Pad to SOS below Pass, A opens. Use L or R for more pages, D-Pad to focus a callable card and A to call. B returns to attacks. |
 | Shtiker Book (`ui/book.cpp`) | page turn, page tabs, close | touch; L / R and D-Left / D-Right turn pages; START closes | L / R turn pages; B or START closes; D-Left / D-Right turn pages unless the page uses them |
 | Book: Map page | Home, 8 hood buttons | touch only | D-Pad focus, A presses |
 | Book: Options page | Stereo, LOD, Music −/+, SFX −/+, then (only while SELECT has the Debug tab on) Debug HUD and Stress −/+, Quit | touch only | D-Pad focus, A presses |

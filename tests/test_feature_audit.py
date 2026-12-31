@@ -8,6 +8,16 @@ AUDIT = (DOCS / "feature-gap-3ds.md").read_text()
 
 
 class FeatureAudit(unittest.TestCase):
+    def test_battle_buttons(self):
+        guide = (DOCS / "design/pad_navigation.md").read_text()
+        for action, target in (("Fire", "Cog"), ("SOS", "card")):
+            row = next(line for line in guide.splitlines() if line.startswith(f"| Battle | {action} |"))
+            controls = row.split("|")[-2]
+            for button in ("D-Pad", "A ", "B ", target):
+                self.assertIn(button, controls)
+            if action == "SOS":
+                self.assertIn("L or R", controls)
+
     def test_audit_links(self):
         self.assertFalse(list(DOCS.glob("qa-fixes-*-gap.md")))
         for page in ("feature-gap-3ds.md", "test-log.md"):
