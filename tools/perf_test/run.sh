@@ -1,6 +1,7 @@
 #!/bin/bash
 # Commands run from the perf checkout; no emulator or live AI is launched.
 set -euo pipefail
+bash tools/perf_test/check_docs.sh
 OUT=sdmc-out/perf
 mkdir -p "$OUT"
 python3 -I -B tools/perf_test/frame_report_test.py
