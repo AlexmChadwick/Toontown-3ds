@@ -51,6 +51,10 @@ class StageGame(unittest.TestCase):
 
     def test_full_package(self):
         ignored = ("toon/index.json", "zones/before/2000.tz", "zones/2000.paths")
+        indexes = {"level/BossbotCountryClubMazeRoom_Battle00.tmz": b"TMZ1",
+                   "racing/town_A.trt": b"TRT1"}
+        for name, payload in indexes.items():
+            write(self.data / name, payload)
         for name in ignored:
             write(self.data / name)
         self.stage()
@@ -58,6 +62,8 @@ class StageGame(unittest.TestCase):
         self.assertEqual((self.dest / "baked/ttc_sz.pts").read_bytes(), b"current")
         self.assertEqual((self.dest / "data/zones/2000.pts").read_bytes(), b"current")
         self.assertEqual((self.boot / "ttc_sz.pts").read_bytes(), b"original")
+        for name, payload in indexes.items():
+            self.assertEqual((self.dest / "data" / name).read_bytes(), payload)
         for name in ignored:
             self.assertFalse((self.dest / "data" / name).exists())
 

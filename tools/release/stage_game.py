@@ -14,7 +14,7 @@ GOLF_HOLES = range(36)
 GROUPS = set("""animprops audio boss butterfly chars clerks cogbldg cogdo estate
 factory fishing golf interiors level minigames mint props racing stage suit toon zones""".split())
 FORMATS = set(""".gph .tta .ttm .jnt .ttc .tlf .tz .tmap .tsnd .box .tcb .tlv .ttx
-.pts .kkd .trc .tcp .tsp .tsb .tap .thq .ttp .bcfnt""".split())
+.pts .kkd .tmz .trc .trt .tcp .tsp .tsb .tap .thq .ttp .bcfnt""".split())
 TABLES = set("""boss/ceo_scene.bin boss/cfo_npcs.bin boss/cj_npcs.bin boss/cj_scene.bin
 boss/vp_npcs.bin boss/vp_scene.bin cogbldg/suit_exterior.bin cogdo/maze_cells.bin
 cogdo/maze_coolers.bin cogdo/points.bin cogdo/shop_owners.bin estate/estate_spec.bin
