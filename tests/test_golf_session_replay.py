@@ -17,19 +17,34 @@ HOST = r"""
 #define TT_LOG(...) ((void)0)
 constexpr unsigned KEY_A = 1, KEY_B = 2;
 struct circlePosition { int dx = 0, dy = 0; };
+struct C3D_FQuat { int rotations = 0; };
+struct Axis { float x, y, z; };
+C3D_FQuat Quat_Identity() { return {}; }
+Axis FVec3_New(float x, float y, float z) { return {x, y, z}; }
+C3D_FQuat Quat_Rotate(C3D_FQuat q, Axis, float, bool) { return {q.rotations + 1}; }
+C3D_FQuat Quat_Normalize(C3D_FQuat q) { return q; }
 namespace tt::gpu { void fenceForZoneLoad() {} }
 #include "game/golf_layouts.h"
+#include "game/golf_logic.h"
 namespace tt::world {
 namespace golf {
 using ::tt::golf::layout;
-struct Ball { float x, y, z; };
-struct Movie { uint16_t frameIds[2] = {0, 90}; unsigned count = 2; Ball frames[2] = {{12, 13, 14}, {99, 98, 97}}; };
+using ::tt::golf::Ball;
+using ::tt::golf::Movie;
+using ::tt::golf::Reduction;
+using ::tt::golf::spinAt;
 unsigned starts = 0;
 struct Recording {
-    template <class... Args> void start(Movie& m, Args&&...) { ++starts; m = Movie{}; }
+    template <class... Args> void start(Movie& m, Args&&...) {
+        ++starts;
+        m = Movie{};
+        m.count = 2;
+        m.frameIds[1] = 90;
+        m.frames[0] = {12, 13, 14};
+        m.frames[1] = {99, 98, 97};
+    }
     template <class... Args> bool advance(Args&&...) { return true; }
 };
-void reduceMovie(Movie&) {}
 
 }
 namespace net {
@@ -41,6 +56,9 @@ struct GolfHole {
     struct Sample { uint16_t frame; float x, y, z; };
     Sample path[2] = {{0, 14, 0, 0}, {90, 20, 0, 0}};
     unsigned pathCount = 2;
+    Sample spin[2] = {{0, 0, 1, 0}, {90, 0, 1, 0}};
+    unsigned spinCount = 2;
+    uint16_t ballInFrame = 0, touchedFrame = 0, firstTouchedFrame = 0;
     int holeId = 3, currentGolfer = 42, recordPower = 50;
     unsigned recordAvatar = 42, swingSeq = 0;
     unsigned recordCycleMs = 0, recordSeq = 1, movieAvatar = 0, doId = 100;
@@ -99,7 +117,7 @@ struct Asset {
     void unload() {}
     void clear() {}
     bool load(const char*) { return true; }
-    bool load(Asset&, const char*) { return true; }
+    bool loadOrRetry(Asset&, const char*) { return true; }
 };
 struct GolfSession {
     Asset assetBatch_, hole_, kart_, physics_, ballModel_;
@@ -131,6 +149,12 @@ int main() {
     net::Client c;
     auto event = [&](E type) { session.handleEvent({type}, c, 100); };
     auto twice = [&](E type) { event(type); event(type); };
+    auto holeState = [&](uint32_t nowMs) {
+        // Pending assignments and movie playback start in the frame update.
+        session.handleEvent({E::GolfHoleState}, c, nowMs);
+        session.update(c, {}, 0, 0, nowMs);
+    };
+    auto repeatState = [&](uint32_t nowMs) { holeState(nowMs); holeState(nowMs); };
     int failures = 0;
     auto check = [&](const char* name, int actual, int expected) {
         if (actual == expected) return;
@@ -150,14 +174,14 @@ int main() {
     twice(E::GolfCourseUp);
     for (int hole = 1; hole <= 2; ++hole) {
         event(E::GolfHoleUp);
-        twice(E::GolfHoleState);
+        repeatState(100);
         check("hole ready", c.holes, hole);
         check("tee per hole", c.tees, hole);
         check("cycle zero per hole", c.movies, hole);
     }
     c.hole.recordCycleMs = 4500;
     ++c.hole.recordSeq;
-    twice(E::GolfHoleState);
+    repeatState(100);
     check("next movie on same hole", c.movies, 3);
     twice(E::GolfCourseUp);
     check("one join per course", c.joins, 1);
@@ -172,7 +196,7 @@ int main() {
     event(E::GolfZone);
     twice(E::GolfCourseUp);
     event(E::GolfHoleUp);
-    twice(E::GolfHoleState);
+    repeatState(100);
     c.course.reward = true;
     twice(E::GolfCourseState);
     check("second join", c.joins, 2);
@@ -207,12 +231,12 @@ int main() {
     c.hole.recordCycleMs = 16777217;
     auto before = tt::world::golf::starts;
     c.busy = true;
-    twice(E::GolfHoleState);
+    repeatState(100);
     session.update(c, {}, KEY_A, 0, 349);
     check("blocked movie", c.movies, 4);
     c.busy = false;
     session.update(c, {}, KEY_A, 0, 350);
-    twice(E::GolfHoleState);
+    repeatState(350);
     check("no repeated physics on retry", tt::world::golf::starts - before, 1);
     check("peer recording", c.movies, 5);
     check("recorder replies for golfer", c.golfer, 84);
@@ -238,23 +262,24 @@ int main() {
     c.hole.movieAvatar = 42;
     c.hole.ballX = 17;
     ++c.hole.swingSeq;
-    session.handleEvent({E::GolfHoleState}, c, 3100);
+    holeState(3100);
     session.update(c, {}, 0, 0, 3600);
     check("interpolated at half a second", session.view_.x, 17);
+    check("spin catch-up stays bounded", session.rotation_.rotations, 9);
     session.update(c, {}, 0, 0, 4300);
     check("own landing", session.ballX_, 17);
     check("local ack", c.turns, 2);
     c.hole.movieAvatar = 84;
     c.hole.ballX = 26;
     ++c.hole.swingSeq;
-    session.handleEvent({E::GolfHoleState}, c, 4400);
+    holeState(4400);
     session.update(c, {}, 0, 0, 5600);
     check("peer landing kept separate", session.ballX_, 17);
     check("observer ack", c.turns, 3);
     c.hole.recordPending = true;
     c.hole.recordAvatar = 42;
     ++c.hole.recordSeq;
-    session.handleEvent({E::GolfHoleState}, c, 5700);
+    holeState(5700);
     check("new shot with same cycle", c.movies, 6);
     check("recorder uses penultimate frame", session.ballX_, 12);
     session.update(c, {}, KEY_B, 0, 5800);
@@ -267,6 +292,8 @@ int main() {
     check("ready never precedes join", c.ready, c.joins);
     c.busy = false;
     session.assetBatch_.loading = true;
+    c.hole = net::GolfHole{};
+    c.hole.choosingTee = false;
     c.hole.turnOpen = true;
     c.hole.recordPending = false;
     event(E::GolfHoleUp);
@@ -308,7 +335,9 @@ class GolfSessionReplay(unittest.TestCase):
         methods = source[source.index('namespace tt::world {'):source.index('void GolfSession::draw(')]
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / 'golf-session'
-            subprocess.run(['c++', '-std=c++17', '-I', str(Path(__file__).resolve().parents[1] / 'source'), '-x', 'c++', '-', '-o', str(binary)],
+            src = Path(__file__).resolve().parents[1] / 'source'
+            subprocess.run(['c++', '-std=c++17', '-I', str(src), str(src / 'game/golf_logic.cpp'),
+                            '-x', 'c++', '-', '-o', str(binary)],
                            input=HOST.replace("SESSION_FIELDS", fields) + methods + REPLAY, text=True, check=True)
             run = subprocess.run([str(binary)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr)
