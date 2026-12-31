@@ -8,6 +8,7 @@
 #include "game/pairing_game.h"
 #include "game/cannon_game.h"
 #include "game/ring_game.h"
+#include "game/target_game.h"
 #undef private
 #include "net/dc_generated.h"
 #include "net/msg_types.h"
@@ -131,9 +132,34 @@ static void ring() {
     assert(!strcmp(g.line(1), "Team clears: 15 / 16"));
 }
 
+static void target() {
+    Round r;
+    game::TargetGame g;
+    g.prepare("", r.mg);
+    g.update(r.client, {}, KEY_A, .01f, 1100);
+    assert(!g.fieldReady() && g.flightMode() == targetgame::FlightMode::Aim);
+    auto check = [&](Message zone, Message seed, Message score, const float* center) {
+        r.receive(zone);
+        r.receive(seed);
+        g.prepare("", r.mg);
+        assert(g.fieldReady());
+        const auto& t = g.targets_[0];
+        assert(std::abs(t.x - center[0]) < .001f && std::abs(t.y - center[1]) < .001f);
+        r.receive(score);
+        assert(r.mg.targetSingleScore == t.value);
+        g.nextRound();
+        g.prepare("", r.mg);
+        assert(g.round() == 2);
+        g.shutdown();
+    };
+    check(zone0, seed0, score0, center0);
+    check(zone1234, seed1234, score1234, center1234);
+}
+
 int main() {
     pairing();
     cannon();
     ring();
+    target();
     puts("Stock minigame replays passed");
 }

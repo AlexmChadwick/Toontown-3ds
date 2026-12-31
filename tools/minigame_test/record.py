@@ -26,7 +26,8 @@ def game(name: str, methods: str, **env: Any) -> Any:
     node.bases = []
     node.body = [n for n in node.body if isinstance(n, ast.FunctionDef) and n.name in methods.split()]
     assert len(node.body) == len(methods.split())
-    tree.body = [node]
+    tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "checkPlace"]
+    tree.body.append(node)
     exec(compile(tree, str(path), "exec"), env)
     ai = env[node.name]()
     ai.notify = Mock()
@@ -51,7 +52,7 @@ def record(ai: Any, label: str, expected: str) -> None:
     assert packer.endPack()
     data = packer.getBytes()
     payload = ", ".join(str(b) for b in data)
-    print(f"constexpr Message {label}{{dc::{ai.dc.getName()}::k_{field}, "
+    print(f"constexpr Message {label}{{dc::{desc.getClass().getName()}::k_{field}, "
           f"{len(data)}, {{{payload}}}}};")
 
 
@@ -111,3 +112,37 @@ def ring() -> None:
 
 
 ring()
+
+
+def target() -> None:
+    import math
+    import random
+    # Only the difficulty table and field dimensions are used by setupTargets.
+    tree = ast.parse((games / "TargetGameGlobals.py").read_text())
+    config: dict[str, Any] = {"ToontownGlobals": SimpleNamespace(
+        ToontownCentral=2000, DonaldsDock=1000, DaisyGardens=5000,
+        MinniesMelodyland=4000, TheBrrrgh=3000, DonaldsDreamland=9000)}
+    tree.body = [n for n in tree.body if isinstance(n, ast.Assign)
+                 and isinstance(n.targets[0], ast.Name)
+                 and (n.targets[0].id.startswith("color") or n.targets[0].id in
+                      ("difficultyPatterns", "ENVIRON_LENGTH", "ENVIRON_WIDTH"))]
+    exec(compile(tree, "TargetGameGlobals.py", "exec"), config)
+    for seed, hood in [(0, 2000), (1234, 1000)]:
+        rng = random.Random()
+        draws = [seed / 4000]
+        fake = SimpleNamespace(seed=rng.seed, random=lambda: draws.pop() if draws else rng.random())
+        ai = game("Target", "setGameReady setupTargets setScore", math=math, random=fake,
+                  DistributedMinigameAI=Mock(), TargetGameGlobals=SimpleNamespace(**config))
+        ai.trolleyZone = hood
+        ai.getSafezoneId = lambda: ai.trolleyZone
+        ai.setGameReady()
+        record(ai, f"zone{seed}", "setTrolleyZone")
+        record(ai, f"seed{seed}", "setTargetSeed")
+        x, y, _ = ai.targetsPlaced[0]
+        ai.scoreDict = {42: 0}
+        ai.setScore(round(x), round(y))
+        record(ai, f"score{seed}", "setSingleScore")
+        print(f"constexpr float center{seed}[] = {{{x:.6f}f, {y:.6f}f}};")
+
+
+target()

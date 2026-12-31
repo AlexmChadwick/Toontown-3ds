@@ -10,7 +10,11 @@
 
 namespace tt::game {
 
-bool TargetGame::init(const char* root, uint32_t seed, uint32_t safezone) {
+void TargetGame::prepare(const char* root, const net::Minigame& mg) {
+    // A RAM field may already be present on generation, or arrive after joining.
+    if (fieldReady() || !mg.targetSeedReceived) return;
+    const uint32_t seed = mg.targetSeed;
+    const uint32_t safezone = mg.safezone();
     // tools/pipeline/bake_target_scene.py: DistributedTargetGame.load / onstage / setupTargets.
     char path[256];
     const struct { render::Model* model; const char* name; } parts[] = {
@@ -50,7 +54,6 @@ bool TargetGame::init(const char* root, uint32_t seed, uint32_t safezone) {
     scoreReported_ = false;
 
     TT_LOG("target game: init seed=%lu safezone=%lu targets=%d", static_cast<unsigned long>(seed), static_cast<unsigned long>(safezone), numTargets_);
-    return true;
 }
 
 void TargetGame::nextRound() {
@@ -62,6 +65,7 @@ void TargetGame::nextRound() {
 }
 
 void TargetGame::shutdown() {
+    numTargets_ = 0;
     assetBatch_.clear();
     skyModel_.unload();
     sandModel_.unload();
@@ -81,6 +85,7 @@ void TargetGame::shutdown() {
 
 void TargetGame::update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs) {
     (void)nowMs;
+    if (!fieldReady()) return;
     float steerX = pad.dx / 156.0f;
     float steerY = pad.dy / 156.0f;
     if (std::abs(steerX) < 0.15f) steerX = 0.0f;
@@ -148,6 +153,7 @@ C3D_Mtx placed(const float* m) {
 } // namespace
 
 void TargetGame::draw(render::Renderer& renderer) {
+    if (!fieldReady()) return;
     // onstage: six rows of seven desert blocks (sand left out of the outer columns), a mountain
     // in the second column out on each side; the renderer culls each copy.
     for (const auto& b : targetgame::scene::kBlocks) {
@@ -330,6 +336,7 @@ void TargetGame::toonPose(float* x, float* y, float* z, float* h) const {
 
 const char* TargetGame::line(int i) const {
     if (i < 0 || i >= 3) return "";
+    if (!fieldReady()) return i == 0 ? "Waiting for targets..." : "";
     switch (i) {
     case 0:
         if (flight_.mode == targetgame::FlightMode::Aim) {

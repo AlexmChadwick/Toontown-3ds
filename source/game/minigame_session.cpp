@@ -243,7 +243,7 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
             setPhase(Phase::Rules);
             phaseMs_ = nowMs;
         } else if (isTarget_) {
-            target_.init(kDir, mg->targetSeed, mg->trolleyZone - mg->trolleyZone % 1000);
+            target_.prepare(kDir, *mg);
             setPhase(Phase::Rules);
             phaseMs_ = nowMs;
         } else if (isCogThief_) {
@@ -361,6 +361,10 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
         if (isRing_ && mg && ev.doId == mg->doId) ring_.groupResult(uint8_t(ev.arg));
         break;
 
+    case EventType::TargetSetSeed:
+        if (isTarget_ && mg && ev.doId == mg->doId) target_.prepare(kDir, *mg);
+        break;
+
     case EventType::TargetRoundDone:
         if (isTarget_) {
             target_.nextRound();
@@ -470,6 +474,7 @@ void MinigameSession::update(net::Client& client, const circlePosition& pad, flo
 
     switch (phase_) {
     case Phase::Rules:
+        if (isTarget_ && !target_.fieldReady()) break;
         if (inPhase > kRulesSec && !loadingAssets() && !readySent_ && client.sendMinigameReady()) {
             readySent_ = true;
             setPhase(Phase::WaitStart);

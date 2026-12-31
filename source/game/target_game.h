@@ -24,7 +24,8 @@ public:
     }
     TargetGame() = default;
 
-    bool init(const char* root, uint32_t seed, uint32_t safezone);
+    void prepare(const char* root, const net::Minigame& mg);
+    bool fieldReady() const { return numTargets_ > 0; }
     void shutdown();
     void nextRound();
 

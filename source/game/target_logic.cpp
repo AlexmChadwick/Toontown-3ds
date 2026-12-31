@@ -29,7 +29,7 @@ struct Pattern {
 Pattern getPattern(uint32_t safezone) {
     switch (safezone) {
     case 1000: // DD
-        return {{7, 4, 2, 0}, {11, 18, 25, 32}, {29.0f, 13.0f, 6.5f, 3.2f}, {2, 2, 2, 1}, 9.0f, 2};
+        return {{7, 4, 2, 0}, {11, 17, 23, 32}, {29.0f, 13.0f, 6.5f, 3.2f}, {2, 2, 2, 1}, 9.0f, 2};
     case 5000: // DG
         return {{6, 4, 2, 0}, {11, 18, 25, 34}, {29.0f, 13.0f, 6.5f, 3.1f}, {2, 2, 2, 1}, 8.0f, 2};
     case 4000: // MM

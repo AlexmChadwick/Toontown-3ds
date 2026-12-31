@@ -4480,6 +4480,7 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
     } else if (fieldId == dc::DistributedTargetGame::k_setTargetSeed) {
         m.targetSeed = r.u32();
         if (!r.ok()) return false;
+        m.targetSeedReceived = true;
         if (announce) pushEvent(EventType::TargetSetSeed, m.doId);
     } else if (fieldId == dc::DistributedTargetGame::k_setRoundDone) {
         m.targetRoundDone = true;

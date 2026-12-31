@@ -1044,6 +1044,7 @@ struct Minigame {
 
     // Target:
     uint32_t targetSeed = 0;
+    bool targetSeedReceived = false;
     bool targetRoundDone = false;
     uint16_t targetSingleScore = 0;
     uint32_t targetSingleAvId = 0;
