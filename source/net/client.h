@@ -37,6 +37,7 @@ namespace tt::golf { struct Movie; }
 // ---- clerks protocol ----
 #include "net/clerks_state.h"
 // ---- end clerks ----
+#include "game/cog_thief_logic.h"
 #include "net/connection.h"
 #include "net/datagram.h"
 #include "net/platform_badge.h"
@@ -1054,15 +1055,9 @@ struct Minigame {
     bool targetGameDone = false;
 
     // Cog Thief:
-    int8_t cogThiefGoalCog = -1;
-    int8_t cogThiefGoalType = 0;
-    int64_t cogThiefGoalId = -1;
-    float cogThiefGoalPos[3] = {};
-    int8_t cogThiefCarryCog = -1;
-    int8_t cogThiefCarryBarrel = -1;
-    int8_t cogThiefDropCog = -1;
-    int8_t cogThiefDropBarrel = -1;
-    int8_t cogThiefStolenBarrel = -1;
+    static constexpr int kThiefCapacity = 64;
+    cogthief::Command thiefCommands[kThiefCapacity] = {};
+    int thiefHead = 0, thiefCount = 0;
 
     // ---- games2 ----
     // Two-D: setSectionsSelected (twoDSectionInfo[]). The caps are above every
@@ -1819,6 +1814,14 @@ public:
     bool sendTargetScore(int32_t scoreX, int32_t scoreY);
     bool sendTargetPlayerDone();
     // DistributedCogThiefGame.
+    bool popCogThiefCommand(cogthief::Command& command) {
+        auto& m = minigame_;
+        if (!m.thiefCount) return false;
+        command = m.thiefCommands[m.thiefHead];
+        m.thiefHead = (m.thiefHead + 1) % Minigame::kThiefCapacity;
+        --m.thiefCount;
+        return true;
+    }
     bool sendCogThiefPie(int32_t timestamp, float x, float y, float z, float h);
     bool sendCogThiefHitBySuit(uint32_t avId, int32_t timestamp, int8_t suitNum, float x, float y, float z);
     bool sendCogThiefPieHitSuit(uint32_t avId, int32_t timestamp, int8_t suitNum, float x, float y, float z);

@@ -34,13 +34,13 @@ int CogThiefGame::cogs(MinigameCog* out, int max) const {
         c.z = sim_.cogs[i].pos.z;
         c.h = cogHeading_[i];
         std::snprintf(c.code, sizeof(c.code), "%s", suitTypes_[i][0] ? suitTypes_[i] : "ds");
-        c.walking = sim_.cogs[i].stunTimer <= 0.0f;
+        c.walking = sim_.cogs[i].goal != cogthief::CogGoal::None;
     }
     return n;
 }
 
 
-bool CogThiefGame::init(const char* root, u32 hood, int numPlayers) {
+bool CogThiefGame::init(const char* root, u32 hood, int numPlayers, int slot) {
     // DistributedCogThiefGame.load shows one of the board's six stacked floors (floor_TT for
     // any other zone); bake_minigame writes each as cogthief_ground_<hood>.ttm.
     static const struct { u32 zone; const char* code; float speed; } kHoods[6] = {
@@ -62,11 +62,14 @@ bool CogThiefGame::init(const char* root, u32 hood, int numPlayers) {
     assetBatch_.load(tankModel_, path);
 
     sim_.init(numCogs, cogSpeed);
-    tx_ = 0.0f;
-    ty_ = 12.0f;
-    th_ = 180.0f;
-    timer_ = 0.0f;
-    score_ = 0;
+    slot_ = slot >= 0 && slot < net::kMinigamePlayers ? slot : 0;
+    tx_ = cogthief::kToonStart[slot_].x;
+    ty_ = cogthief::kToonStart[slot_].y;
+    th_ = timer_ = nextThrow_ = recoverAt_ = 0;
+    for (int i = 0; i < numCogs; ++i) {
+        cogHeading_[i] = 0;
+        lastCogPos_[i] = sim_.cogs[i].pos;
+    }
     isDone_ = false;
 
     TT_LOG("cog thief: init cogs=%d speed=%.1f", numCogs, cogSpeed);
@@ -81,15 +84,91 @@ void CogThiefGame::shutdown() {
     isDone_ = true;
 }
 
-void CogThiefGame::update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs) {
-    (void)nowMs;
-    if (isDone_) return;
+void CogThiefGame::receive(net::Client& client) {
+    using namespace cogthief;
+    Command cmd;
+    while (client.popCogThiefCommand(cmd)) {
+        if (cmd.kind == Command::Kind::Goal && cmd.cog >= 0 && cmd.cog < sim_.numCogs) {
+            const auto& c = sim_.cogs[cmd.cog];
+            // The AI resets the suit with NoGoal and echoes the reporting clock.
+            // A peer's clsend broadcast alone cannot take a barrel or hit us.
+            if (cmd.goal == CogGoal::None && c.hitPending && c.toonContact && cmd.response == c.hitStamp) {
+                tx_ = kToonStart[slot_].x;
+                ty_ = kToonStart[slot_].y;
+                recoverAt_ = timer_ + 2;
+            }
+        }
+        sim_.apply(cmd);
+    }
+}
 
-    timer_ += dt;
+void CogThiefGame::advanceCog(net::Client& client, int i, float dt, int32_t stamp) {
+    using namespace cogthief;
+    auto& c = sim_.cogs[i];
+    if (c.goal == CogGoal::None || c.hitPending) return;
+    const bool fleeing = c.goal == CogGoal::RunAway;
+    if (fleeing) {
+        if (c.carryingBarrel < 0) return;
+        sim_.move(i, kCogReturn[c.target], dt);
+    } else if (c.goal == CogGoal::Barrel) {
+        const auto& b = sim_.barrels[c.target];
+        if (!b.stolen && b.carriedByCog < 0) sim_.move(i, b.pos, dt);
+    } else if (c.target == client.avatarId()) {
+        if (timer_ >= recoverAt_) sim_.move(i, {tx_, ty_, 0}, dt);
+    } else if (const auto* peer = client.findToon(c.target)) {
+        sim_.move(i, {peer->x, peer->y, 0}, dt);
+    }
+
+    const auto& p = c.pos;
+    if (p.x == kCogStart[i].x && p.y == kCogStart[i].y) return;
+    const float dx = p.x - tx_, dy = p.y - ty_;
+    const bool pie = sim_.pieTouches(i);
+    if (pie || (timer_ >= recoverAt_ && dx * dx + dy * dy < 4)) {
+        const auto av = client.avatarId();
+        if (pie ? client.sendCogThiefPieHitSuit(av, stamp, i, p.x, p.y, p.z)
+                : client.sendCogThiefHitBySuit(av, stamp, i, p.x, p.y, p.z)) {
+            if (pie) sim_.pie.active = false;
+            c.hitPending = true;
+            c.hitStamp = stamp;
+            c.toonContact = !pie;
+        }
+        return;
+    }
+    if (c.reported) return;
+    if (fleeing) {
+        const auto& goal = kCogReturn[c.target];
+        if (p.x == goal.x && p.y == goal.y)
+            c.reported = client.sendCogThiefAtReturnPos(stamp, i, c.carryingBarrel);
+    } else if (c.carryingBarrel < 0) {
+        // Barrel sphere (4 at scale .25) against suit sphere (1.25).
+        for (int j = 0; j < kNumBarrels; ++j) {
+            const auto& b = sim_.barrels[j];
+            if (b.stolen || b.carriedByCog >= 0) continue;
+            const float x = b.pos.x - p.x, y = b.pos.y - p.y;
+            if (x * x + y * y <= 2.25f * 2.25f) {
+                c.reported = client.sendCogThiefHitBarrel(stamp, i, j, p.x, p.y, p.z);
+                break;
+            }
+        }
+    }
+}
+
+void CogThiefGame::update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs) {
+    const auto* mg = client.minigame();
+    if (isDone_ || !mg || !mg->started) return;
+    timer_ = int32_t(nowMs - mg->gameStartMs) / 1000.f;
+    receive(client);
+    if (timer_ >= cogthief::kGameDuration || sim_.allBarrelsStolen()) {
+        isDone_ = true;
+        TT_LOG("cog thief: game over time=%.1f stolen=%d", timer_, sim_.barrelsStolenCount());
+        return;
+    }
+    const int32_t stamp = int32_t(std::lround(client.networkSeconds(nowMs) * 100));
+    if (timer_ < recoverAt_) keysDown = 0;
     float ax = pad.dx / 156.0f;
     float ay = pad.dy / 156.0f;
     float mag = std::sqrt(ax * ax + ay * ay);
-    if (mag > 0.15f) {
+    if (mag > 0.15f && timer_ >= recoverAt_) {
         float sp = cogthief::kToonSpeed * (mag > 1.0f ? 1.0f : mag);
         tx_ += (ax / mag) * sp * dt;
         ty_ += (ay / mag) * sp * dt;
@@ -101,26 +180,20 @@ void CogThiefGame::update(net::Client& client, const circlePosition& pad, u32 ke
     if (ty_ < -cogthief::kStageHalfHeight) ty_ = -cogthief::kStageHalfHeight;
     if (ty_ > cogthief::kStageHalfHeight) ty_ = cogthief::kStageHalfHeight;
 
-    if (keysDown & KEY_A) {
-        if (sim_.throwPie(tx_, ty_, th_)) {
-            client.sendCogThiefPie(static_cast<int32_t>(timer_ * 100.0f), tx_, ty_, 2.0f, th_);
-            TT_LOG("cog thief: threw pie at (%.1f, %.1f)", tx_, ty_);
-        }
+    if ((keysDown & KEY_A) && timer_ >= nextThrow_ && !sim_.pie.active &&
+        client.sendCogThiefPie(stamp, tx_, ty_, 0, th_)) {
+        sim_.throwPie(tx_, ty_, th_);
+        nextThrow_ = timer_ + 1;
     }
 
     sim_.step(dt);
     // CogThief turns to face where it walks (Panda heading: 0 faces +Y).
     for (int i = 0; i < sim_.numCogs; ++i) {
+        advanceCog(client, i, dt, stamp);
         const float dx = sim_.cogs[i].pos.x - lastCogPos_[i].x;
         const float dy = sim_.cogs[i].pos.y - lastCogPos_[i].y;
         if (dx * dx + dy * dy > 1e-6f) cogHeading_[i] = std::atan2(-dx, dy) * 57.2957795f;
         lastCogPos_[i] = sim_.cogs[i].pos;
-    }
-
-    if (timer_ >= cogthief::kGameDuration || sim_.allBarrelsStolen()) {
-        isDone_ = true;
-        score_ = cogthief::evaluateFinalScore(timer_, sim_.barrelsStolenCount());
-        TT_LOG("cog thief: game over time=%.1f stolen=%d score=%d", timer_, sim_.barrelsStolenCount(), score_);
     }
 }
 

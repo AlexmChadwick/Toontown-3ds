@@ -45,20 +45,25 @@ const Vec3 kCogStart[kMaxCogs] = {
     {-35.0f, -9.0f, 0.0f}
 };
 
-const Vec3 kCogReturn[6] = {
-    {-35.0f, 28.0f, 0.0f},
-    {35.0f, 28.0f, 0.0f},
-    {35.0f, 0.0f, 0.0f},
-    {35.0f, -28.0f, 0.0f},
-    {-35.0f, -28.0f, 0.0f},
-    {-35.0f, 0.0f, 0.0f}
+constexpr Vec3 kToonStart[] = {{0, 16, 0}, {0, -16, 0}, {-16, 0, 0}, {16, 0, 0}};
+constexpr int kNumReturns = 10;
+constexpr Vec3 kCogReturn[kNumReturns] = {
+    {-35, 28, 0}, {-14, 28, 0}, {14, 28, 0}, {35, 28, 0}, {35, 0, 0},
+    {35, -28, 0}, {-14, -28, 0}, {14, -28, 0}, {-35, -28, 0}, {-35, 0, 0}
 };
 
-enum class CogGoal : uint8_t {
-    None = 0,
-    Barrel = 1,
-    RunAway = 3,
-    Stunned = 4
+enum class CogGoal : uint8_t { None, Barrel, Toon, RunAway };
+
+// Keep each AI command intact when several suits change goals in one update.
+struct Command {
+    enum class Kind : uint8_t { Goal, Carry, Drop, Stolen };
+    Kind kind;
+    int8_t cog;
+    int8_t barrel;
+    CogGoal goal;
+    int64_t id;
+    Vec3 pos;
+    int32_t timestamp, response;
 };
 
 struct Barrel {
@@ -70,10 +75,12 @@ struct Barrel {
 struct Cog {
     Vec3 pos = {};
     CogGoal goal = CogGoal::None;
-    int targetBarrel = -1;
-    int returnIndex = -1;
+    uint32_t target = 0;
     int carryingBarrel = -1;
-    float stunTimer = 0.0f;
+    bool reported = false;
+    bool hitPending = false;
+    bool toonContact = false;
+    int32_t hitStamp = 0;
 };
 
 struct Pie {
@@ -96,7 +103,10 @@ struct Simulation {
     Pie pie;
 
     void init(int cogCount = 5, float speed = kCogSpeedTTC);
-    void step(float dt);
+    void apply(const Command& cmd);
+    void step(float dt); // advance the local pie
+    void move(int index, const Vec3& target, float dt);
+    bool pieTouches(int index) const;
     bool throwPie(float toonX, float toonY, float toonHeading);
     int barrelsStolenCount() const;
     bool allBarrelsStolen() const;

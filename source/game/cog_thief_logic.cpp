@@ -29,14 +29,73 @@ void Simulation::init(int cogCount, float speed) {
         barrels[i].stolen = false;
     }
     for (int i = 0; i < numCogs; i++) {
+        cogs[i] = Cog{};
         cogs[i].pos = kCogStart[i];
-        cogs[i].goal = CogGoal::None;
-        cogs[i].targetBarrel = -1;
-        cogs[i].returnIndex = i % 6;
-        cogs[i].carryingBarrel = -1;
-        cogs[i].stunTimer = 0.0f;
     }
     pie.active = false;
+}
+
+void Simulation::apply(const Command& cmd) {
+    if (cmd.kind == Command::Kind::Stolen) {
+        if (cmd.barrel >= 0 && cmd.barrel < kNumBarrels) barrels[cmd.barrel].stolen = true;
+        return;
+    }
+    if (cmd.cog < 0 || cmd.cog >= numCogs) return;
+    Cog& c = cogs[cmd.cog];
+    if (cmd.kind == Command::Kind::Goal) {
+        if ((cmd.goal == CogGoal::Barrel && (cmd.id < 0 || cmd.id >= kNumBarrels)) ||
+            (cmd.goal == CogGoal::RunAway && (cmd.id < 0 || cmd.id >= kNumReturns)) ||
+            (cmd.goal == CogGoal::Toon && (cmd.id <= 0 || cmd.id > UINT32_MAX)) ||
+            cmd.goal > CogGoal::RunAway) return;
+        c.pos = cmd.pos;
+        c.goal = cmd.goal;
+        c.target = uint32_t(cmd.id);
+        c.reported = false;
+        if (cmd.goal == CogGoal::None) c.hitPending = false;
+        return;
+    }
+    if (cmd.barrel < 0 || cmd.barrel >= kNumBarrels) return;
+    Barrel& b = barrels[cmd.barrel];
+    if (cmd.kind == Command::Kind::Carry) {
+        if (b.stolen || b.carriedByCog >= 0 || c.carryingBarrel >= 0) return;
+        c.pos = b.pos = cmd.pos;
+        c.carryingBarrel = cmd.barrel;
+        b.carriedByCog = cmd.cog;
+        c.reported = false;
+    } else if (cmd.kind == Command::Kind::Drop && b.carriedByCog == cmd.cog) {
+        b.pos = cmd.pos;
+        b.carriedByCog = c.carryingBarrel = -1;
+        c.goal = CogGoal::None;
+        // After a theft the AI sends a drop even though the barrel stays hidden.
+        if (b.stolen) c.pos = kCogStart[cmd.cog];
+    }
+}
+
+void Simulation::move(int index, const Vec3& target, float dt) {
+    Cog& c = cogs[index];
+    const float dx = target.x - c.pos.x, dy = target.y - c.pos.y;
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    const float travel = cogSpeed * dt;
+    if (distance <= travel) c.pos = target;
+    else {
+        c.pos.x += dx * travel / distance;
+        c.pos.y += dy * travel / distance;
+    }
+    c.pos.z = 0;
+    if (c.carryingBarrel >= 0) {
+        Barrel& barrel = barrels[c.carryingBarrel];
+        barrel.pos = c.pos;
+        barrel.pos.z += 1.5f;
+    }
+}
+
+bool Simulation::pieTouches(int index) const {
+    if (!pie.active) return false;
+    const Vec3& pos = cogs[index].pos;
+    const float dx = pos.x - pie.pos.x, dy = pos.y - pie.pos.y;
+    // Pie sphere (0.5) against the Cog's vertical tube (1.25, z 0 to 4).
+    const float dz = std::fmax(0.f, pie.pos.z - 4.f);
+    return dx * dx + dy * dy + dz * dz <= 1.75f * 1.75f;
 }
 
 void Simulation::step(float dt) {
@@ -53,105 +112,6 @@ void Simulation::step(float dt) {
         // Check ground hit
         if (pie.pos.z <= 0.0f) {
             pie.active = false;
-        }
-
-        // Check cog hit
-        if (pie.active) {
-            for (int i = 0; i < numCogs; i++) {
-                if (cogs[i].goal == CogGoal::Stunned) continue;
-                float dx = cogs[i].pos.x - pie.pos.x;
-                float dy = cogs[i].pos.y - pie.pos.y;
-                float d = std::sqrt(dx * dx + dy * dy);
-                if (d < 2.0f && std::abs(cogs[i].pos.z - pie.pos.z) < 3.0f) {
-                    // Hit cog!
-                    cogs[i].goal = CogGoal::Stunned;
-                    cogs[i].stunTimer = 6.0f;
-                    if (cogs[i].carryingBarrel >= 0) {
-                        int bIdx = cogs[i].carryingBarrel;
-                        barrels[bIdx].carriedByCog = -1;
-                        barrels[bIdx].pos = cogs[i].pos;
-                        cogs[i].carryingBarrel = -1;
-                    }
-                    pie.active = false;
-                    break;
-                }
-            }
-        }
-    }
-
-    // Cogs update
-    for (int i = 0; i < numCogs; i++) {
-        if (cogs[i].goal == CogGoal::Stunned) {
-            cogs[i].stunTimer -= dt;
-            if (cogs[i].stunTimer <= 0.0f) {
-                cogs[i].pos = kCogStart[i];
-                cogs[i].goal = CogGoal::None;
-            }
-            continue;
-        }
-
-        if (cogs[i].goal == CogGoal::None) {
-            // Pick closest available barrel
-            int bestBarrel = -1;
-            float bestDist = 1e9f;
-            for (int b = 0; b < kNumBarrels; b++) {
-                if (barrels[b].stolen || barrels[b].carriedByCog >= 0) continue;
-                float dx = barrels[b].pos.x - cogs[i].pos.x;
-                float dy = barrels[b].pos.y - cogs[i].pos.y;
-                float dist = std::sqrt(dx * dx + dy * dy);
-                if (dist < bestDist) {
-                    bestDist = dist;
-                    bestBarrel = b;
-                }
-            }
-            if (bestBarrel >= 0) {
-                cogs[i].goal = CogGoal::Barrel;
-                cogs[i].targetBarrel = bestBarrel;
-            }
-        }
-
-        if (cogs[i].goal == CogGoal::Barrel) {
-            int b = cogs[i].targetBarrel;
-            if (b < 0 || barrels[b].stolen || (barrels[b].carriedByCog >= 0 && barrels[b].carriedByCog != i)) {
-                cogs[i].goal = CogGoal::None;
-                cogs[i].targetBarrel = -1;
-                continue;
-            }
-
-            float dx = barrels[b].pos.x - cogs[i].pos.x;
-            float dy = barrels[b].pos.y - cogs[i].pos.y;
-            float dist = std::sqrt(dx * dx + dy * dy);
-            if (dist < 1.0f) {
-                // Grab barrel!
-                barrels[b].carriedByCog = i;
-                cogs[i].carryingBarrel = b;
-                cogs[i].goal = CogGoal::RunAway;
-            } else {
-                cogs[i].pos.x += (dx / dist) * cogSpeed * dt;
-                cogs[i].pos.y += (dy / dist) * cogSpeed * dt;
-            }
-        } else if (cogs[i].goal == CogGoal::RunAway) {
-            const Vec3& ret = kCogReturn[cogs[i].returnIndex];
-            float dx = ret.x - cogs[i].pos.x;
-            float dy = ret.y - cogs[i].pos.y;
-            float dist = std::sqrt(dx * dx + dy * dy);
-            if (dist < 1.5f) {
-                // Stolen!
-                int b = cogs[i].carryingBarrel;
-                if (b >= 0) {
-                    barrels[b].stolen = true;
-                    barrels[b].carriedByCog = -1;
-                    cogs[i].carryingBarrel = -1;
-                }
-                cogs[i].pos = kCogStart[i];
-                cogs[i].goal = CogGoal::None;
-            } else {
-                cogs[i].pos.x += (dx / dist) * cogSpeed * dt;
-                cogs[i].pos.y += (dy / dist) * cogSpeed * dt;
-                if (cogs[i].carryingBarrel >= 0) {
-                    barrels[cogs[i].carryingBarrel].pos = cogs[i].pos;
-                }
-            }
         }
     }
 }

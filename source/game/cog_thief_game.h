@@ -25,7 +25,7 @@ public:
 
     // hood: the trolley's playground (MinigameGlobals.getSafezoneId), which picks the floor and,
     // with the player count, CogThiefGameGlobals' cog count and speed.
-    bool init(const char* root, u32 hood, int numPlayers);
+    bool init(const char* root, u32 hood, int numPlayers, int slot);
     void shutdown();
 
     void update(net::Client& client, const circlePosition& pad, u32 keysDown, float dt, u32 nowMs);
@@ -37,7 +37,6 @@ public:
     // DistributedCogThiefGame.loadCogs: each Cog's suit type from the game's RandomNumGen(doId).
     void chooseSuitTypes(uint32_t gameDoId);
     int cogs(MinigameCog* out, int max) const;
-    int score() const { return score_; }
 
     const char* title() const { return "Cog Thief"; }
     const char* line(int i) const;
@@ -52,7 +51,11 @@ private:
     float ty_ = 12.0f;
     float th_ = 180.0f;
     float timer_ = 0.0f;
-    int score_ = 0;
+    int slot_ = 0;
+    float nextThrow_ = 0;
+    float recoverAt_ = 0;
+    void advanceCog(net::Client& client, int i, float dt, int32_t stamp);
+    void receive(net::Client& client);
     bool isDone_ = false;
 
     render::Model groundModel_;

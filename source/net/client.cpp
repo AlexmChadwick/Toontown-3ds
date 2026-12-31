@@ -4504,35 +4504,43 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         if (announce) pushEvent(EventType::TargetGameDone, m.doId);
 
     // ---- DistributedCogThiefGame ----
-    } else if (fieldId == dc::DistributedCogThiefGame::k_updateSuitGoal) {
-        r.i32(); r.i32();
-        m.cogThiefGoalCog = r.i8();
-        m.cogThiefGoalType = r.i8();
-        m.cogThiefGoalId = r.i64();
-        m.cogThiefGoalPos[0] = r.i32() / 100.0f;
-        m.cogThiefGoalPos[1] = r.i32() / 100.0f;
-        m.cogThiefGoalPos[2] = r.i32() / 100.0f;
+    } else if (fieldId == dc::DistributedCogThiefGame::k_updateSuitGoal ||
+               fieldId == dc::DistributedCogThiefGame::k_makeCogCarryBarrel ||
+               fieldId == dc::DistributedCogThiefGame::k_makeCogDropBarrel ||
+               fieldId == dc::DistributedCogThiefGame::k_markBarrelStolen) {
+        using Kind = cogthief::Command::Kind;
+        cogthief::Command cmd{};
+        cmd.timestamp = r.i32();
+        cmd.response = r.i32();
+        EventType event;
+        if (fieldId == dc::DistributedCogThiefGame::k_markBarrelStolen) {
+            cmd.kind = Kind::Stolen;
+            event = EventType::CogThiefBarrelStolen;
+            cmd.barrel = r.i8();
+        } else {
+            cmd.cog = r.i8();
+            if (fieldId == dc::DistributedCogThiefGame::k_updateSuitGoal) {
+                cmd.kind = Kind::Goal;
+                event = EventType::CogThiefUpdateGoal;
+                cmd.goal = cogthief::CogGoal(r.i8());
+                cmd.id = r.i64();
+            } else {
+                const bool carry = fieldId == dc::DistributedCogThiefGame::k_makeCogCarryBarrel;
+                cmd.kind = carry ? Kind::Carry : Kind::Drop;
+                event = carry ? EventType::CogThiefCarryBarrel : EventType::CogThiefDropBarrel;
+                cmd.barrel = r.i8();
+            }
+            cmd.pos = {r.i32() / 100.f, r.i32() / 100.f, r.i32() / 100.f};
+        }
         if (!r.ok()) return false;
-        if (announce) pushEventArg(EventType::CogThiefUpdateGoal, m.doId, int32_t(m.cogThiefGoalCog));
-    } else if (fieldId == dc::DistributedCogThiefGame::k_makeCogCarryBarrel) {
-        r.i32(); r.i32();
-        m.cogThiefCarryCog = r.i8();
-        m.cogThiefCarryBarrel = r.i8();
-        r.i32(); r.i32(); r.i32();
-        if (!r.ok()) return false;
-        if (announce) pushEventArg(EventType::CogThiefCarryBarrel, m.doId, int32_t(m.cogThiefCarryBarrel));
-    } else if (fieldId == dc::DistributedCogThiefGame::k_makeCogDropBarrel) {
-        r.i32(); r.i32();
-        m.cogThiefDropCog = r.i8();
-        m.cogThiefDropBarrel = r.i8();
-        r.i32(); r.i32(); r.i32();
-        if (!r.ok()) return false;
-        if (announce) pushEventArg(EventType::CogThiefDropBarrel, m.doId, int32_t(m.cogThiefDropBarrel));
-    } else if (fieldId == dc::DistributedCogThiefGame::k_markBarrelStolen) {
-        r.i32(); r.i32();
-        m.cogThiefStolenBarrel = r.i8();
-        if (!r.ok()) return false;
-        if (announce) pushEventArg(EventType::CogThiefBarrelStolen, m.doId, int32_t(m.cogThiefStolenBarrel));
+        if (announce) {
+            if (m.thiefCount == Minigame::kThiefCapacity) {
+                TT_LOG("cog thief: command queue overflow");
+                return false;
+            }
+            m.thiefCommands[(m.thiefHead + m.thiefCount++) % Minigame::kThiefCapacity] = cmd;
+            pushEventArg(event, m.doId, cmd.kind == Kind::Goal ? cmd.cog : cmd.barrel);
+        }
 
     // ---- DistributedTwoDGame ----
     // ---- games2 ----
@@ -5214,10 +5222,10 @@ bool Client::sendCogThiefPie(int32_t timestamp, float x, float y, float z, float
     TT_NET_UPDATE(w, minigame_.doId, DistributedCogThiefGame, throwingPie);
     w.u32(avatarId());
     w.i32(timestamp);
+    w.i32(int32_t(h * 100.0f));
     w.i32(int32_t(x * 100.0f));
     w.i32(int32_t(y * 100.0f));
     w.i32(int32_t(z * 100.0f));
-    w.i32(int32_t(h * 100.0f));
     return finish(w);
 }
 

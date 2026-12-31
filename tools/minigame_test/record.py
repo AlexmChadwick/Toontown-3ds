@@ -1,10 +1,11 @@
 """Run pinned game AI methods and record sendUpdate arguments with Panda DC."""
+
 import ast
+import sys
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
-import sys
 from typing import Any
+from unittest.mock import Mock
 
 from panda3d.direct import DCFile, DCPacker
 
@@ -22,13 +23,23 @@ def game(name: str, methods: str, **env: Any) -> Any:
     cls = f"Distributed{name}Game"
     path = games / f"{cls}AI.py"
     tree = ast.parse(path.read_text())
-    node = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls + "AI")
+    node = next(
+        n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls + "AI"
+    )
     node.bases = []
-    node.body = [n for n in node.body if isinstance(n, ast.FunctionDef) and n.name in methods.split()]
+    node.body = [
+        n
+        for n in node.body
+        if isinstance(n, ast.FunctionDef) and n.name in methods.split()
+    ]
     assert len(node.body) == len(methods.split())
-    tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "checkPlace"]
+    tree.body = [
+        n
+        for n in tree.body
+        if isinstance(n, ast.FunctionDef) and n.name == "checkPlace"
+    ]
     tree.body.append(node)
-    exec(compile(tree, str(path), "exec"), env)
+    exec(compile(tree, str(path), "exec"), env)  # noqa: S102 - pinned AI methods
     ai = env[node.name]()
     ai.notify = Mock()
     ai.gameFSM = Mock()
@@ -52,8 +63,10 @@ def record(ai: Any, label: str, expected: str) -> None:
     assert packer.endPack()
     data = packer.getBytes()
     payload = ", ".join(str(b) for b in data)
-    print(f"constexpr Message {label}{{dc::{desc.getClass().getName()}::k_{field}, "
-          f"{len(data)}, {{{payload}}}}};")
+    print(
+        f"constexpr Message {label}{{dc::{desc.getClass().getName()}::k_{field}, "
+        f"{len(data)}, {{{payload}}}}};"
+    )
 
 
 def pairing() -> None:
@@ -80,9 +93,13 @@ pairing()
 
 def cannon() -> None:
     import runpy
+
     constants = SimpleNamespace(**runpy.run_path(str(games / "CannonGameGlobals.py")))
-    ai = game("Cannon", "__playing _checkCannonRange setCannonLit",
-              CannonGameGlobals=constants)
+    ai = game(
+        "Cannon",
+        "__playing _checkCannonRange setCannonLit",
+        CannonGameGlobals=constants,
+    )
     ai.getCurrentGameTime = lambda: 61.25
     for ai.sender, label in [(43, "peerShot"), (42, "localShot")]:
         ai.setCannonLit(0, 72)
@@ -93,8 +110,11 @@ cannon()
 
 
 def ring() -> None:
-    ai = game("Ring", "enterSwimming setToonGotRing",
-              RingGameGlobals=SimpleNamespace(NUM_RING_GROUPS=16, ENDLESS_GAME=False))
+    ai = game(
+        "Ring",
+        "enterSwimming setToonGotRing",
+        RingGameGlobals=SimpleNamespace(NUM_RING_GROUPS=16, ENDLESS_GAME=False),
+    )
     ai.avIdList = [42, 43, 44, 45]
     ai.numPlayers = 4
     ai.scoreDict = {}
@@ -103,7 +123,8 @@ def ring() -> None:
     ai.logPerfectGame = ai.gameOver = Mock()
     ai.enterSwimming()
     for group in range(16):
-        for ai.sender in ai.avIdList:
+        for avatar in ai.avIdList:
+            ai.sender = avatar
             ai.setToonGotRing(int(group != 0 or ai.sender != 45))
     assert ai.scoreDict == {42: 33.5, 43: 33.5, 44: 33.5, 45: 22.5}
     record(ai, "ringMiss", "setRingGroupResults")
@@ -117,24 +138,48 @@ ring()
 def target() -> None:
     import math
     import random
+
     # Only the difficulty table and field dimensions are used by setupTargets.
     tree = ast.parse((games / "TargetGameGlobals.py").read_text())
-    config: dict[str, Any] = {"ToontownGlobals": SimpleNamespace(
-        ToontownCentral=2000, DonaldsDock=1000, DaisyGardens=5000,
-        MinniesMelodyland=4000, TheBrrrgh=3000, DonaldsDreamland=9000)}
-    tree.body = [n for n in tree.body if isinstance(n, ast.Assign)
-                 and isinstance(n.targets[0], ast.Name)
-                 and (n.targets[0].id.startswith("color") or n.targets[0].id in
-                      ("difficultyPatterns", "ENVIRON_LENGTH", "ENVIRON_WIDTH"))]
-    exec(compile(tree, "TargetGameGlobals.py", "exec"), config)
+    config: dict[str, Any] = {
+        "ToontownGlobals": SimpleNamespace(
+            ToontownCentral=2000,
+            DonaldsDock=1000,
+            DaisyGardens=5000,
+            MinniesMelodyland=4000,
+            TheBrrrgh=3000,
+            DonaldsDreamland=9000,
+        )
+    }
+    tree.body = [
+        n
+        for n in tree.body
+        if isinstance(n, ast.Assign)
+        and isinstance(n.targets[0], ast.Name)
+        and (
+            n.targets[0].id.startswith("color")
+            or n.targets[0].id
+            in ("difficultyPatterns", "ENVIRON_LENGTH", "ENVIRON_WIDTH")
+        )
+    ]
+    exec(compile(tree, "TargetGameGlobals.py", "exec"), config)  # noqa: S102 - pinned tables
     for seed, hood in [(0, 2000), (1234, 1000)]:
         rng = random.Random()
         draws = [seed / 4000]
-        fake = SimpleNamespace(seed=rng.seed, random=lambda: draws.pop() if draws else rng.random())
-        ai = game("Target", "setGameReady setupTargets setScore", math=math, random=fake,
-                  DistributedMinigameAI=Mock(), TargetGameGlobals=SimpleNamespace(**config))
+        fake = SimpleNamespace(
+            seed=rng.seed,
+            random=lambda draws=draws, rng=rng: draws.pop() if draws else rng.random(),
+        )
+        ai = game(
+            "Target",
+            "setGameReady setupTargets setScore",
+            math=math,
+            random=fake,
+            DistributedMinigameAI=Mock(),
+            TargetGameGlobals=SimpleNamespace(**config),
+        )
         ai.trolleyZone = hood
-        ai.getSafezoneId = lambda: ai.trolleyZone
+        ai.getSafezoneId = Mock(return_value=hood)
         ai.setGameReady()
         record(ai, f"zone{seed}", "setTrolleyZone")
         record(ai, f"seed{seed}", "setTargetSeed")
@@ -151,15 +196,25 @@ target()
 def tug() -> None:
     import math
     import runpy
+
     from direct.showbase.RandomNumGen import RandomNumGen
+
     constants = SimpleNamespace(**runpy.run_path(str(games / "TugOfWarGameGlobals.py")))
     tasks = Mock()
-    methods = ("setGameReady __initGameVars reportPlayerReady enterSendGoSignal "
-               "reportCurrentKeyRate calculateOffsets reportEndOfContest "
-               "enterContestOver __processResults")
-    ai = game("TugOfWar", methods, TugOfWarGameGlobals=constants,
-              random=Mock(randrange=Mock(side_effect=[2, 9, 2, 3])),
-              math=math, DistributedMinigameAI=Mock(), taskMgr=tasks)
+    methods = (
+        "setGameReady __initGameVars reportPlayerReady enterSendGoSignal "
+        "reportCurrentKeyRate calculateOffsets reportEndOfContest "
+        "enterContestOver __processResults"
+    )
+    ai = game(
+        "TugOfWar",
+        methods,
+        TugOfWarGameGlobals=constants,
+        random=Mock(randrange=Mock(side_effect=[2, 9, 2, 3])),
+        math=math,
+        DistributedMinigameAI=Mock(),
+        taskMgr=tasks,
+    )
     ai.numPlayers = 2
     ai.isSinglePlayer = lambda: False
     ai.setGameReady()
@@ -193,11 +248,14 @@ tug()
 
 
 def dive() -> None:
-    ai = game("Diving", "pickupTreasure treasureRecovered handleFishCollision handleCrabCollision",
-              random=Mock(random=Mock(return_value=0.75)),
-              globalClockDelta=Mock(getFrameNetworkTime=Mock(return_value=123)))
+    ai = game(
+        "Diving",
+        "pickupTreasure treasureRecovered handleFishCollision handleCrabCollision",
+        random=Mock(random=Mock(return_value=0.75)),
+        globalClockDelta=Mock(getFrameNetworkTime=Mock(return_value=123)),
+    )
     ai.scoreDict = {42: 0, 43: 0}
-    ai.scoreTracking = {42: [0]*5, 43: [0]*5}
+    ai.scoreTracking = {42: [0] * 5, 43: [0] * 5}
     ai.REWARDMOD = 1.5
     ai.pickupTreasure(0)
     ai.sender = 43
@@ -223,3 +281,61 @@ def dive() -> None:
 
 
 dive()
+
+
+def thief() -> None:
+    import runpy
+
+    from panda3d.core import Point3
+
+    constants = SimpleNamespace(**runpy.run_path(str(games / "CogThiefGameGlobals.py")))
+    methods = (
+        "initCogInfo initBarrelInfo chaseBarrel chaseToon cogHitBarrel "
+        "isCogCarryingABarrel getCogCarryingBarrel chooseReturnPos runAway "
+        "b_makeCogCarryBarrel makeCogCarryBarrel d_makeCogCarryBarrel "
+        "pieHitSuit hitBySuit sendSuitSync b_makeCogDropBarrel makeCogDropBarrel "
+        "d_makeCogDropBarrel cogAtReturnPos isCogCarryingThisBarrel markBarrelStolen "
+        "getNumBarrelsStolen gameOver"
+    )
+    ai = game(
+        "CogThief",
+        methods,
+        Point3=Point3,
+        CTGG=constants,
+        CogThiefGameGlobals=constants,
+        DistributedMinigameAI=Mock(),
+        globalClock=Mock(),
+        globalClockDelta=Mock(localToNetworkTime=Mock(return_value=90000)),
+    )
+    ai.cogInfo, ai.barrelInfo, ai.scoreDict = {}, {}, {}
+    ai.getNumCogs = lambda: 7
+    ai.getCurrentGameTime = lambda: 60
+    ai.doMethodLater = ai.uniqueName = ai.chooseSuitGoal = ai.checkForGameOver = Mock()
+    ai.ExplodeWaitTime = 8
+    ai.initCogInfo()
+    ai.initBarrelInfo()
+    ai.chaseBarrel(0, 0)
+    ai.chaseToon(6, 42)
+    record(ai, "seekBarrel", "updateSuitGoal")
+    record(ai, "seekToon", "updateSuitGoal")
+    ai.hitBySuit(42, 90100, 6, 0, 16, 0)
+    record(ai, "toonReset", "updateSuitGoal")
+    ai.cogHitBarrel(90200, 0, 0, 4.3, 4, 0)
+    record(ai, "carry", "makeCogCarryBarrel")
+    record(ai, "flee", "updateSuitGoal")
+    ai.pieHitSuit(42, 90300, 0, 4.3, 5, 0)
+    record(ai, "pieDrop", "makeCogDropBarrel")
+    record(ai, "pieReset", "updateSuitGoal")
+    ai.chaseBarrel(0, 0)
+    ai.cogHitBarrel(90400, 0, 0, 4.3, 5, 0)
+    ai.cogAtReturnPos(90500, 0, 0)
+    record(ai, "seekDropped", "updateSuitGoal")
+    record(ai, "carryAgain", "makeCogCarryBarrel")
+    record(ai, "fleeAgain", "updateSuitGoal")
+    record(ai, "stolen", "markBarrelStolen")
+    record(ai, "theftDrop", "makeCogDropBarrel")
+    ai.gameOver()
+    assert ai.scoreDict == {42: 20, 43: 20} and not ai.messages
+
+
+thief()

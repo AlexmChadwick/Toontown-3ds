@@ -12,6 +12,7 @@
 #include "game/target_game.h"
 #include "game/tug_game.h"
 #include "game/diving_game.h"
+#include "game/cog_thief_game.h"
 #undef private
 #include "net/dc_generated.h"
 #include "net/msg_types.h"
@@ -54,7 +55,7 @@ struct Wire : Transport {
 
 struct Round {
     Wire wire;
-    Client client;
+    Client client{};
     Minigame& mg = client.minigame_;
     explicit Round(int players = 2) {
         client.transport_ = &wire;
@@ -265,6 +266,60 @@ static void dive() {
     assert(g.recoveries_ == 2 && !g.swimmer_.hasTreasure && g.chests_[0].x == 7);
 }
 
+static void thief() {
+    namespace thief = dc::DistributedCogThiefGame;
+    Round r;
+    r.client.clockDeltaMs_ = -900000;
+    game::CogThiefGame g;
+    g.init("", 2000, 2, 0);
+    auto& cog = g.sim_.cogs[0];
+    auto& barrel = g.sim_.barrels[0];
+    g.update(r.client, {}, 0, 1, 1000);
+    assert(cog.pos.x == 35 && !r.wire.count);
+    r.receive(seekBarrel);
+    r.receive(seekToon);
+    g.update(r.client, {}, 0, 2, 1000);
+    auto hit = r.wire.last(thief::k_hitBySuit);
+    assert(hit.u32() == 42 && hit.i32() == 90100 && hit.i8() == 6);
+    assert(cog.pos.x < 35 && g.sim_.cogs[6].hitPending);
+    r.receive(toonReset);
+    g.update(r.client, {}, 0, 4, 2000);
+    assert(!g.sim_.cogs[6].hitPending && g.sim_.cogs[6].pos.y == 27);
+    auto contact = r.wire.last(thief::k_cogHitBarrel);
+    assert(contact.i32() == 90200 && contact.i8() == 0 && contact.i8() == 0);
+    assert(cog.carryingBarrel < 0);
+    g.update(r.client, {}, 0, .01f, 2100);
+    assert(r.wire.count == 2);
+    r.receive(carry);
+    r.receive(flee);
+    g.tx_ = 4.3f;
+    g.ty_ = 8;
+    g.th_ = 180;
+    g.update(r.client, {}, KEY_A, 0, 3000);
+    auto pie = r.wire.last(thief::k_throwingPie);
+    assert(pie.u32() == 42 && pie.i32() == 90300 && pie.i32() == 18000);
+    assert(pie.i32() == 430 && pie.i32() == 800 && pie.i32() == 0);
+    g.update(r.client, {}, 0, .04f, 3001);
+    auto splat = r.wire.last(thief::k_pieHitSuit);
+    assert(splat.u32() == 42 && splat.i32() == 90300 && splat.i8() == 0);
+    assert(cog.hitPending && barrel.carriedByCog == 0);
+    r.receive(pieDrop);
+    r.receive(pieReset);
+    g.update(r.client, {}, 0, 0, 3100);
+    assert(!cog.hitPending && cog.pos.x == 35 && barrel.carriedByCog < 0 && barrel.pos.y == 5);
+    r.receive(seekDropped);
+    r.receive(carryAgain);
+    r.receive(fleeAgain);
+    g.update(r.client, {}, 0, 5, 5000);
+    assert(cog.pos.x == 14 && cog.pos.y == 28 && !barrel.stolen);
+    auto back = r.wire.last(thief::k_cogAtReturnPos);
+    assert(back.i32() == 90500 && back.i8() == 0 && back.i8() == 0);
+    r.receive(stolen);
+    r.receive(theftDrop);
+    g.update(r.client, {}, 0, .01f, 5100);
+    assert(barrel.stolen && cog.carryingBarrel == -1 && !strcmp(g.line(0), "Barrels: 3/4"));
+}
+
 int main() {
     pairing();
     cannon();
@@ -272,5 +327,6 @@ int main() {
     target();
     tug();
     dive();
+    thief();
     puts("Stock minigame replays passed");
 }
