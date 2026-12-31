@@ -25,7 +25,7 @@ Historical runs in `docs/test-log.md` used development settings in some cases.
 
 ## Changes since the audit
 
-The 88 ratings include 40 Implemented, 32 Partial and 16 Missing. The tables below retain those ratings. The branch now handles
+The 93 ratings include 40 Implemented, 32 Partial and 21 Missing. The tables below retain those ratings. The branch now handles
 all eight targeted HQ destinations in `net/client.cpp` and `main.cpp`.
 This addresses the lost trips to the Factory, Mints, DA Offices, Cog Golf,
 VP and CFO. The CJ and CEO use the same path. See
@@ -213,3 +213,22 @@ identify layouts. The actual ride must use the server's dynamic zone.
 | Active Cog radar | Missing | The earned flag gives no location results. Compare `shtiker/SuitPage.py:298,523`. |
 | Active building radar | Missing | No department building lookup or results as in `shtiker/SuitPage.py:562`. |
 | Invasion notices | Missing | No start, progress or end notices from `ai/NewsManager.py:61`. These describe district events independently of a player's CJ summons. |
+
+
+## Seasonal activities and access
+
+| Feature | Status | Client evidence and gap against stock |
+|---|---|---|
+| Scavenger hunts | Missing | No target phrase listener or hunt attempt as in `ai/DistributedScavengerHuntTarget.py:16,38`. |
+| Trick-or-treating | Missing | No Halloween target interaction as in `ai/DistributedTrickOrTreatTarget.py:6`. |
+| Winter caroling | Missing | No caroling phrase or target response as in `ai/DistributedWinterCarolingTarget.py:6,17`. |
+| Silly Meter | Missing | No phase or running state display matching `ai/DistributedSillyMeterMgr.py:14-29`. The scientist in `world/zone_actors.cpp` is scenery. |
+| Event calendar | Missing | No calendar page as in `shtiker/EventsPage.py:23`. A fishing modifier in `net/client_clerks.cpp` supplies no schedule. |
+
+During `SELLBOT_NERF_HOLIDAY`, the stock Sellbot door bypasses the
+complete paid suit requirement but still checks zone access
+(`coghq/DistributedSellbotHQDoorAI.py:34-54`). The VP elevator clears
+both laff and promotion rejections (`building/DistributedVPElevatorAI.py:14-23`).
+The AI decides admission. `world/suits.cpp:286-294` chooses a full or
+rental look from the part mask and type alone, without paid status or
+holiday state.
