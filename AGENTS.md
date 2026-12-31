@@ -1125,7 +1125,9 @@ pending clips plus the goon reserve are admitted below 6 MiB, textures below
 bytes. Missing/corrupt assets show an error with B return. No protected level,
 Toon-cache/avatar, battle-camera/movie, game or book code was changed.
 
-This work is host/build verified only. No Azahar or live CFO victory is claimed.
+The 2026-10-24 CFO combat checks covered the host and build only. The
+[December 30 Azahar runs](docs/test-log.md#2026-12-30-cog-hq-boarding-and-disguise-verification)
+confirmed entry only. They did not test combat or a live CFO victory.
 Exact asset budgets, controls, simplifications, CJ/CEO field contracts and the
 mandatory Azahar checks are in docs/design/bosses.md and cfo_assets.json.
 
@@ -1146,8 +1148,10 @@ geometry plus the largest active/pending clip pair is 3,411,950 bytes; runtime
 reserves 3,592,110 bytes, textures 785,664 bytes. Collision uses 48,440 heap bytes.
 No protected level/game/toon/battle-camera/movie or main transition files changed.
 
-This is host/build verified only: no Azahar, live CJ victory or hardware frame
-budget is claimed. Exact simplifications, controls, CEO field plan and required
+The 2026-10-24 CJ combat checks covered the host and build only. The
+[December 30 Azahar runs](docs/test-log.md#2026-12-30-cog-hq-boarding-and-disguise-verification)
+confirmed entry only. Combat, a live CJ victory and hardware timing
+remain unverified. Exact simplifications, controls, CEO field plan and required
 Azahar checks are in docs/design/bosses.md; complete hashes in cj_assets.json.
 
 ## 14. Cogdominium runtime (2026-10-25)
