@@ -1,7 +1,11 @@
 """Release guide and evidence checks, run from a source checkout."""
+import hashlib
+import io
 from pathlib import Path
+import platform
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -54,6 +58,35 @@ class ReleaseDocs(unittest.TestCase):
         self.assertNotIn("--equipment-only", calls)
         self.assertLess(calls.index("--tutorial"), calls.index("ttm_pool.py"))
         self.assertIn("stage_game.py --check", calls.splitlines()[-1])
+
+    @unittest.skipUnless(platform.system() == "Linux" and platform.machine() == "x86_64", "Linux x86_64 setup")
+    def test_setup_checks_the_packaged_micromamba(self):
+        script = (ROOT / "tools/server/setup_linux.sh").read_text(encoding="utf-8")
+        pinned = "701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd"
+        self.assertIn(pinned, script)
+        binary = b"#!/bin/sh\necho \"$@\" > \"$0.args\"\nexit 42\n"
+        for accepted in (True, False):
+            with self.subTest(accepted=accepted), tempfile.TemporaryDirectory(prefix="setup ") as tmp:
+                root = Path(tmp)
+                (root / "bin").mkdir()
+                setup = root / "setup_linux.sh"
+                setup.write_text(script.replace(pinned, hashlib.sha256(binary).hexdigest()) if accepted else script)
+                with tarfile.open(root / "package", "w:bz2") as package:
+                    entry = tarfile.TarInfo("bin/micromamba")
+                    entry.size = len(binary)
+                    package.addfile(entry, io.BytesIO(binary))
+                curl = root / "bin/curl"
+                curl.write_text(f"#!/bin/sh\necho \"$@\" >> '{root}/downloads'\ncp '{root}/package' \"$3\"\n")
+                curl.chmod(0o755)
+                result = subprocess.run(["bash", str(setup)], env={"PATH": f"{root}/bin:/usr/bin:/bin"},
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
+                downloads = (root / "downloads").read_text().splitlines()
+                self.assertEqual(len(downloads), 1)
+                self.assertIn("https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-0.tar.bz2",
+                              downloads[0])
+                installed = root / ".deps/micromamba"
+                self.assertEqual(result.returncode, 42 if accepted else 1, result.stdout)
+                self.assertEqual(installed.is_file(), accepted)
 
     def test_document_punctuation(self):
         for path in (*ROOT.glob("*.md"), *DOCS.rglob("*.md")):

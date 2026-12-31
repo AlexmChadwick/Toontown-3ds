@@ -3,7 +3,7 @@
 # Linux x86_64. The macOS equivalent is setup.sh; start.sh/stop.sh serve both.
 #
 # Produces (all gitignored, all inside tools/server/):
-#   .deps/micromamba    static micromamba binary (pinned release, sha256-checked)
+#   .deps/micromamba    static micromamba binary (pinned conda-forge package, sha256-checked)
 #   .deps/env/          conda-forge toolchain + libs: Python 3.9, gcc/g++ 13,
 #                       make, cmake, patchelf, libuv, yaml-cpp, boost headers,
 #                       openssl, freetype, harfbuzz, ODE, zlib
@@ -14,7 +14,7 @@
 #                       (server-only feature set; ~10 min with -j6)
 #   .venv/              venv on .deps/env's Python 3.9 with that wheel + pytz
 #
-# Needs only: bash, curl, git, coreutils (sha256sum), tar. No sudo, no system
+# Needs only: bash, curl, git, coreutils (sha256sum), tar, bzip2. No sudo, no system
 # compiler, no Docker. Idempotent: finished steps are skipped on re-run.
 # JOBS=<n> sets build parallelism (default 6); builds run under nice -n 19.
 set -euo pipefail
@@ -22,11 +22,12 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 
 [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ] || { echo "setup_linux.sh is for Linux x86_64 (macOS: setup.sh)"; exit 1; }
-for t in curl git sha256sum; do command -v $t >/dev/null || { echo "$t not found"; exit 1; }; done
+for t in curl git sha256sum tar bzip2; do command -v $t >/dev/null || { echo "$t not found"; exit 1; }; done
 
 JOBS="${JOBS:-6}"
 MM_VER=2.10.0-0
-MM_URL=https://github.com/mamba-org/micromamba-releases/releases/download/$MM_VER/micromamba-linux-64
+# The bare binary attached to the GitHub release can be replaced. The conda-forge package is fixed.
+MM_URL=https://conda.anaconda.org/conda-forge/linux-64/micromamba-$MM_VER.tar.bz2
 MM_SHA=701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd
 ASTRON_REPO=https://github.com/Astron/Astron.git
 ASTRON_COMMIT=9a8ebc1449dc15ae69c2f1ef3176b674e656a2a0   # verified 2026-10-27
@@ -44,7 +45,8 @@ export LC_ALL=C   # the conda env has no locales; silences setlocale warnings
 
 # 1. Toolchain and libraries (conda-forge via micromamba).
 if [ ! -x "$DEPS/micromamba" ] || ! echo "$MM_SHA  $DEPS/micromamba" | sha256sum -c --status -; then
-    curl -fL -o "$DEPS/micromamba.tmp" "$MM_URL"
+    curl -fL -o "$DEPS/micromamba.tar.bz2" "$MM_URL"
+    tar -xjOf "$DEPS/micromamba.tar.bz2" bin/micromamba > "$DEPS/micromamba.tmp"
     echo "$MM_SHA  $DEPS/micromamba.tmp" | sha256sum -c -
     chmod +x "$DEPS/micromamba.tmp" && mv "$DEPS/micromamba.tmp" "$DEPS/micromamba"
 fi
