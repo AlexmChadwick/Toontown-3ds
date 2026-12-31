@@ -6,7 +6,7 @@ mkdir -p "$OUT"
 python3 -I -B tools/perf_test/frame_report_test.py
 .venv/bin/python -I -B tools/perf_test/crowd_travel_test.py
 FLAGS=(-std=c++17 -O2 -g -Wall -Wextra -Werror -Isource)
-SANITIZERS=(-fsanitize=address,undefined -fno-omit-frame-pointer)
+SANITIZERS=("-fsanitize=address,undefined" -fno-omit-frame-pointer)
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" -Itools/anim_test/stubs tools/perf_test/ttc_mask.cpp -o "$OUT/ttc_mask"
 python3 -I -B tools/perf_test/ttc_doors.py --runtime "$OUT/ttc_mask" romfs/baked/ttc_sz.ttm
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/profile.cpp source/core/profile.cpp tools/nettest/log_host.cpp -o "$OUT/profile"
@@ -49,7 +49,11 @@ clang++ -Itools/perf_test/fence_stubs -Itools/perf_test/loader_stubs -D__3DS__ "
     tools/perf_test/zone_fence.cpp source/world/collision.cpp -o "$OUT/zone_fence"
 "$OUT/zone_fence"
 # Boot streams without frames, so the shared upload allowance starts with the loop.
-test "$(rg -o 'paceUploads|while \(aptMainLoop' source/main.cpp | head -2 | tr '\n' ' ')" = 'paceUploads while (aptMainLoop '
+awk '
+    /^[[:space:]]*place\.zone\(\)\.paceUploads\(\);/ { paced = 1 }
+    /^[[:space:]]*while \(aptMainLoop\(\)\)/ { ready = paced; exit }
+    END { exit !ready }
+' source/main.cpp
 .venv/bin/python -I -B tools/factory_test/run_test.py > "$OUT/factory.log" 2>&1
 clang++ "${FLAGS[@]}" tools/perf_test/facility.cpp source/world/level_spec.cpp -o "$OUT/facility"
 "$OUT/facility"

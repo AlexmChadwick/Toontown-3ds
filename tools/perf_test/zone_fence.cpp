@@ -203,9 +203,26 @@ static void reloadedZone(bool newer, bool rate60) {
     // A begin with no zone loaded also starts a new frame.
     zone.unload();
     zone.frameFence();
-    auto& next = plan(zone, 1, false);
+    auto& next = plan(zone, rate60 ? 3 : 1, false);
     auto& first = upload(next, 0, false, 1000);
-    assert(zone.update({}) && first.lastBudget == allowance && !zone.loading());
+    assert(zone.update({}) && first.lastBudget == allowance && next.resident[0]);
+    if (rate60) {
+        // Both limits apply before this zone's first fence. Leave time for
+        // another upload and supply an already uploaded mesh independently.
+        auto& second = upload(next, 1, false, 500);
+        upload(next, 2, false, 0);
+        next.jobs[2].model.allocate(64);
+        next.jobs[2].state = Impl::Done;
+        assert(zone.update({}) && zone.update({}));
+        assert(!second.calls && !next.resident[1]);
+        assert(next.jobs[2].state == Impl::Done && !next.resident[2]);
+        fence(zone);
+        assert(zone.update({}) && second.calls == 1 && next.resident[1]);
+        assert(!next.resident[2]);
+        fence(zone);
+        assert(zone.update({}) && next.resident[2]);
+    }
+    assert(!zone.loading());
 }
 
 static void stoppedClock(bool blocking, bool rate60) {
