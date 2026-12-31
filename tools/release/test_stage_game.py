@@ -1,15 +1,19 @@
 """Run with python3 -B tools/release/test_stage_game.py. No game data needed."""
+import os
 from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 if __package__:
     from . import build_full_3dsx as homebrew
     from . import stage_game as game
 else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     import build_full_3dsx as homebrew
     import stage_game as game
 
@@ -27,10 +31,9 @@ class StageGame(unittest.TestCase):
         self.data, self.boot, self.dest = root / "data", root / "baked", root / "romfs"
         for name in (*game.BOOT, "ttc_sz.pts"):
             write(self.boot / name, b"original")
-        for name in ("toon/clothes.ttx", "toon/eyes.ttx", "suit/departments.ttx",
-                     "suit/rental.ttx", "audio/1000.tsnd", "animprops/hq_periscope.tta",
-                     "golf/golf_cart3.ttm", "golf/putter.ttm", *game.ANCHORS, *game.TABLES):
-            write(self.data / name)
+        for name in game.REQUIRED:
+            is_room = name.startswith("interiors/") and name.endswith(".ttm")
+            write(self.data / name, struct.pack("<4sH", b"TTM1", 1) if is_room else b"x")
         for hole in range(36):
             write(self.data / f"golf/hole_{hole}.ttm", b"TTM1" + bytes(64))
             write(self.data / f"golf/hole_{hole}.gph", struct.pack("<4sHHI", b"GPH1", 1, 0, 1) + bytes(40))
@@ -40,21 +43,6 @@ class StageGame(unittest.TestCase):
             write(base.with_suffix(".tz"), struct.pack("<4sII", b"TZ01", version, zone))
             write(base.with_suffix(".pts"), b"current")
             write(base.with_suffix(".tmap"))
-        for street in (1100, 1200, 1300, 2100, 2200, 2300, 3100, 3200, 3300, 4100, 4200,
-                       4300, 5100, 5200, 5300, 9100, 9200):
-            for ext in ("tsp", "tsb"):
-                write(self.data / f"zones/{street}.{ext}")
-        write(self.data / "cogbldg/cogbldg.tcb")
-        for floor in range(3):
-            for ext in ("ttm", "ttc"):
-                write(self.data / f"cogbldg/floor_{floor}.{ext}")
-        for room in (*range(2605, 2605 + 537), 20501, 20502):
-            for ext in ("ttm", "ttc", "pts"):
-                write(self.data / f"interiors/{room}.{ext}",
-                      struct.pack("<4sH", b"TTM1", 1) if ext == "ttm" else b"x")
-        for group in game.GROUPS:
-            if not (self.data / group).exists():
-                write(self.data / group / "sample.ttm")
 
     def stage(self):
         game.stage(self.data, self.boot, self.dest)
@@ -131,6 +119,46 @@ class StageGame(unittest.TestCase):
                 del incomplete[name]
                 with self.assertRaisesRegex(ValueError, name):
                     game.validate(incomplete)
+
+    def test_release_manifest(self):
+        rooms = {Path(name).stem for name in game.REQUIRED
+                 if name.startswith("interiors/") and name.endswith(".ttm") and Path(name).stem.isdecimal()}
+        self.assertEqual(len(rooms), 539)
+        self.assertTrue({"2520", "20501", "20502"} <= rooms)
+        for room in rooms:
+            for ext in ("pts", "ttc"):
+                self.assertIn(f"interiors/{room}.{ext}", game.REQUIRED)
+        self.assertEqual({p.split("/")[0] for p in game.REQUIRED}, game.GROUPS)
+        for street in game.STREETS:
+            for ext in ("tsp", "tsb"):
+                self.assertIn(f"zones/{street}.{ext}", game.REQUIRED)
+
+    def test_same_count_substitutions_fail_both_builders(self):
+        root = self.data.parent
+        for ext in ("elf", "smdh", "3dsx"):
+            write(root / f"toontown3ds.{ext}")
+        cia = Path(__file__).with_name("build_one_scan_cia.sh")
+        for name in ("interiors/2520.ttm", "interiors/2520.ttc", "interiors/2520.pts",
+                     "audio/encntr_general_bg.tsnd", "chars/mickey_400.ttm", "chars/mickey_2000.tcp",
+                     "toon/head_dls_500.ttm", "toon/legs_m_250_run.tta", "suit/suitA_low.ttm",
+                     "suit/head_f.ttm", "zones/2100.tsb", "cogbldg/floor_2.ttc", "golf/hole_35.gph"):
+            with self.subTest(name=name):
+                original = self.data / name
+                replacement = original.with_stem("99999")
+                original.rename(replacement)
+                try:
+                    with patch.object(homebrew, "ROOT", root), self.assertRaisesRegex(ValueError, name):
+                        homebrew.build(self.data, root / "full.3dsx")
+                    result = subprocess.run(["bash", str(cia), str(root / "full.cia")],
+                                            env=dict(os.environ, DATA=str(self.data), STAGE=str(self.dest)),
+                                            capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(name, result.stderr)
+                    self.assertFalse(self.dest.exists())
+                    for ext in ("cia", "3dsx"):
+                        self.assertFalse((root / f"full.{ext}").exists())
+                finally:
+                    replacement.rename(original)
 
     def test_pooled_tutorial_room(self):
         rooms = self.data / "interiors"

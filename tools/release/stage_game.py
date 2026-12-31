@@ -16,13 +16,30 @@ GOLF_HOLES = range(36)
 GROUPS = set("""animprops audio boss butterfly chars clerks cogbldg cogdo estate
 factory fishing golf interiors level minigames mint props racing stage suit toon zones""".split())
 FORMATS = set(""".gph .tta .ttm .jnt .ttc .tlf .tz .tmap .tsnd .box .tcb .tlv .ttx
-.pts .kkd .trc .tcp .tsp .tsb .tap .thq .ttp .bcfnt""".split())
+.pts .kkd .trc .tcp .tsp .tsb .tap .thq .ttp .bcfnt .tmz .trt""".split())
 TABLES = set("""boss/ceo_scene.bin boss/cfo_npcs.bin boss/cj_npcs.bin boss/cj_scene.bin
 boss/vp_npcs.bin boss/vp_scene.bin cogbldg/suit_exterior.bin cogdo/maze_cells.bin
 cogdo/maze_coolers.bin cogdo/points.bin cogdo/shop_owners.bin estate/estate_spec.bin
 factory/level_spec.bin mint/room_spec.bin stage/room_spec.bin""".split())
-BOOT = {"audio/ttc_nbrhood.tsnd", "ttc_sz.ttm", "fonts/impress.bcfnt", "fonts/mickey.bcfnt"}
 ANCHORS = {f"boss/{boss}_lobby_anchor.txt" for boss in ("ceo", "cfo", "cj", "vp")}
+
+
+# Release inputs come from the reviewed bake, never from the package candidate.
+# The TTC boot anchors come from zones/2000.pts. Only pooled rooms need textures.ttp.
+def required_paths():
+    manifest = Path(__file__).with_name("required_paths_v1.txt")
+    roots = {"data": set(), "baked": set()}
+    for path in manifest.read_text(encoding="utf-8").splitlines():
+        root, _, name = path.partition("/")
+        if root not in roots or not name or name in roots[root]:
+            raise ValueError(f"invalid release path: {path}")
+        roots[root].add(name)
+    if not all(roots.values()):
+        raise ValueError("empty release manifest")
+    return roots["data"], roots["baked"]
+
+
+REQUIRED, BOOT = required_paths()
 
 
 def assets(root, boot=False):
@@ -37,7 +54,8 @@ def assets(root, boot=False):
             continue
         if {"before", "repeat", "battle-only-test"}.intersection(rel.parts):
             continue
-        if not boot and (rel.parts[0] not in GROUPS or "data" in rel.parts):
+        if not boot and rel.as_posix() != "suits/suit_heads.ttm" and (
+                rel.parts[0] not in GROUPS or "data" in rel.parts):
             raise ValueError(f"unexpected asset group: {rel}")
         if path.suffix not in FORMATS and rel.as_posix() not in ANCHORS | TABLES:
             raise ValueError(f"unexpected asset: {rel}")
@@ -48,15 +66,7 @@ def assets(root, boot=False):
 
 
 def validate(files):
-    required = {"toon/clothes.ttx", "toon/eyes.ttx", "suit/departments.ttx", "suit/rental.ttx",
-                "interiors/2605.ttm", "interiors/20501.ttm", "interiors/20502.ttm",
-                "cogbldg/cogbldg.tcb", "audio/1000.tsnd", "animprops/hq_periscope.tta"} | ANCHORS | TABLES
-    required.update(f"zones/{zone}.{ext}" for zone in ZONES for ext in ("tz", "pts", "tmap"))
-    required.update(f"zones/{zone}.{ext}" for zone in STREETS for ext in ("tsp", "tsb"))
-    required.update(f"cogbldg/floor_{floor}.{ext}" for floor in range(3) for ext in ("ttm", "ttc"))
-    required.update(("golf/golf_cart3.ttm", "golf/putter.ttm"))
-    required.update(f"golf/hole_{hole}.{ext}" for hole in GOLF_HOLES for ext in ("ttm", "gph"))
-    missing = required.difference(files)
+    missing = REQUIRED.difference(files)
     if missing:
         raise ValueError(f"incomplete game data, missing {len(missing)} including {min(missing)}")
     for hole in GOLF_HOLES:
@@ -72,13 +82,10 @@ def validate(files):
         if (magic != b"GPH1" or version != 1 or not 0 < count <= 20000
                 or physics.stat().st_size != 12 + count * 40):
             raise ValueError(f"invalid golf physics {hole}")
-    groups = {name.split("/")[0] for name in files}
-    if GROUPS - groups:
-        raise ValueError(f"missing asset groups: {sorted(GROUPS - groups)}")
     rooms = [{p.stem for p in map(Path, files)
               if p.parent == Path("interiors") and p.suffix == ext and p.stem.isdecimal()}
              for ext in (".ttm", ".ttc", ".pts")]
-    if len(rooms[0]) < 539 or not rooms[0] == rooms[1] == rooms[2]:
+    if not rooms[0] == rooms[1] == rooms[2]:
         raise ValueError("incomplete interior set")
     # Model::load opens the sibling texture pool only for a v2 mesh.
     pooled = False
@@ -113,8 +120,9 @@ def stage(data, baked, dest):
     files = assets(data)
     validate(files)
     boot = assets(baked, boot=True)
-    if BOOT.difference(boot):
-        raise ValueError("incomplete boot assets")
+    missing = BOOT.difference(boot)
+    if missing:
+        raise ValueError(f"incomplete boot assets, missing {len(missing)} including {min(missing)}")
     # Place always reads this boot path, including when the zone streams from data.
     boot["ttc_sz.pts"] = files["zones/2000.pts"]
     dest.mkdir()
