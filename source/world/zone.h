@@ -66,7 +66,7 @@ public:
     // reach: how far below the feet a floor still names the cell (facility levels look far
     // down: DistributedLevel's camera ray onto the zone floors has no length limit).
     bool update(const Vec3& feet, CellChanged callback = nullptr, void* user = nullptr, float reach = kFloorReach);
-    bool loading() const; // in-cone chunks are not yet at the planned LOD
+    bool loading() const; // outstanding in-cone work, excluding requests settled for lack of space
     // Wait for the first mesh underfoot, in the close band and in the distant
     // projected-area prefix. Near upgrades of visible far meshes do not block.
     bool cardPending() const;

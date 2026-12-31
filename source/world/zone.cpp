@@ -262,11 +262,13 @@ struct Zone::Impl {
     uint16_t letterBatches[kMaxChunks] = {}; // letter decals on the richer of the two meshes
     uint8_t choice[kMaxChunks] = {};
     bool failed[kMaxChunks] = {}; // load failed for this plan; retried on the next one
-    // The planned LOD cannot fit beside what is on screen. Keep the current
-    // mesh until a replan or until the space or view recorded below changes.
+    // No room beside what is on screen. Reconsider on a plan, space or view change.
     bool settled[kMaxChunks] = {};
     std::array<uint64_t, 6> settledSpace{};
     std::array<float, 7> settledView{};
+#ifdef __3DS__
+    uint32_t retryLinear = 0;
+#endif
     int retryCountdown = 0;       // updates until failed loads are retried anyway
     uint16_t order[kMaxChunks] = {};
     uint32_t numOrder = 0;
@@ -306,6 +308,19 @@ struct Zone::Impl {
     bool preload = false;
     uint32_t detailReloads = 0, loadsQueued = 0;
     uint64_t inflightGeom = 0, inflightTex = 0;
+    // One isolated step down can use the linear reserve for the overlap
+    // with its old mesh. All other reads wait until the overlap is gone.
+    static constexpr uint32_t kSwapReserve = 2u * 1024 * 1024;
+    uint32_t swapBytes = 0;
+    uint64_t swapOverlap(uint64_t g, uint64_t t) const {
+        return (g - std::min<uint64_t>(g, kGeometryBudget - geom)) +
+               (t - std::min<uint64_t>(t, kTextureBudget - tex));
+    }
+    void chargeSwap() {
+        swapBytes = static_cast<uint32_t>(swapOverlap(inflightGeom, inflightTex));
+        inflightGeom = std::min<uint64_t>(inflightGeom, kGeometryBudget - geom);
+        inflightTex = std::min<uint64_t>(inflightTex, kTextureBudget - tex);
+    }
 #ifndef __3DS__
     // Host stand-in for the device job slots. update() queues; completeLoads() publishes.
     struct HostJob {
@@ -1639,6 +1654,12 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
     for (uint32_t j=0;j<z.numWarm;++j)
         if (z.warm[z.warmOrder[j]] && z.warmLod[z.warmOrder[j]]==0) restoreHigh(z.warmOrder[j]);
     recountMemory(z);
+    if (z.swapBytes) {
+        // The job scan above counts the entire pending mesh, or the old
+        // allocation if publication put it on the retire list.
+        z.chargeSwap();
+        if (z.swapBytes) { z.frameCountsDirty=true; return true; }
+    }
     // A mesh draw() can submit this frame. makeRoom and the headroom loop must
     // not drop it to free bytes for a read whose replacement is not published yet.
     const float shownDist=tt::render::activeQuality().drawDistance;
@@ -1811,9 +1832,34 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
     const std::array<uint64_t,6> space{z.geom,z.tex,z.inflightGeom,z.inflightTex,z.loadsQueued,z.preload};
     const std::array<float,7> view{z.camEye.x,z.camEye.y,z.camEye.z,z.camTarget.x,z.camTarget.y,z.camTarget.z,
                                    z.vertical.half};
-    if (space!=z.settledSpace || view!=z.settledView) memset(z.settled,0,sizeof(z.settled));
+    bool retry=space!=z.settledSpace || view!=z.settledView;
+#ifdef __3DS__
+    if (z.retryLinear && tt::mem::linearFreeBytes()>=z.retryLinear) retry=true;
+    if (retry || replan) z.retryLinear=0;
+#endif
+    if (retry) memset(z.settled,0,sizeof(z.settled));
     z.settledSpace=space;
     z.settledView=view;
+    // Only borrow for a step down that releases a resource blocking first
+    // coverage. Both the resulting resident set and the overlap must fit.
+    auto canStageSwap=[&](const Chunk& old,const Chunk& far) {
+        if (z.inflightGeom || z.inflightTex) return false;
+        const Bytes holes=missingCoverage();
+        if (!(z.geom+holes.geom>kGeometryBudget && old.geom>far.geom) &&
+            !(z.tex+holes.tex>kTextureBudget && old.tex>far.tex)) return false;
+        if (z.geom-old.geom+uint64_t{far.geom}>kGeometryBudget ||
+            z.tex-old.tex+uint64_t{far.tex}>kTextureBudget ||
+            z.swapOverlap(far.geom,far.tex)>Impl::kSwapReserve) return false;
+#ifdef __3DS__
+        const uint32_t need=kFarHeadroom+far.geom+far.tex;
+        if (tt::mem::linearFreeBytes()<need) {
+            if (!z.retryLinear || need<z.retryLinear) z.retryLinear=need;
+            return false;
+        }
+#endif
+        return true;
+    };
+    bool blockedCoverage=false, queuedDemotion=false;
     // 1 = resident, settled or queued, 0 = loader busy, 2 = retry this chunk later
     // (different LOD in flight or waiting for fence), -1 = retain refused it.
     auto queueLoad=[&](uint16_t i,uint8_t lod,bool detail) -> int {
@@ -1849,15 +1895,21 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
             return 1;
         }
         const bool essential=z.desired[i] && z.inCone[i];
-        if (essential && z.lod[i]!=lod && covered(i)) {
-            // The old and new mesh both stay charged through the swap. If
-            // visible scenery alone rules that out, no fence or read can help:
-            // keep this LOD without evicting anything for it.
+        bool stageSwap=false;
+        if (essential) {
             if (z.settled[i]) return 1;
-            // A step down to far releases space, so it never waits for a hole.
-            const Bytes missing=lod==0 ? missingCoverage() : Bytes{};
+            const bool replacing=covered(i);
+            // A first mesh already belongs to the coverage reserve.
+            const Bytes missing=replacing && lod==0 ? missingCoverage() : Bytes{};
             if (overBudget(d.geom+missing.geom,d.tex+missing.tex)) {
-                if (!fitsOnceIdle(d,missing)) { z.settled[i]=true; return 1; }
+                if (!fitsOnceIdle(d,missing)) {
+                    stageSwap=replacing && demote && canStageSwap(z.chunks[i],d);
+                    if (!stageSwap) {
+                        z.settled[i]=true;
+                        if (!replacing) blockedCoverage=true;
+                        return 1;
+                    }
+                }
                 if (missing.geom || missing.tex) return 2;
             }
         }
@@ -1887,7 +1939,7 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
             if (!cover && (!tt::render::activeQuality().new3ds ||
                 z.geom+z.inflightGeom+d.geom>uint64_t{z.retainGeom}+z.coverGeom ||
                 z.tex+z.inflightTex+d.tex>uint64_t{z.retainTex}+z.coverTex)) return -1;
-        } else {
+        } else if (!stageSwap) {
             const Room room=makeRoom(d.geom,d.tex,dropG,dropT,static_cast<int>(i),true,essential);
             if (room==Room::WaitForFence) return 2;
             if (!essential && room==Room::Full) return -1;
@@ -1904,9 +1956,11 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
         }
 #endif
         z.keepHigh[i]=pin;
+        if (demote && covered(i)) queuedDemotion=true;
         if (detail && lod==0 && !z.keepHigh[i]) ++z.detailReloads;
         ++z.loadsQueued;
         z.inflightGeom+=d.geom; z.inflightTex+=d.tex;
+        if (stageSwap) z.chargeSwap();
 #ifdef __3DS__
         LightLock_Lock(&z.lock);
         // Old 3DS can switch rates with this chunk still resident.
@@ -1932,6 +1986,7 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
     // until the card is down and the cone is at its chosen LOD.
     auto queueOne=[&](uint16_t i, uint8_t lod, bool detail) -> bool {
         const int q=queueLoad(i, lod, detail);
+        if (z.swapBytes) return false;
         // -1 is a non-cone read that did not fit. The cone keeps streaming.
         // 2 leaves slots available for first coverage of other chunks.
         if (q<0) return false;
@@ -1975,6 +2030,14 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
     };
     for (int pass=0; pass<4 && slots; ++pass) {
         for (uint32_t j=0; slots && j<z.numOrder; ++j) slots=consider(z.order[j], pass);
+    }
+    // A demotion considered after first coverage can still open space.
+    // Keep the loading card up until that work has had a chance to finish.
+    if (blockedCoverage && queuedDemotion) {
+        for (uint32_t j=0;j<z.numOrder;++j) {
+            const uint16_t i=z.order[j];
+            if (!covered(i)) z.settled[i]=false;
+        }
     }
     if (z.turnTicks) --z.turnTicks;
     // A pan can keep loading() true for its entire duration. If only distant
@@ -2070,7 +2133,8 @@ bool Zone::loading() const {
     for (uint32_t j=0;j<impl_->numOrder;++j) {
         const uint16_t i=impl_->order[j];
         if (!impl_->inCone[i]) continue; // culled plan chunks fill in behind the card
-        if (!impl_->failed[i] && !(impl_->resident[i] && (impl_->lod[i]==impl_->choice[i] || impl_->settled[i]))) return true;
+        if (impl_->failed[i] || impl_->settled[i]) continue;
+        if (!impl_->resident[i] || impl_->lod[i]!=impl_->choice[i]) return true;
     }
     return false;
 }
@@ -2082,7 +2146,7 @@ bool Zone::cardPending() const {
     if (!impl_ || !impl_->planned) return false;
     for (uint32_t j=0;j<impl_->numOrder;++j) {
         const uint16_t i=impl_->order[j];
-        if (!impl_->card[i] || !impl_->desired[i] || !impl_->inCone[i] || impl_->failed[i]) continue;
+        if (!impl_->card[i] || !impl_->desired[i] || !impl_->inCone[i] || impl_->failed[i] || impl_->settled[i]) continue;
         if (!impl_->resident[i]) return true;
         // A zero-byte far marker completes the far read but covers no pixels.
         // Only wait if this plan actually requests a nonempty near mesh.
@@ -2211,9 +2275,14 @@ int Zone::completeLoads() {
         } else if (j.lod==1 && nearHeld) {
             z.keepHigh[id]=false;
         } else z.keepHigh[id]=false;
-        const Chunk d=modelInfo(z.chunks[id],j.lod);
-        z.inflightGeom-=d.geom;
-        z.inflightTex-=d.tex;
+        if (z.swapBytes) {
+            // A staged swap owns the only outstanding read.
+            z.inflightGeom=z.inflightTex=z.swapBytes=0;
+        } else {
+            const Chunk d=modelInfo(z.chunks[id],j.lod);
+            z.inflightGeom-=d.geom;
+            z.inflightTex-=d.tex;
+        }
         j.used=false;
         ++n;
     }

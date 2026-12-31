@@ -27,7 +27,8 @@ ModelStaging::Result ModelStaging::pump(Model& model, unsigned budget) {
 }
 namespace tt::gpu { void frameSync() { ++render::epoch; ++syncs; } }
 namespace tt::gpu { bool highFrameRate() { return highRate; } }
-namespace tt::mem { unsigned linearFreeBytes() { return (24u << 20) - render::allocated; } }
+static unsigned linearCapacity = 24u << 20;
+namespace tt::mem { unsigned linearFreeBytes() { return linearCapacity - render::allocated; } }
 #include "world/zone.cpp"
 void tt::crash::installForThisThread() {}
 namespace tt::log { void write(const char*, ...) {} }
@@ -485,6 +486,80 @@ static void coverageReserve(bool demotion) {
     assert(!zone.loading() && !syncs);
 }
 
+enum class Pressure { Normal, LowLinear, NoSavings, OverReserve };
+
+// Only 30 bytes remain. Replacing 64 with 40 leaves 54, enough for the
+// missing 50, but neither read fits alongside the visible near mesh.
+static void coverageOverlap(bool textures, Pressure scenario) {
+    profile(true, false);
+    Zone zone;
+    auto& z = plan(zone, 4);
+    resident(z, 0, false);
+    resident(z, 2, false);
+    for (unsigned i = 0; i < 4; ++i) {
+        z.order[z.numOrder++] = i;
+        z.desired[i] = true;
+        z.inCone[i] = i != 3;
+        z.choice[i] = i != 2;
+    }
+    z.card[1] = true;
+    auto& step = z.chunks[0];
+    auto& hole = z.chunks[1];
+    auto& fill = z.chunks[3];
+    hole.lowSize = hole.lowDraws = fill.lowSize = fill.lowDraws = 1;
+    fill.lowGeom = fill.lowTex = 1;
+    const unsigned budget = textures ? Zone::kTextureBudget : Zone::kGeometryBudget;
+    auto& pressure = textures ? z.chunks[2].tex : z.chunks[2].geom;
+    const unsigned extra = scenario == Pressure::OverReserve ? 2u << 20 : 0;
+    pressure = budget - extra - 64 - 30;
+    step.geom = step.tex = 0;
+    step.lowGeom = step.lowTex = 0;
+    (textures ? step.tex : step.geom) = extra + 64;
+    (textures ? step.lowTex : step.lowGeom) = extra + (scenario == Pressure::NoSavings ? 64 : 40);
+    (textures ? hole.lowTex : hole.lowGeom) = 50;
+    if (scenario == Pressure::NoSavings || scenario == Pressure::OverReserve) {
+        // Nothing can help. The card and background fill must still advance.
+        assert(zone.update({}) && !zone.loading() && !zone.cardPending());
+        assert(zone.loadsQueued() == 1 && z.jobs[0].chunk == 3);
+        finishRead(zone, 0);
+        for (int i = 0; i < 130; ++i) {
+            assert(zone.update({}) && !zone.loading() && !zone.cardPending());
+            assert(zone.loadsQueued() == 1 && z.resident[3] && !z.resident[1]);
+            fence(zone);
+        }
+        pressure -= 120;
+        assert(zone.update({}) && zone.loading() && zone.cardPending());
+        assert(z.jobs[0].chunk == 1 && z.jobs[0].state == Impl::Queued);
+        return;
+    }
+    if (scenario == Pressure::LowLinear) {
+        linearCapacity = tt::render::allocated + kFarHeadroom + 39;
+        assert(zone.update({}) && !zone.loading() && !zone.cardPending());
+        assert(!zone.loadsQueued() && zone.chunkLod(0) == 0);
+        linearCapacity = 24u << 20; // only the free linear space changes
+    }
+    assert(zone.update({}) && zone.loading() && zone.cardPending());
+    auto& job = z.jobs[0];
+    assert(zone.loadsQueued() == 1 && job.chunk == 0 && job.lod == 1);
+    assert(zone.update({}) && zone.chunkLod(0) == 0);
+    assert((textures ? z.inflightTex : z.inflightGeom) == 30);
+    assert(z.geom + z.inflightGeom <= Zone::kGeometryBudget);
+    assert(z.tex + z.inflightTex <= Zone::kTextureBudget);
+    draw(zone);
+    job.model.allocate(40);
+    job.state = Impl::Done;
+    assert(zone.update({}) && zone.chunkLod(0) == 1 && zone.cardPending());
+    assert(zone.update({}) && z.retiredBytes == 64 && zone.loadsQueued() == 1);
+    assert((textures ? z.inflightTex : z.inflightGeom) == 54);
+    fence(zone);
+    assert(zone.update({}) && zone.loadsQueued() == 2 && job.chunk == 1);
+    finishRead(zone, 0);
+    assert(zone.chunkLod(1) == 1 && !zone.loading() && !zone.cardPending());
+    assert(zone.loadsQueued() == 3 && job.chunk == 3);
+    finishRead(zone, 0);
+    assert(zone.chunkLod(3) == 1 && !syncs);
+}
+
 static void saturation(bool covered) {
     Zone zone;
     constexpr int count = 9;
@@ -686,6 +761,8 @@ int main() {
         swapBudget(false, textures);
         swapBudget(true, textures);
         settledSwap(textures);
+        for (auto scenario : {Pressure::Normal, Pressure::LowLinear, Pressure::NoSavings, Pressure::OverReserve})
+            coverageOverlap(textures, scenario);
     }
     coverageReserve(false);
     coverageReserve(true);
