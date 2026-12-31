@@ -30,6 +30,28 @@ checks for one arrival at destination, none at quiet and zero drops.
 That expanded test passed in the full boss suite. Removing the CFO
 generator from a temporary copy failed the independent name check.
 
+The Linux network suite passed all 1,628 descriptor vectors, login,
+reconnect, peer visibility and home travel. The sanitized boss tests,
+44 checks in `round_host.sh` including the full view sweep, and all 33
+cases in `tools/boss_test/regressions.py` passed. Groups, platform, pad
+navigation, tutorial, transitions, Cog attacks, Cogdominium, racing,
+clerks, names and interior life passed too. Regenerating the fish and
+star props brought the test data back in sync with the bake check.
+
+These results used an isolated tree with local scratch paths. Five
+regressions needed a second run. Golf needed the collision bake. Estate
+and tailor needed the pinned checkout at their expected paths. Maze and
+Ring loaded stock `OTPGlobals.py` with an empty namespace for its unused
+`panda3d.otp` import. No OTP behavior was tested through that import.
+The stock golf reducer matched 20 native movies. ODE trajectories still
+differed, with mean final position error 3.32.
+
+An extra MiniGolf check outside those suites,
+`tests/test_golf_session_replay.py`, failed to compile with its old
+loader and movie doubles. Its assertions passed only in a test copy
+with current doubles, an update after hole messages and a fresh swing
+sequence for the next course. The tracked replay remains out of date.
+
 Old 3DS, mono, Azahar 2126.2, Linux, 100% clock. The local fixture sent
 a clear before each assignment. The host test controls the exact update
 boundary. Every passing replay below required one board and one arrival
