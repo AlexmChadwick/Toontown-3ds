@@ -262,7 +262,8 @@ struct Zone::Impl {
     uint16_t letterBatches[kMaxChunks] = {}; // letter decals on the richer of the two meshes
     uint8_t choice[kMaxChunks] = {};
     bool failed[kMaxChunks] = {}; // load failed for this plan; retried on the next one
-    // No room beside what is on screen. Reconsider on a plan, space or view change.
+    // No room beside what is on screen. Reconsider on a plan, space or view
+    // change, or when a failed read becomes eligible for retry again.
     bool settled[kMaxChunks] = {};
     std::array<uint64_t, 6> settledSpace{};
     std::array<float, 7> settledView{};
@@ -1491,7 +1492,12 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
         }
     }
     if (!z.planned) return true;
-    if (z.retryCountdown>0 && --z.retryCountdown==0) memset(z.failed,0,sizeof(z.failed));
+    if (z.retryCountdown>0 && --z.retryCountdown==0) {
+        // Failure eligibility feeds the coverage and swap calculations, so the
+        // retry also reconsiders chunks that settled while the read was down.
+        memset(z.failed,0,sizeof(z.failed));
+        memset(z.settled,0,sizeof(z.settled));
+    }
     ++z.tick;
     for (uint32_t j=0;j<z.numOrder;++j)
         if (z.inCone[z.order[j]]) z.seenAt[z.order[j]]=z.tick;

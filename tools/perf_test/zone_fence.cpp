@@ -560,6 +560,65 @@ static void coverageOverlap(bool textures, Pressure scenario) {
     assert(zone.chunkLod(3) == 1 && !syncs);
 }
 
+// A failed first read must not permanently suppress the swap that retries it.
+// The retry timer clears the failure flags, and the settlement cached while
+// the read was down has to be reconsidered with them (QA-20261119-1546 item 1).
+static void failedReadRetry(bool textures) {
+    profile(true, false);
+    Zone zone;
+    auto& z = plan(zone, 4);
+    resident(z, 0, false);
+    resident(z, 2, false);
+    for (unsigned i = 0; i < 3; ++i) {
+        z.order[z.numOrder++] = i;
+        z.desired[i] = true;
+        z.inCone[i] = true;
+        z.choice[i] = i != 2;
+    }
+    z.desired[3] = false; // the background fill stays out of this plan
+    z.card[1] = true;
+    auto& step = z.chunks[0];
+    auto& hole = z.chunks[1];
+    hole.lowSize = hole.lowDraws = 1;
+    const unsigned budget = textures ? Zone::kTextureBudget : Zone::kGeometryBudget;
+    auto& pressure = textures ? z.chunks[2].tex : z.chunks[2].geom;
+    pressure = budget - 64 - 30;
+    step.geom = step.tex = 0;
+    step.lowGeom = step.lowTex = 0;
+    (textures ? step.tex : step.geom) = 64;
+    (textures ? step.lowTex : step.lowGeom) = 40;
+    (textures ? hole.lowTex : hole.lowGeom) = 50;
+    // The hole's first read fails before the first update. The step down that
+    // would make room for it settles while the failure excludes the hole.
+    auto& job = z.jobs[0];
+    job.chunk = 1;
+    job.lod = 1;
+    job.state = Impl::Failed;
+    assert(zone.update({}) && z.failed[1] && z.settled[0] && !zone.loadsQueued());
+    fence(zone);
+    // Once the retry timer expires the step down must queue again: 30 bytes
+    // free plus the 24 it releases cover the 50-byte hole with 4 to spare.
+    bool queued = false;
+    for (int i = 0; i < 60 && !queued; ++i) {
+        assert(zone.update({}));
+        fence(zone);
+        queued = job.state == Impl::Queued && job.chunk == 0 && job.lod == 1;
+    }
+    assert(queued && !z.failed[1] && zone.loading() && zone.cardPending());
+    // Publish the step down; the hole read follows and completes first coverage.
+    job.model.allocate(40);
+    job.state = Impl::Done;
+    assert(zone.update({}) && zone.chunkLod(0) == 1);
+    fence(zone);
+    for (int i = 0; i < 10 && job.state != Impl::Queued; ++i) {
+        assert(zone.update({}));
+        fence(zone);
+    }
+    assert(job.state == Impl::Queued && job.chunk == 1 && job.lod == 1);
+    finishRead(zone, 0);
+    assert(zone.chunkLod(1) == 1 && !zone.loading() && !zone.cardPending() && !syncs);
+}
+
 static void saturation(bool covered) {
     Zone zone;
     constexpr int count = 9;
@@ -772,6 +831,7 @@ int main() {
     coverOrder(false, false);
     coverOrder(false, true);
     coverOrder(true, true);
+    for (bool textures : {false, true}) failedReadRetry(textures);
     assert(!tt::render::allocated);
     std::puts("Zone GPU lifetime: two eyes, replacement charges, eight retirements and ninth eviction PASS");
 }
