@@ -73,7 +73,7 @@ private:
     struct Npc {
         bool active = false;
         u32 doId = 0;
-        char name[32] = {};
+        char name[48] = {}; // Photo Fun puts "Toon N" in front of a full name
         float x = 0, y = 0, z = 0, h = 0;
         float nametagRange = kNametagRange;
         bool hidden = false;

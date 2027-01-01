@@ -7,6 +7,26 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2027-01-01, Photo Fun subject numbers in all six hoods (emulator)
+
+Azahar 2126.2, Old 3DS mode, development `.3dsx`. A local server fixture
+(no stock AI) started Photo Fun from each hood's trolley with the test
+autoplay aiming. Each run took captures every second, which are included
+in these rates.
+
+| Hood | fps | Peak heap KiB | Min linear free KiB | Min VRAM free KiB |
+|---|---|---|---|---|
+| 1000 | 26.5 to 28.0 | 5943 | 15205 | 4194 |
+| 2000 | 25.5 to 28.0 | 5950 | 13482 | 4194 |
+| 3000 | 25.7 to 27.6 | 5936 | 14577 | 4194 |
+| 4000 | 26.7 to 27.9 | 5874 | 15724 | 4194 |
+| 5000 | 26.7 to 28.0 | 5908 | 15458 | 4194 |
+| 9000 | 26.7 to 27.9 | 5848 | 15167 | 4194 |
+
+In the first 12 captures of each run, subjects in view carried their
+"Toon N" tags. The lower screen named the target's number and pose. No emulator panics
+or parse errors. Not run on hardware.
+
 ### 2026-12-30, HQ ride retries and restored visibility
 
 Linux devkitARM with runtime source at `40826bde` built the development `.3dsx` and `.cia`

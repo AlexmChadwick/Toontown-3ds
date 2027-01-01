@@ -137,5 +137,8 @@ int main() {
         assert(tagged(actors, balloons, FVec4_New(x, y - 59, z + 4, 1), x, y, z, name));
         assert(!tagged(actors, balloons, FVec4_New(x, y - 61, z + 4, 1), x, y, z, name));
     }
+    // "Toon N" leaves room for the longest pattern name photo_subjects.cpp passes.
+    const char* full = "Toon 2  Aunt Dee Dee Featherkluger-nugget";
+    assert(actors.spawnLocalNpc(3, full, dna, 0, 0, 0, 0) && !std::strcmp(actors.npcName(3), full));
     return 0;
 }
