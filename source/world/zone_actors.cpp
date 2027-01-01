@@ -18,7 +18,6 @@ namespace {
 constexpr float kDegToRad = 3.14159265f / 180.0f;
 constexpr float kTreasureRadius = 2.0f; // DistributedTreasure.getSphereRadius
 constexpr float kTreasureFadeSec = 1.0f; // treasureFlyTrack: 0.8 s out + 0.2 s
-constexpr float kNametagMaxDistance = 60.0f; // far tags behind buildings are just clutter
 
 u8 treasureKind(u16 classId) {
     switch (classId) {
@@ -114,6 +113,7 @@ void ZoneActors::handleEvent(const net::Event& ev, const net::Client& client) {
         n->y = p->y;
         n->z = p->z;
         n->h = p->h;
+        n->nametagRange = kNametagRange; // a local NPC may have used this slot
         // DistributedNPCScientist: hidden unless the Silly Meter holiday runs; the Toon Hall
         // interior shows the cardboard scientist flats at the same npc_origin anchors instead.
         n->hidden = src->classId == dc::DistributedNPCScientist::kClassId && !client.sillyMeterHoliday();
@@ -207,7 +207,7 @@ void ZoneActors::addBalloons(ui::Balloons& balloons, const C3D_Mtx& proj, const 
         if (!n.active || n.hidden) continue;
         float sx, sy, depth;
         if (ui::projectToScreen(proj, view, n.x, n.y, n.z + n.look.nametagHeight, &sx, &sy, &depth) &&
-            depth < kNametagMaxDistance) {
+            depth < n.nametagRange) {
             const bool talking = speechNpc_ == n.doId && speech_;
             balloons.addSpeaker(sx, sy, n.name, talking ? speech_ : nullptr, talking ? 0.0f : 99.0f, depth,
                                 ui::Balloons::kNameColorNpc, talking && speechReversed_);
@@ -372,7 +372,8 @@ void ZoneActors::setNpcHidden(u32 npc, bool hidden) {
     }
 }
 
-bool ZoneActors::spawnLocalNpc(u32 id, const char* name, const uint8_t* dna, float x, float y, float z, float h) {
+bool ZoneActors::spawnLocalNpc(u32 id, const char* name, const uint8_t* dna, float x, float y, float z, float h,
+                               float nametagRange) {
     if (findNpc(id)) return true;
     Npc* n = nullptr;
     for (Npc& s : npcs_) {
@@ -386,6 +387,7 @@ bool ZoneActors::spawnLocalNpc(u32 id, const char* name, const uint8_t* dna, flo
     n->y = y;
     n->z = z;
     n->h = h;
+    n->nametagRange = nametagRange;
     n->hidden = false;
     ToonDna d;
     if (!parseNetString(dna, net::kDnaSize, &d)) d = defaultToonDna();

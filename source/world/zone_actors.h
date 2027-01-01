@@ -20,6 +20,7 @@ class Place;
 
 class ZoneActors {
 public:
+    static constexpr float kNametagRange = 60.0f; // far tags behind buildings are just clutter
     // The same Place owns the active anchors throughout play.
     bool init(ToonCache* cache, const Place& place);
     // A hood's treasure model by hood id (DistributedCashbotBossTreasure.Models); TT otherwise.
@@ -57,7 +58,9 @@ public:
     void setNpcHidden(u32 npc, bool hidden);
     // A client-side Toon no server object stands for (Movie.playTutorialReward builds its own
     // Tutorial Tom on the street): drawn, animated and given balloons like the zone's NPCs.
-    bool spawnLocalNpc(u32 id, const char* name, const uint8_t* dna, float x, float y, float z, float h);
+    // Its name tag shows nearer than nametagRange.
+    bool spawnLocalNpc(u32 id, const char* name, const uint8_t* dna, float x, float y, float z, float h,
+                       float nametagRange = kNametagRange);
     void despawnLocalNpc(u32 id);
     int shadowPositions(float* xyzs, int maxOut) const; // NPC feet (x, y, z, scale)
     // A named anchor of the zone's .pts sidecar (x, y, z, h). False when the zone has none.
@@ -72,6 +75,7 @@ private:
         u32 doId = 0;
         char name[32] = {};
         float x = 0, y = 0, z = 0, h = 0;
+        float nametagRange = kNametagRange;
         bool hidden = false;
         ToonLook look;
         ToonAvatar avatar;

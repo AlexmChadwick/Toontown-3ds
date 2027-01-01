@@ -8,6 +8,9 @@
 namespace tt::photogame {
 
 constexpr int kMaxPlayers = 4;
+// The lower screen names a target by its number, so the number has to show for the whole walk.
+// The farthest point on any hood's paths is about 161 units from its tripod.
+constexpr float kSubjectTagRange = 200.0f;
 
 struct Assignment {
     int subjectIndex = 0;
