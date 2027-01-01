@@ -620,8 +620,8 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
     drawButtons(v, g);
 }
 
-// InventoryNew's battle button: InventoryButtonUp in image_color (0, 0.6, 1) with white text; a
-// disabled one (Fire without pink slips) in (0.4, 0.4, 0.4).
+// InventoryNew's battle button: InventoryButtonUp in image_color (0, 0.6, 1), or (0.4, 0.4, 0.4) for
+// a disabled one (Fire without pink slips). The opaque navy outline carries the label on both.
 void BattlePanel::smallButton(float x, float y, float w, bool enabled, const char* label) {
     const u32 face = enabled ? kInvPressable : kInvDisabledButton;
     if (invArtReady()) {
@@ -640,7 +640,7 @@ void BattlePanel::smallButton(float x, float y, float w, bool enabled, const cha
         C2D_TextGetDimensions(&t, s, s, &tw, &th);
     }
     drawOutlinedText(t, x + (w - tw) * 0.5f, y + (pad::battle::kSmallH - th) * 0.5f, 0.6f, s,
-                     enabled ? theme::kWhite : theme::rgb(0xD8, 0xD8, 0xD8), theme::rgb(0x00, 0x2A, 0x55, enabled ? 0xFF : 0x80));
+                     enabled ? theme::kWhite : theme::rgb(0xD8, 0xD8, 0xD8), theme::rgb(0x00, 0x2A, 0x55));
 }
 
 void BattlePanel::drawButtons(const world::BattleView& v, const BattleGags& g) {
