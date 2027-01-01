@@ -2068,7 +2068,7 @@ run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware chec
   back to street 2100.
 - **Teleport:** Donald's Dock (`1000.tz`) at 79 draws / 13.7k tris, then Daisy Gardens
   and The Brrrgh load. No PANIC, and no command-buffer guard hits.
-- **Known issue (fixed below):** zone loads ran on the main thread, about 0.4-1.5 s
+- **Known issue:** zone loads ran on the main thread, about 0.4-1.5 s
   (2100.tz took 1.46 s). During a load the fps dropped to 6-18 for about a second.
 
 ### 2026-10-23 - Asynchronous chunk streaming
