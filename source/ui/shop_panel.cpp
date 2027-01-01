@@ -345,7 +345,7 @@ void ShopPanel::draw() {
             const u32 face = !open ? theme::mix(theme::kTrackColors[t], theme::kPaper, 0.82f) : bought ? theme::kYellow
                            : canBuy ? theme::mix(theme::kTrackColors[t], theme::kWhite, 0.6f) : theme::kPaperShade;
             theme::roundRect(x, y, kCellW - 1, kCellH - 1, 4, sel ? theme::kRed : theme::kPaperEdge, 0.5f);
-            const float in = sel ? 2.0f : 1.0f;
+            const float in = sel ? 3.0f : 1.0f;
             theme::roundRect(x + in, y + in, kCellW - 1 - 2 * in, kCellH - 1 - 2 * in, 3, face, 0.52f);
             if (open) {
                 world::GagAtlas::instance().drawIcon(t, l, x + 2, y + 2, 16.0f, 0.54f, canBuy ? 1.0f : 0.45f);

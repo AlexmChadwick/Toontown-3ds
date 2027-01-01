@@ -821,7 +821,7 @@ int main() {
             continue;
         }
         tt::prof::frameBegin();
-        tt::prof::logWindow(autotest.active() ? autotest.label() : "play", profileRun);
+        tt::prof::logWindow(autotest.active() ? autotest.loggedLabel() : "play", profileRun);
         const u64 now = svcGetSystemTick();
         float dt = static_cast<float>(now - lastTick) / SYSCLOCK_ARM11;
         lastTick = now;

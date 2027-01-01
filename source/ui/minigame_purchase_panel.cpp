@@ -317,7 +317,7 @@ void MinigamePurchasePanel::draw() {
             const u32 bg = !open ? theme::mix(theme::kTrackColors[t], theme::kPaper, 0.82f) : hasBought ? theme::kYellow
                          : canBuy ? theme::mix(theme::kTrackColors[t], theme::kWhite, 0.6f) : theme::kPaperShade;
             theme::roundRect(x, y, kCellW - 2, kCellH - 2, 4, sel ? theme::kRed : theme::kPaperEdge, 0.2f);
-            const float in = sel ? 2.0f : 1.0f;
+            const float in = sel ? 3.0f : 1.0f;
             theme::roundRect(x + in, y + in, kCellW - 2 - 2 * in, kCellH - 2 - 2 * in, 3, bg, 0.25f);
             if (open) world::GagAtlas::instance().drawIcon(t, l, x + 2, y + 2, 16.0f, 0.3f, canBuy ? 1.0f : 0.45f);
             C2D_DrawText(&cellText_[t][l], C2D_WithColor, x + (open ? 19 : 6), y + 4, 0.5f, 0.40f, 0.40f, theme::kInk);

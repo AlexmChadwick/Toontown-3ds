@@ -143,7 +143,7 @@ void PageDisguise::draw(float x, float y, float w, float h, const BookDrawContex
     frac = frac < 0 ? 0 : frac > 1 ? 1 : frac;
     theme::roundRect(x + 14, ly, bw, 16, 6, theme::kGreyDark);
     theme::roundRect(x + 15, ly + 1, bw - 2, 14, 5, theme::kPaperShade);
-    if (frac > 0) theme::roundRect(x + 15, ly + 1, (bw - 2) * frac, 14, 5, ready ? theme::kGreen : kDeptInk[dept]);
+    if (frac > 0) theme::roundRect(x + 15, ly + 1, (bw - 2) * frac, 14, 5, ready ? theme::kGreenDark : kDeptInk[dept]);
     ly += 20;
     if (ready) text_.fit(x + 14, ly, theme::kTextSmall, theme::kGreenDark, pw - 20, "Ready for a promotion!");
     focus_.drawHighlight(); // padnav
