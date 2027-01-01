@@ -1,6 +1,7 @@
 #include "render/ui_font.h"
 #include "ui/fishing_panel.h"
 #include "ui/theme.h"
+#include "ui/inventory_art.h"
 #include "ui/fishing_gui_atlas.h"
 #include "core/log.h"
 #include "render/model.h"
@@ -178,6 +179,10 @@ void FishingPanel::draw(const FishingView& v, float contentHeight) {
         C2D_TextGetDimensions(&lines_[slot], scale, scale, &w, &h);
         C2D_DrawText(&lines_[slot], C2D_WithColor, cx - w * 0.5f, y, 0.6f, scale, scale, color);
     };
+    // White over the water or the button art, whose colours change: outlined on every side.
+    auto outlined = [&](int slot, float x, float y, float scale, u32 flags) {
+        drawOutlinedText(lines_[slot], x, y, 0.6f, scale, theme::kWhite, C2D_Color32(0, 0, 0, 0xFF), flags);
+    };
     // The pond behind the dock: sky over water.
     theme::sky(320.0f, contentHeight);
     C2D_DrawRectSolid(0, 150, 0.4f, 320, contentHeight - 150, C2D_Color32(0x3C, 0x8C, 0xC8, 0xFF));
@@ -231,8 +236,7 @@ void FishingPanel::draw(const FishingView& v, float contentHeight) {
     onDock(kFishGuiBucket, kFishGuiDisplayBucket, kLTank, 1.25f);
     drawPart(exitDown_ ? kFishGuiExitDown : kFishGuiExitUp, kExitCx - kExitSize * 0.5f, kExitCy - kExitSize * 0.5f,
              kExitSize, kExitSize * 0.91f, nullptr, 0.58f);
-    text(kLExit, kExitCx - 9, kExitCy + 15, 0.36f, C2D_Color32(0, 0, 0, 0xC0));
-    text(kLExit, kExitCx - 10, kExitCy + 14, 0.36f, theme::kWhite);
+    outlined(kLExit, kExitCx - 10, kExitCy + 14, 0.36f, C2D_AlignLeft);
 
     // The Cast button: red, green while the cast is being adjusted, pink while it can't be used.
     const bool canCast = v.phase == FishingView::kReady || v.phase == FishingView::kResult ||
@@ -267,12 +271,8 @@ void FishingPanel::draw(const FishingView& v, float contentHeight) {
         drawPartRotated(kFishGuiArrowTip, ox + dx * tipH * 0.5f, oy + dy * tipH * 0.5f, tipW, tipH, th, &at);
     }
     C2D_SetTintMode(C2D_TintSolid);
-    // White labels with upstream's black text_shadow.
-    const u32 shadow = C2D_Color32(0, 0, 0, 0xC0);
-    centered(kLCast, kBtnCx + 1, kBtnCy + kBtnSize * 0.5f - 1, 0.5f, shadow);
-    centered(kLCast, kBtnCx, kBtnCy + kBtnSize * 0.5f - 2, 0.5f, theme::kWhite);
-    centered(kLHint, 161, 161, 0.36f, shadow);
-    centered(kLHint, 160, 160, 0.36f, theme::kWhite);
+    outlined(kLCast, kBtnCx, kBtnCy + kBtnSize * 0.5f - 2, 0.5f, C2D_AlignCenter);
+    outlined(kLHint, 160, 160, 0.36f, C2D_AlignCenter);
 }
 
 } // namespace tt::ui
