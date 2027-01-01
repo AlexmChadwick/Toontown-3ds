@@ -32,7 +32,7 @@ void star(float cx, float cy, float r, u32 c) {
 
 // The card's colour: its gag track, or SOS special abilities in gold.
 u32 cardColor(const SosCardDef* def) {
-    if (def && def->track < 7) return theme::kTrackColors[def->track];
+    if (def && def->track < 7) return theme::shopTrackFill(def->track, true);
     return theme::rgb(0xF6, 0xD2, 0x60);
 }
 

@@ -218,7 +218,7 @@ void QuestPanel::drawTalk(const quest::Talk& talk) {
         for (int i = 0; i < talk.numTracks(); i++) {
             const float x = 4 + (i % 2) * 158, y = kCardY + (i / 2) * 40;
             const int t = talk.track(i);
-            const u32 face = t >= 0 && t < gags::kTracks ? theme::kTrackColors[t] : theme::kGrey;
+            const u32 face = t >= 0 && t < gags::kTracks ? theme::shopTrackFill(t, true) : theme::kGrey;
             theme::button(x, y, 154, 36, face, theme::shade(face, 0.6f));
             text(x + 10, y + 7, 0.52f, kInk, 0, t >= 0 && t < gags::kTracks ? theme::kTrackTitles[t] : "?");
         }
