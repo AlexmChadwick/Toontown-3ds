@@ -26,7 +26,7 @@ constexpr u32 kFrameRed = theme::rgb(0xCC, 0x73, 0x73);   // red (0.8, 0.45, 0.4
 constexpr u32 kFrameBrown = theme::rgb(0x85, 0x6B, 0x38); // brown (0.52, 0.42, 0.22)
 constexpr u32 kNormalInk = theme::rgb(0x4C, 0x40, 0x33);  // normalTextColor (0.3, 0.25, 0.2)
 constexpr u32 kDoneInk = theme::rgb(0x00, 0x4C, 0x00);    // textColor once complete (0, 0.3, 0)
-constexpr u32 kRewardRed = theme::rgb(0xCC, 0x4C, 0x4C);  // rewardRed (0.8, 0.3, 0.3)
+constexpr u32 kRewardRed = theme::kRedDark;               // rewardRed, darker for the parchment
 // questProgress, a DirectWaitBar: frameColor, barColor and its text colour.
 constexpr u32 kBarFrame = theme::rgb(0xF1, 0xDF, 0xB4);
 constexpr u32 kBarEdge = theme::rgb(0xA8, 0x94, 0x6C);
