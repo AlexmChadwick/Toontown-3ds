@@ -206,9 +206,10 @@ void purchaseButton(float x, float y, float w, float h, bool enabled, bool down,
                                     rgb(0xF0, 0x8C, 0x17)};
     constexpr PillColors kOff = {rgb(0x7E, 0x60, 0x3A), rgb(0xCC, 0xA8, 0x80), rgb(0xC2, 0x98, 0x6A),
                                  rgb(0xB0, 0x84, 0x58)};
-    // Red: our Cancel beside it (no upstream counterpart), the same shading in quit_button's red.
-    constexpr PillColors kRedBtn = {rgb(0x6A, 0x10, 0x0C), rgb(0xF6, 0x80, 0x6C), rgb(0xE8, 0x48, 0x38),
-                                    rgb(0xC0, 0x2C, 0x20)};
+    // Red: our Cancel beside it (no upstream counterpart). The face stays at #C0392B or
+    // darker so the white label clears 4.5:1 against every strip of the gradient.
+    constexpr PillColors kRedBtn = {rgb(0x6A, 0x10, 0x0C), rgb(0xC0, 0x39, 0x2B), rgb(0xA8, 0x2E, 0x22),
+                                    rgb(0x9C, 0x1E, 0x16)};
     const PillColors& c = !enabled ? kOff : red ? kRedBtn : kOrange;
     const float r = h * 0.24f;
     stripRound(x, y, w, h, r, c.outline, c.outline, c.outline, 0.5f, z);

@@ -351,7 +351,7 @@ void ShopPanel::draw() {
                 world::GagAtlas::instance().drawIcon(t, l, x + 2, y + 2, 16.0f, 0.54f, canBuy ? 1.0f : 0.45f);
             }
             C2D_DrawText(&cellText_[t][l], C2D_WithColor, x + (open ? 19 : 6), y + 4, 0.55f, 0.4f, 0.4f,
-                         !open ? theme::kInkSoft : canBuy || bought ? kInk : theme::kInkSoft);
+                         theme::kInk);
         }
     }
     theme::paper(1, kInfoY - 3, 318, 18, 5.0f);

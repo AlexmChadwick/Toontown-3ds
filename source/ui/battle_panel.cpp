@@ -440,7 +440,7 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         }
         C2D_Text name;
         textCache_.parse(&name, buf_, c.name, 1024);
-        theme::textFit(name, rx, kCogY + 1, 0.36f, c.active ? kInk : kInkSoft, x + kCogW - 3 - rx, 0.6f);
+        theme::textFit(name, rx, kCogY + 1, 0.36f, kInk, x + kCogW - 3 - rx, 0.6f);
         if (mode_ == Mode::Fire && v.phase == world::BattlePhase::Input && fireable(v, i)) {
             // FireCogPanel's avatar buttons: each Cog card is a pink-slip target.
             theme::roundRect(rx - 1, kCogY + 11, 26, 10, 4, theme::kRedDark, 0.57f);
