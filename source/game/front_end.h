@@ -75,7 +75,8 @@ private:
 
     bool tapped(const Button& b) const;
     void text(float x, float y, float scale, u32 color, const char* fmt, ...) __attribute__((format(printf, 6, 7)));
-    void textCentered(const Button& b, float scale, u32 color, const char* s);
+    // outline: 0 for plain text, else an opaque outline colour for a caption over art.
+    void textCentered(const Button& b, float scale, u32 color, const char* s, u32 outline = 0);
     void checkBox(const Button& b, bool on);
     void button(const Button& b, const char* label, bool selected = false, bool enabled = true);
     bool matButton(const Button& b, const char* label, bool selected, bool enabled, bool focused);

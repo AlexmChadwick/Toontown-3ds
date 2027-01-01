@@ -11,6 +11,7 @@
 #include "game/name_check.h"
 #include "game/loading_tips.h"
 #include "game/name_tables.h"
+#include "ui/inventory_art.h"
 #include "ui/laff_meter.h"
 #include "ui/loading_atlas.h"
 #include "ui/mat_room_tracks.h"
@@ -29,6 +30,7 @@ constexpr float kW = 320.0f;
 const u32 kBg = C2D_Color32(0x1E, 0x2A, 0x44, 0xFF);
 const u32 kAccent = C2D_Color32(0xF5, 0xB8, 0x1A, 0xFF);
 const u32 kWhite = C2D_Color32(0xFF, 0xFF, 0xFF, 0xFF);
+const u32 kCaptionOutline = C2D_Color32(0x00, 0x2A, 0x55, 0xFF); // the battle buttons' navy
 const u32 kDim = C2D_Color32(0xA8, 0xB4, 0xCC, 0xFF);
 const u32 kRed = C2D_Color32(0xFF, 0x80, 0x80, 0xFF);
 // Bottom screen: the shared Toontown theme (sky, paper card, cartoon buttons, ink text). The
@@ -223,7 +225,7 @@ void FrontEnd::text(float x, float y, float scale, u32 color, const char* fmt, .
     C2D_DrawText(&t, C2D_WithColor | C2D_WordWrap, x, y, 0.5f, scale, scale, color, kW - x - 8.0f);
 }
 
-void FrontEnd::textCentered(const Button& b, float scale, u32 color, const char* s) {
+void FrontEnd::textCentered(const Button& b, float scale, u32 color, const char* s, u32 outline) {
     C2D_Text t;
     textCache_.parse(&t, textBuf_, s, 4096);
     float w, h;
@@ -232,7 +234,9 @@ void FrontEnd::textCentered(const Button& b, float scale, u32 color, const char*
         scale *= b.w / w;
         C2D_TextGetDimensions(&t, scale, scale, &w, &h);
     }
-    C2D_DrawText(&t, C2D_WithColor, b.x + (b.w - w) * 0.5f, b.y + (b.h - h) * 0.5f, 0.5f, scale, scale, color);
+    const float x = b.x + (b.w - w) * 0.5f, y = b.y + (b.h - h) * 0.5f;
+    if (outline) ui::drawOutlinedText(t, x, y, 0.5f, scale, color, outline);
+    else C2D_DrawText(&t, C2D_WithColor, x, y, 0.5f, scale, scale, color);
 }
 
 // A centred, word-wrapped line inside the waiting / error dialog (drawBottom).
@@ -276,7 +280,7 @@ bool FrontEnd::matButton(const Button& b, const char* label, bool selected, bool
         if (focused) th::roundRing(x - 3, y - 3, w + 6, h + 6, 8, 2, th::kRed, 0.5f);
         // z 0.5: the caption (drawn at 0.5 after it) must pass the depth test over the bar.
         if (!ui::drawMatArt(touching_ && inside(b) ? MatArt::ShuffleDown : MatArt::ShuffleUp, x, y, w, h, 0.5f)) return false;
-        textCentered(Button{x, y, w, h}, 0.56f, kWhite, label);
+        textCentered(Button{x, y, w, h}, 0.56f, kWhite, label, kCaptionOutline);
         return true;
     }
     if (step_ == MakeStep::Species) { // the species' laff-meter head in our body colour on its pill
