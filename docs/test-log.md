@@ -31,9 +31,8 @@ They do not measure device memory or frame time.
 - Memory held the request through an unrelated flip, then released it
   when the peer won the contested card.
 - Cog Thief covered simultaneous goals, both hit reports, a pie drop and
-  reset, another pickup and a confirmed theft. The first test attempted
-  to fire during recovery. The revised test checks that this input is
-  blocked and throws again after recovery.
+  reset, another pickup and a confirmed theft. A throw during recovery is
+  blocked and the next throw after recovery succeeds.
 
 All seven existing game suites passed, including 150 Cannon shots,
 3,840 Ring track lines, 288 Tug forces and 150 Dive frames. The stock

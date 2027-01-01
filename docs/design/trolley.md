@@ -1,6 +1,5 @@
 # Trolley and minigames: protocol and client spec
 
-Status: design, Phase 4+. Research only, nothing here is implemented or tested yet.
 Upstream is the specification. Python paths are relative to `ref/open-toontown/toontown/`
 unless they start with `etc/` (= `ref/open-toontown/etc/`) or `phase_` (= `ref/resources/`).
 Line numbers are as of the 2026-10-23 clone. `docs/design/playground.md` section 4 has a

@@ -1,19 +1,10 @@
 # QA-20261119-1465 verification
 
-The [feature audit](feature-gap-3ds.md) keeps the original 84 rows in order.
-The new rows start at 85. The review used Open Toontown
-`2b366a23c8535573b24ce1b77474b5700f474630` and the native client on
-`claude/feature-gap-3ds-r2-20261230`. Findings 1 through 17 correct the
-audit. The seven Partial trolley games, estate door and kart accessory
-gaps remain gameplay work. Findings 18 through 20 change the client.
-
 ## Findings and checks
 
-Numbers in the first column refer to the report. A source check compares
-the reachable player action and messages with the named stock code. For
-runtime results and emulator limits see the [test log](test-log.md).
-Follow-up `84ae513e` checks one arrival per trip, no dropped events and
-independent request and generated-seat cases for findings 18, 20 and 26.
+A source check compares the reachable player action and messages with the
+named stock code. For runtime results and emulator limits see the
+[test log](test-log.md).
 
 | Finding | Commit | Check |
 |---|---|---|
