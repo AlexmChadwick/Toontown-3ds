@@ -28,8 +28,8 @@ constexpr float kFrameR = 7.0f, kFramePad = 4.0f;
 const u32 kFocus = theme::kScRollover;
 const u32 kPressed = theme::kScPressed;
 const u32 kText = theme::kScText;
-const u32 kTextLocked = C2D_Color32(0x66, 0x66, 0x66, 0xFF); // textDisabledColor 0.4
-const u32 kTitle = theme::kBlueDark;
+const u32 kTextLocked = C2D_Color32(0x48, 0x48, 0x48, 0xFF); // readable on the pressed row too
+const u32 kTitle = theme::kInk;
 
 float rowTextW(bool isMenu) { return ChatMenu::kW - 2 * kMarginX - 12.0f - kScrollBarW - (isMenu ? kArrowW : 0.0f); }
 

@@ -51,7 +51,7 @@ constexpr u32 kScRollover = rgb(0x87, 0xE6, 0x87);
 constexpr u32 kScPressed = rgb(0x79, 0xD4, 0x79); // rollover * 0.92 (luma)
 constexpr u32 kScMenuOpen = rgb(0x6E, 0xC2, 0x6E); // menuHolderActiveColor: rollover * 0.84
 constexpr u32 kScText = rgb(0x00, 0x00, 0x00);
-constexpr u32 kScArrow = rgb(0x80, 0x80, 0xFF);
+constexpr u32 kScArrow = kBlueDark; // arrowColor is under 3:1 on every row face
 // ToontownBattleGlobals.TrackColors (Toon-Up, Trap, Lure, Sound, Throw, Squirt, Drop).
 constexpr u32 kTrackColors[7] = {rgb(211, 148, 255), rgb(249, 255, 93), rgb(79, 190, 76),  rgb(93, 108, 239),
                                  rgb(255, 145, 66),  rgb(255, 65, 199), rgb(67, 243, 255)};
