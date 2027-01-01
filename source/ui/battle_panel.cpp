@@ -614,8 +614,7 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
             C2D_TextGetDimensions(&n, ns, ns, &nw, &nh);
             // text_pos (0.07, -0.04), right-aligned: the count sits in the bottom-right corner.
             drawOutlinedText(n, x + kCellW - 3 - nw, y + h - nh + 1, 0.6f, ns,
-                             ok[t][l] ? theme::kWhite : theme::rgb(0xFF, 0xFF, 0xFF, 0x60),
-                             ok[t][l] ? theme::rgb(0x00, 0x2A, 0x55) : theme::rgb(0x20, 0x20, 0x20, 0x60));
+                             theme::kWhite, ok[t][l] ? theme::rgb(0x00, 0x2A, 0x55) : theme::rgb(0x20, 0x20, 0x20));
         }
     }
     drawButtons(v, g);
