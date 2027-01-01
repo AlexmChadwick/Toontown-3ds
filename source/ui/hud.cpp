@@ -314,7 +314,7 @@ void Hud::drawFishCatch(const FishingView& f) {
         C2D_DrawRectSolid(rx, ry, 0.52f, rw, rh, C2D_Color32f(1.0f, 1.0f, 0.749f, 1.0f));
         drawFishPhoto(f.genus, rx, ry, rw, rh, 0.55f);
         textAt(kName, cx, cy - 0.35f * k, 0.06f, ink);       // text_pos (0, 0.35)
-        if (f.newEntry) textAt(kExtra, cx, cy - 0.26f * k, 0.08f, C2D_Color32f(0.2f, 0.8f, 0.4f, 1.0f));
+        if (f.newEntry) textAt(kExtra, cx, cy - 0.26f * k, 0.08f, theme::kGreenDark);
         textAt(kWeight, cx, cy + 0.28f * k, 0.05f, ink);
         textAt(kValue, cx, cy + 0.35f * k, 0.05f, ink);
     } else {
@@ -428,13 +428,12 @@ void Hud::draw(C3D_RenderTarget* top, const HudValues& v) {
     }
     if (v.golfExit && golfBuf_) {
         // frame2D (scale 1.1): the quit button at (0.95, -0.69), QuitBtn_UP with its sign-font label
-        // (white, black shadow). 1 aspect2d unit = 120 px.
+        // in ink. 1 aspect2d unit = 120 px.
         C2D_SceneBegin(top);
         C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
         const float bx = 200.0f + 0.95f * 1.1f * 120.0f, by = 120.0f + 0.69f * 1.1f * 120.0f;
         theme::pill(bx - 38.0f, by - 9.0f, 76.0f, 18.0f, theme::Pill::Yellow);
-        theme::textCentered(golfExit_, bx + 0.75f, by - 6.25f, 0.42f, C2D_Color32(0, 0, 0, 0xFF), 70.0f);
-        theme::textCentered(golfExit_, bx, by - 7.0f, 0.42f, C2D_Color32(0xFF, 0xFF, 0xFF, 0xFF), 70.0f);
+        theme::textCentered(golfExit_, bx, by - 7.0f, 0.42f, theme::pillInk(theme::Pill::Yellow), 70.0f);
         C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
     }
     if (v.bonusText && v.bonusText[0] && bonusBuf_) {
