@@ -799,9 +799,12 @@ ModelStaging::Result ModelStaging::pump(Model& dst, u32 budgetUs) {
                 }
                 const u32 total = C3D_TexCalcTotalSize(tex->size, tex->maxLevel);
                 if (total != e.dataSize || !texBytes_) {
-                    mem::LinearGuard g;
-                    C3D_TexDelete(tex);
+                    {
+                        mem::LinearGuard g;
+                        C3D_TexDelete(tex);
+                    }
                     *tex = C3D_Tex{};
+                    // unload takes the same nonrecursive lock.
                     dst.unload();
                     reset();
                     return Result::Error;
