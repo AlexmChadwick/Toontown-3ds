@@ -50,11 +50,35 @@ clang++ -Itools/perf_test/fence_stubs -Itools/perf_test/loader_stubs -D__3DS__ "
     tools/perf_test/zone_fence.cpp source/world/collision.cpp -o "$OUT/zone_fence"
 "$OUT/zone_fence"
 # Boot streams without frames, so the shared upload allowance starts with the loop.
-awk '
-    /^[[:space:]]*place\.zone\(\)\.paceUploads\(\);/ { paced = 1 }
-    /^[[:space:]]*while \(aptMainLoop\(\)\)/ { ready = paced; exit }
-    END { exit !ready }
-' source/main.cpp
+# Comments are stripped first: a disabled call must not satisfy the guard.
+startupGuard() {
+    python3 -I -B tools/perf_test/strip_comments.py "$1" | awk '
+        /^[[:space:]]*place\.zone\(\)\.paceUploads\(\);/ { paced = 1 }
+        /^[[:space:]]*while \(aptMainLoop\(\)\)/ { ready = paced; exit }
+        END { exit !ready }
+    '
+}
+startupGuard source/main.cpp
+# Negative tests: a line-commented or block-commented call must fail the guard.
+python3 -I -B - source/main.cpp "$OUT" <<'EOF'
+import sys
+text = open(sys.argv[1]).read()
+call = 'place.zone().paceUploads();'
+assert text.count(call) == 1
+lines = text.split('\n')
+at = next(i for i, line in enumerate(lines) if call in line)
+mutant = lines[:]
+mutant[at] = '// ' + mutant[at]
+open(sys.argv[2] + '/main_line_comment.cpp', 'w').write('\n'.join(mutant))
+mutant = lines[:at] + ['/*'] + lines[at:at + 1] + ['*/'] + lines[at + 1:]
+open(sys.argv[2] + '/main_block_comment.cpp', 'w').write('\n'.join(mutant))
+EOF
+for mutant in main_line_comment main_block_comment; do
+    if startupGuard "$OUT/$mutant.cpp"; then
+        echo "startup guard accepted a commented-out paceUploads call: $mutant" >&2
+        exit 1
+    fi
+done
 .venv/bin/python -I -B tools/factory_test/run_test.py > "$OUT/factory.log" 2>&1
 clang++ "${FLAGS[@]}" tools/perf_test/facility.cpp source/world/level_spec.cpp -o "$OUT/facility"
 "$OUT/facility"
