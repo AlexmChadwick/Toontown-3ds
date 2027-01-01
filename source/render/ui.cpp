@@ -825,8 +825,8 @@ void Ui::drawToon(const State& s, const Context& c) {
     static const char* const kTargets[3] = {"Body", "Shirt", "Shorts"};
     for (int i = 0; i < 3; i++) {
         const bool on = i == s.colorTarget;
-        theme::button(8 + i * 102, 8, 98, 30, on ? theme::kYellow : theme::kBlue,
-                      on ? theme::kYellowDark : theme::kBlueDark);
+        theme::button(8 + i * 102, 8, 98, 30, on ? theme::kYellow : theme::kBlueDark,
+                      on ? theme::kYellowDark : theme::shade(theme::kBlueDark, 0.72f));
         text(16 + i * 102, 12, 0.52f, on ? theme::kInk : theme::kWhite, "%s", kTargets[i]);
     }
     const int sel = s.colorTarget == 0 ? s.bodyColor : s.colorTarget == 1 ? s.shirtColor : s.bottomColor;

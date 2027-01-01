@@ -55,7 +55,7 @@ void ClosetPanel::draw() {
     C2D_DrawText(&body_, C2D_WithColor, 12, 70, 0.5f, 0.45f, 0.45f, th::kInk);
     th::button(160, 196, 76, 36, th::kGreen, th::kGreenDark, false, 7.0f);
     th::button(240, 196, 76, 36, th::kRed, th::kRedDark, false, 7.0f);
-    th::textCentered(done_, 198, 204, 0.52f, th::kWhite, 70);
+    th::textCentered(done_, 198, 204, 0.52f, th::kInk, 70);
     th::textCentered(cancel_, 278, 204, 0.5f, th::kWhite, 70);
     focus_.drawHighlight();
 }

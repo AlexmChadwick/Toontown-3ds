@@ -286,7 +286,7 @@ void TailorPanel::draw() {
     C2D_DrawText(&hintText_, C2D_WithColor, 10, 175, 0.5f, 0.4f, 0.4f, th::kInkSoft);
     th::button(160, kButtonY, 76, 36, th::kGreen, th::kGreenDark, false, 7.0f);
     th::button(240, kButtonY, 76, 36, th::kRed, th::kRedDark, false, 7.0f);
-    th::textCentered(doneText_, 198, kButtonY + 8, 0.52f, th::kWhite, 70);
+    th::textCentered(doneText_, 198, kButtonY + 8, 0.52f, th::kInk, 70);
     th::textCentered(cancelText_, 278, kButtonY + 8, 0.5f, th::kWhite, 70);
     focus_.drawHighlight(); // padnav
 }
