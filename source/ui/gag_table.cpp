@@ -18,11 +18,10 @@ void drawGagTable(PageText& text, const GagTableData& d, float x, float y, float
         const u32 col = theme::kTrackColors[t];
         // The track label: InventoryNew's coloured track row. A track still to earn keeps its
         // colour (upstream tints every row; only the gag buttons are hidden), faded.
-        const u32 face = have ? col : theme::mix(col, theme::kPaper, 0.55f);
+        const u32 face = theme::shopTrackFill(t, have);
         theme::roundRect(x, ry, kPillW, cellH, 5, theme::shade(face, 0.72f));
         theme::roundRect(x + 1, ry + 1, kPillW - 2, cellH - 3, 4, face);
-        text.fit(x + 6, ry + (cellH - 15.0f) * 0.5f, theme::kTextSmall, have ? theme::kInk : theme::kInkSoft,
-                 kPillW - 10, "%s", theme::kTrackTitles[t]);
+        text.fit(x + 6, ry + (cellH - 15.0f) * 0.5f, theme::kTextSmall, theme::kInk, kPillW - 10, "%s", theme::kTrackTitles[t]);
         const uint16_t exp = d.exp ? d.exp[t] : 0;
         if (!have) {
             theme::roundRect(cellsX, ry, cellW * gags::kLevels - 1, cellH, 4, theme::mix(col, theme::kPaper, 0.82f));
@@ -38,7 +37,7 @@ void drawGagTable(PageText& text, const GagTableData& d, float x, float y, float
                 }
             }
             text.fit(cellsX + 2, ry + (cellH - 14.0f) * 0.5f, theme::kTextTiny,
-                     t == d.trainingTrack ? theme::shade(col, 0.55f) : theme::kInkSoft, t == d.trainingTrack ? 48 : 0,
+                     t == d.trainingTrack ? theme::shade(col, 0.40f) : theme::kInk, t == d.trainingTrack ? 48 : 0,
                      "%s", note);
             if (t == d.trainingTrack)
                 text.right(x + w, ry + (cellH - 14.0f) * 0.5f, theme::kTextTiny, theme::kInkSoft, kExpW, "%d/15",
