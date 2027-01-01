@@ -206,8 +206,8 @@ void Book::draw(const BookDrawContext& bdc) {
         theme::textCentered(nextText_, 248, 4, 0.42f, kGoldText, 48, 0.5f);
     }
     if (closeEnabled_) {
-        theme::roundRect(284, 2, 32, 20, 6, theme::kRedDark, 0.41f);
-        theme::roundRect(285, 2, 30, 18, 5, theme::kRed, 0.41f);
+        theme::roundRect(284, 2, 32, 20, 6, theme::shade(theme::kRedDark, 0.72f), 0.41f);
+        theme::roundRect(285, 2, 30, 18, 5, theme::kRedDark, 0.41f);
         theme::textCentered(closeText_, 300, 3, 0.5f, kWhite, 26, 0.5f);
     }
 

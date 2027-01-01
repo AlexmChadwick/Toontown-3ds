@@ -460,7 +460,7 @@ void ServiceClerkPanel::draw() {
     line(0, 14, 9, 0.62f, theme::kRedDark);
     if (strings_[2][0]) { // the AI's deadline, like the battle timer
         const bool low = second_ <= 10;
-        theme::roundRect(268, 9, 40, 20, 7, low ? theme::kRed : theme::kYellow);
+        theme::roundRect(268, 9, 40, 20, 7, low ? theme::kRedDark : theme::kYellow);
         theme::textCentered(texts_[2], 288, 10, theme::kTextBody, low ? theme::kWhite : theme::kInk, 36);
     }
     drawJarIcon(13, 29, 18); // our jellybeans (InventoryPage.moneyDisplay's jar)

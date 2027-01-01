@@ -267,7 +267,7 @@ void TailorPanel::draw() {
     // Upstream shows no clock here; the AI's deadline only shows in its last 30 seconds.
     const int32_t remain = int32_t(deadlineMs_ - nowMs_);
     if (remain < 30000) {
-        th::roundRect(212, 8, 100, 20, 7, th::kRed);
+        th::roundRect(212, 8, 100, 20, 7, th::kRedDark);
         th::textCentered(timerText_, 262, 10, 0.42f, th::kWhite, 94);
     }
     const float frameW = 140, frameH = frameW / matArtAspect(MatArt::ShuffleFrame);
@@ -285,7 +285,7 @@ void TailorPanel::draw() {
     th::roundRect(4, 172, 312, 20, 6, th::mix(th::kPaper, th::kSkyBottom, 0.3f));
     C2D_DrawText(&hintText_, C2D_WithColor, 10, 175, 0.5f, 0.4f, 0.4f, th::kInkSoft);
     th::button(160, kButtonY, 76, 36, th::kGreen, th::kGreenDark, false, 7.0f);
-    th::button(240, kButtonY, 76, 36, th::kRed, th::kRedDark, false, 7.0f);
+    th::button(240, kButtonY, 76, 36, th::kRedDark, th::shade(th::kRedDark, 0.72f), false, 7.0f);
     th::textCentered(doneText_, 198, kButtonY + 8, 0.52f, th::kInk, 70);
     th::textCentered(cancelText_, 278, kButtonY + 8, 0.5f, th::kWhite, 70);
     focus_.drawHighlight(); // padnav
