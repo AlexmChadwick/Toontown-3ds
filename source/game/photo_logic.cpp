@@ -360,10 +360,34 @@ PhotoShotResult Simulation::evaluateShot(int playerIdx, float camX, float camY, 
     return res;
 }
 
+const char* poseLabel(const char* clip) {
+    // Every clip in PhotoGameGlobals.py ANIMATIONS and MOVEMODES.
+    static constexpr const char* kLabels[][2] = {
+        {"wave", "Waving"},
+        {"walk", "Walking"},
+        {"run", "Running"},
+        {"slip-forward", "Slipping"},
+        {"shrug", "Shrugging"},
+        {"sad-walk", "Walking sadly"},
+        {"swim", "Swimming"},
+        {"jump", "Jumping"},
+        {"running-jump", "Running jump"},
+        {"bow", "Bowing"},
+        {"happy-dance", "Dancing"},
+        {"angry", "Angry"},
+        {"applause", "Clapping"},
+        {"confused", "Confused"},
+        {"catch-run", "Running to catch"},
+    };
+    for (const auto& entry : kLabels)
+        if (!std::strcmp(entry[0], clip)) return entry[1];
+    return clip;
+}
+
 void Simulation::targetLabel(int index, char (&label)[64]) const {
     const auto& target = assignments[index];
     std::snprintf(label, sizeof(label), "L/R %d/%d  Toon %d  %s", index + 1, kOnscreenAssignments,
-                  target.subjectIndex + 1, target.poseName);
+                  target.subjectIndex + 1, poseLabel(target.poseName));
 }
 
 bool Simulation::recordAttempt(int playerIdx, int assignmentIdx, float stars) {

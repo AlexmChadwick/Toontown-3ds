@@ -36,6 +36,9 @@ struct PhotoShotResult {
     bool newHighScore = false;
 };
 
+// What the player reads for an upstream clip name ("sad-walk").
+const char* poseLabel(const char* clip);
+
 class Simulation {
 public:
     int numPlayers = 1;

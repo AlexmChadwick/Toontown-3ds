@@ -800,9 +800,9 @@ not strand the player.
 - **Status:** Done. Builds with 0 warnings on devkitARM; host test passes assignments, film counts, and team + high-scorer scoring against upstream Python.
 - **Implementation:**
   - Logic: `source/game/photo_logic.{h,cpp}`: film roll limit (32 in TTC), subject/pose assignment score evaluation (1..5 stars), team + highest scorer bonus.
-  - Host test: `tools/photo_test/` validates photo assignment matching, star scoring, and team payout against `photo_ref.py`.
+  - Host test: `tools/photo_test/` validates photo assignment matching, star scoring, and team payout against `photo_ref.py`. `tools/games2_test/labels_test.cpp` checks every subject's tag in each hood for a whole game.
   - Network: `source/net/client.{h,cpp}` handles `newAIPhotoScore`, and sends `newClientPhotoScore`, `filmOut`. Registered in `tools/dcgen/dcgen.py` (DC hash 547155168).
-  - Runtime: `source/game/photo_game.{h,cpp}`: Circle Pad viewfinder camera pan/tilt, A button photo capture, centering accuracy calculation, bottom-screen assignments and film counter.
+  - Runtime: `source/game/photo_game.{h,cpp}`: Circle Pad viewfinder camera pan/tilt, A button photo capture, centering accuracy calculation, bottom-screen assignments and film counter. L/R page through the five targets, each named by subject number and pose. `source/game/photo_subjects.{h,cpp}` walks the hood's subjects with their numbers in front of their names. Those name tags show out to `kSubjectTagRange` (200 units) instead of the 60 units of other NPCs.
   - Assets: `photo_scene.ttm`, `photo_subject.ttm` baked into `sdmc-out/3ds/toontown3ds/data/minigames/`.
 - **What differs from upstream:** Viewfinder controls mapped to Circle Pad for smooth analog camera pan/tilt.
 - **What to verify in Azahar:** Force `minigame-id 16`; board trolley; pan viewfinder with Circle Pad and snap photos with A; verify assignment star rating and team score payout.

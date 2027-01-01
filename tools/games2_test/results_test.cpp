@@ -179,8 +179,24 @@ static void photoResults() {
         sim.targetLabel(i, label);
         std::snprintf(subject, sizeof(subject), "Toon %d", sim.assignments[i].subjectIndex + 1);
         assert(std::strstr(label, subject) && sim.assignments[i].poseName[0]);
-        assert(std::strstr(label, sim.assignments[i].poseName));
+        assert(std::strstr(label, photogame::poseLabel(sim.assignments[i].poseName)));
     }
+    for (const unsigned hood : {1000u, 2000u, 3000u, 4000u, 5000u, 9000u}) {
+        const auto* data = photogame::getHoodPhotoData(hood);
+        for (int set = 0; set < data->numPoseSets; ++set) {
+            for (int i = 0; i < data->poseSets[set].numPoses; ++i) {
+                const char* clip = data->poseSets[set].poses[i].name;
+                if (!clip) continue;
+                const char* name = photogame::poseLabel(clip);
+                assert(name[0] >= 'A' && name[0] <= 'Z' && !std::strchr(name, '-'));
+                std::strcpy(sim.assignments[0].poseName, clip);
+                char label[64];
+                sim.targetLabel(0, label);
+                assert(std::strstr(label, name) && std::strlen(label) <= 36);
+            }
+        }
+    }
+    sim.init(mg.numParticipants, 2000, 3);
     const int local = mg.participantSlot(42);
     assert(sim.submitAIScore(mg.participantSlot(43), 0, 5));
     assert(sim.recordAttempt(local, 0, 4));
