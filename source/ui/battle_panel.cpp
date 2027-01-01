@@ -557,7 +557,8 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
         invTintBegin();
         drawInvMenu(pad::battle::kFrameX, pad::battle::kFrameY, pad::battle::kFrameW, pad::battle::kFrameH, 0.5f);
         for (int t = 0; t < gags::kTracks; t++) {
-            drawInvRow(pad::battle::kRowX, rowY[t], pad::battle::kRowW, rowH[t], kGridX, 0.52f, theme::kTrackColors[t]);
+            drawInvRow(pad::battle::kRowX, rowY[t], pad::battle::kRowW, rowH[t], kGridX, 0.52f,
+                       theme::shopTrackFill(t, owned[t]));
             for (int l = 0; l < levels[t]; l++) {
                 // makePressable: Up (Rollover under the focus) in PressableImageColor; makeUnpressable:
                 // Flat in UnpressableImageColor.
@@ -570,7 +571,8 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
     } else {
         theme::paper(1, kGridY - 3, kW - 2, kGridH + 4, 5.0f);
         for (int t = 0; t < gags::kTracks; t++) {
-            theme::roundRect(pad::battle::kRowX, rowY[t], pad::battle::kRowW, rowH[t], 4, theme::kTrackColors[t], 0.52f);
+            theme::roundRect(pad::battle::kRowX, rowY[t], pad::battle::kRowW, rowH[t], 4,
+                             theme::shopTrackFill(t, owned[t]), 0.52f);
             for (int l = 0; l < levels[t]; l++)
                 theme::roundRect(cellX(l), rowY[t], kCellW, rowH[t], 4, ok[t][l] ? kInvPressable : theme::kGrey, 0.54f);
         }
@@ -589,7 +591,7 @@ void BattlePanel::drawGagGrid(const world::BattleView& v, const BattleGags& g) {
             ls *= room / lw;
             C2D_TextGetDimensions(&label, ls, ls, &lw, &lh);
         }
-        drawOutlinedText(label, pad::battle::kRowX + 4, y + (h - lh) * 0.5f, 0.56f, ls, theme::rgb(0x33, 0x33, 0x33),
+        drawOutlinedText(label, pad::battle::kRowX + 4, y + (h - lh) * 0.5f, 0.56f, ls, kInk,
                          owned[t] ? theme::kWhite : theme::rgb(0xFF, 0xFF, 0xFF, 0x90));
         if (!levels[t]) continue;
         // The icons stay inside their cells and the outlined counts end
@@ -682,7 +684,7 @@ void BattlePanel::drawSos(const world::BattleView& v) {
         const SosCardDef* def = findSosCard(e.npcId);
         const bool ok = sosCallable(v, first + i);
         const float cx = pad::battle::kCardX + (i % 4) * (pad::battle::kCardW + pad::battle::kCardGap), cy = pad::battle::kCardY + (i / 4) * (pad::battle::kCardH + pad::battle::kCardGap);
-        const u32 col = def && def->track < 7 ? theme::kTrackColors[def->track] : theme::rgb(0xF6, 0xD2, 0x60);
+        const u32 col = def && def->track < 7 ? theme::shopTrackFill(def->track, true) : theme::rgb(0xF6, 0xD2, 0x60);
         theme::roundRect(cx, cy, pad::battle::kCardW, pad::battle::kCardH, 6, ok ? theme::shade(col, 0.6f) : theme::kGreyDark);
         theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, pad::battle::kCardH - 2, 5, ok ? theme::kPaper : theme::kGrey);
         // Sound's blue is too dark under ink: its header stays paper over a line in the track colour.
