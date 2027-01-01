@@ -334,10 +334,8 @@ void ShopPanel::draw() {
     for (int t = 0; t < gags::kTracks; t++) {
         const float y = kGridY + t * kCellH;
         theme::roundRect(kNameX, y + 1, kGridX - kNameX - 3, kCellH - 3, 4,
-                         profile_.trackAccess[t] ? theme::kTrackColors[t]
-                                                 : theme::mix(theme::kTrackColors[t], theme::kPaper, 0.55f));
-        C2D_DrawText(&trackText_[t], C2D_WithColor, kNameX + 4, y + 4, 0.5f, 0.4f, 0.4f,
-                     profile_.trackAccess[t] ? kInk : theme::kInkSoft);
+                         theme::shopTrackFill(t, profile_.trackAccess[t]));
+        C2D_DrawText(&trackText_[t], C2D_WithColor, kNameX + 4, y + 4, 0.5f, 0.4f, 0.4f, kInk);
         for (int l = 0; l < kCols; l++) {
             const float x = kGridX + l * kCellW;
             const bool open = profile_.trackAccess[t] && shop::expLevel(t, profile_.experience[t]) >= l;
@@ -352,13 +350,12 @@ void ShopPanel::draw() {
             if (open) {
                 world::GagAtlas::instance().drawIcon(t, l, x + 2, y + 2, 16.0f, 0.54f, canBuy ? 1.0f : 0.45f);
             }
-            C2D_DrawText(&cellText_[t][l], C2D_WithColor, x + (open ? 19 : 6), y + 4, 0.55f, 0.4f, 0.4f,
-                         !open ? theme::kInkSoft : canBuy || bought ? kInk : theme::kInkSoft);
+            C2D_DrawText(&cellText_[t][l], C2D_WithColor, x + (open ? 19 : 6), y + 4, 0.55f, 0.4f, 0.4f, kInk);
         }
     }
     theme::paper(1, kInfoY - 3, 318, 18, 5.0f);
     C2D_DrawText(&infoText_, C2D_WithColor, 6, kInfoY - 1, 0.5f, 0.42f, 0.42f,
-                 note_[0] ? theme::kRed : theme::kGreenDark);
+                 note_[0] ? theme::kRedDark : theme::kGreenDark);
     const bool canSell = cart_.bought(selTrack_, selLevel_) > 0;
     const bool canAdd = shop::canBuy(profile_, cart_.inv, cart_.money, selTrack_, selLevel_) == shop::Buy::Ok;
     // PurchaseBase.pointDisplay: our jellybeans on the Jar, between [+] and Done.
