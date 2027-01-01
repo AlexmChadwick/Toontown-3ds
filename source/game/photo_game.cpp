@@ -25,10 +25,18 @@ float padAxis(int v) {
 
 } // namespace
 
-bool PhotoGame::init(const char* root, unsigned hood, uint32_t gameDoId) {
+bool PhotoGame::init(const char* root, unsigned hood, uint32_t gameDoId,
+                     const uint32_t* participants, int numParticipants, uint32_t localAvId) {
     (void)root;
     const auto* data = photogame::getHoodPhotoData(hood);
-    sim_.init(1, hood, gameDoId);
+    numParticipants_ = numParticipants >= 1 && numParticipants <= net::kMinigamePlayers
+        ? numParticipants : 1;
+    localSlot_ = 0;
+    for (int i = 0; i < numParticipants_; ++i) {
+        participants_[i] = participants ? participants[i] : 0;
+        if (participants_[i] == localAvId) localSlot_ = i;
+    }
+    sim_.init(numParticipants_, hood, gameDoId);
     swivel_.h = data->startH;
     swivel_.p = data->startP;
     if (data->hasRoot) {
@@ -90,16 +98,16 @@ void PhotoGame::update(net::Client& client, const circlePosition& pad, u32 keysD
         fire = (keysDown & KEY_A) != 0;
     }
 
-    if (fire && sim_.filmUsed[0] < sim_.maxFilm) {
+    if (fire && sim_.filmUsed[localSlot_] < sim_.maxFilm) {
         const photogame::PhotoShotResult shot =
-            sim_.evaluateShot(0, eyeX_, eyeY_, eyeZ_, swivel_.h, swivel_.p, elapsed_);
+            sim_.evaluateShot(localSlot_, eyeX_, eyeY_, eyeZ_, swivel_.h, swivel_.p, elapsed_);
         shotCooldown_ = kAutoShotCooldownSec;
         if (shot.assignmentIndex >= 0 && shot.newHighScore) {
             client.sendPhotoScore(static_cast<uint8_t>(shot.subjectIndex), shot.poseName, shot.stars);
             TT_LOG("mgpass: photo score subject=%d pose=%s stars=%.0f", shot.subjectIndex, shot.poseName, shot.stars);
         }
         // Upstream sends filmOut once, when the last frame is used (__testCollisions).
-        if (sim_.filmUsed[0] == sim_.maxFilm) {
+        if (sim_.filmUsed[localSlot_] == sim_.maxFilm) {
             client.sendPhotoFilmOut();
             TT_LOG("mgpass: photo film out");
         }
@@ -107,8 +115,12 @@ void PhotoGame::update(net::Client& client, const circlePosition& pad, u32 keysD
 }
 
 void PhotoGame::onAIScore(uint32_t avId, uint8_t assignment, float stars) {
-    if (sim_.submitAIScore(avId, 0, assignment, stars)) {
-        TT_LOG("mgpass: photo AI score assignment=%u stars=%.0f", assignment, stars);
+    // Map the broadcasting avatar to its participant slot so per-player bonus
+    // scores land on the right player, not always slot 0.
+    const int slot = slotFor(avId);
+    if (slot < 0) return;
+    if (sim_.submitAIScore(avId, slot, assignment, stars)) {
+        TT_LOG("mgpass: photo AI score av=%u slot=%d assignment=%u stars=%.0f", avId, slot, assignment, stars);
     }
 }
 
@@ -162,7 +174,7 @@ void PhotoGame::toonPose(float* x, float* y, float* z, float* h) const {
 
 const char* PhotoGame::line(int i) const {
     if (i == 0) {
-        std::snprintf(lines_[0], sizeof(lines_[0]), "Film: %d / %d  Time: %.0fs", sim_.maxFilm - sim_.filmUsed[0], sim_.maxFilm, timeRemaining_);
+        std::snprintf(lines_[0], sizeof(lines_[0]), "Film: %d / %d  Time: %.0fs", sim_.maxFilm - sim_.filmUsed[localSlot_], sim_.maxFilm, timeRemaining_);
         return lines_[0];
     }
     if (i == 1) {

@@ -122,7 +122,7 @@ exchange only, not independent validation of the report.
 | 13 Ice Slide | Implemented | `ice_game.cpp` handles shots, penalties, end positions and scoring. |
 | 14 Cog Thief | Implemented | `cog_thief_game.cpp`, `cog_thief_logic.cpp` and `net/client.cpp` follow AI goals and resets, report pie and Toon hits, and apply carry, drop and theft in order. Cogs approach goals in straight lines. The ride ended with three barrels after one confirmed theft. The solo helper cannot verify multiplayer awards. |
 | 15 Toon Escape | Implemented | `two_d_game.cpp` handles platform sections, enemies, treasure and victory. |
-| 16 Photo Fun | Implemented | `photo_game.cpp` handles photo scores and film depletion. Per-player bonus checks in multiplayer still need avatar-to-seat mapping in the test simulation. |
+| 16 Photo Fun | Implemented | `photo_game.cpp` handles photo scores and film depletion. `onAIScore` maps each broadcast avatar id to its participant slot for per-player bonus scores. |
 | 100 Trolley Tracks | Missing | `net/dc_generated.h` describes `DistributedTravelGame` but `minigame_session.cpp` has no route voting or metagame controller. See stock `minigame/DistributedTravelGameAI.py`. The template is a development class. |
 
 ## Estates, sports and parties

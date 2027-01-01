@@ -277,7 +277,8 @@ void MinigameSession::handleEvent(const net::Event& ev, net::Client& client, u32
             phaseMs_ = nowMs;
         } else if (isPhoto_) {
             // ---- games2 ----: PhotoGameBase seeds assignments with its distributed object id.
-            photo_.init(kDir, home_, mg->doId);
+            photo_.init(kDir, home_, mg->doId, mg->participants, mg->numParticipants,
+                        client.avatarId());
             setPhase(Phase::Rules);
             phaseMs_ = nowMs;
         } else {
