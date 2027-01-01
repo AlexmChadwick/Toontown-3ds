@@ -102,9 +102,7 @@ Stock AI accepts client reports on trust: hits, impact times, force
 magnitudes, recoveries, landing coordinates, glow indices and Cog contacts.
 It computes points from those reports and sends awards through the purchase
 manager. A returned score or a matching broadcast proves the message
-exchange only, not independent validation of the report. Decoded replies in
-the replays are not independent validation either. Unresolved gameplay gaps
-stay marked in the table below.
+exchange only, not independent validation of the report.
 
 | Feature | Status | Native path and gap |
 |---|---|---|

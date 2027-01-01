@@ -24,7 +24,6 @@ named stock code. For runtime results and emulator limits see the
 | 14 | `e1a7bcd8` | Rows 89 to 93. Check three target activities, the meter and calendar. Compare Sellbot door and VP holiday checks with the suit renderer. |
 | 15 | `2e610adb` | Rows 94 to 96. Check options and estate input against the code exchange and the two estate cannon controllers. |
 | 16 | `ad4002df` | Rows 97 to 100. Compare quest, attack, friend SOS and purchase controls with stock discard, change, help and repeat actions. |
-| 17 | `5c7fca39` | Review the opening, branch rows and two remaining boarding items against the removed text. Recount status cells and preserve row order. |
 | 18 | `73cfed2f` | `tools/boss_test/run.sh` runs two Mint IDs in both allocation orders, clears the local seat, pumps, rejects the stale ID and rides the requested one. Also check exit, rejection, removal, replacement and forced travel. |
 | 19 | `bb2c88fa` | The same host test pumps after clearing, completes both interests, registers VP or CFO early, blocks the render send and asserts render before pose. Use `elevator_replay.py --clear-first --ready` on the six hidden routes to check the scene hooks. |
 | 20 | `a4f56263` | Block each of five sends after a clear and update. Compare the exact wire prefix, retry and complete once. Reject zero, duplicate and wrong-handle acknowledgements. |
@@ -40,10 +39,7 @@ named stock code. For runtime results and emulator limits see the
 
 ## Implemented rows checked against the client
 
-The source review covered all 46 Implemented rows. Counting each feature
-row once gives 109 entries, including 32 Partial and 31 Missing. These
-numbers exclude table headers. Paths below are relative to `source/`
-unless they start with `tools/`.
+Paths below are relative to `source/` unless they start with `tools/`.
 
 | Audit rows | Player path checked |
 |---|---|
