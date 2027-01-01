@@ -99,7 +99,7 @@ void PageOptions::draw(float x, float y, float w, float h, const BookDrawContext
         theme::button(tx, ty, kToggleW, kRowH + 2, on ? theme::kGreen : theme::kPaperShade,
                       on ? theme::kGreenDark : theme::kGreyDark, false, 6.0f);
         text_.fit(tx + 7, ty + 2, theme::kTextSmall, theme::kInk, 68, "%s", label);
-        text_.right(tx + kToggleW - 7, ty + 2, theme::kTextSmall, on ? theme::kInk : theme::kInkSoft, 48, "%s", value);
+        text_.right(tx + kToggleW - 7, ty + 2, theme::kTextSmall, theme::kInk, 48, "%s", value);
     };
     toggle(kToggleX, 30, stereo, "Stereo 3D", stereo ? "On" : "Off");
     toggle(pad::book::kFrameRateX, pad::book::kFrameRateY, highFrameRate, "Frame rate", highFrameRate ? "60 fps" : "30 fps");
@@ -138,7 +138,7 @@ void PageOptions::draw(float x, float y, float w, float h, const BookDrawContext
         theme::roundRect(170, dy, 135, 16, 5, theme::kPaperShade);
         theme::roundRect(175, dy + 3, 9, 9, 4, d.available ? theme::kGreen : theme::kRed);
         text_.fit(189, dy + 1, theme::kTextSmall, theme::kInk, 78, "%s", d.name[0] ? d.name : "District");
-        text_.right(301, dy + 2, theme::kTextTiny, d.available ? theme::kGreenDark : theme::kInkSoft, 30, "%s",
+        text_.right(301, dy + 2, theme::kTextTiny, theme::kInk, 30, "%s",
                     d.available ? "Open" : "Full");
     }
     if (shown == 0) {

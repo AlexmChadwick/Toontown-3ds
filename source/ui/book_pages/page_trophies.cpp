@@ -68,7 +68,7 @@ void PageTrophies::draw(float x, float y, float w, float h, const BookDrawContex
     bool cups[net::kGolfCups] = {};
     const int golfWon = b ? net::calcGolfTrophies(b->golfHistory, trophies) : 0;
     if (b) net::calcGolfCups(b->golfHistory, cups);
-    text_.draw(gx + 8, top + 4, theme::kTextBody, theme::kGreenDark, "Mini-Golf");
+    text_.draw(gx + 8, top + 4, theme::kTextBody, theme::kInk, "Mini-Golf");
     text_.right(gx + colW - 8, top + 5, theme::kTextSmall, theme::kInk, 0, "%d / %d", golfWon, net::kGolfTrophies);
     constexpr int kGolfCols = 10;
     const float gs = (colW - 14) / kGolfCols;

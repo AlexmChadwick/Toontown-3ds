@@ -171,7 +171,7 @@ void PageGroups::draw(float x, float y, float w, float h, const BookDrawContext&
         if (suffix) std::snprintf(title, sizeof(title), "%s (%s)", base, suffix);
         else std::snprintf(title, sizeof(title), "%s", base);
         text_.fit(16, groups::kRowY + 4, theme::kTextSmall, theme::kInk, 220, "%s", title);
-        text_.fit(16, groups::kRowY + 22, theme::kTextTiny, theme::kInkSoft, 200, "%s", groups::placeName(*g));
+        text_.fit(16, groups::kRowY + 22, theme::kTextTiny, theme::kInk, 200, "%s", groups::placeName(*g));
         text_.right(groups::kRowX + groups::kRowW - 8, groups::kRowY + 4, theme::kTextSmall, theme::kInk, 64, "%d/%d",
                     g->memberCount, g->maxSize);
         const bool enabled = selection_.command != 0;
