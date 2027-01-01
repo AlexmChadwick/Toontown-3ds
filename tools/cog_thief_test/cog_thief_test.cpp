@@ -24,11 +24,12 @@ int main() {
     slow.init(1);
     slow.throwPie(0, 0, 0);
     slow.cogs[0].pos = slow.pie.pos;
-    slow.updatePie(.666f);
-    assert(!slow.pieTouches(0));
-    slow.updatePie(tt::cogthief::kPieRelease);
+    // Stock getTossPieInterval starts the fly track at 16/24 s and pieTrack.start
+    // clamps elapsedTime to that, so the pie leaves the hand at the release point
+    // on the throw frame. There is no wind-up hold before the pie can hit.
+    slow.updatePie(0.0f);
     assert(slow.pieTouches(0));
-    slow.updatePie(tt::cogthief::kPieRelease + .25f);
+    slow.updatePie(.25f);
     assert(std::fabs(slow.pie.pos.x - .52f) < .001f);
     assert(std::fabs(slow.pie.pos.y - 15.97f) < .001f);
     assert(std::fabs(slow.pie.pos.z - 3.64f) < .001f);

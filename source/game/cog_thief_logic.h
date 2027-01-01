@@ -83,11 +83,8 @@ struct Cog {
     int32_t hitStamp = 0;
 };
 
-constexpr float kPieRelease = 16.0f / 24.0f;
-
 struct Pie {
     bool active = false;
-    bool released = false;
     float heading = 0;
     Vec3 origin = {};
     Vec3 pos = {};

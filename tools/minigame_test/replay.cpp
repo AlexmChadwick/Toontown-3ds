@@ -471,17 +471,20 @@ static void thief() {
     assert(pie.u32() == 42 && pie.i32() == 90500 && pie.i32() == 18000);
     assert(pie.i32() == 650 && pie.i32() == 1500 && pie.i32() == 0);
     render::Renderer renderer;
-    g.update(r.client, {}, 0, .66f, 5660);
+    // Stock getTossPieInterval starts the fly track at 16/24 s and pieTrack.start
+    // clamps elapsedTime to that, so the pie leaves the hand at the release point
+    // on the throw frame and flies from t=0. Step in small increments to catch it.
+    g.update(r.client, {}, 0, .05f, 5050);
     g.draw(renderer);
-    assert(!g.sim_.pie.released && !cog.hitPending && cog.pos.y > 7 && r.wire.count == 3);
-    assert(renderer.lastModel == &g.pieModel_ && std::abs(renderer.modelY - 14.03f) < .001f);
-    g.update(r.client, {}, 0, .04f, 5700);
+    assert(g.sim_.pie.active && !cog.hitPending && r.wire.count == 3);
+    assert(renderer.lastModel == &g.pieModel_ && std::abs(renderer.modelY - 11.03f) < .001f);
+    g.update(r.client, {}, 0, .05f, 5100);
     g.draw(renderer);
-    assert(g.sim_.pie.released && !cog.hitPending && std::abs(renderer.modelY - 12.03f) < .001f);
-    g.update(r.client, {}, 0, .05f, 5750);
+    assert(g.sim_.pie.active && !cog.hitPending && std::abs(renderer.modelY - 8.03f) < .001f);
+    g.update(r.client, {}, 0, .05f, 5150);
     auto splat = r.wire.last(thief::k_pieHitSuit);
-    assert(splat.u32() == 42 && splat.i32() == 90575 && splat.i8() == 0);
-    assert(splat.i32() == 598 && splat.i32() == 817 && !g.sim_.pie.active);
+    assert(splat.u32() == 42 && splat.i32() == 90515 && splat.i8() == 0);
+    assert(splat.i32() == 463 && splat.i32() == 483 && !g.sim_.pie.active);
     assert(cog.hitPending && barrel.carriedByCog == 0);
     r.receive(pieDrop);
     r.receive(pieReset);

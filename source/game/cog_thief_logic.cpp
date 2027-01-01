@@ -90,7 +90,7 @@ void Simulation::move(int index, const Vec3& target, float dt) {
 }
 
 bool Simulation::pieTouches(int index) const {
-    if (!pie.active || !pie.released) return false;
+    if (!pie.active) return false;
     const Vec3& pos = cogs[index].pos;
     const float dx = pos.x - pie.pos.x, dy = pos.y - pie.pos.y;
     // Pie sphere (0.5) against the Cog's vertical tube (1.25, z 0 to 4).
@@ -99,9 +99,11 @@ bool Simulation::pieTouches(int index) const {
 }
 
 void Simulation::updatePie(float secondsSinceThrow) {
-    if (!pie.active || secondsSinceThrow < kPieRelease) return;
-    pie.released = true;
-    const float t = secondsSinceThrow - kPieRelease;
+    if (!pie.active) return;
+    // Stock getTossPieInterval starts the fly track at 16/24 s and pieTrack.start
+    // clamps elapsedTime to that, so the pie leaves the hand at the release point
+    // on the throw frame and flies from t=0. There is no wind-up hold.
+    const float t = secondsSinceThrow;
     pie.pos = {pie.origin.x + pie.vel.x * t, pie.origin.y + pie.vel.y * t,
                pie.origin.z + (pie.vel.z - 16.0f * t) * t};
     if (pie.pos.z <= 0) pie.active = false;
