@@ -1848,24 +1848,26 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
     z.settledView=view;
     // Only borrow for a step down that releases a resource blocking first
     // coverage. Both the resulting resident set and the overlap must fit.
+    // 1 = stage now, 0 = cannot help, 2 = waiting for other reads to finish.
     auto canStageSwap=[&](const Chunk& old,const Chunk& far) {
-        if (z.inflightGeom || z.inflightTex) return false;
         const Bytes holes=missingCoverage();
         if (!(z.geom+holes.geom>kGeometryBudget && old.geom>far.geom) &&
-            !(z.tex+holes.tex>kTextureBudget && old.tex>far.tex)) return false;
+            !(z.tex+holes.tex>kTextureBudget && old.tex>far.tex)) return 0;
         if (z.geom-old.geom+uint64_t{far.geom}>kGeometryBudget ||
             z.tex-old.tex+uint64_t{far.tex}>kTextureBudget ||
-            z.swapOverlap(far.geom,far.tex)>Impl::kSwapReserve) return false;
+            z.swapOverlap(far.geom,far.tex)>Impl::kSwapReserve) return 0;
 #ifdef __3DS__
         const uint32_t need=kFarHeadroom+far.geom+far.tex;
         if (tt::mem::linearFreeBytes()<need) {
             if (!z.retryLinear || need<z.retryLinear) z.retryLinear=need;
-            return false;
+            return 0;
         }
 #endif
-        return true;
+        // A read in flight finishes on its own; the swap only waits for it.
+        if (z.inflightGeom || z.inflightTex) return 2;
+        return 1;
     };
-    bool blockedCoverage=false, queuedDemotion=false;
+    bool blockedCoverage=false, queuedDemotion=false, swapWaiting=false;
     // 1 = resident, settled or queued, 0 = loader busy, 2 = retry this chunk later
     // (different LOD in flight or waiting for fence), -1 = retain refused it.
     auto queueLoad=[&](uint16_t i,uint8_t lod,bool detail) -> int {
@@ -1909,7 +1911,15 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
             const Bytes missing=replacing && lod==0 ? missingCoverage() : Bytes{};
             if (overBudget(d.geom+missing.geom,d.tex+missing.tex)) {
                 if (!fitsOnceIdle(d,missing)) {
-                    stageSwap=replacing && demote && canStageSwap(z.chunks[i],d);
+                    const int swap=replacing && demote ? canStageSwap(z.chunks[i],d) : 0;
+                    if (swap==2) {
+                        // Other reads finish on their own. Keep this chunk and the
+                        // coverage it guards pending instead of settling them, so
+                        // the card cannot reveal a hole the swap would have filled.
+                        swapWaiting=true;
+                        return 1;
+                    }
+                    stageSwap=swap==1;
                     if (!stageSwap) {
                         z.settled[i]=true;
                         if (!replacing) blockedCoverage=true;
@@ -2037,9 +2047,10 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
     for (int pass=0; pass<4 && slots; ++pass) {
         for (uint32_t j=0; slots && j<z.numOrder; ++j) slots=consider(z.order[j], pass);
     }
-    // A demotion considered after first coverage can still open space.
-    // Keep the loading card up until that work has had a chance to finish.
-    if (blockedCoverage && queuedDemotion) {
+    // A demotion considered after first coverage can still open space, and a
+    // swap waiting for other reads runs once they finish. Keep the loading
+    // card up until that work has had a chance to finish.
+    if (blockedCoverage && (queuedDemotion || swapWaiting)) {
         for (uint32_t j=0;j<z.numOrder;++j) {
             const uint16_t i=z.order[j];
             if (!covered(i)) z.settled[i]=false;
