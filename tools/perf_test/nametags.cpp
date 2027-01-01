@@ -1,8 +1,71 @@
+#include "ui/name_colors.h"
 #include "ui/nametag_layout.h"
 #include "ui/name_plate.h"
 #include <cassert>
+#include <cmath>
+#include <cstdio>
 using namespace tt::ui;
+
+// WCAG relative luminance and contrast ratio, as in net/groups_logic.h.
+static double channelToLinear(double c) {
+    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+}
+static double relativeLuminance(double r, double g, double b) {
+    return 0.2126 * channelToLinear(r / 255.0) + 0.7152 * channelToLinear(g / 255.0) +
+           0.0722 * channelToLinear(b / 255.0);
+}
+static double contrastRatio(double r1, double g1, double b1, double r2, double g2, double b2) {
+    const double la = relativeLuminance(r1, g1, b1);
+    const double lb = relativeLuminance(r2, g2, b2);
+    const double hi = la > lb ? la : lb;
+    const double lo = la > lb ? lb : la;
+    return (hi + 0.05) / (lo + 0.05);
+}
+
+// Decode one PICA RGBA4 plate texel: R in bits 12-15, G in 8-11, B in 4-7, A in 0-3.
+static void decodePlate(uint16_t v, double& r, double& g, double& b, double& a) {
+    r = ((v >> 12) & 0xF) * 17.0;
+    g = ((v >> 8) & 0xF) * 17.0;
+    b = ((v >> 4) & 0xF) * 17.0;
+    a = (v & 0xF) / 15.0;
+}
+
+// The NPC name color must keep 4.5:1 against the plate composited over any scene.
+// The plate is white to #EEFFFF at 13/15 alpha (name_plate.h), so the scene shows
+// through. Test every interior plate row over black, white, grass and sky.
+static void checkNpcContrast() {
+    const uint32_t abgr = kNameColorNpc;
+    const double tr = (abgr >> 0) & 0xFF, tg = (abgr >> 8) & 0xFF, tb = (abgr >> 16) & 0xFF;
+    struct Bg {
+        const char* name;
+        double r, g, b;
+    };
+    static const Bg kBackgrounds[] = {
+        {"black", 0, 0, 0},
+        {"white", 255, 255, 255},
+        {"grass", 60, 120, 50},
+        {"sky", 110, 170, 230},
+    };
+    // Every distinct interior plate color the name text can sit on. The text starts
+    // at kNameInset (5 px) from the plate edge, past the rounded rim (0x99cd, 0x446c),
+    // so only the interior rows matter. The bottom row (0xcdfd) is the darkest.
+    static const uint16_t kPlateRows[] = {0xfffd, 0xeffd, 0xcdfd};
+    for (const Bg& bg : kBackgrounds) {
+        for (uint16_t row : kPlateRows) {
+            double pr, pg, pb, pa;
+            decodePlate(row, pr, pg, pb, pa);
+            const double cr = pr * pa + bg.r * (1.0 - pa);
+            const double cg = pg * pa + bg.g * (1.0 - pa);
+            const double cb = pb * pa + bg.b * (1.0 - pa);
+            const double ratio = contrastRatio(tr, tg, tb, cr, cg, cb);
+            std::fprintf(stderr, "npc contrast %-6s plate %04x: %.2f\n", bg.name, row, ratio);
+            assert(ratio >= 4.5);
+        }
+    }
+}
+
 int main() {
+    checkNpcContrast();
     constexpr auto texels = plate::pixels();
     bool seen[texels.size()] = {};
     for (int y = 0; y < plate::kHeight; ++y) {

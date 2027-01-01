@@ -13,6 +13,7 @@
 #include <3ds.h>
 #include <citro2d.h>
 
+#include "ui/name_colors.h"
 #include "ui/nametag_layout.h"
 #include "ui/projection.h"
 
@@ -27,11 +28,9 @@ public:
         return phrase && phrase[0] && age < kHoldSec + kFadeSec;
     }
     static constexpr float kMaxTextW = 160.0f;
-    // Approximation of libotp's CCNormal nametag (the C++ nametag code is not in ref/).
-    static constexpr u32 kNameColorToon = 0xFFC04020; // ABGR: RGB(0x20,0x40,0xC0)
-    // NametagGlobals CCNonPlayer name fg, inactive state (0.6, 0.4, 0.2): NPC Toons are never pickable
-    // (DistributedNPCToonBase setPickable(0)), so libotp draws their names inactive
-    static constexpr u32 kNameColorNpc = 0xFF336699; // ABGR: RGB(0x99,0x66,0x33)
+    // Name colors live in ui/name_colors.h so the host contrast test can share them.
+    static constexpr u32 kNameColorToon = tt::ui::kNameColorToon;
+    static constexpr u32 kNameColorNpc = tt::ui::kNameColorNpc;
 
     bool init();
     void shutdown();
