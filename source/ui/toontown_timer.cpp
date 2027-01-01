@@ -7,6 +7,7 @@
 #include "core/log.h"
 #include "render/model.h"
 #include "render/ui_font.h"
+#include "ui/theme.h"
 #include "ui/timer_clock_atlas.h"
 
 namespace tt::ui {
@@ -61,7 +62,7 @@ bool ToontownTimer::draw(int seconds, float cx, float cy, float size, float z) {
     const float scale = label[2] * size / 30.0f;
     float w = 0.0f, h = 0.0f;
     C2D_TextGetDimensions(&text_, scale, scale, &w, &h);
-    const u32 ink = digits == 1 && seconds <= 5 ? C2D_Color32(0xFF, 0x00, 0x00, 0xFF) : C2D_Color32(0, 0, 0, 0xFF);
+    const u32 ink = digits == 1 && seconds <= 5 ? theme::kRedDark : C2D_Color32(0, 0, 0, 0xFF);
     C2D_DrawText(&text_, C2D_WithColor, x0 + label[0] * size - w * 0.5f, y0 + label[1] * size - h * 0.5f, z + 0.01f,
                  scale, scale, ink);
     return true;
