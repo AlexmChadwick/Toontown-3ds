@@ -81,12 +81,15 @@ void CogInterior::loadFloor(int floor) {
     if (!metadataLoaded_) loadMetadata();
     // DistributedSuitInterior chooses its first, middle and final modules by
     // currentFloor, not a cyclic sequence.
-    const int layout = floor == 0 ? 0 : floor + 1 >= numFloors_ ? 2 : 1;
+    const int layout = layout_ = layoutFor(floor, numFloors_);
     elevatorIn_ = anchorTable_[layout][0];
     elevatorOut_ = anchorTable_[layout][1];
-    char path[112];
-    snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/cogbldg/floor_%d.ttm", layout);
-    assetBatch_.load(room_, path);
+    auto loadRoom = [&](int module) {
+        char path[112];
+        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/cogbldg/floor_%d.ttm", module);
+        assetBatch_.load(rooms_[module], path);
+    };
+    loadRoom(layout);
     assetBatch_.load(elevatorCab_, "sdmc:/3ds/toontown3ds/data/cogbldg/elevator_cab.ttm");
     assetBatch_.load(elevatorLeft_, "sdmc:/3ds/toontown3ds/data/cogbldg/elevator_left-door.ttm");
     assetBatch_.load(elevatorRight_, "sdmc:/3ds/toontown3ds/data/cogbldg/elevator_right-door.ttm");
@@ -96,6 +99,7 @@ void CogInterior::loadFloor(int floor) {
                  "sdmc:/3ds/toontown3ds/data/cogbldg/elevator_floor_light_%d.ttm", light + 1);
         assetBatch_.load(elevatorFloorLights_[light], lightPath);
     }
+    if (floor + 1 < numFloors_) loadRoom(layoutFor(floor + 1, numFloors_));
     char collisionPath[128];
     snprintf(collisionPath, sizeof(collisionPath),
              "sdmc:/3ds/toontown3ds/data/cogbldg/floor_%d.ttc", layout);
@@ -329,11 +333,21 @@ bool CogInterior::battleTarget(const net::Client& client, uint32_t* doId, float*
     return true;
 }
 
+bool CogInterior::loadingAssets() const {
+    if (!assetBatch_.loading()) return false;
+    for (const render::Model* part : {&room(), &elevatorCab_, &elevatorLeft_, &elevatorRight_})
+        if (assetBatch_.pending(part)) return true;
+    for (const render::Model& light : elevatorFloorLights_)
+        if (assetBatch_.pending(&light)) return true;
+    return false;
+}
+
 void CogInterior::draw(render::Renderer& renderer, uint32_t drawMs) const {
-    if (!active_ || !room_.loaded() || assetBatch_.pending(&room_)) return;
+    // Show the floor complete or not at all, never one piece per frame.
+    if (!active_ || loadedFloor_ < 0 || !room().loaded() || loadingAssets()) return;
     C3D_Mtx m;
     Mtx_Identity(&m);
-    renderer.drawModel(const_cast<render::Model&>(room_), m);
+    renderer.drawModel(const_cast<render::Model&>(room()), m);
     drawElevator(renderer, elevatorIn_, entranceOpen(state_, lastStateStartMs_, drawMs));
     using Door = net::CogInterior::ReserveDoor;
     const float out = reserveDoor_ == Door::Idle ? elevatorOpen(elevatorState_, elevatorStateStartMs_, drawMs)
@@ -370,8 +384,9 @@ void CogInterior::drawElevator(render::Renderer& renderer, const Anchor& a, floa
 void CogInterior::shutdown() {
     assetBatch_.clear();
     loadedFloor_ = -1;
-    if (room_.loaded())
-        ::tt::gpu::frameSync();
+    bool resident = false;
+    for (const render::Model& room : rooms_) resident |= room.loaded();
+    if (resident) ::tt::gpu::frameSync();
     active_ = false;
     interiorDoId_ = zoneId_ = 0;
     floor_ = entranceSeat_ = -1;
@@ -382,7 +397,8 @@ void CogInterior::shutdown() {
     message_ = nullptr;
     sentElevatorDone_ = false;
     sentReserveDone_ = false;
-    room_.unload();
+    for (render::Model& room : rooms_) room.unload();
+    layout_ = 0;
     collision_.unload();
     spawned_ = false;
     lastStateStartMs_ = 0;

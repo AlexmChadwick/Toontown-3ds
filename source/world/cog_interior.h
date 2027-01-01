@@ -16,9 +16,8 @@ public:
     void pumpAssets() {
         assetBatch_.pump();
     }
-    bool loadingAssets() const {
-        return assetBatch_.loading();
-    }
+    // The current floor only. The next floor's room streams behind it.
+    bool loadingAssets() const;
     void handleEvent(const net::Event& ev, net::Client& client, uint32_t nowMs);
     void update(net::Client& client, RemoteToons& remotes, float x, float y, float z, uint32_t nowMs);
     // The interior elevator owns B only while it is still accepting riders.
@@ -60,7 +59,13 @@ private:
     char state_[24] = {};
     bool sentElevatorDone_ = false;
     bool sentReserveDone_ = false;
-    render::Model room_;
+    // One room per module (first, middle, final). The next floor's is read while
+    // this one is played, so the scene never goes blank between floors. All
+    // three total about 220 KB.
+    render::Model rooms_[3];
+    int layout_ = 0;
+    static int layoutFor(int floor, int floors) { return floor == 0 ? 0 : floor + 1 >= floors ? 2 : 1; }
+    const render::Model& room() const { return rooms_[layout_]; }
     // ElevatorUtils' elevatorModelIn/elevatorModelOut, plus the separate leaves
     // needed to reproduce its left/right door intervals.
     render::Model elevatorCab_, elevatorLeft_, elevatorRight_;
