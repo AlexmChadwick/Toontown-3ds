@@ -676,6 +676,64 @@ static void pendingReadKeepsCard(bool textures) {
     assert(zone.chunkLod(1) == 1 && !zone.loading() && !zone.cardPending() && !syncs);
 }
 
+// A visible read in flight counts against the savings a step down releases.
+// Omitting its bytes settled the swap and dropped the card over a hole the
+// swap would have filled (QA-20261119-1842 finding 1).
+static void inflightBytesKeepsCard(bool textures) {
+    profile(true, false);
+    Zone zone;
+    auto& z = plan(zone, 4);
+    resident(z, 0, false);
+    resident(z, 2, false);
+    for (unsigned i = 0; i < 4; ++i) {
+        z.order[z.numOrder++] = i;
+        z.desired[i] = true;
+        z.inCone[i] = true;
+        z.choice[i] = i != 2;
+    }
+    z.card[1] = true; // the held read stays out of the card set
+    auto& step = z.chunks[0];
+    auto& hole = z.chunks[1];
+    auto& fill = z.chunks[3];
+    hole.lowSize = hole.lowDraws = fill.lowSize = fill.lowDraws = 1;
+    fill.lowGeom = fill.lowTex = 20;
+    const unsigned budget = textures ? Zone::kTextureBudget : Zone::kGeometryBudget;
+    auto& pressure = textures ? z.chunks[2].tex : z.chunks[2].geom;
+    pressure = budget - 64 - 50;
+    step.geom = step.tex = 0;
+    step.lowGeom = step.lowTex = 0;
+    (textures ? step.tex : step.geom) = 64;
+    (textures ? step.lowTex : step.lowGeom) = 40;
+    (textures ? hole.lowTex : hole.lowGeom) = 50;
+    // A 20-byte visible read for chunk 3 holds the loader across updates.
+    auto& job = z.jobs[0];
+    job.chunk = 3;
+    job.lod = 1;
+    job.state = Impl::Queued;
+    for (int i = 0; i < 5; ++i) {
+        assert(zone.update({}) && zone.loading() && zone.cardPending());
+        assert(!zone.loadsQueued() && job.state == Impl::Queued);
+        assert(!z.settled[0] && !z.settled[1]);
+        fence(zone);
+    }
+    // The swap fits once that read finishes: 30 bytes free plus the 24 the
+    // step down releases cover the 50-byte hole with 4 to spare.
+    finishRead(zone, 0);
+    assert(zone.loadsQueued() == 1 && job.chunk == 0 && job.lod == 1 && job.state == Impl::Queued);
+    assert(zone.loading() && zone.cardPending());
+    job.model.allocate(40);
+    job.state = Impl::Done;
+    assert(zone.update({}) && zone.chunkLod(0) == 1);
+    fence(zone);
+    for (int i = 0; i < 10 && job.state != Impl::Queued; ++i) {
+        assert(zone.update({}));
+        fence(zone);
+    }
+    assert(job.state == Impl::Queued && job.chunk == 1 && job.lod == 1);
+    finishRead(zone, 0);
+    assert(zone.chunkLod(1) == 1 && !zone.loading() && !zone.cardPending() && !syncs);
+}
+
 static void saturation(bool covered) {
     Zone zone;
     constexpr int count = 9;
@@ -890,6 +948,7 @@ int main() {
     coverOrder(true, true);
     for (bool textures : {false, true}) failedReadRetry(textures);
     for (bool textures : {false, true}) pendingReadKeepsCard(textures);
+    for (bool textures : {false, true}) inflightBytesKeepsCard(textures);
     assert(!tt::render::allocated);
     std::puts("Zone GPU lifetime: two eyes, replacement charges, eight retirements and ninth eviction PASS");
 }

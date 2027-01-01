@@ -1851,8 +1851,8 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
     // 1 = stage now, 0 = cannot help, 2 = waiting for other reads to finish.
     auto canStageSwap=[&](const Chunk& old,const Chunk& far) {
         const Bytes holes=missingCoverage();
-        if (!(z.geom+holes.geom>kGeometryBudget && old.geom>far.geom) &&
-            !(z.tex+holes.tex>kTextureBudget && old.tex>far.tex)) return 0;
+        if (!(z.geom+z.inflightGeom+holes.geom>kGeometryBudget && old.geom>far.geom) &&
+            !(z.tex+z.inflightTex+holes.tex>kTextureBudget && old.tex>far.tex)) return 0;
         if (z.geom-old.geom+uint64_t{far.geom}>kGeometryBudget ||
             z.tex-old.tex+uint64_t{far.tex}>kTextureBudget ||
             z.swapOverlap(far.geom,far.tex)>Impl::kSwapReserve) return 0;
