@@ -784,9 +784,13 @@ void BattlePanel::drawToons(const world::BattleView& v, float x0, float w) {
             snprintf(num, sizeof num, "%d", t.hp > 0 ? t.hp : 0);
         }
         const bool low = t.maxHp > 0 && t.hp * 4 <= t.maxHp;
-        // Over the card art (z 0.55): at the default text depth the readout was hidden behind it.
+        // On a paper badge over the card art (z 0.55), whose green tint is too dark under red ink.
         C2D_Text hpText;
         textCache_.parse(&hpText, buf_, num, 1024);
+        float tw = 0;
+        C2D_TextGetDimensions(&hpText, 0.34f, 0.34f, &tw, nullptr);
+        if (tw > cw * 0.62f) tw = cw * 0.62f;
+        theme::roundRect(mx - tw * 0.5f - 2, kBtnY + ch * 0.68f + 1, tw + 4, 9, 3, theme::kPaper, 0.58f);
         theme::textCentered(hpText, mx, kBtnY + ch * 0.68f, 0.34f, !gone && low ? theme::kRedDark : kInk,
                             cw * 0.62f, 0.6f);
         // TownBattleToonPanel.setValues while choosing: the chosen gag, Pass, SOS or Fire ("?" until then).
