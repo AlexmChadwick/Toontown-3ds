@@ -10,6 +10,7 @@
 #include "core/load_profile.h"
 #include "core/log.h"
 #include "core/memory.h"
+#include "render/cog_decals.h"
 #include "render/legacy_ground.h"
 
 namespace tt::render {
@@ -433,6 +434,8 @@ bool Model::loadFrom(FILE* f, u32 base, const char* label, FILE* pool) {
         loadprof::addParse(static_cast<u32>(loadprof::nowUs() - t0));
     }
     if (ok) {
+        separateCogDecals(path, static_cast<u8*>(vertices_), numVertices_, indices_, numIndices_, absoluteIndices_,
+                          posScale_, posOffset_, boundsMin_, boundsMax_);
         linearBytes_ = vertBytes + indexBytes;
         GSPGPU_FlushDataCache(vertices_, vertBytes);
         GSPGPU_FlushDataCache(indices_, indexBytes);
