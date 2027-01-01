@@ -178,11 +178,12 @@ void stripPill(float x, float y, float w, float h, u32 top, u32 mid, u32 bottom,
 struct PillColors {
     u32 outline, top, mid, bottom;
 };
-// Sampled from the quit_button textures (UP / RLVR); red and grey follow the same shading.
+// Sampled from the quit_button textures (UP / RLVR); red and grey follow the same shading. Red is
+// darker than its texture so the white label keeps 4.5:1 at every row.
 constexpr PillColors kPills[4] = {
     {rgb(0x89, 0x6C, 0x15), rgb(0xF8, 0xF6, 0x40), rgb(0xF0, 0xEE, 0x1C), rgb(0xB8, 0xB4, 0x00)},
     {rgb(0x2E, 0x57, 0x60), rgb(0x38, 0xD4, 0xF8), rgb(0x1C, 0xC8, 0xF0), rgb(0x00, 0x8A, 0xA8)},
-    {rgb(0x6A, 0x10, 0x0C), rgb(0xF6, 0x70, 0x5E), rgb(0xE8, 0x48, 0x38), rgb(0xA8, 0x20, 0x16)},
+    {rgb(0x6A, 0x10, 0x0C), rgb(0xC4, 0x36, 0x29), rgb(0xB4, 0x2C, 0x20), rgb(0x8C, 0x1A, 0x12)},
     {rgb(0x74, 0x6E, 0x64), rgb(0xE6, 0xE0, 0xD4), rgb(0xD8, 0xD2, 0xC6), rgb(0xA8, 0xA2, 0x96)},
 };
 } // namespace
@@ -194,7 +195,7 @@ void pill(float x, float y, float w, float h, Pill style, bool down, float z) {
     stripPill(x + 1.5f, y + 1.5f, w - 3, h - 3, top, c.mid, c.bottom, 0.6f, z);
     // The gloss: a soft lighter band across the upper part of the face.
     const float gh = (h - 3) * 0.3f;
-    const u32 g0 = lerpColor(top, kWhite, 0.45f), g1 = lerpColor(c.mid, kWhite, 0.08f);
+    const u32 g0 = lerpColor(top, kWhite, style == Pill::Red ? 0.08f : 0.45f), g1 = lerpColor(c.mid, kWhite, 0.08f);
     stripPill(x + h * 0.3f, y + 2.5f, w - h * 0.6f, gh, g0, lerpColor(g0, g1, 0.5f), g1, 0.5f, z);
 }
 
@@ -206,9 +207,9 @@ void purchaseButton(float x, float y, float w, float h, bool enabled, bool down,
                                     rgb(0xF0, 0x8C, 0x17)};
     constexpr PillColors kOff = {rgb(0x7E, 0x60, 0x3A), rgb(0xCC, 0xA8, 0x80), rgb(0xC2, 0x98, 0x6A),
                                  rgb(0xB0, 0x84, 0x58)};
-    // Red: our Cancel beside it (no upstream counterpart), the same shading in quit_button's red.
-    constexpr PillColors kRedBtn = {rgb(0x6A, 0x10, 0x0C), rgb(0xF6, 0x80, 0x6C), rgb(0xE8, 0x48, 0x38),
-                                    rgb(0xC0, 0x2C, 0x20)};
+    // Red: our Cancel beside it (no upstream counterpart), the same shading in the red pill's range.
+    constexpr PillColors kRedBtn = {rgb(0x6A, 0x10, 0x0C), rgb(0xC8, 0x40, 0x2F), rgb(0xB8, 0x32, 0x26),
+                                    rgb(0x94, 0x1E, 0x14)};
     const PillColors& c = !enabled ? kOff : red ? kRedBtn : kOrange;
     const float r = h * 0.24f;
     stripRound(x, y, w, h, r, c.outline, c.outline, c.outline, 0.5f, z);

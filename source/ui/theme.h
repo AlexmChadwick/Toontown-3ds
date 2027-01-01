@@ -94,7 +94,7 @@ void binderTab(float x, float y, float w, float h, bool selected);
 
 // The purchase screens' button (PurchScrn_BTN): an orange rounded bar; label it in
 // kPurchaseInk (text_fg 0, 0.1, 0.7), or kPurchaseInkOff when disabled (text3_fg 0, 0, 0.4).
-// red: the same bar in quit_button red (Cancel, white ink).
+// red: the same bar in dark red (Cancel, white ink).
 void purchaseButton(float x, float y, float w, float h, bool enabled = true, bool down = false, float z = 0.5f,
                     bool red = false);
 // The ink that reads on a pill face.
