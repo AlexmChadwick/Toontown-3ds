@@ -27,3 +27,9 @@ advances the games and checks outgoing datagrams. The test replaces
 device input, assets, rendering and transport. It calls game handlers
 directly where the session normally dispatches events. It does not run
 Astron, exercise scheduling over a live network or verify artwork.
+
+The recordings capture replies the stock AI sends after accepting client
+reports on trust. A matching reply or returned score proves the message
+exchange decoded and was answered, not that the AI independently validated
+the report. The AI computes points from reported hits, times, forces,
+coordinates and indices and sends awards through purchase.

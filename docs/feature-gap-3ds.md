@@ -98,6 +98,14 @@ The [stock AI replays](../tools/minigame_test/README.md) and
 cover QA-20261119-1465 rows 31, 34, 36, 38, 39, 40 and 43. The replays
 use stock DC payloads. The rides use a simulated peer and purchase manager.
 
+Stock AI accepts client reports on trust: hits, impact times, force
+magnitudes, recoveries, landing coordinates, glow indices and Cog contacts.
+It computes points from those reports and sends awards through the purchase
+manager. A returned score or a matching broadcast proves the message
+exchange only, not independent validation of the report. Decoded replies in
+the replays are not independent validation either. Unresolved gameplay gaps
+stay marked in the table below.
+
 | Feature | Status | Native path and gap |
 |---|---|---|
 | Boarding, rules, game, payout purchase and return | Implemented | `world/trolley.cpp`, `minigame_session.cpp` and `net/client.cpp` handle stock `safezone/DistributedTrolleyAI.py` and `minigame/DistributedMinigameAI.py`. `docs/dec20-trolley-runs.md` covers two short rides. |
@@ -114,9 +122,9 @@ use stock DC payloads. The rides use a simulated peer and purchase manager.
 | 11 Toon Memory Game | Implemented | `pairing_game.cpp` clears a pending flip when any Toon wins that card. The AI ignored a duplicate on card 1 and accepted the next local request on card 2. |
 | 12 Jungle Vines | Implemented | `vine_game.cpp` reports jumps, grabs, falls and the last vine. |
 | 13 Ice Slide | Implemented | `ice_game.cpp` handles shots, penalties, end positions and scoring. |
-| 14 Cog Thief | Implemented | `cog_thief_game.cpp`, `cog_thief_logic.cpp` and `net/client.cpp` follow AI goals and resets, report pie and Toon hits, and apply carry, drop and theft in order. Cogs approach goals in straight lines. The ride ended with three barrels after one confirmed theft. |
+| 14 Cog Thief | Implemented | `cog_thief_game.cpp`, `cog_thief_logic.cpp` and `net/client.cpp` follow AI goals and resets, report pie and Toon hits, and apply carry, drop and theft in order. Cogs approach goals in straight lines. The ride ended with three barrels after one confirmed theft. The solo helper cannot verify multiplayer awards. |
 | 15 Toon Escape | Implemented | `two_d_game.cpp` handles platform sections, enemies, treasure and victory. |
-| 16 Photo Fun | Implemented | `photo_game.cpp` handles photo scores and film depletion. |
+| 16 Photo Fun | Implemented | `photo_game.cpp` handles photo scores and film depletion. Per-player bonus checks in multiplayer still need avatar-to-seat mapping in the test simulation. |
 | 100 Trolley Tracks | Missing | `net/dc_generated.h` describes `DistributedTravelGame` but `minigame_session.cpp` has no route voting or metagame controller. See stock `minigame/DistributedTravelGameAI.py`. The template is a development class. |
 
 ## Estates, sports and parties
