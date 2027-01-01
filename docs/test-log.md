@@ -5345,3 +5345,46 @@ bytes. Their SHA-256 prefixes were `bd2ddaa302ce` and `b582deb14f26`,
 respectively. The optional 23-zone test expects `d533af8d8638` for this
 zone. Its reference data was unavailable. Kept the scratch bake separate
 and left the expected hashes unchanged.
+
+### 2027-01-01 | Cog street and floor pictures | Linux host suites and 3DSX build
+
+Linux x86-64, Clang 21 with ASan and UBSan, source 8fa177ec. Host and
+build checks only: no emulator, hardware, FPS, heap, linear or VRAM run.
+
+`tools/perf_test/cog_scene/run.sh` draws with the production renderer into
+a 300 x 180 picture using 24-bit floats and 24-bit reversed depth. A pixel
+counts as contested when two parallel surfaces are within 0.25 units, and
+as lost when they are under 0.015 apart or the farther one wins.
+
+| Scene | Frames | Contested pixels | Lost |
+| --- | ---: | ---: | ---: |
+| Synthetic street, eight distances, three quality settings | 144 | 1,881,906 | 0 |
+| Interior floors, four-floor ride | 160 | 128,048 | 0 |
+| 17 shipped streets, 488 takeable blocks | 1,289 | 4,229,066 | 0 |
+
+The same run passed the depth state of every draw, one matrix upload per
+model and eye with that frame's door positions, blended cards in front of
+and behind a facade, a pending owner change, and a failed texture upload
+with a nonrecursive lock. The source check covered the main-loop order and
+39 guard scopes. Undoing each of these alone failed the test: flat
+separation, door separation, decal lift, guard scope, room prefetch,
+complete-floor rule, facade order and depth function.
+
+All host C++ suites passed except `suit_test`, which did not run: it needs
+the `panda3d.toontown` module, not installed on this machine. The maze and
+ring references ran with an empty `panda3d.otp` stand-in. The optional
+`TT_DETAIL_ZONES` hash test was skipped.
+`round_host.sh`, `perf_test/run.sh` and the street and room replays with
+and without sanitizers passed on a full data pack. The mint and office
+specs and two interior props were baked fresh for their suites.
+`tools/boss_test/ai_dev_test.py` failed with a fixture lacking
+`requestDelete`. It fails the same way at 256da9e5.
+
+`make -j3` with devkitARM 16.1.0 had no source warnings. The linker printed
+its usual GNU-stack note for `crtn.o`. ELF text + data + BSS is 4,096,852
+bytes, 97,452 below 4 MiB. `memory_calls.sh` and the 104,888 byte UI size
+check passed. Development 3DSX: 15,684,568 bytes, SHA-256
+`71f56d25e4b66c686fc3f1ba4cc029a368bf9326a6c4e52793c8afbc1e3c9ef1`.
+The largest street has 401 flats to separate at load. The Loopy view sweep
+repeated the earlier New-only texture peaks (9,060 KiB at 30 and 8,374 KiB
+at 60) with every Old row within budget.
