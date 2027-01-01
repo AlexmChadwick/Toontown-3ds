@@ -169,86 +169,94 @@ void Simulation::getSubjectPose(int subjectIndex, float gameTime, SubjectPose& o
         return;
     }
 
-    // Upstream generateToonTrack:
-    // For each point:
-    // 1. turn (0.2s)
-    // 2. move (pointTime * speedMult, where pointTime = distance * 0.25)
-    // 3. optional emote (2.0s)
-    // We compute total path loop time
-    float totalLoopTime = 0.0f;
-    float segStartTimes[16] = {};
-    float segMoveTimes[16] = {};
-    int numSegs = std::min(nPoints, 16);
-
-    for (int i = 0; i < numSegs; ++i) {
-        segStartTimes[i] = totalLoopTime;
-        int next = (i + 1) % nPoints;
-        float dx = pathInfo.points[next].x - pathInfo.points[i].x;
-        float dy = pathInfo.points[next].y - pathInfo.points[i].y;
-        float dz = pathInfo.points[next].z - pathInfo.points[i].z;
-        float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-        float moveT = dist * 0.25f;
-        if (moveT < 1.0f) moveT = 1.0f;
-        segMoveTimes[i] = moveT;
-        // turn 0.2s + move + 2.0s emote
-        totalLoopTime += 0.2f + moveT + 2.0f;
-    }
-
-    if (totalLoopTime <= 0.0f) totalLoopTime = 10.0f;
-    float t = std::fmod(gameTime, totalLoopTime);
-    if (t < 0.0f) t += totalLoopTime;
-
-    // Find active segment
-    int curSeg = 0;
-    for (int i = numSegs - 1; i >= 0; --i) {
-        if (t >= segStartTimes[i]) {
-            curSeg = i;
-            break;
+    // Upstream generateToonTrack picks a random move mode and an optional emote
+    // from the subject's own sets for each path segment, then regenerates the
+    // track each loop. We drive the same sets deterministically: segment g uses
+    // move mode g % numMoveModes and emote option g % numEmoteOptions, so every
+    // assignable pose appears within a few loops and every target can score.
+    const auto& pSet = data->poseSets[pathInfo.animSetIndex];
+    const PoseOption* moveModes[8];
+    int numMoveModes = 0;
+    const PoseOption* emoteOptions[8];
+    int numEmoteOptions = 0;
+    for (int i = 0; i < pSet.numPoses; ++i) {
+        const PoseOption& o = pSet.poses[i];
+        if (o.interest >= 1.5f) {
+            if (numEmoteOptions < 8) emoteOptions[numEmoteOptions++] = &o;
+        } else if (o.name && numMoveModes < 8) {
+            moveModes[numMoveModes++] = &o;
         }
     }
+    // Fallbacks for a set with no named move mode or no emote entries at all.
+    static const PoseOption kFallbackMove{"walk", 1.0f, 1.0f};
+    static const PoseOption kFallbackEmote{nullptr, 1.0f, 2.0f};
+    if (numMoveModes == 0) moveModes[numMoveModes++] = &kFallbackMove;
+    if (numEmoteOptions == 0) emoteOptions[numEmoteOptions++] = &kFallbackEmote;
 
-    int nextSeg = (curSeg + 1) % nPoints;
-    const auto& pA = pathInfo.points[curSeg];
-    const auto& pB = pathInfo.points[nextSeg];
-    float segT = t - segStartTimes[curSeg];
-    float moveDuration = segMoveTimes[curSeg];
+    // Walk the segment schedule from t=0 until the active segment. Each segment
+    // is at least ~1.2 s, so a 120 s game needs at most ~100 iterations.
+    float acc = 0.0f;
+    int globalSeg = 0;
+    constexpr int kMaxSegs = 4096;
+    for (int iter = 0; iter < kMaxSegs; ++iter, ++globalSeg) {
+        const int segIdx = globalSeg % nPoints;
+        const int nextIdx = (segIdx + 1) % nPoints;
+        const PoseOption* mm = moveModes[globalSeg % numMoveModes];
+        const PoseOption* em = emoteOptions[globalSeg % numEmoteOptions];
 
-    // Heading from A to B:
-    float dx = pB.x - pA.x;
-    float dy = pB.y - pA.y;
-    float heading = std::atan2(-dx, dy) * 57.2957795f;
-    if (heading < 0.0f) heading += 360.0f;
-    outPose.h = heading;
+        const bool isSwim = mm->name && std::strcmp(mm->name, "swim") == 0;
+        const float turnT = isSwim ? 0.0f : 0.2f;
+        const auto& pA = pathInfo.points[segIdx];
+        const auto& pB = pathInfo.points[nextIdx];
+        const float dx = pB.x - pA.x;
+        const float dy = pB.y - pA.y;
+        const float dz = pB.z - pA.z;
+        const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        // Stock: pointTime = distance * 0.25, then * the move mode's speed multiplier.
+        float moveT = dist * 0.25f * mm->weight;
+        if (moveT < 1.0f) moveT = 1.0f;
+        const float emoteT = em->name ? 2.0f : 0.0f;
+        const float segTotal = turnT + moveT + emoteT;
 
-    // Default animation options for this anim set
-    int animSet = pathInfo.animSetIndex;
-    const auto& pSet = data->poseSets[animSet];
-    const char* emoteName = (pSet.numPoses > 0 && pSet.poses[0].name) ? pSet.poses[0].name : "wave";
+        if (gameTime < acc + segTotal || iter == kMaxSegs - 1) {
+            const float segT = gameTime - acc;
+            float heading = std::atan2(-dx, dy) * 57.2957795f;
+            if (heading < 0.0f) heading += 360.0f;
+            outPose.h = heading;
 
-    if (segT < 0.2f) {
-        // Turning
-        outPose.x = pA.x;
-        outPose.y = pA.y;
-        outPose.z = pA.z;
-        std::strcpy(outPose.poseName, "walk");
-        outPose.interest = 1.0f;
-    } else if (segT < 0.2f + moveDuration) {
-        // Moving along path
-        float frac = (segT - 0.2f) / moveDuration;
-        outPose.x = pA.x + dx * frac;
-        outPose.y = pA.y + dy * frac;
-        outPose.z = pA.z + (pB.z - pA.z) * frac;
-        std::strcpy(outPose.poseName, (curSeg % 2 == 0) ? "walk" : "run");
-        outPose.interest = 1.0f;
-    } else {
-        // Playing emote at waypoint
-        outPose.x = pB.x;
-        outPose.y = pB.y;
-        outPose.z = pB.z;
-        std::strncpy(outPose.poseName, emoteName, sizeof(outPose.poseName) - 1);
-        outPose.poseName[sizeof(outPose.poseName) - 1] = '\0';
-        outPose.interest = 2.0f;
+            if (segT < turnT) {
+                // Turning in place at A, about to play the move mode.
+                outPose.x = pA.x;
+                outPose.y = pA.y;
+                outPose.z = pA.z;
+                std::strncpy(outPose.poseName, mm->name, sizeof(outPose.poseName) - 1);
+                outPose.poseName[sizeof(outPose.poseName) - 1] = '\0';
+                outPose.interest = mm->interest;
+            } else if (segT < turnT + moveT) {
+                // Moving from A to B playing the move mode.
+                const float frac = (segT - turnT) / moveT;
+                outPose.x = pA.x + dx * frac;
+                outPose.y = pA.y + dy * frac;
+                outPose.z = pA.z + dz * frac;
+                std::strncpy(outPose.poseName, mm->name, sizeof(outPose.poseName) - 1);
+                outPose.poseName[sizeof(outPose.poseName) - 1] = '\0';
+                outPose.interest = mm->interest;
+            } else {
+                // Playing the emote at B. em->name is non-null here (emoteT > 0).
+                outPose.x = pB.x;
+                outPose.y = pB.y;
+                outPose.z = pB.z;
+                std::strncpy(outPose.poseName, em->name, sizeof(outPose.poseName) - 1);
+                outPose.poseName[sizeof(outPose.poseName) - 1] = '\0';
+                outPose.interest = em->interest;
+            }
+            return;
+        }
+        acc += segTotal;
     }
+
+    // Unreachable: the loop always returns on its last iteration.
+    outPose = SubjectPose{};
 }
 
 PhotoShotResult Simulation::evaluateShot(int playerIdx, float camX, float camY, float camZ, float camH, float camP, float gameTime) {
