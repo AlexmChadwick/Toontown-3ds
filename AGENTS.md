@@ -1280,6 +1280,24 @@ that sequence. On the next Battle, hold two seconds before closing.
 Keep the visual interval independent of boarding and acknowledgements.
 Replay this path with tools/perf_test/cog_elevator.cpp.
 
+Draw Cog street facades before the place in each eye
+(`CogBuildings::drawFacades`). Blended street cards test depth without
+writing it, so a facade drawn after them covers the cards in front of it.
+HQ elevators and golf karts stay after the place. The TSB bake puts
+overlapping flats and their doors in one plane. `separateFlats` moves each
+wall and door out in 0.04 steps once per street load. The elevator art does
+the same with its floor lights, department icon and kick plates:
+`render/cog_decals.h` lifts them 0.03 at load. Prefer a real offset to a
+depth bias for these, since a bias shows an icon through a far cab's doors.
+
+Keep the three Cog floor rooms resident for the visit, about 220 KB. Load
+the next floor's room during the current one, and draw a floor complete
+or not at all. Never call `unload`, `load` or `linearFreeBytes` while
+holding a `LinearGuard`: the lock is not recursive.
+`tools/perf_test/cog_scene/run.sh` checks the main-loop order, every
+guard scope and the rasterized pictures of a street and its floors. Set
+TT_DATA to include all 17 shipped streets.
+
 Resolve one street facade per TSB block before publishing either eye.
 Prefer the newest server tick (`stateTick`, not local milliseconds) and
 use the larger object ID for exact ties. Admit boarding, clocks and open

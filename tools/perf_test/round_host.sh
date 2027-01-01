@@ -94,4 +94,6 @@ run projection source/ui/test/projection_test.cpp
 run zone_preview -pthread tools/perf_test/zone_preview.cpp source/world/{zone,collision}.cpp
 run view_sweep -O2 tools/perf_test/view_sweep.cpp source/world/{zone,collision}.cpp
 run zone_open tools/perf_test/zone_open.cpp source/world/{zone,collision}.cpp
+echo "Checking cog_scene"
+TT_DATA="$data" bash tools/perf_test/cog_scene/run.sh
 echo 'All host checks exited 0'

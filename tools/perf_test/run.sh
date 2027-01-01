@@ -31,6 +31,7 @@ clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/placed_bounds.cpp -o "$
 clang++ "${FLAGS[@]}" "${SANITIZERS[@]}" tools/perf_test/flat_facing.cpp -o "$OUT/flat_facing"
 "$OUT/flat_facing"
 bash tools/perf_test/renderer/run.sh
+env -u TT_DATA bash tools/perf_test/cog_scene/run.sh
 for NAME in prefill sfx_prefix hot_paths text nearest quality; do
     clang++ "${FLAGS[@]}" tools/perf_test/$NAME.cpp -o "$OUT/$NAME"
     "$OUT/$NAME"

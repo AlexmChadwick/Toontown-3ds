@@ -1,5 +1,6 @@
 #pragma once
 // Record the draw state under test. No hardware timing or rasterization.
+// cog_scene/citro3d.h defines TT_RASTER and supplies the guarded parts itself.
 #include <3ds.h>
 #include <cstring>
 #include <cassert>
@@ -24,7 +25,9 @@ struct C3D_FVec {
     union { struct { float w, z, y, x; }; float c[4]; };
 };
 union C3D_Mtx { C3D_FVec r[4]; float m[16]; };
+#ifndef TT_RASTER
 struct C3D_Tex { int fmt; };
+#endif
 struct C3D_TexEnv { int rgb, alpha, rgbOp, alphaOp; };
 struct C3D_RenderTarget {};
 struct C3D_FogLut {};
@@ -66,22 +69,28 @@ inline void Mtx_Multiply(C3D_Mtx* m, const C3D_Mtx* a, const C3D_Mtx* b) {
         m->r[i].c[j] = a->r[i].x * b->r[0].c[j] + a->r[i].y * b->r[1].c[j] +
                        a->r[i].z * b->r[2].c[j] + a->r[i].w * b->r[3].c[j];
 }
+#ifndef TT_RASTER
 inline void Mtx_PerspTilt(C3D_Mtx* m, ...) { *m = testProjection; }
 inline void Mtx_PerspStereoTilt(C3D_Mtx* m, ...) { *m = testProjection; }
 inline void Mtx_LookAt(C3D_Mtx* m, ...) { *m = testView; }
 inline void C3D_FVUnifMtx4x4(int, int, const C3D_Mtx* m) { uploadedMatrix = *m; }
+#endif
 inline u32 commandWords = 768 * 1024 / 4, usedWords, wordsPerDraw;
 inline void GPUCMD_GetBuffer(u32**, u32* size, u32* offset) {
     *size = commandWords;
     *offset = usedWords;
 }
+#ifndef TT_RASTER
 inline float C3D_AngleFromDegrees(float d) { return d; }
+#endif
 inline float FogLut_CalcZ(...) { return 1; }
 inline DVLB_s* DVLB_ParseFile(...) { static DVLB_s d{}; return &d; }
+#ifndef TT_RASTER
 inline int shaderInstanceGetUniformLocation(int, const char* name) {
     if (!std::strcmp(name, "tint")) return 2;
     return !std::strcmp(name, "blend");
 }
+#endif
 inline C3D_RenderTarget* C3D_RenderTargetCreate(...) { static C3D_RenderTarget t; return &t; }
 inline int activeAttributes, builtAttributes;
 inline void C3D_SetAttrInfo(C3D_AttrInfo* layout) { activeAttributes = layout->count; }
@@ -109,12 +118,15 @@ inline int BufInfo_Add(C3D_BufInfo* buf, const void* data, u32 stride, int attri
     return i;
 }
 #define STUB(name) inline void name(...) {}
-STUB(C3D_RenderTargetClear) STUB(C3D_RenderTargetDelete) STUB(C3D_RenderTargetSetOutput) STUB(C3D_FrameDrawOn)
+STUB(C3D_RenderTargetClear) STUB(C3D_RenderTargetDelete) STUB(C3D_RenderTargetSetOutput)
 STUB(C3D_BindProgram) STUB(shaderProgramFree) STUB(DVLB_Free)
 inline int shaderProgramInit(shaderProgram_s*) { return 0; }
 inline int shaderProgramSetVsh(shaderProgram_s* p, ...) { p->vertexShader = 1; return 0; }
 STUB(C3D_FogGasMode) STUB(C3D_FogColor) STUB(C3D_FogLutBind) STUB(FogLut_FromArray)
-STUB(C3D_DepthMap) STUB(C3D_DepthTest) STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend) STUB(C3D_CullFace)
+STUB(C3D_AlphaTest) STUB(C3D_AlphaBlend)
+#ifndef TT_RASTER
+STUB(C3D_FrameDrawOn) STUB(C3D_DepthMap) STUB(C3D_DepthTest) STUB(C3D_CullFace)
+#endif
 #undef STUB
 inline C3D_TexEnv env{};
 inline C3D_Tex* bound;
