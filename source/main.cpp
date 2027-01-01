@@ -4266,6 +4266,7 @@ int main() {
             } else {
                 // Donald's Dock's white / underwater fog (world/water.cpp) covers its sky too.
                 sky.draw(renderer, player.cameraEye(), water.fogActive());
+                if (netStarted) cogBuildings.drawFacades(renderer, net, drawMs);
                 place.draw(renderer, player.cameraEye());
                 if (autotest.traceOrbit() && e == eyes - 1 && place.streamed()) {
                     // One trace per applied motion input, after the last eye.

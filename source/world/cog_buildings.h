@@ -25,6 +25,9 @@ public:
     void pumpAssets(const net::Client& client, uint32_t nowMs);
     bool loading() const { return exteriorModels_.loading(); }
     uint32_t streetMaskRevision() const { return hideRevision_; }
+    // Cog-owned street buildings. Call before the place, in the same eye.
+    void drawFacades(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const;
+    // HQ elevators and golf karts, after the place.
     void draw(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const;
     // DistributedElevator.startCountdownClock: the grey sign-font seconds left inside each
     // waiting elevator (elevator-model (0, 2, 7.5), scale 2), over the top screen like the
@@ -62,7 +65,8 @@ private:
     // <zone>.tsb: per takeable block the suit landmark origin, the Cog flats and the boxes
     // that hide the Toon block; data/cogbldg holds the shared models.
     struct Box { float rows[12]; float lo[3], hi[3]; };
-    struct Flat { float rows[12]; uint8_t wall, door; };
+    // doorStep fills the padding after the two baked bytes (separateFlats).
+    struct Flat { float rows[12]; uint8_t wall, door, doorStep; };
     struct Block {
         uint16_t block = 0, signBatch = 0;
         uint16_t firstFlat = 0, firstBox = 0;
@@ -79,6 +83,7 @@ private:
     void loadExterior(uint32_t zone, data::SnapshotBytes* exterior);
     void unloadExterior();
     void indexBlocks();
+    static void separateFlats(Flat* flats, int count);
     const Block* findBlock(uint32_t block) const;
     void elevatorMatrix(const Block& b, int dept, float out[12]) const;
     void ensureModels(int dept, const Block& b);

@@ -332,6 +332,23 @@ bool CogBuildings::blockPoint(uint32_t block, float* x, float* y, float* z, floa
     return false;
 }
 
+// The street's blended cards (lamp glow, leaves, glass) test depth but do not
+// write it. A facade submitted after them would paint over every card in front
+// of it, so these go first. All Cog blended pieces sit on their own solid
+// backing, which the street behind them cannot overwrite.
+void CogBuildings::drawFacades(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const {
+    for (int i = 0; i < numHidden_; ++i) {
+        const bool office = hiddenDept_[i] == kFieldOffice;
+        if (renderer.inView(landmarkBounds_[i])) {
+            if (office) drawCogdo(renderer, i);
+            else drawSuit(renderer, client, i, drawMs);
+        }
+        // A neighboring wall can remain visible past the edge of the landmark.
+        drawFlats(renderer, *hidden_[i], office);
+    }
+}
+
+// HQ elevators hang on the zone's own walls and follow them.
 void CogBuildings::draw(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const {
     drawHqElevators(renderer, client, drawMs);
     for (int n = 0; kart_.loaded() && n < net::kMaxCogElevators; ++n) {
@@ -343,15 +360,6 @@ void CogBuildings::draw(render::Renderer& renderer, const net::Client& client, u
         Mtx_Translate(&m, kx, ky, kz, true);
         Mtx_RotateZ(&m, e.h * kDegToRad, true);
         renderer.drawModel(const_cast<render::Model&>(kart_), m);
-    }
-    for (int i = 0; i < numHidden_; ++i) {
-        const bool office = hiddenDept_[i] == kFieldOffice;
-        if (renderer.inView(landmarkBounds_[i])) {
-            if (office) drawCogdo(renderer, i);
-            else drawSuit(renderer, client, i, drawMs);
-        }
-        // A neighboring wall can remain visible past the edge of the landmark.
-        drawFlats(renderer, *hidden_[i], office);
     }
 }
 
@@ -476,7 +484,8 @@ void CogBuildings::loadExterior(uint32_t zone, data::SnapshotBytes* exterior) {
     }
     // TSB2 uses the same little-endian row layout on ARM. Read two
     // contiguous arrays per block instead of thousands of stdio calls.
-    static_assert(sizeof(Flat) == 52 && offsetof(Flat, wall) == 48 && offsetof(Flat, door) == 49);
+    static_assert(sizeof(Flat) == 52 && offsetof(Flat, wall) == 48 && offsetof(Flat, door) == 49 &&
+                  offsetof(Flat, doorStep) == 50);
     static_assert(sizeof(Box) == 72 && offsetof(Box, lo) == 48 && offsetof(Box, hi) == 60);
     int nf = 0, nb = 0;
     for (int i = 0; ok && i < count; ++i) {
@@ -502,6 +511,7 @@ void CogBuildings::loadExterior(uint32_t zone, data::SnapshotBytes* exterior) {
         unloadExterior();
         return;
     }
+    separateFlats(flats_, flats);
     numBlocks_ = count;
     indexBlocks();
     TT_LOG("cog buildings: %s: %d blocks, %d flats, %d boxes", path, count, flats, boxes);
@@ -811,12 +821,125 @@ bool CogBuildings::hideTest(void* user, const float* a, const float* b, const fl
 }
 
 namespace {
-void flatDoor(const float* rows, float* door) {
+// Parallel Cog pieces closer than kFlatGap would share depth values at street
+// range. Pieces move out in kFlatStep units, far below anything visible.
+constexpr float kFlatStep = 0.04f, kFlatGap = 0.03f;
+constexpr int kFlatSteps = 12;
+
+float dot3(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+// The unit normal of the side a wall faces (local -Y, also when mirrored).
+bool flatNormal(const float* rows, float n[3]) {
+    const float *x = rows, *z = rows + 6;
+    n[0] = x[1] * z[2] - x[2] * z[1];
+    n[1] = x[2] * z[0] - x[0] * z[2];
+    n[2] = x[0] * z[1] - x[1] * z[0];
+    const float len = sqrtf(dot3(n, n));
+    if (!(len > 1e-3f)) return false;
+    for (int k = 0; k < 3; ++k) n[k] /= len;
+    return true;
+}
+
+void pushOut(float* rows, const float n[3], float distance) {
+    for (int k = 0; k < 3; ++k) rows[9 + k] += n[k] * distance;
+}
+
+// suit_door stands in the middle of its wall, at unit scale.
+void flatDoor(const float* rows, int step, float* door) {
     memcpy(door, rows, 12 * sizeof(float));
     for (int j = 0; j < 3; ++j) door[9 + j] += 0.5f * rows[j];
     normalizeAxes(door);
+    float n[3];
+    if (step && flatNormal(rows, n)) pushOut(door, n, kFlatStep * step);
+}
+
+// The door's outline as a wall: origin at its corner, axes 5 wide and 8.5 high.
+void doorOutline(const float* door, float* rows) {
+    memcpy(rows, door, 12 * sizeof(float));
+    for (int k = 0; k < 3; ++k) {
+        rows[9 + k] -= 2.5f * door[k];
+        rows[k] *= 5.0f;
+        rows[6 + k] *= 8.5f;
+    }
+}
+
+// The distance from wall b to wall a along their common normal: the nearest
+// corner, signed, or 0 if they cross. False if they do not cover each other.
+bool flatGap(const float* a, const float n[3], const float* b, const float m[3], float* gap) {
+    if (dot3(n, m) < 0.9999f) return false;
+    const float xx = dot3(a, a), zz = dot3(a + 6, a + 6);
+    if (!(xx > 0) || !(zz > 0)) return false;
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    for (int c = 0; c < 4; ++c) {
+        float d[3];
+        for (int k = 0; k < 3; ++k) d[k] = b[9 + k] + (c & 1 ? b[k] : 0) + (c & 2 ? b[6 + k] : 0) - a[9 + k];
+        const float at[3] = {dot3(d, a) / xx, dot3(d, a + 6) / zz, -dot3(d, n)};
+        for (int k = 0; k < 3; ++k) {
+            if (at[k] < lo[k]) lo[k] = at[k];
+            if (at[k] > hi[k]) hi[k] = at[k];
+        }
+    }
+    // Neighbours share an edge. Rounding there is not an overlap.
+    const float ex = 0.002f / sqrtf(xx), ez = 0.002f / sqrtf(zz);
+    if (lo[0] > 1 - ex || hi[0] < ex || lo[1] > 1 - ez || hi[1] < ez) return false;
+    *gap = lo[2] > 0 ? lo[2] : hi[2] < 0 ? hi[2] : 0;
+    return true;
 }
 } // namespace
+
+// DNA lets flat buildings run into each other on one facade, and their Cog
+// walls are different textures in exactly the same plane. Toon pieces outside
+// the block's mask can share it too. Move every wall out by at least one step,
+// with overlapping walls on different steps, then each door in front of all the
+// walls and earlier doors it covers. Done once per street under the loading
+// card. Drawing uses the adjusted rows like any others.
+void CogBuildings::separateFlats(Flat* flats, int count) {
+    struct Normal { float v[3]; bool valid; };
+    auto* normals = static_cast<Normal*>(malloc(sizeof(Normal) * (count ? count : 1)));
+    if (!normals) return; // the walls still draw
+    for (int i = 0; i < count; ++i) normals[i].valid = flatNormal(flats[i].rows, normals[i].v);
+    for (int i = 0; i < count; ++i) {
+        Flat& wall = flats[i];
+        wall.doorStep = 0;
+        const float* n = normals[i].v;
+        for (int step = 1; normals[i].valid && step <= kFlatSteps; ++step) {
+            pushOut(wall.rows, n, kFlatStep);
+            bool clear = true;
+            for (int k = 0; k < i && clear; ++k) {
+                float gap;
+                if (normals[k].valid && flatGap(wall.rows, n, flats[k].rows, normals[k].v, &gap))
+                    clear = std::fabs(gap) >= kFlatGap;
+            }
+            if (clear) break;
+        }
+    }
+    for (int i = 0; i < count; ++i) {
+        Flat& own = flats[i];
+        const float* n = normals[i].v;
+        for (int step = 1; own.door && normals[i].valid && step <= kFlatSteps; ++step) {
+            own.doorStep = uint8_t(step);
+            float door[12], outline[12];
+            flatDoor(own.rows, step, door);
+            doorOutline(door, outline);
+            bool clear = true;
+            for (int k = 0; k < count && clear; ++k) {
+                const Flat& other = flats[k];
+                const float* m = normals[k].v;
+                if (!normals[k].valid || dot3(n, m) < 0.9999f) continue;
+                float gap;
+                // A wall well in front of the door hides it, as it should.
+                if (flatGap(outline, n, other.rows, m, &gap)) clear = gap >= kFlatGap || gap < -kFlatStep * kFlatSteps;
+                if (!clear || k >= i || !other.door) continue;
+                float there[12], rows[12];
+                flatDoor(other.rows, other.doorStep, there);
+                doorOutline(there, rows);
+                if (flatGap(outline, n, rows, m, &gap)) clear = std::fabs(gap) >= kFlatGap;
+            }
+            if (clear) break;
+        }
+    }
+    free(normals);
+}
 
 void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
     // Every model here is immutable until unloadExterior. Calculate once
@@ -868,7 +991,7 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
         add(bounds, wall, flat.rows);
         if (flat.door) {
             float door[12];
-            flatDoor(flat.rows, door);
+            flatDoor(flat.rows, flat.doorStep, door);
             add(bounds, suitDoor_, door);
         }
     }
@@ -887,7 +1010,7 @@ void CogBuildings::drawFlats(render::Renderer& renderer, const Block& block, boo
         renderer.drawModel(const_cast<render::Model&>(wall), toMtx(flat.rows));
         if (flat.door) {
             float door[12];
-            flatDoor(flat.rows, door);
+            flatDoor(flat.rows, flat.doorStep, door);
             renderer.drawModel(const_cast<render::Model&>(suitDoor_), toMtx(door));
         }
     }
