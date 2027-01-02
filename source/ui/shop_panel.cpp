@@ -350,7 +350,8 @@ void ShopPanel::draw() {
             if (open) {
                 world::GagAtlas::instance().drawIcon(t, l, x + 2, y + 2, 16.0f, 0.54f, canBuy ? 1.0f : 0.45f);
             }
-            C2D_DrawText(&cellText_[t][l], C2D_WithColor, x + (open ? 19 : 6), y + 4, 0.55f, 0.4f, 0.4f, kInk);
+            const float tx = x + (open ? 19 : 6);
+            theme::textFit(cellText_[t][l], tx, y + 4, 0.4f, kInk, x + kCellW - 1 - in - tx, 0.55f); // clear of the ring
         }
     }
     theme::paper(1, kInfoY - 3, 318, 18, 5.0f);
