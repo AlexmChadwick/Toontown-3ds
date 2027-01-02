@@ -389,6 +389,24 @@ class LcdContrast(unittest.TestCase):
                 with self.subTest(ink=ink, face=name):
                     self.check_pair(ink, fill)
 
+    def test_options_stepper_ink(self):
+        # The Options page steppers draw their label and value on the left paper
+        # card. The disabled ink was kGreyDark, 3.39:1 on kPaper; every branch must
+        # clear 4.5:1 on the card fill (QA-20261119-1963 finding 1).
+        page = (UI / "book_pages/page_options.cpp").read_text()
+        card = re.search(r"theme::paper\(10, 26, 145, 178, 7\.0f, theme::(k\w+),", page)
+        self.assertIsNotNone(card, "options left card")
+        fill = COLORS[card.group(1)]
+        label = re.search(r'text_\.draw\(16, ty \+ 2, theme::kTextSmall, (.+?), "%s", label\)', page)
+        value = re.search(r"text_\.centered\(\(kMinusX \+ kStepW \+ kPlusX\).*?kTextTiny,\s*(.+?),"
+                          r"\s*kPlusX - kMinusX - kStepW \+ 2,", page, re.S)
+        for part, m in (("label", label), ("value", value)):
+            self.assertIsNotNone(m, part + " draw call")
+            for ink in _leaf_inks(m.group(1)):
+                self.assertIn(ink, COLORS)
+                with self.subTest(part=part, ink=ink):
+                    self.check_pair(ink, fill)
+
     def test_pill_grey_ink(self):
         # pillInk(Pill::Grey) labels sit on the grey pill gradient (Options steppers,
         # clerk and front-end buttons) or on the baked Locked face (the Map home

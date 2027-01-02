@@ -107,7 +107,7 @@ void PageOptions::draw(float x, float y, float w, float h, const BookDrawContext
 
     // - value + steppers.
     auto stepper = [&](float ty, const char* label, int value, const char* fmt, bool enabled) {
-        text_.draw(16, ty + 2, theme::kTextSmall, enabled ? theme::kInk : theme::kGreyDark, "%s", label);
+        text_.draw(16, ty + 2, theme::kTextSmall, enabled ? theme::kInk : theme::kInkSoft, "%s", label);
         // OptionsPage's quit_button pills.
         const theme::Pill style = enabled ? theme::Pill::Yellow : theme::Pill::Grey;
         theme::pill(kMinusX, ty, kStepW - 2, kRowH, style);
@@ -115,7 +115,7 @@ void PageOptions::draw(float x, float y, float w, float h, const BookDrawContext
         text_.centered(kMinusX + (kStepW - 2) * 0.5f, ty - 1, theme::kTextTitle, theme::pillInk(style), 0, "-");
         text_.centered(kPlusX + (kStepW - 2) * 0.5f, ty - 1, theme::kTextTitle, theme::pillInk(style), 0, "+");
         text_.centered((kMinusX + kStepW + kPlusX) * 0.5f - 1, ty + 3, theme::kTextTiny,
-                       enabled ? theme::kInk : theme::kGreyDark, kPlusX - kMinusX - kStepW + 2, fmt, value);
+                       enabled ? theme::kInk : theme::kInkSoft, kPlusX - kMinusX - kStepW + 2, fmt, value);
     };
     stepper(78, "Music", musicVol, "%d%%", true);
     stepper(102, "Sound", sfxVol, "%d%%", true);
