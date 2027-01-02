@@ -467,9 +467,10 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         const float top = kCogY + 2;
         theme::paper(2, top, kW - 4, kBtnY - top - 4, 6.0f);
         text(10, top + 3, 0.5f, theme::kRedDark, "Cogs defeated: %d", v.cogsDefeated);
-        // RewardPanel.incrementExp per track: a bar in the track colour on a darker frame, range =
+        // RewardPanel.incrementExp per track: a bar in the track colour on a light frame, range =
         // the next gag level's experience, value = our experience ("exp/next" centred), or the
-        // uber "N to Go!" past regMaxSkill.
+        // uber "N to Go!" past regMaxSkill. The centred label sits on the fill or the trough, so
+        // both use shopTrackFill / a paper mix that keep kInk at 4.5:1 on every track.
         constexpr int kRegMaxSkill = 10000, kUberSkill = 500;
         constexpr float kBarX = 76, kBarW = 180, kBarH = 13;
         for (int i = 0; i < v.numRewardRows; i++) {
@@ -494,8 +495,8 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
             const float f = range > 0 ? (value >= range ? 1.0f : float(value) / float(range)) : 1.0f;
             const u32 col = theme::kTrackColors[r.track];
             text(10, y, 0.42f, kInk, "%s", theme::kTrackTitles[r.track]);
-            theme::roundRect(kBarX, y + 1, kBarW, kBarH, 4, theme::shade(col, 0.7f));
-            if (f > 0.0f) theme::roundRect(kBarX + 1, y + 2, (kBarW - 2) * f, kBarH - 2, 3, col, 0.55f);
+            theme::roundRect(kBarX, y + 1, kBarW, kBarH, 4, theme::mix(col, theme::kPaper, 0.6f));
+            if (f > 0.0f) theme::roundRect(kBarX + 1, y + 2, (kBarW - 2) * f, kBarH - 2, 3, theme::shopTrackFill(r.track, true), 0.55f);
             C2D_Text t;
             textCache_.parse(&t, buf_, label, 1024);
             theme::textCentered(t, kBarX + kBarW * 0.5f, y + 0.5f, 0.38f, kInk, kBarW - 6, 0.6f);

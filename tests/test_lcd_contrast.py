@@ -22,10 +22,157 @@ def luminance(color):
                for weight, c in zip((.2126, .7152, .0722), channels))
 
 
+def _split_top(s, sep=","):
+    # Split on top-level `sep`, ignoring separators inside brackets or calls.
+    parts, depth, cur = [], 0, ""
+    for ch in s:
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if ch == sep and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return [p.strip() for p in parts]
+
+
+def _ternary(s):
+    # Return (cond, a, b) for a top-level `cond ? a : b`, else None. Namespace
+    # separators (`theme::x`) are not ternary colons.
+    depth, q = 0, -1
+    for i, ch in enumerate(s):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "?" and depth == 0:
+            q = i
+            break
+    if q < 0:
+        return None
+    depth, nested = 0, 0
+    for i in range(q + 1, len(s)):
+        ch = s[i]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "?" and depth == 0:
+            nested += 1
+        elif ch == ":" and depth == 0:
+            if (i + 1 < len(s) and s[i + 1] == ":") or (i > 0 and s[i - 1] == ":"):
+                continue
+            if nested == 0:
+                return s[:q], s[q + 1:i], s[i + 1:]
+            nested -= 1
+    return None
+
+
+class ThemeEval:
+    """Evaluate the small set of colour expressions the UI draw calls use, so a
+    test can recompute the exact fill a label sits on instead of hardcoding it."""
+
+    def __init__(self, theme_cpp):
+        tracks = re.search(r"kTrackColors\[7\] = \{([^}]+)", THEME)[1]
+        self.tracks = [rgb(a) for a in re.findall(r"rgb\(([^)]+)\)", tracks)]
+        self.paper = COLORS["kPaper"]
+        locked, sound = map(float, re.findall(r"mix\(color, kPaper, ([.0-9]+)f\)", theme_cpp))
+        self.locked, self.sound = locked, sound
+        self.blue = int(re.search(r"track == (\d+) \? mix", theme_cpp)[1])
+        self.locals = {}
+
+    def mix(self, a, b, t):
+        return tuple(int(ca + (cb - ca) * t + 0.5) for ca, cb in zip(a, b))
+
+    def shade(self, c, s):
+        return tuple(int(x * s) for x in c)
+
+    def shop_fill(self, track, unlocked):
+        color = self.tracks[track]
+        if not unlocked:
+            return self.mix(color, self.paper, self.locked)
+        return self.mix(color, self.paper, self.sound) if track == self.blue else color
+
+    def _int(self, expr, track):
+        expr = expr.strip()
+        if expr in ("r.track", "def->track", "t", "track"):
+            return track
+        return int(expr, 0)
+
+    def colors(self, expr, track):
+        # Every colour `expr` can take for this track (all ternary branches).
+        expr = expr.strip()
+        tern = _ternary(expr)
+        if tern:
+            _, a, b = tern
+            return self.colors(a, track) + self.colors(b, track)
+        m = re.match(r"^(?:theme::)?(\w+)\((.*)\)$", expr, re.S)
+        if m:
+            name, args = m.group(1), m.group(2)
+            parts = _split_top(args)
+            if name == "rgb":
+                return [tuple(int(x, 0) for x in parts)]
+            if name == "shopTrackFill":
+                return [self.shop_fill(self._int(parts[0], track), parts[1].strip() == "true")]
+            if name == "shade":
+                scale = float(parts[1].rstrip("f"))
+                return [self.shade(c, scale) for c in self.colors(parts[0], track)]
+            if name == "mix":
+                t = float(parts[2].rstrip("f"))
+                return [self.mix(a, b, t) for a in self.colors(parts[0], track)
+                        for b in self.colors(parts[1], track)]
+            raise ValueError("unsupported call " + name)
+        m = re.match(r"^(?:theme::)?kTrackColors\[(.+)\]$", expr)
+        if m:
+            return [self.tracks[self._int(m.group(1), track)]]
+        name = expr.replace("theme::", "").strip()
+        if name in self.locals:
+            return self.colors(self.locals[name], track)
+        if name in COLORS:
+            return [COLORS[name]]
+        raise ValueError("unsupported expression " + expr)
+
+
 class LcdContrast(unittest.TestCase):
     def check_pair(self, ink, fill):
         lo, hi = sorted(map(luminance, (COLORS[ink], fill)))
         self.assertGreaterEqual((hi + .05) / (lo + .05), 4.5, (ink, fill))
+
+    def check_rgb(self, ink, fill):
+        lo, hi = sorted(map(luminance, (ink, fill)))
+        self.assertGreaterEqual((hi + .05) / (lo + .05), 4.5, (ink, fill))
+
+    def theme_eval(self, region, names):
+        ev = ThemeEval((UI / "theme.cpp").read_text())
+        for name in names:
+            m = re.search(r"const u32 " + name + r" = (.+);", region)
+            self.assertIsNotNone(m, "local " + name)
+            ev.locals[name] = m.group(1)
+        return ev
+
+    def test_reward_exp_bar(self):
+        # The centred exp label sits on the filled bar or the trough depending on
+        # progress, so its ink must clear 4.5:1 on both, for every track. The fills
+        # are read from the draw calls, so reverting to a dark trough or the raw
+        # track colour fails here.
+        panel = (UI / "battle_panel.cpp").read_text()
+        region = panel[panel.index("RewardPanel.incrementExp"):
+                       panel.index("drawToons(v, pad::battle::kToonsRewardX")]
+        ev = self.theme_eval(region, ["col"])
+        trough = re.search(r"roundRect\(kBarX, y \+ 1, kBarW, kBarH, 4, (.+?)\);", region).group(1)
+        fill = re.search(r"roundRect\(kBarX \+ 1, y \+ 2, \(kBarW - 2\) \* f, kBarH - 2, 3, (.+?), 0\.55f\)",
+                         region).group(1)
+        ink = re.search(r"textCentered\(t, kBarX \+ kBarW \* 0\.5f, y \+ 0\.5f, 0\.38f, ([^,]+),",
+                        region).group(1)
+        ink_rgb = ev.colors(ink, 0)[0]
+        for track in range(7):
+            for part, expr in (("fill", fill), ("trough", trough)):
+                for bg in ev.colors(expr, track):
+                    with self.subTest(track=track, part=part, bg=bg):
+                        self.check_rgb(ink_rgb, bg)
 
     def test_battle(self):
         panel = (UI / "battle_panel.cpp").read_text()
