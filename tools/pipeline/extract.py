@@ -5,6 +5,7 @@ Collapses every visible Geom under a root into batches keyed by render state
 matrices, flat colors and color scales baked into the vertices.
 """
 import fnmatch
+import math
 import os
 
 import numpy as np
@@ -26,6 +27,55 @@ def _pow2_floor(n):
     return p
 
 
+def _gauss_axis(data, size):
+    """Scale axis 0 of a float64 array to `size` with Panda's width 1 Gaussian."""
+    n = data.shape[0]
+    step = n / size
+    wide = max(step, 1.0)                   # source pixels (or 1 / step) per weight table unit
+    fine = max(size / n, 1.0)
+    unit = wide * fine
+    reach = 1.5 * wide
+    # float32 weights, so a last-bit difference between two C libraries cannot show.
+    table = [float(np.float32(math.exp(-2.0 * (i / unit) ** 2))) for i in range(int(2.5 * unit) + 3)]
+    out = np.zeros((size,) + data.shape[1:])
+    for i in range(size):
+        centre = (i + 0.5) * step - 0.5
+        total = 0.0
+        for k in range(max(math.floor(centre - reach), 0), min(math.ceil(centre + reach), n - 1) + 1):
+            weight = table[int(fine * abs(k - centre) + 0.5)]
+            out[i] += weight * data[k]
+            total += weight
+        out[i] /= total
+    return out
+
+
+def _shrink(img, w, h):
+    """Panda's gaussianFilterFrom with width 1, without its read past the weight table.
+
+    Panda 1.10.15 (pnm-image-filter.cxx) allocates ceil(2.5 f) weights for a reduction by f
+    and reads up to index floor(1.5 f + 1.5). For f up to 1.2 that is one float past the
+    end: whatever the heap holds there. The same texture then baked to different bytes from
+    one run to the next (the 152x63 crop of the tutorial palette, zone 20000).
+    """
+    sw, sh, colour, alpha = img.getXSize(), img.getYSize(), img.getNumChannels() >= 3, img.hasAlpha()
+    data = np.array([[(*((img.getXelVal(x, y)[k] for k in range(3)) if colour else (img.getGrayVal(x, y),) * 3),
+                       img.getAlphaVal(x, y) if alpha else 0) for x in range(sw)] for y in range(sh)],
+                    dtype=np.float64)
+    # The axis order changes nothing but rounding in the last bit.
+    data = _gauss_axis(_gauss_axis(data.transpose(1, 0, 2), w).transpose(1, 0, 2), h)
+    data = np.floor(data + 0.5).astype(int).tolist()
+    small = PNMImage(w, h, img.getNumChannels(), img.getMaxval())
+    for y, row in enumerate(data):
+        for x, (r, g, b, a) in enumerate(row):
+            if colour:
+                small.setXelVal(x, y, r, g, b)
+            else:
+                small.setXelVal(x, y, r)
+            if alpha:
+                small.setAlphaVal(x, y, a)
+    return small
+
+
 def texture_pixels(tex, max_size):
     """Panda Texture -> ((h, w, 4) uint8 RGBA, num source components)."""
     img = PNMImage()
@@ -34,9 +84,7 @@ def texture_pixels(tex, max_size):
     w = min(_pow2_floor(img.getXSize()), max_size)
     h = min(_pow2_floor(img.getYSize()), max_size)
     if (w, h) != (img.getXSize(), img.getYSize()):
-        small = PNMImage(w, h, img.getNumChannels(), img.getMaxval())
-        small.gaussianFilterFrom(1.0, img)
-        img = small
+        img = _shrink(img, w, h)
     n = img.getNumChannels()
     px = np.zeros((h, w, 4), dtype=np.uint8)
     for y in range(h):
