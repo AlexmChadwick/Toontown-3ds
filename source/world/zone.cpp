@@ -1848,7 +1848,7 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
     z.settledView=view;
     // Only borrow for a step down that releases a resource blocking first
     // coverage. Both the resulting resident set and the overlap must fit.
-    // 1 = stage now, 0 = cannot help, 2 = waiting for other reads to finish.
+    // 1 = stage now, 0 = cannot help, 2 = waiting for other reads or the fence.
     auto canStageSwap=[&](const Chunk& old,const Chunk& far) {
         const Bytes holes=missingCoverage();
         if (!(z.geom+z.inflightGeom+holes.geom>kGeometryBudget && old.geom>far.geom) &&
@@ -1859,6 +1859,9 @@ bool Zone::updateStreaming(const Vec3& feet,CellChanged callback,void* user,floa
 #ifdef __3DS__
         const uint32_t need=kFarHeadroom+far.geom+far.tex;
         if (tt::mem::linearFreeBytes()<need) {
+            // Retired meshes return their bytes at the next fence. Wait for
+            // that fence instead of settling a swap it would allow.
+            if (freeAfterFence()>=need) return 2;
             if (!z.retryLinear || need<z.retryLinear) z.retryLinear=need;
             return 0;
         }

@@ -734,6 +734,70 @@ static void inflightBytesKeepsCard(bool textures) {
     assert(zone.chunkLod(1) == 1 && !zone.loading() && !zone.cardPending() && !syncs);
 }
 
+// Retired meshes return their linear bytes at the next fence. The low linear
+// branch must wait for that fence instead of settling a swap the fence would
+// allow (QA-20261119-1842 finding 2).
+static void retiredSwapWaitsForFence(bool textures) {
+    profile(true, false);
+    Zone zone;
+    auto& z = plan(zone, 4);
+    resident(z, 0, false);
+    resident(z, 2, false);
+    resident(z, 3, true);
+    for (unsigned i = 0; i < 4; ++i) {
+        z.order[z.numOrder++] = i;
+        z.desired[i] = true;
+        z.inCone[i] = true;
+        z.choice[i] = (i == 2 || i == 3) ? 0 : 1;
+    }
+    z.card[1] = true;
+    auto& step = z.chunks[0];
+    auto& hole = z.chunks[1];
+    hole.lowSize = hole.lowDraws = 1;
+    const unsigned budget = textures ? Zone::kTextureBudget : Zone::kGeometryBudget;
+    auto& pressure = textures ? z.chunks[2].tex : z.chunks[2].geom;
+    pressure = budget - 160;
+    step.geom = step.tex = 0;
+    step.lowGeom = step.lowTex = 0;
+    (textures ? step.tex : step.geom) = 64;
+    (textures ? step.lowTex : step.lowGeom) = 40;
+    (textures ? hole.lowTex : hole.lowGeom) = 50;
+    z.chunks[3].tex = 64; // the near replacement charges both pools alike
+    // The GPU still reads chunk 3's far mesh when its near replacement
+    // publishes, so the old allocation waits on the retire list.
+    z.submitted[3] = true;
+    z.models[3].submitted = tt::render::epoch;
+    auto& job = z.jobs[0];
+    job.chunk = 3;
+    job.lod = 0;
+    job.model.allocate(64);
+    job.state = Impl::Done;
+    // One byte below the far headroom plus the step down. The retired 28
+    // bytes cover the difference once the fence releases them.
+    linearCapacity = tt::render::allocated + kFarHeadroom + 39;
+    for (int i = 0; i < 2; ++i) {
+        assert(zone.update({}) && zone.loading() && zone.cardPending());
+        assert(z.retiredBytes == 28 && z.retiredCount == 1);
+        assert(!z.settled[0] && !z.settled[1] && !zone.loadsQueued() && !syncs);
+    }
+    // The fence releases the retired bytes and the swap queues.
+    fence(zone);
+    assert(zone.update({}) && zone.loading() && zone.cardPending());
+    assert(zone.loadsQueued() == 1 && job.chunk == 0 && job.lod == 1 && job.state == Impl::Queued);
+    job.model.allocate(40);
+    job.state = Impl::Done;
+    assert(zone.update({}) && zone.chunkLod(0) == 1);
+    fence(zone);
+    for (int i = 0; i < 10 && job.state != Impl::Queued; ++i) {
+        assert(zone.update({}));
+        fence(zone);
+    }
+    assert(job.state == Impl::Queued && job.chunk == 1 && job.lod == 1);
+    finishRead(zone, 0);
+    assert(zone.chunkLod(1) == 1 && !zone.loading() && !zone.cardPending() && !syncs);
+    linearCapacity = 24u << 20;
+}
+
 static void saturation(bool covered) {
     Zone zone;
     constexpr int count = 9;
@@ -949,6 +1013,7 @@ int main() {
     for (bool textures : {false, true}) failedReadRetry(textures);
     for (bool textures : {false, true}) pendingReadKeepsCard(textures);
     for (bool textures : {false, true}) inflightBytesKeepsCard(textures);
+    for (bool textures : {false, true}) retiredSwapWaitsForFence(textures);
     assert(!tt::render::allocated);
     std::puts("Zone GPU lifetime: two eyes, replacement charges, eight retirements and ninth eviction PASS");
 }
