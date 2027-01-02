@@ -7,6 +7,107 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-22, QA-20261119-861 street replacements
+
+Runtime 942c65c. The locked devkitARM 3DSX build and the full Linux
+round_host.sh suite passed. The linker reported the existing crtn.o
+GNU-stack warning. The sanitized replay compared the installed SD data
+with the rebaked sidecars and checked 42,208 masks across 17 streets.
+Both index formats recovered 999 hidden triangles after a failed backup
+and retry of the same revision. Changing the last block ID or splitting
+Loopy Lane block 4 preserved every input flat byte.
+
+At (215, 288, 5) facing (+1, -1, 0) in zone 3200, the recording renderer
+submitted 2,178 indexed vertices per eye for Field Offices 3, 15 and 19.
+The crossings were off screen, so no scratch vertices were needed. Block
+19 shell batch 2 retained 297 visible vertices on the left and 277 on the
+right. The thin cut of suit_wall_0 used 96 shared bytes for two triangles
+per eye. The plan failed before submission with only 95 bytes available.
+
+Old 3DS Azahar on Linux, legacy SD data, 60 fps target. Each loopback
+route includes 44 travel samples covering loads and screenshots. Memory
+is in KiB. Only the last route used full stereo separation.
+
+| Route | Median fps | Min fps | Peak heap | Min linear free | Min VRAM free | Peak command % |
+|---|---:|---:|---:|---:|---:|---:|
+| Occupied | 59.8 | 8.1 | 7746 | 11740 | 4194 | 7 |
+| Turnover | 59.8 | 8.4 | 7746 | 11072 | 4194 | 7 |
+| Packed | 59.75 | 7.8 | 7746 | 11708 | 4194 | 22 |
+| Packed stereo | 56.75 | 7.0 | 7746 | 11708 | 4194 | 43 |
+
+All four completed routes returned from both streets with zero reported
+skips. An interrupted turnover run lost its loopback server and was
+excluded. The retry passed both ownership changes. The stereo runner
+lacked the screenshot decoder's pipeline import. After restoring the
+path, the saved captures decoded and both route checks passed on the
+saved log. Both eyes showed continuous walls in the packed street stills.
+The original camera views and intermittent flicker still need checking
+on physical Old 3DS hardware.
+
+### 2026-12-22, Cog Building wall joins and masks
+
+Runtime 2b28e82. Compared the installed TSB2 files with a new bake of all
+17 streets. Repeated names paired 2,287 of 3,395 placements with a different
+width, height or door. Within a block, parallel flats on the same line
+overlapped by more than 0.01 units in 358 pairs before and three after.
+The remaining joins overlap by at most 0.2 units in the source data.
+Loopy Lane went from 17 pairs to zero and Punchline Place from 38 to zero.
+
+The locked Linux host round passed. With TT_REBAKED_ZONES set, all repaired
+placements agreed with the new DNA bake to 0.0001 per matrix component.
+The sanitized replay checked 42,208 masks against independent ordered
+triangle lists across 660 near and 660 far chunks. It also checked both
+sides of the Loopy Lane flats and all four landmark shells. The recording
+renderer checked culling on clipped and indexed replacements and its
+restoration for ordinary geometry. The locked devkitARM build produced
+the 3DSX with no game source warnings. Four shader assembly newline
+warnings and the crtn.o stack note remain.
+
+Old 3DS Azahar, Linux loopback loopy.py, 60 fps target, installed SD bake.
+The isolated runner set fps.txt to 60, enabled captures and used maximum
+separation for the stereo repeat. Samples cover all travel steps including
+loads and captures. Memory is in KiB.
+
+| Route | Median fps | Min fps | Peak heap | Min linear free | Min VRAM free | Peak command % |
+|---|---:|---:|---:|---:|---:|---:|
+| Occupied | 59.8 | 8.1 | 7746 | 11740 | 4194 | 7 |
+| Turnover | 59.8 | 8.1 | 7746 | 11072 | 4194 | 7 |
+| Packed | 59.75 | 6.6 | 7746 | 11708 | 4194 | 22 |
+| Packed stereo | 59.05 | 6.3 | 7746 | 11708 | 4194 | 43 |
+
+All four runs returned from both streets with no reported skips or
+emulator panics. Both eyes showed continuous wall runs in the packed
+Loopy Lane and Punchline Place captures. The cameras differ from Alex's
+photos. No stretched dark triangle appeared in these stills. Alex still
+needs to check both original views and intermittent flicker on Old 3DS.
+
+### 2026-12-19, Cog Building street rendering
+
+Runtime through 2382b2b. Linux host round with the full SD bake passed.
+The sanitized street mask replay matched all 42,208 cases across 17 streets.
+The recording renderer checked near-plane intersections, decal depth,
+both shader paths, stereo reuse, buffer exhaustion and indexed draws
+after clipping. The locked devkitARM build produced the 3DSX with no
+game source warnings. The four shader assembly newline warnings and
+devkitARM crtn.o stack note remain.
+
+Old 3DS Azahar at 30 fps, Linux loopback with loopy.py. Samples below
+cover the Loopy Lane and Punchline Place steps including loading.
+Memory is in KiB. The stereo repeat enabled screenshots and slider 1.00.
+
+| Route | Median fps | Min fps | Peak heap | Min linear free | Min VRAM free | Peak command % |
+|---|---:|---:|---:|---:|---:|---:|
+| Occupied | 29.9 | 5.9 | 7177 | 10411 | 4194 | 7 |
+| Turnover | 29.9 | 5.8 | 7177 | 9743 | 4194 | 7 |
+| Packed | 29.9 | 5.9 | 7177 | 9768 | 4194 | 23 |
+| Packed stereo | 29.9 | 4.0 | 7451 | 9768 | 4194 | 46 |
+
+All four routes completed both street returns with zero reported skips
+and no emulator panics. Both eye captures on each packed street showed
+the facades without a stretched dark face. The physical console symptom
+still needs a repeat test at the affected camera position. Still frames
+cannot rule out intermittent flicker.
+
 ### 2026-12-19, playground Laff recovery on fix/safezone-laff
 
 Linux host build based on fd160883. The default c++ passed all 40 targets

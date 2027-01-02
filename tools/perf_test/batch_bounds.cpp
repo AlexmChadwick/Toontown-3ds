@@ -47,8 +47,10 @@ static void checkLegacyHide(Model& model, bool finite) {
     model.setHidden(1, hide, &probe, prepare);
     model.setHidden(1, hide, &probe, prepare); // second eye and subsequent frames
     assert(probe.batches == 2 && probe.triangles == (finite ? 1 : 2));
-    assert(model.indices()[4] == 6 && model.indices()[5] == 6);
+    assert(model.batch(0).numIndices == (finite ? 3u : 0u));
+    assert(model.batch(1).numIndices == 0);
     model.setHidden(0, nullptr, nullptr);
+    assert(model.batch(0).numIndices == 3 && model.batch(1).numIndices == 3);
     assert(model.indices()[1] == 1 && model.indices()[2] == 2);
     assert(model.indices()[4] == 4 && model.indices()[5] == 5);
 }
@@ -58,6 +60,7 @@ int main() {
     Model model, parked;
     for (bool absolute : {false, true}) {
         Fixture mesh;
+        mesh.batches[1].layer = 2;
         if (absolute) {
             mesh.h.flags = 1;
             for (int j = 3; j < 6; ++j) mesh.indices[j] += 4;
@@ -67,6 +70,9 @@ int main() {
         assert(job.pump(model, 1000) == Result::Complete);
         job.reset();
         assert(model.absoluteIndices() && model.indices()[3] == 6);
+        model.ensureDecalLayer();
+        model.ensureDecalLayer();
+        assert(model.batch(0).layer == 1 && model.batch(1).layer == 2);
         const BatchBounds* boxes = model.batchBounds();
         assert(boxes && boxes[0].lo[0] <= 2.8f && boxes[0].hi[0] >= 3.2f && boxes[0].hi[0] < 4);
         assert(boxes[0].lo[2] <= -1.5f && boxes[0].hi[2] >= 0.5f);

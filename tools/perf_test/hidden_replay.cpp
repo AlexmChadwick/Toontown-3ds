@@ -1,46 +1,82 @@
 // Run with tools/perf_test/hidden_replay.sh <data>/zones/*.tsb
-#include <citro3d.h>
-#include <citro2d.h>
-#include <algorithm>
-#include <cassert>
-#include <cstdio>
-#include <cstring>
-#include <ctime>
-#include <string>
-#include <vector>
+#include "exterior_fixture.h"
 
-// Unused drawing functions in cog_buildings.cpp are stripped at link time.
-struct C3D_FogLut {};
-struct C3D_RenderTarget {};
-struct shaderProgram_s {};
-struct DVLB_s {};
-u64 osGetTime();
-void Mtx_Identity(C3D_Mtx*);
-void Mtx_Translate(C3D_Mtx*, float, float, float, bool);
-void Mtx_RotateZ(C3D_Mtx*, float, bool);
-void C2D_TextBufDelete(C2D_TextBuf);
-C2D_TextBuf C2D_TextBufNew(unsigned);
-void C2D_TextGetDimensions(const C2D_Text*, float, float, float*, float*);
-constexpr int C2D_WithColor = 1;
-u32 C2D_Color32f(float, float, float, float);
-void C2D_DrawText(const C2D_Text*, int, float, float, float, float, float, u32);
+void Mtx_Identity(C3D_Mtx* m) {
+    *m = {};
+    m->r[0].x = m->r[1].y = m->r[2].z = m->r[3].w = 1;
+}
+void Mtx_Translate(C3D_Mtx*, float, float, float, bool) {}
 
-#define private public
-#include "render/model.h"
-#include "world/cog_buildings.h"
-#include "core/read_snapshot.h"
-#undef private
-#include "model_host.h"
-#include "world/asset_loader.h"
-#include "world/cog_buildings.cpp"
-
-void tt::world::AssetLoader::cancel(tt::world::LoadTicket) {
-    assert(false && "geometry replay has no queued asset tickets");
+static unsigned submissions;
+void tt::render::Renderer::drawExterior(Model& model, const C3D_Mtx&) {
+    if (!model.loaded()) return;
+    assert(!model.hideCount_ && model.numBatches());
+    for (unsigned i = 0; i < model.numBatches(); ++i)
+        assert(model.batch(i).numIndices && (model.batch(i).flags & 1));
+    ++submissions;
 }
 
-using tt::render::Model;
-using tt::render::ModelStaging;
-using tt::world::CogBuildings;
+// The DNA has small seam overlaps (up to 0.2 units). A larger overlap
+// puts two window textures at the same depth across part of the wall.
+static void checkJoins(const CogBuildings& cog) {
+    for (int i = 0; i < cog.numBlocks_; ++i) {
+        const auto& block = cog.blocks_[i];
+        for (int j = 0; j < block.numFlats; ++j) {
+            const auto* a = cog.flats_[block.firstFlat + j].rows;
+            const float width = hypotf(a[0], a[1]);
+            assert(width > 0);
+            for (int k = 0; k < j; ++k) {
+                const auto* b = cog.flats_[block.firstFlat + k].rows;
+                if (memcmp(a + 3, b + 3, 3 * sizeof(float)) || a[11] != b[11]) continue;
+                const float dx = b[9] - a[9], dy = b[10] - a[10];
+                if (fabsf(dx*a[1] - dy*a[0]) > .01f * width) continue;
+                const float start = (dx*a[0] + dy*a[1]) / width;
+                const float end = start + hypotf(b[0], b[1]);
+                assert(std::min(width, end) - std::max(0.f, start) <= .25f);
+            }
+        }
+    }
+}
+
+// Loopy Lane block 4 has repeated DNA names. Before the repair, the
+// first wall below spanned 20 units and overlapped the next wall by 10.
+static void checkFacades(CogBuildings& cog, const std::string& dir) {
+    const auto* block = cog.findBlock(4);
+    assert(block && block->numFlats == 14);
+    const auto* flats = cog.flats_ + block->firstFlat;
+    const float* a = flats[8].rows;
+    const float* b = flats[13].rows;
+    assert(a[9] == -530 && a[10] == 100 && a[0] == 10);
+    assert(b[9] == a[9] + a[0] && b[10] == a[10] && b[9] + b[0] == -500);
+    for (int i = 0; i < 10; ++i)
+        geometry(cog.walls_[i], dir + "suit_wall_" + std::to_string(i) + ".ttm");
+    static tt::net::Client client;
+    tt::render::Renderer renderer;
+    cog.hidden_[0] = block;
+    for (int dept = 0; dept < 4; ++dept) {
+        geometry(cog.landmarks_[dept], dir + "suit_landmark_" + "clms"[dept] + ".ttm");
+        cog.hiddenDept_[0] = dept;
+        cog.measureExterior(0, dept, *block);
+        for (float side : {-1.f, 1.f}) {
+            renderer.eye_ = {-525, 100 + side * 10, 4, 1};
+            renderer.frustum_[0] = {0, -side, 0, side * renderer.eye_.y - 1};
+            submissions = 0;
+            cog.drawFlats(renderer, *block, false);
+            unsigned visible = 0;
+            for (int j = 0; j < block->numFlats; ++j) {
+                const auto& bounds = cog.flatBounds_[block->firstFlat + j];
+                if (renderer.inView(bounds)) ++visible;
+            }
+            assert(visible && submissions == visible);
+        }
+        renderer.frustum_[0] = {};
+        assert(renderer.inView(cog.landmarkBounds_[0]));
+        submissions = 0;
+        cog.drawSuit(renderer, client, 0, 0);
+        assert(submissions == 1);
+    }
+    puts("Loopy Lane wall joins, both wall sides and all four landmark shells passed");
+}
 
 // Reference the original complete three-corner or centroid test, independent
 // of the new broad phase. Keep boxes and ownership order both matter.
@@ -78,7 +114,7 @@ static bool original(void* user, const float* a, const float* b, const float* c)
 }
 
 static unsigned cases, nearModels, farModels;
-static unsigned long long triangles, collapsed;
+static unsigned long long triangles, omitted;
 static unsigned revision = 0;
 static void check(CogBuildings& cog, Model& model, bool far) {
     for (int k = 0; k < 3; ++k) {
@@ -93,29 +129,129 @@ static void check(CogBuildings& cog, Model& model, bool far) {
     for (int k = 0; k < 3; ++k)
         overlap = overlap && model.boundsMin()[k] <= cog.hideHi_[k]+.1f && cog.hideLo_[k]-.1f <= model.boundsMax()[k];
     cog.hideFar_ = far;
-    model.setHidden(++revision, overlap ? original : nullptr, &cog);
-    const auto hidden = model.hideCount_;
-    std::vector<u16> reference(model.indices(), model.indices() + model.numIndices_);
+    // Build the expected draw list independently of the in-place compactor.
+    model.setHidden(0, nullptr, nullptr);
+    const auto* v = static_cast<const s16*>(model.vertices());
+    unsigned hidden = 0;
+    std::vector<u32> counts;
+    std::vector<u16> reference;
+    for (unsigned i = 0; i < model.numBatches(); ++i) {
+        const auto& batch = model.batch(i);
+        const auto start = reference.size();
+        for (unsigned j = 0; j < batch.numIndices; j += 3) {
+            const u16* tri = model.indices() + batch.firstIndex + j;
+            float p[3][3];
+            for (int c = 0; c < 3; ++c) {
+                const auto index = tri[c] + (model.absoluteIndices() ? 0 : batch.firstVertex);
+                for (int k = 0; k < 3; ++k)
+                    p[c][k] = v[index*8+k] * model.posScale()[k] + model.posOffset()[k];
+            }
+            if (overlap && original(&cog, p[0], p[1], p[2])) ++hidden;
+            else reference.insert(reference.end(), tri, tri + 3);
+        }
+        counts.push_back(reference.size() - start);
+    }
+    assert(reference.size() + 3 * hidden == model.numIndices_);
     const auto boundsAt = model.boundsAt_;
     for (bool staged : {true, false}) {
         model.boundsAt_ = staged ? boundsAt : 0;
         cog.hideRevision_ = ++revision;
         CogBuildings::zoneDrawHook(&cog, model, far);
         assert(model.hiddenRevision() == revision && model.hideCount_ == hidden);
-        assert(!memcmp(model.indices(), reference.data(), reference.size()*sizeof(u16)));
+        size_t cursor = 0;
+        for (unsigned i = 0; i < counts.size(); ++i) {
+            const auto& batch = model.batch(i);
+            assert(counts[i] == batch.numIndices);
+            if (counts[i]) assert(!memcmp(model.indices() + batch.firstIndex, reference.data() + cursor,
+                                          counts[i] * sizeof(u16)));
+            cursor += counts[i];
+        }
         CogBuildings::zoneDrawHook(&cog, model, far);
         assert(model.hideCount_ == hidden);
     }
     model.boundsAt_ = boundsAt;
     ++cases;
     triangles += model.numTriangles();
-    collapsed += hidden;
+    omitted += hidden;
 }
 
 struct Chunk {
     u32 zone, vis[2], offset, size, pad[15], farOffset, farSize, rest[4];
 };
 static_assert(sizeof(Chunk) == 104);
+
+static void allocationFailure() {
+    for (bool absolute : {false, true}) {
+        Model m;
+        m.numVertices_ = 4;
+        m.vertices_ = calloc(4, 16);
+        m.numBatches_ = 1;
+        m.batches_ = static_cast<tt::render::Batch*>(calloc(1, sizeof(tt::render::Batch)));
+        auto& b = m.batches_[0];
+        b.firstVertex = 1;
+        b.numVertices = 3;
+        b.numIndices = m.numIndices_ = 999*3;
+        m.absoluteIndices_ = absolute;
+        m.indices_ = static_cast<u16*>(malloc(m.numIndices_*2));
+        for (u32 i = 0; i < m.numIndices_; ++i) m.indices_[i] = i%3 + absolute;
+        std::vector<u16> original(m.indices_, m.indices_ + m.numIndices_);
+        auto hide = [](void*, const float*, const float*, const float*) { return true; };
+        tt::render::failAllocation = true;
+        assert(!m.setHidden(17, hide, nullptr));
+        assert(!tt::render::failAllocation && !m.hiddenRevision() && !m.hideCount_);
+        assert(b.numIndices == m.numIndices_ && std::equal(original.begin(), original.end(), m.indices_));
+        assert(m.setHidden(17, hide, nullptr) && m.hiddenRevision() == 17);
+        assert(m.hideCount_ == 999 && !b.numIndices);
+        assert(m.setHidden(0, nullptr, nullptr) && b.numIndices == m.numIndices_);
+        assert(std::equal(original.begin(), original.end(), m.indices_));
+    }
+    puts("Mask allocation failure and retry of revision 17 passed for both index formats");
+}
+
+// Split the first two rows from block 4, retaining the original sequence
+// of flat bytes. Also try changing only the final block ID.
+static void checkPartition(const std::string& path) {
+    for (bool split : {true, false}) {
+        tt::data::SnapshotBytes input;
+        assert(input.read(path.c_str()));
+        auto* raw = static_cast<u8*>(input.bytes_);
+        std::vector<u8> original;
+        size_t pos = 8, block4 = 0, last = 0;
+        u16 count;
+        memcpy(&count, raw+6, 2);
+        for (int i = 0; i < count; ++i) {
+            u16 h[5];
+            memcpy(h, raw+pos, sizeof(h));
+            if (h[0] == 4) block4 = pos;
+            last = pos;
+            pos += 84;
+            original.insert(original.end(), raw+pos, raw+pos+52*h[2]);
+            pos += 52*h[2]+72*(h[3]+h[4]);
+        }
+        assert(block4 && pos == input.size_);
+        if (split) {
+            std::vector<u8> data(raw, raw+input.size_);
+            const size_t boundary = block4+84+104;
+            data.insert(data.begin()+boundary, raw+block4, raw+block4+84);
+            const u16 prefix[] = {999, 0, 2, 0, 0};
+            memcpy(data.data()+block4, prefix, sizeof(prefix));
+            ++count;
+            memcpy(data.data()+6, &count, 2);
+            data[boundary+4] -= 2;
+            input.size_ = data.size();
+            free(input.bytes_);
+            input.bytes_ = malloc(input.size_);
+            memcpy(input.bytes_, data.data(), input.size_);
+        } else raw[last] ^= 64;
+        strcpy(input.path_, "sdmc:/3ds/toontown3ds/data/zones/2200.tsb");
+        CogBuildings changed;
+        changed.exteriorOk_ = true;
+        changed.loadExterior(2200, &input);
+        assert(changed.numBlocks_ == count && !memcmp(changed.flats_, original.data(), original.size()));
+        changed.unloadExterior();
+    }
+    puts("Loopy split block and altered last ID kept all flat rows unchanged");
+}
 
 static void street(std::string path) {
     const auto base = path.substr(0, path.size() - 4);
@@ -127,6 +263,30 @@ static void street(std::string path) {
     cog.exteriorOk_ = true;
     cog.loadExterior(zone, &input);
     assert(cog.numBlocks_);
+    checkJoins(cog);
+    // Optionally compare every recovered row to a fresh DNA bake.
+    if (const char* fresh = getenv("TT_REBAKED_ZONES")) {
+        tt::data::SnapshotBytes rebuilt;
+        assert(rebuilt.read((std::string(fresh) + "/" + std::to_string(zone) + ".tsb").c_str()));
+        strcpy(rebuilt.path_, input.path_);
+        CogBuildings expected;
+        expected.exteriorOk_ = true;
+        expected.loadExterior(zone, &rebuilt);
+        assert(expected.numBlocks_ == cog.numBlocks_);
+        for (int i = 0; i < cog.numBlocks_; ++i) {
+            const auto& block = cog.blocks_[i];
+            assert(block.numFlats == expected.blocks_[i].numFlats);
+            for (int j = 0; j < block.numFlats; ++j) {
+                const auto& a = cog.flats_[block.firstFlat + j];
+                const auto& b = expected.flats_[block.firstFlat + j];
+                assert(a.door == b.door && a.wall == b.wall);
+                for (int k = 0; k < 12; ++k) assert(fabsf(a.rows[k] - b.rows[k]) < .0001f);
+            }
+        }
+        expected.unloadExterior();
+    }
+    if (zone == 2200) checkPartition(path);
+    if (zone == 2200) checkFacades(cog, base.substr(0, base.find_last_of('/') + 1) + "../cogbldg/");
     FILE* f = fopen((base + ".tz").c_str(), "rb");
     u32 header[16];
     assert(f && fread(header, sizeof(header), 1, f) == 1 && !memcmp(header, "TZ01", 4));
@@ -188,7 +348,8 @@ static void street(std::string path) {
 
 int main(int argc, char** argv) {
     assert(argc > 1);
+    allocationFailure();
     for (int i = 1; i < argc; ++i) street(argv[i]);
-    printf("%d street files, %u near + %u far models, %u cases, %llu triangles, %llu collapsed\n",
-           argc - 1, nearModels, farModels, cases, triangles, collapsed);
+    printf("%d street files, %u near + %u far models, %u cases, %llu triangles, %llu omitted\n",
+           argc - 1, nearModels, farModels, cases, triangles, omitted);
 }

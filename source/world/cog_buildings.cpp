@@ -15,6 +15,7 @@
 #include "ui/balloons.h"
 #include "world/elevator_text.h"
 #include "world/place.h"
+#include "world/legacy_cog_flats.h"
 
 namespace tt::world {
 namespace {
@@ -330,6 +331,16 @@ void CogBuildings::draw(render::Renderer& renderer, const net::Client& client, u
         Mtx_RotateZ(&m, e.h * kDegToRad, true);
         renderer.drawModel(const_cast<render::Model&>(kart_), m);
     }
+    if (streetReady_) drawReplacements(renderer, client, drawMs);
+}
+
+void CogBuildings::prepareStreet(Place& place, render::Renderer& renderer, const net::Client& client, uint32_t drawMs) {
+    renderer.beginExteriorPlan();
+    drawReplacements(renderer, client, drawMs);
+    streetReady_ = place.zone().applyStreetMask(renderer.endExteriorPlan());
+}
+
+void CogBuildings::drawReplacements(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const {
     for (int i = 0; i < numHidden_; ++i) {
         const bool office = hiddenDept_[i] == kFieldOffice;
         if (renderer.inView(landmarkBounds_[i])) {
@@ -484,6 +495,56 @@ void CogBuildings::loadExterior(uint32_t zone, data::SnapshotBytes* exterior) {
         unloadExterior();
         return;
     }
+    // Earlier TSB2 bakes took placement from a name search, but dimensions,
+    // texture choice and doors from DNA traversal. Only repair the known
+    // flat arrays. Rebuilt and custom streets keep their authored rows.
+    for (const auto& street : legacy::streets) {
+        if (zone != street.zone || flats != street.count) continue;
+        uint32_t checksum = 2166136261u;
+        auto hash = [&](const void* data, size_t size) {
+            const auto* bytes = static_cast<const uint8_t*>(data);
+            for (size_t i = 0; i < size; ++i) checksum = (checksum ^ bytes[i]) * 16777619u;
+        };
+        // Placement indices are relative to each block. Check the entire
+        // partition and every permutation before moving even the first row.
+        bool valid = size_t(street.first) + flats <= sizeof(legacy::placement);
+        for (int i = 0; valid && i < count; ++i) {
+            const Block& b = blocks_[i];
+            hash(&b.block, 2);
+            hash(&b.numFlats, 2);
+            hash(flats_ + b.firstFlat, b.numFlats * sizeof(Flat));
+            bool used[48]{};
+            valid = b.numFlats <= 48;
+            for (int j = 0; valid && j < b.numFlats; ++j) {
+                const unsigned src = legacy::placement[street.first + b.firstFlat + j];
+                valid = src < b.numFlats && !used[src];
+                if (valid) used[src] = true;
+            }
+        }
+        if (!valid || checksum != street.checksum) break;
+        Flat saved[48];
+        for (int i = 0; i < count; ++i) {
+            const Block& b = blocks_[i];
+            if (!b.numFlats) continue;
+            Flat* dst = flats_ + b.firstFlat;
+            memcpy(saved, dst, b.numFlats * sizeof(Flat));
+            for (int j = 0; j < b.numFlats; ++j) {
+                const int src = legacy::placement[street.first + b.firstFlat + j];
+                if (src == j) continue;
+                auto* rows = dst[j].rows;
+                memcpy(rows, saved[src].rows, sizeof(dst[j].rows));
+                // Keep the full rotation, including slightly tilted walls.
+                auto length = [](const float* v) {
+                    return sqrtf(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]);
+                };
+                for (int k = 0; k <= 6; k += 6) {
+                    const float scale = length(saved[j].rows + k) / length(rows + k);
+                    for (int c = 0; c < 3; ++c) rows[k+c] *= scale;
+                }
+            }
+        }
+        break;
+    }
     numBlocks_ = count;
     TT_LOG("cog buildings: %s: %d blocks, %d flats, %d boxes", path, count, flats, boxes);
 }
@@ -497,6 +558,7 @@ void CogBuildings::unloadExterior() {
     flats_ = nullptr;
     boxes_ = nullptr;
     numBlocks_ = 0;
+    streetReady_ = false;
     numHidden_ = 0;
     hideRevision_ = 0;
     for (render::Model& m : landmarks_) m.unload();
@@ -504,7 +566,6 @@ void CogBuildings::unloadExterior() {
     for (render::Model& m : walls_) m.unload();
     for (render::Model& m : cogdoWalls_) m.unload();
     cogdoTried_ = 0;
-    testedSheets_ = frontSheets_ = 0;
     for (render::Model& m : lights_) m.unload();
     suitDoor_.unload();
     signs_.unload();
@@ -635,20 +696,18 @@ bool overlapsBox(const render::BatchBounds& bounds, const float* rows, const flo
 }
 } // namespace
 
-void CogBuildings::zoneDrawHook(void* user, render::Model& model, bool far) {
+bool CogBuildings::zoneDrawHook(void* user, render::Model& model, bool far) {
     CogBuildings& self = *static_cast<CogBuildings*>(user);
-    if (model.hiddenRevision() == self.hideRevision_) return;
+    if (model.hiddenRevision() == self.hideRevision_) return true;
     if (!self.numHidden_) {
-        model.setHidden(0, nullptr, nullptr);
-        return;
+        return model.setHidden(0, nullptr, nullptr);
     }
     const float* lo = model.boundsMin();
     const float* hi = model.boundsMax();
     bool overlap = true;
     for (int k = 0; k < 3; ++k) overlap = overlap && lo[k] <= self.hideHi_[k] + 0.1f && self.hideLo_[k] - 0.1f <= hi[k];
     if (!overlap) {
-        model.setHidden(self.hideRevision_, nullptr, nullptr);
-        return;
+        return model.setHidden(self.hideRevision_, nullptr, nullptr);
     }
     auto prepare = [](void* user, const render::BatchBounds* region) {
         auto& test = *static_cast<HideCandidates*>(user);
@@ -689,7 +748,7 @@ void CogBuildings::zoneDrawHook(void* user, render::Model& model, bool far) {
     test.owner = &self;
     test.spans = spans;
     self.hideFar_ = far;
-    model.setHidden(self.hideRevision_, &CogBuildings::hideTest, &test, prepare);
+    return model.setHidden(self.hideRevision_, &CogBuildings::hideTest, &test, prepare);
 }
 
 // bake_cog_exterior.py: three corners in one hide box, not all within 0.4 of the building's
@@ -746,6 +805,11 @@ void flatDoor(const float* rows, float* door) {
 } // namespace
 
 void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
+    // The flat door shares the wall plane. The lights are within 0.00004
+    // units of the cab panel. Apply the sign decal bias before either eye.
+    suitDoor_.ensureDecalLayer();
+    if (dept != kFieldOffice)
+        for (auto& light : lights_) light.ensureDecalLayer();
     // Every model here is immutable until unloadExterior. Calculate once
     // per ownership change, not once per model for every frame and eye.
     auto add = [](render::BatchBounds& box, const render::Model& model, const float* rows, float travel = 0.0f) {
@@ -775,23 +839,17 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
             if (bounds.hi[k] > landmark.hi[k]) landmark.hi[k] = bounds.hi[k];
         }
     }
-    auto sheet = [&](int bit, const render::Model& model) {
-        const uint32_t mask = 1u << bit;
-        if (!(testedSheets_ & mask)) {
-            testedSheets_ |= mask;
-            if (render::isFrontSheet(model)) frontSheets_ |= mask;
-        }
-        return (frontSheets_ & mask) != 0;
-    };
-    for (int j = block.firstFlat; j < block.firstFlat + block.numFlats && j < kMeasuredFlats; ++j) {
+    // These shells and wall cards have no solid backing. A street
+    // corner can expose their reverse side after the Toon mesh is hidden.
+    (office ? cogdoShell_ : landmarks_[dept]).makeTwoSided();
+    for (int j = block.firstFlat; j < block.firstFlat + block.numFlats; ++j) {
         const auto& flat = flats_[j];
+        auto& wall = (office ? cogdoWalls_ : walls_)[flat.wall];
+        wall.makeTwoSided();
+        if (j >= kMeasuredFlats) continue;
+        measuredOffice_[j] = office;
         auto& bounds = flatBounds_[j];
         bounds = render::emptyBounds();
-        const auto& wall = (office ? cogdoWalls_ : walls_)[flat.wall];
-        const bool oneSided = sheet((office ? kWalls : 0) + flat.wall, wall) &&
-                              (!flat.door || sheet(2 * kWalls, suitDoor_));
-        measuredOffice_[j] = office;
-        facing_[j] = oneSided ? render::FlatFacing::fromRows(flat.rows) : render::FlatFacing{};
         add(bounds, wall, flat.rows);
         if (flat.door) {
             float door[12];
@@ -804,18 +862,16 @@ void CogBuildings::measureExterior(int slot, int dept, const Block& block) {
 void CogBuildings::drawFlats(render::Renderer& renderer, const Block& block, bool office) const {
     if (office) renderer.setBaseTint(0.6f, 0.6f, 0.6f, 1.0f);
     for (int j = block.firstFlat; j < block.firstFlat + block.numFlats; ++j) {
-        const auto& eye = renderer.eye();
         // Two distributed objects can briefly refer to one block during
         // a handover. Only use bounds measured for the skin being drawn.
-        if (j < kMeasuredFlats && measuredOffice_[j] == office &&
-            (facing_[j].behind(eye.x, eye.y, eye.z) || !renderer.inView(flatBounds_[j]))) continue;
+        if (j < kMeasuredFlats && measuredOffice_[j] == office && !renderer.inView(flatBounds_[j])) continue;
         const Flat& flat = flats_[j];
         const auto& wall = (office ? cogdoWalls_ : walls_)[flat.wall];
-        renderer.drawModel(const_cast<render::Model&>(wall), toMtx(flat.rows));
+        renderer.drawExterior(const_cast<render::Model&>(wall), toMtx(flat.rows));
         if (flat.door) {
             float door[12];
             flatDoor(flat.rows, door);
-            renderer.drawModel(const_cast<render::Model&>(suitDoor_), toMtx(door));
+            renderer.drawExterior(const_cast<render::Model&>(suitDoor_), toMtx(door));
         }
     }
     if (office) renderer.setBaseTint(1, 1, 1, 1);
@@ -829,7 +885,7 @@ void CogBuildings::drawSign(render::Renderer& renderer, int slot, const C3D_Mtx&
     // Both layers share the same placement, quantization and geometry.
     // Keep the baked order and the per-batch command reserve check.
     renderer.setOnlyBatch(first, 2);
-    renderer.drawModel(const_cast<render::Model&>(signs_), landmark);
+    renderer.drawExterior(const_cast<render::Model&>(signs_), landmark);
     renderer.setOnlyBatch(-1);
 }
 
@@ -838,7 +894,7 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
     const Block& bk = *hidden_[slot];
     const int dept = hiddenDept_[slot];
     auto draw = [&](const render::Model& m, const C3D_Mtx& mtx) {
-        if (m.loaded()) renderer.drawModel(const_cast<render::Model&>(m), mtx);
+        if (m.loaded()) renderer.drawExterior(const_cast<render::Model&>(m), mtx);
     };
     // setupSuitBuilding: suit_landmark_<dept><level> (one model per department), its sign.
     const C3D_Mtx landmark = toMtx(bk.landmark);
@@ -883,7 +939,7 @@ void CogBuildings::drawSuit(render::Renderer& renderer, const net::Client& clien
 // and its sign are baked with it).
 void CogBuildings::drawCogdo(render::Renderer& renderer, int slot) const {
     const C3D_Mtx landmark = toMtx(hidden_[slot]->landmark);
-    renderer.drawModel(const_cast<render::Model&>(cogdoShell_), landmark);
+    renderer.drawExterior(const_cast<render::Model&>(cogdoShell_), landmark);
     drawSign(renderer, slot, landmark);
 }
 // ---- end street look ----

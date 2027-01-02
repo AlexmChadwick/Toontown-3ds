@@ -25,6 +25,7 @@ public:
     void pumpAssets(const net::Client& client);
     bool loading() const { return exteriorModels_.loading(); }
     uint32_t streetMaskRevision() const { return hideRevision_; }
+    void prepareStreet(Place& place, render::Renderer& renderer, const net::Client& client, uint32_t drawMs);
     void draw(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const;
     // DistributedElevator.startCountdownClock: the grey sign-font seconds left inside each
     // waiting elevator (elevator-model (0, 2, 7.5), scale 2), over the top screen like the
@@ -79,12 +80,14 @@ private:
     void ensureModels(int dept, const Block& b);
     bool hasExterior(int dept, const Block& block) const;
     void measureExterior(int slot, int dept, const Block& block);
+    bool streetReady_ = false;
+    void drawReplacements(render::Renderer& renderer, const net::Client& client, uint32_t drawMs) const;
     void drawFlats(render::Renderer& renderer, const Block& block, bool office) const;
     void drawSuit(render::Renderer& renderer, const net::Client& client, int slot, uint32_t drawMs) const;
     void drawSign(render::Renderer& renderer, int slot, const C3D_Mtx& landmark) const;
     void drawCogdo(render::Renderer& renderer, int slot) const;
     static int deptIndex(int8_t track);
-    static void zoneDrawHook(void* user, render::Model& model, bool far);
+    static bool zoneDrawHook(void* user, render::Model& model, bool far);
     static bool hideTest(void* user, const float* a, const float* b, const float* c);
     Block* blocks_ = nullptr;
     Flat* flats_ = nullptr;
@@ -113,10 +116,7 @@ private:
     // bakes still draw via the ordinary per-model frustum path.
     static constexpr int kMeasuredFlats = 416;
     render::BatchBounds flatBounds_[kMeasuredFlats];
-    render::FlatFacing facing_[kMeasuredFlats];
     bool measuredOffice_[kMeasuredFlats];
-    static_assert(2 * kWalls + 1 <= 32);
-    uint32_t testedSheets_ = 0, frontSheets_ = 0;
     int numHidden_ = 0;
     uint32_t hideRevision_ = 0;
     float hideLo_[3] = {}, hideHi_[3] = {};

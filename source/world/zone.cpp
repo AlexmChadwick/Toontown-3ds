@@ -936,6 +936,24 @@ void Zone::frameFence() {
     impl_->uploads = {};
 }
 
+bool Zone::applyStreetMask(bool replacementsReady) {
+    if (!impl_ || !drawHook_) return false;
+    Impl& z = *impl_;
+    // Include every potential draw for either eye, even a current cell
+    // outside the desired set. No index buffer can change after submission.
+    auto eligible = [&](uint32_t i) {
+        return z.resident[i] && !z.parked[i] && (z.desired[i] || int(i) == z.cell) && z.models[i].loaded();
+    };
+    for (uint32_t i = 0; replacementsReady && i < z.h.chunks; ++i)
+        if (eligible(i)) replacementsReady = drawHook_(drawHookUser_, z.models[i], z.lod[i] == 1);
+    if (!replacementsReady) {
+        // Restoring an existing mask requires no allocation.
+        for (uint32_t i = 0; i < z.h.chunks; ++i)
+            if (eligible(i)) z.models[i].setHidden(0, nullptr, nullptr);
+    }
+    return replacementsReady;
+}
+
 void Zone::prepareStreetMask(uint32_t revision) {
     if (!revision || !impl_ || !drawHook_) return;
     Impl& z = *impl_;
@@ -943,8 +961,7 @@ void Zone::prepareStreetMask(uint32_t revision) {
         if (!z.resident[i] || z.parked[i] || !z.desired[i] || z.submitted[i]) continue;
         auto& model = z.models[i];
         if (!model.loaded() || model.hiddenRevision() == revision) continue;
-        // The draw hook checks the revision again at submission. A
-        // replacement mesh or a late owner change cannot reuse this mask.
+        // Speculative only. applyStreetMask retries before drawing.
         drawHook_(drawHookUser_, model, z.lod[i] == 1);
         return;
     }
@@ -2184,8 +2201,6 @@ void Zone::draw(render::Renderer& renderer,const Vec3& eye,float distance,const 
     sortFar(z, eye, farIds, nfar);
     for (uint32_t j=0;j<nfar;++j) submitId(farIds[j]);
 #ifdef __3DS__
-    if (drawHook_)
-        for (uint32_t j=0;j<ndrawn;++j) drawHook_(drawHookUser_, z.models[drawn[j]], z.lod[drawn[j]]==1);
     const bool cullBatches = !placement && render::activeQuality().fast;
     for (int pass=1;pass<=2;++pass) {
         renderer.setBlendPass(pass);

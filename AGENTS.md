@@ -1252,3 +1252,34 @@ The tilted world projection uses `render/stereo.h` for a maximum full-slider
 separation of 12 logical pixels, independent of the camera lens. Keep the
 same near plane and project the name and speech text using the corresponding
 eye row. Check both eye captures and include the zero-slider case.
+
+For street replacements keep the flat door and elevator floor lights on a
+decal layer. Use Renderer::drawExterior for the replacement geometry. The
+original street camera solids do not track these meshes. Clip crossing
+triangles before submission, retaining the shared near plane and the
+existing frame scratch budget. Reuse a clipped run only within the frame
+and for the same batch and quantized plane.
+
+### Street wall coverage, December 22
+
+Pair each DNA flat with its assembled node by identity. Name searches can
+reverse equal-name siblings and swap widths, heights and doors. Keep the
+TSB2 correction limited to the known legacy flat arrays. Draw both sides
+of replacement walls and landmark shells, retaining the per-eye bounds
+and near clip. Facing rejection is still valid for signs and cab decals.
+Compact visible street triangles in batch order on mask changes and
+restore original counts and indices before the next mask. Never submit
+collapsed triangles for hidden Toon buildings. Run the sanitized replay
+in tools/perf_test/round_host.sh with TT_REBAKED_ZONES pointing to fresh
+street sidecars when validating legacy placement changes.
+
+### Street replacement admission, QA-20261119-861
+
+Before either eye draws the street, plan the replacement batches for both
+frusta. Keep inside runs indexed and reserve shared scratch only for visible
+near crossings. Reject zero-area triangles after quantization. Cache by
+batch, placement and plane for this frame only. If the plan or any mask
+backup fails, restore the original street for both eyes and retry on the
+next frame. Validate ordered block IDs, counts and all local permutations
+before repairing any legacy flat. Run the zone 3200 stereo regression
+with the full SD bake through tools/perf_test/round_host.sh.

@@ -15,3 +15,12 @@ clang++ -std=c++17 -Wall -Wextra -Werror -O2 -ffp-contract=off -fsanitize=addres
     -I"$here" -Itools/anim_test/stubs -Isource \
     "$here/actor_product.cpp" source/render/actor_matrix.cpp -o "$temp/actor_product"
 "$temp/actor_product"
+if [[ -n ${TT_DATA:-} ]]; then
+    link=-Wl,--gc-sections
+    if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
+    clang++ -std=c++17 -Wall -Wextra -Werror -O1 -ffp-contract=off -fsanitize=address,undefined \
+        -ffunction-sections "$link" -I"$temp" -I"$here" -Itools/anim_test/stubs -Isource \
+        -Itools/perf_test/stubs "$here/exteriors.cpp" source/render/renderer.cpp source/render/actor_matrix.cpp \
+        -o "$temp/exteriors"
+    "$temp/exteriors" "$TT_DATA"
+fi

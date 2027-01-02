@@ -1,6 +1,6 @@
 #!/bin/bash
-[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 # From the repository root, with TT_DATA pointing at a full installed SD bake.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -euo pipefail
 git rev-parse HEAD
 data=${TT_DATA:-sdmc-out/3ds/toontown3ds/data}
@@ -41,6 +41,10 @@ run() {
     fi
 }
 
+run batch_bounds -O2 -Itools/anim_test/stubs tools/perf_test/batch_bounds.cpp
+run flat_facing -O2 tools/perf_test/flat_facing.cpp
+TT_DATA="$data" bash tools/perf_test/renderer/run.sh "$data"/zones/{2200,2300}.tz
+SANITIZE=1 bash tools/perf_test/hidden_replay.sh "$data"/zones/*.tsb
 run place_points -O2 tools/perf_test/place_points.cpp
 run data_paths -O2 tools/perf_test/data_paths.cpp source/core/data_paths.cpp
 run read_snapshot -O2 tools/perf_test/read_snapshot.cpp
@@ -55,6 +59,9 @@ run remote_test -O2 -Itools/anim_test/stubs -Itools/perf_test/stubs -include too
 run gpu_sync -O2 -D__3DS__ -Itools/perf_test/pacing_stubs tools/perf_test/gpu_sync.cpp source/core/gpu_sync.cpp
 link=-Wl,--gc-sections
 if [[ $(uname -s) == Darwin ]]; then link=-Wl,-dead_strip; fi
+clang++ -std=c++17 -O2 -D__3DS__ -Itools/perf_test/fence_stubs -Itools/perf_test/loader_stubs -Isource \
+    -fsanitize=address,undefined -fno-omit-frame-pointer tools/perf_test/zone_fence.cpp source/world/collision.cpp -o "$out/zone_fence"
+"$out/zone_fence"
 run battle_hit -O2 -ffunction-sections -fdata-sections -Itools/perf_test/stubs "$link" tools/perf_test/battle_hit.cpp source/world/battle_camera.cpp
 run battle_cache -O2 tools/perf_test/battle_cache.cpp
 run room_sounds -O2 tools/perf_test/room_sounds.cpp
