@@ -208,6 +208,28 @@ void testEmoteChecks() {
     CHECK(!validEmote(true, 100000001, 24, 500));
 }
 
+void testConnectionQuitIdle() {
+    // QA-20261119-1930 finding 6: disconnect() followed by shutdown() while no
+    // socket was ever opened must not cost an extra idle cycle in
+    // Connection::run. The old loop saw quit_ and wantDisconnect_ together,
+    // skipped the drain (fd_ < 0), slept one full sleepMs(20) and only then
+    // broke, so every trial took at least 20 ms. The fixed loop breaks on that
+    // first wake. Take the fastest of several trials so the phase of the net
+    // thread's 20 ms idle cycle cannot make the fixed loop look slow.
+    uint32_t best = UINT32_MAX;
+    for (int trial = 0; trial < 12; ++trial) {
+        Connection c;
+        CHECK(c.init());
+        const uint32_t start = plat::nowMs();
+        c.disconnect();
+        c.shutdown();
+        const uint32_t elapsed = plat::nowMs() - start;
+        if (elapsed < best) best = elapsed;
+    }
+    printf("connection quit+disconnect with no socket: fastest shutdown %u ms\n", unsigned(best));
+    CHECK(best < 15);
+}
+
 // Drive the real badge and Groups clients. The peer flips WEB -> VR -> WEB,
 // creates a building group, then leaves the handheld as leader.
 struct SocialCheck {
@@ -456,6 +478,7 @@ int main(int argc, char** argv) {
         testTables();
         testClock();
         testEmoteChecks();
+        testConnectionQuitIdle();
         CHECK(testVectors(argv[2]) == 0);
         printf("unit tests: %s (%d failures)\n", gFailures ? "FAIL" : "PASS", gFailures);
         return gFailures ? 1 : 0;

@@ -239,7 +239,7 @@ void Connection::run() {
     tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
 #endif
     for (;;) {
-        bool connectNow, disconnectNow;
+        bool connectNow, disconnectNow, quit;
         {
             plat::LockGuard g(cmdLock_);
             // stop() can be followed immediately by shutdown(). Finish a
@@ -247,6 +247,7 @@ void Connection::run() {
             if (quit_ && !wantDisconnect_) break;
             connectNow = wantConnect_;
             disconnectNow = wantDisconnect_;
+            quit = quit_;
             wantDisconnect_ = false;
         }
         if (connectNow) doConnect();
@@ -268,6 +269,9 @@ void Connection::run() {
             status_ = Status::Idle;
             continue;
         }
+        // Quitting with no socket: nothing is left to drain, so exit on this
+        // wake instead of sleeping out another 20 ms idle cycle first.
+        if (quit && fd_ < 0) break;
         if (fd_ < 0) {
             plat::sleepMs(20);
             continue;
