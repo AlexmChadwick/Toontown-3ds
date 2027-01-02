@@ -120,7 +120,7 @@ void PhotoGame::onAIScore(uint32_t avId, uint8_t assignment, float stars) {
     const int slot = slotFor(avId);
     if (slot < 0) return;
     if (sim_.submitAIScore(avId, slot, assignment, stars)) {
-        TT_LOG("mgpass: photo AI score av=%u slot=%d assignment=%u stars=%.0f", avId, slot, assignment, stars);
+        TT_LOG("mgpass: photo AI score av=%u slot=%d assignment=%u stars=%.0f", unsigned(avId), slot, assignment, stars);
     }
 }
 
