@@ -21,13 +21,17 @@ else
     exit 1
 fi
 
-FLAGS=(-std=c++17 -Wall -Wextra -D__3DS__ -DARM11 -Os -mfloat-abi=soft -march=armv6k -mtune=mpcore -mtp=soft -fno-rtti -fno-exceptions)
+# -std=gnu++17 matches Makefile CXXFLAGS: strict -std=c++17 hides POSIX fmemopen,
+# which source/core/read_snapshot.h uses, so the compile failed before the size check.
+# Object files go to $TMPDIR (default /tmp) so callers can stage them elsewhere.
+FLAGS=(-std=gnu++17 -Wall -Wextra -D__3DS__ -DARM11 -Os -mfloat-abi=soft -march=armv6k -mtune=mpcore -mtp=soft -fno-rtti -fno-exceptions)
 INCS=(-I"$ROOT/source" -I"$INC_CTRU" -I"$INC_C3D" -I"$INC_C2D")
+OUT_DIR="${TMPDIR:-/tmp}"
 
-"$CXX" "${FLAGS[@]}" -c "$ROOT/source/render/ui.cpp" -o /tmp/toontown-ui.o "${INCS[@]}"
-"$CXX" "${FLAGS[@]}" -c "$ROOT/tools/ui_size/check.cpp" -o /tmp/toontown-ui-size.o "${INCS[@]}"
+"$CXX" "${FLAGS[@]}" -c "$ROOT/source/render/ui.cpp" -o "$OUT_DIR/toontown-ui.o" "${INCS[@]}"
+"$CXX" "${FLAGS[@]}" -c "$ROOT/tools/ui_size/check.cpp" -o "$OUT_DIR/toontown-ui-size.o" "${INCS[@]}"
 
-LINE="$(arm-none-eabi-nm -S /tmp/toontown-ui-size.o | awk '/kUiBytes/ {print $2}')"
+LINE="$(arm-none-eabi-nm -S "$OUT_DIR/toontown-ui-size.o" | awk '/kUiBytes/ {print $2}')"
 SIZE=$((16#$LINE))
 echo "sizeof(Ui)=$SIZE"
 if [ "$SIZE" -gt $((112 * 1024)) ]; then
