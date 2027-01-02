@@ -395,7 +395,6 @@ class LcdContrast(unittest.TestCase):
                 with self.subTest(shop=file, stop=name):
                     self.check_pair(ink, fill)
 
-
     def test_map_hood_labels(self):
         # The eight teleport hood labels sit in the upper half of their pill (text
         # top at kRowY + 3 in a kRowH - 2 tall pill), on the baked Here / Away faces
