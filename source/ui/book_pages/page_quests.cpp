@@ -24,8 +24,8 @@ constexpr u32 kFrameLightBlue = theme::rgb(0x6B, 0xAB, 0xFF); // lightBlue (0.42
 constexpr u32 kFrameGreen = theme::rgb(0x73, 0xCC, 0x73); // green (0.45, 0.8, 0.45)
 constexpr u32 kFrameRed = theme::rgb(0xCC, 0x73, 0x73);   // red (0.8, 0.45, 0.45)
 constexpr u32 kFrameBrown = theme::rgb(0x85, 0x6B, 0x38); // brown (0.52, 0.42, 0.22)
-constexpr u32 kNormalInk = theme::rgb(0x4C, 0x40, 0x33);  // normalTextColor (0.3, 0.25, 0.2)
-constexpr u32 kDoneInk = theme::rgb(0x00, 0x4C, 0x00);    // textColor once complete (0, 0.3, 0)
+constexpr u32 kNormalInk = theme::rgb(0x40, 0x35, 0x2A);  // textColor, darker for the parchment's shaded edge
+constexpr u32 kDoneInk = theme::rgb(0x00, 0x3A, 0x00);    // textColor once complete, darker for the same edge
 constexpr u32 kRewardRed = theme::kRedDark;               // rewardRed, darker for the parchment
 // questProgress, a DirectWaitBar: frameColor, barColor and its text colour.
 constexpr u32 kBarFrame = theme::rgb(0xF1, 0xDF, 0xB4);
@@ -206,15 +206,18 @@ int drawQuestPosters(PageText& text, const net::OwnQuests& q, float x, float y, 
                              def->type == quest::QuestType::CountedFacility;
         // With three or four cards, a headline and bar can consume the
         // full card. Keep the objective and hand-in visible at any height.
-        if (counted && cardH < 72.0f) {
+        // Under 44 no poster has room for its icons, and its lines would run off the card.
+        if (cardH < 44.0f || (counted && cardH < 72.0f)) {
             const bool twoLines = cardH >= 28.0f;
             const float ty = cy + (cardH - (twoLines ? 24.0f : 12.0f)) * 0.5f;
             quest::objective(*def, line, sizeof line);
             if (done) {
                 text.fit(px, ty, theme::kTextTiny, ink, pw, "Return to %s  (%s)", returnToName(e.toNpc), line);
+            } else if (const int items = quest::numQuestItems(*def); items > 1 || counted) {
+                // RecoverItem packs a miss count above bit 16.
+                text.fit(px, ty, theme::kTextTiny, ink, pw, "%s   %u / %d", line, unsigned(e.progress & 0xFFFFu), items);
             } else {
-                text.fit(px, ty, theme::kTextTiny, ink, pw, "%s   %u / %d", line, unsigned(e.progress),
-                         quest::numQuestItems(*def));
+                text.fit(px, ty, theme::kTextTiny, ink, pw, "%s", line);
             }
             if (twoLines) {
                 quest::posterInfo(*def, static_cast<uint16_t>(e.toNpc), done, line, sizeof line);
