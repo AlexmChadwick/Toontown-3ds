@@ -56,7 +56,7 @@ REVERTS = [
     ('A2 B6 tailor Done', TAILOR, 'kButtonY + 8, 0.52f, th::kInk', 'kButtonY + 8, 0.52f, th::kWhite'),
     ('A2 B6 closet Done', CLOSET, '0.52f, th::kInk', '0.52f, th::kWhite'),
     ('B15 color tabs', 'render/ui.cpp', 'on ? theme::kYellow : theme::kBlueDark,', 'on ? theme::kYellow : theme::kBlue,'),
-    ('B1 unusable gag counts', BATTLE, 
+    ('B1 unusable gag counts', BATTLE,
      'theme::kWhite, ok[t][l] ? theme::rgb(0x00, 0x2A, 0x55) : theme::rgb(0x20, 0x20, 0x20));',
      'ok[t][l] ? theme::kWhite : theme::rgb(0xFF, 0xFF, 0xFF, 0x60), '
      'ok[t][l] ? theme::rgb(0x00, 0x2A, 0x55) : theme::rgb(0x20, 0x20, 0x20, 0x60));'),
