@@ -7,6 +7,27 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2027-01-02, QA-20261119-1930 integration fixes (host only)
+
+Runtime 0a2c7c21 on integrate/3ds-20260102-fix. Host Linux runs only; no
+Azahar or hardware run, so no fps or memory numbers. The locked devkitARM
+3DSX build passed (make -j4 under the native build lock): toontown3ds.3dsx
+SHA-256 1a34c5f4a967b567808822c89ab21df8fc60c61fbb1aba92a95a471e21b4cf83,
+15,657,624 bytes, ELF text=2532308 data=142876 bss=1379172, 0 C++ warnings,
+the 4 existing Picasso shader assembler warnings (end of file in comment)
+and the 1 existing crtn.o linker warning. tools/level_games_test/run_test.sh
+passed after aligning the hazard assertions with the wire IDs 11 and 12
+(the old file aborts on isLaserHazard(13) when restored). tools/ui_size/run.sh
+passed with -std=gnu++17, sizeof(Ui)=104872 (the old -std=c++17 script fails
+on fmemopen when restored). The ASan/UBSan nettest build passed its unit
+suite including the new Connection quit-with-no-socket check (fastest
+shutdown 0 ms fixed vs 20 ms with the old connection.cpp, which fails the
+check). The seven round_host.sh tests that compile source/net/*.cpp (owner,
+safe_zone, remote_net, anim_overflow, street_interest, extensions, interop)
+passed. Not run: nettest client vs fake_server.py, groups_test python and
+other panda3d-dependent suites (panda3d not installed), round_host tests
+needing external SD bakes, Azahar and hardware.
+
 ### 2026-12-22, QA-20261119-861 street replacements
 
 Runtime 942c65c. The locked devkitARM 3DSX build and the full Linux
