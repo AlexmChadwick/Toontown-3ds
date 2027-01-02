@@ -366,6 +366,29 @@ class LcdContrast(unittest.TestCase):
                     self.check_pair(ink, fill)
 
 
+    def test_map_hood_labels(self):
+        # The eight teleport hood labels sit in the upper half of their pill (text
+        # top at kRowY + 3 in a kRowH - 2 tall pill), on the baked Here / Away faces
+        # destination() draws or the pill() gradient fallback. Every ink branch must
+        # clear 4.5:1 on the top and mid stops of each; kInkSoft was 3.63:1 on the
+        # grey mid stop (QA-20261119-1963 finding 1).
+        view = (UI / "map_view.cpp").read_text()
+        m = re.search(r"textCentered\(gHoods\[i\],.*?0\.48f,\s*(.+?),\s*kHoodW - 10\)", view, re.S)
+        self.assertIsNotNone(m, "hood label draw call")
+        theme_cpp = (UI / "theme.cpp").read_text()
+        theme_h = (UI / "theme.h").read_text()
+        fills = []
+        for face in ("Here", "Away"):
+            fills += [(face + "_" + n, s) for n, s in zip(("top", "mid"), _face_stops(face)[:2])]
+        for style in ("Cyan", "Grey"):
+            stops = _pill_stops(theme_cpp, theme_h, style)
+            fills += [("pill" + style + "_" + n, s) for n, s in zip(("top", "mid"), stops[:2])]
+        for ink in _leaf_inks(m.group(1)):
+            self.assertIn(ink, COLORS)
+            for name, fill in fills:
+                with self.subTest(ink=ink, face=name):
+                    self.check_pair(ink, fill)
+
     def test_pill_grey_ink(self):
         # pillInk(Pill::Grey) labels sit on the grey pill gradient (Options steppers,
         # clerk and front-end buttons) or on the baked Locked face (the Map home

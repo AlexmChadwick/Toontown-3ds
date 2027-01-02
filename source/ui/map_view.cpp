@@ -263,8 +263,8 @@ void drawHoodControls(const Context& c, float homeX) {
     theme::textCentered(label, labelX + labelW * 0.5f, noting ? kHomeY + 4 : kHomeY + 2,
                         noting ? 0.42f : 0.5f, noting ? theme::kRedDark : theme::kInk, labelW - 12);
     // Teleport row (MapPage), Toontown's quit_button pills: only the hood we are in is highlighted
-    // (rollover cyan), as MapPage marks just "You are in"; the others are grey, dark ink when we
-    // can go there (teleport access or visited), soft ink when not visited yet / not installed.
+    // (rollover cyan), as MapPage marks just "You are in"; the others are grey. Every label takes
+    // kInk like MapPage: kInkSoft fell below 4.5:1 on the grey faces (QA-20261119-1963 finding 1).
     for (int i = 0; i < kNumTeleportHoods; i++) {
         const bool here = kTeleportHoods[i] == c.currentHood;
         theme::destination(i * kHoodW + 2, kRowY, kHoodW - 4, kRowH - 2,
@@ -272,13 +272,9 @@ void drawHoodControls(const Context& c, float homeX) {
     }
     // Keep all eight labels on the same font sheet after drawing the faces.
     for (int i = 0; i < kNumTeleportHoods; i++) {
-        const bool have = c.hoodsAvailable & (1u << i);
-        const bool here = kTeleportHoods[i] == c.currentHood;
-        const bool go = have && (c.hoodsTeleport & (1u << i));
-        const bool seen = have && (c.hoodsVisited & (1u << i));
         const float x = i * kHoodW + 2;
-        theme::textCentered(gHoods[i], x + (kHoodW - 4) * 0.5f, kRowY + 3, 0.48f,
-                            here || go || seen ? theme::kInk : theme::kInkSoft, kHoodW - 10);
+        theme::textCentered(gHoods[i], x + (kHoodW - 4) * 0.5f, kRowY + 3, 0.48f, theme::kInk,
+                            kHoodW - 10);
     }
 }
 
