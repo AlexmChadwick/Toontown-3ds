@@ -239,7 +239,7 @@ void MazeGame::draw(render::Renderer& renderer) {
     if (!treasureModel_.loaded()) return;
     const maze::MazeInfo& info = maze::maze();
     for (int i = 0; i < numTreasures_; ++i) {
-        if (claims_[i] == Claim::Taken) continue;
+        if (claims_[i] == Claim::Pending || claims_[i] == Claim::Taken) continue; // claimed, awaiting the AI
         const float tx = info.treasures[i][0], ty = info.treasures[i][1];
         // Only the ones near the follow camera's view (the maze is up to 100 x 80).
         if (std::abs(tx - toonX_) > 30.0f || std::abs(ty - toonY_) > 26.0f) continue;

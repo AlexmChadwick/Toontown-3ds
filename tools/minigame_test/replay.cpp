@@ -596,6 +596,27 @@ static void mazeClaims() {
     assert(game::maze::calculateScore(15, true) == 9.25 && game::maze::calculateScore(0, true) == 9);
 }
 
+static void mazePendingDraw() {
+    // A treasure with a claim in flight must not render while the AI decides
+    // (QA-20261119-1963 finding 10); the retry path itself is untouched.
+    namespace maze = dc::DistributedMazeGame;
+    Round r;
+    game::MazeGame g;
+    g.init(r.client, 1000, false);
+    g.numSuits_ = 0;
+    g.numTreasures_ = 1;
+    const auto& pos = game::maze::maze().treasures[0];
+    g.toonX_ = pos[0];
+    g.toonY_ = pos[1];
+    g.update(r.client, {}, 0, 0, 1100);
+    assert(r.wire.count == 1 && !r.wire.last(maze::k_claimTreasure).u32());
+    assert(g.claims_[0] == game::MazeGame::Claim::Pending);
+    render::Renderer renderer;
+    g.treasureModel_.ready = true;
+    g.draw(renderer);
+    assert(renderer.lastModel != &g.treasureModel_);
+}
+
 static void roundResults() {
     for (int slot : {0, 1}) {
         Round r;
@@ -629,6 +650,7 @@ static void roundResults() {
 int main() {
     roundResults();
     mazeClaims();
+    mazePendingDraw();
     race();
     ice();
     pairing();
