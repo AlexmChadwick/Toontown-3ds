@@ -5167,3 +5167,37 @@ older prop files in the staged data. GCC 14 needed data sections for
 The Old 30 view sweep covered 1440 frames with peaks of 123 draws and
 14998 triangles. The ARM image used 4089296 bytes of code and static data.
 The only native build warning concerned devkitARM's `crtn.o` stack note.
+
+## 2027-01-01 | Contrast fixes and zone hashes, host only
+
+Linux x86-64, no emulator or hardware run.
+
+`tools/contrast_test/run.sh` drew 142 pictures of the real panels and
+judged 2689 labels. The lowest was 4.63:1. `revert_check.py` reverted 56
+fixes one at a time and all 56 failed the test.
+
+All 23 release zones were baked twice with both detail options, once with
+AVX-512 and once with `OPENBLAS_CORETYPE=Haswell` and the AVX-512 paths of
+NumPy off. All zones and sidecars matched byte for byte.
+`test_near_detail.py` exits 0 on both bakes with the hashes from them.
+
+Why the hashes of `dc74a27d` no longer applied:
+
+- They do not match a Linux bake of that commit's own code either, so
+  they came from another platform or library set. The files behind them
+  are not available for a direct comparison.
+- `1fce0bff` changed which of two equally good ETC1 candidates wins, and
+  took collision distances away from BLAS.
+- Panda's Gaussian filter read one float past its weight table. Zone
+  20000 came out as `601dc30b` or `13a737e5` depending on heap contents.
+  `extract.py` now shrinks textures itself.
+
+The zones were compared with a Linux bake of `dc74a27d`. Vertices,
+indices, batches, floors and visibility are identical in all 23. About
+four texture pages in five differ, by 0.02 to 0.03 of 255 on average and
+0.18 on the worst page. Single texels differ by up to 110. Collision
+differs in seven zones, only in the sign of zero and one 1.3e-23. Renders
+of 67 street views looked right, and 12 old and new pairs looked the same.
+
+`round_host.sh` exited 0 with these zones and interior 2605 added to the
+December data. Older zones stop it at `ride_preview`.
