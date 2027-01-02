@@ -1083,6 +1083,11 @@ ref/resources/*.jpg ─┘      ├─ dna.py        DNA text parser + storage r
   - any issues
 - Never claim a feature works without a test-log entry.
 - `make` must build with zero warnings in `source/` (third-party excluded).
+- Text keeps at least 4.5:1 and a needed icon at least 3:1 against the pixels drawn behind it.
+  A label over art or a changing colour gets an opaque outline on all four sides or a paper
+  badge. A shadow on one side does not count. After a change to a panel, colour or UI atlas run
+  `tools/contrast_test/run.sh`, and add a new fix to `revert_check.py` there
+  (`docs/design/contrast.md`).
 
 ## 10. Conventions
 

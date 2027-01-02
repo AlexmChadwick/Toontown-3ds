@@ -76,8 +76,8 @@ run ride_preview -O2 -iquote tools/perf_test/loader_stubs -Itools/perf_test/load
 run map_key -O2 source/ui/test/map_key_test.cpp
 run map_controls -O2 source/ui/test/map_controls_test.cpp
 run butterflies -O2 -iquote tools/perf_test/wings tools/perf_test/butterflies.cpp source/world/butterflies.cpp
-run panel_contrast -iquote tools/perf_test/ui_stubs -Itools/perf_test/ui_stubs -Itools/perf_test/stubs -Itools/anim_test/stubs \
-    tools/perf_test/panel_contrast.cpp source/ui/{battle_panel,focus,pad_tables,gag_data,page_text,book_pages/page_cogs,book_pages/page_disguise}.cpp tools/nettest/log_host.cpp
+echo "Checking contrast"
+tools/contrast_test/run.sh
 run ui_corners -O2 -Itools/perf_test/stubs tools/perf_test/ui_corners.cpp
 run ui_strips -O2 -Itools/perf_test/stubs tools/perf_test/ui_strips.cpp
 run config tools/perf_test/config.cpp source/core/config.cpp
