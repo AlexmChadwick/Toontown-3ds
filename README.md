@@ -220,12 +220,13 @@ near-detail test compares all 23 zone files byte for byte with the
 reference hashes. The command exits with status 3 if the data set is
 complete but those zones differ.
 
-**The bake is not yet reproducible against the reference hashes.** They do
-not match a Linux bake. Zone bytes do not depend on the x86-64
-processor, but Panda3D rounds some collision coordinates differently on
-other platforms. Do not describe a release as reproducible, or its zones
-as verified, until the near-detail test passes. Review the zone changes
-before replacing a reference hash.
+**The 23 zones are reproducible on Linux x86-64.** Two full bakes, one
+with AVX-512 and one without, matched each other and the reference
+hashes. Panda3D rounds some collision coordinates differently on other
+platforms, so bake release zones on Linux. Do not describe a release as
+reproducible, or its zones as verified, unless the near-detail test
+passes. Before replacing a reference hash, bake twice and review the
+zone changes. `tools/pipeline/run_tests.sh` runs the tests that guard this.
 
 | Output | Generators in `tools/pipeline/` |
 | --- | --- |
