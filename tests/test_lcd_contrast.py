@@ -258,13 +258,15 @@ class LcdContrast(unittest.TestCase):
         ink = re.search(r'\b(k\w+), pad::battle::kContinueW - 8, "Continue"', panel)[1]
         self.check_pair(ink, COLORS[fill])
         # The inactive Cog name sits on the kGrey card; active sits on kPaper.
-        # The name must not use kInkSoft and kInk must clear 4.5:1 on both cards.
+        # The name must not use kInkSoft and its ink must clear 4.5:1 on both cards.
         name_call = re.search(r'textFit\(name, rx, kCogY \+ 1[^;]+;', panel).group()
         self.assertNotIn("kInkSoft", name_call, "Cog name must not use kInkSoft")
+        name_ink = re.search(r"textFit\(name, rx, kCogY \+ 1, [^,]+, (?:theme::)?(k\w+),", name_call)
+        self.assertIsNotNone(name_ink, "Cog name ink")
         card = re.search(r'c\.active \? theme::(k\w+) : theme::(k\w+)', panel).groups()
         for fill_name in card:
             with self.subTest(cog_card=fill_name):
-                self.check_pair("kInk", COLORS[fill_name])
+                self.check_pair(name_ink.group(1), COLORS[fill_name])
 
     def check_ink_expr(self, expr, fills):
         # Every ink a draw call can use must clear 4.5:1 on the fill it sits on,
@@ -331,8 +333,8 @@ class LcdContrast(unittest.TestCase):
 
     def test_cell_text(self):
         # Every gag cell draws its have/max count or locked dash in one ink. The cell
-        # text must use kInk (not kInkSoft) and that ink must clear 4.5:1 against all
-        # four cell faces: locked mix, bought yellow, buyable mix, paper shade.
+        # text must not use kInkSoft, and the ink read from the call must clear 4.5:1
+        # against all four cell faces: locked mix, bought yellow, buyable mix, paper shade.
         shop = (UI / "shop_panel.cpp").read_text()
         cell_locked = float(re.search(r"kTrackColors\[t\], theme::kPaper, ([.0-9]+)f", shop)[1])
         cell_buyable = float(re.search(r"kTrackColors\[t\], theme::kWhite, ([.0-9]+)f", shop)[1])
@@ -342,6 +344,8 @@ class LcdContrast(unittest.TestCase):
             panel = (UI / file).read_text()
             call = re.search(r"DrawText\(&cellText_[^;]+;", panel).group()
             self.assertNotIn("kInkSoft", call, f"{file} cell text must not use kInkSoft")
+            ink = re.search(r"(?:theme::)?(k\w+)\s*\)\s*;\s*$", call)
+            self.assertIsNotNone(ink, f"{file} cell text ink")
             faces = [("paper_shade", COLORS["kPaperShade"]), ("yellow", COLORS["kYellow"])]
             for i, color in enumerate(track_colors):
                 faces.append((f"locked_{i}", tuple(
@@ -352,7 +356,7 @@ class LcdContrast(unittest.TestCase):
                     for c, w in zip(color, COLORS["kWhite"]))))
             for name, fill in faces:
                 with self.subTest(shop=file, face=name):
-                    self.check_pair("kInk", fill)
+                    self.check_pair(ink.group(1), fill)
 
     def test_cancel_button(self):
         # The Cancel label is white on the red purchase button gradient. Check the ink
