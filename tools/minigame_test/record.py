@@ -388,7 +388,7 @@ def thief() -> None:
     record(ai, "pieDrop", "makeCogDropBarrel")
     record(ai, "pieReset", "updateSuitGoal")
     ai.chaseBarrel(0, 0)
-    ai.cogHitBarrel(90600, 0, 0, 5.98, 8.17, 0)
+    ai.cogHitBarrel(90600, 0, 0, 4.63, 4.83, 0)
     ai.cogAtReturnPos(91000, 0, 0)
     record(ai, "seekDropped", "updateSuitGoal")
     record(ai, "carryAgain", "makeCogCarryBarrel")

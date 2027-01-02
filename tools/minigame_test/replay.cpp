@@ -489,7 +489,7 @@ static void thief() {
     r.receive(pieDrop);
     r.receive(pieReset);
     g.update(r.client, {}, 0, 0, 5800);
-    assert(!cog.hitPending && cog.pos.x == 35 && barrel.carriedByCog < 0 && std::abs(barrel.pos.y - 8.17f) < .001f);
+    assert(!cog.hitPending && cog.pos.x == 35 && barrel.carriedByCog < 0 && std::abs(barrel.pos.y - 4.83f) < .001f);
     r.receive(seekDropped);
     r.receive(carryAgain);
     r.receive(fleeAgain);
