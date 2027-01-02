@@ -21,7 +21,15 @@ TICKET = 0x350
 TMD = 0x500
 META = 0x400
 CONTENT = 0x1000
-OFFSET = mod.align64(HEADER) + mod.align64(CERT) + mod.align64(TICKET) + mod.align64(TMD)
+# Literal 64-byte padded section sizes, not the tool's own align64: the test
+# must fail if the tool's alignment ever changes. Padded header 0x2040, cert
+# 0x400, ticket 0x380, TMD 0x500.
+PADDED_HEADER = 0x2040
+PADDED_CERT = 0x400
+PADDED_TICKET = 0x380
+PADDED_TMD = 0x500
+OFFSET = PADDED_HEADER + PADDED_CERT + PADDED_TICKET + PADDED_TMD
+assert OFFSET == 11456
 
 
 def build_cia(ticket_fill=0xAB, meta_fill=0x77, declared_units=None):
@@ -30,10 +38,12 @@ def build_cia(ticket_fill=0xAB, meta_fill=0x77, declared_units=None):
     struct.pack_into("<IHHIII", head, 0, HEADER, 0, 0, CERT, TICKET, TMD)
     struct.pack_into("<I", head, 0x14, META)
     out += head
-    out += b"\x00" * (mod.align64(HEADER) - HEADER)
-    for size, fill in ((CERT, 0x11), (TICKET, ticket_fill), (TMD, 0x22)):
+    out += b"\x00" * (PADDED_HEADER - HEADER)
+    for size, padded, fill in ((CERT, PADDED_CERT, 0x11),
+                               (TICKET, PADDED_TICKET, ticket_fill),
+                               (TMD, PADDED_TMD, 0x22)):
         out += bytes([fill]) * size
-        out += b"\x00" * (mod.align64(size) - size)
+        out += b"\x00" * (padded - size)
     assert len(out) == OFFSET
     # Content NCCH: signature area, magic at +0x100, declared size at +0x104
     # in 0x200-byte units, then filler.
