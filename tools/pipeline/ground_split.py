@@ -7,6 +7,7 @@ window. Walls and props are left alone. UVs and colours are interpolated.
 """
 import numpy as np
 
+import portable
 import ttm
 
 MAX_EDGE = 20.0
@@ -21,7 +22,7 @@ def _edges(tri):
 
 def _up(tri):
     n = np.cross(tri[1, :3] - tri[0, :3], tri[2, :3] - tri[0, :3])
-    ln = float(np.linalg.norm(n))
+    ln = portable.length(n)
     return n[2] / ln if ln > 1e-8 else 0.0
 
 

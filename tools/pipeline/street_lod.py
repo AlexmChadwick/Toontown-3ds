@@ -7,6 +7,7 @@ and colours per corner preserves material seams. Adjacent chunks use the same
 lattice. Collision is never simplified. Runtime uses the same budgeted plan.
 """
 import numpy as np
+import portable
 import ttm
 
 TRI_BUDGET = 15000
@@ -268,7 +269,7 @@ def distance2(point,bounds):
     p=np.asarray(point)
     lo,hi=map(np.asarray,bounds)
     d=np.maximum(np.maximum(lo-p,p-hi),0)
-    return float(d@d)
+    return portable.dot(d,d)
 
 
 def plan(chunks,cell,point,near=65,must=0):

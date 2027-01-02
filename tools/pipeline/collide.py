@@ -79,6 +79,8 @@ from collections import Counter
 
 import numpy as np
 
+import portable
+
 MAGIC = b'TTC1'
 VERSION = 1
 HEADER_SIZE = 96
@@ -99,18 +101,6 @@ MIN_AREA = 1e-6
 
 def _align(n, a=16):
     return (n + a - 1) // a * a
-
-
-def _dot(a, b):
-    """np.dot and @ call BLAS, whose last bit depends on the CPU. TTC bytes must not."""
-    total = float(a[0]) * float(b[0])
-    for x, y in zip(a[1:], b[1:]):
-        total += float(x) * float(y)
-    return total
-
-
-def _length(v):
-    return math.sqrt(_dot(v, v))
 
 
 class Trigger:
@@ -135,11 +125,11 @@ class CollisionMesh:
     def add_tri(self, v0, v1, v2, flags, normal_hint=None):
         v0, v1, v2 = (np.asarray(v, dtype=np.float64) for v in (v0, v1, v2))
         n = np.cross(v1 - v0, v2 - v0)
-        area2 = _length(n)
+        area2 = portable.length(n)
         if area2 < 2 * MIN_AREA:
             return False
         n /= area2
-        if normal_hint is not None and _dot(n, normal_hint) < 0:
+        if normal_hint is not None and portable.dot(n, normal_hint) < 0:
             v1, v2, n = v2, v1, -n
         self.tris.append((v0, v1, v2, n, int(flags)))
         return True
@@ -265,7 +255,7 @@ class CollisionMesh:
                          trig_off, size)
         for j, (v0, v1, v2, n, f) in enumerate(self.tris):
             struct.pack_into('<13fI', out, tri_off + j * TRI_SIZE, *v0, *v1, *v2, *n,
-                             _dot(n, v0), f)
+                             portable.dot(n, v0), f)
         for j, (a, b, r, f) in enumerate(self.caps):
             struct.pack_into('<7fI', out, cap_off + j * CAP_SIZE, *a, *b, r, f)
         for j, (n, d, f) in enumerate(self.planes):
@@ -313,12 +303,12 @@ def _tri_cells(p, ox, oy, cs, gw, gh, margin):
     for k in range(3):
         e = p[(k + 1) % 3] - p[k]
         ax = np.array([-e[1], e[0]])
-        ln = _length(ax)
+        ln = portable.length(ax)
         if ln > 1e-9:
             axes.append(ax / ln)
     tri_proj = []
     for ax in axes:
-        pr = [_dot(q, ax) for q in p]
+        pr = [portable.dot(q, ax) for q in p]
         tri_proj.append((min(pr), max(pr)))
     for cy in range(cy0, cy1 + 1):
         for cx in range(cx0, cx1 + 1):
@@ -329,7 +319,7 @@ def _tri_cells(p, ox, oy, cs, gw, gh, margin):
             corners = ((rx0, ry0), (rx1, ry0), (rx0, ry1), (rx1, ry1))
             ok = True
             for ax, (tmin, tmax) in zip(axes, tri_proj):
-                pr = [_dot(q, ax) for q in corners]
+                pr = [portable.dot(q, ax) for q in corners]
                 if max(pr) < tmin or min(pr) > tmax:
                     ok = False
                     break
@@ -394,12 +384,12 @@ def _add_solid(mesh, solid, mat, flags, warn_name):
             a = b = solid.getCenter()
         wa, wb = (np.array(mat.xformPoint(p), dtype=np.float64) for p in (a, b))
         axis = np.array(b - a, dtype=np.float64)
-        sx = [_length(np.array(mat.xformVec(v))) for v in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
-        if _length(axis) > 1e-6:
-            axis = np.abs(axis / _length(axis))
+        sx = [portable.length(np.array(mat.xformVec(v))) for v in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
+        if portable.length(axis) > 1e-6:
+            axis = np.abs(axis / portable.length(axis))
             # weight each axis scale by how perpendicular it is to the capsule axis
             w = 1.0 - axis ** 2
-            scale = _dot(w, sx) / max(float(w.sum()), 1e-9)
+            scale = portable.dot(w, sx) / max(float(w.sum()), 1e-9)
         else:
             scale = sum(sx) / 3
         if max(sx) - min(sx) > 1e-3 * max(sx):
@@ -409,9 +399,9 @@ def _add_solid(mesh, solid, mat, flags, warn_name):
         pl = solid.getPlane()
         n = np.array(mat.xformVec(pl.getNormal()), dtype=np.float64)
         p = np.array(mat.xformPoint(pl.getPoint()), dtype=np.float64)
-        n /= _length(n)
+        n /= portable.length(n)
         # Panda: solid side is behind the plane (n.p < d).
-        mesh.planes.append((n, _dot(n, p), flags))
+        mesh.planes.append((n, portable.dot(n, p), flags))
         return None
     else:
         mesh.skipped[type(solid).__name__] += 1
@@ -446,7 +436,7 @@ def _visible_floor(mesh, nodepath, standable):
                         continue
                     v = [verts[prim.getVertex(s + k)] for k in range(3)]
                     n = np.cross(v[1] - v[0], v[2] - v[0])
-                    ln = _length(n)
+                    ln = portable.length(n)
                     if ln < 2 * MIN_AREA or abs(n[2]) / ln < standable:
                         continue
                     if mesh.add_tri(v[0], v[1], v[2], FLOOR | FALLBACK, np.array([0, 0, 1.0])):

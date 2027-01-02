@@ -22,6 +22,7 @@ os.environ['MKL_NUM_THREADS'] = '1'
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 ROOT = HERE.parent.parent
+import portable
 import sign_text
 
 
@@ -173,7 +174,7 @@ def _far_texel(image, uv, mips_cache, key):
         mips_cache[key] = levels
     levels = mips_cache[key]
     extent = float(np.ptp(uv, axis=0).max()) * max(image.shape[:2])
-    level = int(np.clip(np.floor(np.log2(max(extent / 4.0, 1.0))), 0, len(levels) - 1))
+    level = int(np.clip(math.frexp(max(extent / 4.0, 1.0))[1] - 1, 0, len(levels) - 1))
     uv = uv.mean(axis=0) + (uv - uv.mean(axis=0)) * 0.75
     img = levels[level]
     h, w = img.shape[:2]
@@ -220,7 +221,7 @@ def _far_detail(image, b, tri, sources=None):
         return False
     p = tri[:, :3]
     n = np.cross(p[1] - p[0], p[2] - p[0])
-    length = float(np.linalg.norm(n))
+    length = portable.length(n)
     if length < 1e-9 or abs(n[2]) / length > 0.8:
         return False
     xr, yr = street_atlas.tile_ranges(tri, sources[b.texture])
@@ -261,7 +262,7 @@ def _far_body(sources, image, b, tri, repeats=FAR_BODY_REPEATS):
         return False
     p = tri[:, :3]
     n = np.cross(p[1] - p[0], p[2] - p[0])
-    length = float(np.linalg.norm(n))
+    length = portable.length(n)
     if length < 1e-9 or (abs(n[2]) / length > 0.8 and length > 2 * FAR_BODY_FLAT_AREA):
         return False
     return _unroll_key(sources[b.texture], tri, repeats) is not None
@@ -1003,7 +1004,7 @@ def _ground_pieces(tri, size):
                     poly = _clip_line(poly, axis, (k + 1) * size, False)
             for j in range(1, len(poly) - 1):
                 t = np.array([poly[0], poly[j], poly[j + 1]])
-                if np.linalg.norm(np.cross(t[1, :3] - t[0, :3], t[2, :3] - t[0, :3])) > 1e-6:
+                if portable.length(np.cross(t[1, :3] - t[0, :3], t[2, :3] - t[0, :3])) > 1e-6:
                     out.append(((cx, cy), t))
     return out
 
@@ -1105,7 +1106,7 @@ def split_zone_grid(batches, floor_tris, zone_id, size, distance, margin=78.0, s
             poly = clip_cell(p, cx, cy)
             for j in range(1, len(poly) - 1):
                 tri = np.array([poly[k][:3] for k in (0, j, j + 1)])
-                if np.linalg.norm(np.cross(tri[1] - tri[0], tri[2] - tri[0])) > 1e-6:
+                if portable.length(np.cross(tri[1] - tri[0], tri[2] - tri[0])) > 1e-6:
                     floors.append((tri, i, zone_id))
     floors.sort(key=lambda f: f[1])
     reach = distance + margin
@@ -1115,7 +1116,7 @@ def split_zone_grid(batches, floor_tris, zone_id, size, distance, margin=78.0, s
         vis = []
         for j, (bmin, bmax) in enumerate(bounds):
             delta = np.maximum(np.maximum(bmin[:2] - hi, lo - bmax[:2]), 0)
-            if i == j or float(np.linalg.norm(delta)) <= reach:
+            if i == j or portable.length(delta) <= reach:
                 vis.append(j)
         c['vis'] = vis
     return raw, chunks, floors
@@ -1150,7 +1151,7 @@ def view_points(floors, eye=4.0, step=6.0):
     pts = []
     for f in floors:
         a, b, c = np.asarray(f[0], dtype=np.float64)
-        n = max(1, int(max(np.linalg.norm(b - a), np.linalg.norm(c - a)) // step))
+        n = max(1, int(max(portable.length(b - a), portable.length(c - a)) // step))
         for i in range(n + 1):
             for j in range(n + 1 - i):
                 pts.append(a + (b - a) * i / n + (c - a) * j / n)
@@ -1199,7 +1200,7 @@ def hide_wall_shadows(root):
         if not normals:
             continue
         n = np.sum(np.abs(np.array(normals)), axis=0)
-        if n[2] < 0.5 * float(np.linalg.norm(n)):
+        if n[2] < 0.5 * portable.length(n):
             gnp.stash()
             hidden += 1
     return hidden
@@ -1394,8 +1395,8 @@ def bake(zone_id, args, base):
         lo,hi=map(np.array,bounds)
         centre=(lo+hi)/2
         normal=np.array(n.getMat(root).xformVec((0,-1,0)))
-        normal/=max(float(np.linalg.norm(normal)),1e-8)
-        eye=centre+normal*max(8,float(np.linalg.norm(hi-lo))*1.2)
+        normal/=max(portable.length(normal),1e-8)
+        eye=centre+normal*max(8,portable.length(hi-lo)*1.2)
         sign_views.append({'letters':letters,'look':centre.tolist(),'eye':eye.tolist()})
     from bake_zone import write_points
     num_points=write_points(root,str(out/f'{zone_id}.pts'))

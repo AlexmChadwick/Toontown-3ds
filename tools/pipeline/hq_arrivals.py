@@ -25,16 +25,17 @@ def check_floor(mesh, point):
     """Reject arrivals outside a standable floor at the authored arrival level."""
     import numpy as np
     import collide
+    import portable
     x,y,z = point[:3]
     heights = []
     for a,b,c,n,flags in mesh.tris:
         if not flags & collide.FLOOR or flags & collide.TRIGGER or n[2]<.707:
             continue
         triangle = np.array([a,b,c])
-        edge = (triangle[1:,:2]-triangle[0,:2]).T
-        if abs(np.linalg.det(edge))<1e-9:
+        (ax,ay),(bx,by) = triangle[1:,:2]-triangle[0,:2]
+        if abs(ax*by-bx*ay)<1e-9:
             continue
-        u,v = np.linalg.solve(edge,np.array([x,y])-triangle[0,:2])
+        u,v = portable.solve2(ax,bx,ay,by,x-triangle[0,0],y-triangle[0,1])
         if min(u,v)>=-1e-5 and u+v<=1.00001:
             height = triangle[0,2]+u*(triangle[1,2]-triangle[0,2])+v*(triangle[2,2]-triangle[0,2])
             if height<=z+4:

@@ -11,6 +11,7 @@ triangles retain standalone textures. All batches retain blend/cull/decal state.
 import math
 import numpy as np
 import extract
+import portable
 import ttm
 import sign_text
 
@@ -178,7 +179,7 @@ def _large_ground_ids(chunks, min_edge=8.0, min_up=0.5):
             tris = b.verts[b.indices.reshape(-1, 3)]
             for tri in tris:
                 n = np.cross(tri[1, :3] - tri[0, :3], tri[2, :3] - tri[0, :3])
-                ln = float(np.linalg.norm(n))
+                ln = portable.length(n)
                 if ln < 1e-8 or n[2] / ln < min_up:
                     continue
                 edges = np.linalg.norm(np.stack((tri[1, :3] - tri[0, :3], tri[2, :3] - tri[1, :3],
@@ -572,13 +573,11 @@ def _texel_need(parts, density):
     for p in parts:
         for t in p.reshape(-1, 3, 9):
             e = np.stack((t[1, :3] - t[0, :3], t[2, :3] - t[0, :3]), axis=1)      # 3x2 world
-            d = np.stack((t[1, 3:5] - t[0, 3:5], t[2, 3:5] - t[0, 3:5]), axis=1)  # 2x2 uv
-            det = d[0, 0] * d[1, 1] - d[0, 1] * d[1, 0]
-            area = float(np.linalg.norm(np.cross(e[:, 0], e[:, 1]))) / 2
-            if abs(det) < 1e-9 or area < 1e-6:
+            area = portable.length(np.cross(e[:, 0], e[:, 1])) / 2
+            scale = portable.world_per_uv(t)
+            if scale is None or area < 1e-6:
                 continue
-            j = e @ np.linalg.inv(d)
-            rows.append((float(np.linalg.norm(j[:, 0])), float(np.linalg.norm(j[:, 1])), area))
+            rows.append((*scale, area))
             cents.append(t[:, :3].mean(axis=0))
     if not rows:
         return 0.0, 0.0
@@ -588,7 +587,7 @@ def _texel_need(parts, density):
     r[:, 1] *= k
     out = []
     for axis in (0, 1):
-        order = np.argsort(r[:, axis])
+        order = np.argsort(r[:, axis], kind='stable')  # ties must not follow the CPU
         cum = np.cumsum(r[order, 2])
         out.append(float(r[order[np.searchsorted(cum, 0.9 * cum[-1])], axis]))
     return out[0], out[1]
