@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "world/level_games.h"
+#include "world/laser_symbols.h"
 #include "mole_vectors.h"
 
 int main() {
@@ -29,12 +30,22 @@ int main() {
         in = calcLaserTile(16.5f, 5.0f, 16.0f, 16.0f, 8, 8, &tx, &ty);
         assert(!in && tx == -1);
 
-        // Hazard symbol checks
-        assert(!isLaserHazard(0));  // blank
-        assert(!isLaserHazard(1));  // number 1
-        assert(!isLaserHazard(9));  // number 9
-        assert(isLaserHazard(12));  // hidden bomb
-        assert(isLaserHazard(13));  // bomb
+        // Hazard symbol checks. Wire IDs confirmed against DistributedLaserField.makeGridSymbols
+        // (ref/open-toontown): gridSymbols[11] is symbolHiddenBomb and gridSymbols[12] is
+        // symbolSkull, both carrying sendFail; gridSymbols[13] is symbolTriangle, which does
+        // not. symbolBomb also carries sendFail upstream but is never appended to
+        // gridSymbols, so 13 is not a hazard on the wire.
+        assert(!isLaserHazard(0));   // blank
+        assert(!isLaserHazard(1));   // number 1
+        assert(!isLaserHazard(9));   // number 9
+        assert(!isLaserHazard(10));  // square
+        assert(isLaserHazard(11));   // hidden bomb
+        assert(isLaserHazard(12));   // skull
+        assert(!isLaserHazard(13));  // triangle
+        // The predicate must agree with the generated wire table symbol by symbol:
+        // tools/gen_laser_symbols.py marks exactly the sendFail symbols as hazard.
+        for (int s = 0; s < tt::world::laser::kNumSymbols; ++s)
+            assert(isLaserHazard(static_cast<uint8_t>(s)) == tt::world::laser::kSymbols[s].hazard);
         std::printf("pass: laser field tile indexing and hazard detection\n");
     }
 
