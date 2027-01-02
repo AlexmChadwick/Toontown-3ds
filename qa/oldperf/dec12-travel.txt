@@ -1,0 +1,12 @@
+3e9e8b4b2b59b1e5594d353018ef027effc60a04
+Product source for d585163bf61b63391de5fbc9e1512d7782c6b716a33f45a08a8d90a26817c7bf (3DSX)
+Trial checkout 8c0869c plus the Map fix. Old Azahar, offline, only travel:.
+python3 -I -B tools/perf_test/travel.py --titles ../dec12-travel/log.txt
+Completed zones: 2226 2742 2200 2742 2200 2000 2301 2000
+Four door endpoints, both Playground actions, no extra zone load
+Both interior Map titles match the street
+77 sampled windows including captures and loading. FPS 0.6 to 30.7.
+Peak heap 4033 KiB, minimum linear free 10483 KiB and VRAM free 4194 KiB.
+Worst logged frame 1737.98 ms. Zone 2000 playable in 2746 and 2746 ms.
+Prior r7-travel: same eight arrivals, failed inside0 title comparison.
+Local screenshots: ../dec12-travel/review.png and ../dec12-travel/titles.png.

@@ -56,6 +56,7 @@ public:
     bool init();
     void shutdown();
     void reset();
+    static const char* soundCue(int level);
 
     // Trap queries and controls
     void placeTrap(uint32_t suitId, int level, uint32_t nowMs, const Battle& battle);
@@ -118,12 +119,9 @@ private:
     render::Model megaphoneModel_;
     render::Model lipstickModel_;
     render::Model caneModel_;
-    render::Model hatModel_;
     render::Model cubesModel_;
     render::Model ladderModel_;
 
-    render::Model phoneModel_;
-    render::Model receiverModel_;
     render::Model dropShadowModel_;
 
     static constexpr int kMaxTraps = net::kBattleSuits;

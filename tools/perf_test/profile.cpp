@@ -32,5 +32,64 @@ int main() {
     lap(kLoads);
     frameBegin();
     logWindow("test hitch");
+    ticks += 8043356;
+    lap(kLoads);
+    ticks += 9383915;
+    lap(kWait);
+    frameBegin();
+    logWindow("second wait");
+    for (int i = 0; i < 360; ++i) {
+        ticks += 804336;
+        lap(kBottomUi);
+        ticks += 8043356;
+        lap(kWait);
+        frameBegin();
+        logWindow(i < 180 ? "compact" : "verbose", i >= 180);
+    }
+    // A sync inside a section is named on the hitch line, then cleared.
+    ticks += 2681119;
+    lap(kPlace);
+    noteSync(7507313, 0x123456);
+    ticks += 7507313;
+    lap(kPlace);
+    ticks += 8043356;
+    lap(kWait);
+    ticks += 2681119;
+    lap(kDrawPlace);
+    frameBegin();
+    logWindow("sync hitch");
+    ticks += 268112;
+    frameBegin();
+    logWindow("after sync");
+    // Reconstruct work across a successful present, a continue and
+    // the next simulation. The first begin and ordinary play stay quiet.
+    init();
+    frameBegin();
+    logWindow("trace", true);
+    noteLate(10);
+    lap(kWait);
+    ticks += 2681119;
+    lap(kDrawPlace);
+    ticks += 268112;
+    frameBegin();
+    ticks += 536224;
+    lap(kLoads);
+    frameBegin();
+    ticks += 1340559;
+    lap(kPlace);
+    ticks += 4021678;
+    noteLate(2);
+    lap(kWait);
+    for (int j = 0; j < 10; ++j) {
+        ticks += 536224;
+        lap(kNet);
+        noteLate(3);
+        lap(kWait);
+    }
+    ticks += 268111856;
+    frameBegin();
+    logWindow("no trace", false);
+    noteLate(7);
+    lap(kWait);
     std::puts("Exclusive profiler, early-owner tail, names and busy/wait accounting PASS");
 }

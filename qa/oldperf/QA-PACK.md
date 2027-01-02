@@ -1,0 +1,256 @@
+ccb89c20d2515c04c629782ba9211b7bfbb6377f
+
+# Old 3DS performance evidence, 2026-12-12
+
+**Partial. No hardware sign-off.** Old Azahar timings are not cycle
+accurate. With far cover, no traced frame of the TTC motion script had a
+visible chunk without a mesh (267 frames; 29 of 57 orbit frames before).
+Street and TTC arrivals reach play 234 to 535 ms sooner. Battle camera
+cuts no longer wait for the GPU inside zone streaming: active round
+hitches fell from 12 to 3, slowest 56.30 ms ([syncs](r2-sync.txt)).
+Battle movie frames still reach 197 draws and 16.3k triangles, over the
+150 / 15k envelope; console GPU time there is unmeasured. Two scripted
+rounds completed on loopback. Real stereo, sound, sustained frame rate and
+a stock-server fight remain unverified.
+
+- Branch: `perf/old-3ds`
+- Product: `ccb89c20d2515c04c629782ba9211b7bfbb6377f`
+- `toontown3ds.3dsx` SHA-256: `4072e8c3c2865d6573edaf644b80f6840e3cc916da2cd2094d05fb3d5f0c0ab8`
+- `toontown3ds.cia` SHA-256: `94495ac343e63b762c71bb1fcc076b079d6a0537fcb37cbae7209d132555b2c7`
+- Previous product: `c844e53705b738b18da345c7be9fa0e55ba421c8` (3DSX `713a4fc2`, CIA `299a887d`)
+- Earlier product: `458cbd06bc80111710e86cd9d45206662ea63c46` (3DSX `8353722d`, CIA `ab74faca`)
+- Older product: `28385815b71ec5436176214baa214fb16be1a39a` (3DSX `4c190644`, CIA `01fc0350`)
+- Baseline: `21cabb52bd467bcd82822ddc494fa45b569c37b4`
+- Round 7 product: `eb83deee750d61e5b4b2ec9b7a0f167279b85a7a`
+- The earlier timings use client `b468f73`. The CIA adds read-only VRAM for captures in `eb83dee`. The 3DSX hash stayed the same for that change.
+- Earlier timing evidence: `88f349a2e42b5a3d1602c59deb5a0e46d6049a5c`
+- Pack tip: `git log -1 --format=%H -- qa/oldperf/QA-PACK.md` on this branch.
+- Round 7 `toontown3ds.cia` SHA-256: `447b15035cab39fa9dbe48d3fdba9601e5477be85089b942b80edd1964e661bb`
+- Round 7 `toontown3ds.3dsx` SHA-256: `111a994e7d0e5319f625bb089040cdd50ad47d7268d72466cd383d16d6a769a5`
+
+## Matched Old Azahar measurements
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| TTC movement mean fps / approximate ms | 28.12 / 35.65 | 29.50 / 33.93 |
+| Movement hitches at least 50 ms | 18 | 4 |
+| TTC fixed views mean fps / approximate ms | 29.26 / 34.23 | 29.84 / 33.52 |
+| Fixed view hitches at least 50 ms | 33 | 3 |
+| Offline boot log to first scripted step | 5.122 s | 5.925 s |
+| Four-Cog input mean fps / approximate ms | 17.72 / 56.90 | 29.79 / 33.57 |
+| Input hitches at least 50 ms / over 100 ms | 223 / 14 | 1 / 0 |
+| Slowest logged input frame | 107.18 ms | 73.90 ms |
+| Two scripted rounds, mean fps / approximate ms | 16.99 / 59.34 | 29.62 / 33.78 |
+| Active round hitches at least 50 ms / over 100 ms | 521 / 65 | 13 / 0 |
+| Slowest logged active frame | 108.49 ms | 67.30 ms |
+| First hitch after leaving | 67.03 ms | 67.00 ms |
+| Active peak heap / min linear free, KiB | 10569 / 9216 | 4990 / 9572 |
+| Sampled offline peak heap / min linear free, KiB | 9287 / 10664 | 3771 / 10598 |
+| Sampled input peak heap / min linear free, KiB | 9359 / 12295 | 4599 / 12298 |
+
+### Dec 12 additions, product `458cbd0`
+
+| Metric (Old Azahar) | `2838581` | `458cbd0` |
+| --- | ---: | ---: |
+| Street zone open (2200, 2300), ms | 752 | 233 |
+| TTC zone open, ms | 368 | 121 |
+| To playable: 2226 / 2200 / 2301 / 2000, ms | 1943 / 3083 / 1575 / 2746 | 1408 / 2548 / 1040 / 2512 |
+| Longest loading frame, ms | 1737.98 | 1377.85 |
+| TTC orbit frames with a visible chunk lacking a mesh | 29 of 57 | 0 of 59 |
+| Same, run, run and turn, B walk | not traced | 0 of 208 |
+| TTC motion min linear free, KiB | 10986 | 10263 |
+| Two scripted rounds mean fps / over 100 ms / slowest | 29.62 / 0 / 67.30 | 29.62 / 0 / 73.45 |
+| Two scripted rounds min linear free, KiB | 9572 | 8863 |
+
+`b18aaed` reads TZ metadata through an unbuffered handle with one prefix
+read per model: through the loader's 128 KiB stdio buffer every small seek
+refilled a block ([load](dec12-load.txt)). `3a759f3` keeps the far mesh of
+visible chunks behind the camera as cover outside the retain budget, down
+to 8 MiB linear free ([orbit](dec12-orbit.txt)). Both runs are offline;
+the movie row uses the loopback fixture. The two load and orbit columns
+use separate builds of the same SD bake. The loading frames are behind the
+loading card; small SD models still cost 60 to 117 ms each there.
+
+Minimum free VRAM was 4194 KiB. The startup wait shifts work out of
+initial movement. This is not login to control or a street transition.
+The [offline run](dec12-ttc.txt) and [two rounds](dec12-exit.txt) use
+`2838581`. The earlier [input-only hold](r6-battle.txt) uses `b468f73`.
+With no DSP, the old battle loop repeatedly opened
+the encounter track from SD. Now a working audio system gets a single
+attempt per encounter. Do not extrapolate this gain to working DSP.
+
+Run `python3 -I tools/perf_test/round_stats.py qa/oldperf/{before-timing,dec12-ttc,before-battle,r6-battle,r7-before-movies,r7-movies,dec12-exit}.txt`
+in Bash. See [before](BASELINE.md) and [after](AFTER.md) for sampling
+windows, bake, clock and limitations. Each timing log starts with the
+checkout or matching product SHA. See the corresponding product hashes for reused builds.
+The input comparison holds WaitForInput. Its separate visual capture
+has four targets but cuts off the tops of heads and crowds labels.
+
+The second comparison replays Sound, four Cog replies, another Sound
+and four defeats. Both [baseline](r7-before-movies.txt) and
+[product](dec12-exit.txt) acknowledge both movies and the reward.
+The test measures from active input to exit. The [previous run](r7-movies.txt)
+had a 100.43 ms camera change after leaving. `dbec026` removes a
+redundant wait when clearing a non-owning list of clip IDs. The new
+run had one 67.00 ms post-exit hitch. There are no gameplay captures in these timing
+windows. Both tests use scripted loopback opponents with no stock AI.
+
+### Loopy Lane back door, round 5
+
+The `9eb199c` change stops eviction of zero-byte mesh markers.
+At the second door in cell 2216 the last 15 fixed-camera windows averaged
+**14.98 fps [before](before-hq.txt) and 29.92 fps [after](after-hq.txt)**.
+The final place update averaged 29.79 vs 0.57 ms. All four top pose PNGs
+were byte-identical across the change. See [repro and residual hitches](FLICKER.md).
+Those two door timings predate the pooled read and turn changes.
+None of these figures establish performance on a console.
+
+## What changed
+
+The client removes redundant battle prop reads and moves initial sky, map
+and laff reads to setup. APT selects low Cog bodies and matching clips on
+Old, full on New, with Old as the fallback. Old limits ordinary street
+walkers to the nearest eight eligible actors. Battles, scripted actors,
+contact and networking do not use this limit. Both profiles share eight
+attack/reaction slots and wait for replacement assets before drawing them.
+The CIA settings already requested 64 MB, 268 MHz and no L2. The 3DSX
+depends on its loader.
+
+| Evidence | Before | After |
+| --- | ---: | ---: |
+| Battle props at startup, requests / file bytes | 50 / 557440 | 40 / 496768 |
+| Four type C bodies with heads, triangles / batches | 1816 / 33 | 1396 / 33 |
+| Old base morph frame bytes, six bodies | 6591952 | 2810032 |
+| Old morph frame ceiling including actions, bytes | 41702448 | 6008000 |
+
+These four rows are static counts. The ceiling is not an allocation
+measurement. The archived runs used a different TTC bake from the static
+sample. They cannot establish a speedup. See [baseline](BASELINE.md),
+[after and outstanding checks](AFTER.md), [product host checks](host-checks.txt),
+[host regressions](host-regressions.txt) and [archive replay](replay-checks.txt).
+Each log starts with the checkout used for that check. The replay identifies
+the older emulator SHA separately.
+
+The [66 Python fixtures](pipeline-checks.txt) and
+[five focused C++ checks](timing-fixtures.txt) cover mesh and scoring
+logic, hitch reporting, capture controls, asset replacement and selection.
+The script produced identical inputs and step times with screenshots
+disabled. These checks did not render a frame or time a live fight.
+
+## Hardware reports and remaining gaps
+
+- C `c49840b`: both Playground actions read the current place. Stock
+  Loopy Lane is 2200, Punchline Place is 2300. Both resolve to 2000.
+  The [hood fixture](ZONE-FIX.md) checks 3400 suffix cases. The original
+  trip to 4000 was not reproduced.
+- D `70a996b`: preserve both door indices, recognize the Speedway sphere
+  and recover off the threshold on a failed load. Checked 105 exterior
+  doors, 10 tunnel links and eight HQ walk-out endpoints in TTC. Collision
+  fixtures do not replay a server door request. The [offline travel
+  run](r7-travel.txt) completed eight arrivals, including both exits from
+  2742 and touch and pad returns to 2000. Both TTC loads took 2745 ms to
+  playable. Place changes paused for up to 1738.02 ms. The Map title
+  was blank inside HQ. `3e9e8b4` falls back to the street for unnamed
+  buildings. `travel.py --titles` rejected those older captures and
+  confirmed both Loopy Lane labels on [Dec 12 travel](dec12-travel.txt) with the same
+  eight arrivals. Both TTC loads took 2746 ms. The longest loading
+  frame still took 1737.98 ms. Book and online return need testing.
+- E `fd87966`: discard incomplete owner snapshots, reset stale laff and
+  preserve signed HP. Tested real zero separately from a truncated zero.
+- F `05f72ca`: retain street interest on same-cell entry and reconnect.
+  Recorded the branch and eight visible cells at 2226. A live suit
+  planner is still needed. In the loopback test `966e9cd`, interest in
+  2225 brought in one walker while the owner showed 27/42. Its label
+  overlapped another label. Offline play does not create server Cogs.
+- G `81551ce`: reserve a local stream within the existing pool, prioritize
+  it and retry failed walk/run reads. `python3 -I tools/anim_test/run.py`
+  exercised slot pressure and recovery with ASan/UBSan. `f0ae941`
+  groups adjacent key reads. The first run capture still looked neutral.
+  `2838581` holds the published local stride while switching gaits.
+  The [stride check](dec12-stride.txt) compares old and new walk-to-run frames.
+  The new first run shot has a foot raised. The host test checks the
+  vertex and attachment keys before and after publication.
+- H, A, I `187ba97`, `b36855c`: first coverage, deferred mesh retirement,
+  diagram bias, finer replans and far substitutes. `c8cf7c0` skips unrelated
+  data between pooled reads. `b468f73` prioritizes uncovered meshes and
+  avoids waiting for unused hidden meshes. [Orbit](r6-orbit.txt) shows
+  chunk 1 drawn at far detail, chunk 0 pending. The physical wall flash
+  is still unconfirmed. The gray wedge above the HQ diagram in pose 5
+  aligns with a nearby triangle crossing the near plane. See [flicker](FLICKER.md).
+  `3a759f3`: in-cone near detail filled Old's 6 MiB texture retain and
+  the device headroom loop evicted every non-cone mesh under 12 MiB free,
+  so nothing behind the camera was resident. Far cover: 0 of 267 traced
+  motion frames with an in-cone hole, 29 of 57 orbit frames before.
+  The [Old/New comparison](visual-r7.txt) exited 1. Both profiles fell
+  below pinned texture and off-edge floors for TTC and Dock near.
+- J `6d7cc6a`: per-eye horizontal label displacement follows projected
+  depth. Stereo display follows the option, not slider transitions.
+  Projection grid and 18 stereo distances checked. In `r5-eyes` the
+  name and head move together between x about 175 and 224.
+- K `2f902f1`: map DSP RAM in the standard CIA and check it at startup.
+  `python3 -I tools/perf_test/cia_profile.py toontown3ds.cia` confirmed
+  268 MHz, no L2, Legacy 64 MB and DSP RW descriptors. The emulator
+  3DSX reported permission 0. [Installed CIA](r7-cia.txt) mapped DSP
+  RAM but ndspInit failed 0xD880A7FA with no firmware on the isolated
+  SD. Both runs were silent. `eb83dee` corrected black CIA screenshot
+  dumps by mapping VRAM read-only. It did not change gameplay textures.
+  [Silent host decode](audio-assets.txt) verified the block and loop
+  states of both music tracks tested and five effects. Actual DSP
+  channel playback still needs console logs and a listening check.
+
+Run `flock /workspace/.native-build.lock nice -n 15 bash tools/perf_test/round_host.sh` with `TT_DATA` set to the full SD
+bake for the [five host checks](r6-host.txt) (six since `b18aaed`, adding `zone_open`). Compile `loopy_hq.cpp`
+with `-std=c++17 -Isource source/world/zone.cpp source/world/collision.cpp`
+and supply `zones/2200.tz` from the logged bake for the marker regression.
+Tests and caveats by build are in [the test log](../../docs/test-log.md).
+Lane captures are under `/workspace/tt-agents/codex-3ds-oldperf/`.
+See `r5-hq`, `r5-eyes`, `r6-loopy`, `r6-stride`, `r6-orbit`,
+`r7-travel`, `r7-cover`, `r7-old` and `r7-new`.
+The round 7 `-g0` build had no C++ source warnings. The shader assembler
+warned about a newline, the linker about `crtn.o`. The Dec 12 build
+had the same linker warning, no C++ warnings and text/data/BSS of
+2398764/143624/1349888 bytes. Its CIA profile check confirmed Legacy
+64 MB, 268 MHz, no L2, DSP RAM read/write and VRAM read-only. The
+`458cbd0` build: same linker warning only, text/data/BSS
+2400268/143624/1349888, same CIA profile result.
+
+## HARDWARE-OWED
+
+Alex: use a real Old 3DS or original 2DS at stock clock with stereo off,
+both Cog asset sets installed and a local test server. Keep the SD card,
+route and camera the same for both builds. Record CIA and 3DSX separately.
+
+1. Save `sdmc:/3ds/toontown3ds/log.txt` before each relaunch; startup
+   truncates it. Record `boot: heaps`, retries and `boot: Old 3DS`.
+   Expect `cogs low` on the new build. Note any device detection failure.
+2. Time a cold launch with a returning Toon to first movement in TTC.
+   Separately time entry from a street to control in zone 2000. Target
+   under 20 s. Keep `load: zone 2000` and `load_profile.txt` for that
+   transition. Neither measures cold launch. Check first-time creation
+   and Toontorial separately so player input time is not counted as I/O.
+3. Press SELECT in TTC for Debug. Walk and turn through the plaza for
+   at least a minute. Record fps, highest heap used, lowest linear and
+   VRAM free. Aim for steady 30 fps. Record every `hitch total` over
+   100 ms with its largest section. Include entry and camera turns.
+4. Confirm four opponents on screen and in battle records, not just a
+   script label. Check 30 fps and zero frames over 100 ms during input,
+   attacks, reactions and defeats. Keep `prof: [play]` and `battle:`
+   lines. Manual profiler windows are sampled every five windows, not
+   a continuous fps trace. Use external video if the battle panel hides
+   Debug. Mark unavailable readings as missing.
+5. Repeat battles across body types, rotate past crowds and return to
+   TTC without restarting. Watch for missing heads, frozen clips, stray
+   shadows or labels, shrinking free memory, failed loads, hangs and
+   crashes. Save the last log, location and steps for each failure.
+6. Use both maps by touch and pad in 2200 and 2300. Check the destination
+   log and actual arrival. Try both doors into and out of 2742, then all
+   TTC tunnels offline and online. Watch for another transition without
+   moving. Orbit at the pond, both door flats and the interior wall.
+7. Compare the same Toon's laff to the local server before and after
+   reconnect. Enter 2226 through the tunnel, check live walking Cogs,
+   contact and combat. Alternate run and B walk under crowd pressure.
+8. On a stereo Old 3DS, enable 3D and sweep the slider repeatedly.
+   Check the indicator and label alignment at multiple distances.
+   For audio use the console's own DSP firmware. Keep `audio: DSP memory
+   mapped`, `audio: ndspInit OK`, `audio: DSP music playing` and
+   `audio: DSP SFX playing` logs. Check actual sound and sleep resume.

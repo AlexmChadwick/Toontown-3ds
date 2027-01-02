@@ -5,7 +5,11 @@
 //   nettest client [options]              run the real Client/Connection
 //       --host H --port P --token T --seconds S
 //       --expect-zone        fail unless we reached InZone and saw a moving toon
+//       --fake-server        check the Walker emote and timing from fake_server.py
 //       --expect-reconnect   fail unless we got back InZone after a drop
+//       --estate             exercise Go Home and EstateManager removal on loopback
+//       --social-peer ID     local Groups server only, join the named peer's test group
+//       --social-trio        require desktop, iOS and Android on the same roster
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -122,6 +126,7 @@ int testVectors(const char* path) {
     uint8_t chunk[4096];
     size_t n;
     while ((n = fread(chunk, 1, sizeof(chunk), f)) > 0) data.insert(data.end(), chunk, chunk + n);
+    CHECK(!ferror(f));
     fclose(f);
 
     DatagramReader all(data.data(), uint32_t(data.size()));
@@ -149,6 +154,7 @@ int testVectors(const char* path) {
         }
         ++count;
     }
+    CHECK(all.ok() && all.remaining() == 0);
     printf("descriptor vectors: %d checked, %d failed\n", count, bad);
     gFailures += bad;
     CHECK(count > 300);
@@ -175,7 +181,89 @@ struct Options {
     const char* token = "nettest";
     int seconds = 15;
     bool expectZone = false;
+    bool fakeServer = false;
     bool expectReconnect = false;
+    bool dynamicHop = false; // after entering, move into dynamic zone 61000 (a facility floor)
+    bool estate = false;
+    uint32_t socialPeer = 0;
+    bool trio = false;
+};
+
+// The first real Toon in a fresh district may have the same ID as Walker.
+// Only fake_server.py scripts that Toon's emote and local delivery time.
+bool validEmote(bool fakeServer, uint32_t id, int emote, int32_t ageMs) {
+    if (emote < 0 || emote >= 25) return false;
+    if (!fakeServer) return true;
+    return (id != 100000001 || emote == 24) && ageMs >= -20 && ageMs < 500;
+}
+
+void testEmoteChecks() {
+    CHECK(validEmote(false, 100000001, 0, 750));
+    CHECK(!validEmote(false, 100000001, -1, 0));
+    CHECK(!validEmote(false, 100000001, 25, 0));
+    CHECK(!validEmote(true, 100000001, 0, 0));
+    CHECK(validEmote(true, 100000001, 24, -20));
+    CHECK(validEmote(true, 100000002, 0, 499));
+    CHECK(!validEmote(true, 100000001, 24, -21));
+    CHECK(!validEmote(true, 100000001, 24, 500));
+}
+
+// Drive the real badge and Groups clients. The peer flips WEB -> VR -> WEB,
+// creates a building group, then leaves the handheld as leader.
+struct SocialCheck {
+    int stage = 0;
+    uint32_t joined = 0;
+    bool paired = false;
+    bool full = false;
+    bool handedOff = false;
+
+    bool tick(Client& client, const Options& options) {
+        if (!client.inZone()) return false;
+        const uint32_t peer = options.socialPeer;
+        if (!client.groups().watchWanted) client.groupsWatch(true);
+        const uint8_t sequence[] = {kPlatformWeb, kPlatformVr, kPlatformWeb};
+        if (stage < 3 && client.badgePlatformFor(peer) == sequence[stage]) {
+            ++stage;
+            TT_LOG("social: peer badge step %d", stage);
+        }
+        if (stage != 3) return false;
+        const auto& board = client.groups();
+        if (!joined) {
+            for (int i = 0; i < board.count; ++i) {
+                const auto& g = board.groups[i];
+                if (g.leader != peer || g.kind != tt::groups::kBuilding || g.hood != 2000 ||
+                    g.maxSize != (options.trio ? 5 : 2) || g.memberCount != 1) continue;
+                joined = g.id;
+                client.groupsCommand(tt::groups::kCmdJoin, 0, 0, joined);
+                break;
+            }
+            return false;
+        }
+        const int index = board.indexOf(joined);
+        if (index < 0) return handedOff;
+        const auto& g = board.groups[index];
+        if (!paired && g.memberCount == 2 && g.members[0] == peer && g.members[1] == client.avatarId()) {
+            TT_LOG("social: both peers in group");
+            paired = true;
+        }
+        if (paired && !full && g.full()) {
+            if (options.trio) {
+                if (g.memberCount != 5 || g.members[0] != peer || g.members[1] != client.avatarId()) return false;
+                const auto desktop = client.badgePlatformFor(g.members[2]);
+                if (desktop != kPlatformMac && desktop != kPlatformWindows && desktop != kPlatformLinux) return false;
+                if (client.badgePlatformFor(g.members[3]) != kPlatformIos ||
+                    client.badgePlatformFor(g.members[4]) != kPlatformAndroid) return false;
+                TT_LOG("social: roster %u %u %u", unsigned(g.members[2]), unsigned(g.members[3]), unsigned(g.members[4]));
+            }
+            full = true;
+        }
+        if (full && !handedOff && g.leader == client.avatarId() && g.memberCount == 1) {
+            TT_LOG("social: handheld became leader");
+            handedOff = true;
+            client.groupsCommand(tt::groups::kCmdLeave, 0, 0, joined);
+        }
+        return false;
+    }
 };
 
 int runClient(const Options& o) {
@@ -189,7 +277,13 @@ int runClient(const Options& o) {
     cfg.host = o.host;
     cfg.port = uint16_t(o.port);
     cfg.playToken = o.token;
+    cfg.groups = cfg.badges = o.socialPeer != 0;
+    SocialCheck social;
+    bool socialDone = false;
     client.start(conn, cfg);
+    // The loopback playground has no TutorialManager. Choose the stock skip path
+    // for new avatars, matching the fixture's acknowledged returning avatars.
+    client.setTutorialChoice(Client::TutorialChoice::Skip);
 
     uint32_t start = plat::nowMs();
     uint32_t lastSend = 0;
@@ -198,6 +292,8 @@ int runClient(const Options& o) {
     int emotes=0;bool sentEmote=false;
     float angle = 0.0f;
     uint32_t maxUpdateUs = 0;
+    bool hopped = false;
+    uint32_t relocatedTo = 0;
     while (plat::nowMs() - start < uint32_t(o.seconds) * 1000u) {
         uint32_t now = plat::nowMs();
         uint32_t t0 = now;
@@ -209,6 +305,13 @@ int runClient(const Options& o) {
             CHECK(!client.sendEmote(25));CHECK(!client.sendEmote(-2));
             CHECK(!client.sendEmote(0,NAN));
             CHECK(client.sendEmote(0));CHECK(client.sendEmote(-1));sentEmote=true;
+        }
+        if (o.dynamicHop && !hopped && client.inZone() && zoneEntries == 1 && client.zoneId() == 2000)
+            hopped = client.changeZone(61000);
+        uint32_t relocated = 0;
+        if (client.takeRelocation(&relocated)) {
+            relocatedTo = relocated;
+            TT_LOG("test: RELOCATED to zone %u", unsigned(relocated));
         }
         Event ev;
         while (client.pollEvent(ev)) {
@@ -223,6 +326,9 @@ int runClient(const Options& o) {
                 }
                 break;
             case EventType::Despawn: ++despawns; TT_LOG("test: DESPAWN %u", unsigned(ev.doId)); break;
+            case EventType::ClearSmoothing:
+                TT_LOG("test: reset pose %u", unsigned(ev.doId));
+                break;
             case EventType::Pose:
                 if (++poses % 25 == 1 && t) {
                     TT_LOG("test: pose #%d %u (%.1f, %.1f, %.1f) h %.1f sample age %d ms", poses,
@@ -230,10 +336,11 @@ int runClient(const Options& o) {
                 }
                 break;
             case EventType::Emote:
-                CHECK(t && t->emoteId>=0 && t->emoteId<25);
-                if(t && t->doId==100000001) CHECK(t->emoteId==24);
-                if(t) {
-                    CHECK(int32_t(now-t->emoteMs)>=-20 && int32_t(now-t->emoteMs)<500);
+                CHECK(t);
+                if (t) {
+                    const int32_t ageMs = int32_t(now - t->emoteMs);
+                    CHECK(validEmote(o.fakeServer, t->doId, t->emoteId, ageMs));
+                    TT_LOG("test: emote %u id %d age %d ms", unsigned(t->doId), int(t->emoteId), int(ageMs));
                     ++emotes;
                 }
                 break;
@@ -244,9 +351,26 @@ int runClient(const Options& o) {
             case EventType::Chat:
                 ++chats;
                 if (t) TT_LOG("test: chat %u \"%s\": %s", unsigned(t->doId), t->name, t->chat);
+                // A SpeedChat sent after a stop identifies the peer's latest
+                // position even when the fixture Walker produces other poses.
+                if (t && t->scIndex >= 0) {
+                    TT_LOG("test: peer %u sc %d pose %.1f %.1f %.1f h %.1f moving %d", unsigned(t->doId),
+                           int(t->scIndex), t->x, t->y, t->z, t->h, int(t->moving));
+                }
                 break;
             case EventType::EnteredZone:
                 ++zoneEntries;
+                if (o.estate && zoneEntries == 1) {
+                    CHECK(client.zoneId() == 2000);
+                    CHECK(client.hasEstateManager());
+                    CHECK(client.requestHome());
+                } else if (o.estate && zoneEntries == 2) {
+                    CHECK(client.zoneId() == 61000);
+                    CHECK(!client.hasEstateManager());
+                    const auto before = client.messagesOut();
+                    CHECK(!client.requestHome());
+                    CHECK(client.messagesOut() == before);
+                }
                 TT_LOG("test: ENTERED ZONE as %u \"%s\" in \"%s\", %d toons, time synced %d",
                        unsigned(client.avatarId()), client.avatarName(), client.districtName(),
                        client.numRemoteToons(), int(client.timeSynced()));
@@ -271,6 +395,12 @@ int runClient(const Options& o) {
             }
         }
 
+        if (o.estate && zoneEntries >= 2) break;
+        if (o.socialPeer && social.tick(client, o)) {
+            socialDone = true;
+            client.groupsWatch(false);
+            break;
+        }
         // Our toon walks a small circle at 5 Hz.
         if (client.inZone()) {
             if (!sentAnim) sentAnim = client.sendAnimState("run", 1.0f);
@@ -296,7 +426,7 @@ int runClient(const Options& o) {
            client.droppedEvents(), maxUpdateUs, client.lastError());
     client.stop();
     plat::sleepMs(100);
-    if(o.expectZone && o.seconds>=6) CHECK(emotes>0);
+    if (o.fakeServer && o.expectZone && o.seconds >= 6) CHECK(emotes > 0);
     conn.shutdown();
 
     int rc = 0;
@@ -304,10 +434,17 @@ int runClient(const Options& o) {
         printf("FAIL: expected to enter the zone and see a moving toon\n");
         rc = 1;
     }
+    if (o.dynamicHop && (!hopped || relocatedTo != 2000)) {
+        printf("FAIL: a drop in dynamic zone 61000 should rejoin at 2000 (hopped %d, relocated %u)\n", int(hopped),
+               unsigned(relocatedTo));
+        rc = 1;
+    }
     if (o.expectReconnect && (zoneEntries < 2 || leftZone < 1)) {
         printf("FAIL: expected a drop and a successful re-entry\n");
         rc = 1;
     }
+    if (o.estate) CHECK(zoneEntries == 2 && leftZone == 0);
+    if (o.socialPeer) CHECK(socialDone && zoneEntries == 1 && leftZone == 0 && client.droppedEvents() == 0);
     return rc || gFailures?1:0;
 }
 
@@ -318,7 +455,8 @@ int main(int argc, char** argv) {
         testDatagram();
         testTables();
         testClock();
-        testVectors(argv[2]);
+        testEmoteChecks();
+        CHECK(testVectors(argv[2]) == 0);
         printf("unit tests: %s (%d failures)\n", gFailures ? "FAIL" : "PASS", gFailures);
         return gFailures ? 1 : 0;
     }
@@ -330,13 +468,29 @@ int main(int argc, char** argv) {
             else if (!strcmp(argv[i], "--token") && i + 1 < argc) o.token = argv[++i];
             else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) o.seconds = atoi(argv[++i]);
             else if (!strcmp(argv[i], "--expect-zone")) o.expectZone = true;
+            else if (!strcmp(argv[i], "--fake-server")) o.fakeServer = true;
             else if (!strcmp(argv[i], "--expect-reconnect")) o.expectReconnect = true;
+            else if (!strcmp(argv[i], "--dynamic-hop")) o.dynamicHop = true;
+            else if (!strcmp(argv[i], "--estate")) o.estate = true;
+            else if (!strcmp(argv[i], "--social-trio")) o.trio = true;
+            else if (!strcmp(argv[i], "--social-peer")) {
+                if (++i == argc) return 2;
+                char* end = nullptr;
+                const unsigned long id = std::strtoul(argv[i], &end, 10);
+                if (!id || id > UINT32_MAX || *end) return 2;
+                o.socialPeer = uint32_t(id);
+            }
         }
+        if (o.trio && !o.socialPeer) return 2;
+        if (o.fakeServer && (strcmp(o.host, "127.0.0.1") || o.socialPeer)) return 2;
+        if (o.socialPeer && (strcmp(o.host, "127.0.0.1") || o.estate || o.dynamicHop || o.expectReconnect || o.expectZone))
+            return 2;
+        if (o.estate && (strcmp(o.host, "127.0.0.1") || o.dynamicHop || o.expectReconnect || o.expectZone)) return 2;
         int rc = runClient(o);
         printf("client test: %s\n", rc ? "FAIL" : "PASS");
         return rc;
     }
     printf("usage: nettest unit <dc_vectors.bin> | nettest client [--host H] [--port P] [--token T] "
-           "[--seconds S] [--expect-zone] [--expect-reconnect]\n");
+           "[--seconds S] [--expect-zone] [--expect-reconnect] [--fake-server] [--estate] [--social-peer ID [--social-trio]]\n");
     return 2;
 }

@@ -59,6 +59,9 @@ int main(int argc, char **argv) {
     config.port = uint16_t(std::atoi(argv[1]));
     config.playToken = "clerk-test";
     assert(client.start(connection, config));
+    // The shop fixture creates a fresh avatar in TTC. Its fake district
+    // has no tutorial manager, so select the same path as nettest.
+    client.setTutorialChoice(Client::TutorialChoice::Skip);
     assert(!client.sendPetAdopt(0, 0));
     assert(!client.sendPetReturn());
     assert(!client.sendClerkKartBody(0));

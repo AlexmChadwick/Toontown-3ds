@@ -9,6 +9,7 @@
 #include "core/log.h"
 #include "net/msg_types.h"
 #include "game/name_tables.h"
+#include "quest/quest_text.h"
 #include "world/toon_dna.h"
 
 namespace tt::net {
@@ -28,17 +29,39 @@ constexpr uint32_t kBackoffMinMs = 1000;
 constexpr uint32_t kBackoffMaxMs = 30000;
 constexpr uint32_t kRxBufferSize = 0x10000;
 constexpr int kMaxMessagesPerUpdate = 256;
+constexpr uint32_t kRewardRefillWaitMs = 250;
 constexpr uint16_t kEjectLoggedInElsewhere = 100;
 constexpr uint16_t kEjectBadDcHash = 124;       // CLIENT_DISCONNECT_BAD_DCHASH
 constexpr uint16_t kEjectBadVersion = 125;      // CLIENT_DISCONNECT_BAD_VERSION
 constexpr uint16_t kEjectHeartbeat = 345;       // CLIENT_DISCONNECT_NO_HEARTBEAT
 constexpr uint32_t kTimeSyncWaitMs = 3000;
 
+constexpr bool isStreetCell(uint32_t zone) {
+    return zone < 10000 && zone % 1000 >= 100 && zone % 1000 < 500;
+}
+
+// ZoneUtil.isPlayground also includes Cog HQ exteriors. Only Toon playgrounds
+// use SafeZoneManager here. Exclude copies and interiors.
+constexpr bool isSafePlayground(uint32_t zone) {
+    switch (zone) {
+    case 1000: case 2000: case 3000: case 4000: case 5000: case 6000:
+    case 8000: case 9000: case 17000:
+        return true;
+    default:
+        return false;
+    }
+}
+
+constexpr uint32_t placeBranch(uint32_t zone) {
+    return isStreetCell(zone) ? zone - zone % 100 : zone;
+}
+
 // ---- compile-time layout checks ------------------------------------------
 // Every field parsed or built by hand below is pinned to the signature dcgen
 // extracted from the .dc files; a .dc change that moves a type fails the build.
 #define TT_SIG(cls, field, expect) \
     static_assert(dc::sigEq(dc::cls::sig_##field, expect), #cls "." #field " layout changed")
+TT_SIG(DistributedSmoothNode, clearSmoothing, "i8");
 TT_SIG(AstronLoginManager, requestLogin, "string");
 TT_SIG(AstronLoginManager, loginResponse, "blob");
 TT_SIG(AstronLoginManager, requestAvatarList, "");
@@ -58,6 +81,8 @@ TT_SIG(TutorialManager, requestSkipTutorial, "");
 TT_SIG(TutorialManager, skipTutorialResponse, "u8");
 TT_SIG(DistributedDistrict, setName, "string");
 TT_SIG(DistributedDistrict, setAvailable, "u8");
+TT_SIG(SafeZoneManager, enterSafeZone, "");
+TT_SIG(SafeZoneManager, exitSafeZone, "");
 TT_SIG(TimeManager, requestServerTime, "u8");
 TT_SIG(TimeManager, serverTime, "u8,i32,u32");
 TT_SIG(DistributedNode, setParent, "u32");
@@ -294,11 +319,34 @@ constexpr bool allPoseSigsOk() {
 }
 static_assert(allPoseSigsOk(), "a DistributedNode/SmoothNode pose field changed layout");
 
-const PoseField* findPoseField(uint16_t id) {
-    for (const PoseField& f : kPoseFields) {
-        if (f.id == id) return &f;
+// The DC places these fields consecutively. Keep the signatures above for
+// compile-time verification, but index only the components and width at run time.
+constexpr uint16_t kFirstPose = dc::DistributedNode::k_setX;
+constexpr unsigned kPoseCount = sizeof(kPoseFields) / sizeof(kPoseFields[0]);
+struct PoseLayout {
+    const char* comps;
+    uint8_t bytes;
+};
+struct PoseTable {
+    PoseLayout layout[kPoseCount]{};
+    constexpr PoseTable() {
+        for (const PoseField& f : kPoseFields) {
+            auto& item = layout[f.id - kFirstPose];
+            item.comps = f.comps;
+            for (const char* c = f.comps; *c; ++c) item.bytes += *c == 'L' ? 8 : 2;
+        }
     }
-    return nullptr;
+    constexpr bool complete() const {
+        for (const auto& item : layout) if (!item.bytes) return false;
+        return true;
+    }
+};
+constexpr PoseTable kPoseTable;
+static_assert(kPoseTable.complete(), "pose IDs must form one contiguous range");
+
+const PoseLayout* findPoseField(uint16_t id) {
+    const unsigned index = unsigned(id) - kFirstPose;
+    return index < kPoseCount ? &kPoseTable.layout[index] : nullptr;
 }
 
 int16_t packFixed(float v, float scale) {
@@ -380,12 +428,15 @@ bool Client::start(Transport& transport, const ClientConfig& cfg) {
     transport_ = &transport;
     now_ = plat::nowMs();
     cfg_ = cfg;
+    numVisZones_ = 0;
+    lastStaticZone_ = relocatedZone_ = 0;
     strncpy(host_, cfg.host, sizeof(host_) - 1);
     strncpy(token_, cfg.playToken, sizeof(token_) - 1);
     cfg_.host = host_;
     cfg_.playToken = token_;
     fatal_ = false;
     backoffMs_ = 0;
+    everConnected_ = false;
     error_ = "";
     ejectCode_ = 0;
     rejoinAvatarId_ = 0;
@@ -400,11 +451,19 @@ bool Client::connect() {
     now_ = plat::nowMs();
     fatal_ = false;
     backoffMs_ = 0;
+    everConnected_ = false;
     error_ = "";
     ejectCode_ = 0;
     rejoinAvatarId_ = 0;
     resetWorld();
     beginConnect();
+    return true;
+}
+
+bool Client::takeRelocation(uint32_t* zone) {
+    if (!relocatedZone_ || state_ != State::InZone || cfg_.zoneId != relocatedZone_) return false;
+    *zone = relocatedZone_;
+    relocatedZone_ = 0;
     return true;
 }
 
@@ -417,8 +476,18 @@ void Client::disconnect() {
     if (!transport_) return;
     if (state_ != State::Idle && state_ != State::Connecting && state_ != State::Backoff &&
         state_ != State::Failed) {
-        DatagramWriter w = beginMessage(msg::CLIENT_DISCONNECT);
-        finish(w);
+        // Yield to the lower-priority worker while it frees ring space.
+        // Never let the smaller disconnect overtake a rejected exit.
+        transport_->setHeartbeat(false);
+        const uint32_t start = plat::nowMs();
+        while (transport_->status() == Transport::Status::Connected && plat::nowMs() - start < 200) {
+            sendExitSafeZone();
+            if (!safeZoneExitDue_) {
+                DatagramWriter w = beginMessage(msg::CLIENT_DISCONNECT);
+                if (finish(w)) break;
+            }
+            plat::sleepMs(2);
+        }
     }
     transport_->disconnect();
     resetWorld();
@@ -427,15 +496,7 @@ void Client::disconnect() {
 }
 
 void Client::stop() {
-    if (!transport_) return;
-    if (state_ != State::Idle && state_ != State::Connecting && state_ != State::Backoff &&
-        state_ != State::Failed) {
-        DatagramWriter w = beginMessage(msg::CLIENT_DISCONNECT);
-        finish(w);
-    }
-    transport_->disconnect();
-    resetWorld();
-    setState(State::Idle);
+    disconnect();
     free(rx_);
     rx_ = nullptr;
 }
@@ -445,6 +506,52 @@ void Client::setState(State s) {
     TT_LOG("net: %s -> %s", stateName(state_), stateName(s));
     state_ = s;
     stateSince_ = now_;
+    if (s == State::InZone) safeZonePending_ = true;
+    groupsEnsure(s == State::InZone);
+}
+
+void Client::setSafeZoneManager(uint32_t id) {
+    safeZoneManagerId_ = id;
+    safeZoneEntered_ = safeZoneExitDue_ = false;
+    provisionalCap_ = 0;
+    safeZonePending_ = id != 0;
+}
+
+// Repeating enter restarts the AI's 30-second Toon-Up timer. Only commit
+// a change after the transport accepts it, so a full queue can be retried.
+void Client::sendEnterSafeZone() {
+    safeZonePending_ = false;
+    if (!avatarId_ || !safeZoneManagerId_ || safeZoneEntered_) return;
+    // The AI schedules no healing task for a full Toon.
+    if (ownStats_.hp >= ownStats_.maxHp) return;
+    if (capOnlyDeficit_ && now_ - capRaisedMs_ < kRewardRefillWaitMs) {
+        safeZonePending_ = true;
+        return;
+    }
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, enterSafeZone);
+    safeZonePending_ = !finish(w);
+    if (safeZonePending_) return;
+    safeZoneEntered_ = safeZoneExitDue_ = true;
+    provisionalCap_ = pendingCap_;
+    TT_LOG("net: safe zone enter");
+}
+
+void Client::sendExitSafeZone() {
+    pendingCap_ = provisionalCap_ = 0;
+    capOnlyDeficit_ = safeZonePending_ = false;
+    if (!safeZoneExitDue_) return;
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    TT_NET_UPDATE(w, safeZoneManagerId_, SafeZoneManager, exitSafeZone);
+    safeZonePending_ = !finish(w);
+    if (safeZonePending_) return;
+    safeZoneEntered_ = safeZoneExitDue_ = false;
+    TT_LOG("net: safe zone exit");
+}
+
+void Client::syncSafeZone() {
+    if (state_ == State::InZone && isSafePlayground(cfg_.zoneId)) sendEnterSafeZone();
+    else sendExitSafeZone();
 }
 
 void Client::beginConnect() {
@@ -461,6 +568,10 @@ void Client::fail(const char* why, bool retry) {
     }
     error_ = errorBuf_;
     TT_LOG("net: error in %s: %s", stateName(state_), why);
+    // changeZone already committed the destination scene and its visibility
+    // list. If the quiet-zone reply was lost, reconnect to that same place.
+    // A temporary destination still goes through the relocation logic below.
+    if (state_ == State::ChangingZone && targetZone_) cfg_.zoneId = targetZone_;
     // ---- cogdo reconnect: return to the stored street, never a dead interior ----
     if (const CogdoState* interior = cogdoInterior()) {
         cfg_.zoneId = interior->exterior;
@@ -488,6 +599,21 @@ void Client::fail(const char* why, bool retry) {
     }
     transport_->disconnect();
     resetWorld();
+    // Every other zone from DynamicZonesBegin up (facility floors, minigames, estates, races,
+    // golf) is allocated for its riders and freed when they leave, so a disconnect destroys it:
+    // rejoining it gives an empty world. Go back to the last zone that outlives us (the facility
+    // lobby, the playground); a street cell becomes its playground, which needs no vis list.
+    if (cfg_.zoneId >= kDynamicZonesBegin) {
+        uint32_t back = lastStaticZone_ ? lastStaticZone_ : kTtcPlayground;
+        const bool streetCell = back < 10000 && back % 1000 != 0 && back % 1000 < 500;
+        if (streetCell) back -= back % 1000;
+        TT_LOG("net: zone %u is dynamic and dies with us; rejoining at zone %u", unsigned(cfg_.zoneId),
+               unsigned(back));
+        cfg_.zoneId = back;
+        targetZone_ = back;
+        numVisZones_ = 0;
+        relocatedZone_ = back;
+    }
     if (!retry || fatal_) {
         setState(State::Failed);
         return;
@@ -506,6 +632,7 @@ void Client::resetWorld() {
     resetBoss();
     bossPies_ = 0;
     bool hadWorld = state_ == State::InZone || numToons_ > 0;
+    pendingAnims_ = 0;
     for (RemoteToon& t : toons_) {
         if (t.active) pushEvent(EventType::Despawn, t.doId);
         t.active = false;
@@ -526,6 +653,7 @@ void Client::resetWorld() {
         if (c.active) pushEvent(EventType::CCharGone, c.doId);
         c.active = false;
     }
+    clearButterflies();
     if (boat_.active) pushEvent(EventType::BoatGone, boat_.doId);
     boat_.active = false;
     clearBattles();
@@ -536,17 +664,37 @@ void Client::resetWorld() {
     // [interior life]
     clearInteriorObjects();
     // [end interior life]
+    // A race or golf course from the dead session must not outlive it: Racing rebuilt itself
+    // from the stale race after a reconnect and acked its barrier, and Astron ejects a client
+    // that updates an object it no longer sees (117).
+    clearRacing();
+    clearGolfObjects();
     if (hadWorld) pushEvent(EventType::LeftZone, 0);
     clearFishing();
     for (District& d : districts_) d.active = false;
     numAvatars_ = 0;
+    // Rejoining can replace both the avatar and the door IDs for the same block.
+    numDoors_ = 0;
     avatarId_ = 0;
+    ownName_[0] = 0;
+    memset(ownDna_, 0, sizeof(ownDna_));
+    ownX_ = ownY_ = ownZ_ = 0;
+    ownCogIndex_ = -1;
+    ownFish_ = OwnFish{};
+    fishMovie_ = FishMovieMsg{};
+    fishSellTrophy_ = false;
+    fishSellCount_ = 0;
+    ownStats_ = OwnStats{};
     ownQuests_ = OwnQuests{};
     ownBook_.initDefaults();
     movieHead_ = movieTail_ = 0;
     ownerReceived_ = false;
+    ownTutorialAck_ = -1;
     shardId_ = 0;
     timeManagerId_ = 0;
+    setSafeZoneManager(0);
+    pendingCap_ = 0;
+    capOnlyDeficit_ = false;
     tutorialManagerId_ = 0;
     // ---- tutorial ----
     resetTutorialSession();
@@ -556,12 +704,15 @@ void Client::resetWorld() {
     districtsDone_ = uberDone_ = zoneDone_ = false;
     zoneReadyMs_ = 0;
     friendsReset(); // friends hook (client_friends.cpp)
+    platformReset(); // platform badges (client_platform.cpp)
+    groupsReset();
 }
 
 void Client::onSessionStart() {
     session_ = transport_->session();
     nextContext_ = 1;
     ejectCode_ = 0;
+    everConnected_ = true;
     sendHello();
     setState(State::Hello);
 }
@@ -595,27 +746,44 @@ void Client::update(uint32_t nowMs) {
     }
 
     if (transport_->status() != Transport::Status::Connected || transport_->session() != session_) {
+        // Astron sends CLIENT_EJECT and closes at once: the eject (its code and reason) is still
+        // queued from this session, so handle what arrived before failing on the close.
+        if (transport_->session() == session_ && pumpMessages() == PumpResult::Stopped) return;
         fail(transport_->lastError()[0] ? transport_->lastError() : "connection lost", true);
         return;
     }
 
+    const PumpResult pump = pumpMessages();
+    if (pump == PumpResult::Stopped) return;
+
+    friendsUpdate(); // friends hook (client_friends.cpp)
+    maybeFinishEnterZone();
+    // A capped pump can leave a refill queued behind the max HP update.
+    if (state_ == State::ChangingZone) pumpTravel();
+    else if (safeZonePending_ && pump == PumpResult::Drained) syncSafeZone();
+    if (cfg_.groups && state_ == State::InZone &&
+        (groups_.watchWanted != groups_.subscribed || groups_.refreshPending)) groupsEnsure();
+    platformUpdate(); // platform badges (client_platform.cpp)
+    if (state_ == State::InZone && cfg_.zoneId < kDynamicZonesBegin) lastStaticZone_ = cfg_.zoneId;
+    if (state_ == State::ChangingZone && travelStep_ != TravelStep::Waiting) return;
+    // ChooseAvatar waits for the player; the heartbeat keeps the session alive.
+    if (state_ != State::InZone && state_ != State::ChooseAvatar && now_ - stateSince_ > kStepTimeoutMs) {
+        fail("server did not answer (timeout)", true);
+    }
+}
+
+Client::PumpResult Client::pumpMessages() {
     for (int i = 0; i < kMaxMessagesPerUpdate; ++i) {
         int n = transport_->recvMessage(rx_, kRxBufferSize);
-        if (n == 0) break;
+        if (n == 0) return PumpResult::Drained;
         if (n < 0) { TT_LOG("net: dropped oversize message"); continue; }
         bytesIn_ += uint32_t(n);
         ++msgsIn_;
         DatagramReader r(rx_, uint32_t(n));
         handleMessage(r);
-        if (state_ == State::Backoff || state_ == State::Failed || state_ == State::Idle) return;
+        if (state_ == State::Backoff || state_ == State::Failed || state_ == State::Idle) return PumpResult::Stopped;
     }
-
-    friendsUpdate(); // friends hook (client_friends.cpp)
-    maybeFinishEnterZone();
-    // ChooseAvatar waits for the player; the heartbeat keeps the session alive.
-    if (state_ != State::InZone && state_ != State::ChooseAvatar && now_ - stateSince_ > kStepTimeoutMs) {
-        fail("server did not answer (timeout)", true);
-    }
+    return PumpResult::Capped;
 }
 
 // A handler that reads part of a message but not all of it (or reads past its end) has a field
@@ -654,6 +822,7 @@ void Client::handleMessage(DatagramReader& r) {
         char reason[96];
         r.string(reason, sizeof(reason));
         TT_LOG("net: ejected (%u): %s", unsigned(code), reason);
+        platformHandleEject(code, reason); // platform badges: a server without the manager
         // Retrying cannot fix these; everything else (e.g. 122 from the login
         // manager for a taken slot or bad DNA) reconnects and starts over.
         if (code == kEjectLoggedInElsewhere || code == kEjectBadDcHash || code == kEjectBadVersion) fatal_ = true;
@@ -722,8 +891,8 @@ void Client::handleMessage(DatagramReader& r) {
         if (t && r.ok()) {
             t->parentId = parent;
             t->zoneId = zone;
-            // Still visible if it moved to another zone of our interest (street visgroups).
-            bool inInterest = zone == cfg_.zoneId;
+            // Match sendPlaceInterest, including the branch even when omitted by the PVS.
+            bool inInterest = zone == cfg_.zoneId || zone == placeBranch(cfg_.zoneId);
             for (int i = 0; i < numVisZones_ && !inInterest; ++i) inInterest = visZones_[i] == zone;
             if (parent != shardId_ || !inInterest) handleLeaving(doId);
         }
@@ -757,7 +926,11 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
     const bool other = type == msg::CLIENT_ENTER_OBJECT_REQUIRED_OTHER ||
                        type == msg::CLIENT_ENTER_OBJECT_REQUIRED_OTHER_OWNER;
     const dc::ClassDesc* cls = findClass(classId);
-    if (!cls) return; // a class we never look at: the whole message is dropped
+    if (!cls) {
+        // TTGroupsManager is not in the otp+toon tables. The global DoId is the contract.
+        if (doId == groups::kManagerDoId) groupsNoteGenerate(doId);
+        return;
+    }
     const uint16_t* req = owner ? requiredOwner(*cls) : requiredOther(*cls);
     const uint16_t reqCount = owner ? cls->ownerCount : cls->otherCount;
     // ---- clerks: fish-sale holiday multiplier comes from NewsManager ----
@@ -769,14 +942,28 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
     if (classId == dc::DistributedToon::kClassId) {
         if (doId == avatarId_) {
             if (!owner) return; // our own toon seen through an interest
-            for (uint16_t i = 0; i < reqCount && r.ok(); ++i) applyOwnField(r, req[i]);
+            // Required fields include maxHp then hp. Do not publish a partial
+            // snapshot as a playable avatar if a later field fails to decode.
+            const OwnStats previous = ownStats_;
+            for (uint16_t i = 0; i < reqCount && r.ok(); ++i) {
+                if (!applyOwnField(r, req[i])) r.fail();
+            }
             if (other) {
                 uint16_t n = r.u16();
-                for (uint16_t i = 0; i < n && r.ok(); ++i) applyOwnField(r, r.u16());
+                for (uint16_t i = 0; i < n && r.ok(); ++i) {
+                    const uint16_t field = r.u16();
+                    if (!r.ok() || !applyOwnField(r, field)) r.fail();
+                }
             }
-            if (!r.ok()) TT_LOG("net: owner view of %u did not parse", unsigned(doId));
+            if (!r.ok() || r.remaining() || ownStats_.maxHp <= 0) {
+                ownStats_ = previous;
+                TT_LOG("net: incomplete owner view of %u, ignoring", unsigned(doId));
+                if (state_ == State::PlayAvatar) fail("Incomplete Toon data. Please reconnect.", false);
+                return;
+            }
             ownerReceived_ = true;
-            TT_LOG("net: playing as %u \"%s\"", unsigned(doId), ownName_);
+            TT_LOG("net: playing as %u \"%s\" laff %d/%d", unsigned(doId), ownName_,
+                   int(ownStats_.hp), int(ownStats_.maxHp));
             if (state_ == State::PlayAvatar) {
                 setState(State::EnterZone);
                 maybePickDistrict();
@@ -796,6 +983,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
             }
             memset(t, 0, sizeof(*t));
             t->scIndex = -1;
+            t->cogIndex = -1;
             t->doId = doId;
             t->animRate = 1.0f;
             strcpy(t->animState, "neutral");
@@ -819,6 +1007,8 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
             TT_LOG("net: toon %u \"%s\" entered (%d here)", unsigned(doId), t->name, numToons_);
             pushEvent(EventType::Spawn, doId);
         }
+        platformNoteToon(doId);
+        if (okParse && r.ok()) friendsNoteToon(*t);
         return;
     }
 
@@ -843,6 +1033,14 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
         return;
     }
 
+    if (classId == dc::SafeZoneManager::kClassId) {
+        // The management interest normally arrives before the place is ready.
+        // A late or replacement manager must also see the current location.
+        if (doId && shardId_ && parent == shardId_ && zone == kManagementZone && doId != safeZoneManagerId_) {
+            setSafeZoneManager(doId);
+        }
+        return;
+    }
     if (classId == dc::TimeManager::kClassId) {
         timeManagerId_ = doId;
         if (avatarId_) sendRequestServerTime();
@@ -939,6 +1137,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
         handleGolfEnter(doId, classId, r, req, reqCount, other);
         return;
     }
+    if (handleButterflyEnter(doId, classId, r, req, reqCount, other)) return; // client_butterfly.cpp
     if (handleCogdoEnter(doId, classId, r, req, reqCount, other)) return; // cogdo
     if (handleBossEnter(doId, classId, r, req, reqCount, other)) return; // bosses
     if (handleLevelEnter(doId, classId, r, req, reqCount, other)) return; // client_level.cpp
@@ -971,7 +1170,7 @@ void Client::handleEnter(DatagramReader& r, uint16_t type) {
         return;
     }
     if (classHasField(*cls, dc::DistributedTreasure::k_requestGrab)) {
-        handleTreasureEnter(doId, r, req, reqCount, other);
+        handleTreasureEnter(doId, classId, r, req, reqCount, other);
         return;
     }
     if (classHasField(*cls, dc::DistributedCCharBase::k_setWalk)) {
@@ -1043,6 +1242,22 @@ void Client::maybeSkipTutorial() {
 }
 
 void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) {
+    // Route frequent remote Toon updates before walking all the activity
+    // and scenery pools. Other objects (including karts) inherit pose
+    // fields too, so a miss must continue through normal dispatch.
+    const bool motion = fieldId >= dc::DistributedNode::k_setParent &&
+                        fieldId <= dc::DistributedSmoothNode::k_clearSmoothing;
+    const bool animation = fieldId == dc::DistributedToon::k_setAnimState ||
+                           fieldId == dc::DistributedToon::k_setEmoteState;
+    const bool laff = fieldId == dc::DistributedToon::k_setHp || fieldId == dc::DistributedToon::k_setMaxHp;
+    if ((motion || animation || laff) && numToons_ && doId != avatarId_) {
+        if (RemoteToon* t = toonById(doId)) {
+            if (!applyToonField(*t, r, fieldId))
+                TT_LOG("net: bad field %u for toon %u", unsigned(fieldId), unsigned(doId));
+            return;
+        }
+    }
+    if (groupsHandleSetField(r, doId, fieldId)) return;
     // ---- clerks: dispatch only a matching service NPC class ----
     if (handleClerksField(r, doId, fieldId))
         return;
@@ -1054,11 +1269,12 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
     if (handleCogdoField(r, doId, fieldId)) return; // cogdo
     if (handleBossField(r, doId, fieldId)) return; // bosses
     if (friendsHandleSetField(r, doId, fieldId)) return; // friends hook (client_friends.cpp)
+    if (platformHandleSetField(r, doId, fieldId)) return; // platform badges (client_platform.cpp)
     if (doId == kLoginManagerId) {
         handleLoginManagerField(r, fieldId);
         return;
     }
-    if (doId == estateManagerDoId_ && fieldId == dc::EstateManager::k_setEstateZone) {
+    if (estateManagerDoId_ && doId == estateManagerDoId_ && fieldId == dc::EstateManager::k_setEstateZone) {
         const uint32_t owner = r.u32();
         estateZone_ = r.u32();
         if (owner == avatarId_ && estateZone_ != 0) changeZone(estateZone_);
@@ -1073,6 +1289,7 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
         handleTailorMovie(r, doId);
         return;
     }
+    if (handleButterflyField(r, doId, fieldId)) return;
     if (handleTrolleyField(r, doId, fieldId)) return;
     if (handleGolfField(r, doId, fieldId)) return;
     if (handleLevelField(r, doId, fieldId)) return; // client_level.cpp
@@ -1166,11 +1383,31 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
         return;
     }
     if (doId == avatarId_ && avatarId_ != 0) {
-        applyOwnField(r, fieldId);
+        const int hp = ownStats_.hp;
+        const int maxHp = ownStats_.maxHp;
+        if (!applyOwnField(r, fieldId)) return;
+        if (laff && state_ == State::InZone) safeZonePending_ = true;
+        // Damage warrants immediate entry, but the AI may already have
+        // applied a refill that has not reached us yet.
+        if (ownStats_.maxHp != maxHp && isSafePlayground(cfg_.zoneId)) {
+            pendingCap_ = ownStats_.maxHp > maxHp ? ownStats_.maxHp : 0;
+            capOnlyDeficit_ = pendingCap_ && hp == maxHp;
+            capRaisedMs_ = now_;
+        } else if (pendingCap_ && ownStats_.hp == pendingCap_) {
+            // Only this reward's enter could have been ignored at full HP.
+            // Keep the exit obligation in case damage was still in transit.
+            if (provisionalCap_ == pendingCap_) safeZoneEntered_ = false;
+            pendingCap_ = provisionalCap_ = 0;
+            capOnlyDeficit_ = false;
+        } else if (ownStats_.hp != hp) {
+            capOnlyDeficit_ = false;
+        }
         return;
     }
     if (RemoteToon* t = toonById(doId)) {
         if (!applyToonField(*t, r, fieldId)) TT_LOG("net: bad field %u for toon %u", unsigned(fieldId), unsigned(doId));
+        else if (fieldId == dc::DistributedToon::k_setName || fieldId == dc::DistributedToon::k_setDNAString)
+            friendsNoteToon(*t);
         return;
     }
     if (District* d = districtById(doId)) {
@@ -1180,10 +1417,12 @@ void Client::handleSetField(DatagramReader& r, uint32_t doId, uint16_t fieldId) 
 }
 
 void Client::handleLeaving(uint32_t doId) {
+    if (butterflyLeft(doId)) return;
     // ---- clerks: a removed clerk cannot retain transaction authority ----
     if (clerkNewsManager_ == doId) {
         clerkNewsManager_ = 0;
         clerkFishHoliday_ = false;
+        sillyMeterHoliday_ = false;
         ++clerkProfile_.version;
     }
     if (clerkSession_.pending == doId || clerkSession_.movie.clerk == doId)
@@ -1193,6 +1432,13 @@ void Client::handleLeaving(uint32_t doId) {
     cogdoLeaving(doId); // cogdo lifecycle
     bossLeaving(doId); // boss lifecycle hook
     friendsHandleLeaving(doId); // friends hook (client_friends.cpp)
+    if (doId == groups_.managerId && groups_.managerId != 0) {
+        const bool want = groups_.watchWanted;
+        groups_ = groups::GroupsState{};
+        groups_.watchWanted = want;
+        groups_.selfId = avatarId_;
+        groups_.touch();
+    }
     // ---- racing2 ----
     for (auto& hazard : racingHazards_) if (hazard.active && hazard.doId == doId) { hazard = RacingHazard{}; return; }
     // ---- end racing2 ----
@@ -1201,7 +1447,9 @@ void Client::handleLeaving(uint32_t doId) {
     for (RacingVehicle& v : racingVehicles_) if (v.active && v.doId == doId) { v = RacingVehicle{}; pushEvent(EventType::RacingGone, doId); return; }
     if (racingRace_.active && racingRace_.doId == doId) { racingRace_ = RacingRace{}; pushEvent(EventType::RacingGone, doId); return; }
     if (RemoteToon* t = toonById(doId)) {
+        pendingAnims_ &= ~(uint64_t{1} << (t - toons_));
         t->active = false;
+        if (platformSupported()) platform_.book.forget(doId);
         --numToons_;
         TT_LOG("net: toon %u left (%d here)", unsigned(doId), numToons_);
         pushEvent(EventType::Despawn, doId);
@@ -1218,6 +1466,12 @@ void Client::handleLeaving(uint32_t doId) {
     // [interior life]
     if (handleInteriorLeaving(doId)) return;
     // [end interior life]
+    if (estateManagerDoId_ && doId == estateManagerDoId_) {
+        // Disable Go Home immediately. The estate itself has a separate lifetime.
+        estateManagerDoId_ = 0;
+        estateZone_ = 0;
+        return;
+    }
     if (estate_.active && estate_.doId == doId) { estate_ = Estate{}; pushEvent(EventType::EstateGone, doId); return; }
     if (closet_.active && closet_.doId == doId) { closet_ = Closet{}; pushEvent(EventType::ClosetGone, doId); return; }
     if (mailboxDoId_ == doId) { mailboxDoId_ = 0; return; }
@@ -1258,6 +1512,9 @@ void Client::handleLeaving(uint32_t doId) {
         return;
     }
     if (doId == timeManagerId_) timeManagerId_ = 0;
+    if (doId == safeZoneManagerId_) {
+        setSafeZoneManager(0);
+    }
     if (doId == tutorialManagerId_) tutorialManagerId_ = 0;
     for (NpcToon& n : npcs_) {
         if (n.active && n.doId == doId) {
@@ -1287,6 +1544,10 @@ void Client::handleLeaving(uint32_t doId) {
             pushEvent(EventType::SuitGone, doId);
         }
     }
+    if (tutorialSuitId_ && doId == tutorialSuitId_) { // the beaten Flunky: TutorialManager moves on
+        TT_LOG("net: tutorial Flunky %u gone", unsigned(doId));
+        tutorialSuitId_ = 0;
+    }
     for (SuitPlanner& sp : planners_) {
         if (sp.active && sp.doId == doId) sp.active = false;
     }
@@ -1301,7 +1562,6 @@ void Client::handleLeaving(uint32_t doId) {
 }
 
 void Client::handleInterestDone(uint32_t context, uint16_t handle) {
-    (void)handle;
     if (context == districtCtx_ && !districtsDone_) {
         districtsDone_ = true;
         if (state_ == State::Districts) {
@@ -1310,34 +1570,24 @@ void Client::handleInterestDone(uint32_t context, uint16_t handle) {
         }
     } else if (context == uberCtx_) {
         uberDone_ = true;
-    } else if (context == zoneCtx_) {
-        zoneDone_ = true;
-    } else if (context == quietCtx_ && state_ == State::ChangingZone && !quietDone_) {
-        // In the quiet zone: everything from the old zone is gone. Now open the new one.
-        quietDone_ = true;
-        cfg_.zoneId = targetZone_;
-        sendSetLocation(avatarId_, shardId_, targetZone_);
-        zoneCtx_ = nextContext_;
-        zoneDone_ = false;
-        uint32_t zones[kMaxVisZones + 2];
-        int n = 0;
-        zones[n++] = targetZone_;
-        // A street cell (2101..2199, not an interior 2500+) also needs its branch zone, which
-        // holds the street's DistributedBuildings (Street.doEnterZone, Astron path).
-        const uint32_t branchZone = targetZone_ - targetZone_ % 100;
-        const bool streetCell = targetZone_ < 10000 && targetZone_ % 100 != 0 && targetZone_ % 1000 < 500;
-        if (streetCell) zones[n++] = branchZone;
-        for (int i = 0; i < numVisZones_; ++i) {
-            if (visZones_[i] != targetZone_ && !(streetCell && visZones_[i] == branchZone)) zones[n++] = visZones_[i];
+    } else if (state_ == State::ChangingZone) {
+        if (travelStep_ != TravelStep::Waiting || handle != kZoneInterest) return;
+        if (!quietDone_) {
+            if (context != quietCtx_) return;
+            quietDone_ = true;
+            cfg_.zoneId = targetZone_;
+            travelStep_ = TravelStep::Location;
+            pumpTravel();
+            return;
         }
-        if (n == 1) sendAddInterest(kZoneInterest, shardId_, targetZone_);
-        else sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
-    }
-    if (state_ == State::ChangingZone && quietDone_ && zoneDone_) {
+        if (context != zoneCtx_) return;
+        zoneDone_ = true;
         setState(State::InZone);
         TT_LOG("net: now in zone %u", unsigned(cfg_.zoneId));
         pushEvent(EventType::EnteredZone, avatarId_);
         return;
+    } else if (context == zoneCtx_) {
+        zoneDone_ = true;
     }
     if (state_ == State::EnterZone && uberDone_ && zoneDone_ && zoneReadyMs_ == 0) {
         zoneReadyMs_ = now_ ? now_ : 1;
@@ -1507,8 +1757,27 @@ void Client::onAvatarList() {
                     return;
                 }
             }
-            rejoinAvatarId_ = 0;
         }
+        // A different Toon can occupy the same slot when another client
+        // changed the roster. The old street, tutorial choice and open
+        // Groups page belong to the previous Toon only.
+        if (rejoinAvatarId_ || lastStaticZone_) {
+            // resetTutorialSession already put cfg_ back in TTC, but the
+            // scene can still be Tutorial Terrace. A new tutorial cancels
+            // this relocation in enterZone and chooses its own place.
+            relocatedZone_ = kTtcPlayground;
+            cfg_.zoneId = targetZone_ = kTtcPlayground;
+            lastStaticZone_ = 0;
+            numVisZones_ = 0;
+        }
+        rejoinAvatarId_ = newAvatarId_ = 0;
+        clearPendingName();
+        pendingAckAvId_ = 0;
+        namePatternResult_ = nameTypedResult_ = -1;
+        skipTutorialSent_ = tutorialDone_ = false;
+        skipTutorialResult_ = -1;
+        tutorialChoice_ = TutorialChoice::Play;
+        groups_.watchWanted = false;
         setState(State::ChooseAvatar);
         return;
     }
@@ -1586,7 +1855,8 @@ const char* Client::progressText() const {
     case State::EnterZone: return "Entering Toontown Central...";
     case State::InZone: return "In Toontown";
     case State::ChangingZone: return "Travelling...";
-    case State::Backoff: return "Connection lost. Reconnecting soon...";
+    case State::Backoff:
+        return everConnected_ ? "Connection lost. Reconnecting soon..." : "Can't reach the server. Trying again...";
     case State::Failed: return "Disconnected";
     }
     return "";
@@ -1608,11 +1878,17 @@ bool Client::applyOwnField(DatagramReader& r, uint16_t fieldId) {
     if (friendsOwnField(r, fieldId)) return r.ok(); // friends hook (client_friends.cpp)
     if (fieldId == dc::DistributedToon::k_setName) {
         r.string(ownName_, sizeof(ownName_));
+    } else if (fieldId == dc::DistributedToon::k_setCogIndex) {
+        ownCogIndex_ = r.i8();
+        TT_LOG("net: our cog index %d", int(ownCogIndex_));
+    } else if (fieldId == dc::DistributedToon::k_setTutorialAck) {
+        static_assert(dc::sigEq(dc::DistributedToon::sig_setTutorialAck, "u8"), "setTutorialAck layout changed");
+        ownTutorialAck_ = r.u8();
     } else if (fieldId == dc::DistributedToon::k_setDNAString) {
         Bytes b = r.blob();
         if (r.ok()) memcpy(ownDna_, b.data, b.len < kDnaSize ? b.len : kDnaSize);
         if (r.ok()) {
-            char hex[2 * kDnaSize + 1];
+            char hex[2 * kDnaSize + 1] = {};
             for (uint32_t i = 0; i < kDnaSize && i < b.len; i++) snprintf(hex + 2 * i, 3, "%02x", ownDna_[i]);
             TT_LOG("net: our DNA %s", hex);
         }
@@ -1626,6 +1902,52 @@ bool Client::applyOwnField(DatagramReader& r, uint16_t fieldId) {
         if (fieldId == dc::DistributedToon::k_setMoney) ownStats_.money = v;
         if (fieldId == dc::DistributedToon::k_setMaxMoney) ownStats_.maxMoney = v;
         if (fieldId == dc::DistributedToon::k_setBankMoney) ownStats_.bankMoney = v;
+        pushEvent(EventType::Stats, avatarId_);
+    } else if (fieldId == dc::DistributedToon::k_toonUp || fieldId == dc::DistributedToon::k_takeDamage) {
+        // DistributedToon.toonUp / takeDamage: the AI's setHp follows; the gain is clamped to maxHp
+        static_assert(dc::sigEq(dc::DistributedToon::sig_toonUp, "u16"), "toonUp layout changed");
+        static_assert(dc::sigEq(dc::DistributedToon::sig_takeDamage, "u16"), "takeDamage layout changed");
+        const int v = r.u16();
+        if (!r.ok()) return false;
+        const int before = ownStats_.hp;
+        const int old = std::max(before, 0);
+        if (fieldId == dc::DistributedToon::k_toonUp) {
+            // A normal healing tick confirms the fallback subscription.
+            // MaxHpReward instead sends the entire cap as the gain.
+            if (v > 0 && v < ownStats_.maxHp) {
+                pendingCap_ = provisionalCap_ = 0;
+                capOnlyDeficit_ = false;
+            }
+            // DistributedToon.toonUp keeps the signed deficit until it is
+            // cleared. The first +1 from -1 reaches zero with no popup.
+            const int hp = before + v <= 0 ? before + v : std::min(old + v, int(ownStats_.maxHp));
+            ownStats_.hp = int16_t(hp);
+            if (before <= 0 && hp != before) TT_LOG("net: toonUp laff %d -> %d", before, hp);
+        } else if (before > 0) {
+            ownStats_.hp = int16_t(std::max(before - v, 0));
+        }
+        const int delta = std::max(int(ownStats_.hp), 0) - old;
+        if (delta) {
+            ownStats_.hpTextValue = int16_t(delta);
+            ownStats_.hpTextMs = now_ ? now_ : 1;
+        }
+        pushEvent(EventType::Stats, avatarId_);
+    } else if (fieldId == dc::DistributedToon::k_setTeleportAccess ||
+               fieldId == dc::DistributedToon::k_setHoodsVisited) {
+        uint32_t bits = 0;
+        const uint16_t bytes = r.u16();
+        for (uint16_t i = 0; i < bytes / 4 && r.ok(); i++) {
+            const uint32_t hood = r.u32();
+            if (hood % 1000 == 0 && hood / 1000 < 32) bits |= 1u << (hood / 1000);
+        }
+        r.skip(bytes & 3); // malformed length: stay aligned with the next field
+        if (!r.ok()) return false;
+        if (fieldId == dc::DistributedToon::k_setTeleportAccess) {
+            ownStats_.teleportAccess = bits;
+            ownStats_.hasTeleportAccess = true;
+        } else {
+            ownStats_.hoodsVisited = bits;
+        }
         pushEvent(EventType::Stats, avatarId_);
     } else if (fieldId == dc::DistributedToon::k_setDefaultZone) {
         ownStats_.defaultZone = r.u32(); // where a sad toon goes (DistributedToon.died)
@@ -1744,8 +2066,8 @@ bool Client::handleNpcEnter(const dc::ClassDesc& cls, uint32_t doId, uint16_t cl
     return true;
 }
 
-bool Client::handleTreasureEnter(uint32_t doId, DatagramReader& r, const uint16_t* req, uint16_t reqCount,
-                                 bool other) {
+bool Client::handleTreasureEnter(uint32_t doId, uint16_t classId, DatagramReader& r, const uint16_t* req,
+                                 uint16_t reqCount, bool other) {
     Treasure* t = nullptr;
     for (Treasure& s : treasures_) {
         if (s.active && s.doId == doId) t = &s;
@@ -1756,6 +2078,7 @@ bool Client::handleTreasureEnter(uint32_t doId, DatagramReader& r, const uint16_
     if (!t) return false;
     Treasure tmp{};
     tmp.doId = doId;
+    tmp.classId = classId;
     bool ok = true;
     for (uint16_t i = 0; i < reqCount && ok; ++i) ok = applyTreasureField(tmp, r, req[i]);
     if (ok && other) {
@@ -2080,6 +2403,25 @@ bool Client::parseBattleMembers(Battle& b, DatagramReader& r) {
     return true;
 }
 
+bool Client::parseChosenToonAttacks(Battle& b, DatagramReader& r) {
+    // setChosenToonAttacks(uint32 ids[], int16 tracks[], int16 levels[], int32 targets[])
+    uint32_t ids[kBattleToons] = {};
+    int16_t tracks[kBattleToons] = {}, levels[kBattleToons] = {};
+    const int n = readU32Array(r, ids, kBattleToons);
+    const int nt = readI16Array(r, tracks, kBattleToons);
+    const int nl = readI16Array(r, levels, kBattleToons);
+    skipArray(r); // targets: the panel shows who chose what, not at whom
+    if (!r.ok()) return false;
+    b.numChosen = uint8_t(n < nt ? (n < nl ? n : nl) : (nt < nl ? nt : nl));
+    for (int i = 0; i < b.numChosen; ++i) {
+        b.chosenIds[i] = ids[i];
+        b.chosenTrack[i] = tracks[i];
+        b.chosenLevel[i] = levels[i];
+    }
+    b.chosenStateSeq = b.stateSeq;
+    return true;
+}
+
 bool Client::parseBattleMovie(Battle& b, DatagramReader& r) {
     BattleMovie m{};
     m.active = r.i8() == 1;
@@ -2161,6 +2503,9 @@ bool Client::applyBattleField(Battle& b, DatagramReader& r, uint16_t fieldId, bo
         break;
     case dc::DistributedBattle::k_setMovie:
         if (parseBattleMovie(b, r) && live && b.movie.active) pushEvent(EventType::BattleMovie, b.doId);
+        break;
+    case dc::DistributedBattle::k_setChosenToonAttacks:
+        if (parseChosenToonAttacks(b, r) && live) TT_LOG("net: battle %u chosen %d", unsigned(b.doId), int(b.numChosen));
         break;
     case dc::DistributedBattle::k_setBattleExperience:
         if (parseBattleExperience(b, r) && live) pushEvent(EventType::BattleExperience, b.doId);
@@ -2561,7 +2906,13 @@ bool Client::applyDistrictField(District& d, DatagramReader& r, uint16_t fieldId
 
 bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) {
     static const dc::ClassDesc* toonClass = findClass(dc::DistributedToon::kClassId);
-    if (const PoseField* pf = findPoseField(fieldId)) {
+    if (const PoseLayout* pf = findPoseField(fieldId)) {
+        // A partial update must not seed the next heading-only packet with
+        // coordinates from an incomplete sample.
+        if (r.remaining() < pf->bytes) {
+            r.fail();
+            return false;
+        }
         bool timed = false;
         for (const char* c = pf->comps; *c; ++c) {
             switch (*c) {
@@ -2573,8 +2924,11 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
             case 'R': t.r = r.i16() / 10.0f; break;
             case 'T': {
                 int16_t ts = r.i16();
-                // Before the TimeManager sync the sender's clock is meaningless to us.
-                t.sampleMs = timeSynced_ ? networkToLocal(ts, now_) : now_;
+                // Panda's setComponentT is a stored snapshot. Its 16-bit timestamp
+                // can wrap into the future. Only live setSm* updates use the clock.
+                const bool stored = fieldId == dc::DistributedSmoothNode::k_setComponentT;
+                t.sampleMs = timeSynced_ && !stored ? networkToLocal(ts, now_) : now_;
+                if (stored && t.active && r.ok()) pushEvent(EventType::ClearSmoothing, t.doId);
                 timed = true;
                 break;
             }
@@ -2591,6 +2945,13 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
         return true;
     }
     switch (fieldId) {
+    case dc::DistributedSmoothNode::k_clearSmoothing:
+        r.i8(); // dummy argument
+        if (!r.ok()) return false;
+        // A following setSmStop must not replay the old pose and consume the reset.
+        t.moving = false;
+        if (t.active) pushEvent(EventType::ClearSmoothing, t.doId);
+        break;
     case dc::DistributedToon::k_setName:
         r.string(t.name, sizeof(t.name));
         if (t.active && r.ok()) pushEvent(EventType::Name, t.doId);
@@ -2604,16 +2965,23 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
         break;
     }
     case dc::DistributedToon::k_setEmoteState: {
-        const int id=r.i16();
+        const int id = r.i16();
         r.i16(); // stock Toon.doEmote ignores the multiplier
-        const int16_t stamp=r.i16();
+        const int16_t stamp = r.i16();
         if (!r.ok()) return false;
-        if (id>=0 && id<25) {
-            const uint32_t time=timeSynced_ ? networkToLocal(stamp,now_) : now_;
-            if (t.emoteSerial && (int16_t(uint16_t(stamp)-uint16_t(t.emoteStamp))<0 ||
-                (t.emoteId==id && t.emoteStamp==stamp))) break;
-            t.emoteId=static_cast<int16_t>(id);t.emoteStamp=stamp;t.emoteMs=time;++t.emoteSerial;
-            if (t.active) pushEvent(EventType::Emote,t.doId);
+        if (id >= 0 && id < 25) {
+            // Signed ordering of 16-bit centiseconds is only valid for half
+            // a cycle. A Toon can stand nearby for longer between emotes.
+            constexpr int32_t kHalfCycleMs = 0x8000 * 10;
+            if (t.emoteSerial && int32_t(now_ - t.emoteMs) < kHalfCycleMs) {
+                const auto delta = int16_t(uint16_t(stamp) - uint16_t(t.emoteStamp));
+                if (delta < 0 || (delta == 0 && t.emoteId == id)) break;
+            }
+            t.emoteId = static_cast<int16_t>(id);
+            t.emoteStamp = stamp;
+            t.emoteMs = timeSynced_ ? networkToLocal(stamp, now_) : now_;
+            ++t.emoteSerial;
+            if (t.active) pushEvent(EventType::Emote, t.doId);
         }
         break; // incoming -1 is the stock no-op clear sentinel
     }
@@ -2669,19 +3037,73 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
         t.chat[0] = '\0';
         t.scIndex = index;
         t.chatMs = now_;
+        // Cross-play tests assert on these lines (the log prefix is the arrival time in ms).
+        TT_LOG("net: chat rx sc %u from %u", unsigned(index), unsigned(t.doId));
         if (t.active) pushEvent(EventType::Chat, t.doId);
         break;
     }
-    case dc::DistributedNode::k_setParent:
-        t.parentToken = r.u32();
+    case dc::DistributedToon::k_setSCToontask: {
+        // DistributedToon.setSCToontask: the receiver builds the sentence from the task tuple
+        // (TTSCToontaskTerminal.decodeTTSCToontaskMsg); an unknown one is dropped, as upstream.
+        const uint32_t taskId = r.u32(), toNpc = r.u32(), progress = r.u32();
+        const uint8_t msgIndex = r.u8();
+        if (!r.ok()) return false;
+        char text[quest::kScLen];
+        if (!quest::decodeScToontask(taskId, toNpc, progress, msgIndex, text, sizeof(text))) {
+            TT_LOG("net: chat rx sctask %u/%u/%u/%u from %u undecodable", unsigned(taskId), unsigned(toNpc),
+                   unsigned(progress), unsigned(msgIndex), unsigned(t.doId));
+            break;
+        }
+        snprintf(t.chat, sizeof(t.chat), "%.*s", int(sizeof(t.chat)) - 1, text); // phrases are <= 85 chars
+        t.scIndex = -1;
+        t.chatMs = now_;
+        TT_LOG("net: chat rx sctask %u/%u from %u \"%.80s\"", unsigned(taskId), unsigned(msgIndex), unsigned(t.doId),
+               t.chat);
+        if (t.active) pushEvent(EventType::Chat, t.doId);
         break;
+    }
+    case dc::DistributedNode::k_setParent: {
+        const uint32_t parent = r.u32();
+        if (!r.ok()) return false;
+        t.parentToken = parent;
+        break;
+    }
     // friends detail panel: laff is broadcast
     case dc::DistributedToon::k_setHp:
-        t.hp = r.i16();
+    case dc::DistributedToon::k_setMaxHp: {
+        const int16_t value = r.i16();
+        if (!r.ok()) return false;
+        if (fieldId == dc::DistributedToon::k_setHp) t.hp = value;
+        else t.maxHp = value;
         break;
-    case dc::DistributedToon::k_setMaxHp:
-        t.maxHp = r.i16();
+    }
+    case dc::DistributedToon::k_setCogIndex:
+        static_assert(dc::sigEq(dc::DistributedToon::sig_setCogIndex, "i8"), "setCogIndex layout changed");
+        t.cogIndex = r.i8();
+        if (t.active) pushEvent(EventType::Anim, t.doId); // RemoteToons re-reads the disguise
         break;
+    case dc::DistributedToon::k_setCogTypes: {
+        static_assert(dc::sigEq(dc::DistributedToon::sig_setCogTypes, "u8[]"), "setCogTypes layout changed");
+        const Bytes b = r.blob();
+        for (uint32_t i = 0; r.ok() && i < b.len && i < 4; i++) t.cogTypes[i] = b.data[i];
+        break;
+    }
+    case dc::DistributedToon::k_setCogLevels: {
+        static_assert(dc::sigEq(dc::DistributedToon::sig_setCogLevels, "u8[]"), "setCogLevels layout changed");
+        const Bytes b = r.blob();
+        for (uint32_t i = 0; r.ok() && i < b.len && i < 4; i++) t.cogLevels[i] = b.data[i];
+        break;
+    }
+    case dc::DistributedToon::k_setCogParts: {
+        static_assert(dc::sigEq(dc::DistributedToon::sig_setCogParts, "u32[]"), "setCogParts layout changed");
+        const uint16_t bytes = r.u16();
+        for (uint16_t i = 0; i < bytes / 4 && r.ok(); i++) {
+            const uint32_t v = r.u32();
+            if (i < 4) t.cogParts[i] = v;
+        }
+        r.skip(bytes % 4);
+        break;
+    }
     case dc::DistributedToon::k_setTalk: {
         r.u32(); // from avatar
         r.u32(); // from account
@@ -2693,6 +3115,7 @@ bool Client::applyToonField(RemoteToon& t, DatagramReader& r, uint16_t fieldId) 
         copyBytes(t.chat, sizeof(t.chat), chat);
         t.scIndex = -1;
         t.chatMs = now_;
+        TT_LOG("net: chat rx talk from %u \"%.80s\"", unsigned(t.doId), t.chat);
         if (t.active) pushEvent(EventType::Chat, t.doId);
         break;
     }
@@ -2722,6 +3145,7 @@ void Client::maybePickDistrict() {
 void Client::enterZone() {
     // ---- tutorial ----
     if (tutorialHoldsZone()) {
+        relocatedZone_ = 0; // the tutorial moves to its own generated place
         // ToontownClientRepository.enterTutorialQuestion: only the uber zone (where the
         // TutorialManager lives) until enterTutorial names our zone (client_tutorial.cpp).
         TT_LOG("net: entering district %u \"%s\" for the Toontorial", unsigned(shardId_), districtName());
@@ -2736,8 +3160,7 @@ void Client::enterZone() {
     sendSetLocation(avatarId_, shardId_, cfg_.zoneId);
     uberCtx_ = nextContext_;
     sendAddInterest(kUberInterest, shardId_, kManagementZone);
-    zoneCtx_ = nextContext_;
-    sendAddInterest(kZoneInterest, shardId_, cfg_.zoneId);
+    sendPlaceInterest(cfg_.zoneId);
 }
 
 const char* Client::districtName() const {
@@ -2770,6 +3193,22 @@ District* Client::districtById(uint32_t doId) {
 
 void Client::pushEvent(EventType type, uint32_t doId) {
     if (evHead_ - evTail_ >= uint32_t(kEventQueue)) {
+        // A final receive batch can fill the queue before disconnect cleanup.
+        // Keep the global clear in order without evicting any queued event.
+        if (type == EventType::LeftZone) {
+            leftZoneBoundary_ = evHead_;
+            leftZonePending_ = true;
+            return;
+        }
+        // Anim reads the latest snapshot. Unlike an emote it needs no
+        // playback history. Never replay a cleared or recycled slot.
+        if (type == EventType::Anim) {
+            if (const RemoteToon* t = findToon(doId)) {
+                if (!pendingAnims_) animBoundary_ = evHead_;
+                pendingAnims_ |= uint64_t{1} << (t - toons_);
+                return;
+            }
+        }
         // Every dropped event is a state change some subsystem never sees; log 1, 2, 4, 8, ...
         ++droppedEvents_;
         if ((droppedEvents_ & (droppedEvents_ - 1)) == 0)
@@ -2781,6 +3220,18 @@ void Client::pushEvent(EventType type, uint32_t doId) {
 }
 
 bool Client::pollEvent(Event& out) {
+    if (leftZonePending_ && evTail_ == leftZoneBoundary_) {
+        leftZonePending_ = false;
+        out = {EventType::LeftZone, 0};
+        return true;
+    }
+    // Events queued while draining must not postpone the refresh forever.
+    if (pendingAnims_ && evTail_ == animBoundary_) {
+        const auto& t = toons_[__builtin_ctzll(pendingAnims_)];
+        pendingAnims_ &= pendingAnims_ - 1;
+        out = {EventType::Anim, t.doId};
+        return true;
+    }
     if (evHead_ == evTail_) return false;
     out = events_[evTail_ % kEventQueue];
     ++evTail_;
@@ -2825,23 +3276,23 @@ void Client::sendHello() {
     finish(w);
 }
 
-void Client::sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone) {
+bool Client::sendAddInterest(uint16_t handle, uint32_t parent, uint32_t zone) {
     DatagramWriter w = beginMessage(msg::CLIENT_ADD_INTEREST);
     w.u32(nextContext_++);
     w.u16(handle);
     w.u32(parent);
     w.u32(zone);
-    finish(w);
+    return finish(w);
 }
 
-void Client::sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n) {
+bool Client::sendAddInterestMultiple(uint16_t handle, uint32_t parent, const uint32_t* zones, int n) {
     DatagramWriter w = beginMessage(msg::CLIENT_ADD_INTEREST_MULTIPLE);
     w.u32(nextContext_++);
     w.u16(handle);
     w.u32(parent);
     w.u16(static_cast<uint16_t>(n));
     for (int i = 0; i < n; ++i) w.u32(zones[i]);
-    finish(w);
+    return finish(w);
 }
 
 void Client::dropZoneObjects() {
@@ -2856,8 +3307,13 @@ void Client::dropZoneObjects() {
     // ---- end tutorial ----
     // QuietZoneState.dumpAllSubShardObjects: forget everything in the old zone (the
     // server also sends OBJECT_LEAVING; unknown ids are ignored then).
+    if (platformSupported()) platform_.book.reset();
+    pendingAnims_ = 0;
     for (RemoteToon& t : toons_) {
-        if (t.active) pushEvent(EventType::Despawn, t.doId);
+        if (t.active) {
+            friendsHandleLeaving(t.doId);
+            pushEvent(EventType::Despawn, t.doId);
+        }
         t.active = false;
     }
     numToons_ = 0;
@@ -2876,6 +3332,7 @@ void Client::dropZoneObjects() {
         if (c.active) pushEvent(EventType::CCharGone, c.doId);
         c.active = false;
     }
+    clearButterflies();
     if (boat_.active) pushEvent(EventType::BoatGone, boat_.doId);
     boat_.active = false;
     clearFishing();
@@ -2890,23 +3347,43 @@ void Client::dropZoneObjects() {
     clearGolfObjects();
 }
 
-bool Client::changeStreetCell(uint32_t cellZone, const uint16_t* visZones, int numVisZones) {
-    if (state_ != State::InZone) return false;
+bool Client::sendPlaceInterest(uint32_t cellZone) {
     // Street.doEnterZone (Astron): the branch zone comes first. It holds the street's
     // DistributedBuildings and suit planner, which would leave on every cell change otherwise.
-    const uint32_t branchZone = cellZone - cellZone % 100;
+    const uint32_t branchZone = placeBranch(cellZone);
     uint32_t zones[kMaxVisZones + 2];
     int n = 0;
     zones[n++] = branchZone;
     if (cellZone != branchZone) zones[n++] = cellZone;
-    for (int i = 0; i < numVisZones && n <= kMaxVisZones + 1; ++i) {
-        if (visZones[i] != cellZone && visZones[i] != branchZone) zones[n++] = visZones[i];
+    for (int i = 0; i < numVisZones_; ++i) {
+        if (visZones_[i] != cellZone && visZones_[i] != branchZone) zones[n++] = visZones_[i];
     }
-    cfg_.zoneId = cellZone;
-    sendSetLocation(avatarId_, shardId_, cellZone);
-    zoneCtx_ = nextContext_;
-    sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
-    TT_LOG("net: street cell %u (%d zones in interest)", unsigned(cellZone), n);
+    const uint32_t context = nextContext_;
+    const bool sent = n == 1 ? sendAddInterest(kZoneInterest, shardId_, cellZone)
+                             : sendAddInterestMultiple(kZoneInterest, shardId_, zones, n);
+    if (!sent) return false;
+    zoneCtx_ = context;
+    if (isStreetCell(cellZone)) TT_LOG("net: street cell %u (%d zones in interest)", unsigned(cellZone), n);
+    return true;
+}
+
+bool Client::changeStreetCell(uint32_t cellZone, const uint16_t* visZones, int numVisZones) {
+    if (state_ != State::InZone) return false;
+    const int count = numVisZones < kMaxVisZones ? numVisZones : kMaxVisZones;
+    bool changed = count != numVisZones_;
+    for (int i = 0; i < count; ++i) {
+        changed |= visZones_[i] != visZones[i];
+        visZones_[i] = visZones[i];
+    }
+    numVisZones_ = count;
+    if (cellZone != cfg_.zoneId) {
+        cfg_.zoneId = cellZone;
+        syncSafeZone();
+        sendSetLocation(avatarId_, shardId_, cellZone);
+    } else if (!changed) {
+        return true;
+    }
+    sendPlaceInterest(cellZone);
     return true;
 }
 
@@ -2920,21 +3397,43 @@ bool Client::changeZone(uint32_t zoneId, const uint32_t* visZones, int numVisZon
     for (int i = 0; i < numVisZones_; ++i) visZones_[i] = visZones[i];
     numDoors_ = 0;
     TT_LOG("net: changing zone %u -> %u (%d vis zones)", unsigned(cfg_.zoneId), unsigned(targetZone_), numVisZones_);
-    sendSetLocation(avatarId_, shardId_, kQuietZone);
-    quietCtx_ = nextContext_;
-    quietDone_ = false;
-    sendAddInterest(kZoneInterest, shardId_, kQuietZone);
+    quietDone_ = zoneDone_ = false;
+    quietCtx_ = zoneCtx_ = 0;
+    travelStep_ = TravelStep::Location;
+    // Door, tunnel and activity travel bypass the book's map controls.
+    // A late reply to a previous Join must not take us away again.
+    groupsCancelTravel();
     dropZoneObjects();
     setState(State::ChangingZone);
+    pumpTravel();
     return true;
 }
 
-void Client::sendSetLocation(uint32_t doId, uint32_t parent, uint32_t zone) {
+void Client::pumpTravel() {
+    if (travelStep_ == TravelStep::Waiting) return;
+    if (travelStep_ == TravelStep::Location) {
+        sendExitSafeZone();
+        if (safeZoneExitDue_) return;
+        if (!sendSetLocation(avatarId_, shardId_, quietDone_ ? targetZone_ : kQuietZone)) return;
+        travelStep_ = TravelStep::Interest;
+    }
+    if (quietDone_) {
+        if (!sendPlaceInterest(targetZone_)) return;
+    } else {
+        const uint32_t context = nextContext_;
+        if (!sendAddInterest(kZoneInterest, shardId_, kQuietZone)) return;
+        quietCtx_ = context;
+    }
+    travelStep_ = TravelStep::Waiting;
+    stateSince_ = now_;
+}
+
+bool Client::sendSetLocation(uint32_t doId, uint32_t parent, uint32_t zone) {
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_LOCATION);
     w.u32(doId);
     w.u32(parent);
     w.u32(zone);
-    finish(w);
+    return finish(w);
 }
 
 void Client::sendRequestLogin() {
@@ -3053,6 +3552,14 @@ void Client::sendRequestServerTime() {
     finish(w);
 }
 
+void Client::sendCheckTeleportAccess(uint32_t hoodId) {
+    if (state_ != State::InZone || !avatarId_) return;
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    TT_NET_OWN_UPDATE(w, DistributedToon, checkTeleportAccess);
+    w.u16(static_cast<uint16_t>(hoodId));
+    finish(w);
+}
+
 void Client::sendSetParent(uint32_t token) {
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_OWN_UPDATE(w, DistributedNode, setParent);
@@ -3103,7 +3610,7 @@ bool allowedAnimState(const char* name) {
 } // namespace
 
 bool Client::sendAnimState(const char* name, float rate) {
-    if (state_ != State::InZone) return false;
+    if (state_ != State::InZone || !name) return false;
     if (!allowedAnimState(name)) {
         TT_LOG("net: refusing to send invalid animState '%s'", name);
         return false;
@@ -3114,6 +3621,21 @@ bool Client::sendAnimState(const char* name, float rate) {
     w.i16(packFixed(rate, 1000.0f));
     w.i16(networkTime(now_));
     return finish(w);
+}
+
+// DistributedToon.b_squish(damage): a Cashbot HQ train ran us over (Train.__handleCollisionSphereEnter).
+bool Client::sendSquish(uint8_t damage) {
+    if (state_ != State::InZone) return false;
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    TT_NET_OWN_UPDATE(w, DistributedToon, squish);
+    w.u8(damage);
+    return finish(w);
+}
+
+double Client::networkSeconds(uint32_t nowMs) const {
+    // globalClockDelta.getRealNetworkTime(bits=32) / NetworkTimePrecision
+    const int64_t ticks = ticksOf(int64_t(nowMs) - clockDeltaMs_);
+    return int32_t(uint32_t(uint64_t(ticks))) / 100.0;
 }
 
 bool Client::sendEmote(int id,float multiplier) {
@@ -3141,7 +3663,24 @@ bool Client::sendSpeedChat(uint16_t msgIndex) {
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
     TT_NET_OWN_UPDATE(w, DistributedToon, setSC);
     w.u16(msgIndex);
-    return finish(w);
+    if (!finish(w)) return false;
+    TT_LOG("net: chat tx sc %u", unsigned(msgIndex));
+    return true;
+}
+
+// TTSCToontaskMenu phrase: LocalToon.b_setSCToontask (ownsend broadcast).
+bool Client::sendSCToontask(uint32_t taskId, uint32_t toNpc, uint32_t progress, uint8_t msgIndex) {
+    if (state_ != State::InZone) return false;
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    TT_NET_OWN_UPDATE(w, DistributedToon, setSCToontask);
+    w.u32(taskId);
+    w.u32(toNpc);
+    w.u32(progress);
+    w.u8(msgIndex);
+    if (!finish(w)) return false;
+    TT_LOG("net: chat tx sctask %u/%u/%u/%u", unsigned(taskId), unsigned(toNpc), unsigned(progress),
+           unsigned(msgIndex));
+    return true;
 }
 
 // ---- Transitions (source/world/transition.*, docs/design/transitions.md) ----
@@ -3747,13 +4286,19 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         if (announce) pushEventArg(EventType::DivingFishSpawn, m.doId, int32_t((m.divingFishSpawnerId << 16) | (m.divingFishSpawnCode & 0xffff)));
     } else if (fieldId == dc::DistributedDivingGame::k_setCrabMoving) {
         m.divingCrabId = r.u32();
-        r.i16(); // ts
+        const int16_t ts = r.i16();
         m.divingCrabRand1 = r.i8();
         m.divingCrabRand2 = r.i8();
         m.divingCrabX = r.i16();
         m.divingCrabDir = r.i8();
         if (!r.ok()) return false;
-        if (announce) pushEventArg(EventType::DivingCrabMoving, m.doId, int32_t(m.divingCrabId));
+        // The whole update rides in the event (two crabs can move in one turn): doId = timestamp,
+        // arg = crabId | rand1 << 4 | rand2 << 8 | (dir < 0) << 12 | crabX << 16.
+        if (announce)
+            pushEventArg(EventType::DivingCrabMoving, uint32_t(uint16_t(ts)),
+                         int32_t((m.divingCrabId & 0xfu) | (uint32_t(m.divingCrabRand1) & 0xfu) << 4 |
+                                 (uint32_t(m.divingCrabRand2) & 0xfu) << 8 | uint32_t(m.divingCrabDir < 0) << 12 |
+                                 uint32_t(uint16_t(m.divingCrabX)) << 16));
     } else if (fieldId == dc::DistributedDivingGame::k_setTreasureDropped) {
         const uint32_t av = r.u32();
         const int16_t ts = r.i16();
@@ -4119,13 +4664,25 @@ bool Client::applyMinigameField(Minigame& m, DatagramReader& r, uint16_t fieldId
         if (!r.ok()) return false;
         if (announce) pushEvent(EventType::RaceChancePositions, m.doId);
     } else if (fieldId == dc::DistributedRaceGame::k_setServerChoices) {
+        // int8[] / uint8[] / int8[]: numPlayers entries per server turn (a chance reward adds a turn).
+        // Every byte is read; the first 16 (four turns of four) are kept.
+        constexpr uint16_t kKeep = sizeof(m.raceServerChoices);
         const uint16_t c1 = r.u16();
-        m.raceServerChoiceCount = c1;
-        for (uint16_t i = 0; i < c1 && i < 16 && r.ok(); ++i) m.raceServerChoices[i] = r.i8();
+        m.raceServerChoiceCount = c1 < kKeep ? c1 : kKeep;
+        for (uint16_t i = 0; i < c1 && r.ok(); ++i) {
+            const int8_t v = r.i8();
+            if (i < kKeep) m.raceServerChoices[i] = v;
+        }
         const uint16_t c2 = r.u16();
-        for (uint16_t i = 0; i < c2 && i < 16 && r.ok(); ++i) m.raceServerPositions[i] = r.u8();
+        for (uint16_t i = 0; i < c2 && r.ok(); ++i) {
+            const uint8_t v = r.u8();
+            if (i < kKeep) m.raceServerPositions[i] = v;
+        }
         const uint16_t c3 = r.u16();
-        for (uint16_t i = 0; i < c3 && i < 16 && r.ok(); ++i) m.raceServerRewards[i] = r.i8();
+        for (uint16_t i = 0; i < c3 && r.ok(); ++i) {
+            const int8_t v = r.i8();
+            if (i < kKeep) m.raceServerRewards[i] = v;
+        }
         if (!r.ok()) return false;
         if (announce) pushEvent(EventType::RaceServerChoices, m.doId);
 
@@ -4524,6 +5081,37 @@ bool Client::sendVineJumpingFromVine(uint32_t avId, int8_t vineIndex, int8_t fac
     return finish(w);
 }
 
+bool Client::sendVineFallingFromVine(uint32_t avId, int8_t vineIndex, int8_t facingRight, float posX, float posZ,
+                                     float velX, float velZ, int8_t fallingInfo) {
+    if (!minigame_.active) return false;
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    TT_NET_UPDATE(w, minigame_.doId, DistributedVineGame, setFallingFromVine);
+    w.u32(avId);
+    w.i8(vineIndex);
+    w.i8(facingRight);
+    w.i32(int32_t(posX * 100.0f));
+    w.i16(clampInt16(posZ * 100.0f));
+    w.i16(clampInt16(velX * 100.0f));
+    w.i16(clampInt16(velZ));
+    w.i8(fallingInfo);
+    return finish(w);
+}
+
+bool Client::sendVineFallingFromMidair(uint32_t avId, int8_t facingRight, float posX, float posZ, float velX, float velZ,
+                                       int8_t fallingInfo) {
+    if (!minigame_.active) return false;
+    DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
+    TT_NET_UPDATE(w, minigame_.doId, DistributedVineGame, setFallingFromMidair);
+    w.u32(avId);
+    w.i8(facingRight);
+    w.i32(int32_t(posX * 100.0f));
+    w.i16(clampInt16(posZ * 100.0f));
+    w.i16(clampInt16(velX * 100.0f));
+    w.i16(clampInt16(velZ));
+    w.i8(fallingInfo);
+    return finish(w);
+}
+
 bool Client::sendVineReachedEndVine(int8_t vineIndex) {
     if (!minigame_.active) return false;
     DatagramWriter w = beginMessage(msg::CLIENT_OBJECT_SET_FIELD);
@@ -4859,6 +5447,23 @@ uint32_t Client::findDoor(uint32_t block, uint8_t doorIndex) const {
     return 0;
 }
 
+uint32_t Client::findCogDoor(uint8_t doorIndex) const {
+    constexpr uint8_t kDoorExtCogHq = 7, kDoorIntCogHq = 8; // DoorTypes.EXT_COGHQ / INT_COGHQ
+    for (size_t i = 0; i < numDoors_; ++i) {
+        if ((doors_[i].doorType == kDoorExtCogHq || doors_[i].doorType == kDoorIntCogHq) && doors_[i].doorIndex == doorIndex) {
+            return doors_[i].doId;
+        }
+    }
+    return 0;
+}
+
+bool Client::knowsDoor(uint32_t doId) const {
+    for (size_t i = 0; i < numDoors_; ++i) {
+        if (doors_[i].doId == doId) return true;
+    }
+    return false;
+}
+
 const CogBuilding* Client::findCogBuilding(uint32_t doId) const {
     for (const CogBuilding& b : cogBuildings_) if (b.active && b.doId == doId) return &b;
     return nullptr;
@@ -4898,6 +5503,10 @@ bool Client::applyCogBuildingField(CogBuilding& b, DatagramReader& r, uint16_t f
         // ---- end cogdo exterior states ----
         else b.state = CogBuildingState::Other;
         b.cogdoVictory = !strcmp(state, "waitForVictorsFromCogdo"); // cogdo
+        b.suitVictory = !strcmp(state, "waitForVictors");
+        if (strcmp(state, "toon") && strcmp(state, "suit") && strcmp(state, "cogdo")) // transitions only
+            TT_LOG("net: building %lu block %lu -> %s", static_cast<unsigned long>(b.doId),
+                   static_cast<unsigned long>(b.block), state);
         return r.ok();
     }
     return skipField(r, fieldId);

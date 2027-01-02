@@ -1,0 +1,43 @@
+d251bfd9917489535cc0fec55b8dced37e5b8f4c
+2026-12-11 EST, Old then New Azahar. Selected output, not a timing run.
+3DSX 4a3e12673bef40e13af73a01dc348613ce21e5b5a0b621da38bc73060e1ac735
+SD SHA-256
+2000.tz 3dec91182254bd6ac7b883c605fee03f22e1d41f5c56a73ac6a888210c431b7e
+2100.tz e8044019cac09479578a6af9d0c4ef155892f64e6512a6869a207ba6736b7418
+1000.tz 9cbbae17938d029431fe66666834e42809739297990926de72a53c009c4603df
+
+Repro: TT_OFFLINE=1 TT_HOST=127.0.0.1 AUTOTEST_ONLY=view: with the full
+TT_DATA set, tools/dev/azahar_test.sh "$PWD/toontown3ds.3dsx" 185 OUT.
+Set NEW3DS=1 only for the second run. Direct top render-target dumps at
+400x240, not desktop grabs. Use the three view_plan commands in
+tools/fidelity/run_gate.sh and run tools/fidelity/compare_views.py on
+the two OUT directories, --old-log and --new-log pointing to log.txt,
+--plan plan.txt and --stock the archived r7/gate1/stock directory.
+Raw evidence in lane: r5-views-old, r5-views-new, plan.txt, gate-r5.txt.
+
+[4006014832390] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400 cogs low
+[4006014896822] load: zone 2100 stream 942 ms, playable 2444 ms
+[4006014936099] load: zone 1000 stream 4090 ms, playable 5120 ms
+[4006014963680] autotest: finished
+[4006015024294] render: New 3DS profile far 900 draw 740 lod 260/290 must 64 fog 180-680 cogs full
+[4006015088792] load: zone 2100 stream 1143 ms, playable 2645 ms
+[4006015127903] load: zone 1000 stream 4091 ms, playable 5120 ms
+[4006015155483] autotest: finished
+
+Stock resources d00df01af876cc9c5d1a22329f394a9a50245e9c
+stock_meta.json lens, poses, scripts and PNG pins accepted.
+compare_views exit 1
+view          SSIM     min tile  draws Old/New    detail/stock  off-edge/stock
+ttc_near      1.000000 1.000000   77/77           1.085069      0.746139
+ttc_mid       1.000000 0.999999   65/65
+ttc_far       0.999959 0.999108  130/129
+ttc_tree      0.999227 0.970837  115/115
+street_near   1.000000 1.000000   74/84           1.387006      1.159746
+street_far    1.000000 0.999999   40/40
+dd_near       1.000000 1.000000   74/74           1.116648      0.986101
+dd_far        0.999982 0.999397   88/88
+
+Both profiles miss detail >=1.3 and off-edge >=1.0 at ttc_near and dd_near.
+The existing street_near exception applied to identical frames and Old
+far chunks 6/54. No thresholds, pins, masks or baked textures changed.
+No matched baseline visual capture to attribute the two misses to a change.

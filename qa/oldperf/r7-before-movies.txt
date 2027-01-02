@@ -1,0 +1,689 @@
+eb83deee750d61e5b4b2ec9b7a0f167279b85a7a
+[4006019878186] boot: heaps 24576 KB + linear 24576 KB (commit free at start 94476 KB, 0 retries)
+[4006019878186] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400
+[4006019878186] boot: Old 3DS, romfs 00000000
+[4006019878286] audio: ndspInit failed 0xD880A7FA (missing sdmc:/3ds/dspfirm.cdc?) - silent mode
+[4006019878821] shot: sdmc:/3ds/toontown3ds/shot_boot_top.bin ok
+[4006019878871] shot: sdmc:/3ds/toontown3ds/shot_boot_bottom.bin ok
+[4006019883275] autotest: step 193 'battle: sound'
+[4006019883553] prof: [battle: sound] hitch total 277.66 busy 246.43 ms largest loads 159.54
+[4006019883645] prof: [battle: sound] hitch total 66.94 busy 33.70 ms largest wait 33.24
+[4006019883746] net: playing as 100000100 "Test Toon"
+[4006019883780] net: battle 200000030 zone 2000 at 0.0,0.0,4.0 state WaitForInput: 4 cogs, 1 toons
+[4006019883846] prof: [battle: sound] hitch total 66.87 busy 42.26 ms largest net 39.35
+[4006019883847] battle: joined 200000030 at 0.0,0.0 heading -0 (4 cogs, 1 toons)
+[4006019883847] battle: state WaitForInput (active 1)
+[4006019883913] prof: [battle: sound] hitch total 67.38 busy 59.22 ms largest actors 55.34
+[4006019884020] battle: cog 200000021 f hp 12/12
+[4006019884020] battle: cog 200000022 cc hp 12/12
+[4006019884020] battle: cog 200000023 sc hp 12/12
+[4006019884020] battle: cog 200000024 bf hp 12/12
+[4006019884022] prof: [battle: sound] hitch total 108.49 busy 76.40 ms largest hud 41.61
+[4006019884080] prof: [battle: sound] hitch total 58.25 busy 25.29 ms largest wait 32.97
+[4006019884147] prof: [battle: sound] hitch total 66.88 busy 42.00 ms largest actors 38.77
+[4006019884247] prof: [battle: sound] hitch total 66.85 busy 33.91 ms largest wait 32.94
+[4006019884247] stats: [battle: sound] fps 14.6 cpu 0.00 gpu 0.50 cmdbuf 5% skipped 0 draws 30 tris 874 uniforms 39 texbinds 20 vbo 9
+[4006019884247] stats: [battle: sound] heap 8586K linfree 17342K vramfree 4194K toons 0 remote 0 pos 0.0,-2.4,4.0 h -180
+[4006019884314] prof: [battle: sound] hitch total 66.85 busy 41.97 ms largest actors 38.41
+[4006019884381] prof: [battle: sound] hitch total 67.16 busy 42.27 ms largest actors 38.58
+[4006019884481] prof: [battle: sound] hitch total 100.35 busy 75.47 ms largest actors 41.81
+[4006019884548] prof: [battle: sound] hitch total 66.86 busy 33.98 ms largest wait 32.88
+[4006019884649] prof: [battle: sound] hitch total 100.27 busy 68.56 ms largest actors 34.95
+[4006019884816] prof: [battle: sound] hitch total 66.96 busy 42.06 ms largest actors 38.30
+[4006019884883] prof: [battle: sound] hitch total 66.84 busy 41.93 ms largest actors 38.12
+[4006019884950] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 38.14
+[4006019885117] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 38.21
+[4006019885250] prof: [battle: sound] hitch total 100.29 busy 75.38 ms largest actors 41.72
+[4006019885251] stats: [battle: sound] fps 16.9 cpu 43.02 gpu 0.50 cmdbuf 7% skipped 0 draws 59 tris 2655 uniforms 71 texbinds 50 vbo 17
+[4006019885251] stats: [battle: sound] heap 9295K linfree 16072K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019885384] prof: [battle: sound] hitch total 100.27 busy 75.37 ms largest actors 41.68
+[4006019885451] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 38.05
+[4006019885618] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 38.14
+[4006019885685] prof: [battle: sound] hitch total 66.86 busy 41.95 ms largest actors 37.97
+[4006019885819] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 38.12
+[4006019885853] net: battle 200000030: requestAttack track 3 level 1 target -1
+[4006019885919] prof: [battle: sound] hitch total 66.85 busy 41.94 ms largest actors 38.13
+[4006019885920] net: battle 200000030 state PlayMovie
+[4006019885920] battle: state PlayMovie (active 1)
+[4006019885920] battle: movie: 17 effects, 5 steps, 29678 ms
+[4006019885986] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.97
+[4006019886053] prof: [battle: sound] hitch total 66.83 busy 37.82 ms largest actors 33.95
+[4006019886153] prof: [battle: sound] hitch total 100.60 busy 75.69 ms largest actors 41.67
+[4006019886220] prof: [battle: sound] hitch total 66.85 busy 41.94 ms largest actors 37.78
+[4006019886311] prof: [battle: sound] hitch total 90.57 busy 65.66 ms largest actors 37.78
+[4006019886311] stats: [battle: sound] fps 17.0 cpu 41.44 gpu 0.51 cmdbuf 8% skipped 0 draws 84 tris 5638 uniforms 73 texbinds 73 vbo 18
+[4006019886311] stats: [battle: sound] heap 4661K linfree 14751K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019886388] prof: [battle: sound] hitch total 77.37 busy 69.18 ms largest dact 34.69
+[4006019886455] prof: [battle: sound] hitch total 66.75 busy 62.20 ms largest place 28.96
+[4006019886622] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.14
+[4006019886722] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.15
+[4006019886856] prof: [battle: sound] hitch total 100.56 busy 75.65 ms largest actors 41.66
+[4006019886923] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 36.79
+[4006019887023] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.86
+[4006019887090] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.75
+[4006019887190] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 36.86
+[4006019887257] prof: [battle: sound] hitch total 66.86 busy 41.96 ms largest actors 36.79
+[4006019887324] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.77
+[4006019887324] stats: [battle: sound] fps 17.8 cpu 40.79 gpu 0.51 cmdbuf 12% skipped 0 draws 151 tris 13578 uniforms 85 texbinds 132 vbo 30
+[4006019887325] stats: [battle: sound] heap 9364K linfree 12578K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019887458] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.83
+[4006019887558] prof: [battle: sound] hitch total 66.85 busy 33.97 ms largest wait 32.89
+[4006019887658] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 36.86
+[4006019887725] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.77
+[4006019887826] prof: [battle: sound] hitch total 100.50 busy 75.60 ms largest actors 41.35
+[4006019887893] prof: [battle: sound] hitch total 66.86 busy 41.95 ms largest actors 36.59
+[4006019888026] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.65
+[4006019888093] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.58
+[4006019888227] prof: [battle: sound] hitch total 100.32 busy 75.42 ms largest actors 41.63
+[4006019888294] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 36.47
+[4006019888327] stats: [battle: sound] fps 17.9 cpu 37.53 gpu 0.50 cmdbuf 13% skipped 0 draws 171 tris 15760 uniforms 89 texbinds 146 vbo 34
+[4006019888328] stats: [battle: sound] heap 6704K linfree 12155K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019888394] prof: [battle: sound] hitch total 66.85 busy 34.77 ms largest wait 32.09
+[4006019888528] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.54
+[4006019888595] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.47
+[4006019888729] prof: [battle: sound] hitch total 100.40 busy 75.50 ms largest actors 41.58
+[4006019888796] prof: [battle: sound] hitch total 66.97 busy 38.00 ms largest actors 32.21
+[4006019888827] battle: cog 200000021 f hp 6/12
+[4006019888828] battle: cog 200000022 cc hp 6/12
+[4006019888828] battle: cog 200000023 sc hp 6/12
+[4006019888828] battle: cog 200000024 bf hp 6/12
+[4006019888896] prof: [battle: sound] hitch total 66.63 busy 41.32 ms largest actors 35.62
+[4006019889030] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.24
+[4006019889130] prof: [battle: sound] hitch total 100.33 busy 75.43 ms largest actors 41.52
+[4006019889264] prof: [battle: sound] hitch total 66.84 busy 33.54 ms largest wait 33.30
+[4006019889330] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.08
+[4006019889331] stats: [battle: sound] fps 17.9 cpu 39.10 gpu 0.50 cmdbuf 14% skipped 0 draws 179 tris 16108 uniforms 92 texbinds 151 vbo 37
+[4006019889331] stats: [battle: sound] heap 6950K linfree 11783K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019889397] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 35.85
+[4006019889464] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.07
+[4006019889564] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.14
+[4006019889698] prof: [battle: sound] hitch total 100.33 busy 75.43 ms largest actors 41.46
+[4006019889765] prof: [battle: sound] hitch total 66.85 busy 58.66 ms largest actors 52.69
+[4006019889865] prof: [battle: sound] hitch total 66.17 busy 57.98 ms largest place 28.02
+[4006019889931] prof: [battle: sound] hitch total 66.78 busy 33.82 ms largest wait 32.97
+[4006019890032] prof: [battle: sound] hitch total 66.88 busy 34.64 ms largest wait 32.24
+[4006019890099] prof: [battle: sound] hitch total 66.87 busy 37.38 ms largest actors 32.30
+[4006019890232] prof: [battle: sound] hitch total 66.84 busy 57.27 ms largest actors 52.30
+[4006019890299] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.90
+[4006019890366] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.90
+[4006019890366] stats: [battle: sound] fps 17.4 cpu 38.11 gpu 0.51 cmdbuf 12% skipped 0 draws 145 tris 13995 uniforms 77 texbinds 122 vbo 25
+[4006019890366] stats: [battle: sound] heap 8749K linfree 11539K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019890433] prof: [battle: sound] hitch total 66.76 busy 41.86 ms largest actors 36.69
+[4006019890500] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.98
+[4006019890633] prof: [battle: sound] hitch total 100.28 busy 75.37 ms largest actors 41.79
+[4006019890734] prof: [battle: sound] hitch total 66.84 busy 39.25 ms largest actors 34.42
+[4006019890800] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.04
+[4006019890867] prof: [battle: sound] hitch total 66.84 busy 38.79 ms largest actors 33.89
+[4006019890934] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.05
+[4006019891034] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.11
+[4006019891101] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.02
+[4006019891235] prof: [battle: sound] hitch total 100.27 busy 75.36 ms largest actors 41.84
+[4006019891302] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.06
+[4006019891369] stats: [battle: sound] fps 17.0 cpu 39.90 gpu 0.50 cmdbuf 12% skipped 0 draws 145 tris 13995 uniforms 77 texbinds 122 vbo 25
+[4006019891369] stats: [battle: sound] heap 7006K linfree 11646K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019891436] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.90
+[4006019891502] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.05
+[4006019891569] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.05
+[4006019891736] prof: [battle: sound] hitch total 100.27 busy 75.36 ms largest actors 41.84
+[4006019891803] prof: [battle: sound] hitch total 66.85 busy 58.66 ms largest actors 53.79
+[4006019891904] prof: [battle: sound] hitch total 66.85 busy 58.66 ms largest actors 53.86
+[4006019891970] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.08
+[4006019892104] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.14
+[4006019892238] prof: [battle: sound] hitch total 66.80 busy 41.90 ms largest actors 37.13
+[4006019892338] prof: [battle: sound] hitch total 100.28 busy 66.89 ms largest wait 33.39
+[4006019892405] prof: [battle: sound] hitch total 66.86 busy 41.95 ms largest actors 37.11
+[4006019892405] stats: [battle: sound] fps 17.4 cpu 39.70 gpu 0.50 cmdbuf 11% skipped 0 draws 145 tris 13995 uniforms 77 texbinds 122 vbo 25
+[4006019892405] stats: [battle: sound] heap 4199K linfree 12216K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019892505] prof: [battle: sound] hitch total 100.40 busy 75.50 ms largest actors 41.73
+[4006019892606] prof: [battle: sound] hitch total 100.29 busy 75.39 ms largest actors 70.35
+[4006019892706] prof: [battle: sound] hitch total 100.40 busy 67.44 ms largest actors 33.62
+[4006019892806] prof: [battle: sound] hitch total 100.43 busy 75.52 ms largest actors 41.58
+[4006019892873] prof: [battle: sound] hitch total 66.83 busy 41.93 ms largest actors 36.49
+[4006019892974] prof: [battle: sound] hitch total 100.35 busy 75.45 ms largest actors 41.52
+[4006019893040] prof: [battle: sound] hitch total 66.82 busy 58.63 ms largest actors 53.14
+[4006019893141] prof: [battle: sound] hitch total 100.34 busy 75.44 ms largest actors 41.51
+[4006019893208] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.40
+[4006019893374] prof: [battle: sound] hitch total 99.29 busy 74.38 ms largest actors 41.57
+[4006019893441] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.51
+[4006019893441] stats: [battle: sound] fps 12.6 cpu 42.41 gpu 0.50 cmdbuf 9% skipped 0 draws 116 tris 12673 uniforms 38 texbinds 102 vbo 20
+[4006019893441] stats: [battle: sound] heap 9665K linfree 11366K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019893574] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.27
+[4006019893641] prof: [battle: sound] hitch total 66.87 busy 58.68 ms largest actors 54.22
+[4006019893742] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.57
+[4006019893875] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.57
+[4006019893942] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.42
+[4006019894076] prof: [battle: sound] hitch total 66.82 busy 33.86 ms largest wait 32.97
+[4006019894143] prof: [battle: sound] hitch total 66.84 busy 33.87 ms largest wait 32.97
+[4006019894276] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.60
+[4006019894410] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.59
+[4006019894477] prof: [battle: sound] hitch total 66.98 busy 58.79 ms largest place 29.65
+[4006019894477] stats: [battle: sound] fps 20.3 cpu 52.75 gpu 0.50 cmdbuf 9% skipped 0 draws 122 tris 13676 uniforms 40 texbinds 107 vbo 22
+[4006019894477] stats: [battle: sound] heap 10569K linfree 11036K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019894577] prof: [battle: sound] hitch total 100.34 busy 75.43 ms largest actors 41.53
+[4006019894744] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.33
+[4006019894811] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.26
+[4006019894945] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.33
+[4006019895079] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.32
+[4006019895146] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.27
+[4006019895212] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.25
+[4006019895313] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.33
+[4006019895380] prof: [battle: sound] hitch total 66.86 busy 41.96 ms largest actors 37.24
+[4006019895446] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.26
+[4006019895480] stats: [battle: sound] fps 18.9 cpu 36.87 gpu 0.50 cmdbuf 10% skipped 0 draws 125 tris 13753 uniforms 42 texbinds 110 vbo 24
+[4006019895480] stats: [battle: sound] heap 10534K linfree 11004K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019895547] prof: [battle: sound] hitch total 66.85 busy 39.07 ms largest actors 34.23
+[4006019895614] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.24
+[4006019895714] prof: [battle: sound] hitch total 100.41 busy 75.50 ms largest actors 41.53
+[4006019895848] prof: [battle: sound] hitch total 100.22 busy 75.31 ms largest actors 41.64
+[4006019895915] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.23
+[4006019896082] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.28
+[4006019896149] prof: [battle: sound] hitch total 66.87 busy 58.68 ms largest actors 53.94
+[4006019896282] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.29
+[4006019896416] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.29
+[4006019896483] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.23
+[4006019896483] stats: [battle: sound] fps 17.9 cpu 34.65 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 13124 uniforms 57 texbinds 106 vbo 20
+[4006019896483] stats: [battle: sound] heap 8608K linfree 10103K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019896550] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.99
+[4006019896650] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.30
+[4006019896784] prof: [battle: sound] hitch total 100.34 busy 75.44 ms largest actors 41.56
+[4006019896851] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.11
+[4006019896917] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.11
+[4006019897018] prof: [battle: sound] hitch total 100.42 busy 75.51 ms largest actors 41.52
+[4006019897118] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.99
+[4006019897185] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.91
+[4006019897252] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.92
+[4006019897319] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.93
+[4006019897452] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.99
+[4006019897486] stats: [battle: sound] fps 17.0 cpu 38.41 gpu 0.50 cmdbuf 11% skipped 0 draws 139 tris 15027 uniforms 61 texbinds 116 vbo 24
+[4006019897486] stats: [battle: sound] heap 7283K linfree 9587K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019897586] prof: [battle: sound] hitch total 100.39 busy 92.20 ms largest actors 58.19
+[4006019897653] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 36.77
+[4006019897787] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.83
+[4006019897921] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.83
+[4006019897987] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.77
+[4006019898054] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.75
+[4006019898188] prof: [battle: sound] hitch total 100.32 busy 75.42 ms largest actors 41.42
+[4006019898255] prof: [battle: sound] hitch total 66.85 busy 34.10 ms largest wait 32.76
+[4006019898388] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.78
+[4006019898455] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.70
+[4006019898522] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.71
+[4006019898523] stats: [battle: sound] fps 17.4 cpu 44.20 gpu 0.51 cmdbuf 11% skipped 0 draws 147 tris 15593 uniforms 65 texbinds 122 vbo 28
+[4006019898523] stats: [battle: sound] heap 8752K linfree 9265K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019898589] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.49
+[4006019898656] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.71
+[4006019898723] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 35.42
+[4006019898790] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.71
+[4006019898923] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.78
+[4006019898990] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.71
+[4006019899090] prof: [battle: sound] hitch total 100.28 busy 75.38 ms largest actors 41.42
+[4006019899191] prof: [battle: sound] hitch total 100.28 busy 75.38 ms largest actors 40.93
+[4006019899291] prof: [battle: sound] hitch total 99.75 busy 74.84 ms largest actors 41.67
+[4006019899357] prof: [battle: sound] hitch total 66.85 busy 41.94 ms largest actors 37.41
+[4006019899424] prof: [battle: sound] hitch total 66.87 busy 33.91 ms largest wait 32.97
+[4006019899558] prof: [battle: sound] hitch total 66.83 busy 37.09 ms largest actors 32.63
+[4006019899558] stats: [battle: sound] fps 15.4 cpu 37.03 gpu 0.51 cmdbuf 10% skipped 0 draws 116 tris 12726 uniforms 44 texbinds 98 vbo 21
+[4006019899558] stats: [battle: sound] heap 7575K linfree 11570K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019899625] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.19
+[4006019899725] prof: [battle: sound] hitch total 100.33 busy 75.42 ms largest actors 41.59
+[4006019899825] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.43
+[4006019899892] prof: [battle: sound] hitch total 66.87 busy 36.01 ms largest actors 31.42
+[4006019899959] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.36
+[4006019900059] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.44
+[4006019900126] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.37
+[4006019900260] prof: [battle: sound] hitch total 100.26 busy 75.36 ms largest actors 41.81
+[4006019900327] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.41
+[4006019900427] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.48
+[4006019900494] prof: [battle: sound] hitch total 66.87 busy 34.90 ms largest wait 31.97
+[4006019900594] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.47
+[4006019900595] stats: [battle: sound] fps 16.4 cpu 45.74 gpu 0.50 cmdbuf 10% skipped 0 draws 121 tris 12884 uniforms 44 texbinds 101 vbo 21
+[4006019900595] stats: [battle: sound] heap 3756K linfree 11346K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019900728] prof: [battle: sound] hitch total 100.34 busy 75.44 ms largest actors 41.59
+[4006019900795] prof: [battle: sound] hitch total 66.82 busy 58.63 ms largest actors 53.99
+[4006019900862] prof: [battle: sound] hitch total 66.85 busy 37.10 ms largest actors 32.48
+[4006019900929] prof: [battle: sound] hitch total 66.86 busy 41.96 ms largest actors 37.33
+[4006019901096] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.39
+[4006019901263] prof: [battle: sound] hitch total 100.40 busy 75.49 ms largest actors 41.54
+[4006019901330] prof: [battle: sound] hitch total 66.85 busy 41.95 ms largest actors 37.14
+[4006019901397] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.12
+[4006019901497] prof: [battle: sound] hitch total 66.84 busy 40.60 ms largest actors 35.86
+[4006019901564] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.12
+[4006019901664] prof: [battle: sound] hitch total 100.27 busy 75.37 ms largest actors 41.54
+[4006019901664] stats: [battle: sound] fps 16.8 cpu 39.60 gpu 0.51 cmdbuf 10% skipped 0 draws 132 tris 13354 uniforms 48 texbinds 110 vbo 25
+[4006019901664] stats: [battle: sound] heap 7278K linfree 10978K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019901764] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.21
+[4006019901831] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 37.12
+[4006019901898] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.14
+[4006019902032] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 37.21
+[4006019902132] prof: [battle: sound] hitch total 66.88 busy 41.97 ms largest actors 37.22
+[4006019902266] prof: [battle: sound] hitch total 100.22 busy 92.03 ms largest actors 58.51
+[4006019902333] prof: [battle: sound] hitch total 66.85 busy 39.43 ms largest actors 34.08
+[4006019902400] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.61
+[4006019902467] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.57
+[4006019902534] prof: [battle: sound] hitch total 66.89 busy 33.46 ms largest wait 33.43
+[4006019902601] prof: [battle: sound] hitch total 66.82 busy 37.45 ms largest actors 32.09
+[4006019902668] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.59
+[4006019902668] stats: [battle: sound] fps 16.9 cpu 39.52 gpu 0.50 cmdbuf 13% skipped 0 draws 160 tris 14939 uniforms 85 texbinds 135 vbo 30
+[4006019902668] stats: [battle: sound] heap 4903K linfree 10803K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019902768] prof: [battle: sound] hitch total 100.27 busy 75.36 ms largest actors 41.80
+[4006019902902] prof: [battle: sound] hitch total 100.42 busy 75.51 ms largest actors 41.61
+[4006019903002] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.51
+[4006019903069] prof: [battle: sound] hitch total 66.87 busy 41.96 ms largest actors 36.44
+[4006019903136] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.43
+[4006019903269] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.51
+[4006019903336] prof: [battle: sound] hitch total 66.90 busy 42.00 ms largest actors 36.44
+[4006019903403] prof: [battle: sound] hitch total 66.84 busy 41.94 ms largest actors 36.38
+[4006019903470] prof: [battle: sound] hitch total 66.85 busy 33.88 ms largest wait 32.97
+[4006019903537] prof: [battle: sound] hitch total 66.93 busy 58.74 ms largest place 28.66
+[4006019903604] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.24
+[4006019903604] autotest: step 194 'battle: drop'
+[4006019903671] prof: [battle: drop] hitch total 66.81 busy 41.90 ms largest actors 36.19
+[4006019903671] stats: [battle: drop] fps 16.0 cpu 42.00 gpu 0.51 cmdbuf 14% skipped 0 draws 170 tris 16656 uniforms 90 texbinds 141 vbo 35
+[4006019903671] stats: [battle: drop] heap 7005K linfree 10627K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019903771] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.36
+[4006019903838] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 34.99
+[4006019903905] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.27
+[4006019903971] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.16
+[4006019904038] prof: [battle: drop] hitch total 66.88 busy 41.97 ms largest actors 36.27
+[4006019904105] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.24
+[4006019904205] prof: [battle: drop] hitch total 66.84 busy 33.45 ms largest wait 33.39
+[4006019904306] prof: [battle: drop] hitch total 100.28 busy 75.38 ms largest actors 41.49
+[4006019904406] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.31
+[4006019904473] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.23
+[4006019904540] prof: [battle: drop] hitch total 66.80 busy 41.90 ms largest actors 36.22
+[4006019904607] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.27
+[4006019904673] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.26
+[4006019904674] stats: [battle: drop] fps 16.0 cpu 39.75 gpu 0.51 cmdbuf 14% skipped 0 draws 172 tris 16684 uniforms 91 texbinds 144 vbo 36
+[4006019904674] stats: [battle: drop] heap 3711K linfree 10561K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019904740] prof: [battle: drop] hitch total 66.87 busy 36.86 ms largest actors 30.96
+[4006019904807] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.26
+[4006019904874] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.25
+[4006019904974] prof: [battle: drop] hitch total 66.81 busy 41.91 ms largest actors 36.34
+[4006019905041] prof: [battle: drop] hitch total 66.87 busy 41.97 ms largest actors 36.31
+[4006019905108] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.29
+[4006019905175] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.31
+[4006019905308] prof: [battle: drop] hitch total 66.84 busy 41.93 ms largest actors 36.36
+[4006019905375] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.30
+[4006019905442] prof: [battle: drop] hitch total 66.84 busy 33.44 ms largest wait 33.41
+[4006019905509] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.31
+[4006019905576] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.29
+[4006019905709] prof: [battle: drop] hitch total 99.80 busy 74.89 ms largest actors 41.71
+[4006019905709] stats: [battle: drop] fps 16.4 cpu 41.09 gpu 0.50 cmdbuf 13% skipped 0 draws 143 tris 13871 uniforms 79 texbinds 121 vbo 25
+[4006019905709] stats: [battle: drop] heap 9732K linfree 10991K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019905843] prof: [battle: drop] hitch total 100.35 busy 75.44 ms largest actors 41.60
+[4006019905910] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.81
+[4006019906043] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.90
+[4006019906110] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.83
+[4006019906177] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.82
+[4006019906277] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.91
+[4006019906344] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.84
+[4006019906411] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.82
+[4006019906478] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.81
+[4006019906578] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.89
+[4006019906645] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.83
+[4006019906712] stats: [battle: drop] fps 18.0 cpu 41.56 gpu 0.51 cmdbuf 12% skipped 0 draws 147 tris 14046 uniforms 81 texbinds 125 vbo 27
+[4006019906712] stats: [battle: drop] heap 9670K linfree 10929K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019906779] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.67
+[4006019906846] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.82
+[4006019906946] prof: [battle: drop] hitch total 100.38 busy 75.47 ms largest actors 41.55
+[4006019907013] prof: [battle: drop] hitch total 66.86 busy 41.95 ms largest actors 36.66
+[4006019907080] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.66
+[4006019907147] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.64
+[4006019907247] prof: [battle: drop] hitch total 66.83 busy 37.91 ms largest actors 32.69
+[4006019907314] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.65
+[4006019907414] prof: [battle: drop] hitch total 100.33 busy 72.45 ms largest actors 38.52
+[4006019907514] prof: [battle: drop] hitch total 100.35 busy 70.93 ms largest actors 36.92
+[4006019907581] prof: [battle: drop] hitch total 66.85 busy 58.66 ms largest actors 53.13
+[4006019907682] prof: [battle: drop] hitch total 100.30 busy 75.40 ms largest actors 41.44
+[4006019907715] stats: [battle: drop] fps 14.0 cpu 37.02 gpu 0.50 cmdbuf 13% skipped 0 draws 161 tris 15397 uniforms 87 texbinds 137 vbo 33
+[4006019907715] stats: [battle: drop] heap 10539K linfree 10145K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019907782] prof: [battle: drop] hitch total 66.97 busy 42.07 ms largest actors 36.27
+[4006019907848] prof: [battle: drop] hitch total 66.31 busy 41.41 ms largest actors 36.17
+[4006019907982] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.97
+[4006019908082] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.98
+[4006019908149] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.91
+[4006019908249] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.97
+[4006019908316] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.91
+[4006019908383] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.89
+[4006019908450] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.91
+[4006019908517] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.90
+[4006019908684] prof: [battle: drop] hitch total 100.27 busy 75.36 ms largest actors 41.75
+[4006019908717] stats: [battle: drop] fps 18.0 cpu 49.47 gpu 0.50 cmdbuf 11% skipped 0 draws 133 tris 13464 uniforms 64 texbinds 112 vbo 24
+[4006019908718] stats: [battle: drop] heap 7284K linfree 10279K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019908784] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.82
+[4006019908851] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.98
+[4006019908918] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 35.67
+[4006019909052] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.04
+[4006019909152] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 37.06
+[4006019909319] prof: [battle: drop] hitch total 100.28 busy 75.38 ms largest actors 41.77
+[4006019909386] prof: [battle: drop] hitch total 66.85 busy 37.18 ms largest actors 32.20
+[4006019909486] prof: [battle: drop] hitch total 100.28 busy 75.37 ms largest actors 41.78
+[4006019909553] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.01
+[4006019909620] prof: [battle: drop] hitch total 66.99 busy 58.80 ms largest place 29.22
+[4006019909720] prof: [battle: drop] hitch total 100.36 busy 75.45 ms largest actors 41.49
+[4006019909721] stats: [battle: drop] fps 15.9 cpu 37.72 gpu 0.50 cmdbuf 11% skipped 0 draws 146 tris 15378 uniforms 68 texbinds 123 vbo 28
+[4006019909721] stats: [battle: drop] heap 4175K linfree 9869K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019909854] prof: [battle: drop] hitch total 100.38 busy 75.47 ms largest actors 41.40
+[4006019909988] prof: [battle: drop] hitch total 100.29 busy 75.38 ms largest actors 41.37
+[4006019910055] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.49
+[4006019910122] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.48
+[4006019910189] prof: [battle: drop] hitch total 66.80 busy 41.90 ms largest actors 36.48
+[4006019910255] prof: [battle: drop] hitch total 66.87 busy 41.97 ms largest actors 36.53
+[4006019910389] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.58
+[4006019910489] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.60
+[4006019910556] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.53
+[4006019910656] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.59
+[4006019910723] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.53
+[4006019910724] stats: [battle: drop] fps 17.0 cpu 44.66 gpu 0.50 cmdbuf 12% skipped 0 draws 152 tris 15622 uniforms 72 texbinds 128 vbo 32
+[4006019910724] stats: [battle: drop] heap 3715K linfree 9473K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019910790] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.29
+[4006019910857] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.53
+[4006019910924] prof: [battle: drop] hitch total 66.82 busy 41.92 ms largest actors 36.49
+[4006019911024] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.62
+[4006019911091] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.55
+[4006019911158] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.53
+[4006019911258] prof: [battle: drop] hitch total 66.86 busy 41.95 ms largest actors 36.62
+[4006019911358] prof: [battle: drop] hitch total 99.48 busy 74.59 ms largest actors 41.31
+[4006019911425] prof: [battle: drop] hitch total 66.87 busy 41.99 ms largest actors 37.51
+[4006019911558] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.55
+[4006019911625] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.48
+[4006019911692] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.48
+[4006019911725] stats: [battle: drop] fps 17.0 cpu 39.47 gpu 0.50 cmdbuf 9% skipped 0 draws 105 tris 12025 uniforms 35 texbinds 92 vbo 18
+[4006019911726] stats: [battle: drop] heap 9674K linfree 9938K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019911826] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.55
+[4006019911959] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.55
+[4006019912026] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.49
+[4006019912093] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.48
+[4006019912160] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.48
+[4006019912227] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.48
+[4006019912327] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 37.56
+[4006019912461] prof: [battle: drop] hitch total 100.38 busy 75.48 ms largest actors 41.43
+[4006019912528] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 37.30
+[4006019912595] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.30
+[4006019912695] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.35
+[4006019912762] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.30
+[4006019912762] stats: [battle: drop] fps 17.4 cpu 37.65 gpu 0.50 cmdbuf 9% skipped 0 draws 111 tris 13028 uniforms 37 texbinds 97 vbo 20
+[4006019912762] stats: [battle: drop] heap 6202K linfree 9611K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019912862] prof: [battle: drop] hitch total 66.82 busy 41.92 ms largest actors 37.36
+[4006019912962] prof: [battle: drop] hitch total 100.35 busy 67.39 ms largest actors 33.31
+[4006019913063] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 37.29
+[4006019913129] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.21
+[4006019913230] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.28
+[4006019913297] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.22
+[4006019913397] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.26
+[4006019913497] prof: [battle: drop] hitch total 100.41 busy 75.51 ms largest actors 41.33
+[4006019913631] prof: [battle: drop] hitch total 66.84 busy 37.72 ms largest actors 32.87
+[4006019913698] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.04
+[4006019913765] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.02
+[4006019913765] stats: [battle: drop] fps 16.9 cpu 39.16 gpu 0.51 cmdbuf 10% skipped 0 draws 122 tris 13498 uniforms 41 texbinds 104 vbo 24
+[4006019913765] stats: [battle: drop] heap 10543K linfree 9309K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019913865] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 37.10
+[4006019913932] prof: [battle: drop] hitch total 66.87 busy 41.97 ms largest actors 35.74
+[4006019914032] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.10
+[4006019914166] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.10
+[4006019914233] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.04
+[4006019914366] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.09
+[4006019914534] prof: [battle: drop] hitch total 100.36 busy 75.45 ms largest actors 41.32
+[4006019914600] prof: [battle: drop] hitch total 66.86 busy 35.37 ms largest wait 31.48
+[4006019914701] prof: [battle: drop] hitch total 100.22 busy 75.32 ms largest actors 41.00
+[4006019914768] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.27
+[4006019914768] stats: [battle: drop] fps 17.9 cpu 39.23 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14474 uniforms 41 texbinds 108 vbo 24
+[4006019914768] stats: [battle: drop] heap 7284K linfree 10204K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019914834] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.03
+[4006019914901] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.26
+[4006019915035] prof: [battle: drop] hitch total 66.84 busy 33.82 ms largest wait 33.03
+[4006019915102] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.25
+[4006019915202] prof: [battle: drop] hitch total 100.26 busy 75.35 ms largest actors 41.56
+[4006019915269] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 37.26
+[4006019915369] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 37.32
+[4006019915469] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 37.33
+[4006019915536] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 37.24
+[4006019915604] net: battle 200000030: movieDone
+[4006019915670] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 37.32
+[4006019915671] net: battle 200000030 state WaitForInput
+[4006019915671] battle: state WaitForInput (active 1)
+[4006019915737] prof: [battle: drop] hitch total 66.87 busy 41.97 ms largest actors 36.97
+[4006019915838] prof: [battle: drop] hitch total 100.78 busy 75.87 ms largest actors 41.78
+[4006019915838] stats: [battle: drop] fps 16.8 cpu 38.80 gpu 0.51 cmdbuf 10% skipped 0 draws 143 tris 13871 uniforms 79 texbinds 121 vbo 25
+[4006019915838] stats: [battle: drop] heap 3713K linfree 10328K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019915971] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.88
+[4006019916038] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.84
+[4006019916172] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.90
+[4006019916239] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.84
+[4006019916372] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.89
+[4006019916439] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.84
+[4006019916506] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.82
+[4006019916573] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.84
+[4006019916640] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.82
+[4006019916707] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.82
+[4006019916774] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.82
+[4006019916840] prof: [battle: drop] hitch total 66.87 busy 41.97 ms largest actors 36.84
+[4006019916841] stats: [battle: drop] fps 17.9 cpu 38.75 gpu 0.50 cmdbuf 12% skipped 0 draws 143 tris 13871 uniforms 79 texbinds 121 vbo 25
+[4006019916841] stats: [battle: drop] heap 3713K linfree 10328K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019916907] prof: [battle: drop] hitch total 66.84 busy 41.93 ms largest actors 36.59
+[4006019917008] prof: [battle: drop] hitch total 66.85 busy 33.87 ms largest wait 32.98
+[4006019917074] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.84
+[4006019917175] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.90
+[4006019917242] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.84
+[4006019917375] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.89
+[4006019917509] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.90
+[4006019917576] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.84
+[4006019917710] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.90
+[4006019917710] net: battle 200000030: requestAttack track 3 level 1 target -1
+[4006019917744] net: battle 200000030 state PlayMovie
+[4006019917744] battle: state PlayMovie (active 1)
+[4006019917744] battle: movie: 9 effects, 1 steps, 9600 ms
+[4006019917810] prof: [battle: drop] hitch total 66.80 busy 33.99 ms largest wait 32.81
+[4006019917877] prof: [battle: drop] hitch total 66.86 busy 41.95 ms largest actors 36.90
+[4006019917877] stats: [battle: drop] fps 19.3 cpu 39.38 gpu 0.50 cmdbuf 12% skipped 0 draws 143 tris 13871 uniforms 79 texbinds 121 vbo 25
+[4006019917877] stats: [battle: drop] heap 3713K linfree 10328K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019918010] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.98
+[4006019918077] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.92
+[4006019918134] prof: [battle: drop] hitch total 56.30 busy 55.78 ms largest actors 27.86
+[4006019918245] prof: [battle: drop] hitch total 66.85 busy 35.15 ms largest wait 31.70
+[4006019918312] prof: [battle: drop] hitch total 66.86 busy 41.95 ms largest actors 36.60
+[4006019918378] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.59
+[4006019918445] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.58
+[4006019918579] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.66
+[4006019918646] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.57
+[4006019918713] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.58
+[4006019918780] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.60
+[4006019918913] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.66
+[4006019918915] stats: [battle: drop] fps 18.3 cpu 37.80 gpu 0.50 cmdbuf 13% skipped 0 draws 163 tris 15063 uniforms 87 texbinds 140 vbo 32
+[4006019918915] stats: [battle: drop] heap 8613K linfree 10328K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019918980] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 35.08
+[4006019919047] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.58
+[4006019919214] prof: [battle: drop] hitch total 100.33 busy 75.42 ms largest actors 41.58
+[4006019919281] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.49
+[4006019919348] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.47
+[4006019919415] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.47
+[4006019919482] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.49
+[4006019919548] prof: [battle: drop] hitch total 66.84 busy 41.93 ms largest actors 36.48
+[4006019919615] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.49
+[4006019919682] prof: [battle: drop] hitch total 66.85 busy 41.94 ms largest actors 36.46
+[4006019919783] prof: [battle: drop] hitch total 100.42 busy 75.51 ms largest actors 41.53
+[4006019919849] prof: [battle: drop] hitch total 66.87 busy 35.15 ms largest wait 31.72
+[4006019919916] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.27
+[4006019919917] stats: [battle: drop] fps 15.0 cpu 43.74 gpu 0.50 cmdbuf 14% skipped 0 draws 174 tris 15635 uniforms 91 texbinds 149 vbo 36
+[4006019919917] stats: [battle: drop] heap 7189K linfree 10015K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019919983] prof: [battle: drop] hitch total 66.87 busy 37.09 ms largest actors 31.18
+[4006019920050] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.28
+[4006019920117] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.29
+[4006019920184] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.28
+[4006019920317] prof: [battle: drop] hitch total 100.39 busy 75.49 ms largest actors 41.48
+[4006019920384] prof: [battle: drop] hitch total 66.85 busy 41.95 ms largest actors 36.12
+[4006019920451] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.13
+[4006019920518] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.12
+[4006019920585] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.11
+[4006019920652] prof: [battle: drop] hitch total 66.93 busy 42.02 ms largest actors 36.11
+[4006019920717] battle: cog 200000021 f hp 0/12
+[4006019920717] battle: cog 200000022 cc hp 0/12
+[4006019920718] battle: cog 200000023 sc hp 0/12
+[4006019920718] battle: cog 200000024 bf hp 0/12
+[4006019920719] prof: [battle: drop] hitch total 67.04 busy 37.17 ms largest actors 31.07
+[4006019920786] prof: [battle: drop] hitch total 66.63 busy 41.73 ms largest actors 35.83
+[4006019920852] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.06
+[4006019920953] prof: [battle: drop] hitch total 100.32 busy 75.41 ms largest actors 41.42
+[4006019920953] stats: [battle: drop] fps 14.5 cpu 44.64 gpu 0.50 cmdbuf 14% skipped 0 draws 180 tris 16135 uniforms 95 texbinds 153 vbo 39
+[4006019920953] stats: [battle: drop] heap 8757K linfree 9665K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019921053] prof: [battle: drop] hitch total 66.84 busy 33.63 ms largest wait 33.21
+[4006019921120] prof: [battle: drop] hitch total 66.74 busy 41.84 ms largest actors 35.97
+[4006019921187] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.09
+[4006019921253] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.10
+[4006019921353] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019921420] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.38
+[4006019921487] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.37
+[4006019921554] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.38
+[4006019921621] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.36
+[4006019921721] prof: [battle: drop] hitch total 66.84 busy 37.54 ms largest actors 32.03
+[4006019921788] prof: [battle: drop] hitch total 66.85 busy 40.70 ms largest actors 35.12
+[4006019921888] prof: [battle: drop] hitch total 100.28 busy 75.38 ms largest actors 41.62
+[4006019921955] prof: [battle: drop] hitch total 66.85 busy 42.03 ms largest actors 36.49
+[4006019921955] stats: [battle: drop] fps 16.0 cpu 40.00 gpu 0.50 cmdbuf 13% skipped 0 draws 171 tris 15202 uniforms 86 texbinds 146 vbo 32
+[4006019921956] stats: [battle: drop] heap 7014K linfree 9724K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019922022] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.18
+[4006019922089] prof: [battle: drop] hitch total 66.84 busy 39.08 ms largest actors 33.55
+[4006019922156] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.41
+[4006019922323] prof: [battle: drop] hitch total 100.39 busy 75.49 ms largest actors 41.45
+[4006019922423] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.46
+[4006019922490] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.40
+[4006019922557] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.39
+[4006019922624] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.39
+[4006019922691] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.36
+[4006019922757] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.40
+[4006019922824] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.37
+[4006019922891] prof: [battle: drop] hitch total 66.87 busy 41.97 ms largest actors 33.30
+[4006019922958] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.39
+[4006019922958] stats: [battle: drop] fps 16.0 cpu 40.73 gpu 0.50 cmdbuf 13% skipped 0 draws 180 tris 15271 uniforms 86 texbinds 154 vbo 32
+[4006019922958] stats: [battle: drop] heap 7008K linfree 9216K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019923025] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.16
+[4006019923092] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.39
+[4006019923159] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.40
+[4006019923259] prof: [battle: drop] hitch total 66.84 busy 41.94 ms largest actors 36.46
+[4006019923326] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.40
+[4006019923393] prof: [battle: drop] hitch total 66.84 busy 37.62 ms largest actors 32.07
+[4006019923459] prof: [battle: drop] hitch total 66.87 busy 41.96 ms largest actors 36.39
+[4006019923560] prof: [battle: drop] hitch total 100.27 busy 75.36 ms largest actors 41.78
+[4006019923627] prof: [fight: rounds] hitch total 66.85 busy 41.95 ms largest actors 36.42
+[4006019923627] autotest: step 197 'fight: rounds'
+[4006019923760] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.52
+[4006019923827] prof: [fight: rounds] hitch total 66.87 busy 41.97 ms largest actors 36.46
+[4006019923894] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019923961] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.45
+[4006019923962] stats: [fight: rounds] fps 15.9 cpu 40.84 gpu 0.51 cmdbuf 13% skipped 0 draws 180 tris 15271 uniforms 86 texbinds 154 vbo 32
+[4006019923962] stats: [fight: rounds] heap 3714K linfree 9239K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019924028] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 34.85
+[4006019924095] prof: [fight: rounds] hitch total 66.86 busy 36.83 ms largest actors 31.33
+[4006019924161] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019924262] prof: [fight: rounds] hitch total 66.85 busy 34.26 ms largest wait 32.60
+[4006019924328] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.45
+[4006019924429] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.51
+[4006019924496] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.46
+[4006019924562] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019924629] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.45
+[4006019924696] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019924763] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.45
+[4006019924830] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019924930] prof: [fight: rounds] hitch total 66.85 busy 39.65 ms largest actors 34.23
+[4006019924997] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.45
+[4006019924997] stats: [fight: rounds] fps 16.4 cpu 38.11 gpu 0.51 cmdbuf 13% skipped 0 draws 180 tris 15271 uniforms 86 texbinds 154 vbo 32
+[4006019924997] stats: [fight: rounds] heap 3714K linfree 9239K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019925064] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.20
+[4006019925131] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.45
+[4006019925198] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019925264] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.45
+[4006019925331] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019925465] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.52
+[4006019925599] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.51
+[4006019925666] prof: [fight: rounds] hitch total 66.87 busy 41.97 ms largest actors 36.45
+[4006019925766] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.51
+[4006019925833] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.43
+[4006019925900] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019925966] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.45
+[4006019926033] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019926034] stats: [fight: rounds] fps 17.4 cpu 37.25 gpu 0.50 cmdbuf 13% skipped 0 draws 180 tris 15271 uniforms 86 texbinds 154 vbo 32
+[4006019926034] stats: [fight: rounds] heap 3714K linfree 9239K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019926100] prof: [fight: rounds] hitch total 66.87 busy 36.88 ms largest actors 31.13
+[4006019926167] prof: [fight: rounds] hitch total 66.84 busy 42.01 ms largest actors 36.51
+[4006019926301] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.51
+[4006019926368] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.45
+[4006019926434] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.44
+[4006019926501] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.46
+[4006019926568] prof: [fight: rounds] hitch total 66.85 busy 41.95 ms largest actors 36.44
+[4006019926635] prof: [fight: rounds] hitch total 66.80 busy 41.89 ms largest actors 36.44
+[4006019926702] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.51
+[4006019926769] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.50
+[4006019926835] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.51
+[4006019926969] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.58
+[4006019927036] stats: [fight: rounds] fps 18.0 cpu 36.13 gpu 0.50 cmdbuf 13% skipped 0 draws 179 tris 15175 uniforms 72 texbinds 150 vbo 29
+[4006019927036] stats: [fight: rounds] heap 3714K linfree 9239K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019927103] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.30
+[4006019927169] prof: [fight: rounds] hitch total 66.29 busy 41.38 ms largest actors 36.51
+[4006019927269] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.16
+[4006019927336] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 37.10
+[4006019927370] net: battle 200000030: movieDone
+[4006019927404] net: battle 200000030 state Reward
+[4006019927404] battle: state Reward (active 1)
+[4006019927470] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 36.87
+[4006019927570] prof: [fight: rounds] hitch total 66.78 busy 33.82 ms largest wait 32.97
+[4006019927637] prof: [fight: rounds] hitch total 66.87 busy 36.75 ms largest actors 32.39
+[4006019927737] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.67
+[4006019927871] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.67
+[4006019927938] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 37.61
+[4006019928004] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.60
+[4006019928038] stats: [fight: rounds] fps 19.0 cpu 34.07 gpu 0.50 cmdbuf 10% skipped 0 draws 136 tris 13380 uniforms 40 texbinds 119 vbo 23
+[4006019928038] stats: [fight: rounds] heap 3714K linfree 9239K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019928138] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.67
+[4006019928238] prof: [fight: rounds] hitch total 66.85 busy 41.95 ms largest actors 37.68
+[4006019928372] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.67
+[4006019928439] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 37.60
+[4006019928506] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.60
+[4006019928606] prof: [fight: rounds] hitch total 66.85 busy 41.95 ms largest actors 37.68
+[4006019928673] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 37.61
+[4006019928807] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.67
+[4006019928907] prof: [fight: rounds] hitch total 66.85 busy 41.95 ms largest actors 37.68
+[4006019929041] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.67
+[4006019929042] stats: [fight: rounds] fps 19.9 cpu 33.93 gpu 0.50 cmdbuf 10% skipped 0 draws 136 tris 13380 uniforms 40 texbinds 119 vbo 23
+[4006019929042] stats: [fight: rounds] heap 3714K linfree 9239K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006019929107] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 36.03
+[4006019929241] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.67
+[4006019929375] prof: [fight: rounds] hitch total 66.84 busy 41.93 ms largest actors 37.67
+[4006019929442] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 37.61
+[4006019929575] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.67
+[4006019929709] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.67
+[4006019929776] prof: [fight: rounds] hitch total 66.87 busy 41.96 ms largest actors 37.61
+[4006019929910] prof: [fight: rounds] hitch total 66.84 busy 41.94 ms largest actors 37.66
+[4006019929910] net: battle 200000030: rewardDone
+[4006019929944] net: battle 200000030 state Resume
+[4006019929944] battle: state Resume (active 1)
+[4006019929944] battle: left 200000030
+[4006019930044] prof: [fight: rounds] hitch total 67.03 busy 34.14 ms largest wait 32.89
+[4006019930044] stats: [fight: rounds] fps 21.0 cpu 31.04 gpu 0.50 cmdbuf 10% skipped 0 draws 109 tris 12196 uniforms 39 texbinds 94 vbo 18
+[4006019930044] stats: [fight: rounds] heap 3779K linfree 9239K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.9 h 0
+[4006019930211] prof: [fight: rounds] hitch total 66.89 busy 33.88 ms largest wait 33.01
+[4006019931047] stats: [fight: rounds] fps 28.9 cpu 5.39 gpu 0.51 cmdbuf 9% skipped 0 draws 109 tris 12196 uniforms 39 texbinds 94 vbo 18
+[4006019931047] stats: [fight: rounds] heap 4203K linfree 9175K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006019931147] prof: [fight: rounds] hitch total 66.90 busy 33.93 ms largest wait 32.98
+[4006019931314] prof: [fight: rounds] hitch total 66.99 busy 34.06 ms largest wait 32.93
+[4006019931414] prof: [fight: rounds] hitch total 66.92 busy 34.04 ms largest wait 32.88
+[4006019932016] prof: [fight: rounds] hitch total 66.89 busy 34.06 ms largest wait 32.82
+[4006019932050] stats: [fight: rounds] fps 25.9 cpu 9.26 gpu 0.50 cmdbuf 10% skipped 0 draws 126 tris 14230 uniforms 47 texbinds 108 vbo 26
+[4006019932050] stats: [fight: rounds] heap 4141K linfree 8630K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006019932183] prof: [fight: rounds] hitch total 66.84 busy 34.01 ms largest wait 32.83
+[4006019932250] prof: [fight: rounds] hitch total 66.85 busy 34.30 ms largest wait 32.55
+[4006019933086] prof: [fight: rounds] hitch total 66.86 busy 33.91 ms largest wait 32.95
+[4006019933086] stats: [fight: rounds] fps 27.0 cpu 7.91 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 14234 uniforms 47 texbinds 109 vbo 26
+[4006019933086] stats: [fight: rounds] heap 7367K linfree 10312K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006019933687] prof: [fight: rounds] hitch total 66.84 busy 33.89 ms largest wait 32.95
+[4006019934090] stats: [fight: rounds] fps 28.9 cpu 5.77 gpu 0.51 cmdbuf 10% skipped 0 draws 127 tris 14234 uniforms 47 texbinds 109 vbo 26
+[4006019934090] stats: [fight: rounds] heap 7008K linfree 10066K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006019934289] prof: [fight: rounds] hitch total 66.84 busy 33.88 ms largest wait 32.96
+[4006019934356] prof: [fight: rounds] hitch total 66.90 busy 33.99 ms largest wait 32.91
+[4006019935092] stats: [fight: rounds] fps 28.0 cpu 6.97 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006019935092] stats: [fight: rounds] heap 3715K linfree 9999K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006019936094] stats: [fight: rounds] fps 29.9 cpu 4.85 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006019936095] stats: [fight: rounds] heap 3715K linfree 9999K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006019937097] stats: [fight: rounds] fps 29.9 cpu 4.86 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006019937097] stats: [fight: rounds] heap 3715K linfree 9999K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006019938100] stats: [fight: rounds] fps 29.9 cpu 4.85 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14252 uniforms 49 texbinds 110 vbo 28
+[4006019938100] stats: [fight: rounds] heap 3715K linfree 9999K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,3.3 h 0
+[4006019938601] autotest: finished

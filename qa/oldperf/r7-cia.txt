@@ -1,0 +1,57 @@
+04e283cf7f12a142ec3f8aab1760ede55c651546
+r7-cia CIA SHA-256 f89712c2466f6c4ede896790002650731181976063f5218c568e7a0f221bb82b
+Raw log header 9295aa0b2974804756d44a5e17b24ef6be865e3c
+[4006019413527] boot: heaps 24576 KB + linear 24576 KB (commit free at start 61472 KB, 0 retries)
+[4006019413527] boot: Old 3DS, romfs 00000000
+[4006019413611] audio: DSP memory mapped
+[4006019413627] audio: ndspInit failed 0xD880A7FA (missing sdmc:/3ds/dspfirm.cdc?) - silent mode
+[4006019414396] shot: sdmc:/3ds/toontown3ds/shot_boot_top.bin ok
+[4006019414446] shot: sdmc:/3ds/toontown3ds/shot_boot_bottom.bin ok
+[4006019420425] stats: [idle] fps 29.7 cpu 0.00 gpu 0.50 cmdbuf 10% skipped 0 draws 124 tris 13807 uniforms 47 texbinds 105 vbo 29
+[4006019420425] stats: [idle] heap 3771K linfree 13231K vramfree 4194K toons 0 remote 0 pos 0.0,-20.0,3.3 h 0
+[4006019421428] stats: [idle] fps 29.9 cpu 5.06 gpu 0.50 cmdbuf 10% skipped 0 draws 134 tris 14489 uniforms 47 texbinds 115 vbo 29
+[4006019421428] stats: [idle] heap 2424K linfree 11892K vramfree 4194K toons 0 remote 0 pos 0.0,-20.0,3.3 h 0
+[4006019422431] stats: [run forward] fps 29.9 cpu 5.27 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 14214 uniforms 45 texbinds 111 vbo 27
+[4006019422431] stats: [run forward] heap 2424K linfree 11808K vramfree 4194K toons 0 remote 0 pos 0.0,-0.6,3.3 h 0
+[4006019423434] stats: [run forward] fps 29.9 cpu 4.83 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 14065 uniforms 43 texbinds 109 vbo 26
+[4006019423434] stats: [run forward] heap 2424K linfree 11808K vramfree 4194K toons 0 remote 0 pos 0.0,19.4,3.3 h 0
+[4006019424436] stats: [run forward] fps 29.9 cpu 4.73 gpu 0.51 cmdbuf 10% skipped 0 draws 127 tris 14065 uniforms 43 texbinds 109 vbo 26
+[4006019424437] stats: [run forward] heap 2425K linfree 12295K vramfree 4194K toons 0 remote 0 pos 0.0,39.5,0.0 h 0
+[4006019424524] shot: sdmc:/3ds/toontown3ds/shot_run_top.bin ok
+[4006019424575] shot: sdmc:/3ds/toontown3ds/shot_run_bottom.bin ok
+[4006019425439] stats: [running jump] fps 26.9 cpu 8.40 gpu 0.50 cmdbuf 9% skipped 0 draws 104 tris 13513 uniforms 39 texbinds 86 vbo 23
+[4006019425439] stats: [running jump] heap 2423K linfree 12267K vramfree 4194K toons 0 remote 0 pos 0.0,58.7,0.0 h 0
+[4006019425539] autotest: finished
+Unmapped VRAM Read32 count 1024
+shot_boot_bottom.png (320, 240) RGB extrema ((0, 0), (0, 0), (0, 0))
+shot_boot_top.png (400, 240) RGB extrema ((0, 0), (0, 0), (0, 0))
+shot_run_bottom.png (320, 240) RGB extrema ((0, 0), (0, 0), (0, 0))
+shot_run_top.png (400, 240) RGB extrema ((0, 0), (0, 0), (0, 0))
+r7-cover CIA SHA-256 447b15035cab39fa9dbe48d3fdba9601e5477be85089b942b80edd1964e661bb
+Raw log header 04e283cf7f12a142ec3f8aab1760ede55c651546
+[4006019839593] boot: heaps 24576 KB + linear 24576 KB (commit free at start 61472 KB, 0 retries)
+[4006019839593] boot: Old 3DS, romfs 00000000
+[4006019839677] audio: DSP memory mapped
+[4006019839693] audio: ndspInit failed 0xD880A7FA (missing sdmc:/3ds/dspfirm.cdc?) - silent mode
+[4006019840462] shot: sdmc:/3ds/toontown3ds/shot_boot_top.bin ok
+[4006019840512] shot: sdmc:/3ds/toontown3ds/shot_boot_bottom.bin ok
+[4006019846525] stats: [idle] fps 29.7 cpu 0.00 gpu 0.50 cmdbuf 10% skipped 0 draws 124 tris 13807 uniforms 47 texbinds 105 vbo 29
+[4006019846525] stats: [idle] heap 3771K linfree 13231K vramfree 4194K toons 0 remote 0 pos 0.0,-20.0,3.3 h 0
+[4006019847527] stats: [idle] fps 29.9 cpu 5.06 gpu 0.50 cmdbuf 10% skipped 0 draws 134 tris 14489 uniforms 47 texbinds 115 vbo 29
+[4006019847528] stats: [idle] heap 2424K linfree 11892K vramfree 4194K toons 0 remote 0 pos 0.0,-20.0,3.3 h 0
+[4006019848530] stats: [run forward] fps 29.9 cpu 5.27 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14143 uniforms 45 texbinds 109 vbo 27
+[4006019848530] stats: [run forward] heap 2552K linfree 11892K vramfree 4194K toons 0 remote 0 pos 0.0,-0.6,3.3 h 0
+[4006019849533] stats: [run forward] fps 29.9 cpu 4.80 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 14065 uniforms 43 texbinds 109 vbo 26
+[4006019849533] stats: [run forward] heap 2424K linfree 11808K vramfree 4194K toons 0 remote 0 pos 0.0,19.4,3.3 h 0
+[4006019850536] stats: [run forward] fps 29.9 cpu 4.77 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 14065 uniforms 43 texbinds 109 vbo 26
+[4006019850536] stats: [run forward] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 0.0,39.5,0.0 h 0
+[4006019850624] shot: sdmc:/3ds/toontown3ds/shot_run_top.bin ok
+[4006019850674] shot: sdmc:/3ds/toontown3ds/shot_run_bottom.bin ok
+[4006019851538] stats: [running jump] fps 26.9 cpu 8.39 gpu 0.50 cmdbuf 9% skipped 0 draws 99 tris 11015 uniforms 39 texbinds 84 vbo 23
+[4006019851539] stats: [running jump] heap 3393K linfree 12585K vramfree 4194K toons 0 remote 0 pos 0.0,58.7,0.0 h 0
+[4006019851638] autotest: finished
+Unmapped VRAM Read32 count 0
+shot_boot_bottom.png (320, 240) RGB extrema ((16, 255), (36, 255), (36, 255))
+shot_boot_top.png (400, 240) RGB extrema ((16, 255), (36, 255), (30, 255))
+shot_run_bottom.png (320, 240) RGB extrema ((0, 255), (9, 255), (1, 255))
+shot_run_top.png (400, 240) RGB extrema ((0, 251), (0, 251), (0, 255))

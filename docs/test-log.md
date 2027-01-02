@@ -7,6 +7,1030 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2026-12-19, playground Laff recovery on fix/safezone-laff
+
+Linux host build based on fd160883. The default c++ passed all 40 targets
+and the frame report tests in `sh tools/perf_test/round_host.sh` with the
+3ds-visual SD bake. The runner now starts Bash under sh. The initial run
+under dash failed on Bash syntax, and a different bake exceeded the ride
+preview size limit. No asset limits or assertions changed for those issues.
+
+The network capture checked empty SafeZoneManager messages, early and late
+generation, playground and interior travel, trolley instances, send retries,
+zero HP treasure requests, disconnect ordering, reset and district changes.
+The owner test checked HP through zero. The in-memory laff_loopback.py
+self-test passed with the pinned DC files. No live shard, Azahar or hardware
+run. The optional ARM compile was canceled while waiting for the shared
+lock. FPS, heap, linear and VRAM measurements are unavailable.
+
+### 2026-12-15, 60 fps travel and low-memory Central HQ
+
+Built the full installer from 76aee0d and verified its 8,362 files.
+The [full run ledger](dec15-frame-runs.md) records individual profiles,
+memory, frame starts, startup, rate changes, screenshots and earlier
+failures. These are Azahar measurements on a Mac. No physical console
+or public district was used.
+
+| Full stereo route | Target | Mean fps | Min fps | Late/starts | Heap KiB | Linear free KiB | VRAM free KiB | Peak command % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Old, 48 peers, two streets and HQ | 60 | 59.91 | 59.7 | 0/5163 | 9254 | 10374 | 4194 | 20 |
+| New, 48 peers, two streets and HQ | 60 | 59.91 | 59.6 | 0/5163 | 9406 | 8343 | 4194 | 25 |
+| Old, crowded low-memory HQ | 60 | 59.83 | 59.6 | 0/11283 | 9235 | 8240 | 4194 | 21 |
+| Old, saved rate after restart | 60 | 59.81 | 59.8 | 0/780 | 6490 | 11188 | 4194 | 8 |
+| Old, full CIA with older SD data | 60 | 59.91 | 59.7 | 0/2220 | 7925 | 11164 | 4194 | 9 |
+| Old, character creation and tutorial | 60 | 59.82 | 58.7 | 1/9779 | 10821 | 9872 | 4194 | 8 |
+| Old, mixed district, two returns | 60 | 59.89 | 59.7 | 0/3541 | 9218 | 10467 | 4194 | 15 |
+| Old, default, 48 peers | 30 | 30.00 | 29.8 | 0/2583 | 9954 | 9117 | 4194 | 25 |
+
+Each 60 fps row omits a startup window with two late starts. The 30 fps
+row had one late start in the omitted startup window. The saved rate
+test followed a 30 to 60 switch with one late start in its switch
+window. Heap is sampled peak and free memory is sampled minimum. In a
+separate capture run, both Central HQ doors were teal in both eyes.
+A few labels still overlap in the densest crowd. The separate 3DSX
+and synthetic high actor counts have different timing. See the ledger.
+
+### 2026-12-15, five local clients and covered butterfly loads
+
+Compared the installer from 0d1c482 with 963a972 on the same Mac in
+Azahar. Each muted, hidden launch used an isolated SD, data bundled
+in the title and working DSP. The harness closed its app and restored
+settings after every run. These are emulator results. No hardware or
+public district was used.
+
+A compiled handheld, the browser and three protocol peers advertising
+Mac, iOS and Android met in Central. The browser changed to VR and back.
+Each run checked badges, two trips out and back, and cleanup on departure.
+Loopy Lane (2226) used Playground by touch. Punchline Place (2301) used
+the pad. Both returned to 2000. To reproduce the timing check, use
+`python3 tools/perf_test/frame_report.py --check-streets-60 log.txt`
+on a capture of both crossings. The original New stereo run fails this
+check. Each candidate run passes it.
+
+All six runs targeted 60 fps. For each run the first reporting window
+had two late starts during startup. FPS and late starts in this table
+use the following 58 reporting windows, including both returns.
+Memory columns are peak sampled heap, minimum free linear and minimum
+free VRAM in KiB across the whole run. Stereo means slider 1.00.
+
+| Build | Azahar | Mean fps | Min fps | Late/starts | Heap | Linear | VRAM | Peak command % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 0d1c482 | Old 2D | 59.89 | 59.6 | 0/3481 | 9978 | 10030 | 4194 | 8 |
+| 0d1c482 | Old stereo | 59.88 | 59.7 | 0/3483 | 9977 | 10454 | 4194 | 15 |
+| 0d1c482 | New stereo | 59.85 | 59.0 | 2/3480 | 9124 | 8254 | 4194 | 19 |
+| 963a972 | Old 2D | 59.89 | 59.7 | 0/3481 | 9978 | 10030 | 4194 | 8 |
+| 963a972 | Old stereo | 59.89 | 59.7 | 0/3482 | 9978 | 10454 | 4194 | 15 |
+| 963a972 | New stereo | 59.89 | 59.7 | 0/3485 | 9118 | 8205 | 4194 | 19 |
+
+Before the change, loading all six wing models together coincided with
+20.78 and 20.84 ms frames under the loading card on New 3DS. At 60 Hz
+both models now use the existing staged loader. The host test checks
+finishing after each partial prefix of zero through five wing models.
+Both New returns were playable at 1008 ms versus 1008 and 1009 ms before.
+The New profile still requested CPU speedup and L2, used draw distance
+740 and kept full Cogs. Old kept draw distance 320. No sampled commands
+were skipped. No changes to formats, network messages or game clocks.
+
+Both installers passed the same 8362-file RomFS comparison, including
+the TMD, NCCH and IVFC checks. The 963a972 package retains the legacy
+64 MiB profile. The build emitted no source warnings. The toolchain
+linker warned about the missing GNU stack note in crtn.o.
+
+| File | SHA-256 |
+|---|---|
+| Previous CIA | `e0fae2153060eab46cb66c95a0c5bd1f11cb8df0e36644311f7aab9f2871e341` |
+| 963a972 CIA | `46993ccf02433a64756de0e951428b104991cd4e66f32a58d065abdcc7ebfc2d` |
+| Tested NCCH from 963a972 | `6c4d444691004659eb7943d05db52dc325477822afc4787165c0b7adb16d3b87` |
+| 963a972 3DSX | `7134fc49806db3b21ffecd212f000a0ceeb137710552cbdee38f1208f4424ff4` |
+
+**Old 3DS capacity checks at 963a972.** An isolated loopback fixture
+supplied 48 moving peers in Central, two appearances, one 5 Hz position
+stream per avatar. It filled the remote table on all three Central
+visits and cleared the crowd for each street. The live draw path picks
+the nearest eight. These are simulated messages, not 48 human players.
+The separate stress script draws every model directly and bypasses
+that selection. Timings below exclude the first reporting window.
+
+| Route | Target | Mean fps | Minimum | Late/starts | Heap | Linear | VRAM | Peak command % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Stress to 64, stereo | 60 | 52.40 | 29.8 | 232/1632 | 7396 | 11188 | 4194 | 71 |
+| 48 peers plus HQ, stereo | 60 | 59.76 | 54.5 | 5/5094 | 9150 | 10857 | 4194 | 24 |
+| 48 peers, stereo | 60 | 59.89 | 59.6 | 0/3484 | 9974 | 10857 | 4194 | 24 |
+| 48 peers, 2D | 60 | 59.88 | 59.7 | 0/3481 | 9977 | 10857 | 4194 | 12 |
+| 48 peers, stereo | 30 | 29.98 | 29.8 | 0/1746 | 9116 | 9169 | 4194 | 28 |
+
+The first sample recorded two late starts at 60 and one at 30.
+The 30 fps path still uses the original non-staged butterfly setup.
+
+The first capacity script exceeded the 191-character filter. Its final
+prefix matched extra steps and the expected four-zone route assertion
+failed. A separate check verified all eight crossings including four
+Loopy Lane HQ door transitions. All five late starts occurred around
+those doors. One occurred before cover as the HQ leaves loaded.
+The longest gap was five refreshes entering 2742. Interior work still
+needs attention. The first two loopback senders also reported writes
+during emulator shutdown. The later sender stops at test completion.
+
+A shorter filter restored the original street route. The stand-alone
+stress run stayed on time through the windows ending at 16 Toons.
+From the window ending at 32 it fell behind, reaching about 30 fps
+with 64, then recovered after the stress actors were removed.
+The 60 fps setting is a target, with no universal lock demonstrated.
+
+### 2026-12-12, Old 60 street returns and crossplay
+
+Compared the full install at d3cf6c0 with df90f53, 71707bf, 3672f28 and 5d48d22. All
+device-mode tests used the same Azahar installation, isolated SD, bundled
+data and DSP, muted and closed between launches. They measure emulator
+behavior. Native 3DS frame times and production district behavior are
+still unverified.
+
+**Street changes.** The local fixture used a returning Toon, Loopy Lane
+and Punchline Place. Each trip ended in the playground using touch and
+then the D-pad. Each build completed both returns. Hitches are frames
+of at least 50 ms. The four times below run from cover to playable, in
+travel order. Startup is excluded from late counts. All other intervals,
+including the loading card, count.
+
+| Old 60 build | Mean fps | Minimum | Late/starts | Longest in refreshes | Hitches | Playable ms |
+|---|---:|---:|---:|---:|---:|---|
+| d3cf6c0 | 59.49 | 55.9 | 7/2444 | 5 | 4 | 523, 732, 330, 734 |
+| df90f53 | 59.65 | 56.9 | 7/2450 | 4 | 1 | 523, 717, 314, 716 |
+| 71707bf | 59.68 | 57.9 | 8/2451 | 3 | 0 | 501, 715, 298, 719 |
+
+The new run shortened the worst stall but still missed refreshes. The
+street preview read both exteriors and all four anchor tables. Under
+memory pressure or a late worker the normal file reader remains available.
+Only the optional wings in the bundled Old 60 loading card stage their
+uploads. A ready scene finishes the remaining sets before reveal.
+
+**Host comparisons.** Verified 577 anchor files including the boot copy,
+with all 128 block lookups compared against the previous search. Across
+17 street files, 488 blocks, 3,395 flats and 13,168 boxes decoded identically.
+The parser made 5,907 reads compared with 51,225. Both versions rejected
+seven damaged samples. Snapshot tests covered empty, small, limit and
+oversized files, wrong paths and one-time ownership after unlink.
+Wing tests covered incomplete models, forced completion, cancellation
+and no partial rendering.
+
+A paired renderer replay of the identity transform optimization matched
+530,688 ordered draws including matrix upload bits across 5,760 camera
+frames and three eye positions. Model setups fell from 213,932 to 171,061
+and buffer binds from 213,828 to 169,721. The final renderer replay passed
+12,441 ordered submissions in 37 zones, 768 matrix cases and both vertex
+layouts. The 16-view sweep found no additional missing foreground chunk
+within 48 units and no change in interest IDs. As in the previous sweep,
+the uncapped host model had three New memory peaks per rate above the
+texture budget. This model omits device admission and retirement fences.
+
+**Private tutorial and street guards.** On a disposable loopback district
+the first world-only test used an unplayed Toon. Its tutorial instance
+isolated it from the browser in the playground. Creating a returning Toon
+first let the travel test exercise both streets on df90f53. A five-client
+run on 71707bf then checked live badge changes and both returns. The
+Loopy Lane load recorded a 62.94 ms frame, including 11.62 ms waiting for
+the last submitted frame in Zone::unload. That fence protects old meshes.
+
+With a fresh Toon and the full front end, 71707bf completed the Flunky
+battle and then stayed at HQ. The test was stopped after the failure
+was captured. The game compared street 61001 to local 20001 and suppressed
+all street exits. The test driver was also facing the wrong side of HQ.
+At 3672f28 the driver approaches from outside, and the game converts the
+server zone through the active tutorial map before checking the branch.
+The host test checks the player's street, another allocation, a tutorial
+interior, clearing the mapping, ordinary cells and a Cog floor. All five
+tutorial senders and generated script checks passed.
+
+The new full launch made a Toon, chose Play it, took task 101, defeated
+the Flunky, entered HQ through its real door, took task 110 and went out
+again. The script completed the Shticker Book and SpeedChat interactions,
+the district sent allDone, the HUD returned and zone 2000 became playable
+in 718 ms. This test positions the Toon near each interaction. It does
+not check manual navigation. The heaviest 392.84 ms pause occurred while
+creating the Toon on the body page. The first HQ visit and UI page
+changes also exceeded 50 ms. The complete tutorial is not a 60 fps lock.
+
+**Network.** Both the stock two-client test and the private Groups
+district used loopback only. The stock pair tested movement, stops,
+SpeedChat, emotes, animation, zone changes and reconnect. The Groups run
+paired Chromium, a host 3DS client and desktop, iOS and Android Python
+clients on this Mac. All agreed on badges, roster changes, handoff and
+final removal. The three Python clients each led once, and disconnect
+and same-Toon rejoin removed and restored badges. The web client changed
+to VR and back. The stock hash remained 547155168 and all five copies of
+groups.dc matched. Host platform and Groups suites passed, including late
+Join responses, travel cancellation and protocol numbering. At 3672f28
+the network suite passed 391 descriptor vectors, login, remote movement,
+two clients, ordinary reconnect and dynamic-zone reconnect.
+
+**Packaging.** The final packaged code is 5d48d22. The linker reported the
+devkitARM crtn.o GNU-stack warning, with no warnings in game source. The
+full CIA contains 8,362 RomFS files including 8,197 game files, 164 boot
+files and one marker. TMD, NCCH, RomFS and IVFC checks passed. Its startup
+profile is 268 MHz, no L2, Legacy 64 MB, with DSP. The build uses the same
+bake and the same network definitions. The title tested was extracted
+from the verified CIA.
+
+**Occupied streets.** During a later five-client test on the same
+loopback district, one block in Loopy Lane and two in Punchline Place
+were Cog-owned. On 3672f28 the synchronous building loads recorded
+217.28 and 434.56 ms frames under the loading card. With 5d48d22 the
+Cog models and sign use unbuffered absolute reads before their existing
+contiguous payload read. The same two loads recorded 167.18 and
+367.70 ms. Both runs reported the same 30 models in order with identical
+triangle, batch, texture and linear memory counts. No building load
+failed. The four cover-to-playable times were 504, 717, 587 and 715 ms
+before and 497, 716, 536 and 716 ms after. These are single observations.
+The occupied streets still exceed the refresh budget. Never compare these
+with the empty fixture as if they were the same workload. A host replay
+with address and undefined-behavior sanitizers compared the two stdio
+modes on 82 building and sign models. All 410 seeks and 12,428,680 bytes
+matched. Both live runs completed both playground returns, saw both
+browser headset changes and cleared remote state at disconnect.
+
+The strict frame report at 58a7f2c requires a single completed 60 fps
+run, captures off, all seven motion steps after startup and no late
+starts. Tests reject switches, missing coverage, shots, truncated runs
+and late stress windows. It correctly rejected the 71707bf 64-Toon
+stress test and the shortened New route without a right turn. At
+3672f28 the performance and host suites passed again, including
+30/60 player movement, both TTC HQ probes, 576 installed point tables,
+three sets of 441 floor samples and the two-eye GPU retirement cases.
+
+**Controls and fidelity.** The first control launch was stopped before
+testing because macOS marked the hidden application active. The retry
+passed the mute and background checks. On the final title, the D-pad and
+A changed 30 to 60, touch returned it to 30, and a separate change to
+60 persisted into the next launch. SELECT showed Old 3DS, 59.8/60 fps
+and zero late starts in the captured 60-start window. Both closed TTC HQ
+entrances had visible teal leaves, bars and surrounding brickwork in both
+eyes. The mid and far playground views also had separate left and right
+captures. The option was returned to 30 before the default-rate check.
+Memory for the renderer and the network protocol were unchanged by the
+stdio change. The sampled heap varies with live scene state.
+
+The complete CIA SHA-256 is
+`f6c0a53a1f7aa34c08616bc50d78be932babf121f3f604e071e9d2ea7929c935`.
+The corresponding development 3DSX SHA-256 is
+`52017156fc961dafee8dd4678e3bc7581b0a48accfc6ca67f4e873b977b5e14b`.
+
+**Final movement results.** On 5d48d22 Old 60 the seven-step motion
+check returned 59.80 fps and 0/780 late after startup. Maximum stereo
+with the same steps, strides and eight extra Toons returned 59.82 and
+0/1,141. The separate crowd route recorded no late starts in 720
+intervals with 8, 16, 32 and 48 synthetic Toons. At 64 it recorded 11
+late out of 169 and 56.07 fps with a lowest sample of 53.8, then one
+late start in the following walk window. Those stress actors all draw
+deliberately. They do not represent a measured 64-player network session.
+The restored Old 30 target recorded 0/570 late after startup. The New
+profile requested CPU speedup and L2.
+The New 60 stereo motion and stride check returned 0/960 late and
+59.82 fps after startup. New 30 recorded 0/570 late at 29.91 fps
+after startup with eight extra Toons.
+
+The Old 60 four-Cog fixture with maximum stereo completed Sound,
+Drop and the rounds check. Its 3,178 intervals after startup included
+two late starts. Mean fps was 59.77 and the worst interval was two
+refreshes. The private district and Azahar were closed. Azahar settings
+matched the original backup byte for byte and the scratch DSP and
+test server files were gone.
+
+**Azahar measurements.** Mean and minimum fps use all one-second samples,
+including startup. Late starts and the longest gap in refreshes exclude only
+the first sample. The last three columns are peak heap and minimum free
+linear memory and VRAM, all sampled in KiB. Screen captures, mixed rates
+and avatar construction are functional checks. Their numbers include time
+spent writing screenshots or building models. A step label is the current
+step at sample end.
+
+| Build | Device and target | Exercise | Mean | Min | Late/starts | Gap | Heap | Linear | VRAM |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| d3cf6c0 | Old 60 | Four Cog battle | 59.72 | 57.1 | 2/3178 | 2 | 7565 | 9355 | 4194 |
+| d3cf6c0 | Old 60 | Motion + 8 to 64 | 59.63 | 57.6 | 5/1856 | 2 | 6309 | 11444 | 4194 |
+| d3cf6c0 | Old 60 stereo | Motion + 8 | 59.78 | 59.1 | 0/1141 | 1 | 6295 | 11444 | 4194 |
+| d3cf6c0 | New 60 stereo | Motion | 59.77 | 59.1 | 0/840 | 1 | 6794 | 10547 | 4194 |
+| d3cf6c0 | Old 30 | Motion + 8 | 29.93 | 29.9 | 0/570 | 2 | 6601 | 9756 | 4194 |
+| d3cf6c0 | Old 60 | Street fixture | 59.49 | 55.9 | 7/2444 | 5 | 9061 | 11737 | 4194 |
+| df90f53 | Old 60 | Motion + 8 to 64 | 59.59 | 56.8 | 6/1855 | 2 | 6314 | 11444 | 4194 |
+| df90f53 | Old 60 | Street fixture | 59.65 | 56.9 | 7/2450 | 4 | 9081 | 11737 | 4194 |
+| df90f53 | Old 60 | New Toon, wrong route | 59.49 | 42.9 | 3/3403 | 9 | 7562 | 11475 | 4194 |
+| df90f53 | Old 60 | Two clients | 59.72 | 57.1 | 6/3472 | 4 | 10292 | 10360 | 4194 |
+| 71707bf | Old 60 | Motion + 8 to 64 | 59.50 | 56.7 | 9/1852 | 2 | 6310 | 11444 | 4194 |
+| 71707bf | Old 60 | Four Cog battle | 59.77 | 58.9 | 1/3179 | 2 | 7819 | 9355 | 4194 |
+| 71707bf | Old 60 stereo | Motion + 8 | 59.77 | 58.8 | 0/1141 | 1 | 6667 | 11355 | 4194 |
+| 71707bf | New 60 stereo | Motion | 59.75 | 58.7 | 0/840 | 1 | 7560 | 10547 | 4194 |
+| 71707bf | Old 60 | Street fixture | 59.68 | 57.9 | 8/2451 | 3 | 9148 | 11737 | 4194 |
+| 71707bf | Old 60 | Five clients | 59.66 | 57.0 | 11/3470 | 4 | 9930 | 10286 | 4194 |
+| 71707bf | Old 60 | Tutorial blocked | 59.42 | 37.9 | 16/13890 | 23 | 10594 | 10128 | 4194 |
+| 3672f28 | Old 60 | Fresh tutorial | 59.17 | 37.9 | 22/9796 | 23 | 10594 | 10128 | 4194 |
+| 3672f28 | Old 60 | Five clients | 59.13 | 36.3 | 11/3440 | 26 | 9930 | 10710 | 4194 |
+| 5d48d22 | Old 60 | Five clients | 59.19 | 37.9 | 11/3442 | 22 | 9501 | 10710 | 4194 |
+| 5d48d22 | Old 60 stereo | Four Cog battle | 59.72 | 56.9 | 2/3178 | 2 | 7820 | 9355 | 4194 |
+| 5d48d22 | Old 60 | Meter capture | 59.50 | 58.9 | 0/120 | 1 | 6314 | 11444 | 4194 |
+| 5d48d22 | Old 60 | Motion | 59.74 | 58.9 | 0/780 | 1 | 6314 | 11444 | 4194 |
+| 5d48d22 | Old 60 stereo | HQ captures | 59.29 | 50.4 | 3/4118 | 10 | 7919 | 11479 | 4194 |
+| 5d48d22 | Old 60 | Motion + 8 to 64 | 59.40 | 53.8 | 12/1849 | 2 | 7396 | 11444 | 4194 |
+| 5d48d22 | New 30 | Motion + 8 | 29.93 | 29.9 | 0/570 | 2 | 6477 | 9042 | 4194 |
+| 5d48d22 | New 60 stereo | Motion | 59.75 | 58.6 | 0/960 | 1 | 6387 | 9042 | 4194 |
+| 5d48d22 | Old 30 | Motion + 8 | 29.93 | 29.9 | 0/570 | 2 | 6361 | 9756 | 4194 |
+| 5d48d22 | Old 60 stereo | Motion + 8 | 59.77 | 58.7 | 0/1141 | 1 | 6310 | 11444 | 4194 |
+| 5d48d22 | Old 30/60 | Pad + touch | 34.63 | 27.5 | 4/141 | 10 | 7064 | 10506 | 4194 |
+| 5d48d22 | Old 60/30 | Save 30 | 38.83 | 29.4 | 1/59 | 4 | 6295 | 10506 | 4194 |
+| 5d48d22 | Old 30/60 | Save 60 | 44.63 | 30.1 | 2/103 | 10 | 6637 | 11257 | 4194 |
+
+### 2026-12-12, Old 3DS frame budget and stereo
+
+All game timing results here are from Azahar with isolated SD directories.
+Each launch used the muted, hidden app bundle and closed before the next.
+The connectivity tests used local fixtures. A physical console and the
+production shard remain unverified. A 60 fps target does not guarantee an
+uninterrupted refresh on the device.
+
+**Scenery and actors.** Two development 3DSX runs used the same SD bake,
+camera inputs and disabled captures, first the previous build and then
+the new detail and visibility settings before the shorter shaders.
+Across 13 ordinary motion samples after startup the renderer averaged
+124.69 then 67.54 draws, 13,580 then 9,533 triangles, 107 then 57 texture
+binds and 3.32 then 2.53 emulated CPU ms. Both started 780 frames with
+zero late. Across the complete warm script, including artificial loads
+through 64 actors, late starts fell from 91/1,770 to 5/1,857. Separate
+64-actor windows averaged 30.2 then 58.1 fps. These deliberately exceed
+the normal visible peer count. None of the performance changes reduce the
+number of peers or the animation clock.
+
+**Image checks.** In the same TTC mid and far cameras the shorter shaders
+changed 19 and 41 of 96,000 pixels respectively versus the preceding
+visibility build. Only one pixel changed by 16 or more channel levels.
+Checked both eyes at full slider, the textured outside HQ door, the ramp
+and a distant Cashbot HQ view. The comparison across eight fixed views also
+covered Silly Street and Donald's Dock. A distant fence loses sharpness
+at the lighter detail level. Screenshot writes and scripted moves between
+zones are deliberately included only in the capture rows below.
+
+**Host checks.** The 16-location sweep ran 14,400 camera frames and
+8,000 additional frames switching profiles during streaming. The floor
+underfoot remained high detail. No visible foreground chunk within 48
+units was lost against the matching reference. Server interest IDs
+remained identical during switches. The old profile at 60 averaged
+69 world draws and 9,440 triangles before individual batch culling,
+the new one 61 and 8,885, and the pressure setting 57 and 8,629.
+At 240 units the shorter horizon removed 458 further distant chunk
+submissions for about three triangles saved per frame. Kept 320.
+The host-only model of unrestricted publication still exceeded 8 MiB
+of zone textures for three New samples at each rate on Loopy Lane.
+It omits device admission and retirement fences. This remains a New
+hardware check. Old profiles stayed below that limit.
+
+The renderer stub replayed 12,441 ordered submissions in 37 zones.
+Combiner setups fell from 10,577 to 1,732 and model setups from 5,424
+to 4,321 across all meshes. The conservative bounds check covered
+2,712 nonempty meshes with both relative and absolute indices. Zone
+validation passed 1,014 floor samples and 426 malformed fixtures.
+Four TTC orbit runs had zero missing resident chunks across 3,600
+samples. The anchor parser matched 577 current and 115 legacy files.
+Host animation tests covered 2,442 clips, 79,234 key pairs, 143,500
+loop checks, 8,100 stereo poses and jittered 5 Hz movement. The host
+UI test matched 512 rounded highlights with zero warm trigonometric
+calls. The performance and round host suites passed.
+
+**Packaged tests.** Timing runs disable screenshots. Tables use all
+one-second samples for average and minimum fps. Late/start counts exclude
+the first sample, which includes boot. Hitches count profiler records
+at or above 50 ms. The maximum is the largest logged hitch.
+Memory is peak regular heap used, minimum linear free and minimum VRAM
+free in KiB. Development runs used silent mode.
+The full installers exercised DSP with the emulator output muted.
+CIA rows are the first package before sound read-ahead. Final rows
+use the same bake with read-ahead enabled on Old 60.
+
+| Old 60 unless specified | Samples | Mean | Min | Late/starts | Hitches | Max ms | Heap | Linear | VRAM |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Development reference motion | 32 | 56.97 | 29.9 | 91/1770 | 0 | 0 | 5375 | 10268 | 4194 |
+| Development motion 1 | 32 | 59.55 | 56.8 | 8/1853 | 0 | 0 | 4934 | 11956 | 4194 |
+| Development motion 2 | 32 | 59.64 | 56.8 | 5/1857 | 0 | 0 | 5004 | 11956 | 4194 |
+| Reference views (capture) | 120 | 58.71 | 15.1 | 17/7035 | 17 | 834.85 | 5473 | 10804 | 4194 |
+| Lighter views (capture) | 120 | 58.80 | 16.4 | 16/7043 | 15 | 751.28 | 5437 | 12328 | 4194 |
+| Shader views (capture) | 90 | 58.40 | 17.9 | 15/5255 | 14 | 1453.87 | 5509 | 11407 | 4194 |
+| Stereo views (capture) | 15 | 59.17 | 50.9 | 1/831 | 2 | 176.18 | 4935 | 11956 | 4194 |
+| CIA 30 to 60 (capture) | 3 | 44.63 | 30.1 | 2/103 | 5 | 138.47 | 6346 | 11315 | 4194 |
+| CIA motion and stress | 32 | 59.52 | 56.8 | 8/1853 | 0 | 0 | 6314 | 11444 | 4194 |
+| CIA stereo motion | 20 | 59.78 | 59.1 | 0/1141 | 0 | 0 | 6310 | 11444 | 4194 |
+| CIA New 60 stereo | 15 | 59.81 | 59.5 | 0/840 | 0 | 0 | 7560 | 10547 | 4194 |
+| CIA street returns | 42 | 59.43 | 55.9 | 10/2441 | 4 | 79.64 | 9061 | 11737 | 4194 |
+| CIA four Cogs | 54 | 59.45 | 55.9 | 18/3165 | 0 | 0 | 7566 | 9355 | 4194 |
+| CIA debug (capture) | 3 | 59.60 | 59.2 | 0/120 | 1 | 126.32 | 6309 | 11444 | 4194 |
+| CIA 60 to 30 | 3 | 38.50 | 29.4 | 1/59 | 2 | 68.73 | 6294 | 10506 | 4194 |
+| CIA Old 30 motion | 20 | 29.93 | 29.9 | 0/570 | 0 | 0 | 6602 | 9756 | 4194 |
+| Final motion and stress | 32 | 59.57 | 57.6 | 7/1854 | 0 | 0 | 6310 | 11444 | 4194 |
+| Final four Cogs | 54 | 59.72 | 57.1 | 2/3178 | 0 | 0 | 7820 | 9355 | 4194 |
+| Final street returns | 42 | 59.46 | 55.9 | 9/2442 | 4 | 79.59 | 9022 | 11737 | 4194 |
+| Final stereo motion | 20 | 59.77 | 58.9 | 0/1141 | 0 | 0 | 6309 | 11444 | 4194 |
+| Final stereo four Cogs | 54 | 59.72 | 57.1 | 2/3178 | 0 | 0 | 7819 | 9355 | 4194 |
+
+**Final installer.** With the DSP running, ordinary movement averaged
+59.8 fps at 2.57 emulated CPU ms with 0/780 late starts. The 8, 16, 32
+and 48 synthetic actor windows averaged 59.77 fps with 0/720 late. The
+64-actor test averaged 57.73 with 6/174 late and a further late start in
+the following walk sample. The live visibility limit remains eight peers.
+Full-slider movement including eight actors had 0/1,141 late starts.
+The SELECT display showed 59.8/60 and 0/60 late during the HUD check.
+
+In a local four-Cog battle with movies and sound, the largest sampled
+audio work fell from 21.6 to 0.1 ms after the worker began reading the
+next effect. Late starts fell from 18/3,165 to 2/3,178. The final run
+averaged 59.77 fps after warmup with a 58.8 low. Peak regular heap grew
+by 254 KiB. The separate full-slider battle also had 2/3,178 late
+starts and no logged hitch. ASan and UBSan checks matched all 175 eligible short sound
+files byte for byte, with separate cancellation, generation reuse,
+zero-length and oversize tests.
+
+The local travel fixture confirmed both returns to TTC from Loopy Lane
+and Punchline Place by touch and pad. The final load-to-playable times
+were 732 and 736 ms. All four logged hitches followed loading cover,
+with a maximum of 79.59 ms. No parse failure, reconnect or crash.
+Test real SD latency, loaded districts and both eyes on a physical unit
+before drawing conclusions about a lock. Azahar GPU readings around
+0.5 ms cannot establish hardware cost.
+
+The single-install build retained Legacy 64 MB, 268 MHz, no L2 at boot
+and the existing 8,197 game and 164 boot files plus the full-game marker.
+Verified the CIA content hashes and RomFS against the source tree.
+Tested the extracted title from that CIA. Game code ends at `6009108`.
+The CIA is 1,267,360,704 bytes with SHA-256
+`a9e702da52ff0d78f34068b6d7b2157fdfdcfe98324b05e26471551fce4ad441`.
+
+### 2026-12-12, timed healing and consecutive HQ frames
+
+These follow-up measurements use Old 3DS mode in Azahar. No physical
+console, deployed shard or user account was involved. The installable CIA
+and the development 3DSX in the entry below are unchanged. Azahar was
+muted, hidden and closed after each run. The original profile matched
+byte for byte at the end.
+
+**Healing.** The unmodified development 3DSX at 60 used a copy of the
+complete SD data and a loopback server. A local fixture ran the stock
+SafeZoneManagerAI enter/exit methods and DistributedToonAI healing
+methods from the reference checkout, with an asyncio timer in place of
+the Panda task manager. The original 30-second interval was preserved.
+There was one enter event. From -1 the server sent HP totals 0, 1, 2 and
+3 at elapsed times 30.00, 60.00, 90.00 and 120.01 seconds. The client sent
+Sad at -1 and Happy at +1 while standing still. The bottom-screen captures
+showed the frown at -1 and 0, then positive Laff. Walking and running did
+not reassert Sad. This checks one healing sequence on the reference logic.
+The affected account on the deployed server still needs confirmation.
+
+**Shadow.** A separate diagnostic 3DSX sampled the previous frame after
+the GPU fence. The only rebuilt objects were main and autotest. It used
+a second pose with drop shadows disabled as a control. No capture hook or
+control rendering was added to the shipping code. A loopback character
+stood at TTC node b (17.5, 7.6, 4.03) with normal idle animation. The
+camera looked from (22.5, 16.5, 8.2) to (17.5, 7.6, 5.2).
+
+For each target, sampled 360 consecutive frames with shadows and 360
+control frames. Each sample was the green channel of a 96 by 48 rectangle
+starting at (152,128). Of 3,108 stable control pixels above 100, 920
+darkened by at least 8 at the median with shadows. At both 30 and 60,
+919 stayed dark in every frame. One value at (204,152) near a moving
+foot varied. No full shadow dropout. Both sets of 360 frames had 360
+distinct samples. The measurement covers that viewpoint and character.
+Other angles, actors, walking and real-device depth precision remain open.
+
+All reported windows include image writes and diagnostic capture overhead.
+Memory figures are KiB. The last columns give regular heap peak and minimum
+free linear memory and VRAM.
+
+| Old mode test | n | Mean fps | Min | Hitches | Worst ms | Heap | Linear | VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Timed healing and capture, 60 | 107 | 58.92 | 36.8 | 18 | 125.66 | 6186 | 9990 | 4194 |
+| Shadow and control, 30 | 35 | 29.72 | 26.7 | 6 | 142.23 | 6629 | 10194 | 4194 |
+| Shadow and control, 60 | 35 | 59.23 | 53.8 | 6 | 119.07 | 6630 | 10194 | 4194 |
+
+### 2026-12-12, animation, Laff, shadows and optional 60 fps
+
+Runtime through 2b21633 on top of 6a1fec0. The one-install build uses the
+same game data, title ID 000400000F7A3D00 and Old 268 MHz Legacy 64 MB
+profile. New 3DS requests CPU speedup and L2. The devkitARM build with
+`make -j3` reported ELF text/data/BSS 2466944/143488/1370348 bytes and the
+existing GNU stack warning. Built via `tools/release/build_one_scan_cia.sh`
+with DATA pointing at the previous complete bake. On creation and again
+using `tools/release/verify_content.py --extract`, all 8,362 RomFS files,
+TMD, NCCH RomFS and IVFC hashes passed. The two SHA-256 values are
+
+* Standalone CIA (1267352512 bytes)
+  `f1e569596af52dc9e78a4fd58e74a95cc444d63046ca4bad15d8cb1c9ca2eaba`
+* Developer 3DSX
+  `8502db189d67ff78da19e50145774bba7114831e6b2a9bbefdc648e942a6d71d`
+
+**Host results**
+
+* With TT_DATA set to the current bake, `bash tools/perf_test/round_host.sh`
+  passed 25 checks. `bash tools/perf_test/run.sh` passed, including the
+  pacing report and capture parity. The mock VBlank test detected exactly
+  one forced overrun in 3,600 frames. Tested suspension, counter wrap,
+  failed submission, saved values, missing files and malformed input.
+* `python3 -B tools/anim_test/run.py` under ASan and UBSan compared 79,234
+  frame pairs from 2,442 clips, 143,500 loop samples, 4,076 resident
+  comparisons and 8,100 cached poses at 30 and 60 Hz with both eyes.
+  Checked 5 Hz peer movement with jitter, turns, reverse, stops, slot reuse,
+  tunnels and scripted poses. The admission test peaked at 4,000,128 bytes
+  of linear memory. The optional regular heap arena uses 1,600 KiB plus
+  its index. The current 78 motion files fit in 1,581,184 bytes.
+* In a separate host replay with the real Toon cache, the prior local run
+  went backward on 120 of 300 frames with a one-frame worker delay. Cached
+  playback matched the expected source time on 4,500 samples at 30 Hz and
+  9,000 at 60 Hz across local run, walk, reverse, remote run and NPC idle
+  with 1, 2 and 4 frame delays. No draw-time file reads or extra linear
+  allocations for those clips. A further 900,000 mixed-rate samples
+  matched, alternating 29.91 and 59.82 Hz every 109 frames and injecting
+  50 ms and 100 ms steps every 73 and 181 frames respectively. Streaming fallback can still hold a pose
+  while waiting for a new pair.
+* `tools/collision_test/run.sh` passed terrain and assembled TTC checks.
+  Both rates reached both indexed HQ triggers and matched the original
+  jump arc at shared timestamps. A separate 120,000-frame 30 Hz TTC
+  comparison matched movement, door probes, network poses and camera
+  bit for bit with FP contraction disabled. With native Mac contraction
+  the largest difference was 0.000081 units or less. Measured opaque mesh
+  overlap under a 1.3-unit disk on the HQ approach at (12,35) and (12,39).
+  The previous flat card intersected at 5.4% and 4.6% of sampled points.
+  Slope projection reduced both to zero. The four flat entrances were
+  clear before and after. This test cannot identify a particular live NPC.
+* `tools/nettest/run_tests.sh` passed 391 DC vectors, two clients, estate,
+  and reconnect from static and dynamic zones. A local web browser and the
+  sanitizer-built C++ client passed `tests/crossplay-local.mjs` with dog
+  DNA, reciprocal motion and stops, SpeedChat, emote, animation, travel,
+  return and reconnect. No DC changes. `tools/perf_test/laff_loopback.py`
+  passed its in-memory self-test.
+* Controller navigation passed 194 checks. The options handler was also
+  exercised with Debug visible and hidden. Host tests for Toon Escape,
+  diving, Cog Thief, vines and racing checked taps between ticks and time
+  scaling. Reference checks included 405 Toon Escape frames and 12 courses,
+  150 diving frames, 18 Cog Thief cases, 40 vine jumps and six 300-frame
+  kart traces. Worst kart deviation was 0.02491 against a 0.04 tolerance.
+
+**Emulation only**
+
+Azahar with the verified extracted CIA unless noted, muted and hidden
+during tests and closed between launches. The blank SD profile lacks DSP firmware, so those runs
+used silent mode. The 3DSX reported unavailable DSP memory. Networking
+used local fixtures. These are arithmetic means and minima of all reported
+one-second windows, including startup, load cards, capture and mixed-rate
+windows. Hitches are profiler events. The last three columns are peak
+regular heap use and minimum free linear memory and VRAM in KiB.
+
+
+| Profile and test | n | Mean fps | Min | Hitches | Worst hitch ms | Heap | Linear | VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Old 6a1fec0, four HQ views | 99 | 29.85 | 26.8 | 4 | 142.76 | 4727 | 11026 | 4194 |
+| Old dev preview, pad and touch captures | 6 | 34.45 | 26.9 | 8 | 142.45 | 5359 | 11018 | 4194 |
+| Old dev preview, 30 to 60 | 3 | 48.60 | 30.1 | 2 | 66.6 | 5360 | 11018 | 4194 |
+| Old dev preview, motion and stress 60 | 32 | 56.97 | 29.9 | 0 | 0 | 5375 | 10268 | 4194 |
+| Old dev 3DSX, both street returns 30 | 43 | 28.61 | 15.4 | 15 | 549.25 | 5819 | 12168 | 4194 |
+| Old, switch 30 to 60 with capture | 3 | 44.43 | 29.5 | 5 | 142.42 | 6311 | 11018 | 4194 |
+| Old, motion and stress 60 | 32 | 56.98 | 29.9 | 0 | 0 | 6672 | 10268 | 4194 |
+| Old, Laff and travel captures 30 | 44 | 29.63 | 26.0 | 11 | 171.72 | 9073 | 10745 | 4194 |
+| Old, Laff reconnect 30 | 20 | 29.95 | 29.9 | 0 | 0 | 8453 | 12005 | 4194 |
+| Old, both connected returns 60 | 42 | 59.27 | 53.9 | 7 | 79.64 | 9073 | 10745 | 4194 |
+| Old, four Cogs 60 | 54 | 59.78 | 57.9 | 0 | 0 | 8679 | 8933 | 4194 |
+| New, stereo movement 60 | 15 | 59.75 | 58.7 | 0 | 0 | 7334 | 11060 | 4194 |
+| Old, eight offline arrivals with captures 60 | 73 | 58.14 | 50.0 | 22 | 189.07 | 7820 | 11069 | 4194 |
+| Old, legacy SD and DSP travel 30 | 42 | 29.78 | 28.0 | 8 | 96.27 | 9104 | 10529 | 4194 |
+| Old, switch 60 to 30 | 3 | 38.40 | 29.4 | 2 | 76.72 | 6311 | 11018 | 4194 |
+| Old, four HQ views and two ramps 30 | 149 | 29.84 | 26.8 | 6 | 158.71 | 6327 | 11026 | 4194 |
+| Old, four Cogs 30 | 54 | 29.92 | 29.9 | 0 | 0 | 8776 | 8933 | 4194 |
+| New, stereo legacy SD and DSP travel 30 | 42 | 29.79 | 28.0 | 8 | 96.32 | 9574 | 9893 | 4194 |
+| Old, loopback character near HQ 30 | 29 | 29.74 | 27.0 | 2 | 142.19 | 7871 | 10194 | 4194 |
+
+The touch toggle in Options & Districts saved 60, survived a relaunch
+and later saved 30. The preview 3DSX also toggled with the D-Pad and
+returned to 30 by touch. Use `tools/perf_test/frame_report.py` to inspect
+the pacing lines in a completed autotest log. They count late frame
+intervals, including those spent loading and writing images.
+
+* `only idle,run forward,run + turn right,running jump,walk (B),camera orbit (L),reverse,stride:,stress`
+  with `shots off` on Old. The 13 post-startup samples before stress averaged
+  59.82 fps, low 59.8 with 0 late in 780 starts. The 8, 16, 32 and 48
+  synthetic Toon steps added 720 starts without a miss. The 64-Toon
+  developer load reached 1,025 draws and about 53k triangles. It averaged
+  30.2 with 89 late in 91 starts, with two more late starts on exit.
+  Ordinary peer drawing still has the eight-nearest cap. New with full
+  stereo averaged 59.83 after startup, low 59.8 and zero late in 840
+  starts in its separate movement script without stress.
+* `tools/perf_test/four_cogs.py --movies` verified both attack requests,
+  effects, both movie acknowledgements, rewards and exit at each rate.
+  At 60 the 53 windows after startup averaged 59.81 fps, low 59.8
+  and zero late in 3,180 starts. The 30 fps comparison had zero late
+  in 1,590 starts after startup.
+* The accelerated Laff loopback fixture saw Sad at -1 and Happy at +1.
+  Healing went through 0 to 1 then 27/42, including after defeat on a
+  return. Five enter/exit calls covered TTC, 2226, TTC, 2301 and TTC.
+  A forced drop at -1 re-registered with a new manager on reconnect.
+  Both street returns showed 27/42. No live server or user account was used.
+* Both connected returns took 724 ms from cover to playable at 60 with
+  no capture. Nine of 2,434 post-startup intervals were late. The largest
+  logged hitch was 79.64 ms in the place change. `travel.py --titles`
+  confirmed eight arrivals, all four HQ endpoints, touch and D-Pad
+  Playground actions and both interior map titles. In Old mode with
+  legacy SD files and DSP, nominal 30, both returns took 754 ms. The
+  preceding candidate measured 753 and 752 ms. New requested speedup
+  and L2 with slider 1.00. Both profiles using the existing SD reported
+  mapped DSP memory, ndspInit OK, music and sound effects. Output was
+  muted, so there was no listening test.
+* Four TTC corner views retained the teal doors. Three top screens were
+  pixel identical to the previous build. In the fourth, 207 RGB pixels
+  changed, confined to the feet and shadow (x 172 to 225, y 151 to 178).
+  Two extra ramp views showed a shadow. A temporary loopback fixture
+  generated DistributedMickey at b to b in 2000. Both the meet shot
+  facing the HQ and a close pose facing the character showed the same
+  grounded shadow. Static shots cannot rule out intermittent flicker.
+  Azahar closed after each run and the original settings matched byte
+  for byte at the end.
+
+**Needs hardware check.** On a physical Old and New 3DS, check sustained
+motion, heat, full-stereo pacing, DSP sound, HOME Close, actual SD latency,
+the specific HQ corner flicker and the reported persistent sad state with
+the affected account. The emulator cannot establish a guaranteed 60 fps
+lock. No binary upload, public release or live deployment.
+
+### 2026-12-12, near textures, HUD and travel pacing
+
+Runtime through d6cad72, atlas recipe dc74a27 and suite 186b2d6. Built with
+devkitARM and citro3d 1.7.1. ELF text/data/BSS 2457344/143488/1369452 bytes.
+The startup object still emits the GNU stack note warning. The new CIA is
+1267348416 bytes with program ID 000400000F7A3D00 and SHA-256
+`552c4782c32f32b24c447b4d0bee57e66966e569b178c393eac83541c4c1761e`.
+The developer 3DSX has SHA-256
+`e238c891ff62591e15f4f7496abed7ac86fc6af54a2796d7779bb9d5a223d0b7`.
+Verified the Old 268 MHz / Legacy / 64 MB profile, DSP and VRAM mappings,
+New speedup service, TMD and RomFS hashes, and every one of 8362 files
+on creation and again when extracting the NCCH for Azahar.
+
+**Host.** All 23 round_host checks and perf_test/run.sh passed with the
+new data, including VBlank overruns, worker timeout, prop cancellation,
+concurrent timing, file fallbacks, Laff gaps, stereo names, travel and
+capture selection. With ASan and UBSan the threaded destination comparison
+matched normal loading in 37 zones, including trigger records, collision
+counts and 441 cell probes per zone. A separate host test cleared the first byte of
+the embedded TTC1 collision magic in a temporary copy of 2000.tz. Normal
+and prepared loads both rejected the bad data in eight cycles, each followed
+by a successful prepared load of 2200.tz. A fresh sanitizer build paired with
+the web client via tests/crossplay-local.mjs on loopback. Dog DNA, movement
+both ways, stops, SpeedChat, emotes, animation, travel, return and reconnect
+passed. No change to DC files or network code.
+
+**Bakes.** Replayed 23 accepted zones byte for byte, ran all three
+test_near_detail.py tests with the complete data and compared against
+the previous CIA. 1681 native crops and 149 signs changed in 673 chunks.
+The signs went from 922112 to 1958144 texels in existing pages.
+80048920 neighboring pixels across four mip levels decoded identically.
+The 23 zones kept their combined 447812736 bytes, geometry and draw
+budgets. All 37 kept their visibility, trigger, collision and floor
+sections. The TTC playground retained its previous HQ door fix.
+
+**Zone tests.** Six format tests passed. All 37 final zones passed the
+sanitized loader and floor tests, with 1014 floor samples and 426
+malformed files. Retain tests passed. For both device profiles, the
+host TTC camera test found zero missing resident chunks in 900 samples
+on each of two completion schedules. Peaks were 132 draws and 14984
+triangles on Old, 136 and 14999 on New. Plans matched the previous
+data for eight views in TTC, Silly Street and Donald's Dock. This does
+not rule out missing meshes with slower storage.
+
+**Azahar.** Muted background app, one process per run. FPS columns are
+mean and minimum logged windows. Memory is sampled peak regular heap
+and minimum free linear and VRAM in KiB. Hitches include screenshot reads
+where enabled. Empty cards have no external game data or DSP firmware.
+Older cards retain both. Local fixtures only.
+
+| Profile and workload | Samples | FPS | Low | Hitches | Heap | Linear free | VRAM free |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Old, older data, cache trial | 42 | 29.43 | 20.4 | 7 | 7441 | 10529 | 4194 |
+| Old, older data, prop trial | 42 | 29.56 | 24.9 | 8 | 7441 | 10529 | 4194 |
+| Old, older data, table trial | 42 | 29.72 | 26.6 | 7 | 7441 | 10529 | 4194 |
+| Old, older data, travel with DSP | 42 | 29.76 | 27.9 | 8 | 7505 | 10529 | 4194 |
+| Old, empty, travel with captures | 42 | 29.60 | 26.0 | 12 | 7474 | 10745 | 4194 |
+| Old, empty, TTC and HQ | 44 | 29.87 | 26.9 | 2 | 6043 | 11001 | 4194 |
+| New, older data, same views in stereo | 45 | 29.75 | 25.8 | 2 | 6505 | 11139 | 4194 |
+| Old, empty, four Cogs and rewards | 54 | 29.91 | 29.9 | 0 | 7175 | 8933 | 4194 |
+| Old, developer 3DSX on older data | 43 | 28.63 | 15.4 | 16 | 4634 | 12168 | 4194 |
+| Old, empty, HQ entry and exit, travel | 73 | 29.36 | 25.7 | 22 | 6220 | 11069 | 4194 |
+| New, older data, travel with DSP in stereo | 42 | 29.78 | 28.0 | 8 | 7973 | 9893 | 4194 |
+| Old, empty, Silly Street and Dock views | 70 | 29.71 | 25.0 | 8 | 6247 | 11147 | 4194 |
+
+The first three Old trials used the earlier CIA's game data with new
+executables. The first added pacing, HUD layout and a 1536 KiB cache.
+The second added prop streaming and building snapshots. The third
+prepared destination tables on departure. Their worst travel stalls
+were 463.95, 196.55 and 146.43 ms. The finished CIA also prepared raw
+collision and cached the building shell. The older-card Old run loaded
+1624368 bytes in 542 ms at boot using 1600 KiB of extra regular heap.
+The minimum free linear memory and VRAM matched the previous CIA.
+
+Old mode, local travel with DSP and screenshots off, previous CIA
+49b2a857 vs this CIA. Times in milliseconds. Playable is measured from
+loading cover until the stream is ready. It excludes the teleport movies.
+
+| Route | Previous playable | Current playable | Previous worst cover frame | Current worst cover frame |
+| --- | ---: | ---: | ---: | ---: |
+| Loopy Lane | 985 | 558 | 498.24 | 96.31 |
+| Playground by touch | 1356 | 753 | 555.99 | 62.89 |
+| Punchline Place | 621 | 370 | 287.97 | 79.53 |
+| Playground by pad | 1354 | 752 | 555.37 | 62.88 |
+
+The previous 43 samples averaged 28.56 fps with a low of 12.0. This
+run had no recorded hitches during play or departure. All eight were
+on cover or arrival. The empty-card capture run reached playable after
+741 ms on both returns. Captures themselves can cause extra hitches.
+The development 3DSX used external data and completed both returns
+in 971 and 1005 ms. Its results use different scenery.
+
+TTC near and the HQ exterior were byte-identical to the previous top
+screen captures on Old and in both eyes on New. The close-up showed a
+teal double door with vents. The bottom screen changed at the Laff digits.
+New mode requested CPU speedup and L2 and used its longer view distance.
+Both online returns completed in full stereo. The Old offline route
+also reached all eight expected arrivals with four correct HQ door
+endpoints and matching interior map titles. The Old battle fixture ran
+both movies, acknowledged the reward and exited to play without a
+logged hitch.
+
+These are local emulator and host results. Physical installation, hardware
+frame pacing, actual audio, HOME Close during a read, sustained play on
+slower storage and live crossplay still need hardware checks.
+
+### 2026-12-12, complete single-install CIA
+
+Built the ARM client at 0fd6455 and used the one-scan packaging changes in
+7679a8f. ELF text/data/BSS were 2448272/143476/1367008 bytes. The linker
+warning about the GNU stack note in the startup object remains. The CIA is
+1267340224 bytes, SHA-256
+`49b2a85712badb62f99fdc1e21dce18e9d7f9329d69daec25acea0a31b99c7b0`.
+Program ID 000400000F7A3D00 matches the previous CIA. Verified the 268 MHz,
+Legacy, 64 MB profile, DSP and VRAM mappings and New 3DS speedup service.
+
+Verified all 8197 data files, 164 boot files and the full-game marker
+against the final inputs, including 37 zone and minimap sets, 539 interior
+sets, the TTC point file at both runtime paths, updated Toon heads and lashes,
+and rental suit textures. Verified TMD, NCCH RomFS and IVFC hashes and
+rejected simulated single-bit changes to the superblock and file data.
+This checks consistency, not signatures. The staging tests passed, as did
+round_host.sh on the packaged data and the worker open and data path tests
+under AddressSanitizer and UndefinedBehaviorSanitizer.
+
+Ran the verified NCCH extracted from this CIA in muted, hidden Azahar.
+The empty profile had test commands and local connection settings but no
+game assets or DSP firmware. It selected silent mode. The older profile
+retained its original SD assets and firmware. Every CIA run reported
+bundled game data. Memory columns are peak heap and minimum free linear
+and VRAM in KiB. FPS values are the mean and low of logged samples.
+
+| Mode and workload | Samples | FPS | Low | Hitches | Heap | Linear free | VRAM free |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Old, empty, TTC and HQ | 44 | 29.84 | 26.9 | 2 | 4443 | 11001 | 4194 |
+| New, older data, same views, stereo | 45 | 29.72 | 25.3 | 2 | 4905 | 11139 | 4194 |
+| Old, empty, online returns with captures | 44 | 28.26 | 11.0 | 15 | 5787 | 10478 | 4194 |
+| Old, empty, two battle rounds | 54 | 29.89 | 29.4 | 0 | 5575 | 8933 | 4194 |
+| Old, older data, online returns with DSP | 43 | 28.56 | 12.0 | 13 | 5905 | 10529 | 4194 |
+
+In the Old profile, the top screen at the exterior Toon HQ close-up
+matched the detailed reference byte for byte. Both New stereo images
+showed teal doors and a readable sign with the older data still on SD.
+New requested CPU speedup and L2 with slider 1.00. Both runs with DSP
+firmware logged music and SFX playback. Output was muted throughout.
+
+The loopback fixture exercised the touch return from Loopy Lane and
+the pad return from Punchline Place, with two completed teleports and
+no disconnect or crash on each run. The zone loader reported playable
+times of 1309/1342 ms with captures and 1356/1354 ms on the older card
+profile without captures. These exclude parts of the teleport sequence.
+The separate four-Cog fixture completed two rounds, acknowledged both
+movies and the reward, then returned to play.
+
+Compatibility check outside the delivery package, Azahar Old mode:
+the rebuilt developer 3DSX selected development mode and completed
+both returns on the original SD data. Over 43 samples it averaged
+28.41 fps, low 15.0, 16 hitches, peak heap 4352 KiB, minimum linear
+free 12168 KiB and minimum VRAM free 4194 KiB. Both playable times
+were 1038 ms. This used different assets than the CIA.
+
+These tests used local fixtures. Installation on a real console, physical
+frame pacing, audio quality, live crossplay and real storage latency still
+need hardware checks.
+
+### 2026-12-12, visual update and legacy SD compatibility
+
+Built CIA and 3DSX at client 238c2b6. The optional TTC pipeline is
+c67922a. The CIA retained its legacy 268 MHz, 64 MB profile with DSP
+mapping. No source warnings. The startup object still lacks a GNU stack
+note. ELF text/data/BSS in bytes were 2447592/143476/1367000.
+
+Azahar Old mode, extracted CIA, identical six poses in TTC. The first
+four were ttc_near, ttc_mid, ttc_far and ttc_tree. The final two were
+the outside of Toon HQ and a close view of the doors. Each run recorded
+99 frame rate samples, averaging 29.76 fps with a low of 26.6 and six
+hitch entries. Memory columns show peak heap and minimum free linear
+and VRAM in KiB. UI time is the mean of the profiler's UI averages.
+
+| Client and SD | UI ms | Heap | Linear free | VRAM free |
+| --- | ---: | ---: | ---: | ---: |
+| ce8cc6c with old v2 | 1.10 | 3183 | 14198 | 4194 |
+| ce8cc6c with previous v3 TTC | 1.09 | 3833 | 11965 | 4194 |
+| 238c2b6 with visual update | 0.46 | 3874 | 11445 | 4194 |
+
+The first run used the regular profile with DSP. The two v3 runs used
+a temporary SD copy without DSP firmware, so both ran silent. An initial
+custom path attempt was stopped before the comparison because custom
+storage was off. All settings restored. Use the two v3 rows for timing.
+The Map destination faces now submit 11 quads in place of 328 strips.
+The buttons and single-line tags reserve 32 and 1 KiB of linear memory.
+The map key and sprite tests passed, as did the existing strip fallback.
+
+The exterior HQ lettering, shutters, brick edges and shop doors were
+distinct in the updated captures. On the six equally framed views,
+masked grayscale Laplacian variance (near_views.detail) was 1.91,
+1.34, 1.58, 1.77, 4.67 and 2.77 times the old v2 capture respectively.
+These are local contrast measurements. They do not measure visual quality.
+The HQ crop has less high-frequency contrast than the previous v3 bake
+but lower reconstruction error relative to its source.
+
+The four tunnel tiles grew from 10752 to 36864 total texels on existing
+pages. Source alignment retained the HQ margins. File size stayed
+10256128 bytes. Compared with the previous v3 zone, all far meshes,
+positions, indices, colors, collision, triggers and draw counts matched.
+Of adjacent tiles checked on the six pages, 39 texels differed in RGB
+at the last mip due to shared ETC blocks. Alpha and the first three
+mips of adjacent tiles matched. Four pipeline tests passed. Door probes,
+13 floor samples and 12 malformed cases passed. ASan/UBSan camera sweeps
+had zero missing resident chunks over 900 positions per profile and
+schedule, both alternating and next-frame reads. Draw/triangle peaks
+were 132/14984 Old and 136/14999 New, unchanged from the v3 control.
+
+Compared 86 pairs of old and current Toon parts. Legacy eye, pupil and
+open lash slots were recovered without changing the current parts.
+Older lashes hide on blink because the closed shape is absent. Legacy
+ground flags matched 26 near batches across five playgrounds. Host
+animation, transition, memory, battle effects and network suites passed.
+All 391 descriptor vectors passed. The local browser and host 3DS client
+exchanged movement, stops, dog DNA, SpeedChat, emotes and animation,
+then traveled, returned and reconnected. No live shard was involved.
+
+Additional Azahar runs with the new executables. Memory in KiB as above.
+
+| Mode and scenario | Mean fps | Low | Heap | Linear free | VRAM free |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Old CIA, online travel with captures | 27.78 | 6.6 | 5169 | 10512 | 4194 |
+| New 3DSX, stereo tree and tunnel | 29.67 | 25.3 | 3621 | 11849 | 4194 |
+| Old CIA, older SD, run and near view | 29.78 | 26.9 | 2456 | 14168 | 4194 |
+
+On the isolated SD image, Loopy Lane by touch and Punchline Place by
+pad both returned online to TTC. The 43 travel samples include four
+loads, 20 hitch records and screenshot I/O. The lowest window includes
+a 1258 ms covered place change. Arrival was playable after 2345 and
+2312 ms respectively. New mode requested speedup and L2, reported
+740 draw distance and full Cogs, and captured distinct frames for both
+eyes with the slider at 1.00. The 3DSX ran silent. The older SD run
+used the extracted CIA and logged DSP music and effects with Azahar
+muted. Each of those last two runs logged two hitches.
+
+Repeated the Old mode online route with screenshots off and identical
+updated SD data on each extracted CIA. Each produced 43 samples and
+completed both returns. One earlier attempt stopped at startup when the
+helper could not confirm an inactive emulator. The retry ran hidden.
+
+| Client | Mean fps | Low | Hitches | Heap | Linear free | VRAM free | Return by touch / pad, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ce8cc6c | 27.92 | 6.6 | 17 | 5060 | 10482 | 4194 | 2344 / 2311 |
+| 238c2b6 | 28.00 | 6.6 | 14 | 5027 | 10512 | 4194 | 2345 / 2312 |
+
+The transition cost is present with either executable on the updated
+data. The earlier v2 run took 1023 / 1064 ms on a different SD profile.
+
+Needs hardware check on Old and New for load times, SD throughput,
+moving ground and signs, eyelids, stereo comfort, sound, busy maps and
+frame pacing. No console or live service verification.
+
+### 2026-12-12, online Playground return and legacy TTC exterior
+
+Built CIA and 3DSX from ce8cc6c. The previous build's fault address and
+return address matched a null animation name passed to strcmp during
+teleport cover. Reproduced the invalid read on the host under ASan.
+The sender test now checks that the covered frame sends nothing and
+TeleportOut and TeleportIn still reach the wire. Host network, local
+browser crossplay, transition, animation, battle and memory checks passed.
+
+In Azahar Old mode with the older SD data, the extracted CIA connected
+to a local fixture. Playground returned from Loopy Lane (2226, touch)
+and Punchline Place (2301, pad) to TTC (2000). Both reached teleport
+completion with a new online interest. The initial test expected the
+Loopy branch ID 2200. The actual tunnel exits into cell 2226. The
+corrected checker passed the capture and rejected seven altered logs.
+The 43 frame rate samples averaged 28.35 fps with a low of 15.8 across
+travel and loading. Hitches remain. DSP music and effects started with
+the emulator muted. A second run using the 3DSX and
+`tools/perf_test/loopy.py --playground OUT` passed both returns
+with zero emulator panics. The 3DSX logged unavailable DSP memory
+and ran in silent mode.
+
+Separate Old mode captures showed teal doors at both outside TTC HQ
+entrances with the v2 zone. Close textures still look soft. The 49
+samples averaged 29.84 fps with a low of 26.8. On the host the runtime
+filter removed one opaque batch each from v2 near and the bundled
+fallback, and none from v3. Center rays reached textured surfaces
+on both doors at each available level of detail. No hardware test.
+Check the exact SD version, both entrances, warp, sound and frame
+pacing on Old and New hardware.
+
+### 2026-12-12, mixed client and storage checks
+
+Built the CIA and 3DSX from client code 63d3283. The CIA profile check
+reported Legacy, 268 MHz, no L2 at startup, 64 MB and DSP access. The ELF
+has 2438880 bytes of text, 143476 data and 1366968 BSS. The toolchain
+startup object still warns about a missing GNU stack note.
+
+The host network suite passed 391 descriptor vectors. The sibling web
+test `node tests/crossplay-local.mjs` used headless Chromium, a loopback
+district and the host C++ client. It checked dog DNA, moving positions,
+reset, stop, heading, SpeedChat, animation messages, travel from TTC to
+Donald's Dock and back, then reconnect using the same Toon. A separate
+local run coalesced peer fields into message 121 over 25 ms and passed
+the same checks. Older clients paired with the opposite current client
+also passed the shorter spawn, movement and disconnect test.
+
+The 37-zone host sweep checked 1014 floor samples and 426 damaged files.
+On the same 64 delayed-read TTC schedules as the prior build, 141 of
+57600 samples lacked an in-cone mesh, down from 200. See the Old and
+New breakdown below. No new emulator, hardware or live server test.
+Check real frame pacing, audio and gameplay on both models.
+
+### 2026-12-12, Old playground turn coverage
+
+Host simulation against 08728c9 with staged TTC 2000.tz and mocked 3DS
+jobs. The five camera orbits at 2 degrees per frame with one FIFO job
+completed every 1 through 16 frames went from 105 to 46 Old frames
+missing at least one in-cone mesh out of 14400. New stayed at 49.
+Batched completions stayed at 13 Old and 33 New. Across 1522 runs
+including reverse turns, alternate speeds, headings, shifted completions
+and nearby positions, 69 improved and none had more missing frames.
+Read counts, requested bytes and close detail matched in every run.
+Slow reads can still expose missing chunks.
+
+The synthetic FIFO order test caught the original ordering. The updated
+fence, retain and two-schedule TTC orbit tests passed with ASan and
+UBSan. Old and New each passed both 900-frame orbit schedules with zero
+misses. The zone translation unit compiled for ARM with warnings as
+errors. No emulator or device run here. FPS, heap, linear memory and
+VRAM require hardware checks.
+
+### 2026-12-12, merged GPU retirement and loading changes
+
+The host performance suite passed, including street input parity with
+capture on and off, and wait plus sync reporting. ASan and UBSan retain
+and TTC orbit checks passed on the staged 2000.tz. Old and New each
+had 0/900 samples missing a resident chunk, peaking at 132 and 136 draws
+and 14984 and 14999 triangles respectively. Seven changed translation
+units compiled for ARM. A separate mock with immediate staged reads,
+two eyes and delayed frees found no premature frees. That schedule
+showed one missing frame in 900 for each profile at (101, -117), also
+seen on 74045fc. No emulator or hardware run here. Frame times, heap,
+linear memory and VRAM still require hardware measurement.
+
+### 2026-12-12, exterior door landings on 3260780 plus the walk-out change
+
+The host C++17 `ttc_links` test passed under ASan and UBSan on refreshed
+and October SD data. An independent host sweep of 564 staged exterior
+door triggers and 563 October triggers found floor and no wall push over
+0.1 units or trigger overlap at the endpoint with the player's 2.8-unit
+capsule. With some streets still on the October data, the previous camera
+ray sent 52 exits onto missing floor and Dock HQ door 0 to a floor 14 units below. The refreshed
+headings now stay intact. Only Dock HQ door 0 and 1200 blocks 17 and 18
+needed a lateral adjustment. October Dock HQ data has duplicate decal
+anchors, so both doors share a safe fallback until the points are refreshed.
+No live AI, Azahar or console run. Old and New 3DS frame time, heap, linear
+memory and VRAM need hardware checks.
+
+### 2026-12-12, far cover integration from 3260780 and 3a759f3
+
+Host C++17 with ASan and UBSan passed the retain cache, autotest capture
+parity and [TTC orbit](../qa/oldperf/FLICKER.md) checks. The six zone
+unit tests passed, along with the runtime checks for refreshed 2000
+and 1000. On 900 orbit samples per profile, Old peaked at 909,576 geometry
+bytes, 7,044,096 texture bytes, 132 draws and 14,984 triangles. New peaked
+at 925,884 bytes, 7,579,328 bytes, 136 draws and 14,999 triangles.
+These are separate maxima from the host planner. The retain and capture
+tests and the orbit counts also passed after aligning tracing to the last
+eye, checking loader capacity before eviction, and deferring over-budget
+reads while an upload or retired mesh still occupies space. No Azahar or console
+run of this integration. FPS, heap, linear memory and VRAM need hardware checks.
+
+### 2026-12-12, kart shop door pairing on 1baa048 plus the routing change
+
+The host C++17 `tools/perf_test/ttc_links.cpp` regression failed on 1baa048
+when leaving zone 8501. With the fix it passed under ASan and UBSan on
+the local SD test copy. Both 8000 and 8501 used indices 1 and 2. Ordinary
+single-digit block triggers stayed unindexed. A separate host probe checked
+all four walk-out endpoints for floor, wall push and trigger overlap using
+the October Speedway and shop collision files. No live AI, Azahar or console
+run. Old and New 3DS frame time, heap, linear memory and VRAM need hardware checks.
+
 ## How to run the automated pass
 
 1. Create an empty file `sdmc:/3ds/toontown3ds/autotest`. In Azahar that is
@@ -1074,3 +2098,2272 @@ exceed the provisional 15k/150 frame envelope; validate actual culling and Old 3
 performance before accepting that target. Exact install, expected log lines,
 manual multiplayer/gag/Circuit checks and remaining visual gaps are in
 `docs/design/racing.md`'s Azahar checklist.
+
+## 2026-10-27 - Linux rig: front end and Toontorial against the live server (Azahar)
+
+Build: `claude/work` at the commit containing this entry, devkitARM 16.1.0 (devkitpro/devkitarm
+image layers), zero warnings in source/. Emulator: Azahar 2126.2 Linux AppImage under Xvfb,
+**Old 3DS mode**, 1x, software GL. Server: local stock Open Toontown (`setup_linux.sh`; astrond
+built from Astron master, Panda fork 0661574). SD data: fresh `bake_sd_all.sh` (992 MB).
+Not hardware; GPU timing is not representative. Audio silent (no DSP firmware).
+
+- **Front end** (`autotest_fe`): title (original logo), connect, Pick-a-Toon, Make-a-Toon
+  species/body/colour/clothes/Pick-a-Name/typed name, create, Skip, TTC.
+  TTC after entry: 29.9 fps, cpu 4.8 ms, 88-94 draws, 10.5-12.1k tris, heap 3.5 MB,
+  linear free 15.4-15.7 MB, VRAM free 4.2 MB.
+- **Server unreachable**: Backoff screen now reads "Can't reach the server"; title shows
+  `127.0.0.1:7198`. 30 fps.
+- **Toontorial** (`autotest_fe` + `tutorial`): Tom's interior and Mickey's intro, Tom's quest,
+  door to the street, Flunky battle (throw, squirt, reward), HQ Harry, HQ back door, tunnel,
+  `allDone`, Toontown Central. Three stalls were found and fixed on the way (reward
+  acknowledgement, Flunky id not cleared, tunnel target 0 vs the exit guard). Street:
+  27-30 fps, 25 draws, 7.3k tris. TTC after: 29.9-30 fps, 83 draws, 11.2k tris, cmdbuf 12%.
+- **Offline world script** (no server): moves, tabs, padnav: 27-30 fps, 172 draws,
+  13.3k tris, heap 3.3 MB, linear free 18.8 MB, VRAM free 4.2 MB.
+- **Online world script** (`autotest`, `AI_MINIGAME_ID=8`), steps 0-163 in three chunks:
+  every step ran; teleports arrived in 2519, 1000 (boat + swim), 5000, 3000, 11000-13000,
+  10000; factory boarded (`elevator: riding to zone 61001`) after restoring the elevator
+  anchors, and every factory entity step logged its action. The test toon (15 laff, no
+  gags) went sad in the street battle and the factory battle. TTC 29.9 fps / 156 draws /
+  14.6k tris; 64 stress toons 29.9 fps / 955 draws / 57.8k tris; factory 21-30 fps with
+  screenshots on. Heap ≤ 4.0 MB, linear free ≥ 13.8 MB, VRAM free 4.2 MB.
+- Issues left: none blocking in these flows; see docs/PROGRESS.md "Known issues".
+
+## 2026-10-27 (later) - Linux rig: SD v3 zones/pooled interiors, factory, Cog building win
+
+Build: `claude/work` at the commits of this entry, devkitARM 16.1.0, zero warnings in source/.
+Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**, 1x, OpenGL (llvmpipe).
+Server: local stock Open Toontown with `AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1
+AI_MINIGAME_ID=8`. SD data: the 2026-10-27 bake, repacked to TZ v3 + pooled interiors
+(603 MB). Not hardware; GPU timing is not representative. Audio silent.
+
+- **TZ v3 / pooled interiors**: 2000, 1000, 5000, 3000, 1100, 2100-2300 stream from v3 files;
+  interiors 2519, 2521, 2522, 8501, 2625 load from `textures.ttp` (2519: 21 textures,
+  262 KB linear, 267-284 ms load vs ~200 ms before; inside the door fade). Screenshots of
+  DG, the Gag Shop, pet shop, kart shop and tailor show correct textures. Host zone_test
+  (C++ loader) passes on 2100/2000 as v2 and v3, including the new pool corruption cases.
+- **Factory** (`go factory` .. `factory: exit`, shots off): every entity step, room battle,
+  foreman won (`level: 11500 defeated -> zone 11000`), back in Sellbot HQ. 26-30 fps,
+  heap 4.0 MB, linear free 11.9-13.4 MB, VRAM free 4.2 MB. Before the fix, each Cog death
+  hitched 275-292 ms (`largest dact`, lose model loaded on the main thread).
+- **Cog building** (1100, 3 floors): three battles, two interior elevator rides, reward,
+  back on 1108, `cog building 401000063: victor ready`. 29.9 fps in the interior, cpu 4 ms,
+  heap 3.3 MB, linear free 17.7 MB. No hitch in any battle (before: ~140 ms at every
+  face-off). Three earlier runs were stuck on floor 1 (elevator never matched / never
+  boarded / boarded while opening) and were then ejected for heartbeat timeouts (345).
+- **Clerk camera**: Gag Shop and tailor sessions frame the clerk over the toon's shoulder
+  (screenshots); the kart session in the script closes too quickly to show it.
+- Host suites rerun: nettest (all), zone_test (2100, 2000, unit), cog_attacks_test,
+  padnav_test (118 checks), battle_validate (3.94 MB of 4 MiB).
+- **Cashbot mint** (`go mint` .. `mint: boss`, after a Cog building chunk): boarded
+  (`elevator: riding to zone 61000`), all 12 pieces walked, room battle, boss won
+  (`level: 12500 defeated -> zone 12000`). 29.9-30.6 fps walking and fighting (dips to 14
+  at entry and 5.5 for one second in the post-win zone load, both behind the loading
+  fade); heap 3.6 MB, linear free 9.5-16.1 MB, VRAM free 4.2 MB.
+- **Heartbeat ejections (345)**: five runs. Log clock vs wall clock: in the facilities the
+  emulator averaged ~35% of real time (DA office: 182 emulated s in ~520 real s), so the
+  client's 10 s (emulated) heartbeats arrived more than 60 real seconds apart. Rig limit, not
+  a client bug; the local server now takes `ASTRON_HEARTBEAT_TIMEOUT_MS` for such runs.
+- **DA office** (`go da office` ..): boarded (`elevator: riding to zone 61000`), floor walked,
+  laser field (3 tile hits, hazard fired), security camera, room battle. 30 fps, 87 draws,
+  10.4k tris, heap 3.5 MB, linear free 9.2 MB. The next-floor step found no floor elevator
+  (the toon never moved), then the run was ejected (345) at the boss step with a 300 s
+  heartbeat timeout: emulated time had stopped for over 5 minutes.
+- A street load still takes 1.0-1.3 s on the main thread (inside the teleport fade).
+
+## 2026-10-27 (round 4) - DA office won, dynamic-zone reconnect (Azahar 2126.2, Old 3DS, Linux/Xvfb)
+
+Build `20d4701`, live local server (`AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1 AI_MINIGAME_ID=8`,
+`ASTRON_HEARTBEAT_TIMEOUT_MS=300000`).
+
+- **Last round's DA office result was invalid.** Its log shows `connection closed by server`
+  8 s after boarding (Astron 345, the rig's emulated-time stall), then a reconnect *into zone
+  61000*: the AI had already deleted that stage, so the "floor" had no Cogs, no elevator and
+  incoming bytes stayed flat (8902 B) for the rest of the run. The "missing floor elevator"
+  was this, not an elevator bug.
+- **Forced drop** (`drop at da office: lasers`): `zone 61024 is dynamic and dies with us;
+  rejoining at zone 13200`, reconnect in 2 s, `rejoined at zone 13200`, teleport into the
+  Lawbot courtyard, controllable (screenshot). No crash or PARSE line.
+- **DA office end to end** (`go da office` .. `da office: boss`): floor 1 walked, lasers,
+  security camera, room battle won, `requestBoard floor elevator` → seat 0 → `riding to the
+  next floor, zone 61048` → floor 2's elevator → zone 61054 → boss battle (Legal Eagles) won
+  in two rounds → `StageReward` → `level: 13300 defeated -> zone 13000`. 26-30 fps
+  (10 fps for one second at a floor load, behind the elevator fade), 15-68 draws, ≤ 8.0k
+  tris, heap 3.4-4.0 MB, linear free 9.5-16 MB, VRAM free 4.2 MB. No PARSE/EJECT lines.
+- Found there: the Lawbot HQ arrival started 68 units up and fell (the reset used the DA
+  office's collision); fixed in `20d4701`.
+- nettest: all pass, with a new dynamic-zone drop case.
+
+## 2026-10-27 (round 5) - country club, Cogdominium, Speedway race (Azahar 2126.2, Old 3DS, Linux/Xvfb)
+
+Live local server (`AI_DEV=1 AI_DEV_STRONG=1 AI_DEV_WEAK_COGS=1 AI_MINIGAME_ID=8`,
+`ASTRON_HEARTBEAT_TIMEOUT_MS=300000`), SD data from the 2026-10-27 bake (TZ v3), `shots off`.
+
+- **Country club** (build `2189004`, `go country club` .. `club: exit`): kart to zone 61000,
+  floor 1 walked (maze, moles, golf green), room battle won, floor elevators 61018 → 61024 →
+  61030 → 61036 (floor 5), president-room battle won in three movies, `CountryClubReward`,
+  `level: 10600 defeated -> zone 10000`. About 30 fps; up to 177 draws / 14.2k tris; heap
+  3.9 MB, linear free >= 11.0 MB, VRAM free 4.2 MB. Floor changes: 0.2 s + 0.4 s main-thread
+  hitches (`.tlf` and rooms), inside the elevator panel. The driver rode floors 2-4 without
+  walking them (elevators are never locked); now explicit in `8db542f`.
+- **Cogdominium** (build `8db542f`): field office 2103 block 3 → maze (seed 14 Cogs, 9 coolers;
+  throws, Cog hits, exit) → suite battle won → `BuildingReward` → `victor ready` →
+  `becomingToonFromCogdo`. 30 fps, 57 draws, 9.3k tris, heap 3.6 MB, linear free 14.5 MB.
+  Then a 345 (emulated time ~9 min behind wall time); the reconnect rejoined street 2103.
+- **Speedway, before the fix** (build `8db542f`): Practice race on Screwball Stadium, the kart
+  averaged ~20 u/s, never finished a lap; the AI ended the race after ~5 min (kickSlowRacers).
+  Cause: flat 10% wall friction per contact frame (fixed in `7c1eae7`).
+- **Speedway, a drop mid-race** (build `7c1eae7`): a 345 in the rules phase; after the reconnect
+  the client rebuilt the dead race and acked its barrier → Astron 117 eject. Fixed in `183e02b`.
+- **Speedway, after both fixes** (build `183e02b`): owned kart → Practice block → barriers →
+  laps at 41.7 s and 41.8 s (lap 1 includes the grid) → lap 3 → authoritative result → back in
+  8000 with 20 tickets. 29.9 fps average, 25.0 minimum; ≤ 55 draws / 9.0k tris; heap 3.4-3.5 MB,
+  linear free 17.3 MB. No PARSE/EJECT lines.
+- Host: racing_test (all parts, now with wall-contact vectors and the disconnect reset),
+  nettest (all 5 groups) pass.
+- **Sellbot VP, three attempts** (builds `bfafa3f`, `17438b9` (Null audio sink), `9252e56`): every
+  one hit the rig's emulated-clock stall within seconds of the lobby or of `boss: phase Elevator`
+  in office 61049 (one: boarding ≈ 20:07, Astron 345 at 20:20:07, ~5 s of emulated time between).
+  Boss assets loaded (388 KB linear, 28.6 KB collision heap; 0.34 s load hitch at office entry).
+  No boss round was reached; VP/CFO/CJ/CEO stay unverified in an emulator.
+
+## 2026-10-28 - bottom-screen UI pass (Azahar 2126.2, Old 3DS, Linux/Xvfb)
+
+Shared local server on 7198 (another agent's, `AI_DEV_STRONG`), fresh accounts per run. SD data:
+the perf tree's 2026-10-27 set (no `interiors/`), plus `.tmap` minimaps baked for this pass
+(`bake_minimap.py`, all 26 exterior zones) into a private overlay dir. Bottom screens decoded
+from render-target dumps.
+
+- **Map tab / book Map page** (builds `aa9c67e`..`25910eb`): TTC, Silly Street, Donald's Dock
+  and Daisy Gardens show the baked map, the anchor markers (HQ, shops, trolley, fishing,
+  tunnels) and the legend; Silly Street shows "Playground". A fresh toon (no
+  `setTeleportAccess` entries) saw every other hood greyed and Go Home greyed (no
+  EstateManager on the stock server). Autotest runs keep hoods open: `move: teleport` (DD) and
+  `teleport DG` worked. Map tab 29.9 fps, 115 draws, 11.9k tris, heap 3.2 MB, linear free
+  15.6 MB, VRAM free 4.2 MB.
+- **Toon tab**: a finished task reads "COMPLETE!  Ride on the trolley / Return to: HQ Officer /
+  Toon HQ, Any Street, Any Neighborhood".
+- **Options page**: Stereo, Detail, Music, Sound, Quit; the Debug/Test-toon rows are hidden
+  until SELECT. padnav_test 137 checks pass (GCC 12 host build).
+- **Street battle** (Silly Street, Telemarketer / Penny Pincher): the battle panel through
+  FaceOff, input and trap/lure movies; 26.7 fps, 85 draws.
+- **Trolley gag purchase** (Catching game, 18/18): gag icons in every cell, full-bag shading.
+- **Front end** (`AUTOTEST_FE=1`): title, Pick-a-Toon, all five Make-a-Toon steps, Name Shop
+  check boxes, typed name accepted (`nameTypedResponse status=1`), Toontorial choice, world.
+- Two of nine runs hit the rig's known emulated-clock stall (log stops mid-script under host
+  load); both reruns completed. The gag-shop door step could not enter because this data set
+  has no `interiors/`.
+
+## 2026-10-28 (round 8) - Linux rig: SpeedChat MY TASKS, battle Cog cards / reward, front-end pills
+
+Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0, zero warnings in source/.
+Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**, software GL. Server: the
+shared stock Open Toontown on 7198 (runs `AI_DEV_WEAK_COGS`). SD data: the claude/Toontown-3ds
+full bake. Not hardware.
+
+- TTC, SpeedChat steps: 29.9 fps idle/run, heap 3.2 MB, linear free 16.0 MB, VRAM free 4.2 MB.
+  `net: chat tx sc 100`, `net: chat tx sctask 110/1000/1000/0`.
+- Silly Street battle: 18-22 fps while shooting every 0.25 s (about 109 ms per shot); draws
+  61-68, tris 8.7-9.4k, cmdbuf 12%. Reward panel and Cog cards seen.
+- Front end (fresh account): all screens. No PARSE/EJECT/crash lines in any run.
+
+## 2026-10-29 (UI round 13) - Linux rig: battle Fire/SOS panels, ToontownTimer, indoor Map
+
+Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0, zero warnings in source/.
+Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**, software GL. Server: the
+shared stock Open Toontown on 7198 (`AI_DEV_WEAK_COGS`, every toon strong). SD data: the
+claude/Toontown-3ds full bake. Not hardware. Shots every second cost ~109 ms each, so the fps
+below are with shots on.
+
+- Street battle (`AUTOTEST_FROM="see cog" AUTOTEST_ONLY="see cog,pad: battle"`): Fire/Pass/Run/SOS
+  block, SOS panel (empty and with demo cards, page 2), Fire panel, B back, pad attack sent.
+  27 fps, 55 draws, 7.5k tris, cmdbuf 5-12%, heap 3.4 MB, linear free 15.6 MB, VRAM free 4.2 MB.
+- Trolley / Catching game: ToontownTimer clock 54 → 0 (red under 6). 27 fps, heap 3.2 MB, linear
+  free 15.6 MB. Purchase, return, Gag Shop door entered, shop opened and cancelled.
+- Gag Shop interior: Map tab shows the TTC map, legend and the arrow at the shop door.
+- Toon HQ: quest dialog pages, fitted balloons; HQ choice; Toon tab task card.
+- Front end (`AUTOTEST_FE=1`): all screens. No PARSE / EJECT / crash lines in any run.
+- Host: padnav_test 154 checks, battle_cam_test (GCC 12).
+- Fishing (TTC practice spot): fishingGui dock / jar / bucket / Cast / Exit; pad cast (hold A) and
+  a touch drag cast (`fish: touch cast`, power 0.73, angle 32, landed in the pond, fish caught).
+
+## 2026-10-29 (UI round 14) - Linux rig: SpeedChat frame, book icons, corner timers, Hop off
+
+Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0 (`/tmp/rootfs/opt/devkitpro`),
+zero warnings in source/. Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**,
+software GL. Server: the shared stock Open Toontown on 7198. SD data: the claude/Toontown-3ds full
+bake. Not hardware. Shots on (about 100 ms each), so fps dips on shot frames.
+
+- TTC tabs / SpeedChat / book by pad: 29.8-30.0 fps, cpu 3.6-5.6 ms, draws 123, tris 12.7k,
+  heap 3.2 MB, linear free 15.6 MB, VRAM free 4.2 MB.
+- Book pages, emotes, treasure, Mickey, fishing, trolley, Catching game, purchase, Gag Shop door,
+  shop, clerks (one 420 s run): no PARSE / EJECT / crash.
+- Trolley: `padnav: info activate button` → `trolley: requestExit` → `trolley: off`; re-board OK.
+  Purchase: 28.2 fps, draws 32, clock on the top screen.
+- Street battle: clock top-right, SOS / Fire demo panels, round played out.
+- Gag Shop: clock top-right (116 s), shop panel header without the timer label.
+- Front end: all screens. Host padnav_test 154 checks.
+
+## 2026-10-29 (UI round 15) - Linux rig: Pick-A-Toon / Make-A-Toon art, purchase sign and jar
+
+Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0 (`/tmp/rootfs/opt/devkitpro`),
+zero warnings in source/. Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**,
+software GL. Server: the shared stock Open Toontown on 7198, fresh tokens. SD data: the
+claude/Toontown-3ds full bake. Not hardware. Shots on.
+
+- Front end, fresh account: title, Pick-A-Toon (six empty squares), tap square 1 -> Make-A-Toon,
+  species / body / colour / clothes (shuffle arrow) / name shop / typed name, create, Toontorial
+  skip, TTC. 29.9 fps in the front end (27.0 on shot frames), heap 3.3 MB, linear free 19.1 MB in
+  the front end, 15.4 MB in TTC after entry (14.7 MB before the art was freed).
+- Front end, account with a Toon: head, name, Name Your Toon!, trashcan; Y -> delete dialog ->
+  Delete (`padnav: pick activate delete 0`); then the empty-square path.
+- Trolley -> Catching game -> purchase panel; Gag Shop -> clerk -> shop panel by pad: plank, jar,
+  PurchScrn buttons. Toon / Gags tab and book Gags page jar icons. No PARSE / EJECT / crash.
+- Host padnav_test 154 checks (GCC 12).
+
+## 2026-10-29 (UI round 21) - Linux rig: Make-A-Toon room, loading screen, BodyShop / ColorShop frames
+
+Build: `claude/work-ui` at the commits of this entry, devkitARM 16.1.0 (`/tmp/dkp/root/opt/devkitpro`),
+zero warnings in source/. Emulator: Azahar 2126.2 Linux AppImage under Xvfb, **Old 3DS mode**,
+software GL. Server: the shared stock Open Toontown on 7198, fresh tokens. SD data: the
+claude/Toontown-3ds full bake. Not hardware. Shots on.
+
+- Front end, fresh account: all 22 FE steps; every Make-A-Toon step in its room (room load 160-294
+  ms emulated, first frame of the step). Colour step: 30 fps, 26 draws, 982 tris, heap 3.3 MB, linear
+  free 18.2 MB. TTC after entry: 29.9 fps, 95 draws, 12.1k tris, heap 3.3 MB, linear free 15.5 MB,
+  VRAM free 4.2 MB.
+- Closed port: retry dialog shows the error and countdown; Back is reachable.
+- World: clerks + tailor by pad (`clerk:`, `tailor visit`, `pad: tailor`), steps 0-69 UI tour,
+  `see cog` + `pad: battle` picker, `grab treasure` .. `trolley: purchase`. No PARSE / EJECT / crash.
+
+## 2026-10-30 - render quality: near tiles, far colour meshes, ground split
+
+Build: `cursor/render-quality-2097`, devkitARM r68 / gcc 16.1.0, libctru 2.7.0, citro3d 1.7.1.
+`make -j6` produced `toontown3ds.3dsx` with no warnings in `source/`. Host `g++ -Werror`
+compiled `source/world/zone.cpp` (it includes `render/quality.h`). **No Azahar run and no
+hardware run.** Azahar 2127.0-alpha3's AppImage does not start on this Ubuntu 24.04 image:
+it needs Qt 6.8 and FFmpeg 7 (`libavcodec.so.61`); the image has Qt 6.4 and FFmpeg 6.
+Do not read the bake numbers below as frame times.
+
+- Ground split unit test: 80-unit ground cut to edges ≤ 20, vertical wall kept, a 609-unit
+  ground triangle cut under the cap. `rewrite_ground_ttm.py` on `romfs/baked/ttc_sz.ttm`:
+  411 ground triangles split, longest ground edge 608.8 → 19.99, textures byte-identical,
+  `validate_ttm` passed. The fallback mesh is now 16,649 triangles (the whole playground is
+  one model). Streamed zones stay inside the 15k plan.
+- `bake_street.py` for 2000, 2100, and 1000 (`--separate-boat`). Far meshes are vertex
+  coloured (0 texture bytes). Planned resident maxima, sampling Old near 160 and New near
+  260, all sit on the 150-draw cap and under 15k triangles / 6 MiB geometry / 8 MiB
+  textures. Zone 2000 near ground edges after quantization are ≤ 19.99. Figures are in
+  `docs/design/streets.md`. Output is under gitignored `sdmc-out/`.
+- Host `zone_test` (g++ -Werror, the real `zone.cpp`) on those three `.tz` files: every
+  floor sample, PVS transition, geometry/texture budget, trigger and 30,000 `cellAt`
+  queries passed. `c++` on this image is clang without libc++ headers, so the stock
+  `tools/zone_test/run.py` driver did not compile; the same sources were built with g++.
+
+## 2026-10-30 - far hill cards, 130-draw cap, Cog HQ rebake
+
+Build: `cursor/render-quality-2097`. Host only. No Azahar and no hardware. The
+earlier Azahar soak (29.9 fps, 12 minutes, stereo) was on the parent of this
+follow-up. `python -m unittest tools/pipeline/test_far_color.py
+tools/pipeline/test_ground_split.py`: 8 tests OK.
+
+- TTC far hills: `BG5_*` cards stay textured. A Panda preview of `2000.tz` `--lod low`
+  shows painted hill silhouettes behind the gag shop and past the speedway tunnel.
+  Zone 2000 far mesh is 78 draws / 11,525 tris (26 hill-card tris); planned view
+  130 draws / 14,898 tris.
+- All 37 street, playground, tutorial and Cog HQ zones rebaked. Maxima: far mesh
+  126 draws (zone 6000) and 11,964 tris (zone 11200); planned view 130 draws and
+  15,000 tris (zones 10000 and 10100). Donald's Dock planned view is 130 draws /
+  12,872 tris. Zone 17000 landed on grid 192 (116 far draws; it was 197 at grid 128).
+  None exceed 130 draws, 15,000 tris, 6 MiB geometry or 8 MiB textures. Figures are
+  in `docs/design/streets.md`. Output stays under gitignored `sdmc-out/`.
+- RomFS `ttc_sz.ttm` rewritten from the pre-split blob: 14,609 triangles, longest
+  ground edge cap 30, 37,297 verts, 157 batches. The streamed edge cap is still 20.
+
+## 2026-10-30 - render overhaul verified in Azahar; near chunks first (`d57dfd4`, `89df721`)
+
+Azahar 2126.2, Linux/Xvfb, Old 3DS (and `NEW3DS=1`), 3DSX + this tree's bake of all 37 zones
+(`bake_street.py` / `bake_coghq.py`, data in `/workspace/toontown/claude-x/render-data`).
+Shots, logs and the full report: `/workspace/shots/3ds-render-1030/` (`REPORT.md`).
+
+- `AUTOTEST_ONLY=view:` (8 fixed spots, offline): 29.9 fps in every view on both models,
+  CPU 3.3-4.1 ms (before 2.7-3.5), 85-149 draws, 4.7-13k tris, linear free ≥ 14,433K
+  (before ≥ 16,201K), VRAM free 4,194K unchanged. Profile logged:
+  `render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400` /
+  `New 3DS ... 900 740 260/290 must 64 180-680`.
+- Found on `ef52035`: at `ttc_mid` the chunk under the toon was refused by the 130-draw upgrade
+  cap (it counts chunks behind the camera) while chunks 114+ units away went high, so Toon Hall
+  drew half as the bloated far mesh. Fixed by `Quality::lodMust` (upgrade first, 150 draws).
+  Host planner over all 37 zones: worst plan 150 draws / 15,000 tris / 5.9 MB textures.
+- Soak, online (2.25.74.62:7198, token alex-3ds, existing toon "Peach Dog"), stereo slider 1.0,
+  shots on, 655 s emulated: tabs, book, trolley → Toon Slingshot → purchase, doors, tunnel,
+  Cog battle, teleport, swim, views. 0 crash / PANIC / EJECT / PARSE, linear free min 9,821K
+  (≈4 MB held after the battle, as in the r4 soak). Its fps is dominated by screenshot dumps.
+- Soak, offline, mono, `shots off`, 463 s emulated (same route minus the trolley): fps ≥ 29.5 in
+  90% of seconds and ≥ 25 in 97%. The dips are zone entries (first chunks now ~1.0-1.1 s,
+  bigger near chunks). Linear free min 13,289K. No crash.
+- A later online mono soak was blocked by the server: login, then districts, timed out on every
+  reconnect.
+- `make`: zero warnings in source/. `test_far_color` + `test_ground_split`: 8 OK. `zone_test` not
+  run (no host C++ compiler on this box).
+- Not done: real hardware (frame time on PICA200, the ground-split fix for missing near ground,
+  stereo fps, SD load time).
+
+## 2026-10-30 - view budget, upload slices, Donald's Dock sign letters
+
+Build: rebased onto `render/overhaul-1030` (which already had `d57dfd4`'s 150-draw
+near envelope). Host only. No Azahar and no hardware. The numbers below that name
+a frame, a hitch, or an fps are the user's Azahar soak of `ef52035` (the before).
+The 147-149 draw samples are that same soak's reading of the 150-draw envelope.
+The after column is this host's `Zone::update` plan plus a cone the same width as
+`Zone::draw`, a few degrees wider than the real frustum, so an Azahar draw count
+should come out lower. `make -j6` linked `toontown3ds.3dsx` with no warnings in
+`source/` (the pre-existing GNU-stack linker note only). `python -m unittest
+tools/pipeline/test_far_color.py tools/pipeline/test_ground_split.py`: 9 tests OK.
+Host `g++ -Werror` of `tools/zone_test/zone_test.cpp` plus `zone.cpp` on zones
+2000, 1000 and 2100: floor samples, PVS, budgets, triggers and 30,000 `cellAt`
+queries passed, and both Toon Hall halves stay at the near mesh on Old and New.
+
+| View | Before (`ef52035`, Azahar) | After (host plan) |
+|---|---|---|
+| ttc_mid | About 69 draws submitted. Toon Hall split: one half far (no MICKEY TOON sign, no door, untextured columns). 29.9 fps. | Both hall chunks (g10, g11) near, Old and New. Cone submits 90 draws / 7,409 tris. 50 more draws stay resident behind the camera and are not submitted. |
+| dd_near | One sample at 133 draws while loading. Hitch 54 ms (was 38). | Plan submits 126 draws / 9,146 tris, Old and New. `draw` stops at 130 so the overlap sample cannot add the next chunk. |
+| dd_far | Far-right building's sign texture gone. An earlier nearest-first plan reached 147-149 draws. | Plan submits 128 draws / 12,968 tris. g6 stays far and keeps 14 letter triangles on `phase_3_palette_2tmlc_1`. |
+| street_near | Hitch 183 ms (was 137). fps 7.9 Old / 4.8 New during that frame. | Plan submits 95 draws / 6,313 tris. Arrival no longer blocks in `finishLoading`. |
+
+Uploads: the loader thread only reads. The main thread pumps about 10 ms of
+GPU upload per `Zone::update`. Boss and cogdo still call `finishLoading`, which
+still blocks. A street or playground arrival keeps the black frame up and
+presents each slice. `Place::load` (header and collision) is still one frame,
+so this does not claim the arrival frame is under 33 ms until Azahar times it.
+Zone 1000 rebake: far worst 50 draws / 11,443 tris, planned 129 / 12,968,
+`sign_triangles` 268, file 3,537,536 bytes, under the memory caps. Output stays
+gitignored. The other 36 zones were not rebaked; their far meshes still drop
+letters until the next full bake.
+
+CPU: no separate 0.5 ms trim. The extra time on `ef52035` is the nearer meshes.
+This change stops submitting chunks outside the cone (50 draws on ttc_mid).
+## 2026-10-30 - fast streaming: retain cache, one-shot loads, loading screen
+
+Build: `cursor/fast-streaming-0b72` off `cursor/render-quality-2097`. Host `g++ -std=c++17
+-Wall -Wextra -Werror -fsanitize=address,undefined` compiled `source/world/zone.cpp` and
+`source/world/collision.cpp` with `tools/zone_test/retain_test.cpp`. **No Azahar run and no
+hardware run.** This image has no devkitARM, so `make` of the `.3dsx` was not run, and
+Azahar 2127 still needs Qt 6.8 and FFmpeg 7. Do not read the host timings as 3DS frame times.
+There are no before/after screenshots.
+
+- Retain test (`retain: hidden chunks stay resident...`): two visgroups 600 units apart.
+  Walking from one to the other kept both resident (54 + 54 geometry bytes) and
+  `detailReloads` did not increase on the way back. `triangles()` stayed 1 (the hidden
+  chunk is not submitted). With the retain budget cut to one chunk (54 bytes), the older
+  chunk was evicted and the return trip did reload (`detailReloads` 2 → 3). A v2 chunk
+  with an empty far mesh: standing at the origin kept LOD 0; stepping to 200 units
+  (past `lodKeep` 185, inside the 440 draw distance) kept LOD 0. The far mesh was
+  not loaded over it (`highParked` stayed false, `loadsQueued` unchanged,
+  `triangles()` stayed 1). Stepping back did not reload. `warmAround` of the neighbour then loaded it on the
+  next `update` without counting it in `triangles()`.
+- Host I/O profile of the rewritten `romfs/baked/ttc_sz.ttm` (`python3 -I tools/dev/profile_load.py`),
+  page cache warm, 30 repeats, after the 130-draw hill-card rebake:
+
+  | Path | Reads | Bytes | Time |
+  |---|---|---|---|
+  | Per texture (header, batches, tex table, verts, indices, 114 textures) | 119 | 2,219,726 | 182 µs |
+  | One GPU span | 1 | 2,219,008 | 194 µs |
+
+  On a warm page cache the microseconds are noise (about 1×). The SD-relevant result
+  is 119 reads collapsing to one.
+
+  The file is 2,228,352 bytes, 157 batches, 14,609 triangles, 37,297 vertices,
+  684,406 geometry bytes, 1,526,016 texture bytes, flags 0 (batch-relative indices;
+  this RomFS mesh is not rewritten). Warm cache hides seek latency. On an SD card
+  the 119 reads are the stall; the loader now issues one read of that span. Textures
+  in the file are already Morton-tiled. `ttm.write` now sets header flags bit 0 and
+  stores absolute indices when the model has ≤ 65,535 vertices (checked on a
+  one-triangle bake: flags 1, indices 0,1,2).
+- On device, `Model::loadFrom` and `Zone::load` add to `tt::loadprof` and the zone
+  transition writes `sdmc:/3ds/toontown3ds/load_profile.txt` plus a `load: zone ...
+  stream N ms, playable N ms` line. Those numbers are not available from this host.
+
+## 2026-10-30 - hardware-bug fixes, devkitARM compile
+
+Build: `cursor/fast-streaming-0b72` rebased on `ef52035` (`cursor/render-quality-2097`).
+Draw cap stays `Zone::kDrawBudget` 130. **No Azahar and no hardware.** Azahar 2127
+still needs Qt 6.8 and FFmpeg 7 on this Ubuntu image. Do not read the compile as a
+frame-time or a play-through. The streaming entry above said this image had no
+devkitARM; that is superseded here.
+
+Toolchain: devkitARM gcc 16.1.0, libctru 2.7.0, citro3d 1.7.1, citro2d 1.7.0, installed
+under `/opt/devkitpro` (the official CDN returned 403; packages came from the
+Leseratte mirror, and crtls were built from devkitPro commit `1c0c102`). `makerom`
+0.18.4 and `bannertool` 1.2.0 (linux-x86_64) are on `$(DEVKITPRO)/tools/bin`.
+
+```
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make -j4
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make cia
+```
+
+Both succeeded. `toontown3ds.3dsx` is 11 MB, `toontown3ds.elf` is 33 MB,
+`toontown3ds.cia` is 9.8 MB. Zero warnings in `source/`. The linker still prints the
+existing devkitARM `crtn.o` note about a missing `.note.GNU-stack` section. The
+loading screen's `Models` type was a nested class in the header and a different
+type in an anonymous namespace, so `zone_load_screen.cpp` did not compile;
+`ZoneLoadScreen::Models` is now the nested class, and `<new>` supplies `std::nothrow`.
+`uint32_t` is `unsigned long` in this newlib, so the load-profile `printf`s cast to
+`unsigned`. The host retain test was rebuilt with the same `g++ -Werror` line and
+printed `retain: hidden chunks stay resident, parked detail returns without a reload`.
+
+Checked against the pinned Open Toontown sources (commit `2b366a23`, fetched read-only;
+`ref/open-toontown` is an empty gitlink here):
+
+- Squirt: `DistributedBattleBaseAI.__makeMovie` sends `setMovie` then
+  `setState('PlayMovie')`. `movieDone` is ignored unless the FSM is already in
+  PlayMovie, and a failed send used to be marked delivered. The client now rebuilds
+  the movie if `setMovie` arrives late and resends `movieDone` once a second until
+  the phase changes. A squirt with no resolved suit still shows a miss. The spray
+  cue (`squirt_flower_hit` / `squirt_glass_hit` / `squirt_gun_hit`) plays when the
+  projectile leaves, and a miss plays the miss cue. Suit attacks announce
+  `CogAttackInfo.name`. `encntr_general_bg` starts with the battle and the place
+  track returns when it ends. Those `.tsnd` files are the SD bake
+  (`bake_audio.py` `BATTLE_ASSETS`); this tree does not contain them.
+- Run: `OTPGlobals.ToonForwardSlowSpeed` is 6, not `0.4 * 20`. B at full stick was
+  exactly `RunCutOff` (8) and `Toon.setSpeed` uses `>=`, so walk played the run cycle.
+- Tunnel: exits use the collided feet. The unpushed probe is used only when it does
+  not cross a camera wall. Ending a battle inside a trigger does not zone-change
+  until the toon has walked clear of it.
+- Toon HQ exit: the walk-out is local -Y. If that camera ray hits within 6 units and
+  +Y is open, the door heading is flipped 180 degrees before the toon is placed.
+- Doors: both baked leaves swing about the origin. The old hinge offsets
+  (3.591, 0, 3.913) and (-3.577, 0, 3.073) are gone.
+- Desk: `TTLocalizer.LeaderboardTitle` is `Toon Platoon` with no question mark
+  (`DistributedHQInterior.buildTitleRow`, SignFont / MickeyFont). The client string
+  was already that. MickeyFont is not in the RomFS font set (only ImpressBT), so the
+  title is still ImpressBT. No extra character was added.
+- LOD: remote toons inside 120 units stay at LOD 500. The local DNA look is pinned
+  and is not released when `inZone()` goes false.
+
+## 2026-10-30 - rebase onto the view budget, MickeyFont in RomFS
+
+Build: `cursor/fast-streaming-0b72` rebased onto `a6f33b0` (`cursor/view-budget-2097`).
+Parent of the streaming commit is that view-budget commit. Draw cap stays 130.
+**No Azahar and no hardware.** Azahar 2127 still needs Qt 6.8 and FFmpeg 7. Host
+microseconds are not 3DS frame times. There are no baked `.tz` files in this tree,
+so `tools/zone_test/zone_test.cpp` was compiled with `g++ -Werror` but not run on
+2000/1000/2100.
+
+```
+g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -I source \
+  -o /tmp/retain_test tools/zone_test/retain_test.cpp source/world/zone.cpp \
+  source/world/collision.cpp && /tmp/retain_test
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make -j4
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make cia
+```
+
+The retain test printed `retain: hidden chunks stay resident, parked detail returns without a reload`.
+A v2 chunk that already has its near mesh stays at LOD 0 past `lodKeep`; the far
+mesh is not loaded over it. `make -j4` and `make cia` succeeded. `toontown3ds.3dsx`
+is 11 MB, `toontown3ds.elf` is 33 MB, `toontown3ds.cia` is 9.8 MB. Zero warnings in
+`source/`. The linker still prints the existing `crtn.o` note about a missing
+`.note.GNU-stack` section.
+
+How the two branches meet:
+
+- A chunk that already has its near mesh keeps that mesh when it leaves the cone.
+  `Zone::draw` submits the cone, nearest first, and stops at 130 draws and 15k
+  triangles. Culled near meshes count toward the retain budget (Old 3DS 6/8 MiB)
+  and are evicted only when that budget is full; the far mesh is then allowed to
+  load. They are not swapped in while the near mesh is still resident.
+- The loader thread calls `ModelStaging::read` (one span of vertices, indices and
+  inline textures). The main thread `pump`s about 10 ms of GPU upload per
+  `Zone::update`. Zone jobs do not call `Model::loadFrom`, so a chunk is not
+  uploaded twice. Street and playground arrival keeps the loading card and does
+  not call `finishLoading`. Boss and cogdo still call `finishLoading`; each
+  `update` inside it only uploads a slice.
+- The gameplay fixes from `ce06773` are still in the tree (squirt `movieDone`
+  retry, battle music hook, LOD pin, B walk speeds, tunnel latch, HQ heading
+  flip, door swing).
+
+MickeyFont: `tools/pipeline/bake_mickey_font.py` rasterized
+`phase_3/models/fonts/MickeyFont.bam` (resources `d00df01`) through the palette
+`phase_3_palette_2tmlc_1.rgb` into `romfs/baked/fonts/mickey.bcfnt` (33,276 bytes,
+49 glyphs, 256×256 A4, cell 31×31, baseline 23). The bam has no lowercase.
+`a-z` map onto `A-Z`, which is what Panda's TextNode does with this StaticTextFont,
+so the desk string `Toon Platoon` is drawn in the sign letters. The sheet is A4,
+so the fill and the dark outline are one silhouette tinted by the title colour
+`(0.5, 0.75, 0.7)`. The stock two-tone stroke is the texture luminance and is
+not a separate pass. The HQ title uses this font; other UI text stays ImpressBT.
+`ref/resources` is an empty gitlink here, so the bake was run from a temporary
+copy of those two files. The earlier desk note in this log (ImpressBT only) is
+superseded by this entry.
+
+## 2026-10-30 - warm ring, in-cone far meshes, 12 MB headroom
+
+Integrated Azahar of #2 + #5 + #7 + #6 at `7e4b6dd` failed on Old and New 3DS
+(street card never finished, distant scenery dropped, card held for the warm
+ring, New street free memory 6.2-6.7 MB). This entry is the host and devkitARM
+check of the fix on top of that commit. **No Azahar and no hardware.** Azahar
+2127 still needs Qt 6.8 and FFmpeg 7. The 8f1ca83 / 2f40267 SHAs are not in this
+clone; the same two rules are implemented here.
+
+```
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -fsanitize=address,undefined -I source \
+  -o /tmp/retain_test tools/zone_test/retain_test.cpp source/world/zone.cpp \
+  source/world/collision.cpp && /tmp/retain_test
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -I source \
+  -c -o /tmp/zone_test.o tools/zone_test/zone_test.cpp
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make -j4
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make cia
+```
+
+`/tmp/retain_test` printed:
+
+```
+cone: at hall lod 0/1 draws 131 tris 131
+cone: at shop lod 1/0 draws 2 tris 2
+retain: hidden chunks stay resident, parked detail returns without a reload
+retain: warm uploads publish, in-cone far meshes are not dropped
+```
+
+The host loader no longer marks a chunk resident inside `queueLoad`. `completeLoads()`
+publishes the queued read, which is what `update()` does on device when a job
+finishes. A warm upload stays resident, `warming()` stays true until that publish,
+and shrinking the retain cap during preload does not evict the warm hold. The next
+update evicts it and does not queue it again. A 130-draw hall plus a one-draw shop
+in the cone submits 131 draws (the shop is not skipped). Walking onto the shop
+demotes the hall to its far mesh (2 draws). There are no baked `.tz` files here, so
+`tools/zone_test/zone_test.cpp` was compiled with `-Werror` and not run on
+2000/1000/2100.
+
+`make -j4` and `make cia` succeeded with zero warnings in `source/`.
+`toontown3ds.3dsx` is 11 MB, `toontown3ds.elf` is 33 MB, `toontown3ds.cia` is 9.8 MB.
+The linker still prints the existing `crtn.o` note about a missing
+`.note.GNU-stack` section.
+
+What changed:
+
+- A finished warm-ring upload is kept. `makeRoom` does not evict a warm hold while
+  preload is in progress, and `warmAround` only queues chunks that fit in the
+  retain budget including bytes already in flight.
+- `Place::streamReady` is the cone plan (`!loading()`). The card drops then. The
+  per-frame `Place::update` keeps warming the ring. `finishLoading` (boss / cogdo)
+  also waits for the cone only.
+- Inside the cone, `Zone::draw` submits every resident chunk. The 130-draw / 15k
+  cap still decides near upgrades. A resident near mesh inside `lodKeep` stays.
+  Past `lodKeep`, it is demoted to the far mesh when it no longer fits, and that
+  far read is allowed to replace it. A near mesh outside the cone is still not
+  replaced by the far blob.
+- Retain is 4 MiB geometry / 4 MiB textures on Old 3DS and 5 / 5 MiB on New 3DS.
+  On device, non-cone chunks are evicted while `linearSpaceFree()` is under 12 MB.
+  In-cone chunks are not evicted to make that floor. Not measured on Azahar.
+## 2026-10-30 - follow-camera sphere cast (host only)
+
+- **Target:** host `g++` (Ubuntu 13.3.0), `tools/collision_test/run_camera_sphere.sh`.
+  Not Azahar and not hardware. This VM has no `DEVKITARM`, so `source/world/player.cpp`
+  was not cross-compiled and no frame, heap, or VRAM numbers exist for this change.
+- **Result:** PASS, 0 failures. A 1.75-radius sphere stops short of a camera wall
+  (`t=0.325` on a 10-unit segment; the centre ray still reports `t=0.5`). A prop beside
+  the ray and a wall in the next 8-unit cell, both misses for the centre ray, are hits
+  (`t=0.40373` and `t=0.21870`). A WALL-flag slab is ignored. An infinite camera plane
+  matches the wall, including a start already inside the solid half (`t=0`). Approach
+  from outside the grid is `t=0.43750`.
+- **Not claimed:** the follow camera on a 3DS or in Azahar. `Renderer::kNear` is still
+  1.0 (comment only). The zone baker and terrain meshes were not touched.
+- **How to verify in Azahar (Old 3DS) or on hardware:**
+  1. `make` with devkitARM. Expect zero warnings in `source/`.
+  2. Stand against a TTC building and an interior wall. Orbit with L/R. The lens should
+     stop short of the surface, then ease back out once the way is clear. A blurry
+     solid should not fill one side of the view.
+  3. Raise the 3D slider. Both eyes share `kNear` through `Mtx_PerspStereoTilt`. The
+     wall should stay outside the frustum corners.
+  4. Talk to an NPC. The shot should still look at the NPC; the lens pulls in only
+     when a camera solid lies between the head and the desired eye.
+
+## 2026-10-30 - card reads the far mesh, dock signs stay near
+
+Build: `cursor/cone-card-bytes-0b72` on `integ/r6` (`929719b`). Host `g++` and
+devkitARM only. **No Azahar and no hardware.** Azahar 2127 still needs Qt 6.8 and
+FFmpeg 7. There are no baked `.tz` files in this tree, so `tools/zone_test/zone_test.cpp`
+was compiled with `g++ -Werror` and not run on 2000/1000/2100. The 3.17 s / 1.8 s
+card times are the user's Azahar numbers for `929719b`; this host does not remeasure them.
+
+```
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -fsanitize=address,undefined -I source \
+  -o /tmp/retain_test tools/zone_test/retain_test.cpp source/world/zone.cpp \
+  source/world/collision.cpp && /tmp/retain_test
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -I source \
+  -c -o /tmp/zone_test.o tools/zone_test/zone_test.cpp
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make -j4
+```
+
+`/tmp/retain_test` printed:
+
+```
+cone: at hall lod 0/1 draws 131 tris 131
+cone: at shop lod 1/0 draws 2 tris 2
+retain: hidden chunks stay resident, parked detail returns without a reload
+retain: warm uploads publish, in-cone far meshes are not dropped
+card: far mesh drops the card, near streams after
+sign: lod ground/filler/letters 0/1/0 draws 17 tris 17
+cell: no camera lod 0/1/-1 draws 120 tris 120
+```
+
+`make -j4` linked `toontown3ds.3dsx` (11 MB) and `toontown3ds.elf` (33 MB) with
+zero warnings in `source/`. The linker still prints the existing `crtn.o` note
+about a missing `.note.GNU-stack` section. `make cia` stops in
+`tools/banner/build.sh` because `ref/resources` is an empty gitlink here. The
+CIA was packed with the makefile's `makerom` line from that elf and the committed
+`meta/banner.bnr`. `toontown3ds.cia` is 11 MB.
+
+What changed, and why this default:
+
+- The profiled cost is the SD read (~330 ms per ~500 KB near chunk). Upload is
+  4-6 ms/frame. Packing cone chunks together would only remove seeks. Another
+  compressor needs a decoder this runtime does not have, and the textures are
+  already ETC1. Splitting textures off the geometry would drop the card onto an
+  untextured frame, and sign letters are a texture. The v2 file already stores a
+  vertex-coloured far mesh. The card (`Place::streamReady` / `Zone::cardPending`)
+  now waits for that far mesh of each in-cone chunk. The loader does not start a
+  near read until those far meshes are resident, so a 500 KB near job cannot
+  occupy a slot the card still needs. Near upgrades, including sign letters,
+  continue on the loader thread after the card, in the same upload slices.
+  `finishLoading` (boss / cogdo) still waits for the full plan. This host cannot
+  say the 2100 card is now ≤2 s or the 1000 card ≤1.5 s; that needs the baked
+  zones and Azahar.
+- Donald's Dock letters. A chunk with a decal on `palette_2tmlc` (MickeyFont) is
+  a sign. On Old 3DS `lodNear` is 160, which left the far-right building on the
+  far mesh (14 faint triangles). A sign inside the cone and inside twice
+  `lodNear` (320 Old / 520 New) now takes a near slot ahead of a generic chunk.
+  It still stops at 130 draws, 15k triangles and the retain cap. The host fixture
+  puts the sign at 200 (past 160) and a 120-draw filler at 80: the sign stays at
+  lod 0, the filler at lod 1, 17 draws. Toon Hall is still both halves near
+  (the earlier cone lines: hall lod 0, 131 draws with the shop).
+- `zone_test.cpp:52` is a real host failure, not a new cone limit. With no camera
+  the points loop counts the whole cell. Near upgrades stop at 130 draws / 15k
+  triangles, then the remaining far meshes were added with no ceiling, so the
+  cell could pass the file's 150-draw / 15k-triangle far-set cap. The device
+  calls `setCamera` before `update`, and that path still draws every in-cone
+  chunk. The no-camera plan now leaves out a chunk whose far mesh would pass
+  15k triangles or 150 draws. The assert is unchanged. The host fixture is three
+  chunks of 80 near / 40 far: resident lods 0, 1, and not loaded, 120 draws and
+  120 triangles.
+
+## 2026-10-31 - near reads overlap the far card, dock signs fit the cap
+
+Build: `cursor/cone-card-bytes-0b72` on `integ/r6`, on top of `aa080b2`. Host
+`g++` / `clang++` and devkitARM only. **No Azahar and no hardware.** There are
+no baked `.tz` files in this tree, so `tools/zone_test/zone_test.cpp` was
+compiled with `g++ -Werror` and not run on 1000/2000/2100. The 2.47 s / 1.57 s
+card times and the faint Old 3DS dock sign are the user's Azahar notes for
+`aa080b2`; this host does not remeasure them.
+
+```
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -fsanitize=address,undefined -I source \
+  -o /tmp/retain_test tools/zone_test/retain_test.cpp source/world/zone.cpp \
+  source/world/collision.cpp && /tmp/retain_test
+clang++ -std=c++17 -stdlib=libstdc++ -Wall -Wextra -Werror -Wunused-const-variable \
+  -fno-rtti -fno-exceptions -I source -c -o /tmp/zone_clang.o source/world/zone.cpp
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -I source \
+  -c -o /tmp/zone_test.o tools/zone_test/zone_test.cpp
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make -j4
+```
+
+`/tmp/retain_test` printed:
+
+```
+cone: at hall lod 0/1 draws 131 tris 131
+cone: at shop lod 1/0 draws 2 tris 2
+retain: hidden chunks stay resident, parked detail returns without a reload
+retain: warm uploads publish, in-cone far meshes are not dropped
+card: far mesh drops the card, near streams after
+sign: lod ground/filler/letters 0/1/0 draws 17 tris 17
+cell: no camera lod 0/1/-1 draws 120 tris 120
+overlap: card 0 queued 2 lod 1/-1
+sign: room lod 0/1/0/-1 draws 17 tex 64
+keep: walked lod 1/0 draws 100 tris 100
+```
+
+`make -j4` linked `toontown3ds.3dsx` (11 MB) and `toontown3ds.elf` (33 MB) with
+zero warnings in `source/`. The linker still prints the existing `crtn.o` note
+about a missing `.note.GNU-stack` section. `make cia` stops in
+`tools/banner/build.sh` because `ref/resources` is an empty gitlink here. The
+CIA was packed with the makefile's `makerom` line from that elf and the committed
+`meta/banner.bnr`. `toontown3ds.cia` is 11 MB.
+
+What changed, and why this default:
+
+- Near reads are no longer gated on every in-cone far mesh. The walk is the cell
+  underfoot, then `lodMust`, then screen-space size, then distance. A chunk that
+  already has its far mesh queues its near read before a smaller chunk's far
+  read. One new near read is started per frame, and one near upload is published
+  per frame, so four far-to-near swaps do not land on the frame the card drops.
+  The card-drop frame also laps the place section before it returns; that tail
+  was what the profiler called `other`. `finishLoading` still waits for the full
+  plan. This host cannot say full detail is back to r6's ~6.1 s, or that the
+  ~133 ms hitch is gone; that needs Azahar.
+- The card waits for the in-cone prefix whose projected area is 80% of the cone,
+  always including the cell and `lodMust`, plus any chunk at least 20% of the
+  largest. That is the byte cut for the 2 s / 1.5 s targets: the tail of small
+  props is not on the critical path. Prefetching the destination during the
+  teleport would read it in the departure zone, and packing far meshes together
+  only removes seeks; the measured cost is sequential SD throughput. The host
+  fixture is a large chunk with an empty far mesh in front of a small one: the
+  large chunk's near read is queued in the same update as the small chunk's far
+  read, and the card does not wait on the small chunk.
+- Donald's Dock letters. Sign priority already skipped `lodNear`; it still had
+  to pass `fits`, and the running texture total included out-of-cone far meshes
+  plus generic near upgrades (Old retain is 4 MiB, the draw cap is 130). Those
+  out-of-cone far textures are no longer charged against the upgrade. If a sign
+  still does not fit, the smallest generic near mesh (not the cell, not
+  `lodMust`, not a sign already taken) is demoted until it does. The host
+  fixture sets retain textures to 5,500 bytes, puts a 5,440-byte texture behind
+  the camera, and a 120-draw filler inside `lodNear`: the sign stays at lod 0,
+  the filler at lod 1, the hidden chunk is not loaded, 17 draws and 64 bytes of
+  texture. Toon Hall is still the cone lines above (hall lod 0, 131 draws).
+- `kLinearHeadroom` (12 MiB) now lives next to the device upload budget, which
+  is the only code that reads it. Host `clang++ -Wunused-const-variable -Werror`
+  compiles `zone.cpp` clean. The 12 MiB floor is unchanged.
+- `zone_test.cpp:52` still cannot be run here (no `1000.tz`). The failure mode
+  after the first sample is a near mesh already resident inside `lodKeep`: the
+  points loop does not unload, and `keepNear` bypassed the 15k / 150 ceiling.
+  With no camera that ceiling now applies to `keepNear` too. The camera path is
+  unchanged, so Toon Hall can still sit past 130 draws. The host fixture walks
+  from a 90-draw near mesh to a chunk 100 units away and lands at lods 1/0,
+  100 draws, 100 triangles. The assert in `zone_test.cpp` is unchanged.
+
+## 2026-10-31 - close chunks read near, in-view meshes stay up
+
+Build: `cursor/cone-card-bytes-0b72` on `integ/r6`, on top of `22a83f5`. Host
+`g++` / `clang++` and devkitARM only. **No Azahar and no hardware.** There are
+no baked `.tz` files in this tree, so `tools/zone_test/zone_test.cpp` was
+compiled with `g++ -Werror` and not run on 1000/2000/2100. The Round 8 Azahar
+notes for `22a83f5` (Old 2100 card 1969 ms, 1000 cards 1366/1367 ms, crisp Old
+DD sign, and the six failures below) are the user's measurements. This host
+does not remeasure them.
+
+```
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -fsanitize=address,undefined -I source \
+  -o /tmp/retain_test tools/zone_test/retain_test.cpp source/world/zone.cpp \
+  source/world/collision.cpp && /tmp/retain_test
+clang++ -std=c++17 -stdlib=libstdc++ -Wall -Wextra -Werror -Wunused-const-variable \
+  -fno-rtti -fno-exceptions -I source -c -o /tmp/zone_clang.o source/world/zone.cpp
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -I source \
+  -c -o /tmp/zone_test.o tools/zone_test/zone_test.cpp
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make -j4
+```
+
+`make -j4` linked `toontown3ds.3dsx` (11 MB) and `toontown3ds.elf` (33 MB) with
+zero warnings in `source/`. The linker still prints the existing `crtn.o` note
+about a missing `.note.GNU-stack` section. No CIA was packed in this pass.
+
+`/tmp/retain_test` printed:
+
+```
+cone: at hall lod 0/1 draws 131 tris 131
+cone: at shop lod 1/0 draws 2 tris 2
+retain: hidden chunks stay resident, parked detail returns without a reload
+retain: warm uploads publish, in-cone far meshes are not dropped
+card: cell reads near, distant far still drops the card
+sign: lod ground/filler/letters 0/1/0 draws 17 tris 17
+cell: no camera lod 0/1/-1 draws 120 tris 120
+overlap: card 1 queued 2 lod -1/-1
+sign: room lod 0/1/0/-1 draws 17 tex 64
+keep: walked lod 1/0 draws 100 tris 100
+cap: old lod 1/-1 draws 136 tris 136
+cap: new draws 136 tris 136
+sign: crowd lod 0/1/1/0 draws 18
+hold: shown lod 0 queued 4
+hold: published lod 0/1 draws 41
+```
+
+What changed, and why this default:
+
+- An in-view mesh is not evicted and not swapped for an empty lod. `makeRoom`
+  and the 12 MiB loop skip a chunk `draw` can submit. A demotion to the far
+  mesh queues that read and keeps the shown mesh (`keepHigh`) until the upload
+  is published. The Old 2100 drop from 73 draws to 28 was that hole. This host
+  cannot say the street no longer blobs.
+- The cell and any chunk inside `lodMust` whose plan is the near mesh skip the
+  far read. Distant chunks still read far first, and those far reads take
+  loader slots before the close near reads, so the card is not stuck behind a
+  500 KB near mesh. One distant near upgrade is still started per frame.
+- The card prefix is the distant in-cone chunks walked by projected area until
+  80% of that area, plus a chunk at least 20% of the largest. `lodMust` is not
+  forced in. New's larger lod radius was the extra card bytes. This host cannot
+  say the New 2100 card is now ≤2 s.
+- `ModelStaging::pump` copies and flushes each texture in 64 KB slices inside
+  the 10 ms budget. The 133 ms hitch was one 566 KB near upload finishing in a
+  single pump. This host cannot time that on Azahar.
+- Sign demotion runs for the one letter chunk with the largest projected area.
+  The host crowd is ground plus three signs past `lodNear`: only the large one
+  is near (lods 0/1/1/0, 18 draws). Donald's Dock's single on-screen building
+  is still the sign fixture (lods 0/1/0, 17 draws).
+- Near upgrades still stop at 130 draws. The running total, far meshes
+  included, now stops at 150 draws and 15k triangles on the camera path as
+  well. `keepNear` bypasses 130 only for a resident mesh inside `lodMust`, and
+  only up to 150. The host cap fixture is eight chunks of 20 near / 16 far:
+  lods end `…/1/-1`, 136 draws on Old and on New. `zone_test.cpp:144` is
+  unchanged and was not run (no `1000.tz`). Toon Hall is still the cone line
+  above (hall lod 0, 131 draws with the shop far mesh).
+
+## 2026-10-31 - shown meshes stay up, uploads slice, two signs
+
+Build: `cursor/cone-card-bytes-0b72` on `integ/r6`, on top of `85d5d9d`. Host
+`g++` / `clang++` and devkitARM only. **No Azahar and no hardware.** There are
+no baked `.tz` files in this tree, so `tools/zone_test/zone_test.cpp` was
+compiled with `g++ -Werror` and not run on 1000/2000/2100/12000. The Round 9
+Azahar notes for `85d5d9d` (2100 card 1568 ms Old / 1233 ms New, 1000 card
+731 ms, dd_far host draws 67, and the five failures below) are the user's
+measurements. This host does not remeasure them.
+
+```
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -fsanitize=address,undefined -I source \
+  -o /tmp/retain_test tools/zone_test/retain_test.cpp source/world/zone.cpp \
+  source/world/collision.cpp && /tmp/retain_test
+clang++ -std=c++17 -stdlib=libstdc++ -Wall -Wextra -Werror -Wunused-const-variable \
+  -fno-rtti -fno-exceptions -I source -c -o /tmp/zone_clang.o source/world/zone.cpp
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -I source \
+  -c -o /tmp/zone_test.o tools/zone_test/zone_test.cpp
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM make -j4
+```
+
+`make -j4` linked `toontown3ds.3dsx` and `toontown3ds.elf` with zero warnings in
+`source/`. The linker still prints the existing `crtn.o` note about a missing
+`.note.GNU-stack` section. No CIA was packed in this pass.
+
+`/tmp/retain_test` printed:
+
+```
+cone: at hall lod 0/1 draws 131 tris 131
+cone: at shop lod 1/0 draws 2 tris 2
+retain: hidden chunks stay resident, parked detail returns without a reload
+retain: warm uploads publish, in-cone far meshes are not dropped
+card: cell reads near, distant far still drops the card
+sign: lod ground/filler/letters 0/1/0 draws 17 tris 17
+cell: no camera lod 0/1/-1 draws 120 tris 120
+overlap: card 1 queued 2 lod -1/-1
+sign: room lod 0/1/0/-1 draws 17 tex 64
+keep: walked lod 1/0 draws 100 tris 100
+cap: old lod 1/-1 draws 136 tris 136
+cap: new draws 136 tris 136
+sign: crowd lod 0/0/1/0 draws 32
+hold: shown lod 0 queued 4
+hold: published lod 0/1 draws 41
+blob: card draws 96 resident 8
+blob: after walk draws 96 queued 12
+sign: landmark lod 0/1/0 draws 17 tex 64
+once: queued 3
+tri: lod 0/1 draws 11 tris 12001
+```
+
+What changed, and why this default:
+
+- The cap was booking the planned near cost. After the card, walking into
+  `lodNear` cleared published fars from the cone while those nears were still
+  queued, and `draw` / `recount` then submitted only the chunks that remained.
+  The live total is the mesh on screen. A published far stays in the cone, and
+  is not evicted, until its near replacement is published. The host street is
+  eight chunks: 96 draws at the card, still 96 after the walk, with a near read
+  queued and every lod unchanged (`blob:` lines). This host cannot say the
+  Azahar 2100 view stays at 70 draws.
+- `ModelStaging::pump` copies and flushes vertices and indices in 64 KB slices,
+  same as textures, and returns after allocating the buffers so the copy is not
+  in that call. A tick that does not move during memcpy still ends the pump
+  after one 64 KB slice; `Zone::update` then spends no more of the 10 ms budget
+  that frame. The hitch log threshold is 50 ms (`prof: hitch`). This host cannot
+  time the post-card frame on Azahar.
+- Sign rank is letter-batch count times projected area, divided by draws. The
+  denser sign is upgraded first; a second sign is upgraded only if it still
+  fits 130 draws and the retain cap. The host crowd is now lods 0/0/1/0 (32
+  draws): the large sign and the closer small sign, not only the large one.
+  The landmark fixture is a close building with one decal and a farther
+  all-letter sign under an 80-byte texture cap: lods 0/1/0, the far sign near,
+  17 draws, 64 bytes of texture. Donald's Dock was not remeasured.
+- Both caps apply to the submitted set. `keepNear` requires the 15k triangle
+  cap as well as 150 draws. `recount` and `draw` skip a chunk that would pass
+  either cap, and they do not submit a v2 chunk the plan dropped. The host tri
+  fixture is 10 draws / 12,000 tris near: the second chunk stays far (lods
+  0/1, 11 draws, 12,001 tris). `zone_test` matches `2000.tz`, `1000.tz` and
+  `2100.tz` by path suffix, so `12000.tz` no longer takes the hall camera, and
+  the 2100 check includes `street_far`. Those files are not in this tree.
+- A choice-0 chunk outside the card reads its near mesh only. A chunk that
+  already has a read in flight is not queued at the other lod. The host once
+  fixture queues 3 reads (cell near, tail near, card far) and one more after
+  the card far publishes (the card's near). The overlap fixture is unchanged:
+  the distant card chunk still reads far first (`queued 2`).
+
+## 2026-10-31 - Round 11 streaming (host / devkitARM only)
+
+Branch `cursor/cone-card-bytes-0b72`. **No Azahar run** in this pass.
+
+```
+DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM nice -n 19 make -j4
+g++ -std=c++17 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -fsanitize=address,undefined -I source \
+  -o /tmp/retain_test tools/zone_test/retain_test.cpp source/world/zone.cpp \
+  source/world/collision.cpp && /tmp/retain_test
+```
+
+`make -j4` linked `toontown3ds.3dsx` with zero warnings in `source/`.
+
+`/tmp/retain_test` (when built on a host with libstdc++):
+
+```
+jump: card draws 128 floor 102
+jump: min draws 128 after replan
+once: queued 3
+blob: card draws 96 resident 8
+blob: after walk draws 96 queued 12
+```
+
+Round 11 changes: far stand-ins stay in-cone through replan until near publish;
+choice-0 reads far-first outside cell/`lodMust`; ~2 s eviction pin on planned
+chunks and in-flight reads; recount/draw admit near before far (stand-ins before
+generic far under 150 draws); Old signPick chunks get `setTextureLodBias(-1)`;
+8 ms upload budget and two publishes per update; `run.py` no longer requires
+three floor walk points.
+
+
+## 2026-11-02 - 3ds-toons lane round 3 (Azahar headless, Old + New 3DS)
+
+Branch `claude/3ds-toons-interiors` (PR #11). Local server on port 31300. Azahar via
+the lane's headless scripts (Xvfb, null audio). Emulator timing only; no hardware run.
+
+| Run | Model | Result | fps (last stats) | heap / linear free / VRAM free |
+|---|---|---|---|---|
+| Full Make-a-Toon, Toontorial, TTC (tut3_old) | Old | flow complete, no faults or PARSE lines | 29.9 | 3329K / 15778K / 4194K |
+| Same (tut3_new) | New | flow complete; Tom's angry, sad and surprised eyes seen | 29.9 | 3328K / 15778K / 4194K |
+| Interiors, 47 poses (int1/int2_new) | New | every room type matches the Old sweep; sign lettering correct | 29.9 | 1819K / 18849K / 4194K |
+| GUI sweep, 59 steps (gui_new) | New | tabs, SpeedChat, every book page, quest posters | 29.9 | 3451K / 14125K / 4194K |
+| Cog showcase, 32 types + splats (cogs_new) | New | splat colours right; most heads missing (cache bug, fixed in 772cb18) | 29.9 | 2195K / 14571K / 4194K |
+| Cog showcase after 772cb18 (cogs2_old) | Old | all 32 types with heads, eviction logged | 29.9 | 2195K / 14679K / 4194K |
+| Toon showcase, 34 heads (toons_old/new, toons2_old) | Old + New | every species with its DNA clothes | 25-27 while loading | 2207K / 14669K / 4194K |
+
+Fixed this round: QuestPoster art, Cog-death explosion flipbook, squirt hit splat, white
+splat bake, Cog head and clip cache eviction. The Cog showcase draws 141-150 draws and
+16.5k triangles with 4 Cogs plus all splats in view (test-only load above the envelope).
+
+## 2026-11-02 - 3ds-toons lane round 4 (Azahar headless, Old + New 3DS)
+
+Branch `claude/3ds-toons-interiors` (PR #11) at 7a9e1b5 (merge of origin/feature/3ds-visual-fixes 3433d79).
+Local server on port 31300, zone data from lane B's current bake. Emulator timing only; no hardware run.
+
+| Run | Model | Result | fps (last stats) | heap / linear free / VRAM free |
+|---|---|---|---|---|
+| Online interiors with the AI's NPCs, 20 poses (npc_old) | Old | every TTC room type plus MM, DL and DD rooms; every clerk, HQ officer and Toon Hall NPC present with nametag, DNA colours and clothes | 29.9 | 3098K / 16844K / 4194K |
+| Same (npc_new) | New | matches Old view for view | 29.9 | |
+| Full Make-a-Toon, Toontorial, TTC (tut5_old) | Old | flow complete, no faults or PARSE lines | 29.9 | 3329K / 14835K / 4194K |
+| Same (tut5_new) | New | flow complete, no faults | 29.9 | 3330K / 14835K / 4194K |
+| Cog showcase, 32 types (cogs3_new, r3w build) | New | every type with its head after 772cb18 | 29.9 | 2195K / 14678K / 4194K |
+| Fishing (fish2_old / fish2_new, r3w build) | Old + New | cast, bite, catch card, bucket and jar art | 29.0 | 3451K / 13672K / 4194K |
+| Toon showcase close, 34 heads (toons2_new) | New | every species with DNA colours and clothes; grey default body only for about 1 s while parts load | 29.9 | |
+
+Not changed this round: no code fix was needed. Open: no hardware run; expression muzzles are not swapped (no QuestScript uses them).
+
+## 2026-11-20 - 3ds-visual QA-20261119-19 fixes (Azahar headless, Old + New 3DS)
+
+Branch `feature/3ds-visual-fixes`, app built at 8dc7ff5 (C++ unchanged after it). Azahar on
+Xvfb (software GL), offline autotest `view:` / `pose:` steps, no server. Emulator timing only;
+no hardware run. Evidence: `/workspace/shots/3ds-visual/r59-qa/`.
+
+| Run | Model | Result | fps (settled) | heap / linear free / VRAM free |
+|---|---|---|---|---|
+| Fidelity gate, 8 views (gate3, `tools/fidelity/run_gate.sh`) | Old + New | compare_views exit 1: 5 PASS; ttc_near / street_near / dd_near texture detail 635 / 468 / 411 < 1.3x r11 (785 / 482 / 471); street_near Old 74 draws < 0.9 x New 84 | 29.9 | 2.4-2.6 MB / 11.5-13.6 MB / 4194K (Old) |
+| Tunnel + DG/DL HQ sign poses (`tools/fidelity/poses/tunnels_hq_signs.txt`) | Old + New | all 10 poses shot | 29.9 | |
+| Gag tab, no server (gagmem) | Old | `inventory_gui.ttm` 384 KB linear, resident from boot; 17.9 MB linear free after boot, 14.75 MB in the playground (2.75 MB over the 12 MiB street floor) | 27.9 | 3.6 MB / 14.75 MB / 4194K |
+
+- Near detail: the stock assets rendered at the same camera and lens
+  (`tools/fidelity/stock_detail.py --fovy 55`) score 382 / 205 / 225, so the captures already
+  hold 1.66x / 2.28x / 1.83x the stock Laplacian detail and match the stock frames by eye.
+  The 1.3x r11 bar asks for more detail than the source textures have; not claimed.
+- street_near draws: Old keeps chunks 6 and 54 at their far mesh (past Old's lodNear 160;
+  their near atlases would pass Old's 6 MiB texture retain), New draws them near. Frames are
+  identical (SSIM 1.000, 0.0% pixels differ). Not claimed.
+- Facility (31 rooms) and boss (4) sweeps: every frame passes `sweep_check.py`. The void
+  measure ignores background gaps under 3 px: stock Panda blends M_dual foliage edges over the
+  background while the bake alpha-tests them, which had failed 9 Bossbot hedge / tree frames
+  at +5-7% void with no geometry missing.
+
+## 2026-11-22 QA-20261119-84 ruling (a): zone 2100 c150, ttc/dd KNOWN GAP (Azahar Old + New, emulator)
+
+- Build: toontown3ds.3dsx c74217ac (source unchanged since 04560e4). Data: 2100.tz rebaked with c150
+  (r1.0, 150%, t0, clamped); 2000 / 1000 unsharpened. Old 3DS and New 3DS modes, emulator, fresh views.
+- fps / heap / linear / VRAM at the view steps (gate4 logs): ~29-30 fps, heap ~8089K, linfree ~11361K,
+  vramfree ~4194K (ttc_tree step, Old log line); full logs in the lane QA pack.
+- street_near: (a) 271 = 1.39x stock, (b) 1.16x, (c) 1.11x, (d) 0.92x: all four pass.
+- ttc_near (1.09x / 0.62x / 1.01x / 1.49x) and dd_near (1.12x / 0.66x / 1.03x / 1.11x) are held at their
+  KNOWN GAP floors, not waived (`docs/3ds-near-detail.md`).
+- Issue: ttc_tree tile ssim 0.786 (min 0.85): Old and New sampled different phases of the pet shop window
+  fish loop. Not caused by this change (2100 only); gate exit 1. Open.
+- Facility (31 rooms) and boss (4) sweeps re-run fresh: all pass. groups.dc hash unchanged.
+
+## 2026-11-23 ttc_tree fish phase pinned on view/pose steps (Azahar Old + New, emulator)
+
+- Build: toontown3ds.3dsx sha256 a8d32845fb332edee0cb21ddd53d41c857ddb84c20d5b5ea5b00a28ddeb816b6
+  (source 581360c). `AnimProps::holdTime(0)` on autotest labels `view:` and `pose:` only.
+  Logs show one `animprops: autotest hold 0.000s` per view step. Audio null (no /dev/snd, volume 0).
+  Emulator only. No hardware numbers.
+- Cause, unfixed binary 742653b0caa37684, same zone 2000: official ttc_tree grabs (both 7993 ms
+  into the step) ssim 0.994, min tile 0.823 (tile 5), px>30 0.36%. Masking the differing box
+  (local analysis only) makes ssim 1.000 and min tile 1.000. The differing pixels are the
+  pet-shop fish bowl and the sign under it. Numbers in `qa/ttc-tree-cause.txt`.
+- Pinned ttc_tree, three captures: oldp1 vs newp1 and oldp2 vs newp1 both ssim 0.999227,
+  min tile 0.970837 (tile 13), px>30 0.028%. oldp1 vs oldp2 is identical. The fish bowl has
+  0 px >8. Residual 80 px are the pet-shop sign (x 262-289, y 69-77) plus one pixel at
+  (220, 162); the same residual on both Old runs.
+- Full gate run 1 (`tools/fidelity/run_gate.sh`, 550 s, logs in `qa/gate1/`): compare_views
+  exit 1. ttc_tree PASS ssim 0.999 min tile 0.971 draws 115/115. street_near frames are
+  identical and the draw waiver applies (Old far chunks 6/54, 74/84 draws). The stock check
+  fails: street_near PNG matches STOCK_PIN, ttc_near and dd_near do not (llvmpipe, two
+  renders byte-identical to each other, clock and extra frames do not change them). Because
+  the stock dir is rejected, the official log does not score the near columns and does not
+  print the KNOWN GAP lines.
+- Scoring the same shots against that local stock anyway (not the official result, see
+  `qa/gate1/columns-stock-pin-bypassed.txt`): street_near (a) 271 = 1.39x stock and above r11
+  167, (b) 1.16x, (c) 1.11x, (d) 0.92x, all four pass. ttc_near (a) 442 holds the floor,
+  (b) 0.58x fails 0.62, (d) 1.50x fails 1.49. dd_near (a) rounds to 257 and fails floor 258
+  (raw 256.877, stable across the last six grabs, Old and New equal); (b) 0.66x and (d) 1.11x
+  hold. The KNOWN GAP lines do print in that bypassed score, and the view fails.
+- fps at the view steps ~28-30 after the first hitch. ttc_near Old: heap 5869K, linfree 14395K,
+  vramfree 4194K once streaming settled. Not a hardware measurement.
+- Facility sweep: 31 rooms, 340 frames, all PASS. Boss sweep: vp/cfo/cj/ceo, 64 frames, all PASS.
+  `qa/sweeps.txt`. groups.dc is not in the pinned open-toontown tree, so
+  7430afc3ffd9cd9beb9ef1b8e7e135fccf16b4a283200ca19601551eabbd5039 was not confirmed
+  (`qa/groups-dc.txt`).
+- The overall gate is not green. Runs 2 and 3 were still in progress when this entry was written.
+
+- Gate 2 (WIP, stopped for usage cap): compare_views exit 1, same stock-pin failure. ttc_tree ssim 0.999 min tile 0.971. Logs in qa/gate2/. Gate 3 was still running and is not in this commit.
+
+## 2026-11-23 box gates and sweeps on 53b7805 (Azahar Old and New 3DS mode, Linux/Xvfb, emulator)
+- Source 53b780561562657a7f4f0efe05f6f3425fa59906, app sha256 d29e005392b6520e4fa69ce7e5ff364ca4fa1017efc141314fa43a470a41f33c,
+  TT_RESOURCES d00df01af876cc9c5d1a22329f394a9a50245e9c. No code change since 53b7805.
+- Stock on this box matches STOCK_PIN (ttc_near, street_near, dd_near PNGs and render_sha256), so the
+  official scorer accepts it. The cloud llvmpipe stock mismatch is a rig difference.
+- Full gate three times (`tools/fidelity/run_gate.sh`): run_gate.sh exit 0 and compare_views exit 0 each
+  time, every view PASS. Old and New ttc_near / dd_near frames were byte-identical across the three runs.
+  ttc_near (a) 442.5 (b) 0.617 (d) 1.494; dd_near (a) 257.7 (b) 0.656 (d) 1.111; street_near (a) 270.5
+  (b) 1.16x (c) 1.11x (d) 0.92x. Both KNOWN GAP lines printed. The cloud misses (ttc b 0.58, ttc d 1.50,
+  dd a 257) were scored against the cloud's own stock and do not reproduce here. Margin to the QA-84
+  floors is near zero by construction (the floors are these sweep values).
+- Facility sweep (levelsweep.py, data baked on the box from this source): 31 rooms, 0 failing frames,
+  sweep_check re-score exit 0. Boss sweep (bosssweep.py): vp / cfo / cj / ceo 16 frames each, PASS,
+  re-score exit 0.
+- groups.dc: not part of this build (DC hash 547155168 is otp.dc + toon.dc). Reference
+  /workspace/toontown/dc-ref/groups.dc is 7430afc3ffd9cd9beb9ef1b8e7e135fccf16b4a283200ca19601551eabbd5039.
+- fps / heap / linear / VRAM: not captured this time; the Azahar logs were lost when the box restarted
+  and wiped /tmp. Not a hardware measurement.
+
+## 2026-11-24 box gates x3 on 2307354 and QA-20261119-145 (Azahar Old and New 3DS mode, Linux/Xvfb, emulator)
+- Source 2307354d79e7e2038d80f940dda26a4c5a33bf76, app sha256 c02a4ff228925c711c6c3fe832d2bd00b2fe11628c0610b528ba0c99f92a2bb8,
+  TT_RESOURCES d00df01af876cc9c5d1a22329f394a9a50245e9c, zones 2000 3dec9118, 2100 e8044019, 1000 9cbbae17.
+- Three full runs of `tools/fidelity/run_gate.sh` (23:45, 00:50, 02:14 EST): exit 0 under the scorer of
+  that tip, which still let the KNOWN GAP floors pass ttc_near / dd_near. Frames byte-identical across runs.
+- Old and New, every view: 29.9 fps, cpu 3.4 to 5.1 ms, heap 2420K to 2605K, linear free 11455K to 13631K,
+  VRAM free 4194K. ttc_far Old shows 130 draws / 15025 tris at shot time (the gates lane's qa/r4/stats-table.md).
+- QA-20261119-145: the floors are unratified, so the scorer now scores ttc_near and dd_near on the full QA-19
+  bar and they FAIL. Rescored on the same frames (no source/ change, same app binary): compare_views exit 1.
+  ttc_near (a) 442.499893 (1.085069x stock 407.808092) vs 530.150520 / r11 491, (b) 0.617313x vs 1.0x,
+  (d) 1.493757x; dd_near (a) 257.717437 (1.116648x stock 230.795694) vs 300.034402 / r11 281, (b) 0.655692x
+  vs 1.0x, (d) 1.110967x. Every other view PASS, street_near (a) 270.526130 (b) 1.159746x (c) 1.112548x
+  (d) 0.915739x. The 2026-11-23 entry above rounded these; the raw values here supersede it.
+
+## 2026-11-24 box gates x3 on 38d16d1 (anisotropic ground LOD bias), Azahar Old and New 3DS mode, Linux/Xvfb, emulator
+- Source 38d16d1004c01b5099ff6d1af94f302304050506, app sha256 12fad941186dc1f7c606195db4278d74b4b0159983d30aaf464332611abae44d,
+  TT_RESOURCES d00df01af876cc9c5d1a22329f394a9a50245e9c, zones rebaked from this source: 2000 a857e452, 1000 45ba5e7f, 2100 d4df25be.
+- Three full runs of `tools/fidelity/run_gate.sh`: exit 1 each, frames identical across runs. Gate is RED.
+  ttc_near FAIL (a) 471.100549 (1.155202x stock 407.808092) vs 530.150520 / r11 491, (b) 0.950467x vs 1.0x;
+  (c) 1.032209x, (d) 1.486996x pass. dd_near FAIL (a) 257.717437 (1.116648x stock 230.795694) vs 300.034402 / r11 281,
+  (b) 0.655692x vs 1.0x. Every other view PASS. Cause of the remaining gap: the gates lane's qa/r6/cause.md
+  (gag shop awning edge-on mean mip; (a) at 1.3x stock needs sharpening).
+- Old and New, every view: 29.9 fps, heap, linear free and VRAM free unchanged from the 2307354 runs
+  (cpu ms within 0.01). Facility sweep 31 rooms and boss sweep vp / cfo / cj / ceo PASS, re-score exit 0.
+- Not a hardware measurement.
+
+## 2026-11-25 QA-20261119-168 playground bake trials (Azahar Old 3DS, Linux/Xvfb)
+
+- App sha256 `12fad941186dc1f7c606195db4278d74b4b0159983d30aaf464332611abae44d`.
+  Stock resources `d00df01af876cc9c5d1a22329f394a9a50245e9c`. The regular baker
+  reproduced both trial assets byte for byte. TTC `2000.tz` sha256
+  `fa4469ed0e74da66be84f40bbf900d4a079bf30c2278c6f8e8d52d264bda5c51`.
+  Donald's Dock `1000.tz` sha256
+  `1966565bad01dc6c513e7bee83c50956ce6db7f854fa2458cc4228c1f44e3390`.
+- TTC near candidate scored (a) 544.638032, 1.335525x stock, (b) 1.683675x
+  with the awning-cell mask, (c) 1.112454x and (d) 1.484834x. At 29.9 fps,
+  heap used 2425K, linear free was 12540K and VRAM free was 4194K.
+- Donald's Dock near candidate scored (a) 308.579908, 1.337026x stock, (b)
+  1.259791x with the awning-cell mask, (c) 1.128516x and (d) 1.466600x. At
+  29.9 fps, heap used 2420K, linear free was 13631K and VRAM free was 4194K.
+- These isolated trials checked the near-view texture columns. The lane's
+  `qa/QA-R7-PACK.md` records the full Old/New gate, sweeps and comparison crops.
+
+## 2026-12-11 Old 3DS performance baseline, 21cabb52
+
+Host only: `python3 -I -B tools/perf_test/old_assets.py` on the read-only
+3ds-visual SD data (TTC 3dec9118). Validated 18 TTC chunks and checked
+144 Cog clip pairs. Four regular C bodies plus four heads: 33 batches,
+1816 triangles full, 1396 low. See `qa/oldperf/BASELINE.md` for asset
+counts, provenance and limitations. Recounted three archived Old Azahar
+runs at 198a68e2: TTC 21.4 to 30.0 fps, sampled heap used up to 9248 KiB,
+linear free as low as 10664 KiB, VRAM free 4194 KiB, first near frames
+277.66 to 327.80 ms. No new emulator or hardware run (2.4G free on the
+shared volume). No current live battle or load-to-control measurements.
+
+### Battle startup audit, 117b319 plus prop changes
+
+On the same SD sample, the two init paths now reference 40 prop model/clip
+files instead of 50, 496768 instead of 557440 file bytes. The ten removed
+loads account for 56222 bytes of vertex, index, texture and morph payload
+by TTM/TTA headers. Checked the five movie lookup tables against the
+remaining loads. Locked devkitARM `-fsyntax-only -Wall -Wextra -Werror`
+on both battle sources returned 0. No frame or memory measurements on
+device; low disk still prevents builds and emulator verification.
+
+### TTC first-frame review, 394dcee plus startup changes
+
+Locked devkitARM syntax-only check of main, sky and laff_meter returned
+0 with warnings as errors. Checked the two `sky.setZone` calls: the first
+is at boot on empty models, the other follows the frame fence before either
+eye. Only `tt` has separate cloud files in the shipped RomFS. Initial sky,
+map and laff reads moved to setup, not eliminated. Cold startup, gameplay
+frame times and memory peaks still need measurement. No new Azahar run.
+
+### Old street walker cap, fd1443b plus actor selection
+
+Locked devkitARM syntax-only review of main and suits returned 0 with
+warnings as errors. Checked that selection follows battle overrides,
+precedes shadows and runs once for both eyes. Only path walkers compete
+for the eight slots. Contact and network state do not read the draw flag.
+Dense street turns, labels, shadows, battle visibility, frame time and
+memory on both profiles remain unverified at 2.4G free disk.
+
+### Device profiles, 15484e2 plus Cog LOD
+
+Locked devkitARM syntax-only checks of main and suits, plus compile-time
+assertions for Old low, New full, distance order and Old fog bounds,
+returned 0. Rechecked the SD sample: 144 paired clips and all 12 model
+variants per profile, with matching head tracks. Across all six body types
+the neutral, walk and defeat frame buffers would occupy 2810032 bytes low
+vs 6591952 full, excluding attack clips and models. No timing, visual,
+memory high-water or packaged exheader result yet.
+
+### Shared battle clip pool, c31c338 plus cache changes
+
+Locked host `tools/perf_test/asset_batch.cpp` with the fake loader returned
+0 (160 destinations, four simultaneous, 41 pumps). Checked pending state
+before and after replacing a loaded animation, a head observed only after
+replacement while another job is pending, cancellation and a deliberate
+`bad.tta` failure. Locked ARM syntax check of suits and main returned 0.
+`old_assets.py` gives a conservative frame payload ceiling of 6008000 bytes
+for Old low bodies with eight shared actions vs 41702448 for full bodies
+with ten per body. Counts all baked actions as candidates, including ones
+the runtime may never request. Not a measured peak or a no-OOM guarantee.
+Actual repeated four-Cog battles and hardware timings remain outstanding.
+
+### 2026-12-11 focused checks at c723ca1
+
+`qa/oldperf/host-checks.txt` records devkitARM syntax-only review of all
+six changed translation units, host batch assertions, Old/New/Old profile
+and place override checks, nearest-eight selection and SD asset counts.
+The scratch profile test initially needed `<initializer_list>`; the saved
+fixture and the focused checks exited 0. No new fps, heap, linear or VRAM
+measurements. `qa/oldperf/AFTER.md` lists the static deltas and open checks.
+
+### 2026-12-11 TTC log analysis at 9864e78 plus ttc_stats.py
+
+Replayed the six archived Azahar r7 logs from build `198a68e2` through
+`tools/perf_test/ttc_stats.py`. Across three runs per profile, 150 fixed
+pose samples each: Old 21.4 to 30.0 fps, New 22.3 to 30.0 fps. Both
+peaked at 9248 KiB sampled heap used and bottomed at 4194 KiB VRAM free.
+Minimum linear free was 10664 KiB Old and 10103 KiB New. Each run had
+one TTC hitch over 100 ms. Checked rejection of missing SHA, joined logs,
+missing end marker, missing view, unpaired stats and malformed hitch.
+An in-memory 100.00 ms substitution did not count as over 100 ms.
+`old_assets.py` output matched `qa/oldperf/host-checks.txt` byte for byte.
+These are historical and static checks only. Disk below 4 GB prevented
+new builds and emulator measurements.
+
+### 2026-12-11 Old 3DS host regressions at f92d76a plus asset checks
+
+The three ground-split tests and 34 synthetic fidelity scorer tests returned
+OK. The far-color suite did not start: the installed Panda 1.10.15 is for
+Python 3.9, separate from the NumPy and Pillow environment. No game frames
+were scored. The SD manifest regenerated `suit_assets.h` byte for byte.
+All 32 heads had geometry and all 126 populated attack entries resolved for
+both profiles, including skeletons. Checked the 24 body models for clothing
+and hand tint or tie slots, and regular clips for head attachments. The
+extended `old_assets.py` rejected 48 in-memory omissions (24 texture slot,
+12 hand tint and 12 attachment cases). The original counts did not change.
+No native build, Azahar, hardware, fps, heap, linear or VRAM measurement.
+
+### 2026-12-11 Old 3DS timing fixtures at 71a2fa9 plus host stub repairs
+
+On the clean tip, a temporary Panda3D 1.10.15 wheel for Python 3.13
+unblocked the far-color suite. All 66 Python fixtures returned OK. The
+host profiler identified a simulated 125.00 ms load hitch. The capture
+test initially failed to compile because its stub redefined the pad
+tables' host touch type and lacked the tutorial skip setter.
+
+After repairing the stubs, the sanitized host replay compared the real
+autotest parser with capture on and off through movement, the Cog attack
+series, SOS touch and back, and four TTC views. The two runners agreed on
+inputs, script labels, step time and completion. Disabling capture hid all
+pending shots. No gameplay, screenshot, Azahar, hardware, fps, heap, linear
+or VRAM result. The shared disk remained below the 4 GB build threshold.
+
+### 2026-12-11, Round 5 on 17071b7, Playground
+
+Locked host C++17 `tools/perf_test/hood.cpp` exited 0 for all 17 streets,
+their cell and interior ranges and canonicalization boundaries. No device,
+fps, memory or input replay data. See `qa/oldperf/ZONE-FIX.md`.
+
+### 2026-12-11, Round 5 on c49840b, TTC links
+
+Locked host `tools/perf_test/ttc_links.cpp` linked with `source/world/collision.cpp`
+against the 3ds-visual SD data directory. All 105 door triggers had interior
+returns, all 10 tunnels had reverse links, including the previously ignored
+Speedway sphere. All eight HQ exits had floors and no wall push or immediate
+trigger at the walk-out endpoint. Also checked RomFS TTC (9 doors, 4 tunnels).
+The fixture does not simulate a failed file read, movie or online server.
+The original trap is unconfirmed. No emulator, hardware, fps or memory result.
+
+### 2026-12-11, Round 5 on 70a996b, owner laff
+
+`tools/perf_test/owner.cpp` with the host nettest sources exercised Client.
+The old reader accepted an incomplete generate. After the guard the fixture
+needed the stock 32-byte summons default. The corrected run exited 0: 27/42,
+signed -1, independent updates, incomplete zero rejected, genuine zero
+accepted and stale stats cleared. Stock toon.dc and requiredOwner both put
+signed max before current. No live laff, frame or memory measurements.
+
+### 2026-12-11, Round 5 on fd87966, Loopy Lane interest
+
+`tools/perf_test/street_interest.cpp` built against the host nettest sources.
+The recording transport saw 2200, 2226 and the seven other visible cells of
+the shared 2200.tz entry PVS, no duplicate packet for an unchanged list,
+and the same nine zones on replay. A same-cell callback previously got
+discarded even while waiting for zone entry. Offline has no AI or battle
+authority. No live Cog count, battle, device fps or memory measurement.
+
+### 2026-12-11, Round 5 on 05f72ca, local animation
+
+`python3 -I tools/anim_test/run.py` under the native lock with ASan/UBSan
+exited 0 after updating the catalog count and host stubs. Under slot pressure
+the local Toon recovered a temporarily missing walk file and switched to run
+with no new frame-time linear allocations. Simulated peak 4,000,128 bytes.
+No device timing, memory reading or gameplay capture.
+
+### 2026-12-11, Round 5 on 81551ce, scenery and stream fences
+
+Old Azahar offline baseline 21cabb52, 100 percent clock, hardware shaders,
+accurate multiplication, Null audio. `r5-before` movement captures show
+missing scenery on orbit. `r5-before-timing` (shots off) completed all four
+fixed TTC views: 50 samples, 24.9 to 30.0 fps, max heap 7469 KiB, min free
+linear 10664 KiB and VRAM 4194 KiB, 33 hitches up to 67.54 ms. Initial idle
+separately hit 277.66 ms. No DSP firmware in the isolated SD.
+
+After changes, locked CIA and 3DSX builds succeeded, no source warnings.
+Host retain_test exited 0, including the first-mesh wait, 96 draws before
+and after walking with pending uploads, and 128 draws through a replan.
+Corrected old coverage assertions that expected missing far geometry and
+kept the test eye low enough for the current gameplay lens. No device test.
+
+### 2026-12-11, Round 5 on 187ba97, camera coverage
+
+Old Azahar `r5-stream` still had an open foreground on the run and trees
+against sky on orbit (27.9 to 28.9 fps during orbit, heap up to 7325 KiB,
+linear free down to 10541 KiB, VRAM free 4194 KiB). The new 38 to 30
+degree camera fixture failed before the replan change, then the complete
+locked host retention test exited 0. Both native packages rebuilt.
+Old Azahar `r5-cone`: first coverage ready after a 3215 ms wait, forward
+28.9 to 29.9 fps, orbit 27.9 to 28.9, heap up to 9252 KiB, linear free
+down to 10902 KiB, VRAM free 4194 KiB in those steps. Run foreground now
+covered. Orbit still shows distant isolated trees. No hardware result.
+
+### 2026-12-11, Round 5 on b36855c, stereo world labels
+
+Host projection test: 405 grid points, 18 stereo distances, zero failures.
+Locked native build and Old Azahar `r5-eyes`, slider 1.00: the run label
+and head center near x=175 on the left and x=224 on the right. Forward
+28.9 to 29.9 fps, peak heap 6076 KiB, minimum free linear 12205 KiB and
+VRAM 4194 KiB. Physical slider, comfort and indicator still need hardware.
+
+### 2026-12-11, Round 5 on 6d7cc6a, DSP mapping
+
+The previous CIA had no DSP range in its ARM11 kernel descriptors.
+After the locked native rebuild `python3 -I tools/perf_test/cia_profile.py
+toontown3ds.cia` found 0xff81ff00 followed by 0xff81ff80, `dsp::DSP`,
+Legacy 64 MB, no L2 and the stock clock. Check mapping, ndspInit, music
+and SFX playback logs on a console with its own DSP firmware. No audible
+or hardware verification, fps or memory measurement from the package check.
+
+### 2026-12-11, Round 5 on 2f902f1, loopback battle
+
+Old Azahar 100 percent, no firmware, Null output. Test fixture sends the
+pinned required fields for one 15/15 Toon and four active opponents.
+`r5-battle-shot` shows four target cards and bodies, but the camera cuts
+off heads and labels crowd the top edge. Run-step samples 16.0 to 19.3 fps,
+heap up to 3696 KiB, linear free down to 12298 KiB, VRAM free 4194 KiB.
+Another timed run stopped before the script finished under heavy host load.
+Baseline 21cabb52 completed at 17.72 fps mean, heap up to 9359 KiB,
+linear free down to 12295 KiB and VRAM free 4194 KiB. A repeated SD open
+on silent frames was in the actors interval. The encounter now attempts
+music only once and skips the request with no working audio.
+Locked rebuild and `r5-final-battle`: 19 input windows, 27.4 to 29.9 fps,
+mean 29.72, three hitches at 73.36, 67.01 and 66.94 ms. Heap up to
+9653 KiB, linear free down to 12298 KiB and VRAM free 4194 KiB. Player
+logged 15/15. This is an input round only, not an attack or console test.
+
+### 2026-12-11, Round 5 product timing, Old Azahar
+
+`qa/oldperf/after-timing.txt` on 2f902f1: 10 movement samples at 27.9
+to 29.9 fps, 49 fixed at 27.9 to 29.9 fps, heap up to 9252 KiB, linear
+free down to 10867 KiB and VRAM free 4194 KiB. Boot to scripted idle
+8.131 s. The 3DSX reported DSP memory unavailable, perm 0. Final d251bfd
+changed only the online battle music branch after that TTC run; its
+`final-battle.txt` confirms all four participants. See BASELINE.md
+and AFTER.md for time windows, sample counts and test limitations.
+
+### 2026-12-11, d251bfd, Old and New Azahar fixed views
+
+Direct render targets, offline `view:` sequence, Null sink, 100 percent.
+Both completed eight views. Old low Cog profile: 121 windows at 2.0 to
+30.7 fps, max heap 9454 KiB, min linear free 11238 KiB, VRAM free 4194 KiB.
+New full profile: 120 windows at 5.1 to 30.2 fps, heap 9441 KiB, linear
+free 10888 KiB, VRAM free 4194 KiB. Includes loads and capture I/O.
+Reviewed both screens including boot, loading and three near crops per
+mode. The shop doors have painted panels, but street edges are soft.
+The pinned stock comparison exited 1 for low near and off-edge detail
+in TTC and Donald's Dock on both profiles. See `qa/oldperf/visual-r5.txt`.
+
+### 2026-12-11, round 5 focused host replay and Loopy Lane HQ
+
+At e6003b3 `bash tools/perf_test/round_host.sh` under the native lock
+exited 0 for the hood, TTC links, owner, interest and projection tests.
+These host tests have no device frame or memory measurements.
+
+`d251bfd` Old Azahar `r5-hq`, offline Null audio, six `oldperf_hq.txt`
+poses, all completed. Across all poses including loads and screenshots:
+4.5 to 30.2 fps, peak heap 8383 KiB, min free linear 11024 KiB and
+VRAM 4194 KiB. Reviewed both screens. The three exterior door shots
+have cyan panels. Both interior views have the diagram. Pose 5 has a gray
+wedge near the ceiling. The tire tunnel has a dark textured recess.
+The back door view stayed at 14.9 to 15.0 fps after its first window,
+109 draws, 9445 triangles and 29.79 ms in place. See `qa/oldperf/FLICKER.md`.
+
+On e6003b3 plus the empty-marker guard, rebuilt CIA and 3DSX with
+`-g0`, checked CIA profile, repeated the first four poses (`r5-hq-after`).
+No C++ source warnings. Shader assembler newline and crtn.o linker warnings.
+Old Azahar finished. Pose 4: 25 samples at 27.0 to 30.0 fps, last 15 mean
+29.92 vs 14.98 before. Both runs peaked at 3255 KiB heap for that pose,
+min free linear 11024 KiB and VRAM 4194 KiB. Same chunk plan and final
+109 draws, 9445 triangles. Last window 0.57 ms in place. Not a device test.
+The first four top-screen PNG hashes match between builds. The new
+`tools/perf_test/loopy_hq.cpp` pressure assertion failed against d251bfd
+and retained the empty marker for 120 updates at 90 zone draws after
+the fix. The full host `retain_test.cpp` also exited 0.
+
+### 2026-12-11 EST: Old travel replay
+
+`d4f89e5` plus opt-in `travel:` steps, 3DSX SHA-256
+`814aef7bda348723df3f0634b798386169ba8cc216aaa40a9dc90233684c89c7`.
+CIA profile checked. Old Azahar offline, Null sink, `r6-travel`: 77 windows
+including loads and dumps, 0.6 to 30.7 fps, peak heap 9457 KiB and minimum
+linear / VRAM free 10278 / 4194 KiB. `travel.py` checked eight loads,
+four door endpoints and two Playground actions. Wrong hood, swapped
+endpoint, wrong zone and incomplete log mutations all rejected. Reviewed
+all ten pairs of PNGs decoded with Pillow. Storefronts after both exits,
+gazebo on both returns, no bounce, blank interior label. TTC playable
+4818 / 4785 ms, including 3020 ms of streaming each. No console result.
+
+`5c43138`, Old Azahar loopback `tools/perf_test/loopy.py`, Null sink,
+`r6-loopy`: 16 windows including load and dumps, 4.4 to 30.0 fps, peak
+heap 9415 KiB, minimum free linear / VRAM 9955 / 4194 KiB. The server
+fixture sent 27/42 and only generated a walker on interest in 2225 and
+2200. The actual client sent two zones then nine at 2226, built the
+351 to 358 path and loaded suitC_low and head_f. Reviewed three pairs:
+27/42 in the pocket and a Cog up the street. Its label overlaps the
+player name. No stock planner, human account, contact or battle tested.
+
+`966e9cd` plus paired window reads, Old Azahar `r6-stride`, Null sink,
+`AUTOTEST_ONLY=idle,stride:`. 3DSX d866f9f2, five windows including
+quarter-second dumps, 17.8 to 29.9 fps, peak heap 8087 KiB, minimum free
+linear / VRAM 11808 / 4194 KiB. Reviewed all 13 pairs. Alternating feet
+in walk and run, feet apart at stop. The first run frame still looks
+neutral during the clip change. Not evidence of hardware cadence.
+`tools/anim_test/run.py` ASan/UBSan exit 0, including adjacent, wrapped
+and clamped vertices and attachments, peak simulated linear 4000128 bytes.
+
+2026-12-11, `f0ae941` plus bounded TZ3 reads, 3DSX 89a8fdde, Old
+Azahar Null sink `r6-pool`. The motion script in qa/oldperf/FLICKER.md
+finished, all three pairs reviewed. Foreground wait 959 ms. 12 windows
+including dumps: 25.9 to 29.9 fps, peak heap 3771 KiB, minimum free
+linear / VRAM 10294 / 4194 KiB. Run ground present. Orbit still shows
+a gap below trees on the left. `zone_reads.py` checked pooled texture
+order against reconstructed standalone data in 300 models across
+2000, 2200, 2300, 2100 and 1000. No real SD or hardware measurement.
+
+2026-12-11, Old Azahar offline Null sink, `c8cf7c0` plus orbit work.
+12 windows each including captures. Peak heap 3771 KiB, minimum free
+VRAM 4194 KiB. All three screen pairs per build reviewed:
+
+| Run | fps range | min free linear KiB | Entrance at capture |
+| --- | --- | ---: | --- |
+| r6-trace (diagnostic only) | 25.9 to 29.9 | 10294 | left missing |
+| r6-prio (pin age, coverage priority) | 25.9 to 29.9 | 9752 | left missing |
+| r6-lead (speculation, upgrade delay) | 26.0 to 29.9 | 10986 | present |
+| r6-turn (no speculation, fenced eviction) | 26.9 to 29.9 | 10986 | present |
+| r6-orbit (single dump trace, 111a994e) | 26.9 to 29.9 | 10986 | present |
+
+`r6-orbit` logged `1:1/0*`, but `0:x/1` still pending. Three 67 ms
+waits and two 142 ms capture hitches. No continuous coverage claim.
+Host Loopy marker and extended retain suite exited 0. Packaged CIA
+f89712c2: 268 MHz, no L2, Legacy 64 MB, DSP service and RW mapping
+verified by `cia_profile.py`. No console DSP or stereo check.
+
+2026-12-11 `b468f73`, Old Azahar 100 percent, Null sink, shots off
+after boot. Both boot pairs reviewed. `r6-timing`: 61 windows, idle
+29.80 fps, motion 29.50, four views 29.84, peak heap / minimum free
+linear / VRAM 3771 / 10598 / 4194 KiB. Seven hitches up to 67.64 ms.
+`r6-battle`: timed 20 WaitForInput windows with four suits on loopback,
+29.79 fps, 4599 / 12298 / 4194 KiB. 73.90 ms HUD hitch, separate
+66.83 ms entry hitch. No movie or audio result. Logs and sample
+boundaries in `qa/oldperf/AFTER.md`. `round_host.sh` exited 0 including
+all five checks, 405 projection points. No hardware results.
+
+2026-12-11, Old Azahar 100 percent with Null audio, checkout `88f349a`,
+3DSX from `b468f73`. Offline `r7-travel` finished. The 77 windows
+including loads and screenshots ranged from 0.6 to 30.7 fps, peak
+heap 4033 KiB, minimum free linear / VRAM 10483 / 4194 KiB. Reviewed
+ten screen pairs and enlarged crops. Both HQ exits show storefronts
+and both Playground actions show TTC at the gazebo. Blank Map title
+inside 2742. Longest frame during a transition 1738.02 ms. The
+`travel.py` check returned 0 on the raw log and the selected lines
+in `qa/oldperf/r7-travel.txt`. No online or console result.
+
+2026-12-11, Old Azahar 100 percent, Null audio, `9295aa0` with the
+two-round loopback fixture on the `b468f73` 3DSX. `r7-movies` returned
+0. Boot pair reviewed. The 46 active samples averaged 29.62 fps with
+peak heap / minimum free linear / VRAM 4990 / 9572 / 4194 KiB. Both
+movies and Reward acknowledged. Worst active hitch 72.72 ms, then
+100.43 ms after exit. Nine damaged log variants rejected. Replayed
+the original four timing logs unchanged. No stock server or console.
+
+2026-12-11, Old Azahar 100 percent, Xvfb and Null audio, installed
+CIAs `r7-cia` (f89712c2) and `r7-cover` (447b1503, checkout `04e283c`
+plus read-only VRAM). Used `tools/dev/azahar_cia_test.sh` offline
+with `AUTOTEST_ONLY=idle,run forward,running jump`, 28 s. Both had six
+samples from 26.9 to 29.9 fps including capture, peak heap / minimum
+free linear / VRAM 3771 / 11808 / 4194 KiB. Reviewed four pairs. Old
+dumps black despite successful writes, 1024 unmapped reads in fwrite.
+After mapping, boot art and TTC at the Speedway entrance, no such
+reads. Both logged DSP memory mapped then ndspInit failed 0xD880A7FA.
+No firmware on this isolated SD. No hardware or playback result.
+
+2026-12-11, `r7-before-movies`, 21cabb52 rebuilt to the original
+1ed28d78 3DSX hash. Old Azahar 100 percent, Null output. Two scripted
+rounds using the same fixture as r7-movies, boot pair reviewed. From
+active input to exit 45 samples averaged 16.99 fps, peak heap / minimum
+free linear / VRAM 10569 / 9216 / 4194 KiB. 65 hitches over 100 ms,
+worst 108.49 ms. First logged hitch after exit was 67.03 ms vs 100.43
+ms on b468f73. All nine bad traces rejected. No hardware result.
+
+2026-12-11, Old and New Azahar, Xvfb, Null output, full SD bake.
+Reviewed all pairs and stock near crops. Ranges include captures
+and loading, so use separate timing logs for frame budget checks.
+
+| Run | 3DSX | windows | fps | peak heap KiB | min linear free KiB | min VRAM free KiB |
+| --- | --- | ---: | --- | ---: | ---: | ---: |
+| r7-old | 111a994e | 121 | 3.0 to 30.2 | 3890 | 11512 | 4194 |
+| r7-new | 111a994e | 120 | 5.1 to 30.2 | 3892 | 10953 | 4194 |
+| r7-base Old, interrupted | 1ed28d78 | 35 | 22.3 to 29.9 | 9248 | 11326 | 4194 |
+| r7-dock Old, targeted | 1ed28d78 | 25 | 8.9 to 30.0 | 9440 | 13631 | 4194 |
+
+Both product runs finished eight views. The original baseline run
+ended after TTC near and mid captures. Repeated Dock near alone.
+Both near images matched the Old product pixel for pixel. The
+unchanged scorer exited 1 for TTC and Dock texture and off-edge
+detail on both profiles. Pinned stock accepted, SSIM at least
+0.999227. See `qa/oldperf/visual-r7.txt`. The Old/New near doors and
+crates have visible textures. Small details remain soft.
+
+Host only, `eb83dee`, isolated archive of tools and source with the
+shared reference linked read-only and stock Panda3D 1.10.15. Ran
+`flock /workspace/.native-build.lock nice -n 15 bash tools/perf_test/run.sh`.
+Exit 0 including profiler, renderer state, text, selection, profiles,
+hood, asset batch, factory TLV, facility, projection and capture parity.
+No host timing interpreted as 3DS performance.
+
+### 2026-12-12 Old 3DS loading card (970fc59 plus fix)
+
+Host only. Compiled with `c++ -std=c++17 -Isource -fsanitize=address,undefined tools/zone_test/retain_test.cpp source/world/{zone,collision}.cpp -o /tmp/old3ds-retain`
+and ran `/tmp/old3ds-retain`. A card chunk with an empty far mesh failed
+the new check before the fix. All assertions passed after the fix, including
+the real far substitute, draw caps and camera jump. No Azahar or hardware
+measurements of fps, memory, load time or visible coverage in this check.
+
+### 2026-12-12 Platform client from 859c54f on 6077578
+
+Host only. `PY=.venv/bin/python bash tools/platform_test/run.sh` with
+Panda3D 1.10.15 passed 149 badge checks and all DC checks including 2668
+unchanged stock IDs and the stock hello hash. Compiled
+`tools/perf_test/extensions.cpp` with the owner test sources and flags
+from `tools/perf_test/round_host.sh` plus ASan/UBSan. Verified stock
+silence, opt-in announcement once, and fallback after a missing manager.
+No live server, Azahar, fps, memory or hardware results for this port.
+
+### 2026-12-12 Optional Groups from 55c858d and badge integration
+
+Host only. `bash tools/groups_test/run.sh` passed 68 Python tests and
+the C++ fixture. The Groups DC digest matched
+`7430afc3ffd9cd9beb9ef1b8e7e135fccf16b4a283200ca19601551eabbd5039`.
+`bash tools/padnav_test/run.sh` passed 156 checks and
+`bash tools/ui_size/run.sh` measured 104904 bytes on ARM, within the
+112 KiB limit. `make -j6` exposed two boss nametag call sites missing
+the badge client. Both now compile. Live manager behavior, visual output,
+fps and runtime memory on hardware remain unmeasured.
+
+### 2026-12-12 Configuration log privacy on 6381f1e
+
+The new host-only `config` check in `tools/perf_test/round_host.sh`
+caught the fixture sentinel in a log line before the fix. It passed after
+the fix, including both extension defaults and explicit opt-ins. No
+server or device was involved. Frame and memory metrics do not apply.
+
+### 2026-12-12 Remote suit label lifetime on 2eada7b
+
+Repro for a local session with two disguised remote players in view:
+use different names and levels, turn stereo on and compare both tags
+after the second player's tag is queued. Both eyes should retain the
+correct names and levels. Previously the renderer retained pointers to
+the same expired stack buffer. The per-remote replacement uses 4608
+bytes for 48 entries. This scenario still needs an emulator and hardware
+check. No fps or runtime memory results.
+
+`make -j6` built the 3DSX with no source warnings. The linker warned
+about crtn.o missing .note.GNU-stack. On the host, all seven
+`tools/perf_test/round_host.sh` checks passed against the installed SD
+data, including 405 projection points. `python3 -I tools/anim_test/run.py`
+passed with a 4000128-byte cache peak. The Loopy HQ host fixture retained
+its marker across 120 pressure ticks at 75 draws.
+
+### 2026-12-12 Groups travel cancellation on d426d78
+
+The ASan/UBSan host client fixture `tools/perf_test/extensions.cpp` passed
+late friend replies after successful and failed leave, queued Map travel
+on leave, and manual travel superseding a pending friend response.
+`make -j6` built the 3DSX. The same crtn.o linker warning remains. No
+hardware, fps, memory or live manager checks for these paths.
+
+### 2026-12-12 | Butterfly fallback, host check on 995a170
+
+`c++ -std=c++17 -Wall -Wextra -Werror -O2 -Isource -iquote tools/perf_test/wings tools/perf_test/butterflies.cpp source/world/butterflies.cpp -o /tmp/tt-wings && /tmp/tt-wings`
+passed, including with `-fsanitize=address,undefined`. In the missing-model
+case the host fixture counts six model attempts, zero clip attempts and zero
+slot reads. The old Azahar TTC log had six failed model and twelve failed clip
+loads. Checked valid pairs, either missing clip, mismatched vertex counts,
+the final flight instant, landing, repeated zone calls and reload. Target
+timing, memory, emulator and hardware results pending.
+
+### 2026-12-12 | Old 3DS UI strips, host comparison on 6adc7fd
+
+Baseline Old-mode Azahar CIA log for the map reports 1.50 ms average UI,
+29.9 fps, 2456 KiB heap, 14676 KiB linear free and 4194 KiB VRAM free.
+The fixed layer cache adds 3316 bytes of static storage. No texture or
+linear allocation. On this Mac, 20000 iterations of the map row and home
+button strip calculations with a stub draw sink took 4.330 to 5.053 us
+per frame before caching and 0.789 to 0.843 us after caching. This only
+measures strip generation. No target frame rate improvement is inferred.
+`clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Itools/perf_test/stubs -Isource tools/perf_test/ui_strips.cpp -o /tmp/tt-ui-strips && /tmp/tt-ui-strips`
+matched all 2300 draw sequences byte for byte, including cache eviction,
+narrow widths and oversized fallback. The same test passed with
+`-fsanitize=address,undefined`. Updated emulator and device results pending.
+### 2026-12-12 | Zone CPU comparisons, 6adc7fd to 0511120
+
+Host only, using the existing Azahar SD zone files. Build both revisions with
+the same harness from 0511120. From each checkout run
+`c++ -std=c++17 -O2 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -I source tools/zone_test/frame_cost.cpp source/world/zone.cpp source/world/collision.cpp -o /tmp/frame_cost`
+and `/tmp/frame_cost "$ZONES" 10 > trace.txt`, with ZONES set to the zones directory.
+The 2400 lines at both revisions had identical SHA256
+`0bcaf97e808c43c53b0ce08c963e0302092e2ec9f2e75922251c7ca7d0acb7f3`.
+This checks Old and New profiles during arrivals and camera sweeps, preserving
+plan entries, submitted flags, draw and triangle counts, geometry and texture
+bytes, queued reads and card state. No new persistent fields or scratch arrays.
+
+One local comparison of 3000 timed host frames per case, in ns per update,
+host draw selection and simulated publication combined. No GPU or SD timings.
+
+| Old profile | Still before | Still after | Orbit before | Orbit after |
+| --- | ---: | ---: | ---: | ---: |
+| TTC x -82 | 2388 | 622 | 3366 | 996 |
+| TTC x 76 | 4044 | 924 | 3795 | 1062 |
+| Silly Street | 7951 | 1163 | 8411 | 1328 |
+| Donald's Dock | 1653 | 449 | 1815 | 548 |
+
+`python tools/zone_test/run.py --unit` passed all five format tests.
+The same module's `run_real` with the installed zones 2000, 2100, 2200, 2300
+and 1000 passed ASan/UBSan, 150000 grid comparisons, budgets, callbacks,
+transitions, trigger and malformed-data checks. Updated Azahar and Old 3DS
+hardware fps, heap, linear and VRAM measurements are pending.
+
+### 2026-12-12 | Movie sound effect reads, based on 4618cad
+
+The Old profile movie trace contained six hitches whose largest category was
+actors, including the first Sound gag and both Cog defeat cue windows. Those
+timestamps alone cannot isolate audio from other actor work. On each first
+load the mono TSND reader now consumes the header, channel and block context
+together. The standard path has two fread calls and zero seeks per effect,
+down from four reads and two seeks. Sample data still goes straight into the
+same linear allocation. Playback and cache lifetime are unchanged.
+
+Host check from the repository root, with AUDIO set to the installed audio
+directory on SD.
+
+```sh
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Isource -fsanitize=address,undefined tools/perf_test/sfx_prefix.cpp -o /tmp/sfx-prefix
+/tmp/sfx-prefix romfs/baked/audio/*.tsnd "$AUDIO"/*.tsnd
+```
+
+All 175 single-block mono effects, 18 in ROM and 157 on SD, used the sequential
+path. Headers, channel coefficients, ADPCM context and sample bytes matched
+the prior reads. All 160 truncated canonical prefixes and the nonstandard offset
+fixtures passed, as did the music prefill test. devkitARM compiled audio.cpp
+with warnings as errors. The object gained 100 bytes of text, data and BSS
+stayed identical, and loadSfx stack usage fell from 208 to 200 bytes.
+Updated Azahar and Old 3DS hardware fps, heap, linear and VRAM are pending.
+
+### 2026-12-12 | Staged battle movie cues, based on dea0ff6
+
+In the prior Old profile emulator replay, the PoundKey and RubberStamp hitches
+occurred at their 1300 ms cue offsets. The 100.27 ms frame followed the Cog
+defeat spin cue, and the 66.84 ms frame followed the second defeat cue. Timing
+alignment suggested testing the first-use SFX reads separately from rendering.
+
+Host replay of the reader with ASan and UBSan, from the checkout root with
+AUDIO set to the absolute installed audio directory.
+
+```sh
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Isource -fsanitize=address,undefined tools/perf_test/sfx_stage.cpp -o /tmp/sfx-stage
+/tmp/sfx-stage romfs/baked/audio/*.tsnd
+(cd "$AUDIO" && /tmp/sfx-stage *.tsnd)
+```
+
+Both staged and early playback reads matched complete prefixes and payloads
+on 18 ROM effects and 157 SD effects. Cancellation at each stage, allocation
+failure, missing files, duplicate requests and truncated payloads passed.
+The whistle took five ticks, hangup twelve, rubber stamp eleven, Cog death
+thirteen and falling apart seven. The corresponding available lead times at
+30 fps are 9, 39, 39, 24 and 126 ticks.
+
+All five changed translation units compiled for ARM with warnings as errors.
+Audio BSS increased 268 bytes. The sole pending effect uses its final linear
+allocation up to 256 KiB, within the 2 MiB audio admission budget for staged
+reads. No worker thread, timing, network or movie duration changes. Updated
+Old 3DS emulator and hardware fps, heap, linear and VRAM are pending.
+
+## 2026-12-12 Old Azahar, interior Map fallback
+
+3DSX `d585163b` on `8c0869c` plus the title fix. The host fixture failed
+on the previous 2742 lookup. `round_host.sh` completed all five checks
+after the change. `travel.py --titles` rejected the earlier r7 PNGs,
+then verified eight arrivals, four endpoints, both Playground actions
+and the two Loopy Lane labels in `dec12-travel`. Inspected ten pairs
+and enlarged label crops. The indoor camera is still close to the Toon.
+77 windows including transitions and screenshots, 0.6 to 30.7 fps,
+peak sampled heap 4033 KiB, minimum free linear/VRAM 10483/4194 KiB.
+Both returns to TTC reported 2746 ms to playable. Worst frame 1737.98 ms
+during loading. No console, Book or online door test.
+
+### 2026-12-12 audio source and block checks
+
+Host `8c0869c`, `tools/pipeline/audio_validate.py`, silent decode.
+TTC and creation music, footsteps, click and both door sounds matched
+the expected block states. See `qa/oldperf/audio-assets.txt` for SNR
+against source and paths. No frame, memory or physical DSP measurement.
+
+### 2026-12-12 Old Azahar, battle exit
+
+`dec12-exit`, 3DSX `4c190644` includes the local gait change. Replayed
+`four_cogs.py --movies` against the private loopback fixture. No gameplay
+captures, Null audio. Both movie acknowledgements and reward received.
+46 active samples at 29.62 fps mean, 13 hitches, largest 67.30 ms.
+Peak sampled heap 4990 KiB, linear/VRAM free minima 9572/4194 KiB.
+The single post-exit hitch measured 67.00 ms versus 100.43 ms previously.
+A discarded headroom experiment also measured 100.43 ms. The retained
+change removes a VBlank wait on a non-owning clip list, not the pose
+publication fence. Host parser checks covered no hitches, exactly 100,
+100.01 ms and a missing return window. Hardware and server AI still owed.
+
+### 2026-12-12 Old Azahar, walk to run
+
+`dec12-stride`, same `4c190644` 3DSX. Reviewed 13 pairs and enlarged
+`switch.png` against `r6-stride`. The earlier first run shot shows both
+feet planted and arms at rest. This run has one foot up, alternating
+strides and neutral after stopping. Three capture-heavy windows at
+17.9 to 20.0 fps, 3328 KiB peak sampled heap, minimum free linear/VRAM
+11808/4194 KiB. Do not use these shots for gameplay timings. The updated
+`tools/anim_test/run.py` fixture failed against `72f343d` at the first
+run request. ASan/UBSan on the new code checked vertex and attachment
+keys through queuing, staging and publication, reverse switch and stop.
+Simulated linear peak 4000128 bytes. Real SD latency still unmeasured.
+
+### 2026-12-12 Old Azahar, 2838581 TTC repeat
+
+`dec12-ttc`, 100 percent, Null sink, 3DSX `4c190644`, no gameplay
+captures. Boot to first step 5925 ms. Motion 29.50 fps mean in ten
+windows, four TTC poses 29.84 in 49. Seven hitches, largest 67.64 ms.
+Sampled heap peak 3771 KiB, minimum free linear/VRAM 10598/4194 KiB.
+Completed with zero logged emulator panics. This excludes live travel,
+online crowds, DSP and device latency. See `qa/oldperf/AFTER.md`.
+
+### 2026-12-12 allocator samples during play
+
+DevkitARM, parent 0ceab84 plus the Debug sampling change. Compiled the six
+changed ARM units with warnings as errors. After compilation, run
+`bash tools/perf_test/memory_calls.sh` with DEVKITARM set. The old main
+object failed at three heap and VRAM sample sites each. The revised main
+keeps two each for boot and automated stats. One each in Ui::drawDebug
+behind the text refresh, zero in the boss and Cogdo frame owners.
+At 30 fps with Debug hidden that removes 30 calls each per second to
+mallinfo, linearSpaceFree and vramSpaceFree from panel preparation.
+No emulator or console timings or memory peaks measured in this check.
+On a console, toggle SELECT and compare the Debug limits to the boot log.
+
+### 2026-12-12 guarded linear free list
+
+DevkitARM, parent a2b0ad5 plus the linear snapshot change.
+The linked libctru MemPool::GetFreeSpace loop follows next pointers
+through the free list. The zone, debug and stats snapshots now take
+the same lock as actor allocation and release before any eviction.
+Compiled all four updated ARM objects with warnings as errors.
+`bash tools/perf_test/memory_calls.sh` rejected the prior unguarded
+zone object and passed the revised objects. Inspected the ARM snapshot
+function for lock, read and unlock order. The audio prefetch still
+checks free space inside its own allocation guard. Old, New and fallback
+profile checks passed with ASan and UBSan. No emulator or hardware frame
+time or heap samples measured by this static check. Exercise camera turns
+and street arrivals with active background loads on a real system.
+
+### 2026-12-12 TTC Toon HQ black door regression
+
+Host only, e447876 plus the ray check. Run
+`python3 -I -B tools/perf_test/ttc_doors.py /path/to/zones/2000.tz`.
+The older TZ v2 (SHA-256 prefix b7d24cf395d9) failed both near rays.
+At z=7, door 0 (x=24.8) had solid black at y=24.658 ahead of the
+textured door at 24.702. Door 1 (x=37.5, opposite direction) had
+black at y=37.499 ahead of 37.457. Both came from g10 batch 8, layer 1.
+The two far rays already hit textured geometry first. The fresh bake
+(2bfbd65b5b99) passed all four. The first opaque hits were textured
+in g11, y=24.702 and 24.587 for near and far door 0, and y=37.457
+and 37.470 for door 1. These rays test geometry order at the two
+entrances. Texture contents, animated doors, frame rates, memory and
+actual device output still need a separate check.
+
+## 2026-12-12 battle held prop cache, host only
+
+Based on `999f3fb`. `sh tools/battle_fx_test/run_test.sh` passed.
+A counting loader saw zero file attempts on neutral, walk and run,
+one on a matching Sound pose across both eyes and a second attack,
+and one for a missing file across 75 stereo frames. The next attack
+retried the missing file. Filling and replacing all six slots retained
+the most recently used track. Per slot, 24 bytes for the torso key,
+a clip ID and an attack timestamp replace the 80 byte file path.
+First reads of real clips are still synchronous. Old and New 3DS
+emulator and hardware FPS, heap, linear and VRAM remain unmeasured.
+
+## 2026-12-12 sequential JNT1 reads, host only
+
+Based on `afb792e`. `sh tools/battle_fx_test/run_test.sh <toon-dir>/*.jnt`
+checked both hand names and every frame against raw baked bytes on 528
+input paths, including 192 copies from the temporary test overlay.
+The 336 distinct paths passed under ASan and UBSan. A second host fixture
+moved the name table to byte 64 and the samples to byte 256. The seek
+fallback matched the standard Sound track. Truncated names and a partial
+last frame failed cleanly. The largest observed file was 9632 bytes.
+The loader requests a temporary 10 KiB stdio buffer until close.
+First opens can still block. No Old or New 3DS emulator or hardware
+results yet for FPS, heap, linear or VRAM.
+
+## 2026-12-12 JNT1 frame rate validation, host only
+
+Based on `8c62422`. `sh tools/battle_fx_test/run_test.sh` passed.
+One frame loaded at 12 FPS, then zero, negative, both infinities, NaN
+and maximum finite float rates failed and left the track unloaded.
+A final valid load succeeded. No Old or New 3DS emulator or hardware
+FPS, heap, linear or VRAM measurements.
+
+## 2026-12-12 JNT1 section ranges, host only
+
+Based on `7429a7e`. `sh tools/battle_fx_test/run_test.sh <motion-dir>/*.jnt`
+passed on 192 baked tracks, also under ASan and UBSan. Synthetic cases
+rejected header and table collisions, overflowed offsets and lengths,
+and a short file claiming 700 frames. A complete 700 frame file,
+a relocated name table and samples placed directly before the table
+all loaded. No Old or New 3DS emulator, hardware FPS, heap, linear or
+VRAM measurements.
+
+## 2026-12-12 device pairing, host only
+
+Source based on `582c37b`. Ran `bash tools/device_pairing_test/run.sh`
+with DEVKITARM, TT_WEB_ROOT and NODE configured. The ARMv6K compile passed
+with warnings as errors. ASan and UBSan passed on the host. The 104-byte
+host state model exercised both link guards, pending and delayed replies,
+stale responses, cancellation, malformed fields, expiry, a clock moving
+backward, send failures, state cleanup and one-time delivery.
+
+The optional in-process account service test passed. A pending request was
+denied, the browser approved the displayed code, and the Python backend
+resolved both grants to one account. The device grant and ticket could
+not be reused. No account transport is enabled on Old or New 3DS. No
+emulator, console, network TLS, FPS, heap, linear or VRAM measurements.
+
+### 2026-12-12 Old Azahar, zone metadata reads
+
+`dec12-load`, 3DSX `7ab15cb9` (`596490c` plus the `b18aaed` zone change),
+offline travel route, no new C++ warnings. All eight arrivals, door
+endpoints and both Playground actions passed `travel.py`. Zone open
+752 to 233 ms on streets and 368 to 121 ms in TTC; playable 1040 to
+2548 ms per arrival. Worst loading frame 1377.85 ms. Reviewed all eight
+top pairs against `dec12-travel`: same scenes, Toon pose phase differs.
+`round_host.sh` six checks and the retain suite exited 0.
+
+### 2026-12-12 Old Azahar, turning cover
+
+`dec12-orbit-{base,far,cover}` and `dec12-motion-a`, 3DSX `8353722d`
+for `458cbd0`, TTC motion script. In-cone hole frames: orbit 29 of 57
+(trace only), 25 of 57 (floor only), 0 of 59 (cover); run, run and
+turn, and B walk 0 of 208. Fps mean 29.35 to 29.64, linear free minimum
+10986 to 10263 KiB, VRAM free 4194 KiB. Capture frames reviewed side by
+side. `dec12-cover-movies`: two loopback rounds, 29.62 fps mean, 0 over
+100 ms, linear free minimum 8863 KiB. `dec12-cover-travel`: eight
+arrivals and both interior titles pass, same playable times. Hardware
+turning, stock AI and DSP still owed.
+
+### 2026-12-12 stereo nametag placement, host and ARM objects
+
+Based on `74045fc`. The existing `combo-online` Loopy Lane pair already
+separates the Toon and Cog. Moving the Cog sideways in a synthetic case
+left a three-pixel gap in the center view but a one-pixel overlap on the
+left. The Cog now uses the raised row in both eyes. The Laff popup string
+also stays in scope until the text cache reads it.
+
+Host ASan and UBSan passed `tools/perf_test/nametags.cpp` and
+`source/ui/test/projection_test.cpp` (405 grid points). A temporary host
+Citro2D stub compared 1,004 synthetic frames against the base, including
+32 speakers overflowing the glyph cache. All 8,077 mono text draws matched.
+All 16,276 stereo text draws kept their original order, strings, colors
+and X positions. Only nametag Y changed, with both eyes on the same row.
+The stub counted 125 parses versus 150 with separate eye preparation.
+
+Both changed translation units compiled for ARMv6K at -O2 with -Werror.
+GCC -fstack-usage reported 119,376 to 119,120 bytes for main and 768 to
+736 + 136 for draw and its eye helper, 152 bytes less combined.
+No ROM, new emulator run, hardware, FPS, heap, linear or VRAM measurements.
+
+### 2026-12-12 Host and ARM11, animation sampling
+
+Compared with `74045fc`. A three-part Toon cache hit now samples each
+part once, down from twice, and keeps each caller's own interpolation.
+`python3 -B tools/anim_test/run.py` passed ASan and UBSan with 143,500
+streamed and 4,076 resident exact key and blend comparisons, 256 shared
+poses, fallback and stride tests. Peak simulated linear usage stayed at
+4,000,128 bytes. A separate host comparison used all 416 Toon TTA files
+in the Old 3DS QA SD merge. Across 9,152 samples, paired vertex data,
+attachment matrices, resident keys and blend weights matched byte for
+byte (combined SHA-256 `2ad3791ff6742c157f4bafd8eb07f3f4b49837d08e97d5dda74ceb45e8da5433`).
+
+Host clang -O2 median of five runs of 500,000 three-part cache hits,
+alternating owners within one throw window, fell from 79.46 to 47.05 ns
+for loops and 54.66 to 40.29 ns for one-shots. The ARMv6K -O2 build of
+both changed units passed with warnings as errors. Integer remainder
+calls in anim.o fell from three to zero. Combined object text grew by
+104 bytes with no extra data or BSS. No emulator or console run here.
+Old and New 3DS FPS, heap, linear and VRAM remain unmeasured for this change.
+
+### 2026-12-12 Old Azahar, battle camera syncs
+
+`r2-a-movies` / `r2-b-movies`, 3DSX `703996fd` (`789cc33`, hitch lines
+name syncs) and `713a4fc2` (`c844e53`, retire list), loopback four-Cog
+fixture, two rounds, no stock AI, no DSP. Active hitches 12 to 3, none
+over 100 ms, mean 29.64 to 29.81 fps, exit hitch gone, linear free
+minimum 8863 KiB both, VRAM free 4194 KiB. TTC motion: same fps windows,
+0 of 269 traced hole frames, orbit and run captures reviewed (pet shop
+fish only). `r2-b-travel`: eight arrivals, doors, both Playground actions
+and interior titles pass. Retain suite and `round_host.sh` exited 0.
+CIA `299a887d` profile: 268 MHz, no L2, Legacy 64 MB, DSP, VRAM RO.
+Hardware battle frame rate still owed.
+
+`r2-c-movies` / `r2-c-travel`, 3DSX `4072e8c3` (`ccb89c2`): timer clock at
+startup, street graph behind the card. Two rounds 29.83 fps mean, 3 hitches,
+slowest 56.30 ms, linear free minimum 8863 KiB. Travel passes; the 2200
+graph loads in the 2226 cover phase. CIA `94495ac3`, crtn.o warning only.
+
+### 2026-12-12 Old and New 3DS, host regression and package checks
+
+Client code `53f7fac`, including the upstream integrations through
+`20b7e41`. The added GPU lifetime fixture ran on `0f00944`. The earlier
+Azahar results above are for other builds. No GUI opened in this pass.
+Console frame rate, loading time, actual heap, linear and VRAM usage,
+audio and stereo comfort need a hardware check.
+
+* Compared `06c197e` with `74045fc` in an instrumented ASan and UBSan host
+  build across 37 local zones. Per profile, 1,010 cells with 128 updates
+  each gave 387,840 center and offset-eye passes. Admission decisions,
+  resident and planned state, far order and submitted IDs matched byte
+  for byte. The test varied lens, placement distance, extra visibility
+  and publication timing. Calls to screenRank fell from 25,378,633 to
+  3,807,042 on Old and 23,829,347 to 3,631,275 on New. The change uses
+  1 KiB of bounded stack scratch during sorting. These counts isolate
+  the sorting change. The later pan fix intentionally changes residency.
+* Ran `tools/zone_test/retain_test.cpp` and `tools/zone_test/ttc_orbit.cpp`
+  with zone.cpp, collision.cpp and address and undefined behavior
+  sanitizers. Narrowing only the lens reduced draws from eight to four.
+  The invalid lens fallback restored eight. In TTC the earlier alternating
+  completions passed. Moving publication before the next update exposed
+  one missing mesh per profile at (101, -117). With `857d20f` each schedule
+  passed all 900 samples per profile. Old peaks were 909,576 geometry
+  bytes, 7,044,096 texture bytes, 132 draws and 14,984 triangles. New
+  peaks were 925,884 bytes, 7,579,328 bytes, 136 and 14,999. All four
+  peaks per profile stayed unchanged.
+* A local mock of the device upload path checked focus at each resident
+  sign during turns. It saw 5,997 selected and 17,939 regular cases on
+  Old and 23,931 regular cases on New with no stale selection. This
+  checks assignments only. Inspect lettering and the plaza in motion.
+* In a separate TTC stress run the mock completed either all queued
+  reads or just the oldest one every 1 to 16 updates during the orbit.
+  Against the same mock before the pan fix, frames with a missing
+  in-cone mesh fell from 575 to 200 of 57,600. Completing all reads
+  every 12 updates still missed 3/900 Old and 6/900 New. Real SD read
+  time and the pixel coverage of a missing mesh remain unknown.
+* `bash tools/perf_test/run.sh` passed, including both-eye submission
+  tracking, replacement charges over two updates, all eight retirement
+  slots and a ninth optional or urgent eviction. Compiled gpu_sync.cpp
+  for ARM with TT_PROFILE=0 and 1. Both objects call C3D_FrameSync.
+  Only the enabled one references svcGetSystemTick and noteSync.
+* The zone unit checks and run_real in `tools/zone_test/run.py` passed
+  37 zones, 1,014 floor samples and 426 malformed cases. A local door
+  traversal checked 564 triggers with three adjusted paths. The host
+  round, animation, battle effects and local network suites passed,
+  including 405 projection checks, 49 gags, 391 descriptor vectors,
+  two clients, Go Home and reconnection from a dynamic zone.
+* `make -j1`, `make cia`, `tools/perf_test/cia_profile.py` and
+  `tools/perf_test/memory_calls.sh` passed. Legacy 64 MB, 268 MHz and
+  DSP mappings retained. ELF text, data and BSS total 3,948,364 bytes.
+  Only the toolchain crtn.o GNU stack warning remained.
+
+### 2026-12-12 Remote movement, host and ARM11
+
+Based on `08728c9` with the `dfc02a1` client header and decoder overlaid
+for testing. The original remote handler played a movement clip after
+a stationary teleport to Y=150. The new handler snaps heading and
+position together and clears derived velocity. Tunnel arrivals face
+the local client's direction and finish at local Y=5. Reused slots
+lose the previous occupant's tunnel and battle state.
+
+`tools/anim_test/run.py` passed with ASan and UBSan. The new harness
+exercises the real RemoteToons handler, with simulated network state,
+animation and GPU calls. It checked a delayed reset, heading wrap, 150
+frames of irregular updates and idle, large jumps, both tunnel directions,
+despawn, reconnect, reparenting, battle and minigame placement. A separate
+offline check joined the `dfc02a1` wire fixture to the handler. The reset
+and XYH packet produced (1, -2), 30 degrees and neutral on the next frame.
+The truncated reset emitted no event. ARMv6K -O2 compilation of the
+remote unit passed with warnings as errors. No console, emulator, live
+crossplay, FPS, heap, linear or VRAM measurement in this pass.
+
+
+### 2026-12-14 Occupied streets, stereo and animation, Azahar
+
+Packaged titles on isolated test storage. The starting point checks used
+the previous local one-install package. Each new title passed the 268 MHz,
+64 MiB profile and content verification against all 8,362 files. Old and New
+are emulator modes. Hardware frame pacing, stereo comfort, HOME resume and
+actual DSP output need hardware checks. The table records completion of the
+script, including negative controls. A completed route can fail an assertion.
+
+Mean and minimum FPS include startup. Late starts and longest gap in refreshes exclude the first sample. Memory is sampled peak heap and minimum free linear and VRAM in KiB. Cmd shows peak sampled command use in percent. Screenshots include capture time.
+
+| Test | Device and target | Mean | Min | Late/starts | Gap | Heap | Linear | VRAM | Cmd | Skipped | Shots | Complete |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 4232e5f occupied-before | Old 60 | 59.00 | 40.9 | 11/2423 | 19 | 9148 | 11731 | 4194 | 11 | 0 | 0 | yes |
+| 4232e5f occupied-new-before | New 60 | 58.85 | 37.4 | 12/2417 | 22 | 9114 | 9927 | 4194 | 12 | 0 | 0 | yes |
+| 4232e5f stereo-before | Old 60 3D 1.00 | 55.19 | 29.9 | 115/1328 | 2 | 6309 | 11444 | 4194 | 81 | 0 | 0 | PANIC: |
+| 5b5e2e7 stereo-fix-old | Old 60 3D 1.00 | 52.23 | 29.7 | 243/1619 | 2 | 7396 | 11188 | 4194 | 70 | 0 | 0 | yes |
+| 5b5e2e7 stereo-fix-new | New 60 3D 1.00 | 51.28 | 28.2 | 268/1590 | 3 | 6478 | 8786 | 4194 | 74 | 0 | 0 | yes |
+| 5b5e2e7 stereo-fix-old30 | Old 30 3D 1.00 | 29.68 | 28.3 | 7/478 | 3 | 6361 | 10378 | 4194 | 74 | 0 | 0 | yes |
+| 5b5e2e7 stereo-capture | Old 60 3D 1.00 | 43.90 | 29.4 | 269/691 | 3 | 6314 | 11188 | 4194 | 72 | 0 | 5 | yes |
+| fe3df25 occupied-after | Old 60 | 59.72 | 57.9 | 6/2453 | 3 | 9148 | 11481 | 4194 | 7 | 0 | 0 | yes |
+| fe3df25 occupied-new-after | New 60 | 59.55 | 57.9 | 11/2447 | 3 | 9113 | 9875 | 4194 | 8 | 0 | 0 | yes |
+| fe3df25 occupied-default | Old 30 | 29.97 | 29.5 | 3/1230 | 3 | 9115 | 9936 | 4194 | 8 | 0 | 0 | yes |
+| fe3df25 turnover-after | Old 60 | 59.63 | 56.9 | 9/2449 | 4 | 9148 | 11055 | 4194 | 7 | 0 | 0 | yes |
+| 3ddef21 depth-max | Old 60 3D 1.00 | 43.52 | 26.2 | 267/688 | 3 | 6310 | 11188 | 4194 | 72 | 0 | 5 | yes |
+| 3ddef21 depth-half | Old 60 3D 0.50 | 43.52 | 24.6 | 267/689 | 3 | 6314 | 11188 | 4194 | 72 | 0 | 5 | yes |
+| 3ddef21 depth-mono | Old 60 | 59.08 | 54.8 | 11/949 | 2 | 6310 | 11188 | 4194 | 36 | 0 | 4 | yes |
+| 3ddef21 depth-new | New 60 3D 1.00 | 43.55 | 27.0 | 267/689 | 3 | 6478 | 10294 | 4194 | 76 | 0 | 5 | yes |
+| 3ddef21 packed-before | Old 60 | 59.58 | 56.9 | 10/2449 | 4 | 9022 | 11252 | 4194 | 20 | 0 | 0 | yes |
+| 8817bf9 packed-all | Old 60 | 59.53 | 56.3 | 11/2447 | 4 | 9148 | 11295 | 4194 | 29 | 0 | 0 | yes |
+| 8817bf9 turnover-fix | Old 60 | 59.64 | 56.9 | 9/2449 | 4 | 9148 | 11055 | 4194 | 7 | 0 | 0 | yes |
+| 8817bf9 i1-motion | Old 60 | 59.56 | 55.7 | 7/1854 | 2 | 6314 | 11188 | 4194 | 36 | 0 | 0 | yes |
+
+The initial full-slider 48 to 64 Toon transition hit svcBreak at 0026f818.
+The matching ELF resolves the call at 0026f814 to GPUCMD_AddInternal.
+The frame statistic still reported 81% at 48 actors. With a 768 KiB buffer
+and live space checks, Old 60 submitted 1,902 draws in the two views at 64
+actors. New 60 submitted 2,042. Both finished with no sampled skips. At
+64 actors the stereo rate settled near 30. This is an artificial load far
+beyond the eight visible remote players. It does not demonstrate a 60 lock.
+The 8817bf9 motion run missed seven starts including stress and did not pass
+the strict gate. A subsequent launch failed the hidden-window check and was
+closed. No performance data from that launch.
+
+Before adjusting depth, horizontal translation measured 49 pixels on the
+player and 54 on distant scenery in the 64-actor captures. Full slider now
+gives 10 and 12 on Old and New. Half slider gives 5 and 6. At zero the right
+eye is omitted. Five lenses, 101 slider settings, 11 distances and 405
+ordinary grid points passed the host projection test. Captures include SD
+write time. They are for visual comparison only.
+
+Loopback `loopy.py --occupied` starts at 27/42 Laff. It delivers a Field
+Office at 2200 block 41 and two Sales buildings at 2300 blocks 3 and 37.
+Both playground returns completed by touch and D-pad. Before staging, Old
+showed 150.42 and 317.60 ms frames on those loading cards. New showed
+167.15 and 367.67 ms. No such hitches were logged after staging on either
+60 run. Old time to playable changed from 484/467 to 497/482 ms and New
+from 474/566 to 466/466 ms. The 30 run had a separate 54 ms frame as the
+Punchline view opened. All required model reads preceded the card drop.
+
+The old `--turnover` trace restored a Toon storefront during a transfer
+between Cog owners. The corrected test requires one direct change, a true
+release and a takeover on each street. Block 37 stays occupied throughout.
+The packed negative control failed the expected-count check at 16 on both
+streets. The new trace showed 28 and 21 replacements before reveal in 833
+and 696 ms. Loopy Lane logged 57.69 and 70.16 ms hitches with all blocks
+occupied. The mask change and further rendering work follow this comparison.
+
+Host performance, projection, player rate, map navigation, fence and real
+baked-zone checks passed. The shop client first timed out in a district
+without a tutorial manager. Explicit fixture skip passed stock and offers.
+The separate device-pairing contract needs Node with Argon2 support. Node
+22 lacked it. The pinned Node 24.24.0 passed the offline contract.
+
+### 2026-12-14 Old 3DS street geometry and install compatibility
+
+Same Azahar version, muted and closed after each replay. Full content CIA
+verified and title content extracted for each executable. The two streets
+use 28 and 21 simultaneously occupied blocks on local loopback. Each also
+returns to TTC, once with touch and once with the pad. For CPU comparisons
+below, take the mean of the last two one-second samples in each named street
+before the teleport control. Capture runs are separate.
+
+| Old 60, mono | Loopy draws | CPU ms | Punchline draws | CPU ms | Whole route late / starts after startup |
+|---|---:|---:|---:|---:|---:|
+| 8817bf9 | 637 | 12.06 | 516 | 10.14 | 11/2447 |
+| e97248b | 595 | 11.30 | 502 | 9.76 | 12/2448 |
+| f18148c | 515 | 9.94 | 422 | 8.40 | 12/2449 |
+
+No sampled model skips. The last two builds peaked at 28% and 24% of the
+command buffer respectively. Inspected the two street shots and both
+return controls. Both street bottom screens matched exactly. The top
+screens show the same building shapes, windows and doors, with differences
+in the moving Flunky, Toon and sky. These numbers describe emulation only.
+The separate e97248b seven-step Old 60 movement test passed the strict gate
+on 780 starts after startup. Adding 8 to 64 synthetic Toons and the stride
+steps gave 7/1854 late starts. Stereo with 64 synthetic Toons still dips
+to about 30 fps. With full depth and all street blocks occupied, Loopy
+used 21.21 ms then 18.54 ms and Punchline used 18.13 ms then 15.45 ms
+on e97248b and f18148c respectively.
+
+The signed vertex bound test checked 720,000 transformed corners including
+moving doors. A separate winding test rejected 60,245 of 120,000 random
+placements and checked the sign of each rejected face for both shifted
+eyes. Older, two-sided, bent and mixed-winding assets take the full path.
+The sanitized mask replay matched 42,208 cases, 34,657,645 triangles and
+1,635,302 collapses over the 660 near and 660 far meshes on 17 streets.
+
+At b612539, the bundled Old 60 build loaded the same trolley once during
+both returns. All six TTC prop files were staged on each return and the
+maps loaded before reveal. Removing suit_wall_0.ttm from a separate copy
+of the SD data left both Punchline replacements intact on the bundled title.
+The same revision's 3DSX retained the original building for block 37 and
+replaced block 3. Restoring the file brought back both replacements. All
+three replays completed both trips. The bundled run had 8/2452 late starts
+after startup. The SD-only path still showed longer I/O stalls.
+
+The full network fixture rebuilt 1628 vectors with zero mismatches.
+Missing and truncated fixtures were rejected. All six local client checks
+passed, including reconnect from a dynamic zone. No DC or server changes.
+
+### 2026-12-14 Old 3DS street pacing and five-client checks
+
+The packaged game at 0d1c482 passed the content and profile checks against
+8,362 files. Ran the extracted NCCH on a separate Azahar card with the
+Old 3DS profile. Timing runs use shots off. Mean FPS includes startup.
+Late and total starts exclude the first reporting window. A late start
+at 60 spans more than one emulated refresh. Hardware needs a separate check.
+
+| Route at 60 | Mean FPS | Late / measured | Longest gap in refreshes | Peak sampled command use |
+|---|---:|---:|---:|---:|
+| Offline movement, seven steps | 59.76 | 0 / 780 | 1 | 4% |
+| Two streets, three occupied blocks | 59.88 | 0 / 2460 | 1 | 7% |
+| Two streets, all 49 occupied | 59.88 | 0 / 2462 | 1 | 18% |
+| All 49 occupied, full slider | 59.84 | 2 / 2460 | 2 | 35% |
+| Five clients, movement then both streets | 59.87 | 0 / 3480 | 1 | 8% |
+
+Both street routes enter Loopy Lane and Punchline Place through tunnels.
+Each returns to TTC once by touch and once by pad. All four arrivals
+staged the map and the opening music blocks in each route. Each TTC
+return staged all six prop files. No sampled skips. Both full-slider
+misses occurred in the first 300 ms after the Loopy Lane tunnel exit.
+The trace reported 17.09 and 16.71 ms busy. This is a failing case for
+the street pacing check. Plain and fully occupied mono passes succeeded.
+
+At full occupancy, the same settled samples as the preceding table gave
+385 draws and 7.80 ms CPU on Loopy Lane, 352 and 7.23 ms on Punchline
+Place. At full stereo those were 772 and 14.14 ms, 704 and 13.12 ms.
+The ASan and UBSan replay completed 42,208 cases on 660 near and 660 far
+models from 17 street files. It covered 34,657,645 triangles and 1,635,302
+collapses. This replay checks geometry changes independently of timing.
+
+The mixed run used the ARM title, a browser and three Python protocol
+peers for desktop, iOS and Android on a local district. All three saw
+the browser, handheld and both VR badge changes. The browser saw both
+departures and returns, then removed the departing handheld and peers.
+The combined run's idle sample overlapped startup. Check its street
+times with --check-streets-60 and use the separate seven-step log for
+--check-60. No physical phones, headset or console in that test.
+
+The separate Options and display checks passed on the same CIA. The pad
+changed 30 to 60 and touch restored 30. After enabling 60 by touch and
+relaunching, SELECT showed 59.8/60 and 0/60 late. Both TTC HQ entrances
+had textured teal panels and windows in each eye at full depth. Switching
+back to 30 and relaunching gave 0/390 late starts on the same movement
+route. All 18 host suites passed at 0d1c482.
+
+A guest finished the tutorial before the final cache changes, at 53c7071.
+At 0d1c482 the first exterior exit reached the last cloud at 34 ms from
+cover instead of 107 ms. Playable time stayed at 238 ms. Make-A-Toon still
+stalled for up to 492 ms when switching rooms. The client entered HQ after
+the battle reward. Under severe host load the local server reported two
+heartbeat timeouts. Reconnect restarted the tutorial, so that attempt
+did not complete. The test used the normal server heartbeat settings.
+
+A fresh guest on the same packaged code and normal heartbeat timeout
+then completed character creation, both quest scripts, the Flunky reward,
+HQ exit, SpeedChat, allDone, HUD restoration and arrival in zone 2000.
+No reconnect on this retry. Cover to the final cloud measured 35 ms
+on both exits. The complete run averaged 59.13 fps with 24/9750 late
+starts after startup, including character creation and script changes.
+The first full-slider movement check had zero misses but only recorded
+idle in the startup sample. An independent repeat passed --check-60
+with all seven steps represented and 0/780 late starts.
+
+## 2026-12-19 | QA-20261119-842 | 311abeb4
+
+Linux GCC 14.2 passed all 40 C++ checks and the Python frame report in
+`bash tools/perf_test/round_host.sh` using the 37-zone SD bake. An earlier
+RomFS set exceeded the trolley preview limit (304,512 bytes vs 256 KiB).
+The SD models were 236,032 bytes. No limits were changed.
+
+- Ejection and roster fallback restored A and touch in all three loading
+  phases and after reveal. A skipped reveal and failed begin left 60 starts.
+- The street check rejected timeouts, wrong zone numbers, missing or
+  reordered steps and each missing timing window.
+- With a local label, both selections kept 25 active or fading speakers.
+  Speech overflow kept the first 31 remote speakers in network slot order.
+- Animation and zone fence sanitizer checks passed. The animation cache
+  peaked at 4,000,128 bytes in the host test.
+
+The locked devkitARM ELF build passed with no C++ warnings. Four assembler
+newline warnings and the crtn.o GNU-stack linker warning remain. No CIA,
+Azahar or hardware run. Device FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-19 - QA-20261119-848 street timing report
+
+Host Python tests on 189e2ae3 with the parser fix passed under unittest
+and the isolated script. The CLI counted 2,520 starts at 1,010 ms intervals
+and exited 2 for both the missing final pair and the truncated middle record.
+Deleting each of 42 pairs at 1,000, 1,008, 1,010 and 1,011 ms intervals
+produced 168 rejections. The 41-window control passed with 999 ms left
+and failed with 1,000 ms left. Synthetic logs only. No device or emulator
+run, so FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-22 - QA-20261119-853 passive Laff and travel
+
+Host build from 3d9c71b with the safe-zone fixes. All 40 targets in
+`tools/perf_test/round_host.sh` passed with the SD bake using 236,032-byte
+trolley models. The first bake's 304,512-byte models failed ride preview.
+The Panda3D 1.10.15 Laff fixture self-test passed.
+
+The final safe_zone test passed 50 consecutive runs. Each local TCP peer
+received the 10-byte exit then the 4-byte disconnect on immediate shutdown.
+The capture rejected both quit messages in turn, stalled both travel legs
+past 20 seconds, and checked timeout after queueing and abrupt loss.
+Full HP deferred entry until injury, zero HP or a max HP increase. Later
+updates did not repeat entry. All nine playgrounds entered and 22000,
+23000, 24000 and 60000 stayed outside.
+
+No live server, Azahar or hardware run. Device FPS, heap, linear and VRAM
+were unmeasured.
+
+### 2026-12-22, QA-20261119-859, safe zone reward batch
+
+Linux host, fix/safezone-laff based on e0c9103. The new three-message
+reward test caught an enter at 43/43 before the fix. After the fix,
+safe_zone passed 100/100 runs including TCP shutdown. The full SD bake
+with 236,032-byte trolley models passed all 40 round_host targets and
+four frame report tests. The Panda3D Laff self-test passed and dcgen
+reproduced the checked-in header.
+
+The QA TCP probes used the pinned AI methods and a simulated clock.
+In 10/10 trials per refill case, the client sent no enter at 43/43
+and one on injury at 5 seconds. HP reached 43/43 from 42 and 1/43
+from zero by 60 seconds. Ten more trials per case checked the first
+tick at 35 seconds and the next at 65. Both max-only controls kept
+their 30 and 60 second ticks despite the update at 5 seconds.
+
+The devkitARM 3DSX build passed with four shader assembler newline
+warnings and a linker warning for toolchain crtn.o. No source warnings.
+No live shard, Azahar or hardware run. Device FPS, heap, linear and
+VRAM were unmeasured.
+
+### 2026-12-22, QA-20261119-865, split Laff rewards
+
+Linux host, fix/safezone-laff based on ea74fc2e. The safe_zone TCP test
+passed every first read from 12 through 23 bytes and a max HP field at
+message 256. A separate backlog test kept entry pending when the 250 ms
+refill wait expired with a frame still queued.
+
+Paired localhost TCP checks used the pinned reward, avatar and manager
+methods with a simulated clock. All 240 split trials and 20 pump-limit
+trials created a job after injury at 5 seconds. HP rose from 42 to 43
+or zero to one at 35 seconds. The zero HP cases reached two at 65 seconds.
+Six controls covered late refill, a standalone increase and an existing
+job at both injury levels. Existing jobs kept their original deadline.
+
+All 40 round_host targets passed with packaged release fixtures.
+The Laff self-test and four frame report tests passed. The generated DC
+header matched byte for byte. The devkitARM build produced a 15,647,056
+byte 3DSX with only the toolchain crtn.o linker warning. No live shard,
+Azahar or hardware run. Device FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-22, QA-20261119-872, playground reward and exit ordering
+
+Linux host, fix/safezone-laff based on 3fa3abe7. The paired client and
+pinned AI methods passed 157 host cases and 471 localhost TCP trials
+with a simulated clock. Both damage sequences passed all 12 reward
+splits at 42 and zero HP. Replacing the manager before refill preserved
+recovery. A second reward kept the original 30,350 ms deadline. With
+injury in transit, exit preceded quiet-zone travel or orderly disconnect.
+No job remained and street HP stayed unchanged through 60,350 ms.
+
+The standalone safe_zone test covered blocked exits after rearming.
+The Panda3D Laff self-test passed and the regenerated DC header matched
+byte for byte. A clean devkitARM build produced a 15,646,736-byte 3DSX
+with four assembler newline warnings and the toolchain crtn.o warning.
+No C++ source warnings.
+
+All 40 round_host targets and four frame report tests passed with QA's
+SD fixtures. Loopy retained the three over-budget samples each on New30
+and New60 with no foreground loss or mismatch.
+
+Old 3DS Azahar passed laff_loopback.py travel with the 3ds-visual SD
+bake and zero panics. The client exited before both street trips and
+entered on each playground return. A Punchline Place sample reported
+30.0 fps, 6121 KiB heap, 12323 KiB linear free and 4194 KiB VRAM free.
+No live shard or hardware test.

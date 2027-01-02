@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "world/collision.h"
+#include "world/shadow.h"
 
 using tt::world::CollisionWorld;
 using tt::world::CollTri;
@@ -159,6 +160,27 @@ int main(int argc, char** argv) {
     if (!zone) {
         check(f1 && fabsf(g1 - 0.0f) < 0.01f, "groundHeight(0,-20) ~= 0");
         check(f2 && fabsf(g2 - 4.0f) < 0.01f, "groundHeight(20,20) ~= 4");
+        // Toon HQ plaza, including a slightly buried network pose and a
+        // jump. Neither the network pose nor the player's feet are changed.
+        for (float feet : {3.9f, 4.0f, 8.5f, 12.0f}) {
+            float shadow[4] = {31.61f, 15.5f, feet, 1.25f};
+            const auto slope = tt::world::projectRemoteShadow(w, shadow);
+            check(fabsf(shadow[2] - (feet > 9 ? feet : 4.0f)) < 0.001f &&
+                      slope.x == 0 && slope.y == 0 && shadow[3] == 1.25f,
+                  "HQ deck shadow follows the floor within jump range only");
+        }
+        Vec3 normal{};
+        w.groundHeight(9999, 9999, 0, &f1, 0, &normal);
+        check(!f1 && normal.x == 0 && normal.y == 0 && normal.z == 1, "missing floor resets slope");
+    } else {
+        // The assembled TTC places the west ramp by Toon HQ. Its bare
+        // terrain counterpart has a flat plaza at these coordinates.
+        float ramp[4] = {12, 39, 3, 1};
+        const auto slope = tt::world::projectRemoteShadow(w, ramp);
+        check(slope.x > 0.2f && slope.y < -0.15f &&
+                  fabsf(ramp[2] + slope.x - w.groundHeight(13, 39, 3, nullptr)) < 0.001f &&
+                  fabsf(ramp[2] + slope.y - w.groundHeight(12, 40, 3, nullptr)) < 0.001f,
+              "west ramp shadow stays parallel to the floor");
     }
 
     // 2. Panda reference comparison.

@@ -1,7 +1,15 @@
+#include "core/gpu_sync.h"
 #include "world/asset_loader.h"
+
+#include "core/crash.h"
+#include "core/data_paths.h"
 
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
+#include <new>
+#include <utility>
+#include <unistd.h>
 
 #include "core/log.h"
 
@@ -10,7 +18,7 @@ namespace tt::world {
 namespace {
 
 enum class SlotState : u8 { Free, Queued, Loading, Ready, Failed, Cancelled };
-enum class Kind : u8 { Model, Anim };
+enum class Kind : u8 { Model, Anim, Open };
 
 struct Slot {
     SlotState state = SlotState::Free;
@@ -20,6 +28,16 @@ struct Slot {
     char path[112] = {};
     render::Model model;
     render::Anim anim;
+    int fd = -1;
+    AssetLoader::FileBytes bytes;
+    data::ModelSnapshot snapshot;
+    size_t prefixBytes = 0; // nonzero keeps the descriptor after this exact read
+
+    void discard() {
+        model.unload();
+        anim.unload();
+        if (fd >= 0) { close(fd); fd = -1; }
+    }
 };
 
 Slot gSlots[AssetLoader::kSlots];
@@ -41,6 +59,8 @@ Slot* slotFor(LoadTicket t) {
 }
 
 void freeSlot(Slot& s) { // lock held; staging already empty
+    s.bytes = {};
+    s.snapshot.reset();
     s.state = SlotState::Free;
     if (++s.gen == 0) s.gen = 1;
 }
@@ -50,19 +70,47 @@ bool step() {
     Slot* job = nullptr;
     LightLock_Lock(&gLock);
     for (Slot& s : gSlots) {
-        if (s.state == SlotState::Queued && (!job || static_cast<s32>(s.seq - job->seq) < 0)) job = &s;
+        if (s.state != SlotState::Queued) continue;
+        // Keep optional opens behind visible assets, FIFO within each class.
+        if (job && job->kind != Kind::Open && s.kind == Kind::Open) continue;
+        if (!job || (job->kind == Kind::Open && s.kind != Kind::Open) ||
+            static_cast<s32>(s.seq - job->seq) < 0) job = &s;
     }
     if (job) job->state = SlotState::Loading;
     LightLock_Unlock(&gLock);
     if (!job) return false;
 
-    const bool ok = job->kind == Kind::Model ? job->model.load(job->path) : job->anim.load(job->path);
+    bool ok;
+    if (job->kind == Kind::Open) {
+        job->fd = tt::data::readAsset(job->path, -1, [](const char* path) { return open(path, O_RDONLY); });
+        ok = job->fd >= 0;
+        if (ok && job->bytes.data) {
+            auto& b = job->bytes;
+            const size_t limit = job->prefixBytes ? job->prefixBytes : b.capacity;
+            while (b.size < limit) {
+                const auto n = read(job->fd, b.data.get() + b.size, limit - b.size);
+                if (n < 0) ok = false;
+                if (n <= 0) break;
+                b.size += size_t(n);
+            }
+            // A whole file needs EOF before capacity. A prefix must stop
+            // exactly at the requested byte without probing the next one.
+            ok = ok && (job->prefixBytes ? b.size == limit : b.size && b.size < limit);
+            if (!ok || !job->prefixBytes) {
+                close(job->fd);
+                job->fd = -1;
+            }
+        }
+    } else if (job->snapshot) {
+        ok = data::loadModelSnapshot(job->model, job->path, job->snapshot);
+    } else {
+        ok = job->kind == Kind::Model ? job->model.load(job->path) : job->anim.load(job->path);
+    }
 
     LightLock_Lock(&gLock);
     if (job->state == SlotState::Cancelled) { // nobody wants it any more
         LightLock_Unlock(&gLock);
-        job->model.unload(); // takes the linear guard itself
-        job->anim.unload();
+        job->discard();
         LightLock_Lock(&gLock);
         freeSlot(*job);
     } else {
@@ -73,12 +121,14 @@ bool step() {
 }
 
 void loaderMain(void*) {
+    tt::crash::installForThisThread(); // a fault here shows the crash screen, not a silent exit
     while (!gQuit) {
         if (!step()) LightEvent_Wait(&gWake);
     }
 }
 
-LoadTicket request(Kind kind, const char* path) {
+LoadTicket request(Kind kind, const char* path, AssetLoader::FileBytes bytes = {}, size_t prefixBytes = 0,
+                   data::ModelSnapshot* snapshot = nullptr) {
     if (!gInit) AssetLoader::init();
     LoadTicket t = kNoTicket;
     LightLock_Lock(&gLock);
@@ -86,7 +136,10 @@ LoadTicket request(Kind kind, const char* path) {
         Slot& s = gSlots[i];
         if (s.state != SlotState::Free) continue;
         s.kind = kind;
+        s.bytes = std::move(bytes);
+        s.prefixBytes = prefixBytes;
         snprintf(s.path, sizeof(s.path), "%s", path);
+        if (snapshot && *snapshot && (*snapshot)->matches(path)) s.snapshot = std::move(*snapshot);
         s.seq = ++gSeq;
         s.state = SlotState::Queued;
         t = makeTicket(i);
@@ -110,25 +163,90 @@ void AssetLoader::init() {
     if (!gThread) TT_LOG("assets: loader thread failed");
 }
 
+bool AssetLoader::available() { return gThread != nullptr; }
+
 void AssetLoader::shutdown() {
     if (!gInit) return;
     if (gThread) {
         gQuit = true;
         LightEvent_Signal(&gWake);
-        threadJoin(gThread, U64_MAX);
-        threadFree(gThread);
+        const bool joined = ::tt::gpu::joinBounded(gThread, "asset loader", 2000ULL * 1000 * 1000);
         gThread = nullptr;
+        if (!joined) return; // still loading into a slot: leave the slots to the process exit
     }
     for (Slot& s : gSlots) {
-        s.model.unload();
-        s.anim.unload();
-        s.state = SlotState::Free;
+        s.discard();
+        freeSlot(s); // invalidate outstanding tickets across shutdown and init
     }
     gInit = false;
 }
 
 LoadTicket AssetLoader::requestModel(const char* path) { return request(Kind::Model, path); }
+LoadTicket AssetLoader::requestModel(const char* path, data::ModelSnapshot& snapshot) {
+    return request(Kind::Model, path, {}, 0, &snapshot);
+}
 LoadTicket AssetLoader::requestAnim(const char* path) { return request(Kind::Anim, path); }
+
+LoadTicket AssetLoader::requestOpen(const char* path) {
+    if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path)) return kNoTicket;
+    return request(Kind::Open, path);
+}
+
+LoadTicket AssetLoader::requestRead(const char* path) {
+    if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path)) return kNoTicket;
+    FileBytes bytes;
+    bytes.data.reset(new(std::nothrow) u8[FileBytes::capacity]);
+    if (!bytes.data) return kNoTicket;
+    return request(Kind::Open, path, std::move(bytes));
+}
+
+bool AssetLoader::takeRead(LoadTicket t, FileBytes& out) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    const bool ok = s && s->kind == Kind::Open && s->state == SlotState::Ready && s->bytes.data && !s->prefixBytes;
+    if (ok) {
+        out = std::move(s->bytes);
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return ok;
+}
+
+LoadTicket AssetLoader::requestPrefix(const char* path, size_t count) {
+    if (!gThread || !path || !*path || strlen(path) >= sizeof(gSlots[0].path) ||
+        !count || count > kMaxPrefixBytes) return kNoTicket;
+    FileBytes bytes;
+    bytes.data.reset(new(std::nothrow) u8[count]);
+    if (!bytes.data) return kNoTicket;
+    return request(Kind::Open, path, std::move(bytes), count);
+}
+
+int AssetLoader::takePrefix(LoadTicket t, FileBytes& out) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    int fd = -1;
+    if (s && s->kind == Kind::Open && s->state == SlotState::Ready && s->prefixBytes && s->fd >= 0) {
+        fd = s->fd;
+        s->fd = -1;
+        out = std::move(s->bytes);
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return fd;
+}
+
+int AssetLoader::takeOpen(LoadTicket t) {
+    LightLock_Lock(&gLock);
+    Slot* s = slotFor(t);
+    int fd = -1;
+    if (s && s->kind == Kind::Open && s->state == SlotState::Ready && !s->bytes.data) {
+        fd = s->fd;
+        s->fd = -1;
+        freeSlot(*s);
+    }
+    LightLock_Unlock(&gLock);
+    return fd;
+}
 
 LoadStatus AssetLoader::poll(LoadTicket t) {
     LightLock_Lock(&gLock);
@@ -177,8 +295,7 @@ void AssetLoader::cancel(LoadTicket t) {
             freeSlot(*s);
         } else if (s->state == SlotState::Ready) {
             LightLock_Unlock(&gLock);
-            s->model.unload(); // staging only: never drawn, safe to free now
-            s->anim.unload();
+            s->discard(); // never published, safe to release without the lock
             LightLock_Lock(&gLock);
             freeSlot(*s);
         }

@@ -1,0 +1,72 @@
+6348f4da40b38a7e0d57dd7c490ac9772a05b671
+2026-12-11 EST. Selected evidence. Baseline executable 21cabb52,
+product client b468f73, repack eb83dee. See QA-PACK.md for hashes.
+Full SD set, Xvfb, Null audio, 100 percent CPU, direct target dumps.
+Reproduce the paired comparison using the visual-r5.txt commands.
+Outputs r7-old, r7-new, r7-rescore.out and plan-r7.txt.
+Scorer exit 1. Stock pins accepted. No changes to masks or thresholds.
+
+r7-old
+[4006019127843] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400 cogs low
+[4006019153816] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_near_top.bin ok
+[4006019163911] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_mid_top.bin ok
+[4006019174006] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_far_top.bin ok
+[4006019184101] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_tree_top.bin ok
+[4006019189867] load: zone 2100 stream 909 ms, playable 2410 ms
+[4006019210642] shot: sdmc:/3ds/toontown3ds/shot_view_street_near_top.bin ok
+[4006019220704] shot: sdmc:/3ds/toontown3ds/shot_view_street_far_top.bin ok
+[4006019226003] load: zone 1000 stream 948 ms, playable 1945 ms
+[4006019246610] shot: sdmc:/3ds/toontown3ds/shot_view_dd_near_top.bin ok
+[4006019256672] shot: sdmc:/3ds/toontown3ds/shot_view_dd_far_top.bin ok
+[4006019256726] autotest: finished
+
+r7-new
+[4006019436533] render: New 3DS profile far 900 draw 740 lod 260/290 must 64 fog 180-680 cogs full
+[4006019462539] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_near_top.bin ok
+[4006019472601] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_mid_top.bin ok
+[4006019482696] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_far_top.bin ok
+[4006019492791] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_tree_top.bin ok
+[4006019498758] load: zone 2100 stream 1110 ms, playable 2611 ms
+[4006019519332] shot: sdmc:/3ds/toontown3ds/shot_view_street_near_top.bin ok
+[4006019529394] shot: sdmc:/3ds/toontown3ds/shot_view_street_far_top.bin ok
+[4006019534693] load: zone 1000 stream 948 ms, playable 1945 ms
+[4006019555300] shot: sdmc:/3ds/toontown3ds/shot_view_dd_near_top.bin ok
+[4006019565362] shot: sdmc:/3ds/toontown3ds/shot_view_dd_far_top.bin ok
+[4006019565416] autotest: finished
+
+r7-base
+[4006019657828] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400
+[4006019683166] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_near_top.bin ok
+[4006019693261] shot: sdmc:/3ds/toontown3ds/shot_view_ttc_mid_top.bin ok
+
+r7-dock
+[4006020570150] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400
+[4006020580788] load: zone 1000 stream 672 ms, playable 1935 ms
+[4006020601805] shot: sdmc:/3ds/toontown3ds/shot_view_dd_near_top.bin ok
+[4006020601859] autotest: finished
+
+3dec91182254bd6ac7b883c605fee03f22e1d41f5c56a73ac6a888210c431b7e  /workspace/tt-agents/3ds-visual/Toontown-3ds/sdmc-out/3ds/toontown3ds/data/zones/2000.tz
+e8044019cac09479578a6af9d0c4ef155892f64e6512a6869a207ba6736b7418  /workspace/tt-agents/3ds-visual/Toontown-3ds/sdmc-out/3ds/toontown3ds/data/zones/2100.tz
+9cbbae17938d029431fe66666834e42809739297990926de72a53c009c4603df  /workspace/tt-agents/3ds-visual/Toontown-3ds/sdmc-out/3ds/toontown3ds/data/zones/1000.tz
+
+view, ssim, minimum tile, draws old/new, texture detail/stock, off-edge/stock
+ttc_near, 1.000000, 1.000000, 77/77, 1.085069, 0.746139
+ttc_mid, 1.000000, 0.999999, 65/65
+ttc_far, 0.999959, 0.999108, 130/129
+ttc_tree, 0.999227, 0.970837, 115/115
+street_near, 1.000000, 1.000000, 74/84, 1.387006, 1.159746
+street_far, 1.000000, 0.999999, 40/40
+dd_near, 1.000000, 0.999987, 74/74, 1.116648, 0.986101
+dd_far, 1.000000, 0.999999, 88/88
+
+The stock bars are 1.3x texture and 1.0x off-edge. Both profiles
+miss both bars in TTC and Dock near. Street near had identical frames.
+Old baseline view: sequence cut short after ttc_mid, then only
+view: dd_near for the targeted Dock check. No full baseline sweep.
+Baseline to product Old RGB pixels, all channels, no mask
+ttc_near base RGB SHA256 906b5d6b268654da26437ab48747eb63eb31ba0ea0a4a33f22411289a9efeb6d
+ttc_near old RGB SHA256 906b5d6b268654da26437ab48747eb63eb31ba0ea0a4a33f22411289a9efeb6d
+ttc_near changed pixels 0 of 96000
+dd_near dock RGB SHA256 1483643a9582bd40614c0882612b84033050426cdf0686677a07a68e5626443f
+dd_near old RGB SHA256 1483643a9582bd40614c0882612b84033050426cdf0686677a07a68e5626443f
+dd_near changed pixels 0 of 96000

@@ -1,0 +1,27 @@
+72f111c2c6f0d39221fd02b93f2a1307485fb60d
+2026-12-11 17:54 EST. Host replay, selected output. No native build or emulator.
+Product c723ca162e2495a0bbea5207bfd9dff9f3ac5a91
+git diff --exit-code c723ca1 HEAD -- source shaders Makefile meta romfs
+exit 0
+
+Python, NumPy, SciPy, Pillow: 3.13.5 2.5.5 1.18.1 13.0.0
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 TMPDIR="$PWD/.." nice -n 15 python3 -I -B -c 'import site,sys,unittest; sys.path.extend([site.getusersitepackages(), "tools/fidelity", "tools/pipeline"]); unittest.main(module=None,argv=["unittest", "test_compare_views", "test_ground_split"])'
+.....................................
+----------------------------------------------------------------------
+Ran 37 tests in 3.825s
+
+OK
+34 synthetic scoring fixtures and 3 ground split tests. No game images.
+
+SD=/workspace/tt-agents/3ds-visual/Toontown-3ds/sdmc-out/3ds/toontown3ds/data
+python3 -I -B tools/gen_suit_assets.py "$SD/suit/suit_manifest.json" <lane temporary directory>
+suit_assets.h: byte identical to regeneration from suit_manifest.json
+
+python3 -I -B tools/perf_test/old_assets.py "$SD"
+old_assets.py: exact match to host-checks.txt
+2000.tz sha256: 3dec91182254bd6ac7b883c605fee03f22e1d41f5c56a73ac6a888210c431b7e
+matched full/low clip pairs: 144
+exit 0
+
+Excluded: test_far_color.py needs Panda in the NumPy environment. Initial
+attempt at f92d76a stopped on import of panda3d.core in sign_text.py.

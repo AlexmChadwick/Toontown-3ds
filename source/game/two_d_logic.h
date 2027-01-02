@@ -43,7 +43,7 @@ constexpr float kJumpForce = 30.0f;         // TwoDDrive: avatarControlJumpForce
 constexpr float kGravity = 64.348f;         // GravityWalker(gravity = 64.348)
 constexpr float kAvatarRadius = 1.4f;       // LocalAvatar.setupControls(avatarRadius = 1.4)
 constexpr float kFloorOffset = 0.025f;      // OTPGlobals.FloorOffset
-// The course runs in fixed steps of the app's 30 Hz tick. Upstream integrates one step per Panda
+// The course runs at 30 Hz regardless of render rate. Upstream integrates one step per Panda
 // frame; on the 3DS frame times vary, and fixed steps keep the course (and the autopilot's
 // open-loop plan) identical however long a frame took. A long hitch runs at most kMaxSteps steps.
 constexpr float kFixedStep = 1.0f / 30.0f;
@@ -218,6 +218,26 @@ struct Input {
     int move = 0;          // -1 left, 0, +1 right (ArrowKeys left/right)
     bool jump = false;     // up arrow held (one jump per press)
     bool shoot = false;    // shoot key pressed this step
+};
+
+// A render frame can span zero or several course ticks. Keep button edges until
+// the next tick, then use only the latest pad direction for any catch-up ticks.
+class StepControls {
+public:
+    int advance(float dt, Input frame) {
+        pending_.move = frame.move;
+        pending_.jump |= frame.jump;
+        pending_.shoot |= frame.shoot;
+        return fixedSteps(&accumulator_, dt);
+    }
+    Input take() {
+        const Input input = pending_;
+        pending_.jump = pending_.shoot = false;
+        return input;
+    }
+private:
+    float accumulator_ = 0.0f;
+    Input pending_;
 };
 
 class Simulation {

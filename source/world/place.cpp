@@ -1,4 +1,8 @@
+#include "world/legacy_hq.h"
+#include "world/scene_model_preview.h"
 #include "world/place.h"
+
+#include "render/quality.h"
 
 #include <cmath>
 #include <cstdio>
@@ -7,6 +11,10 @@
 #include <sys/stat.h>
 
 #include "core/log.h"
+#include "core/crash.h"
+#include "core/data_paths.h"
+#include "core/gpu_sync.h"
+#include <new>
 // ---- tutorial ----
 #include "world/tutorial_zones.h"
 // ---- end tutorial ----
@@ -61,55 +69,239 @@ PlaceKind placeKind(u32 zoneId) {
     return PlaceKind::Street;
 }
 
-u32 hoodOf(u32 zoneId) {
-    // ---- tutorial ----
-    // TutorialHood is Toontown Central's town: TutorialTownLoader extends TTTownLoader (TC_SZ town
-    // music, TC_SZ_activity indoors, the TT sky), so its places play and show as TTC's.
-    if (TutorialZones::isTutorialPlace(zoneId)) return kToontownCentral;
-    // ---- end tutorial ----
-    return zoneId - zoneId % 1000;
+float cameraFar(u32 zoneId) {
+    // CogHQ.enter (Sellbot) CogHQCameraFar 900; CashbotHQCameraFar 2000; LawbotHQ / BossbotHQ 3000;
+    // OZHood (Acorn Acres) and GSHood (Goofy Speedway) SpeedwayCameraFar 8000. Other toon hoods
+    // keep DefaultCameraFar 400, which the Old 3DS 440 profile already covers.
+    switch (zoneId / 1000) {
+    case 6:
+    case 8: return 8000.0f;
+    case 10: return 3000.0f;
+    case 11: return 900.0f;
+    case 12: return 2000.0f;
+    case 13: return 3000.0f;
+    default: return 0.0f;
+    }
 }
 
-bool Place::resolve(u32 zoneId, const char* ext, char* out, size_t outSize) const {
+u32 safeZoneOf(u32 zoneId) {
+    const u32 hood = hoodOf(zoneId);
+    switch (hood) {
+    case 11000: return 5000; // Sellbot HQ -> Daisy Gardens
+    case 12000: return 9000; // Cashbot HQ -> Donald's Dreamland
+    case 13000: return 3000; // Lawbot HQ -> The Brrrgh
+    case 10000: return 1000; // Bossbot HQ -> Donald's Dock
+    default: return hood;
+    }
+}
+
+namespace {
+
+bool resolve(u32 zoneId, const char* ext, char* out, size_t outSize, struct stat* info = nullptr) {
     if (zoneId == kTtcPlayground) {
         snprintf(out, outSize, "romfs:/baked/ttc_sz.%s", ext);
-        return exists(out);
+        return info ? stat(out, info) == 0 : exists(out);
     }
     const PlaceKind kind = placeKind(zoneId);
     const char* dir = kind == PlaceKind::Interior ? "interiors" : "zones";
     // A street is one file for the whole branch (2100 = Silly Street); its cells
     // (2101..2199) are server zones inside it.
-    const u32 fileZone = kind == PlaceKind::Street ? zoneId - zoneId % 100 : zoneId;
+    const u32 fileZone = assetZone(zoneId, kind == PlaceKind::Street);
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/%s/%lu.%s", dir, static_cast<unsigned long>(fileZone), ext);
-    return exists(out);
+    return info ? stat(out, info) == 0 : exists(out);
 }
 
-namespace {
-
 bool tzPath(u32 zoneId, char* out, size_t outSize) {
-    if (placeKind(zoneId) == PlaceKind::Interior) return false;
-    const u32 fileZone = placeKind(zoneId) == PlaceKind::Street ? zoneId - zoneId % 100 : zoneId;
+    const PlaceKind kind = placeKind(zoneId);
+    if (kind == PlaceKind::Interior) return false;
+    const u32 fileZone = assetZone(zoneId, kind == PlaceKind::Street);
     snprintf(out, outSize, "sdmc:/3ds/toontown3ds/data/zones/%lu.tz", static_cast<unsigned long>(fileZone));
     return exists(out);
 }
 
+// Only a full CIA has immutable zone files. Validate the next zone's
+// scattered model headers while the departure movie is playing. Keep
+// collision, interests and all live world state on the main thread.
+struct Preview {
+    char path[96] = {};
+    u32 zoneId = 0;
+    char pointsPath[96] = {};
+    PlacePoints anchors{};
+    bool pointsReady = false;
+    data::SnapshotBytes exterior;
+    data::SnapshotBytes minimap;
+    data::ModelSnapshot room;
+    RidePreview rides;
+    std::unique_ptr<PlaygroundSounds> sounds;
+    std::unique_ptr<HqPrefetch> doors;
+    u32 retainedTrolleyZone = 0;
+    Zone::Metadata metadata;
+    tt::crash::WorkerStack stack;
+    Thread worker = nullptr;
+};
+Preview* pending = nullptr;
+SceneModelPreview interior;
+u32 requested = 0;
+
+void previewWorker(void* arg) {
+    auto& job = *static_cast<Preview*>(arg);
+    tt::crash::installForJob(job.stack);
+    if (job.room) {
+        if (!job.room->readInterior(job.path)) job.room.reset();
+        return;
+    }
+    job.metadata.prepare(job.path);
+    // Parse the immutable text file during the movie, after the critical
+    // zone headers. Never access the departing Place from the worker.
+    if (resolve(job.zoneId, "pts", job.pointsPath, sizeof(job.pointsPath))) {
+        if (FILE* f = fopen(job.pointsPath, "r")) {
+            job.anchors.read(f);
+            job.pointsReady = !ferror(f);
+            fclose(f);
+        }
+    }
+    const auto kind = placeKind(job.zoneId);
+    if (kind == PlaceKind::Street) {
+        char path[96];
+        if (resolve(job.zoneId, "tsb", path, sizeof(path))) job.exterior.read(path);
+    }
+    // Leave texture creation to the main thread after FrameBegin. The
+    // renderer resolves interior maps from the previous exterior.
+    if (kind != PlaceKind::Interior) {
+        const u32 branch = kind == PlaceKind::Street ? job.zoneId - job.zoneId % 100 : job.zoneId;
+        char path[80];
+        snprintf(path, sizeof(path), "sdmc:/3ds/toontown3ds/data/zones/%u.tmap", unsigned(branch));
+        job.minimap.read(path);
+    }
+    if (kind == PlaceKind::Playground && job.metadata.matches(job.path)) {
+        job.rides.prepare(job.zoneId, job.retainedTrolleyZone);
+        if (job.sounds) job.sounds->prepare(job.zoneId);
+    }
+    if (job.doors && job.pointsReady && !job.doors->preparePreview(job.anchors))
+        job.doors.reset();
+}
+
+bool previewDone() {
+    if (!pending || !pending->worker) return true;
+    if (R_FAILED(threadJoin(pending->worker, 0))) return false;
+    threadFree(pending->worker);
+    pending->worker = nullptr;
+    return true;
+}
+
 } // namespace
 
+void Place::preview(u32 zoneId, u32 retainedTrolleyZone, bool audioEnabled) {
+    if (requested == zoneId || !previewDone()) return;
+    interior.cancel();
+    delete pending;
+    pending = nullptr;
+    requested = zoneId;
+    if (!zoneId || !tt::data::bundled || !tt::gpu::vblankLive()) return;
+    const bool indoor = placeKind(zoneId) == PlaceKind::Interior;
+    char roomPath[96]{};
+    if (indoor) {
+        // Inline TTM payloads fit within the file size. A pooled model
+        // could reference a much larger texture set outside the file.
+        struct stat st{};
+        static const bool pooled = exists("sdmc:/3ds/toontown3ds/data/interiors/textures.ttp");
+        if (pooled || !resolve(zoneId, "ttm", roomPath, sizeof(roomPath), &st) || st.st_size <= 0) return;
+        if (interior.begin(zoneId, roomPath, size_t(st.st_size))) return;
+        // A crowd can leave too little linear space for two complete
+        // scenes. Read immutable bytes into ordinary heap instead, then
+        // create the model only after the exterior has been retired.
+        if (size_t(st.st_size) > data::SnapshotBytes::kMaxInterior) return;
+    }
+    auto* job = new(std::nothrow) Preview;
+    if (!job) return;
+    job->zoneId = zoneId;
+    job->retainedTrolleyZone = retainedTrolleyZone;
+    if (indoor) {
+        memcpy(job->path, roomPath, sizeof(roomPath));
+        job->room.reset(new(std::nothrow) data::SnapshotBytes);
+    } else {
+        if (audioEnabled && (zoneId == 1000 || zoneId == 3000 || zoneId == 5000 || zoneId == 6000))
+            job->sounds.reset(new(std::nothrow) PlaygroundSounds);
+        // Most streets reuse their playground's kit. The Dock uses
+        // separate DD_SZ and DD door models on either side of a tunnel.
+        if (hoodOf(zoneId) != hoodOf(zoneId_) || zoneId == 1000 || zoneId_ == 1000)
+            job->doors.reset(new(std::nothrow) HqPrefetch);
+    }
+    if (indoor ? bool(job->room) : tzPath(zoneId, job->path, sizeof(job->path)))
+        job->worker = threadCreate(previewWorker, job, 32 * 1024, 0x32, 0, false);
+    if (job->worker) pending = job;
+    else delete job;
+}
+
+bool Place::interiorReady(u32 zoneId) { return interior.ready(zoneId); }
+
+void Place::shutdownPreview() {
+    interior.cancel();
+    if (pending && tt::gpu::joinBounded(pending->worker, "zone preview")) delete pending;
+    pending = nullptr; // On exit timeout the worker retains its whole allocation.
+    requested = 0;
+}
+
 bool Place::available(u32 zoneId) {
-    Place probe;
     char path[96];
     if (tzPath(zoneId, path, sizeof(path))) return true;
-    return probe.resolve(zoneId, "ttm", path, sizeof(path)) && probe.resolve(zoneId, "ttc", path, sizeof(path));
+    return resolve(zoneId, "ttm", path, sizeof(path)) && resolve(zoneId, "ttc", path, sizeof(path));
 }
+
+void Place::setCamera(const C3D_FVec& eye, const C3D_FVec& target, float fovYDeg) {
+    zone_.setCamera(Vec3{eye.x, eye.y, eye.z}, Vec3{target.x, target.y, target.z}, fovYDeg);
+}
+
+namespace {
+void applyRetain(Zone& zone) {
+    if (!zone.loaded()) return;
+    // Old 3DS linear heap is 24 MB. A street view's command buffer, toon, UI and
+    // audio already sit in it; the old 6/8 and 8/12 MiB retain caps filled the rest
+    // (New street free fell to about 6 MB). 4/4 and 5/5 leave the cone resident and
+    // a small warm ring. Zone::update also drops non-cone chunks while linear free
+    // is under 12 MB, which is the Old 3DS floor. The totals stay 8 and 10 MiB, but
+    // a cone's geometry is under 1 MB (the per-file far cap is 810 KB) while the
+    // chunk-local near atlases need the texture side: at 4/4 Old kept TTC's tunnel
+    // chunks on their far mesh 60 units away with 3.3 MiB of geometry unused, and at
+    // 2.5/5.5 an extra 38 KB of TTC awning texture put the Loopy Lane tunnel back on it.
+    if (tt::render::activeQuality().new3ds)
+        zone.setRetainBudget(3u * 1024u * 1024u, 7u * 1024u * 1024u);
+    else
+        zone.setRetainBudget(2u * 1024u * 1024u, 6u * 1024u * 1024u);
+}
+} // namespace
 
 void Place::update(float x, float y, float z, Zone::CellChanged cb, void* user) {
     if (!zone_.loaded()) return;
+    applyRetain(zone_);
     if (!zone_.update(Vec3{x, y, z}, cb, user)) TT_LOG("place: %s", zone_.error());
+}
+
+void Place::beginStreaming(float x, float y, float z, Zone::CellChanged cb, void* user) {
+    if (!zone_.loaded()) return;
+    applyRetain(zone_);
+    const Vec3 feet{x, y, z};
+    if (!zone_.update(feet, cb, user)) TT_LOG("place: %s", zone_.error());
+    zone_.warmAround(feet, tt::render::baseQuality().drawDistance * 1.35f);
+    if (!zone_.update(feet, cb, user)) TT_LOG("place: %s", zone_.error());
+}
+
+bool Place::streamReady() const {
+    // The card tracks the chunks that cover most of the screen (v1: the only mesh).
+    // Near upgrades and warmAround keep going after this returns, from Place::update.
+    return !zone_.loaded() || !zone_.cardPending();
+}
+
+float Place::streamProgress() const {
+    if (!zone_.loaded() || streamReady()) return 1.0f;
+    if (!zone_.loading()) return 0.85f;
+    return 0.45f;
 }
 
 void Place::finishLoading(float x, float y, float z, Zone::CellChanged cb, void* user) {
     if (!zone_.loaded()) return;
     const u64 t0 = osGetTime();
+    beginStreaming(x, y, z, cb, user);
     zone_.finishLoading(Vec3{x, y, z}, cb, user);
     TT_LOG("place: %lu chunks resident in %lu ms", (unsigned long)zone_.numVisible(),
            (unsigned long)(osGetTime() - t0));
@@ -117,7 +309,7 @@ void Place::finishLoading(float x, float y, float z, Zone::CellChanged cb, void*
 
 void Place::draw(render::Renderer& renderer, const C3D_FVec& eye) {
     if (zone_.loaded()) {
-        zone_.draw(renderer, Vec3{eye.x, eye.y, eye.z}, 120.0f);
+        zone_.draw(renderer, Vec3{eye.x, eye.y, eye.z}, tt::render::activeQuality().drawDistance);
         return;
     }
     C3D_Mtx m;
@@ -126,75 +318,110 @@ void Place::draw(render::Renderer& renderer, const C3D_FVec& eye) {
 }
 
 void Place::unload() {
+    mapPreview_.reset();
+    ridePreview_ = {};
+    sounds_.reset();
+    doors_.reset();
     zone_.unload();
     model_.unload();
     collision_.unload();
-    numPoints_ = 0;
+    anchors_.clear();
     zoneId_ = 0;
 }
 
-bool Place::load(u32 zoneId) {
+bool Place::load(u32 zoneId, data::SnapshotBytes* exterior) {
+    if (requested != zoneId) interior.cancel();
     char tz[96];
     if (tzPath(zoneId, tz, sizeof(tz))) {
         unload();
         const u64 t0 = svcGetSystemTick();
-        if (!zone_.load(tz)) {
+        Zone::Metadata* prepared = nullptr;
+        if (pending && previewDone() && pending->metadata.matches(tz)) {
+            prepared = &pending->metadata;
+            TT_LOG("place: prepared metadata for zone %lu", static_cast<unsigned long>(zoneId));
+        }
+        const bool ok = zone_.load(tz, prepared);
+        const bool staged = ok && prepared && pending->pointsReady && pending->zoneId == zoneId;
+        if (staged) {
+            anchors_ = pending->anchors;
+            memcpy(pointsPath_, pending->pointsPath, sizeof(pointsPath_));
+        }
+        if (ok && prepared && exterior && pending->zoneId == zoneId && exterior->take(pending->exterior))
+            TT_LOG("place: prepared street exterior for zone %lu", static_cast<unsigned long>(zoneId));
+        if (ok && prepared && pending->zoneId == zoneId && mapPreview_.take(pending->minimap))
+            TT_LOG("place: prepared map for zone %lu", static_cast<unsigned long>(zoneId));
+        if (ok && prepared && pending->zoneId == zoneId) {
+            ridePreview_ = std::move(pending->rides);
+            sounds_ = std::move(pending->sounds);
+            if (staged) doors_ = std::move(pending->doors);
+            if (ridePreview_.trolley)
+                TT_LOG("place: prepared trolley for zone %lu", static_cast<unsigned long>(zoneId));
+        }
+        preview(0); // Release the joined job only after copying its points.
+        if (!ok) {
             TT_LOG("place: %s", zone_.error());
             unload();
             return false;
         }
         zoneId_ = zoneId;
-        loadPoints();
+        if (staged) {
+            if (repairLegacyHq(anchors_.points, anchors_.count)) TT_LOG("place: restored legacy HQ door origins");
+            TT_LOG("zone: %d prepared anchor points from %s", anchors_.count, pointsPath_);
+        } else {
+            loadPoints();
+        }
         TT_LOG("place: zone %lu streamed from %s (%d chunks) in %lu ms", static_cast<unsigned long>(zoneId), tz,
                zone_.numChunks(), static_cast<unsigned long>((svcGetSystemTick() - t0) / (SYSCLOCK_ARM11 / 1000)));
         return true;
     }
     char ttm[96], ttc[96];
     if (!resolve(zoneId, "ttm", ttm, sizeof(ttm)) || !resolve(zoneId, "ttc", ttc, sizeof(ttc))) {
+        interior.cancel();
         TT_LOG("place: zone %lu is not installed", static_cast<unsigned long>(zoneId));
         return false;
     }
     unload();
     const u64 t0 = svcGetSystemTick();
-    if (!model_.load(ttm) || !collision_.load(ttc)) {
+    const bool staged = interior.take(zoneId, model_);
+    if (staged) TT_LOG("place: prepared interior for zone %lu", static_cast<unsigned long>(zoneId));
+    data::ModelSnapshot room;
+    if (!staged && pending && pending->zoneId == zoneId && previewDone() &&
+        pending->room && pending->room->matches(ttm)) {
+        room = std::move(pending->room);
+        TT_LOG("place: prepared interior bytes for zone %lu", static_cast<unsigned long>(zoneId));
+    }
+    preview(0);
+    if ((!staged && !data::loadModelSnapshot(model_, ttm, room)) || !collision_.load(ttc)) {
         unload();
         return false;
     }
+    if (zoneId == kTtcPlayground) model_.discardBatchIf(legacyTtcDoorMask);
     zoneId_ = zoneId;
     loadPoints();
     TT_LOG("place: zone %lu loaded in %lu ms (%d points)", static_cast<unsigned long>(zoneId),
-           static_cast<unsigned long>((svcGetSystemTick() - t0) / (SYSCLOCK_ARM11 / 1000)), numPoints_);
+           static_cast<unsigned long>((svcGetSystemTick() - t0) / (SYSCLOCK_ARM11 / 1000)), numPoints());
     return true;
 }
 
 void Place::loadPoints() {
-    numPoints_ = 0;
+    anchors_.clear();
     pointsPath_[0] = '\0';
     if (!resolve(zoneId_, "pts", pointsPath_, sizeof(pointsPath_))) {
         pointsPath_[0] = '\0';
         return;
     }
     if (FILE* f = fopen(pointsPath_, "r")) {
-        char line[128];
-        while (numPoints_ < kMaxPoints && fgets(line, sizeof(line), f)) {
-            Point& p = points_[numPoints_];
-            if (sscanf(line, "%63s %f %f %f %f", p.name, &p.x, &p.y, &p.z, &p.h) == 5) numPoints_++;
-        }
+        anchors_.read(f);
         fclose(f);
+        if (repairLegacyHq(anchors_.points, anchors_.count)) TT_LOG("place: restored legacy HQ door origins");
+        TT_LOG("zone: %d anchor points from %s", anchors_.count, pointsPath_);
     }
-}
-
-const Place::Point* Place::point(const char* name) const {
-    for (int i = 0; i < numPoints_; i++) {
-        if (!strcmp(points_[i].name, name)) return &points_[i];
-    }
-    return nullptr;
 }
 
 const Place::Point* Place::pointWithPrefix(const char* prefix) const {
     const size_t n = strlen(prefix);
-    for (int i = 0; i < numPoints_; i++) {
-        if (!strncmp(points_[i].name, prefix, n)) return &points_[i];
+    for (int i = 0; i < numPoints(); i++) {
+        if (!strncmp(pointAt(i).name, prefix, n)) return &pointAt(i);
     }
     return nullptr;
 }
@@ -207,10 +434,10 @@ const Place::Point* Place::buildingPoint(u32 block) const {
         if (const Point* p = point(name)) return p;
         snprintf(name, sizeof(name), "%s%lu:", prefix, static_cast<unsigned long>(block));
         const size_t n = strlen(name);
-        for (int i = 0; i < numPoints_; i++) {
+        for (int i = 0; i < numPoints(); i++) {
             // The DNA root itself, not its door anchors ("..._door_origin", "door_<n>").
-            const char* rest = points_[i].name + n;
-            if (!strncmp(points_[i].name, name, n) && !strstr(rest, "door")) return &points_[i];
+            const char* rest = pointAt(i).name + n;
+            if (!strncmp(pointAt(i).name, name, n) && !strstr(rest, "door")) return &pointAt(i);
         }
     }
     return nullptr;
@@ -226,11 +453,11 @@ const Place::Point* Place::buildingDoorPoint(u32 block, int door) const {
     for (const char* p : kPrefixes) {
         snprintf(prefix, sizeof(prefix), "%s%lu:", p, static_cast<unsigned long>(block));
         const size_t n = strlen(prefix);
-        for (int i = 0; i < numPoints_; i++) {
-            const char* name = points_[i].name;
+        for (int i = 0; i < numPoints(); i++) {
+            const char* name = pointAt(i).name;
             const size_t len = strlen(name);
             if (!strncmp(name, prefix, n) && len > suffixLen && !strcmp(name + len - suffixLen, suffix)) {
-                return &points_[i];
+                return &pointAt(i);
             }
         }
     }
@@ -238,64 +465,16 @@ const Place::Point* Place::buildingDoorPoint(u32 block, int door) const {
 }
 
 Exit Place::exitAt(float x, float y, float z) const {
-    Exit e;
     int hits[8];
     // GravityWalker's event sphere (centre r - 0.1, radius r * 1.04) is slightly bigger than
     // the wall sphere, so a toon pressed against a door still touches its flush trigger.
     const CollisionWorld& cw = collision();
     const int n = cw.triggersAt(Vec3{x, y, z + kToonRadius - 0.1f}, kToonRadius * 1.04f, hits, 8);
     for (int i = 0; i < n && i < 8; i++) {
-        const CollTrigger& t = cw.trigger(hits[i]);
-        // Tunnels: owner "linktunnel_<hood>_<zone>_DNARoot" names the target zone
-        // (HoodMgr.addLinkTunnelHooks).
-        if (strstr(t.name, "tunnel_trigger") && !strncmp(t.owner, "linktunnel_", 11)) {
-            const char* z = strchr(t.owner + 11, '_');
-            if (z) {
-                e.kind = Exit::Tunnel;
-                e.targetZone = static_cast<u32>(strtoul(z + 1, nullptr, 10));
-                snprintf(e.name, sizeof(e.name), "%s", t.owner);
-                return e;
-            }
-        }
-        // Building doors: owner "sz<block>:..." (playground) or "tb<block>:..." (street).
-        // Interior zone = zone - zone % 100 + 500 + block, from the exterior cell
-        // (DistributedBuildingAI.getExteriorAndInteriorZoneId): TTC block 19 -> 2519,
-        // Silly Street (cell 2132) block 3 -> 2603.
-        if (strstr(t.name, "door") && strstr(t.name, "trigger") &&
-            (!strncmp(t.owner, "sz", 2) || !strncmp(t.owner, "tb", 2))) {
-            const u32 block = static_cast<u32>(strtoul(t.owner + 2, nullptr, 10));
-            if (block > 0) {
-                e.kind = Exit::Door;
-                e.targetZone = zoneId_ - zoneId_ % 100 + 500 + block;
-                snprintf(e.name, sizeof(e.name), "%s", t.owner);
-                return e;
-            }
-        }
-        // Cog HQ doors: owner "cogdoor_<destZone>_<doorIndex>_DNARoot" (lobbies, factory, ...).
-        if (strstr(t.name, "door") && strstr(t.name, "trigger") && !strncmp(t.owner, "cogdoor_", 8)) {
-            const u32 dest = static_cast<u32>(strtoul(t.owner + 8, nullptr, 10));
-            if (dest > 0) {
-                e.kind = Exit::Door;
-                e.targetZone = dest;
-                snprintf(e.name, sizeof(e.name), "%s", t.owner);
-                return e;
-            }
-        }
-        // Inside an interior, the exit door leads back to the exterior branch:
-        // 2519 -> 2000, 2603 -> 2100 (the street then finds the exact cell underfoot).
-        if (kind() == PlaceKind::Interior && strstr(t.name, "door") && strstr(t.name, "trigger")) {
-            e.kind = Exit::Door;
-            e.targetZone = zoneId_ - zoneId_ % 100 - 500;
-            // ---- tutorial ----
-            // The Toontorial's interiors open onto the tutorial street (DistributedDoor
-            // setOtherZoneIdAndDoId on the street door), never the branch 20000 they are numbered from.
-            if (TutorialZones::isTutorialPlace(zoneId_)) e.targetZone = kTutorialStreet;
-            // ---- end tutorial ----
-            snprintf(e.name, sizeof(e.name), "%s", t.name);
-            return e;
-        }
+        const Exit e = resolveExit(zoneId_, kind() == PlaceKind::Interior, cw.trigger(hits[i]));
+        if (e.kind != Exit::None) return e;
     }
-    return e;
+    return {};
 }
 
 void Place::arrival(u32 fromZone, float* x, float* y, float* z, float* h) const {
@@ -305,8 +484,8 @@ void Place::arrival(u32 fromZone, float* x, float* y, float* z, float* h) const 
     const CollTrigger* back = nullptr;
     for (int i = 0; i < cw.numTriggers() && fromZone && !back; i++) {
         const CollTrigger& t = cw.trigger(i);
-        if (!strstr(t.name, "trigger")) continue;
-        if (!strncmp(t.owner, "linktunnel_", 11)) {
+        if (!strstr(t.name, "trigger") && !tunnelTrigger(t)) continue;
+        if (tunnelTrigger(t)) {
             const char* zs = strchr(t.owner + 11, '_');
             // Street tunnels into a Cog HQ name the street's cell (linktunnel_dg_5316): match its branch.
             const u32 target = zs ? static_cast<u32>(strtoul(zs + 1, nullptr, 10)) : 0;
@@ -347,6 +526,11 @@ void Place::arrival(u32 fromZone, float* x, float* y, float* z, float* h) const 
             *x = (boundsMin()[0] + boundsMax()[0]) * 0.5f;
             *y = (boundsMin()[1] + boundsMax()[1]) * 0.5f;
             *z = boundsMax()[2];
+            // Land on the floor the fall would reach, so the loading card streams the
+            // cone the toon will stand in, not one 50 units up.
+            bool found = false;
+            const float g = cw.groundHeight(*x, *y, *z, &found);
+            if (found) *z = g;
         }
         return;
     }

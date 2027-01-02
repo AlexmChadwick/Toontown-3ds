@@ -81,11 +81,53 @@ int main() {
     batch.pump();
     assert(anim.ready);
     assert(batch.load(anim, "replacement.tta"));
+    assert(anim.ready && batch.pending(&anim)); // still the old data
+    assert(!batch.pending(&models[0]));
     batch.pump();
-    assert(!anim.ready);
+    assert(!anim.ready && batch.pending(&anim));
     status[nextTicket] = LoadStatus::Ready;
     batch.pump();
-    assert(anim.ready);
+    assert(anim.ready && !batch.pending(&anim));
+    // A head can leave the view for the whole replacement. The next draw
+    // must see the published head even if a different ticket is still live.
+    assert(batch.load(models[0], "old-head.ttm"));
+    batch.pump();
+    status[nextTicket] = LoadStatus::Ready;
+    batch.pump();
+    assert(batch.load(models[0], "new-head.ttm"));
+    assert(batch.load(models[1], "other.ttm"));
+    assert(models[0].ready && batch.pending(&models[0]));
+    batch.pump();
+    status[nextTicket - 1] = LoadStatus::Ready;
+    batch.pump();
+    assert(models[0].ready && !batch.pending(&models[0]) && batch.pending(&models[1]));
+    batch.clear();
+    assert(!batch.pending(&models[1]) && active == 0);
+    assert(tt::render::directLoads == 0);
+    // No worker at all. Both replacements must settle, even a missing file.
+    assert(batch.load(models[0], "!missing.ttm"));
+    assert(batch.load(anim, "clip.tta"));
+    batch.finishNow();
+    assert(!batch.loading() && !models[0].ready && anim.ready && tt::render::directLoads == 2);
+    batch.clear();
+    // One previously published model, one ready, three outstanding and two
+    // not admitted. Only the five unresolved models need synchronous reads.
+    const int start = nextTicket, before = published, prior = cancelled;
+    for (int i = 0; i < 7; ++i)
+        assert(batch.load(models[i], "street.ttm"));
+    batch.pump();
+    status[start + 1] = LoadStatus::Ready;
+    batch.pump();
+    status[start + 2] = LoadStatus::Ready;
+    status[start + 3] = LoadStatus::Failed;
+    assert(active == 4);
+    batch.finishNow();
+    batch.finishNow();
+    assert(!batch.loading() && active == 0 && cancelled == prior + 3);
+    assert(published == before + 2 && tt::render::directLoads == 7);
+    for (int i = 0; i < 7; ++i)
+        assert(models[i].ready);
+    batch.clear();
     std::printf("AssetBatch 160 destinations: direct main-thread loads 160 -> 0, peak staging 4, "
                 "admissions/publications spread over %d frames; cancellation/failure/full/reuse PASS; "
                 "descriptor bytes %zu\n",

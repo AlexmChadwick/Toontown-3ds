@@ -19,6 +19,37 @@ namespace tb = tt::twodgame;
 
 namespace {
 
+void testStepControls() {
+    tb::StepControls controls;
+    constexpr float tick = tb::kFixedStep;
+    auto frame = [&](float dt, tb::Input pad, int expectedSteps, tb::Input first) {
+        const int steps = controls.advance(dt, pad);
+        assert(steps == expectedSteps);
+        for (int i = 0; i < steps; ++i) {
+            const tb::Input input = controls.take();
+            assert(input.move == pad.move);
+            assert(input.jump == (i == 0 && first.jump));
+            assert(input.shoot == (i == 0 && first.shoot));
+        }
+    };
+    // Ordinary 30 Hz, then taps on opposite halves of a 60 Hz pair.
+    frame(tick, {1, true, false}, 1, {1, true, false});
+    frame(tick / 2, {-1, true, false}, 0, {});
+    frame(tick / 2, {1, false, true}, 1, {1, true, true});
+    frame(tick, {}, 1, {});
+    // A short press survives a rate change, but only fires once after a hitch.
+    frame(tick / 2, {1, false, true}, 0, {});
+    frame(tick, {}, 1, {0, false, true});
+    frame(tick / 2, {}, 1, {});
+    frame(tick / 2, {0, true, true}, 0, {});
+    frame(2 * tick, {-1}, 2, {-1, true, true});
+    controls = {};
+    frame(tick / 2, {1, true, true}, 0, {});
+    controls = {}; // New course must discard pending taps and partial time.
+    frame(tick / 2, {}, 0, {});
+    frame(tick / 2, {}, 1, {});
+}
+
 class NullTransport final : public Transport {
 public:
     void connect(const char*, uint16_t) override {}
@@ -158,6 +189,7 @@ bool autoplay(const tb::Course& course, uint32_t hood, int players, bool variabl
 } // namespace
 
 int main() {
+    testStepControls();
     FILE* file = std::fopen("sdmc-out/games2-test/twod.txt", "r");
     assert(file);
     static Client client;

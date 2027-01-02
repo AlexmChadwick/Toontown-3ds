@@ -1,0 +1,392 @@
+b468f739335e5056320fd9cfad8272e9882daa49
+[4006018292354] boot: heaps 24576 KB + linear 24576 KB (commit free at start 94484 KB, 0 retries)
+[4006018292354] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400 cogs low
+[4006018292354] boot: Old 3DS, romfs 00000000
+[4006018292388] font: ImpressBT loaded
+[4006018292388] font: MickeyFont loaded
+[4006018292388] boot: Starting up
+[4006018292396] boot: Tuning up the sound
+[4006018292438] audio: DSP memory unavailable at 1FF00000 (query 00000000 perm 0) - silent mode
+[4006018292438] boot: Painting the scenery
+[4006018292539] model: romfs:/baked/laff_meter.ttm: 2 tris, 1 batches, 1 tex, 256 KB linear
+[4006018292555] model: romfs:/baked/suit_heads.ttm: 2 tris, 1 batches, 1 tex, 32 KB linear
+[4006018292556] boot: Building Toontown Central
+[4006018292985] collision: tz collision: 1220 tris, 76 caps, 14 triggers, 40x51 grid, 114 KB heap
+[4006018292990] place: zone 2000 streamed from sdmc:/3ds/toontown3ds/data/zones/2000.tz (18 chunks) in 368 ms
+[4006018292999] model: romfs:/baked/sky/tt.ttm: 18 tris, 2 batches, 2 tex, 8 KB linear
+[4006018293049] model: romfs:/baked/sky/tt_cloud1.ttm: 12 tris, 1 batches, 1 tex, 64 KB linear
+[4006018293099] model: romfs:/baked/sky/tt_cloud2.ttm: 12 tris, 1 batches, 1 tex, 64 KB linear
+[4006018293139] map: sdmc:/3ds/toontown3ds/data/zones/2000.tmap 256x256
+[4006018293139] boot: Dressing up the toons
+[4006018293206] shot: sdmc:/3ds/toontown3ds/shot_boot_top.bin ok
+[4006018293256] shot: sdmc:/3ds/toontown3ds/shot_boot_bottom.bin ok
+[4006018293307] toon: clothes pack sdmc:/3ds/toontown3ds/data/toon/clothes.ttx (380 textures)
+[4006018293397] toon: eyes pack sdmc:/3ds/toontown3ds/data/toon/eyes.ttx loaded (76224 bytes)
+[4006018293485] model: sdmc:/3ds/toontown3ds/data/toon/legs_m_500.ttm: 118 tris, 2 batches, 2 tex, 26 KB linear
+[4006018293557] toon: loaded legs_m_500 in 160 ms (36 KB)
+[4006018293648] model: sdmc:/3ds/toontown3ds/data/toon/torso_ms_500.ttm: 280 tris, 6 batches, 6 tex, 20 KB linear
+[4006018293724] toon: loaded torso_ms_500 in 167 ms (30 KB)
+[4006018293824] model: sdmc:/3ds/toontown3ds/data/toon/head_dls_500.ttm: 213 tris, 6 batches, 5 tex, 55 KB linear
+[4006018293908] toon: loaded head_dls_500 in 183 ms (76 KB)
+[4006018293914] toon: default toon ready in 517 ms
+[4006018293915] boot: Waking up the neighbors
+[4006018293937] zone: 34 anchor points from romfs:/baked/ttc_sz.pts
+[4006018293959] model: romfs:/baked/icecream.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006018293975] model: romfs:/baked/treasure_dd.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006018293992] model: romfs:/baked/treasure_mm.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006018294009] model: romfs:/baked/treasure_br.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006018294026] model: romfs:/baked/treasure_dg.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006018294042] model: romfs:/baked/treasure_dl.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006018294059] model: romfs:/baked/treasure_oz.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006018294125] suits: department pack loaded
+[4006018294126] model: romfs:/baked/suit_placeholder.ttm: 36 tris, 1 batches, 0 tex, 1 KB linear
+[4006018294142] model: romfs:/baked/drop_shadow.ttm: 2 tris, 1 batches, 1 tex, 8 KB linear
+[4006018294159] model: romfs:/baked/portal.ttm: 4 tris, 1 batches, 1 tex, 8 KB linear
+[4006018294176] model: romfs:/baked/door_right.ttm: 50 tris, 1 batches, 1 tex, 16 KB linear
+[4006018294193] model: romfs:/baked/door_left.ttm: 50 tris, 1 batches, 1 tex, 16 KB linear
+[4006018294194] model: romfs:/baked/door_hole_right.ttm: 12 tris, 1 batches, 0 tex, 0 KB linear
+[4006018294195] model: romfs:/baked/door_hole_left.ttm: 12 tris, 1 batches, 0 tex, 0 KB linear
+[4006018294460] boot: Almost there!
+[4006018294493] config: server 127.0.0.1:39835 token 'local-four-cogs'
+[4006018294562] model: romfs:/baked/inventory_gui.ttm: 2 tris, 1 batches, 2 tex, 384 KB linear
+[4006018294584] model: sdmc:/3ds/toontown3ds/data/props/tart.ttm: 46 tris, 1 batches, 1 tex, 3 KB linear
+[4006018294617] model: sdmc:/3ds/toontown3ds/data/props/fruitpie-slice.ttm: 8 tris, 1 batches, 1 tex, 2 KB linear
+[4006018294650] model: sdmc:/3ds/toontown3ds/data/props/creampie-slice.ttm: 8 tris, 1 batches, 1 tex, 2 KB linear
+[4006018294691] model: sdmc:/3ds/toontown3ds/data/props/splat_full.ttm: 4 tris, 2 batches, 2 tex, 32 KB linear
+[4006018294734] model: sdmc:/3ds/toontown3ds/data/props/squirting-flower.ttm: 4 tris, 1 batches, 1 tex, 4 KB linear
+[4006018294768] model: sdmc:/3ds/toontown3ds/data/props/water-gun.ttm: 50 tris, 4 batches, 3 tex, 7 KB linear
+[4006018294801] model: sdmc:/3ds/toontown3ds/data/props/bottle.ttm: 35 tris, 1 batches, 1 tex, 5 KB linear
+[4006018294846] model: sdmc:/3ds/toontown3ds/data/props/explosion.ttm: 20 tris, 10 batches, 1 tex, 64 KB linear
+[4006018294918] model: sdmc:/3ds/toontown3ds/data/props/banana_full.ttm: 115 tris, 1 batches, 1 tex, 4 KB linear
+[4006018294951] model: sdmc:/3ds/toontown3ds/data/props/rake_full.ttm: 18 tris, 2 batches, 2 tex, 6 KB linear
+[4006018294985] model: sdmc:/3ds/toontown3ds/data/props/marbles_full.ttm: 120 tris, 1 batches, 1 tex, 4 KB linear
+[4006018295018] model: sdmc:/3ds/toontown3ds/data/props/quicksand.ttm: 2 tris, 1 batches, 1 tex, 4 KB linear
+[4006018295052] model: sdmc:/3ds/toontown3ds/data/props/trapdoor.ttm: 2 tris, 1 batches, 1 tex, 2 KB linear
+[4006018295085] model: sdmc:/3ds/toontown3ds/data/props/tnt_full.ttm: 36 tris, 2 batches, 2 tex, 7 KB linear
+[4006018295119] model: sdmc:/3ds/toontown3ds/data/props/traintrack.ttm: 6 tris, 2 batches, 2 tex, 12 KB linear
+[4006018295152] model: sdmc:/3ds/toontown3ds/data/props/1dollar_full.ttm: 20 tris, 1 batches, 1 tex, 1 KB linear
+[4006018295185] model: sdmc:/3ds/toontown3ds/data/props/big-magnet.ttm: 40 tris, 1 batches, 1 tex, 2 KB linear
+[4006018295219] model: sdmc:/3ds/toontown3ds/data/props/hypno-goggles_full.ttm: 4 tris, 1 batches, 1 tex, 4 KB linear
+[4006018295252] model: sdmc:/3ds/toontown3ds/data/props/slideshow.ttm: 58 tris, 3 batches, 3 tex, 13 KB linear
+[4006018295286] model: sdmc:/3ds/toontown3ds/data/props/bikehorn.ttm: 148 tris, 3 batches, 2 tex, 6 KB linear
+[4006018295319] model: sdmc:/3ds/toontown3ds/data/props/whistle.ttm: 66 tris, 2 batches, 2 tex, 5 KB linear
+[4006018295353] model: sdmc:/3ds/toontown3ds/data/props/bugle.ttm: 442 tris, 3 batches, 3 tex, 15 KB linear
+[4006018295386] model: sdmc:/3ds/toontown3ds/data/props/aoogah.ttm: 140 tris, 4 batches, 3 tex, 8 KB linear
+[4006018295419] model: sdmc:/3ds/toontown3ds/data/props/elephant.ttm: 156 tris, 2 batches, 2 tex, 6 KB linear
+[4006018295453] model: sdmc:/3ds/toontown3ds/data/props/fog_horn.ttm: 100 tris, 3 batches, 3 tex, 7 KB linear
+[4006018295493] model: sdmc:/3ds/toontown3ds/data/props/singing.ttm: 702 tris, 7 batches, 6 tex, 37 KB linear
+[4006018295537] model: sdmc:/3ds/toontown3ds/data/props/flowerpot_full.ttm: 60 tris, 5 batches, 4 tex, 9 KB linear
+[4006018295570] model: sdmc:/3ds/toontown3ds/data/props/sandbag_full.ttm: 20 tris, 1 batches, 1 tex, 2 KB linear
+[4006018295603] model: sdmc:/3ds/toontown3ds/data/props/anvil_full.ttm: 38 tris, 1 batches, 1 tex, 3 KB linear
+[4006018295637] model: sdmc:/3ds/toontown3ds/data/props/weight_full.ttm: 30 tris, 3 batches, 3 tex, 6 KB linear
+[4006018295670] model: sdmc:/3ds/toontown3ds/data/props/safe_full.ttm: 80 tris, 3 batches, 3 tex, 7 KB linear
+[4006018295704] model: sdmc:/3ds/toontown3ds/data/props/piano_full.ttm: 171 tris, 2 batches, 2 tex, 10 KB linear
+[4006018295737] model: sdmc:/3ds/toontown3ds/data/props/ship.ttm: 188 tris, 4 batches, 4 tex, 18 KB linear
+[4006018295764] model: romfs:/baked/drop_shadow.ttm: 2 tris, 1 batches, 1 tex, 8 KB linear
+[4006018295787] model: sdmc:/3ds/toontown3ds/data/props/feather_full.ttm: 45 tris, 1 batches, 1 tex, 4 KB linear
+[4006018295821] model: sdmc:/3ds/toontown3ds/data/props/megaphone.ttm: 104 tris, 2 batches, 2 tex, 5 KB linear
+[4006018295854] model: sdmc:/3ds/toontown3ds/data/props/lipstick.ttm: 28 tris, 1 batches, 1 tex, 2 KB linear
+[4006018295887] model: sdmc:/3ds/toontown3ds/data/props/cane.ttm: 50 tris, 1 batches, 1 tex, 2 KB linear
+[4006018295921] model: sdmc:/3ds/toontown3ds/data/props/cubes_full.ttm: 36 tris, 1 batches, 1 tex, 3 KB linear
+[4006018295954] model: sdmc:/3ds/toontown3ds/data/props/ladder.ttm: 178 tris, 2 batches, 2 tex, 16 KB linear
+[4006018296044] model: sdmc:/3ds/toontown3ds/data/zones/2000_trolley.ttm: 816 tris, 12 batches, 11 tex, 196 KB linear
+[4006018296105] model: sdmc:/3ds/toontown3ds/data/animprops/hq_telescope.ttm: 67 tris, 3 batches, 2 tex, 9 KB linear
+[4006018296188] model: sdmc:/3ds/toontown3ds/data/animprops/hq_periscope.ttm: 149 tris, 3 batches, 2 tex, 11 KB linear
+[4006018296279] model: sdmc:/3ds/toontown3ds/data/animprops/petshop_fish.ttm: 164 tris, 2 batches, 2 tex, 28 KB linear
+[4006018296382] animprops: zone 2000, 3 props of 3 kinds
+[4006018296412] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_0.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006018296529] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_1.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006018296646] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_2.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006018296763] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_3.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006018296880] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_4.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006018296997] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_5.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006018297142] fishing: zone 2000 has 4 local spot anchors
+[4006018297184] autotest: start world script (374 steps)
+[4006018297235] model: romfs:/baked/title_logo.ttm: 2 tris, 1 batches, 1 tex, 128 KB linear
+[4006018297251] model: romfs:/baked/loading_bg.ttm: 2 tris, 1 batches, 1 tex, 8 KB linear
+[4006018297255] model: staged 1774 tris, 7 batches, 4 tex, 365 KB linear
+[4006018297258] model: staged 2290 tris, 7 batches, 5 tex, 425 KB linear
+[4006018297260] model: staged 1535 tris, 10 batches, 5 tex, 305 KB linear
+[4006018297262] model: staged 214 tris, 4 batches, 4 tex, 51 KB linear
+[4006018297361] model: staged 203 tris, 3 batches, 3 tex, 46 KB linear
+[4006018297537] model: staged 1700 tris, 9 batches, 7 tex, 349 KB linear
+[4006018297661] model: staged 539 tris, 6 batches, 5 tex, 256 KB linear
+[4006018297759] model: staged 104 tris, 3 batches, 3 tex, 27 KB linear
+[4006018297807] model: staged 27 tris, 2 batches, 1 tex, 17 KB linear
+[4006018298208] model: staged 2983 tris, 25 batches, 17 tex, 1006 KB linear
+[4006018298210] boot: TTC foreground ready=1 wait=959 ms
+[4006018298211] net: connecting to 127.0.0.1:39835
+[4006018298211] net: idle -> connecting
+[4006018298211] boot: heap 3672 KB used, linear 14446 KB free, vram 3181 KB free
+[4006018298211] boot: Here we go!
+[4006018298245] autotest: step 193 'battle: sound'
+[4006018298248] stereo: enabled (slider 0.00)
+[4006018298270] net: connected to 127.0.0.1:39835 in 39 ms, revents 0x08
+[4006018298281] map: autotest keeps every hood teleportable (players need teleportAccess)
+[4006018298283] model: staged 18 tris, 1 batches, 0 tex, 0 KB linear
+[4006018298284] net: connecting -> hello
+[4006018298317] net: hello -> login
+[4006018298350] net: login -> districts
+[4006018298383] net: district 200000000 "Fake District"
+[4006018298383] net: districts -> avatar list
+[4006018298417] net: 1 avatar(s) on account
+[4006018298417] net: avatar list -> play avatar
+[4006018298450] net: our DNA 740401000003010301020306000606
+[4006018298451] net: playing as 100000100 "Test Toon" laff 15/15
+[4006018298451] net: play avatar -> entering zone
+[4006018298451] net: entering district 200000000 "Fake District" zone 2000
+[4006018298484] net: waiting for clock sync
+[4006018298484] net: suit planner 200000020 for street 2100
+[4006018298484] net: cog 200000021 "f" lvl 1 zone 2000 path 0->0 leg 0 state 3
+[4006018298484] net: cog 200000022 "cc" lvl 1 zone 2000 path 0->0 leg 0 state 3
+[4006018298484] net: cog 200000023 "sc" lvl 1 zone 2000 path 0->0 leg 0 state 3
+[4006018298484] net: cog 200000024 "bf" lvl 1 zone 2000 path 0->0 leg 0 state 3
+[4006018298484] net: battle 200000030 zone 2000 at 0.0,0.0,4.0 state WaitForInput: 4 cogs, 1 toons
+[4006018298521] suits: street 2100 graph: 274 points, 511 edges, 52 battle cells
+[4006018298550] prof: [battle: sound] hitch total 66.83 busy 42.21 ms largest net 37.72
+[4006018298551] net: clock synced, rtt 66 ms
+[4006018298551] net: entering zone -> in zone
+[4006018298551] net: in zone 2000 of district 200000000 with 0 toons
+[4006018298551] net: link out 153 in 1784 B, heartbeat 281 ms ago, backlog 33 B
+[4006018298551] battle: joined 200000030 at 0.0,0.0 heading -0 (4 cogs, 1 toons)
+[4006018298551] cog_attacks: preloading prop clip-on-tie (actor=1)
+[4006018298551] cog_attacks: preloading prop stormcloud (actor=1)
+[4006018298551] cog_attacks: preloading prop bounced-check (actor=0)
+[4006018298551] cog_attacks: preloading prop CancelledTop (actor=0)
+[4006018298552] battle: state WaitForInput (active 1)
+[4006018298584] panel: close owner=tabs
+[4006018298584] panel: open owner=battle
+[4006018298584] padnav: battle focus 32
+[4006018298584] player: anim 3 at 0.0,0.0,4.00 (ground 3.26)
+[4006018298600] model: sdmc:/3ds/toontown3ds/data/suit/suitC_lose_low.ttm: 324 tris, 8 batches, 7 tex, 22 KB linear
+[4006018298644] model: sdmc:/3ds/toontown3ds/data/toon/legs_s_500.ttm: 122 tris, 2 batches, 2 tex, 26 KB linear
+[4006018298655] model: romfs:/baked/timer_clock.ttm: 2 tris, 1 batches, 1 tex, 64 KB linear
+[4006018298656] battle: cog 200000021 f hp 12/12
+[4006018298656] battle: cog 200000022 cc hp 12/12
+[4006018298656] battle: cog 200000023 sc hp 12/12
+[4006018298656] battle: cog 200000024 bf hp 12/12
+[4006018298658] prof: [battle: sound] hitch total 73.90 busy 45.76 ms largest hud 40.87
+[4006018298663] model: staged 2344 tris, 22 batches, 14 tex, 758 KB linear
+[4006018298712] model: sdmc:/3ds/toontown3ds/data/props/clip-on-tie_full.ttm: 59 tris, 1 batches, 1 tex, 3 KB linear
+[4006018298720] toon: loaded legs_s_500 in 156 ms (36 KB)
+[4006018298796] model: sdmc:/3ds/toontown3ds/data/props/stormcloud_full.ttm: 156 tris, 2 batches, 2 tex, 7 KB linear
+[4006018298866] model: sdmc:/3ds/toontown3ds/data/suit/suitC_low.ttm: 323 tris, 7 batches, 6 tex, 20 KB linear
+[4006018298963] model: sdmc:/3ds/toontown3ds/data/toon/torso_md_500.ttm: 406 tris, 6 batches, 6 tex, 23 KB linear
+[4006018298971] model: sdmc:/3ds/toontown3ds/data/props/bounced-check.ttm: 20 tris, 1 batches, 1 tex, 2 KB linear
+[4006018298991] model: staged 3808 tris, 20 batches, 13 tex, 955 KB linear
+[4006018299005] model: sdmc:/3ds/toontown3ds/data/props/CancelledTop.ttm: 108 tris, 1 batches, 1 tex, 8 KB linear
+[4006018299035] toon: loaded torso_md_500 in 157 ms (34 KB)
+[4006018299040] model: sdmc:/3ds/toontown3ds/data/suit/head_f.ttm: 37 tris, 2 batches, 2 tex, 24 KB linear
+[4006018299086] model: sdmc:/3ds/toontown3ds/data/suit/head_cc.ttm: 21 tris, 1 batches, 1 tex, 32 KB linear
+[4006018299120] model: sdmc:/3ds/toontown3ds/data/suit/head_sc.ttm: 21 tris, 1 batches, 1 tex, 32 KB linear
+[4006018299132] model: sdmc:/3ds/toontown3ds/data/toon/head_cls_500.ttm: 164 tris, 4 batches, 4 tex, 35 KB linear
+[4006018299156] toon: loaded head_cls_500 in 105 ms (46 KB)
+[4006018299163] model: sdmc:/3ds/toontown3ds/data/suit/head_bf.ttm: 25 tris, 1 batches, 1 tex, 8 KB linear
+[4006018299219] stats: [battle: sound] fps 27.8 cpu 0.00 gpu 0.50 cmdbuf 11% skipped 0 draws 136 tris 12796 uniforms 75 texbinds 114 vbo 24
+[4006018299219] stats: [battle: sound] heap 4599K linfree 12717K vramfree 4194K toons 0 remote 0 pos 0.0,-4.8,4.0 h -180
+[4006018299257] model: staged 2081 tris, 17 batches, 9 tex, 706 KB linear
+[4006018299271] model: sdmc:/3ds/toontown3ds/data/toon/lashes_cl.ttm: 28 tris, 2 batches, 1 tex, 32 KB linear
+[4006018299290] toon: loaded lashes_cl in 121 ms (43 KB)
+[4006018299422] model: staged 346 tris, 6 batches, 5 tex, 324 KB linear
+[4006018299587] autotest: battle hold D-Down (gag detail)
+[4006018299587] padnav: battle focus 39
+[4006018299622] model: staged 1003 tris, 6 batches, 5 tex, 260 KB linear
+[4006018299654] model: staged 18 tris, 1 batches, 0 tex, 0 KB linear
+[4006018299654] model: staged 8 tris, 1 batches, 0 tex, 0 KB linear
+[4006018300222] stats: [battle: sound] fps 29.9 cpu 8.01 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018300222] stats: [battle: sound] heap 3694K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018301225] stats: [battle: sound] fps 29.9 cpu 5.35 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018301225] stats: [battle: sound] heap 3694K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018302228] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018302228] stats: [battle: sound] heap 3694K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018303230] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018303231] stats: [battle: sound] heap 3694K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018303264] prof: [battle: sound] frames 30 total 33.43 busy 5.07 ms avg: input 0.19 player 0.15 place 0.31 net 0.05 remote 0.00 actors 0.04
+[4006018303264] prof: [battle: sound] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.03
+[4006018303264] prof: [battle: sound] avg: ui 1.41 audio 0.00 wait 28.35 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018303264] prof: [battle: sound] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018303264] prof: [battle: sound] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006018303264] prof: [battle: sound] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018303264] prof: [battle: sound] avg: shot 0.00
+[4006018303265] prof: [battle: sound] max: input 0.5 player 0.2 place 0.3 net 0.2 remote 0.0 actors 0.0
+[4006018303265] prof: [battle: sound] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018303265] prof: [battle: sound] max: ui 1.4 audio 0.0 wait 28.4 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018303265] prof: [battle: sound] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018303265] prof: [battle: sound] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006018303265] prof: [battle: sound] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018303265] prof: [battle: sound] max: shot 0.0
+[4006018304233] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018304233] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018305236] stats: [battle: sound] fps 29.9 cpu 5.12 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018305236] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018306239] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018306239] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018307242] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018307242] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018308244] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018308245] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018308278] prof: [battle: sound] frames 30 total 33.43 busy 5.07 ms avg: input 0.19 player 0.15 place 0.31 net 0.05 remote 0.00 actors 0.04
+[4006018308278] prof: [battle: sound] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.03
+[4006018308278] prof: [battle: sound] avg: ui 1.41 audio 0.00 wait 28.35 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018308278] prof: [battle: sound] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018308278] prof: [battle: sound] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006018308279] prof: [battle: sound] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018308279] prof: [battle: sound] avg: shot 0.00
+[4006018308279] prof: [battle: sound] max: input 0.5 player 0.2 place 0.3 net 0.2 remote 0.0 actors 0.0
+[4006018308279] prof: [battle: sound] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018308279] prof: [battle: sound] max: ui 1.4 audio 0.0 wait 28.4 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018308279] prof: [battle: sound] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018308279] prof: [battle: sound] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006018308279] prof: [battle: sound] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018308279] prof: [battle: sound] max: shot 0.0
+[4006018308579] net: link out 218 in 1784 B, heartbeat 302 ms ago, backlog 0 B
+[4006018309247] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018309248] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018310250] stats: [battle: sound] fps 29.9 cpu 5.12 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018310250] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018311253] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.51 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018311253] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018312256] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018312256] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018313259] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018313259] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018313292] prof: [battle: sound] frames 30 total 33.43 busy 5.07 ms avg: input 0.20 player 0.15 place 0.31 net 0.04 remote 0.00 actors 0.04
+[4006018313292] prof: [battle: sound] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.03
+[4006018313292] prof: [battle: sound] avg: ui 1.41 audio 0.00 wait 28.35 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018313292] prof: [battle: sound] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018313293] prof: [battle: sound] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006018313293] prof: [battle: sound] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018313293] prof: [battle: sound] avg: shot 0.00
+[4006018313293] prof: [battle: sound] max: input 0.5 player 0.2 place 0.3 net 0.0 remote 0.0 actors 0.0
+[4006018313293] prof: [battle: sound] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018313293] prof: [battle: sound] max: ui 1.4 audio 0.0 wait 28.4 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018313293] prof: [battle: sound] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018313293] prof: [battle: sound] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006018313293] prof: [battle: sound] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018313293] prof: [battle: sound] max: shot 0.0
+[4006018314261] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018314262] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018315264] stats: [battle: sound] fps 29.9 cpu 5.12 gpu 0.50 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018315264] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018316267] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018316267] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018317270] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018317270] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018318273] stats: [battle: sound] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 12% skipped 0 draws 143 tris 13451 uniforms 79 texbinds 121 vbo 25
+[4006018318273] stats: [battle: sound] heap 3695K linfree 12298K vramfree 4194K toons 0 remote 0 pos 0.0,-6.0,4.0 h 0
+[4006018318306] prof: [battle: sound] frames 30 total 33.43 busy 5.07 ms avg: input 0.20 player 0.15 place 0.31 net 0.04 remote 0.00 actors 0.04
+[4006018318306] prof: [battle: sound] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.03
+[4006018318306] prof: [battle: sound] avg: ui 1.41 audio 0.00 wait 28.35 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018318307] prof: [battle: sound] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018318307] prof: [battle: sound] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006018318307] prof: [battle: sound] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018318307] prof: [battle: sound] avg: shot 0.00
+[4006018318307] prof: [battle: sound] max: input 0.5 player 0.2 place 0.3 net 0.0 remote 0.0 actors 0.0
+[4006018318307] prof: [battle: sound] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018318307] prof: [battle: sound] max: ui 1.4 audio 0.0 wait 28.4 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018318307] prof: [battle: sound] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018318307] prof: [battle: sound] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006018318307] prof: [battle: sound] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018318307] prof: [battle: sound] max: shot 0.0
+[4006018318339] autotest: finished
+[4006018318507] net: battle 200000030: timeout
+[4006018318607] net: link out 232 in 1784 B, heartbeat 325 ms ago, backlog 0 B
+[4006018323320] prof: [play] frames 30 total 33.43 busy 4.94 ms avg: input 0.11 player 0.16 place 0.31 net 0.04 remote 0.00 actors 0.04
+[4006018323320] prof: [play] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.01
+[4006018323321] prof: [play] avg: ui 1.33 audio 0.00 wait 28.49 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018323321] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018323321] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006018323321] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018323321] prof: [play] avg: shot 0.00
+[4006018323321] prof: [play] max: input 0.2 player 0.2 place 0.3 net 0.0 remote 0.0 actors 0.0
+[4006018323321] prof: [play] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018323321] prof: [play] max: ui 1.3 audio 0.0 wait 28.5 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018323321] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018323321] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006018323321] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018323321] prof: [play] max: shot 0.0
+[4006018328334] prof: [play] frames 30 total 33.43 busy 4.94 ms avg: input 0.11 player 0.16 place 0.31 net 0.04 remote 0.00 actors 0.04
+[4006018328335] prof: [play] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.01
+[4006018328335] prof: [play] avg: ui 1.33 audio 0.00 wait 28.49 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018328335] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018328335] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006018328335] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018328335] prof: [play] avg: shot 0.00
+[4006018328335] prof: [play] max: input 0.2 player 0.2 place 0.3 net 0.0 remote 0.0 actors 0.0
+[4006018328335] prof: [play] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018328335] prof: [play] max: ui 1.3 audio 0.0 wait 28.5 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018328335] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018328335] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006018328336] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018328336] prof: [play] max: shot 0.0
+[4006018328636] net: link out 236 in 1784 B, heartbeat 348 ms ago, backlog 0 B
+[4006018333348] prof: [play] frames 30 total 33.43 busy 4.94 ms avg: input 0.11 player 0.16 place 0.31 net 0.04 remote 0.00 actors 0.04
+[4006018333349] prof: [play] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.01
+[4006018333349] prof: [play] avg: ui 1.33 audio 0.00 wait 28.49 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018333349] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018333349] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006018333349] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018333349] prof: [play] avg: shot 0.00
+[4006018333349] prof: [play] max: input 0.2 player 0.2 place 0.3 net 0.0 remote 0.0 actors 0.0
+[4006018333349] prof: [play] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018333349] prof: [play] max: ui 1.3 audio 0.0 wait 28.5 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018333349] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018333349] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006018333350] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018333350] prof: [play] max: shot 0.0
+[4006018338362] prof: [play] frames 30 total 33.43 busy 4.94 ms avg: input 0.11 player 0.16 place 0.31 net 0.04 remote 0.00 actors 0.04
+[4006018338363] prof: [play] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.01
+[4006018338363] prof: [play] avg: ui 1.33 audio 0.00 wait 28.49 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018338363] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018338363] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006018338363] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018338363] prof: [play] avg: shot 0.00
+[4006018338363] prof: [play] max: input 0.2 player 0.2 place 0.3 net 0.0 remote 0.0 actors 0.0
+[4006018338363] prof: [play] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018338363] prof: [play] max: ui 1.3 audio 0.0 wait 28.5 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018338363] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018338364] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006018338364] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018338364] prof: [play] max: shot 0.0
+[4006018338664] net: link out 240 in 1784 B, heartbeat 369 ms ago, backlog 0 B
+[4006018343377] prof: [play] frames 30 total 33.43 busy 4.94 ms avg: input 0.11 player 0.16 place 0.31 net 0.04 remote 0.00 actors 0.04
+[4006018343377] prof: [play] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.01
+[4006018343377] prof: [play] avg: ui 1.33 audio 0.00 wait 28.49 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018343377] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018343377] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006018343377] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018343377] prof: [play] avg: shot 0.00
+[4006018343377] prof: [play] max: input 0.2 player 0.2 place 0.3 net 0.0 remote 0.0 actors 0.0
+[4006018343377] prof: [play] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018343378] prof: [play] max: ui 1.3 audio 0.0 wait 28.5 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018343378] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018343378] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006018343378] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018343378] prof: [play] max: shot 0.0
+[4006018348391] prof: [play] frames 30 total 33.43 busy 4.94 ms avg: input 0.11 player 0.16 place 0.31 net 0.04 remote 0.00 actors 0.04
+[4006018348391] prof: [play] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.01
+[4006018348391] prof: [play] avg: ui 1.33 audio 0.00 wait 28.49 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018348391] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018348391] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006018348391] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018348391] prof: [play] avg: shot 0.00
+[4006018348391] prof: [play] max: input 0.2 player 0.2 place 0.3 net 0.0 remote 0.0 actors 0.0
+[4006018348392] prof: [play] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018348392] prof: [play] max: ui 1.3 audio 0.0 wait 28.5 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018348392] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018348392] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006018348392] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006018348392] prof: [play] max: shot 0.0
+[4006018348692] net: link out 244 in 1784 B, heartbeat 392 ms ago, backlog 0 B
+[4006018353405] prof: [play] frames 30 total 33.43 busy 4.94 ms avg: input 0.11 player 0.16 place 0.31 net 0.04 remote 0.00 actors 0.04
+[4006018353405] prof: [play] avg: dplace 1.29 dshadow 0.09 dtoons 0.27 dact 0.63 balln 0.26 hud 0.01
+[4006018353405] prof: [play] avg: ui 1.33 audio 0.00 wait 28.49 fend 0.32 feupd 0.00 fedraw 0.00
+[4006018353405] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006018353405] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006018353405] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006018353405] prof: [play] avg: shot 0.00
+[4006018353406] prof: [play] max: input 0.2 player 0.2 place 0.3 net 0.0 remote 0.0 actors 0.0
+[4006018353406] prof: [play] max: dplace 1.3 dshadow 0.1 dtoons 0.3 dact 0.6 balln 0.3 hud 0.0
+[4006018353406] prof: [play] max: ui 1.3 audio 0.0 wait 28.5 fend 0.3 feupd 0.0 fedraw 0.0
+[4006018353406] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006018353406] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0

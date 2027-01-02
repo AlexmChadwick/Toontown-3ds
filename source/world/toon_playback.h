@@ -9,17 +9,26 @@ inline ClipSample clipSample(float time, float fps, uint32_t frames, bool loop, 
     if (frames<=1 || !std::isfinite(time) || !std::isfinite(fps) || fps<=0) return {};
     double f=static_cast<double>(time)*fps;
     if (loop && period>0 && std::isfinite(period)) {
-        float t=std::fmod(time,period); if(t<0) t+=period;
+        float t=time;
+        if (t<0 || t>=period) t=std::fmod(t,period);
+        if (t<0) t+=period;
         f=t*fps;
         const float last=(frames-1)/fps;
         if(frames>1 && t>=last && period>last) f=frames-1+(t-last)/(period-last);
-    } else if (loop) { f=std::fmod(f,static_cast<double>(frames)); if (f<0) f+=frames; }
-    else { if (f<0) f=0; if (f>frames-1) f=static_cast<float>(frames-1); }
-    // A mismatched external period must never address beyond the file's frames.
+    } else if (!loop) {
+        if (f<0) f=0;
+        if (f>frames-1) f=static_cast<float>(frames-1);
+    } else if (f<0) {
+        f=std::fmod(f,static_cast<double>(frames));
+        if (f<0) f+=frames;
+    }
+    // In-range keys need no remainder. An external period or a tiny negative
+    // time rounded up by the addition above can still land on the end.
     if (!std::isfinite(f)) return {};
-    if (loop) f=std::fmod(f,static_cast<double>(frames));
+    if (loop && f>=frames) f=std::fmod(f,static_cast<double>(frames));
     const auto a=static_cast<uint32_t>(f);
-    return {a,loop?(a+1)%frames:(a+1<frames?a+1:a),static_cast<float>(f-a)};
+    const auto b=a+1<frames ? a+1 : (loop ? 0u : a);
+    return {a,b,static_cast<float>(f-a)};
 }
 struct ToonPlayback {
     ClipMode mode=ClipMode::Loop;
@@ -44,6 +53,20 @@ struct ToonPlayback {
             return value+lo;
         }
         return value<lo?lo:value>hi?hi:value;
+    }
+    // Reversing an existing loop must keep the displayed pose. Rebase elapsed
+    // from the new direction's origin without restarting or changing the token.
+    void setLoopRate(float speed, float duration) {
+        if (mode != ClipMode::Loop || speed == rate || !std::isfinite(speed)) return;
+        if (speed != 0) {
+            const float last = end >= 0 ? end : duration;
+            const float lo = start < last ? start : last;
+            const float hi = start < last ? last : start;
+            const float time = sample(duration);
+            const float distance = speed < 0 || last < start ? hi - time : time - lo;
+            elapsed = distance >= hi - lo ? 0 : distance / std::fabs(speed);
+        }
+        rate = speed;
     }
     bool finished(float duration) const {
         if (mode!=ClipMode::Once) return false;

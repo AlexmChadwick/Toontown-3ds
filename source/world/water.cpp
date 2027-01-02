@@ -1,4 +1,5 @@
 #include "world/water.h"
+#include "world/playground_sounds.h"
 
 #include <initializer_list>
 
@@ -9,10 +10,6 @@
 namespace tt::world {
 
 namespace {
-
-constexpr const char* kSfxStroke = "sdmc:/3ds/toontown3ds/data/audio/swim_stroke.tsnd";
-constexpr const char* kSfxUnderwater = "sdmc:/3ds/toontown3ds/data/audio/underwater.tsnd";
-constexpr const char* kSfxSubmerge = "sdmc:/3ds/toontown3ds/data/audio/submerge.tsnd";
 
 // DDHood / OZHood.setUnderwaterFog: Vec4(0, 0, 0.6, 1), setLinearRange(0.1, 100).
 constexpr float kUnderwaterFog[3] = {0.0f, 0.0f, 0.6f};
@@ -49,7 +46,7 @@ void Water::applyFog(render::Renderer& renderer) const {
     }
 }
 
-void Water::setZone(uint32_t zoneId, render::Renderer& renderer) {
+void Water::setZone(uint32_t zoneId, render::Renderer& renderer, PlaygroundSounds* preview) {
     zoneId_ = zoneId;
     toonSubmerged_ = cameraSubmerged_ = false;
     audio::stopVoice(strokeVoice_);
@@ -76,9 +73,12 @@ void Water::setZone(uint32_t zoneId, render::Renderer& renderer) {
         hasWhiteFog_ = false;
     }
     if (active_ && sfxStroke_ == audio::kInvalidSfx) {
-        sfxStroke_ = audio::loadSfx(kSfxStroke);
-        sfxUnderwater_ = audio::loadSfx(kSfxUnderwater);
-        sfxSubmerge_ = audio::loadSfx(kSfxSubmerge);
+        auto load = [&](int i) {
+            return audio::loadSfx(PlaygroundSounds::kWater[i], preview ? &preview->swim[i] : nullptr);
+        };
+        sfxStroke_ = load(0);
+        sfxUnderwater_ = load(1);
+        sfxSubmerge_ = load(2);
     } else if (!active_) {
         unloadSounds();
     }

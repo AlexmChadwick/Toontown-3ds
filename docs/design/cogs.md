@@ -120,6 +120,12 @@ resolution is the largest of 256/128/64 that fits a 64 KiB head-texture allowanc
 complete body-plus-head texture use is checked against 96 KiB. This retains source
 face detail where palette texture dimensions and formats allow it.
 
+Runtime exception to the 45-unit bake target: `SuitActors` keeps one layout
+per body for the whole session. Old 3DS uses `_low` even up close, New 3DS
+uses `_full`. The same selection applies to skeletons, defeat models and
+all matching morph files. Both sets belong on SD. Close views on Old need
+visual verification; matching head transforms do not prove silhouette parity.
+
 Each collapse creates a fixed linear map from source vertices to LOD vertices.
 Exactly the same map is applied to every animation frame. It never changes vertex
 ordering per pose or removes material batches. Full and low skeleton variants are

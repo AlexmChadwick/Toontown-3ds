@@ -1,0 +1,640 @@
+2f902f1784d15d70e90874af00c1130c04579887
+[4006014312190] boot: heaps 24576 KB + linear 24576 KB (commit free at start 94488 KB, 0 retries)
+[4006014312190] render: Old 3DS profile far 520 draw 440 lod 160/185 must 48 fog 110-400 cogs low
+[4006014312190] boot: Old 3DS, romfs 00000000
+[4006014312224] font: ImpressBT loaded
+[4006014312224] font: MickeyFont loaded
+[4006014312224] boot: Starting up
+[4006014312232] boot: Tuning up the sound
+[4006014312274] audio: DSP memory unavailable at 1FF00000 (query 00000000 perm 0) - silent mode
+[4006014312274] boot: Painting the scenery
+[4006014312375] model: romfs:/baked/laff_meter.ttm: 2 tris, 1 batches, 1 tex, 256 KB linear
+[4006014312391] model: romfs:/baked/suit_heads.ttm: 2 tris, 1 batches, 1 tex, 32 KB linear
+[4006014312392] boot: Building Toontown Central
+[4006014312821] collision: tz collision: 1220 tris, 76 caps, 14 triggers, 40x51 grid, 114 KB heap
+[4006014312826] place: zone 2000 streamed from sdmc:/3ds/toontown3ds/data/zones/2000.tz (18 chunks) in 368 ms
+[4006014312835] model: romfs:/baked/sky/tt.ttm: 18 tris, 2 batches, 2 tex, 8 KB linear
+[4006014312876] model: romfs:/baked/sky/tt_cloud1.ttm: 12 tris, 1 batches, 1 tex, 64 KB linear
+[4006014312926] model: romfs:/baked/sky/tt_cloud2.ttm: 12 tris, 1 batches, 1 tex, 64 KB linear
+[4006014312959] map: sdmc:/3ds/toontown3ds/data/zones/2000.tmap 256x256
+[4006014312959] boot: Dressing up the toons
+[4006014313025] shot: sdmc:/3ds/toontown3ds/shot_boot_top.bin ok
+[4006014313076] shot: sdmc:/3ds/toontown3ds/shot_boot_bottom.bin ok
+[4006014313132] toon: clothes pack sdmc:/3ds/toontown3ds/data/toon/clothes.ttx (380 textures)
+[4006014313226] toon: eyes pack sdmc:/3ds/toontown3ds/data/toon/eyes.ttx loaded (76224 bytes)
+[4006014313323] model: sdmc:/3ds/toontown3ds/data/toon/legs_m_500.ttm: 118 tris, 2 batches, 2 tex, 26 KB linear
+[4006014313410] toon: loaded legs_m_500 in 183 ms (36 KB)
+[4006014313501] model: sdmc:/3ds/toontown3ds/data/toon/torso_ms_500.ttm: 280 tris, 6 batches, 6 tex, 20 KB linear
+[4006014313577] toon: loaded torso_ms_500 in 167 ms (30 KB)
+[4006014313677] model: sdmc:/3ds/toontown3ds/data/toon/head_dls_500.ttm: 213 tris, 6 batches, 5 tex, 55 KB linear
+[4006014313761] toon: loaded head_dls_500 in 183 ms (76 KB)
+[4006014313766] toon: default toon ready in 539 ms
+[4006014313766] boot: Waking up the neighbors
+[4006014313773] zone: 34 anchor points from romfs:/baked/ttc_sz.pts
+[4006014313795] model: romfs:/baked/icecream.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006014313811] model: romfs:/baked/treasure_dd.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006014313828] model: romfs:/baked/treasure_mm.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006014313845] model: romfs:/baked/treasure_br.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006014313862] model: romfs:/baked/treasure_dg.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006014313878] model: romfs:/baked/treasure_dl.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006014313895] model: romfs:/baked/treasure_oz.ttm: 2 tris, 1 batches, 1 tex, 16 KB linear
+[4006014313961] suits: department pack loaded
+[4006014313962] model: romfs:/baked/suit_placeholder.ttm: 36 tris, 1 batches, 0 tex, 1 KB linear
+[4006014313977] model: romfs:/baked/drop_shadow.ttm: 2 tris, 1 batches, 1 tex, 8 KB linear
+[4006014313995] model: romfs:/baked/portal.ttm: 4 tris, 1 batches, 1 tex, 8 KB linear
+[4006014314012] model: romfs:/baked/door_right.ttm: 50 tris, 1 batches, 1 tex, 16 KB linear
+[4006014314029] model: romfs:/baked/door_left.ttm: 50 tris, 1 batches, 1 tex, 16 KB linear
+[4006014314030] model: romfs:/baked/door_hole_right.ttm: 12 tris, 1 batches, 0 tex, 0 KB linear
+[4006014314031] model: romfs:/baked/door_hole_left.ttm: 12 tris, 1 batches, 0 tex, 0 KB linear
+[4006014314296] boot: Almost there!
+[4006014314329] config: server 127.0.0.1:7198 token 'perf-452463' (offline)
+[4006014314398] model: romfs:/baked/inventory_gui.ttm: 2 tris, 1 batches, 2 tex, 384 KB linear
+[4006014314420] model: sdmc:/3ds/toontown3ds/data/props/tart.ttm: 46 tris, 1 batches, 1 tex, 3 KB linear
+[4006014314453] model: sdmc:/3ds/toontown3ds/data/props/fruitpie-slice.ttm: 8 tris, 1 batches, 1 tex, 2 KB linear
+[4006014314486] model: sdmc:/3ds/toontown3ds/data/props/creampie-slice.ttm: 8 tris, 1 batches, 1 tex, 2 KB linear
+[4006014314527] model: sdmc:/3ds/toontown3ds/data/props/splat_full.ttm: 4 tris, 2 batches, 2 tex, 32 KB linear
+[4006014314570] model: sdmc:/3ds/toontown3ds/data/props/squirting-flower.ttm: 4 tris, 1 batches, 1 tex, 4 KB linear
+[4006014314604] model: sdmc:/3ds/toontown3ds/data/props/water-gun.ttm: 50 tris, 4 batches, 3 tex, 7 KB linear
+[4006014314637] model: sdmc:/3ds/toontown3ds/data/props/bottle.ttm: 35 tris, 1 batches, 1 tex, 5 KB linear
+[4006014314682] model: sdmc:/3ds/toontown3ds/data/props/explosion.ttm: 20 tris, 10 batches, 1 tex, 64 KB linear
+[4006014314754] model: sdmc:/3ds/toontown3ds/data/props/banana_full.ttm: 115 tris, 1 batches, 1 tex, 4 KB linear
+[4006014314787] model: sdmc:/3ds/toontown3ds/data/props/rake_full.ttm: 18 tris, 2 batches, 2 tex, 6 KB linear
+[4006014314821] model: sdmc:/3ds/toontown3ds/data/props/marbles_full.ttm: 120 tris, 1 batches, 1 tex, 4 KB linear
+[4006014314854] model: sdmc:/3ds/toontown3ds/data/props/quicksand.ttm: 2 tris, 1 batches, 1 tex, 4 KB linear
+[4006014314888] model: sdmc:/3ds/toontown3ds/data/props/trapdoor.ttm: 2 tris, 1 batches, 1 tex, 2 KB linear
+[4006014314921] model: sdmc:/3ds/toontown3ds/data/props/tnt_full.ttm: 36 tris, 2 batches, 2 tex, 7 KB linear
+[4006014314955] model: sdmc:/3ds/toontown3ds/data/props/traintrack.ttm: 6 tris, 2 batches, 2 tex, 12 KB linear
+[4006014314988] model: sdmc:/3ds/toontown3ds/data/props/1dollar_full.ttm: 20 tris, 1 batches, 1 tex, 1 KB linear
+[4006014315021] model: sdmc:/3ds/toontown3ds/data/props/big-magnet.ttm: 40 tris, 1 batches, 1 tex, 2 KB linear
+[4006014315055] model: sdmc:/3ds/toontown3ds/data/props/hypno-goggles_full.ttm: 4 tris, 1 batches, 1 tex, 4 KB linear
+[4006014315088] model: sdmc:/3ds/toontown3ds/data/props/slideshow.ttm: 58 tris, 3 batches, 3 tex, 13 KB linear
+[4006014315122] model: sdmc:/3ds/toontown3ds/data/props/bikehorn.ttm: 148 tris, 3 batches, 2 tex, 6 KB linear
+[4006014315155] model: sdmc:/3ds/toontown3ds/data/props/whistle.ttm: 66 tris, 2 batches, 2 tex, 5 KB linear
+[4006014315189] model: sdmc:/3ds/toontown3ds/data/props/bugle.ttm: 442 tris, 3 batches, 3 tex, 15 KB linear
+[4006014315222] model: sdmc:/3ds/toontown3ds/data/props/aoogah.ttm: 140 tris, 4 batches, 3 tex, 8 KB linear
+[4006014315255] model: sdmc:/3ds/toontown3ds/data/props/elephant.ttm: 156 tris, 2 batches, 2 tex, 6 KB linear
+[4006014315289] model: sdmc:/3ds/toontown3ds/data/props/fog_horn.ttm: 100 tris, 3 batches, 3 tex, 7 KB linear
+[4006014315329] model: sdmc:/3ds/toontown3ds/data/props/singing.ttm: 702 tris, 7 batches, 6 tex, 37 KB linear
+[4006014315373] model: sdmc:/3ds/toontown3ds/data/props/flowerpot_full.ttm: 60 tris, 5 batches, 4 tex, 9 KB linear
+[4006014315406] model: sdmc:/3ds/toontown3ds/data/props/sandbag_full.ttm: 20 tris, 1 batches, 1 tex, 2 KB linear
+[4006014315439] model: sdmc:/3ds/toontown3ds/data/props/anvil_full.ttm: 38 tris, 1 batches, 1 tex, 3 KB linear
+[4006014315473] model: sdmc:/3ds/toontown3ds/data/props/weight_full.ttm: 30 tris, 3 batches, 3 tex, 6 KB linear
+[4006014315506] model: sdmc:/3ds/toontown3ds/data/props/safe_full.ttm: 80 tris, 3 batches, 3 tex, 7 KB linear
+[4006014315540] model: sdmc:/3ds/toontown3ds/data/props/piano_full.ttm: 171 tris, 2 batches, 2 tex, 10 KB linear
+[4006014315573] model: sdmc:/3ds/toontown3ds/data/props/ship.ttm: 188 tris, 4 batches, 4 tex, 18 KB linear
+[4006014315600] model: romfs:/baked/drop_shadow.ttm: 2 tris, 1 batches, 1 tex, 8 KB linear
+[4006014315623] model: sdmc:/3ds/toontown3ds/data/props/feather_full.ttm: 45 tris, 1 batches, 1 tex, 4 KB linear
+[4006014315657] model: sdmc:/3ds/toontown3ds/data/props/megaphone.ttm: 104 tris, 2 batches, 2 tex, 5 KB linear
+[4006014315690] model: sdmc:/3ds/toontown3ds/data/props/lipstick.ttm: 28 tris, 1 batches, 1 tex, 2 KB linear
+[4006014315723] model: sdmc:/3ds/toontown3ds/data/props/cane.ttm: 50 tris, 1 batches, 1 tex, 2 KB linear
+[4006014315757] model: sdmc:/3ds/toontown3ds/data/props/cubes_full.ttm: 36 tris, 1 batches, 1 tex, 3 KB linear
+[4006014315790] model: sdmc:/3ds/toontown3ds/data/props/ladder.ttm: 178 tris, 2 batches, 2 tex, 16 KB linear
+[4006014315864] model: sdmc:/3ds/toontown3ds/data/zones/2000_trolley.ttm: 816 tris, 12 batches, 11 tex, 196 KB linear
+[4006014315924] model: sdmc:/3ds/toontown3ds/data/animprops/hq_telescope.ttm: 67 tris, 3 batches, 2 tex, 9 KB linear
+[4006014316008] model: sdmc:/3ds/toontown3ds/data/animprops/hq_periscope.ttm: 149 tris, 3 batches, 2 tex, 11 KB linear
+[4006014316098] model: sdmc:/3ds/toontown3ds/data/animprops/petshop_fish.ttm: 164 tris, 2 batches, 2 tex, 28 KB linear
+[4006014316201] animprops: zone 2000, 3 props of 3 kinds
+[4006014316232] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_0.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006014316349] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_1.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006014316466] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_2.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006014316583] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_3.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006014316700] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_4.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006014316817] model: sdmc:/3ds/toontown3ds/data/butterfly/wing_5.ttm: 50 tris, 3 batches, 3 tex, 41 KB linear
+[4006014316961] fishing: zone 2000 has 4 local spot anchors
+[4006014317003] autotest: start world script (354 steps)
+[4006014317054] model: romfs:/baked/title_logo.ttm: 2 tris, 1 batches, 1 tex, 128 KB linear
+[4006014317070] model: romfs:/baked/loading_bg.ttm: 2 tris, 1 batches, 1 tex, 8 KB linear
+[4006014317074] model: staged 1774 tris, 7 batches, 4 tex, 365 KB linear
+[4006014317077] model: staged 2290 tris, 7 batches, 5 tex, 425 KB linear
+[4006014317079] model: staged 1535 tris, 10 batches, 5 tex, 305 KB linear
+[4006014317081] model: staged 214 tris, 4 batches, 4 tex, 51 KB linear
+[4006014317993] model: staged 203 tris, 3 batches, 3 tex, 46 KB linear
+[4006014318169] model: staged 1700 tris, 9 batches, 7 tex, 349 KB linear
+[4006014318762] model: staged 539 tris, 6 batches, 5 tex, 256 KB linear
+[4006014318860] model: staged 104 tris, 3 batches, 3 tex, 27 KB linear
+[4006014319467] model: staged 27 tris, 2 batches, 1 tex, 17 KB linear
+[4006014320285] model: staged 2983 tris, 25 batches, 17 tex, 1006 KB linear
+[4006014320286] boot: TTC foreground ready=1 wait=3215 ms
+[4006014320286] boot: heap 2421 KB used, linear 14446 KB free, vram 3181 KB free
+[4006014320287] boot: Here we go!
+[4006014320321] autotest: step 0 'idle'
+[4006014320323] stereo: enabled (slider 0.00)
+[4006014320359] model: staged 18 tris, 1 batches, 0 tex, 0 KB linear
+[4006014320698] model: staged 2344 tris, 22 batches, 14 tex, 758 KB linear
+[4006014321100] model: staged 3808 tris, 20 batches, 13 tex, 955 KB linear
+[4006014321294] stats: [idle] fps 29.8 cpu 0.00 gpu 0.50 cmdbuf 10% skipped 0 draws 124 tris 13807 uniforms 47 texbinds 105 vbo 29
+[4006014321295] stats: [idle] heap 8087K linfree 13231K vramfree 4194K toons 0 remote 0 pos 0.0,-20.0,3.3 h 0
+[4006014322001] model: staged 2081 tris, 17 batches, 9 tex, 706 KB linear
+[4006014322166] model: staged 346 tris, 6 batches, 5 tex, 324 KB linear
+[4006014322297] stats: [idle] fps 29.9 cpu 5.05 gpu 0.50 cmdbuf 10% skipped 0 draws 133 tris 14485 uniforms 47 texbinds 113 vbo 29
+[4006014322297] stats: [idle] heap 7466K linfree 12340K vramfree 4194K toons 0 remote 0 pos 0.0,-20.0,3.3 h 0
+[4006014322331] autotest: step 1 'run forward'
+[4006014322331] player: anim 2 at 0.0,-19.3,3.26 (ground 3.26)
+[4006014323101] model: staged 207 tris, 4 batches, 3 tex, 148 KB linear
+[4006014323300] stats: [run forward] fps 29.9 cpu 5.03 gpu 0.50 cmdbuf 10% skipped 0 draws 128 tris 14143 uniforms 45 texbinds 108 vbo 27
+[4006014323300] stats: [run forward] heap 6076K linfree 12205K vramfree 4194K toons 0 remote 0 pos 0.0,-0.6,3.3 h 0
+[4006014323671] model: staged 697 tris, 11 batches, 7 tex, 439 KB linear
+[4006014323734] prof: [run forward] hitch total 66.85 busy 33.59 ms largest wait 33.26
+[4006014324270] model: staged 27 tris, 2 batches, 2 tex, 67 KB linear
+[4006014324303] stats: [run forward] fps 28.9 cpu 4.82 gpu 0.50 cmdbuf 10% skipped 0 draws 125 tris 13994 uniforms 43 texbinds 107 vbo 26
+[4006014324303] stats: [run forward] heap 2542K linfree 12465K vramfree 4194K toons 0 remote 0 pos 0.0,19.4,3.3 h 0
+[4006014324371] model: staged 175 tris, 5 batches, 4 tex, 91 KB linear
+[4006014324771] model: staged 45 tris, 2 batches, 1 tex, 18 KB linear
+[4006014324771] model: staged 8 tris, 1 batches, 0 tex, 0 KB linear
+[4006014324838] model: staged 175 tris, 4 batches, 4 tex, 49 KB linear
+[4006014325306] stats: [run forward] fps 29.9 cpu 5.68 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 14065 uniforms 43 texbinds 109 vbo 26
+[4006014325306] stats: [run forward] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 0.0,39.5,0.0 h 0
+[4006014325339] prof: [run + turn right] frames 30 total 33.43 busy 4.78 ms avg: input 0.04 player 0.02 place 0.73 net 0.01 remote 0.00 actors 0.01
+[4006014325339] prof: [run + turn right] avg: dplace 1.67 dshadow 0.03 dtoons 0.24 dact 0.07 balln 0.08 hud 0.00
+[4006014325339] prof: [run + turn right] avg: ui 1.48 audio 0.00 wait 28.65 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014325339] prof: [run + turn right] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014325340] prof: [run + turn right] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014325340] prof: [run + turn right] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014325340] prof: [run + turn right] avg: shot 0.00
+[4006014325340] prof: [run + turn right] max: input 0.5 player 0.0 place 1.6 net 0.0 remote 0.0 actors 0.0
+[4006014325340] prof: [run + turn right] max: dplace 1.7 dshadow 0.0 dtoons 0.2 dact 0.1 balln 0.1 hud 0.0
+[4006014325340] prof: [run + turn right] max: ui 1.5 audio 0.0 wait 28.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014325340] prof: [run + turn right] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014325340] prof: [run + turn right] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014325340] prof: [run + turn right] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014325340] prof: [run + turn right] max: shot 0.0
+[4006014325340] autotest: step 2 'run + turn right'
+[4006014325940] prof: [run + turn right] hitch total 66.85 busy 33.94 ms largest wait 32.91
+[4006014325946] model: staged 4198 tris, 14 batches, 7 tex, 783 KB linear
+[4006014326075] model: staged 175 tris, 4 batches, 4 tex, 49 KB linear
+[4006014326308] stats: [run + turn right] fps 28.9 cpu 4.78 gpu 0.50 cmdbuf 9% skipped 0 draws 108 tris 13790 uniforms 39 texbinds 90 vbo 23
+[4006014326308] stats: [run + turn right] heap 2860K linfree 11762K vramfree 4194K toons 0 remote 0 pos 11.2,54.3,0.3 h -74
+[4006014326311] model: staged 345 tris, 6 batches, 5 tex, 332 KB linear
+[4006014326843] prof: [run + turn right] hitch total 66.84 busy 33.58 ms largest wait 33.26
+[4006014327311] stats: [run + turn right] fps 28.9 cpu 5.87 gpu 0.50 cmdbuf 8% skipped 0 draws 104 tris 12018 uniforms 24 texbinds 90 vbo 17
+[4006014327311] stats: [run + turn right] heap 8383K linfree 11407K vramfree 4194K toons 0 remote 0 pos 15.5,57.6,1.4 h -150
+[4006014327344] autotest: step 3 'running jump'
+[4006014327344] player: anim 3 at 15.1,57.3,2.09 (ground 1.30)
+[4006014327747] model: staged 1003 tris, 6 batches, 5 tex, 260 KB linear
+[4006014327813] model: staged 77 tris, 3 batches, 3 tex, 28 KB linear
+[4006014328080] player: anim 2 at 10.9,51.8,0.03 (ground 0.03)
+[4006014328281] model: staged 101 tris, 3 batches, 2 tex, 37 KB linear
+[4006014328314] stats: [running jump] fps 29.9 cpu 5.23 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 13810 uniforms 43 texbinds 113 vbo 26
+[4006014328314] stats: [running jump] heap 2425K linfree 10997K vramfree 4194K toons 0 remote 0 pos 11.7,48.3,1.1 h -153
+[4006014328347] autotest: step 4 'walk (B)'
+[4006014328348] player: anim 1 at 12.1,47.6,1.33 (ground 1.33)
+[4006014329017] model: staged 101 tris, 2 batches, 2 tex, 135 KB linear
+[4006014329317] stats: [walk (B)] fps 29.9 cpu 4.62 gpu 0.50 cmdbuf 10% skipped 0 draws 129 tris 13810 uniforms 43 texbinds 113 vbo 26
+[4006014329317] stats: [walk (B)] heap 2425K linfree 10867K vramfree 4194K toons 0 remote 0 pos 14.7,42.6,2.9 h -153
+[4006014330320] stats: [walk (B)] fps 29.9 cpu 4.94 gpu 0.50 cmdbuf 10% skipped 0 draws 129 tris 13810 uniforms 43 texbinds 113 vbo 26
+[4006014330320] stats: [walk (B)] heap 2425K linfree 10867K vramfree 4194K toons 0 remote 0 pos 17.5,37.2,4.0 h -153
+[4006014330353] prof: [camera orbit (L)] frames 30 total 33.43 busy 4.95 ms avg: input 0.04 player 0.18 place 0.68 net 0.01 remote 0.00 actors 0.01
+[4006014330353] prof: [camera orbit (L)] avg: dplace 1.73 dshadow 0.03 dtoons 0.24 dact 0.07 balln 0.08 hud 0.00
+[4006014330354] prof: [camera orbit (L)] avg: ui 1.48 audio 0.00 wait 28.48 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014330354] prof: [camera orbit (L)] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014330354] prof: [camera orbit (L)] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014330354] prof: [camera orbit (L)] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014330354] prof: [camera orbit (L)] avg: shot 0.00
+[4006014330354] prof: [camera orbit (L)] max: input 0.5 player 0.3 place 0.9 net 0.0 remote 0.0 actors 0.0
+[4006014330354] prof: [camera orbit (L)] max: dplace 1.7 dshadow 0.0 dtoons 0.2 dact 0.1 balln 0.1 hud 0.0
+[4006014330354] prof: [camera orbit (L)] max: ui 1.5 audio 0.0 wait 28.5 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014330354] prof: [camera orbit (L)] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014330354] prof: [camera orbit (L)] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014330354] prof: [camera orbit (L)] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014330354] prof: [camera orbit (L)] max: shot 0.0
+[4006014330355] autotest: step 5 'camera orbit (L)'
+[4006014330355] player: anim 0 at 17.5,37.0,4.01 (ground 4.01)
+[4006014330921] prof: [camera orbit (L)] hitch total 66.65 busy 33.62 ms largest wait 33.04
+[4006014331322] stats: [camera orbit (L)] fps 28.9 cpu 4.95 gpu 0.50 cmdbuf 9% skipped 0 draws 110 tris 13881 uniforms 39 texbinds 92 vbo 22
+[4006014331323] stats: [camera orbit (L)] heap 9252K linfree 10902K vramfree 4194K toons 0 remote 0 pos 17.5,37.0,4.0 h -153
+[4006014331729] model: staged 1979 tris, 12 batches, 7 tex, 890 KB linear
+[4006014331729] model: staged 8 tris, 1 batches, 0 tex, 0 KB linear
+[4006014331790] prof: [camera orbit (L)] hitch total 66.85 busy 33.92 ms largest wait 32.93
+[4006014331927] model: staged 1700 tris, 9 batches, 7 tex, 349 KB linear
+[4006014331927] model: staged 18 tris, 1 batches, 0 tex, 0 KB linear
+[4006014332258] prof: [camera orbit (L)] hitch total 66.85 busy 33.70 ms largest wait 33.14
+[4006014332325] stats: [camera orbit (L)] fps 27.9 cpu 5.79 gpu 0.50 cmdbuf 9% skipped 0 draws 112 tris 12218 uniforms 36 texbinds 97 vbo 20
+[4006014332325] stats: [camera orbit (L)] heap 5900K linfree 11229K vramfree 4194K toons 0 remote 0 pos 17.5,37.0,4.0 h -153
+[4006014332327] view: ttc_near in zone 2000
+[4006014332327] view: ttc_near plan: cell 11 11:0/0* 6:0/0* 10:0/0* 5:0/0* 7:0/0* 1:x/0  3:0/0* 2:x/0  0:x/1
+[4006014332355] animprops: autotest hold 0.000s
+[4006014332358] autotest: step 321 'view: ttc_near'
+[4006014332527] model: staged 539 tris, 6 batches, 5 tex, 256 KB linear
+[4006014332592] prof: [view: ttc_near] hitch total 66.85 busy 33.70 ms largest wait 33.16
+[4006014333061] model: staged 369 tris, 8 batches, 6 tex, 197 KB linear
+[4006014333230] model: staged 1700 tris, 9 batches, 7 tex, 349 KB linear
+[4006014333327] stats: [view: ttc_near] fps 28.9 cpu 6.75 gpu 0.50 cmdbuf 6% skipped 0 draws 54 tris 4108 uniforms 29 texbinds 49 vbo 13
+[4006014333327] stats: [view: ttc_near] heap 4254K linfree 10974K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014333562] model: staged 45 tris, 2 batches, 1 tex, 18 KB linear
+[4006014334330] stats: [view: ttc_near] fps 29.9 cpu 4.67 gpu 0.50 cmdbuf 6% skipped 0 draws 56 tris 4153 uniforms 31 texbinds 50 vbo 15
+[4006014334330] stats: [view: ttc_near] heap 8384K linfree 10951K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014334397] prof: [view: ttc_near] hitch total 66.83 busy 34.00 ms largest wait 32.84
+[4006014334633] model: staged 1003 tris, 6 batches, 5 tex, 260 KB linear
+[4006014334698] prof: [view: ttc_near] hitch total 66.95 busy 33.76 ms largest wait 33.19
+[4006014335103] model: staged 438 tris, 17 batches, 12 tex, 578 KB linear
+[4006014335333] stats: [view: ttc_near] fps 27.9 cpu 4.66 gpu 0.50 cmdbuf 7% skipped 0 draws 71 tris 5225 uniforms 33 texbinds 63 vbo 17
+[4006014335333] stats: [view: ttc_near] heap 4300K linfree 13477K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014335400] prof: [view: ttc_near] frames 29 total 34.59 busy 4.84 ms avg: input 0.05 player 0.27 place 1.45 net 0.01 remote 0.00 actors 0.01
+[4006014335400] prof: [view: ttc_near] avg: dplace 0.80 dshadow 0.03 dtoons 0.23 dact 0.02 balln 0.08 hud 0.00
+[4006014335400] prof: [view: ttc_near] avg: ui 1.49 audio 0.00 wait 29.75 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014335400] prof: [view: ttc_near] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014335400] prof: [view: ttc_near] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014335400] prof: [view: ttc_near] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014335400] prof: [view: ttc_near] avg: shot 0.00
+[4006014335401] prof: [view: ttc_near] max: input 0.5 player 0.3 place 30.4 net 0.1 remote 0.0 actors 0.0
+[4006014335401] prof: [view: ttc_near] max: dplace 0.9 dshadow 0.0 dtoons 0.2 dact 0.0 balln 0.1 hud 0.0
+[4006014335401] prof: [view: ttc_near] max: ui 1.5 audio 0.0 wait 33.2 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014335401] prof: [view: ttc_near] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014335401] prof: [view: ttc_near] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014335401] prof: [view: ttc_near] max: loads 0.1 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014335401] prof: [view: ttc_near] max: shot 0.0
+[4006014335434] model: staged 45 tris, 2 batches, 2 tex, 68 KB linear
+[4006014336336] stats: [view: ttc_near] fps 29.9 cpu 4.84 gpu 0.50 cmdbuf 7% skipped 0 draws 71 tris 5225 uniforms 33 texbinds 64 vbo 17
+[4006014336336] stats: [view: ttc_near] heap 9250K linfree 13410K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014336509] model: staged 1979 tris, 12 batches, 7 tex, 890 KB linear
+[4006014336570] prof: [view: ttc_near] hitch total 66.96 busy 33.66 ms largest wait 33.30
+[4006014336740] model: staged 1774 tris, 7 batches, 4 tex, 365 KB linear
+[4006014337339] stats: [view: ttc_near] fps 28.9 cpu 3.83 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014337339] stats: [view: ttc_near] heap 7546K linfree 13110K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014337642] model: staged 1535 tris, 10 batches, 5 tex, 305 KB linear
+[4006014338243] model: staged 539 tris, 6 batches, 5 tex, 256 KB linear
+[4006014338342] stats: [view: ttc_near] fps 29.9 cpu 4.98 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014338342] stats: [view: ttc_near] heap 7324K linfree 12409K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014339145] model: staged 203 tris, 3 batches, 3 tex, 46 KB linear
+[4006014339211] model: staged 77 tris, 3 batches, 3 tex, 28 KB linear
+[4006014339344] stats: [view: ttc_near] fps 29.9 cpu 4.03 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014339345] stats: [view: ttc_near] heap 5670K linfree 12315K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014339813] model: staged 27 tris, 2 batches, 1 tex, 17 KB linear
+[4006014339846] model: staged 18 tris, 1 batches, 0 tex, 0 KB linear
+[4006014339880] model: staged 8 tris, 1 batches, 0 tex, 0 KB linear
+[4006014340347] stats: [view: ttc_near] fps 29.9 cpu 3.96 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014340347] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014340348] view: ttc_near plan: cell 5 5:0/0* 4:0/0* 1:0/0* 0:0/0* 9:0/0*
+[4006014340414] prof: [view: ttc_near] frames 30 total 33.43 busy 4.01 ms avg: input 0.04 player 0.28 place 0.41 net 0.01 remote 0.00 actors 0.01
+[4006014340414] prof: [view: ttc_near] avg: dplace 1.00 dshadow 0.03 dtoons 0.23 dact 0.02 balln 0.08 hud 0.00
+[4006014340414] prof: [view: ttc_near] avg: ui 1.48 audio 0.00 wait 29.42 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014340414] prof: [view: ttc_near] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014340415] prof: [view: ttc_near] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014340415] prof: [view: ttc_near] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014340415] prof: [view: ttc_near] avg: shot 0.00
+[4006014340415] prof: [view: ttc_near] max: input 0.5 player 0.3 place 0.8 net 0.0 remote 0.0 actors 0.0
+[4006014340415] prof: [view: ttc_near] max: dplace 1.0 dshadow 0.0 dtoons 0.2 dact 0.0 balln 0.1 hud 0.0
+[4006014340415] prof: [view: ttc_near] max: ui 1.5 audio 0.0 wait 29.5 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014340415] prof: [view: ttc_near] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014340415] prof: [view: ttc_near] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014340415] prof: [view: ttc_near] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014340415] prof: [view: ttc_near] max: shot 0.0
+[4006014341350] stats: [view: ttc_near] fps 29.9 cpu 4.01 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014341350] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014342353] stats: [view: ttc_near] fps 29.9 cpu 4.03 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014342353] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014343356] stats: [view: ttc_near] fps 29.9 cpu 3.99 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014343356] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014344358] stats: [view: ttc_near] fps 29.9 cpu 3.99 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014344359] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014345361] stats: [view: ttc_near] fps 29.9 cpu 3.99 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014345362] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014345428] prof: [view: ttc_near] frames 30 total 33.43 busy 3.99 ms avg: input 0.04 player 0.28 place 0.40 net 0.01 remote 0.00 actors 0.01
+[4006014345428] prof: [view: ttc_near] avg: dplace 1.01 dshadow 0.03 dtoons 0.23 dact 0.02 balln 0.08 hud 0.00
+[4006014345428] prof: [view: ttc_near] avg: ui 1.48 audio 0.00 wait 29.44 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014345429] prof: [view: ttc_near] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014345429] prof: [view: ttc_near] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014345429] prof: [view: ttc_near] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014345429] prof: [view: ttc_near] avg: shot 0.00
+[4006014345429] prof: [view: ttc_near] max: input 0.5 player 0.3 place 0.4 net 0.0 remote 0.0 actors 0.0
+[4006014345429] prof: [view: ttc_near] max: dplace 1.0 dshadow 0.0 dtoons 0.2 dact 0.0 balln 0.1 hud 0.0
+[4006014345429] prof: [view: ttc_near] max: ui 1.5 audio 0.0 wait 29.4 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014345429] prof: [view: ttc_near] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014345429] prof: [view: ttc_near] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014345429] prof: [view: ttc_near] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014345429] prof: [view: ttc_near] max: shot 0.0
+[4006014346364] stats: [view: ttc_near] fps 29.9 cpu 3.99 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014346364] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014347367] stats: [view: ttc_near] fps 29.9 cpu 4.03 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014347367] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014348370] stats: [view: ttc_near] fps 29.9 cpu 3.99 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014348370] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014348370] view: ttc_near plan: cell 5 5:0/0* 4:0/0* 1:0/0* 0:0/0* 9:0/0*
+[4006014349373] stats: [view: ttc_near] fps 29.9 cpu 3.99 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014349373] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014350375] stats: [view: ttc_near] fps 29.9 cpu 3.99 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014350376] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014350442] prof: [view: ttc_near] frames 30 total 33.43 busy 3.99 ms avg: input 0.04 player 0.28 place 0.40 net 0.01 remote 0.00 actors 0.01
+[4006014350442] prof: [view: ttc_near] avg: dplace 1.01 dshadow 0.03 dtoons 0.23 dact 0.02 balln 0.08 hud 0.00
+[4006014350443] prof: [view: ttc_near] avg: ui 1.48 audio 0.00 wait 29.44 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014350443] prof: [view: ttc_near] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014350443] prof: [view: ttc_near] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014350443] prof: [view: ttc_near] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014350443] prof: [view: ttc_near] avg: shot 0.00
+[4006014350443] prof: [view: ttc_near] max: input 0.5 player 0.3 place 0.4 net 0.0 remote 0.0 actors 0.0
+[4006014350443] prof: [view: ttc_near] max: dplace 1.0 dshadow 0.0 dtoons 0.2 dact 0.0 balln 0.1 hud 0.0
+[4006014350443] prof: [view: ttc_near] max: ui 1.5 audio 0.0 wait 29.4 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014350443] prof: [view: ttc_near] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014350443] prof: [view: ttc_near] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014350444] prof: [view: ttc_near] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014350444] prof: [view: ttc_near] max: shot 0.0
+[4006014351378] stats: [view: ttc_near] fps 29.9 cpu 3.99 gpu 0.50 cmdbuf 7% skipped 0 draws 77 tris 6201 uniforms 33 texbinds 67 vbo 17
+[4006014351378] stats: [view: ttc_near] heap 2424K linfree 12290K vramfree 4194K toons 0 remote 0 pos -81.5,-86.8,0.5 h 165
+[4006014352348] view: ttc_mid in zone 2000
+[4006014352348] player: anim 3 at 75.7,1.0,5.00 (ground 4.00)
+[4006014352414] prof: [view: ttc_mid] hitch total 66.31 busy 33.88 ms largest wait 32.42
+[4006014352414] stats: [view: ttc_mid] fps 29.0 cpu 4.03 gpu 0.50 cmdbuf 7% skipped 0 draws 36 tris 2905 uniforms 24 texbinds 31 vbo 15
+[4006014352414] stats: [view: ttc_mid] heap 3627K linfree 13110K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,5.0 h -90
+[4006014352414] autotest: step 322 'view: ttc_mid'
+[4006014352514] player: anim 0 at 75.7,1.0,4.00 (ground 4.00)
+[4006014352855] model: staged 3808 tris, 20 batches, 13 tex, 955 KB linear
+[4006014353188] model: staged 2344 tris, 22 batches, 14 tex, 758 KB linear
+[4006014353417] stats: [view: ttc_mid] fps 29.9 cpu 5.00 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006014353417] stats: [view: ttc_mid] heap 2424K linfree 11383K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006014354420] prof: [view: ttc_mid] hitch total 66.84 busy 33.80 ms largest wait 33.04
+[4006014354420] stats: [view: ttc_mid] fps 28.9 cpu 3.77 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006014354420] stats: [view: ttc_mid] heap 2423K linfree 12414K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006014355390] model: staged 203 tris, 3 batches, 3 tex, 46 KB linear
+[4006014355423] stats: [view: ttc_mid] fps 29.9 cpu 4.68 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006014355423] stats: [view: ttc_mid] heap 2459K linfree 12355K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006014355456] prof: [view: ttc_mid] frames 30 total 33.43 busy 3.57 ms avg: input 0.04 player 0.02 place 0.48 net 0.01 remote 0.00 actors 0.01
+[4006014355456] prof: [view: ttc_mid] avg: dplace 1.02 dshadow 0.03 dtoons 0.02 dact 0.02 balln 0.02 hud 0.00
+[4006014355456] prof: [view: ttc_mid] avg: ui 1.50 audio 0.00 wait 29.85 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014355457] prof: [view: ttc_mid] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014355457] prof: [view: ttc_mid] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014355457] prof: [view: ttc_mid] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014355457] prof: [view: ttc_mid] avg: shot 0.00
+[4006014355457] prof: [view: ttc_mid] max: input 0.5 player 0.1 place 1.1 net 0.0 remote 0.0 actors 0.0
+[4006014355457] prof: [view: ttc_mid] max: dplace 1.0 dshadow 0.0 dtoons 0.0 dact 0.0 balln 0.0 hud 0.0
+[4006014355457] prof: [view: ttc_mid] max: ui 1.5 audio 0.0 wait 29.9 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014355457] prof: [view: ttc_mid] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014355457] prof: [view: ttc_mid] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014355457] prof: [view: ttc_mid] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014355457] prof: [view: ttc_mid] max: shot 0.0
+[4006014355458] model: staged 77 tris, 3 batches, 3 tex, 28 KB linear
+[4006014356058] model: staged 27 tris, 2 batches, 1 tex, 17 KB linear
+[4006014356091] model: staged 18 tris, 1 batches, 0 tex, 0 KB linear
+[4006014356392] view: ttc_mid plan: cell 11 11:0/0* 10:0/0* 15:0/0* 14:0/0* 16:0/0* 17:1/1*
+[4006014356426] stats: [view: ttc_mid] fps 29.9 cpu 3.57 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006014356426] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006014357428] stats: [view: ttc_mid] fps 29.9 cpu 3.69 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006014357429] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006014358431] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006014358431] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006014359434] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006014359434] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006014360437] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006014360437] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006014360470] prof: [view: ttc_mid] frames 30 total 33.43 busy 3.62 ms avg: input 0.04 player 0.02 place 0.53 net 0.01 remote 0.00 actors 0.01
+[4006014360470] prof: [view: ttc_mid] avg: dplace 1.03 dshadow 0.03 dtoons 0.02 dact 0.02 balln 0.02 hud 0.00
+[4006014360471] prof: [view: ttc_mid] avg: ui 1.50 audio 0.00 wait 29.80 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014360471] prof: [view: ttc_mid] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014360471] prof: [view: ttc_mid] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014360471] prof: [view: ttc_mid] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014360471] prof: [view: ttc_mid] avg: shot 0.00
+[4006014360471] prof: [view: ttc_mid] max: input 0.5 player 0.1 place 0.5 net 0.0 remote 0.0 actors 0.0
+[4006014360471] prof: [view: ttc_mid] max: dplace 1.0 dshadow 0.0 dtoons 0.0 dact 0.0 balln 0.0 hud 0.0
+[4006014360471] prof: [view: ttc_mid] max: ui 1.5 audio 0.0 wait 29.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014360471] prof: [view: ttc_mid] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014360471] prof: [view: ttc_mid] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014360471] prof: [view: ttc_mid] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014360472] prof: [view: ttc_mid] max: shot 0.0
+[4006014361440] stats: [view: ttc_mid] fps 29.9 cpu 3.62 gpu 0.50 cmdbuf 6% skipped 0 draws 65 tris 7070 uniforms 20 texbinds 59 vbo 16
+[4006014361440] stats: [view: ttc_mid] heap 2424K linfree 12295K vramfree 4194K toons 0 remote 0 pos 75.7,1.0,4.0 h -90
+[4006014362376] view: ttc_far in zone 2000
+[4006014362376] player: anim 3 at 101.0,-117.0,5.00 (ground 3.26)
+[4006014362443] prof: [view: ttc_far] hitch total 67.64 busy 34.56 ms largest wait 33.08
+[4006014362443] stats: [view: ttc_far] fps 28.9 cpu 3.67 gpu 0.50 cmdbuf 6% skipped 0 draws 117 tris 12727 uniforms 36 texbinds 102 vbo 28
+[4006014362444] stats: [view: ttc_far] heap 7547K linfree 12296K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,5.0 h 19
+[4006014362444] autotest: step 323 'view: ttc_far'
+[4006014362611] player: anim 0 at 101.0,-117.0,3.26 (ground 3.26)
+[4006014363315] model: staged 1535 tris, 10 batches, 5 tex, 305 KB linear
+[4006014363446] stats: [view: ttc_far] fps 29.9 cpu 4.73 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 14262 uniforms 38 texbinds 107 vbo 30
+[4006014363446] stats: [view: ttc_far] heap 2854K linfree 11922K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006014363516] model: staged 1700 tris, 9 batches, 7 tex, 349 KB linear
+[4006014364016] model: staged 369 tris, 8 batches, 6 tex, 197 KB linear
+[4006014364416] view: ttc_far plan: cell 10 10:0/0* 9:0/0* 13:1/0* 14:0/0* 15:0/0* 5:0/0* 11:0/1* 6:1/1* 12:1/1- 7:1/1* 1:1/1* 16:0/0* 2:x/1  3:1/1* 8:1/1*
+[4006014364449] stats: [view: ttc_far] fps 29.9 cpu 4.63 gpu 0.50 cmdbuf 10% skipped 0 draws 127 tris 14262 uniforms 38 texbinds 107 vbo 30
+[4006014364449] stats: [view: ttc_far] heap 5901K linfree 11238K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006014364618] model: staged 539 tris, 6 batches, 5 tex, 256 KB linear
+[4006014364718] model: staged 119 tris, 4 batches, 4 tex, 96 KB linear
+[4006014364853] model: staged 2290 tris, 7 batches, 5 tex, 425 KB linear
+[4006014365452] stats: [view: ttc_far] fps 29.9 cpu 4.97 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006014365452] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006014365485] prof: [view: ttc_far] frames 30 total 33.43 busy 5.23 ms avg: input 0.04 player 0.08 place 1.00 net 0.01 remote 0.00 actors 0.01
+[4006014365486] prof: [view: ttc_far] avg: dplace 1.98 dshadow 0.01 dtoons 0.02 dact 0.16 balln 0.02 hud 0.00
+[4006014365486] prof: [view: ttc_far] avg: ui 1.50 audio 0.00 wait 28.20 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014365486] prof: [view: ttc_far] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014365486] prof: [view: ttc_far] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014365486] prof: [view: ttc_far] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014365486] prof: [view: ttc_far] avg: shot 0.00
+[4006014365486] prof: [view: ttc_far] max: input 0.5 player 0.1 place 3.6 net 0.0 remote 0.0 actors 0.0
+[4006014365486] prof: [view: ttc_far] max: dplace 2.0 dshadow 0.0 dtoons 0.0 dact 0.2 balln 0.0 hud 0.0
+[4006014365486] prof: [view: ttc_far] max: ui 1.5 audio 0.0 wait 28.6 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014365486] prof: [view: ttc_far] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014365487] prof: [view: ttc_far] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014365487] prof: [view: ttc_far] max: loads 0.1 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014365487] prof: [view: ttc_far] max: shot 0.0
+[4006014366455] stats: [view: ttc_far] fps 29.9 cpu 5.23 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006014366455] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006014367458] stats: [view: ttc_far] fps 29.9 cpu 5.11 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006014367458] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006014368460] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006014368461] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006014369463] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006014369464] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006014370466] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006014370466] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006014370500] prof: [view: ttc_far] frames 30 total 33.43 busy 5.07 ms avg: input 0.04 player 0.08 place 0.83 net 0.01 remote 0.00 actors 0.01
+[4006014370500] prof: [view: ttc_far] avg: dplace 2.00 dshadow 0.01 dtoons 0.02 dact 0.16 balln 0.02 hud 0.00
+[4006014370500] prof: [view: ttc_far] avg: ui 1.50 audio 0.00 wait 28.36 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014370500] prof: [view: ttc_far] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014370500] prof: [view: ttc_far] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014370500] prof: [view: ttc_far] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014370500] prof: [view: ttc_far] avg: shot 0.00
+[4006014370500] prof: [view: ttc_far] max: input 0.5 player 0.1 place 0.8 net 0.0 remote 0.0 actors 0.0
+[4006014370500] prof: [view: ttc_far] max: dplace 2.0 dshadow 0.0 dtoons 0.0 dact 0.2 balln 0.0 hud 0.0
+[4006014370501] prof: [view: ttc_far] max: ui 1.5 audio 0.0 wait 28.4 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014370501] prof: [view: ttc_far] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014370501] prof: [view: ttc_far] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014370501] prof: [view: ttc_far] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014370501] prof: [view: ttc_far] max: shot 0.0
+[4006014371469] stats: [view: ttc_far] fps 29.9 cpu 5.07 gpu 0.50 cmdbuf 10% skipped 0 draws 130 tris 15025 uniforms 42 texbinds 109 vbo 34
+[4006014371469] stats: [view: ttc_far] heap 2425K linfree 11512K vramfree 4194K toons 0 remote 0 pos 101.0,-117.0,3.3 h 19
+[4006014372405] view: ttc_tree in zone 2000
+[4006014372405] player: anim 3 at -38.0,31.6,1.00 (ground -0.70)
+[4006014372471] prof: [view: ttc_tree] hitch total 66.15 busy 33.31 ms largest wait 32.84
+[4006014372471] stats: [view: ttc_tree] fps 28.9 cpu 5.11 gpu 0.50 cmdbuf 10% skipped 0 draws 82 tris 8765 uniforms 39 texbinds 69 vbo 22
+[4006014372471] stats: [view: ttc_tree] heap 8088K linfree 11942K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,1.0 h 100
+[4006014372471] autotest: step 324 'view: ttc_tree'
+[4006014372472] view: ttc_tree plan: cell 6 6:1/0* 5:0/0* 11:1/0* 7:1/0* 1:1/0* 2:1/0* 3:1/0*
+[4006014372638] player: anim 0 at -38.0,31.6,-0.70 (ground -0.70)
+[4006014373378] model: staged 2081 tris, 17 batches, 9 tex, 706 KB linear
+[4006014373474] stats: [view: ttc_tree] fps 29.9 cpu 6.02 gpu 0.50 cmdbuf 8% skipped 0 draws 87 tris 9193 uniforms 36 texbinds 73 vbo 21
+[4006014373474] stats: [view: ttc_tree] heap 3630K linfree 11413K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006014373815] model: staged 3808 tris, 20 batches, 13 tex, 955 KB linear
+[4006014374477] prof: [view: ttc_tree] hitch total 66.84 busy 33.88 ms largest wait 32.96
+[4006014374477] stats: [view: ttc_tree] fps 28.9 cpu 4.27 gpu 0.50 cmdbuf 9% skipped 0 draws 100 tris 10711 uniforms 36 texbinds 84 vbo 21
+[4006014374477] stats: [view: ttc_tree] heap 7466K linfree 12838K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006014374712] model: staged 207 tris, 4 batches, 3 tex, 148 KB linear
+[4006014375183] model: staged 438 tris, 17 batches, 12 tex, 578 KB linear
+[4006014375246] prof: [view: ttc_tree] hitch total 66.99 busy 33.84 ms largest wait 33.15
+[4006014375480] stats: [view: ttc_tree] fps 28.9 cpu 5.50 gpu 0.50 cmdbuf 9% skipped 0 draws 110 tris 10784 uniforms 36 texbinds 93 vbo 21
+[4006014375480] stats: [view: ttc_tree] heap 6076K linfree 12757K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006014375513] prof: [view: ttc_tree] frames 29 total 34.58 busy 5.29 ms avg: input 0.05 player 0.03 place 1.56 net 0.01 remote 0.00 actors 0.01
+[4006014375513] prof: [view: ttc_tree] avg: dplace 1.38 dshadow 0.03 dtoons 0.20 dact 0.06 balln 0.08 hud 0.00
+[4006014375514] prof: [view: ttc_tree] avg: ui 1.49 audio 0.00 wait 29.30 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014375514] prof: [view: ttc_tree] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014375514] prof: [view: ttc_tree] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014375514] prof: [view: ttc_tree] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014375514] prof: [view: ttc_tree] avg: shot 0.00
+[4006014375514] prof: [view: ttc_tree] max: input 0.5 player 0.1 place 30.0 net 0.0 remote 0.0 actors 0.0
+[4006014375514] prof: [view: ttc_tree] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.1 balln 0.1 hud 0.0
+[4006014375514] prof: [view: ttc_tree] max: ui 1.5 audio 0.0 wait 33.2 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014375514] prof: [view: ttc_tree] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014375514] prof: [view: ttc_tree] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014375514] prof: [view: ttc_tree] max: loads 0.1 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014375515] prof: [view: ttc_tree] max: shot 0.0
+[4006014375784] model: staged 697 tris, 11 batches, 7 tex, 439 KB linear
+[4006014375848] prof: [view: ttc_tree] hitch total 66.93 busy 33.64 ms largest wait 33.29
+[4006014376383] model: staged 27 tris, 2 batches, 2 tex, 67 KB linear
+[4006014376483] stats: [view: ttc_tree] fps 28.9 cpu 5.29 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006014376483] stats: [view: ttc_tree] heap 2869K linfree 12870K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006014376552] model: staged 1774 tris, 7 batches, 4 tex, 365 KB linear
+[4006014377018] model: staged 101 tris, 3 batches, 2 tex, 37 KB linear
+[4006014377352] model: staged 45 tris, 2 batches, 1 tex, 18 KB linear
+[4006014377386] model: staged 18 tris, 1 batches, 0 tex, 0 KB linear
+[4006014377419] model: staged 8 tris, 1 batches, 0 tex, 0 KB linear
+[4006014377486] stats: [view: ttc_tree] fps 29.9 cpu 5.39 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006014377486] stats: [view: ttc_tree] heap 2424K linfree 12351K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006014378488] stats: [view: ttc_tree] fps 29.9 cpu 4.52 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006014378489] stats: [view: ttc_tree] heap 2424K linfree 12351K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006014379491] stats: [view: ttc_tree] fps 29.9 cpu 4.49 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006014379491] stats: [view: ttc_tree] heap 2424K linfree 12351K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006014380494] stats: [view: ttc_tree] fps 29.9 cpu 4.49 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006014380494] stats: [view: ttc_tree] heap 2424K linfree 12351K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006014380494] view: ttc_tree plan: cell 6 6:0/0* 5:0/0* 11:0/0* 7:0/0* 1:0/0* 2:0/0* 3:0/0*
+[4006014380527] prof: [view: ttc_tree] frames 30 total 33.43 busy 4.49 ms avg: input 0.04 player 0.03 place 0.62 net 0.01 remote 0.00 actors 0.01
+[4006014380528] prof: [view: ttc_tree] avg: dplace 1.53 dshadow 0.03 dtoons 0.20 dact 0.06 balln 0.08 hud 0.00
+[4006014380528] prof: [view: ttc_tree] avg: ui 1.48 audio 0.00 wait 28.93 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014380528] prof: [view: ttc_tree] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014380528] prof: [view: ttc_tree] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.05 golf 0.00 estate 0.00
+[4006014380528] prof: [view: ttc_tree] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014380528] prof: [view: ttc_tree] avg: shot 0.00
+[4006014380528] prof: [view: ttc_tree] max: input 0.5 player 0.1 place 0.6 net 0.0 remote 0.0 actors 0.0
+[4006014380528] prof: [view: ttc_tree] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.1 balln 0.1 hud 0.0
+[4006014380528] prof: [view: ttc_tree] max: ui 1.5 audio 0.0 wait 28.9 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014380528] prof: [view: ttc_tree] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014380529] prof: [view: ttc_tree] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.1 golf 0.0 estate 0.0
+[4006014380529] prof: [view: ttc_tree] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014380529] prof: [view: ttc_tree] max: shot 0.0
+[4006014381497] stats: [view: ttc_tree] fps 29.9 cpu 4.49 gpu 0.50 cmdbuf 9% skipped 0 draws 115 tris 10942 uniforms 36 texbinds 97 vbo 21
+[4006014381497] stats: [view: ttc_tree] heap 2424K linfree 12351K vramfree 4194K toons 0 remote 0 pos -38.0,31.6,-0.7 h 100
+[4006014382466] autotest: finished
+[4006014383136] model: staged 101 tris, 2 batches, 2 tex, 135 KB linear
+[4006014383202] prof: [play] hitch total 66.86 busy 33.75 ms largest wait 33.11
+[4006014383470] model: staged 45 tris, 2 batches, 2 tex, 68 KB linear
+[4006014383604] model: staged 214 tris, 4 batches, 4 tex, 51 KB linear
+[4006014383671] model: staged 175 tris, 4 batches, 4 tex, 49 KB linear
+[4006014383737] model: staged 77 tris, 3 batches, 3 tex, 28 KB linear
+[4006014383770] model: staged 18 tris, 1 batches, 0 tex, 0 KB linear
+[4006014385542] prof: [play] frames 30 total 33.43 busy 4.64 ms avg: input 0.02 player 0.06 place 0.64 net 0.01 remote 0.00 actors 0.01
+[4006014385542] prof: [play] avg: dplace 1.48 dshadow 0.03 dtoons 0.24 dact 0.24 balln 0.08 hud 0.00
+[4006014385542] prof: [play] avg: ui 1.48 audio 0.00 wait 28.79 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014385542] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014385542] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006014385542] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014385542] prof: [play] avg: shot 0.00
+[4006014385542] prof: [play] max: input 0.0 player 0.1 place 0.6 net 0.1 remote 0.0 actors 0.0
+[4006014385543] prof: [play] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.2 balln 0.1 hud 0.0
+[4006014385543] prof: [play] max: ui 1.5 audio 0.0 wait 28.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014385543] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014385543] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006014385543] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014385543] prof: [play] max: shot 0.0
+[4006014390556] prof: [play] frames 30 total 33.43 busy 4.64 ms avg: input 0.02 player 0.06 place 0.64 net 0.01 remote 0.00 actors 0.01
+[4006014390556] prof: [play] avg: dplace 1.48 dshadow 0.03 dtoons 0.24 dact 0.24 balln 0.08 hud 0.00
+[4006014390556] prof: [play] avg: ui 1.48 audio 0.00 wait 28.79 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014390556] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014390556] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006014390556] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014390556] prof: [play] avg: shot 0.00
+[4006014390557] prof: [play] max: input 0.0 player 0.1 place 0.6 net 0.1 remote 0.0 actors 0.0
+[4006014390557] prof: [play] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.2 balln 0.1 hud 0.0
+[4006014390557] prof: [play] max: ui 1.5 audio 0.0 wait 28.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014390557] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014390557] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006014390557] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014390557] prof: [play] max: shot 0.0
+[4006014395570] prof: [play] frames 30 total 33.43 busy 4.64 ms avg: input 0.02 player 0.06 place 0.64 net 0.01 remote 0.00 actors 0.01
+[4006014395570] prof: [play] avg: dplace 1.48 dshadow 0.03 dtoons 0.24 dact 0.24 balln 0.08 hud 0.00
+[4006014395570] prof: [play] avg: ui 1.48 audio 0.00 wait 28.79 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014395570] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014395570] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006014395571] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014395571] prof: [play] avg: shot 0.00
+[4006014395571] prof: [play] max: input 0.0 player 0.1 place 0.6 net 0.1 remote 0.0 actors 0.0
+[4006014395571] prof: [play] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.2 balln 0.1 hud 0.0
+[4006014395571] prof: [play] max: ui 1.5 audio 0.0 wait 28.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014395571] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014395571] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006014395571] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014395571] prof: [play] max: shot 0.0
+[4006014400584] prof: [play] frames 30 total 33.43 busy 4.64 ms avg: input 0.02 player 0.06 place 0.64 net 0.01 remote 0.00 actors 0.01
+[4006014400584] prof: [play] avg: dplace 1.48 dshadow 0.03 dtoons 0.24 dact 0.24 balln 0.08 hud 0.00
+[4006014400584] prof: [play] avg: ui 1.48 audio 0.00 wait 28.79 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014400584] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014400585] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006014400585] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014400585] prof: [play] avg: shot 0.00
+[4006014400585] prof: [play] max: input 0.0 player 0.1 place 0.6 net 0.1 remote 0.0 actors 0.0
+[4006014400585] prof: [play] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.2 balln 0.1 hud 0.0
+[4006014400585] prof: [play] max: ui 1.5 audio 0.0 wait 28.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014400585] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014400585] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006014400585] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014400585] prof: [play] max: shot 0.0
+[4006014405598] prof: [play] frames 30 total 33.43 busy 4.64 ms avg: input 0.02 player 0.06 place 0.64 net 0.01 remote 0.00 actors 0.01
+[4006014405598] prof: [play] avg: dplace 1.48 dshadow 0.03 dtoons 0.24 dact 0.24 balln 0.08 hud 0.00
+[4006014405598] prof: [play] avg: ui 1.48 audio 0.00 wait 28.79 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014405599] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014405599] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006014405599] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014405599] prof: [play] avg: shot 0.00
+[4006014405599] prof: [play] max: input 0.0 player 0.1 place 0.6 net 0.1 remote 0.0 actors 0.0
+[4006014405599] prof: [play] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.2 balln 0.1 hud 0.0
+[4006014405599] prof: [play] max: ui 1.5 audio 0.0 wait 28.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014405599] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014405599] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006014405599] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014405599] prof: [play] max: shot 0.0
+[4006014410612] prof: [play] frames 30 total 33.43 busy 4.64 ms avg: input 0.02 player 0.06 place 0.64 net 0.01 remote 0.00 actors 0.01
+[4006014410613] prof: [play] avg: dplace 1.48 dshadow 0.03 dtoons 0.24 dact 0.24 balln 0.08 hud 0.00
+[4006014410613] prof: [play] avg: ui 1.48 audio 0.00 wait 28.79 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014410613] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014410613] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006014410613] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014410613] prof: [play] avg: shot 0.00
+[4006014410613] prof: [play] max: input 0.0 player 0.1 place 0.6 net 0.1 remote 0.0 actors 0.0
+[4006014410613] prof: [play] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.2 balln 0.1 hud 0.0
+[4006014410613] prof: [play] max: ui 1.5 audio 0.0 wait 28.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014410613] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014410613] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006014410614] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014410614] prof: [play] max: shot 0.0
+[4006014415626] prof: [play] frames 30 total 33.43 busy 4.64 ms avg: input 0.02 player 0.06 place 0.64 net 0.01 remote 0.00 actors 0.01
+[4006014415627] prof: [play] avg: dplace 1.48 dshadow 0.03 dtoons 0.24 dact 0.24 balln 0.08 hud 0.00
+[4006014415627] prof: [play] avg: ui 1.48 audio 0.00 wait 28.79 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014415627] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014415627] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006014415627] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014415627] prof: [play] avg: shot 0.00
+[4006014415627] prof: [play] max: input 0.0 player 0.1 place 0.6 net 0.1 remote 0.0 actors 0.0
+[4006014415627] prof: [play] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.2 balln 0.1 hud 0.0
+[4006014415627] prof: [play] max: ui 1.5 audio 0.0 wait 28.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014415627] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014415627] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0 racing 0.0 golf 0.0 estate 0.0
+[4006014415628] prof: [play] max: loads 0.0 other 0.0 dmini 0.0 dracing 0.0 dgolf 0.0 destate 0.0
+[4006014415628] prof: [play] max: shot 0.0
+[4006014420640] prof: [play] frames 30 total 33.43 busy 4.64 ms avg: input 0.02 player 0.06 place 0.64 net 0.01 remote 0.00 actors 0.01
+[4006014420641] prof: [play] avg: dplace 1.48 dshadow 0.03 dtoons 0.24 dact 0.24 balln 0.08 hud 0.00
+[4006014420641] prof: [play] avg: ui 1.48 audio 0.00 wait 28.79 fend 0.31 feupd 0.00 fedraw 0.00
+[4006014420641] prof: [play] avg: bossupd 0.00 bossdraw 0.00 cogdoupd 0.00 cogdodraw 0.00 levupd 0.00 rooms 0.00
+[4006014420641] prof: [play] avg: props 0.00 levgames 0.00 minigame 0.00 racing 0.01 golf 0.00 estate 0.00
+[4006014420641] prof: [play] avg: loads 0.03 other 0.00 dmini 0.00 dracing 0.00 dgolf 0.00 destate 0.00
+[4006014420641] prof: [play] avg: shot 0.00
+[4006014420641] prof: [play] max: input 0.0 player 0.1 place 0.6 net 0.1 remote 0.0 actors 0.0
+[4006014420641] prof: [play] max: dplace 1.5 dshadow 0.0 dtoons 0.2 dact 0.2 balln 0.1 hud 0.0
+[4006014420641] prof: [play] max: ui 1.5 audio 0.0 wait 28.8 fend 0.3 feupd 0.0 fedraw 0.0
+[4006014420641] prof: [play] max: bossupd 0.0 bossdraw 0.0 cogdoupd 0.0 cogdodraw 0.0 levupd 0.0 rooms 0.0
+[4006014420642] prof: [play] max: props 0.0 levgames 0.0 minigame 0.0

@@ -71,13 +71,8 @@ bool BattleMovies::init() {
     megaphoneModel_.load("sdmc:/3ds/toontown3ds/data/props/megaphone.ttm");
     lipstickModel_.load("sdmc:/3ds/toontown3ds/data/props/lipstick.ttm");
     caneModel_.load("sdmc:/3ds/toontown3ds/data/props/cane.ttm");
-    hatModel_.load("sdmc:/3ds/toontown3ds/data/props/hat.ttm");
     cubesModel_.load("sdmc:/3ds/toontown3ds/data/props/cubes_full.ttm");
     ladderModel_.load("sdmc:/3ds/toontown3ds/data/props/ladder.ttm");
-
-    // Load SOS props
-    phoneModel_.load("sdmc:/3ds/toontown3ds/data/props/phone.ttm");
-    receiverModel_.load("sdmc:/3ds/toontown3ds/data/props/receiver.ttm");
 
     modelsLoaded_ = true;
     reset();
@@ -120,12 +115,8 @@ void BattleMovies::shutdown() {
     megaphoneModel_.unload();
     lipstickModel_.unload();
     caneModel_.unload();
-    hatModel_.unload();
     cubesModel_.unload();
     ladderModel_.unload();
-
-    phoneModel_.unload();
-    receiverModel_.unload();
 
     modelsLoaded_ = false;
 }
@@ -311,6 +302,14 @@ void BattleMovies::spawnDrop(uint32_t suitId, int level, uint32_t startMs, uint3
     TT_LOG("battle_movies: spawn drop lvl %d on suit %u", level, unsigned(suitId));
 }
 
+const char* BattleMovies::soundCue(int level) {
+    static const char* const kSoundSfx[] = {
+        "sound_bikehorn", "sound_whistle", "sound_bugle",
+        "sound_aoogah", "sound_elephant", "sound_foghorn", "sound_opera"
+    };
+    return kSoundSfx[level < 0 ? 0 : level > 6 ? 6 : level];
+}
+
 void BattleMovies::onAttack(uint32_t attackerId, uint32_t targetId, int track, int level,
                             uint32_t startMs, uint32_t durMs, uint32_t hitMs,
                             BattleFx& fx, const Battle& battle) {
@@ -351,12 +350,7 @@ void BattleMovies::onAttack(uint32_t attackerId, uint32_t targetId, int track, i
         break;
     }
     case 3: { // Sound
-        static const char* const kSoundSfx[] = {
-            "sound_bikehorn", "sound_whistle", "sound_bugle",
-            "sound_aoogah", "sound_elephant", "sound_foghorn", "sound_opera"
-        };
-        const int idx = clamp(level, 0, 6);
-        fx.playCue(kSoundSfx[idx], 1.0f);
+        fx.playCue(soundCue(level), 1.0f);
         break;
     }
     case 6: { // Drop
@@ -513,7 +507,7 @@ void BattleMovies::draw(render::Renderer& renderer, const Battle& battle, Battle
                 Mtx_RotateX(&m, flip * 160.0f * kDegToRad, true);
             } else if (t.level == 5) { // TNT explosion
                 if (age > 0.5f && age < 1.1f) {
-                    fx.drawExplosion(renderer, t.x, t.y, t.z + 1.0f);
+                    fx.drawExplosion(renderer, t.x, t.y, t.z + 1.0f, age - 0.5f);
                 }
             } else if (t.level == 0 || t.level == 2) { // Banana / marbles slide
                 const float slide = clamp(age * 2.0f, 0.0f, 1.0f);

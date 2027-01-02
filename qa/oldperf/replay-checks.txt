@@ -1,0 +1,22 @@
+1fffa5a92126fdf5b1d9226db04906d2dfcb8735
+2026-12-11 America/New_York. Host analysis only. Line 1 is the analysis checkout.
+The emulator logs below predate the product changes. No new emulator runs.
+
+git diff --exit-code c723ca162e2495a0bbea5207bfd9dff9f3ac5a91 HEAD -- source shaders Makefile meta romfs
+exit 0
+git diff --check 21cabb52 HEAD
+exit 0
+nice -n 15 python3 -I -B tools/perf_test/old_assets.py /workspace/tt-agents/3ds-visual/Toontown-3ds/sdmc-out/3ds/toontown3ds/data
+exit 0, output identical to the old_assets.py block in host-checks.txt
+
+nice -n 15 python3 -I -B tools/perf_test/ttc_stats.py <log>
+Inputs: /workspace/tt-agents/claude-3ds-gates/qa/r7/gate{1,2,3}/v{old,new}/log.txt
+All six exit 0. All input first lines: 198a68e2bf971e246e84762876558133fbbb90b8
+Selected fields, KiB used for heap, KiB free for linear and VRAM:
+gate mode samples fps_min fps_max heap_max linear_min vram_min hitches over_100ms max_ms
+1 Old 50 22.3 30.0 9248 10664 4194 45 1 277.66
+1 New 50 22.7 29.9 9248 10139 4194 49 1 285.01
+2 Old 50 21.4 29.9 9248 10664 4194 45 1 302.93
+2 New 50 22.3 30.0 9248 10103 4194 49 1 277.66
+3 Old 50 21.7 30.0 9248 10664 4194 45 1 327.80
+3 New 50 22.7 29.9 9248 10139 4194 49 1 286.29
