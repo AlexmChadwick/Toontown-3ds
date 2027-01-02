@@ -19,22 +19,31 @@ HEADER = 0x2020
 CERT = 0x400
 TICKET = 0x350
 TMD = 0x500
-OFFSET = mod.align64(HEADER) + mod.align64(CERT) + mod.align64(TICKET) + mod.align64(TMD)
+META = 0x400
 CONTENT = 0x1000
+OFFSET = mod.align64(HEADER) + mod.align64(CERT) + mod.align64(TICKET) + mod.align64(TMD)
 
 
-def build_cia(ticket_fill=0xAB):
+def build_cia(ticket_fill=0xAB, meta_fill=0x77, declared_units=None):
     out = bytearray()
     head = bytearray(b"\x00" * HEADER)
     struct.pack_into("<IHHIII", head, 0, HEADER, 0, 0, CERT, TICKET, TMD)
+    struct.pack_into("<I", head, 0x14, META)
     out += head
     out += b"\x00" * (mod.align64(HEADER) - HEADER)
     for size, fill in ((CERT, 0x11), (TICKET, ticket_fill), (TMD, 0x22)):
         out += bytes([fill]) * size
         out += b"\x00" * (mod.align64(size) - size)
-    content = bytearray(b"\x00" * 0x100) + b"NCCH" + bytes(range(256)) * ((CONTENT - 0x104) // 256 + 1)
-    out += content[:CONTENT]
-    assert len(out) == OFFSET + CONTENT
+    assert len(out) == OFFSET
+    # Content NCCH: signature area, magic at +0x100, declared size at +0x104
+    # in 0x200-byte units, then filler.
+    ncch = bytearray(b"\x00" * 0x100) + b"NCCH"
+    units = declared_units if declared_units is not None else CONTENT // 0x200
+    ncch += struct.pack("<I", units)
+    ncch += bytes(range(256)) * ((CONTENT - 0x108) // 256 + 1)
+    out += ncch[:CONTENT]
+    # Trailing meta section, excluded from the content hash.
+    out += bytes([meta_fill]) * META
     return bytes(out)
 
 
@@ -50,10 +59,9 @@ def main():
         good = temp / "good.cia"
         good.write_bytes(cia)
 
-        # Direct parse: offset and both hashes.
-        assert mod.content_offset(cia) == OFFSET
-        content = cia[OFFSET:]
-        assert hashlib.sha256(content).hexdigest() == hashlib.sha256(cia[OFFSET:]).hexdigest()
+        # Direct parse: offset, declared size and both hashes.
+        assert mod.content_section(cia) == (OFFSET, CONTENT)
+        content = cia[OFFSET:OFFSET + CONTENT]
 
         # CLI on a valid file: exit 0 and the measured values in the output.
         res = run_tool(good)
@@ -62,6 +70,7 @@ def main():
         assert f"content section: {CONTENT} bytes" in res.stdout
         assert f"content section sha256: {hashlib.sha256(content).hexdigest()}" in res.stdout
         assert f"whole file sha256: {hashlib.sha256(cia).hexdigest()}" in res.stdout
+        assert f"trailing meta section: {META} bytes (excluded)" in res.stdout
 
         # Different ticket bytes: whole-file hash changes, content hash does not.
         other = temp / "other.cia"
@@ -74,12 +83,28 @@ def main():
         assert whole[0] != whole[1], "whole-file hashes must differ"
         assert sect[0] == sect[1], "content-section hashes must match"
 
+        # Different meta tail bytes: whole-file hash changes, content hash does not.
+        meta_other = temp / "meta_other.cia"
+        meta_other.write_bytes(build_cia(meta_fill=0x88))
+        res = run_tool(good, meta_other)
+        assert res.returncode == 0, res.stderr
+        lines = [l for l in res.stdout.splitlines() if "sha256" in l]
+        assert [l for l in lines if "whole file" in l][0] != [l for l in lines if "whole file" in l][1]
+        assert [l for l in lines if "content section" in l][0] == [l for l in lines if "content section" in l][1]
+
         # No NCCH magic at the content offset: exit 1 with an error.
         bad = temp / "bad.cia"
         bad.write_bytes(cia[:OFFSET + 0x100] + b"XXXX" + cia[OFFSET + 0x104:])
         res = run_tool(bad)
         assert res.returncode == 1
         assert "no NCCH magic" in res.stderr
+
+        # Declared size past end of file: exit 1 with an error.
+        huge = temp / "huge.cia"
+        huge.write_bytes(build_cia(declared_units=0x100000))
+        res = run_tool(huge)
+        assert res.returncode == 1
+        assert "declared size past end of file" in res.stderr
 
         # Truncated header and missing file: exit 1.
         tiny = temp / "tiny.cia"
@@ -90,7 +115,7 @@ def main():
         # No arguments: usage error, exit 2.
         assert run_tool().returncode == 2
 
-    print("cia_content_sha256: offset, hashes, ticket randomization and error cases ok")
+    print("cia_content_sha256: offset, declared size, hashes, randomization and error cases ok")
 
 
 if __name__ == "__main__":
