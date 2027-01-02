@@ -216,8 +216,10 @@ void purchaseButton(float x, float y, float w, float h, bool enabled, bool down,
     stripRound(x + 1.5f, y + 1.5f, w - 3, h - 3, r - 1.0f, down ? c.mid : c.top, c.mid, c.bottom, 0.25f, z);
 }
 
+// Every pill but the red one takes the dark ink: the grey quit_button face is light,
+// and kInkSoft on it fell to 2.15:1 on the gradient foot (QA-20261119-1963 finding 1).
 u32 pillInk(Pill style) {
-    return style == Pill::Red ? kWhite : style == Pill::Grey ? kInkSoft : kInk;
+    return style == Pill::Red ? kWhite : kInk;
 }
 
 void paper(float x, float y, float w, float h, float r, u32 fill, u32 edge, float z) {

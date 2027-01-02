@@ -71,6 +71,56 @@ def _ternary(s):
     return None
 
 
+def _leaf_inks(expr):
+    """Every colour name an ink expression can take (all ternary branches)."""
+    expr = expr.strip()
+    tern = _ternary(expr)
+    if tern:
+        _, a, b = tern
+        return _leaf_inks(a) + _leaf_inks(b)
+    return [expr.replace("theme::", "").strip()]
+
+
+def _pill_ink(theme_cpp, style):
+    """Resolve pillInk(style) to a colour name by walking its ternary chain."""
+    m = re.search(r"u32 pillInk\(Pill style\)\s*\{\s*return (.+?);\s*\}", theme_cpp, re.S)
+    if not m:
+        raise ValueError("pillInk body not found")
+    expr = m.group(1).strip()
+    while True:
+        tern = _ternary(expr)
+        if not tern:
+            return expr.replace("theme::", "").strip()
+        cond, a, b = tern
+        cm = re.fullmatch(r"style == Pill::(\w+)", cond.strip())
+        if not cm:
+            raise ValueError("unsupported pillInk condition: " + cond)
+        expr = (a if cm.group(1) == style else b).strip()
+
+
+def _pill_stops(theme_cpp, theme_h, style):
+    """Top/mid/bottom face stops of kPills[style]; the enum order comes from theme.h."""
+    enum = re.search(r"enum class Pill : u8 \{([^}]+)\}", theme_h).group(1)
+    names = [n.strip() for n in enum.split(",") if n.strip()]
+    body = re.search(r"kPills\[\d+\] = \{(.*?)\};", theme_cpp, re.S).group(1)
+    entries = re.findall(r"\{([^}]+)\}", body)
+    colors = [rgb(a) for a in re.findall(r"rgb\(([^)]+)\)", entries[names.index(style)])]
+    # PillColors is {outline, top, mid, bottom}; labels sit on the face, not the outline.
+    return colors[1:]
+
+
+def _face_stops(face):
+    """top/mid/foot stops of a baked map control face; the enum order is in map_controls.h."""
+    text = (UI / "map_controls.h").read_text()
+    enum = re.search(r"enum Face \{([^}]+)\}", text).group(1)
+    names = [n.strip() for n in enum.split(",") if n.strip() and n.strip() != "Count"]
+    body = re.search(r"kFaces\[Count\] = \{(.*?)\};", text, re.S).group(1)
+    entries = re.findall(r"\{([^}]+)\}", body)
+    fields = [f.strip() for f in entries[names.index(face)].split(",")]
+    # Sprite is {x, y, w, h, radius, rim, top, mid, foot} with packed RGB hex.
+    return [tuple(int(fields[i], 16) >> shift & 255 for shift in (16, 8, 0)) for i in (6, 7, 8)]
+
+
 class ThemeEval:
     """Evaluate the small set of colour expressions the UI draw calls use, so a
     test can recompute the exact fill a label sits on instead of hardcoding it."""
@@ -314,6 +364,27 @@ class LcdContrast(unittest.TestCase):
             for name, fill in (("top", top), ("mid", mid), ("bottom", bottom)):
                 with self.subTest(shop=file, stop=name):
                     self.check_pair(ink, fill)
+
+
+    def test_pill_grey_ink(self):
+        # pillInk(Pill::Grey) labels sit on the grey pill gradient (Options steppers,
+        # clerk and front-end buttons) or on the baked Locked face (the Map home
+        # button). kInkSoft was 2.15:1 on the gradient foot, so the resolved ink must
+        # clear 4.5:1 on every stop it can sit on (QA-20261119-1963 finding 1).
+        theme_cpp = (UI / "theme.cpp").read_text()
+        theme_h = (UI / "theme.h").read_text()
+        ink = _pill_ink(theme_cpp, "Grey")
+        self.assertIn(ink, COLORS)
+        stops = [("pill_" + n, s) for n, s in zip(("top", "mid", "bottom"),
+                                                   _pill_stops(theme_cpp, theme_h, "Grey"))]
+        stops += [("locked_" + n, s) for n, s in zip(("top", "mid", "foot"), _face_stops("Locked"))]
+        for name, fill in stops:
+            with self.subTest(face=name):
+                self.check_pair(ink, fill)
+        # The other styles keep their existing inks.
+        self.assertEqual(_pill_ink(theme_cpp, "Red"), "kWhite")
+        self.assertEqual(_pill_ink(theme_cpp, "Yellow"), "kInk")
+        self.assertEqual(_pill_ink(theme_cpp, "Cyan"), "kInk")
 
 
 if __name__ == "__main__":
