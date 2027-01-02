@@ -7,6 +7,25 @@ One entry per meaningful change. Always state emulator vs. hardware, Old vs. New
 emulator numbers only to compare builds on the same emulator version. Real budgets
 need hardware.
 
+### 2027-01-02, QA-20261119-1961 safe_zone deadline fix (host only)
+
+Runtime b527b0f4 on integrate/3ds-20260102-fix2. Host Linux runs only; no
+Azahar or hardware run, so no fps or memory numbers. tools/perf_test/safe_zone.cpp
+bounds every loopback wait with one kIoDeadlineMs = 20000 constant (line 22):
+both former 3000 ms spin deadlines (connect wait line 121, receive-ring wait
+line 159) and the peer SO_RCVTIMEO (line 128, formerly 3 s) follow it, so a
+net thread descheduled for seconds by host contention cannot abort the
+required test. The seven round_host.sh tests that compile source/net/*.cpp
+(owner, safe_zone, remote_net, anim_overflow, street_interest, extensions,
+interop) passed, safe_zone passed 6 consecutive runs (about 5 s each), and
+the ASan/UBSan nettest build passed its unit suite 3 times. Revert check: an
+LD_PRELOAD shim delaying the first recv() by 3.5 s (modeling a host stall)
+makes the pre-fix binary abort at safe_zone.cpp:153 with "Assertion
+`plat::nowMs() - start < 3000' failed" (exit 134) while the fixed binary
+passes the same stall (exit 0). Not run: round_host tests needing external
+SD bakes (absent in this checkout), panda3d-dependent suites, Azahar and
+hardware.
+
 ### 2027-01-02, QA-20261119-1930 integration fixes (host only)
 
 Runtime 0a2c7c21 on integrate/3ds-20260102-fix. Host Linux runs only; no
