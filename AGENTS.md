@@ -1015,7 +1015,11 @@ ref/resources/*.jpg ─┘      ├─ dna.py        DNA text parser + storage r
 - **Python rule.** Run Python with `-I`. Use only stock wheels. Every tool is
   deterministic (same input gives byte-identical output) and prints a budget report.
   Use the library versions pinned in the README. Zone and collision bytes must not come from
-  BLAS (`np.dot`, `@`) or from tie order in `np.argpartition`: both depend on the CPU.
+  BLAS or LAPACK (`np.dot`, `@`, `np.linalg.inv`, `np.linalg.norm` without an axis) or from tie
+  order in `np.argpartition` and the default `np.argsort`: both can depend on the CPU. Use
+  `tools/pipeline/portable.py`; `test_portable.py` scans the zone bakers for these calls.
+  Never shrink a zone texture with Panda's `gaussianFilterFrom`: up to 1.2x it reads past its
+  weight table, and the bytes changed from run to run. `extract.texture_pixels` has its own.
   A release bake must match the near-detail reference hashes to be called reproducible.
 - **Budgets fail the bake.** The baker fails if a zone exceeds its sub-budget, and
   `tools/pipeline/inspect_bam.py` gives quick stats.
