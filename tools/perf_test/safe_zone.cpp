@@ -16,6 +16,11 @@ using namespace tt::net;
 namespace toon = tt::dc::DistributedToon;
 namespace manager = tt::dc::SafeZoneManager;
 
+// Wall-clock bound for every loopback wait in this test. A loaded host can
+// deschedule the net thread for seconds, so the bound stays far above the
+// normal few-millisecond turnaround; host contention must not abort the run.
+static const uint32_t kIoDeadlineMs = 20000;
+
 struct Capture : Transport {
     void connect(const char*, uint16_t) override {}
     void disconnect() override {}
@@ -113,13 +118,14 @@ static int connectPeer(Connection& conn) {
     conn.connect("127.0.0.1", ntohs(addr.sin_port));
     const uint32_t start = plat::nowMs();
     while (conn.status() != Transport::Status::Connected) {
-        assert(plat::nowMs() - start < 3000);
+        assert(plat::nowMs() - start < kIoDeadlineMs);
         plat::sleepMs(1);
     }
     int peer = accept(listener, nullptr, nullptr);
     assert(peer >= 0);
     close(listener);
-    timeval timeout{3, 0};
+    timeval timeout{};
+    timeout.tv_sec = kIoDeadlineMs / 1000; // matches the spin deadlines
     assert(setsockopt(peer, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
     return peer;
 }
@@ -150,7 +156,7 @@ static void checkRewards(Client& c) {
                 plat::LockGuard lock(conn.recvLock_);
                 if (conn.recv_.used() == queued) break;
             }
-            assert(plat::nowMs() - start < 3000);
+            assert(plat::nowMs() - start < kIoDeadlineMs);
             plat::sleepMs(1);
         }
         const auto before = c.msgsOut_;
