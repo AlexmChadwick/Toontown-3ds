@@ -32,7 +32,7 @@ OFFSET = PADDED_HEADER + PADDED_CERT + PADDED_TICKET + PADDED_TMD
 assert OFFSET == 11456
 
 
-def build_cia(ticket_fill=0xAB, meta_fill=0x77, declared_units=None):
+def build_cia(ticket_fill=0xAB, meta_fill=0x77, declared_units=None, meta_first=False):
     out = bytearray()
     head = bytearray(b"\x00" * HEADER)
     struct.pack_into("<IHHIII", head, 0, HEADER, 0, 0, CERT, TICKET, TMD)
@@ -51,9 +51,15 @@ def build_cia(ticket_fill=0xAB, meta_fill=0x77, declared_units=None):
     units = declared_units if declared_units is not None else CONTENT // 0x200
     ncch += struct.pack("<I", units)
     ncch += bytes(range(256)) * ((CONTENT - 0x108) // 256 + 1)
-    out += ncch[:CONTENT]
-    # Trailing meta section, excluded from the content hash.
-    out += bytes([meta_fill]) * META
+    ncch = ncch[:CONTENT]
+    if meta_first:
+        # Meta section before the content, a layout makerom does not write.
+        out += bytes([meta_fill]) * META
+        out += ncch
+    else:
+        out += ncch
+        # Trailing meta section, excluded from the content hash.
+        out += bytes([meta_fill]) * META
     return bytes(out)
 
 
@@ -115,6 +121,21 @@ def main():
         res = run_tool(huge)
         assert res.returncode == 1
         assert "declared size past end of file" in res.stderr
+
+        # Declared size 0: exit 1 with an error, not the hash of empty data.
+        zero = temp / "zero.cia"
+        zero.write_bytes(build_cia(declared_units=0))
+        res = run_tool(zero)
+        assert res.returncode == 1
+        assert "declared size is 0" in res.stderr
+
+        # Meta section before the content, a layout makerom does not write:
+        # exit 1, the tool must not search past the meta section.
+        meta_first = temp / "meta_first.cia"
+        meta_first.write_bytes(build_cia(meta_first=True))
+        res = run_tool(meta_first)
+        assert res.returncode == 1
+        assert "no NCCH magic" in res.stderr
 
         # Truncated header and missing file: exit 1.
         tiny = temp / "tiny.cia"

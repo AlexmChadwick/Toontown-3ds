@@ -27,21 +27,20 @@ def content_section(cia):
     if len(cia) < 0x20:
         raise ValueError("file too small for a CIA header")
     header, _type, _version, cert, ticket, tmd = struct.unpack_from("<IHHIII", cia, 0)
+    # makerom places the content NCCH directly after the header, certificate
+    # chain, ticket and TMD (each 64-byte aligned); the meta section follows
+    # the content. No other layout is accepted.
     offset = align64(header) + align64(cert) + align64(ticket) + align64(tmd)
-    # The CIA header field at 0x14 holds the meta section size. makerom
-    # places the meta section after the content; some writers place it
-    # before, so try both candidate content starts.
-    meta = struct.unpack_from("<I", cia, 0x14)[0]
-    for start in (offset, offset + align64(meta)):
-        if start + 0x108 > len(cia):
-            continue
-        if cia[start + 0x100:start + 0x104] != b"NCCH":
-            continue
-        size = struct.unpack_from("<I", cia, start + 0x104)[0] * 0x200
-        if start + size > len(cia):
-            raise ValueError("NCCH declared size past end of file")
-        return start, size
-    raise ValueError("no NCCH magic at the content offset, not a makerom CIA")
+    if offset + 0x108 > len(cia):
+        raise ValueError("no NCCH magic at the content offset, not a makerom CIA")
+    if cia[offset + 0x100:offset + 0x104] != b"NCCH":
+        raise ValueError("no NCCH magic at the content offset, not a makerom CIA")
+    size = struct.unpack_from("<I", cia, offset + 0x104)[0] * 0x200
+    if size == 0:
+        raise ValueError("NCCH declared size is 0")
+    if offset + size > len(cia):
+        raise ValueError("NCCH declared size past end of file")
+    return offset, size
 
 
 def report(name, cia):
