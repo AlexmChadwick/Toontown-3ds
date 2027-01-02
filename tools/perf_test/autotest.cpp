@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <unistd.h>
 #include "core/autotest.h"
+#include "core/log.h"
 int main() {
     std::filesystem::create_directories("sdmc-out/perf/autotest-fixture/sdmc:/3ds/toontown3ds");
     assert(chdir("sdmc-out/perf/autotest-fixture") == 0);
@@ -22,10 +23,14 @@ int main() {
     assert(disabled.begin());
     assert(enabled.begin());
     assert(!enabled.captureEnabled() && !disabled.captureEnabled());
+    assert(enabled.completeWindow(30, 0, 268111856) == 1);
+    assert(enabled.completeWindow(60, 0, 268111856) == 2);
     config(true); // A second begin without "shots off" must restore capture.
     assert(tt::autotest::bootCaptureEnabled());
     assert(enabled.begin());
     assert(enabled.captureEnabled());
+    assert(enabled.completeWindow(58, 2, 4200000000ULL) == 1);
+    assert(enabled.completeWindow(30, 1, 268111856) == 2);
     int views = 0, attacks = 0, runs = 0, touches = 0, traces = 0, streetShots = 0;
     unsigned motion = 0;
     for (int frame = 0; frame < 110 * 30 && enabled.active(); ++frame) {
@@ -57,6 +62,8 @@ int main() {
         assert(!disabled.pendingShot());
     }
     assert(!enabled.active() && !disabled.active());
+    assert(!std::strcmp(tt::log::recent(0), "autotest: finished windows 0 starts 0 late 0 ticks 0"));
+    assert(!std::strcmp(tt::log::recent(1), "autotest: finished windows 2 starts 88 late 3 ticks 4468111856"));
     assert(motion == 63 && streetShots == 2 && traces > 1 && !enabled.traceOrbit());
     assert(views == 4 && attacks > 1 && runs == 1 && touches == 1);
     // An ordinary Book capture must never accidentally change a persistent setting.

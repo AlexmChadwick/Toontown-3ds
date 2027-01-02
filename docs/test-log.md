@@ -4283,6 +4283,22 @@ produced 168 rejections. The 41-window control passed with 999 ms left
 and failed with 1,000 ms left. Synthetic logs only. No device or emulator
 run, so FPS, heap, linear and VRAM were unmeasured.
 
+### 2026-12-22 - QA-20261119-850 frame window validation
+
+On fd160883 plus this fix, the locked Linux round_host.sh suite passed
+all 40 native checks with the 37-zone SD bake and eight frame report tests.
+Both CLI checks accepted empty waiting and final labels and a 1 ms write
+delay. They rejected missing first and final windows, stale stats, damaged
+prefixes and FPS lines cut after CPU. At intervals of 1,000 through 1,034 ms
+all 1,447 street and 1,306 HQ single-window deletions failed as expected.
+The locked perf_test/run.sh suite passed, including the sanitizer checks,
+runner counter reset, completion counts and four crowd travel tests.
+
+The locked devkitARM 3DSX build passed with no C++ warnings. Four assembler
+newline warnings and the crtn.o GNU-stack linker warning remain. Timing
+logs were synthetic. Azahar was unavailable and no hardware run was made.
+Device FPS, heap, linear and VRAM were unmeasured.
+
 ### 2026-12-22 - QA-20261119-853 passive Laff and travel
 
 Host build from 3d9c71b with the safe-zone fixes. All 40 targets in
@@ -4341,6 +4357,46 @@ The Laff self-test and four frame report tests passed. The generated DC
 header matched byte for byte. The devkitARM build produced a 15,647,056
 byte 3DSX with only the toolchain crtn.o linker warning. No live shard,
 Azahar or hardware run. Device FPS, heap, linear and VRAM were unmeasured.
+
+### 2026-12-22 - QA-20261119-866 frame capture checks
+
+On 1c56c6ae plus this fix, the locked Linux round_host.sh suite passed
+40 native checks and 12 frame report tests with the 37-zone bake. The
+view sweep still reported three texture budget overruns at each New rate.
+The street and HQ checks accepted 70 intact synthetic captures at 1,000
+through 1,034 ms and rejected all 2,753 single-window deletions. Both CLIs
+rejected a lowered count after losing the last window and an inconsistent
+1,500 ms sample. Both accepted district names containing stats markers.
+HQ rejected the final arrival and the entire final step moved past finish.
+
+The locked run.sh suite passed with Python 3.12 after an environment
+without NumPy stopped at the factory test. All five crowd tests passed,
+including delayed writes at both rates. A separate locked sanitizer
+harness used the runner, logger and client format strings with simulated
+inputs. The HQ checker reconciled 38 windows, 2,278 starts, two late
+starts and 10,256,360,788 ticks, counting 2,220 starts after startup.
+
+The clean locked devkitARM 3DSX build passed without C++ warnings.
+Four assembler newline warnings and the crtn.o GNU-stack warning remain.
+Logs were synthetic. Azahar was unavailable. No console run or device
+FPS, heap, linear or VRAM measurements.
+
+### 2026-12-22 - QA-20261119-871 route and diagnostic checks
+
+Linux on 6e7f6b7d with the parser changes passed 16 frame tests and
+six crowd tests. All 256 CLI probes returned the expected status for
+motion, street, HQ and both crowd routes at both crowd rates. They
+covered quoted markers, misplaced crossings and boot, damaged timestamps
+and invalid numeric fields. The street and HQ sweep accepted 70 intact
+captures and rejected all 2,753 single-window deletions.
+
+The locked round_host.sh passed 40 native checks against the 37-zone
+bake. The locked run.sh passed the sanitizer and LevelSpec checks.
+The view sweep still found three texture budget overruns at each
+New rate. The clean locked devkitARM 3DSX build had no C++ warnings.
+Four assembler newline warnings and the crtn.o GNU-stack warning remain.
+All captures were synthetic. No Azahar or hardware run, and no device
+FPS, heap, linear memory or VRAM measurements.
 
 ### 2026-12-22, QA-20261119-872, playground reward and exit ordering
 

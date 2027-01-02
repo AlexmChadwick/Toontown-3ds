@@ -1,6 +1,7 @@
 """Offline tests. Run .venv/bin/python -I -B tools/perf_test/crowd_travel_test.py."""
 from contextlib import redirect_stdout
 import io
+import re
 from pathlib import Path
 import struct
 import sys
@@ -13,44 +14,57 @@ from loopy import Fixture, fake
 
 def capture(hq=False, target=60):
     lines = ['boot: Old 3DS, romfs 00000000', 'boot: game data bundled', 'audio: DSP memory mapped',
-             f'display: {target} fps target', 'autotest: start world script', 'stereo: enabled (slider 0.00)',
+             f'display: {target} fps target', 'autotest: start world script (30 steps)', 'stereo: enabled (slider 0.00)',
              'net: playing as 100000100 "Test Toon" laff 27/42', 'net: in zone 2000 of district 1 with 48 toons']
+    lines = ['[0] ' + line for line in lines]
     tick = 0
 
-    def step(label, windows, remote):
-        nonlocal tick
+    def step(label):
         lines.append(f"[{tick * 1000}] autotest: step {tick} '{label}'")
+
+    def sample(label, windows, remote):
+        nonlocal tick
         for _ in range(windows):
             tick += 1
             pace = 'late 2 longest 70' if tick == 1 else f'late 0 longest {60 // target}'
-            lines.extend([f'[{tick * 1000}] pacing: [{label}] target {target} starts {target} {pace} vblanks',
-                          f'stats: [{label}] fps {target}.0 cpu 4 gpu 1 cmdbuf 15% skipped 0 draws 100',
-                          f'stats: [{label}] heap 8000K linfree 8000K vramfree 4000K toons 0 remote {remote} pos 0'])
+            lines.extend([f'[{tick * 1000}] pacing: [{label}] target {target} starts {target} {pace} '
+                          f'vblanks window {tick} elapsed 1000 ms ticks 268111856',
+                          f'[{tick * 1000}] stats: [{label}] fps {target}.0 cpu 4.00 gpu 1.00 cmdbuf 15% skipped 0 draws 100 '
+                          f'tris 12500 uniforms 23 texbinds 12 vbo 34 window {tick}',
+                          f'[{tick * 1000}] stats: [{label}] heap 8000K linfree 8000K vramfree 4000K toons 0 remote {remote} '
+                          f'pos 0.0,0.0,0.0 h 0 window {tick}'])
 
     def cross(kind, zone):
-        lines.extend([f'transition: {kind} out start -> zone {zone}', f'load: cover zone {zone}',
-                      f'net: now in zone {zone}', f'transition: {kind} in complete in zone {zone}'])
+        events = [f'transition: {kind} out start -> zone {zone}', f'load: cover zone {zone}',
+                  f'net: now in zone {zone}', f'transition: {kind} in complete in zone {zone}']
+        if kind != 'teleport':
+            events[0] += (' (doId 123, start: -1.00, 2.00)' if kind == 'door'
+                          else ' (start: -1.00, 2.00, dur: 1.00)')
+            events[3] += ' (pos: -1.00, 2.00, 0.00, h: 90.0)'
+        lines.extend(f'[{tick * 1000}] {event}' for event in events)
 
     for label in travel.MOTION:
-        step(label, 3, 48)
+        step(label)
+        sample(label, 3, 48)
     for lane, zone, control in [('Loopy Lane', 2226, 'touch'), ('Punchline Place', 2301, 'pad')]:
         label = 'travel: ' + lane
-        step(label, 0, 48)
+        step(label)
         cross('tunnel', zone)
-        step(label, 11, 0)
+        sample(label, 11, 0)
         if hq and zone == 2226:
             for side, zone in zip(travel.DOORS, (2742, 2200, 2742, 2200)):
-                step('travel: ' + side, 0, 0)
+                step('travel: ' + side)
                 cross('door', zone)
-                step('travel: ' + side, 7, 0)
+                sample('travel: ' + side, 7, 0)
         label = 'travel: Playground ' + control
-        step(label, 0, 0)
+        step(label)
         if control == 'pad':
-            lines.append('padnav: tab_map activate 100')
-        lines.append(f'map: playground from {zone} -> 2000')
+            lines.append(f'[{tick * 1000}] padnav: tab_map activate 100')
+        lines.append(f'[{tick * 1000}] map: playground from {zone} -> 2000')
         cross('teleport', 2000)
-        step(label, 8, 48)
-    return '\n'.join(lines + [f'[{tick * 1000 + 500}] autotest: finished'])
+        sample(label, 8, 48)
+    return '\n'.join(lines + [f'[{tick * 1000 + 500}] autotest: finished windows {tick} '
+                             f'starts {tick * target} late 2 ticks {tick * 268111856}'])
 
 
 class Route(unittest.TestCase):
@@ -63,6 +77,19 @@ class Route(unittest.TestCase):
         self.assertEqual(self.check(capture(True), hq=True), 5160)
         self.assertEqual(self.check(capture(target=30), target=30), 1740)
 
+    def test_sample_clock(self):
+        for target in (30, 60):
+            for hq in (False, True):
+                log = capture(hq, target)
+                options = dict(hq=hq, target=target)
+                shifted = re.sub(r'^\[(\d+)\]', lambda m: f'[{int(m[1]) + (5000 if int(m[1]) >= 20000 else 0)}]',
+                                 log, flags=re.M)
+                self.assertEqual(self.check(shifted, **options), self.check(log, **options))
+                for old, new in [('window 20 elapsed 1000', 'window 20 elapsed 1800'),
+                                 (f'fps {target}.0', f'fps {target - 1}.9')]:
+                    with self.subTest(target=target, hq=hq, field=old), self.assertRaises(ValueError):
+                        self.check(log.replace(old, new, 1), **options)
+
     def test_routes(self):
         with self.assertRaises(ValueError):
             self.check(capture(True))
@@ -74,11 +101,36 @@ class Route(unittest.TestCase):
             self.assertEqual('travel: inside front'.startswith(selected), extended)
             self.assertEqual('stride: run'.startswith(selected), not extended)
 
+    def test_route_records(self):
+        for target in (30, 60):
+            for hq in (False, True):
+                log = capture(hq, target)
+                options = dict(hq=hq, target=target)
+                count = self.check(log, **options)
+                for marker in ('net: now in zone 2226', 'padnav: tab_map activate 100',
+                               'map: playground from 2301 -> 2000', 'net: in zone 2000 of district 1 with 48 toons',
+                               'transition: teleport in complete in zone 2000', 'autotest: step 21 \'travel: Loopy Lane\''):
+                    line = next(x for x in log.splitlines() if x.endswith(marker))
+                    for bad in (line.replace(marker, f'net: district 1 "{marker}"'), marker, line + '.5'):
+                        with self.subTest(bad=bad, **options), self.assertRaises(ValueError):
+                            self.check(log.replace(line, bad, 1), **options)
+                before = '[2000] pacing:'
+                for quote in ('prof: late example', 'toons 0 remote 0 pos x', 'cmdbuf 1% skipped 1 x',
+                              'shot: image', 'net: ejected', 'net: now in zone 2226'):
+                    extra = f'[2000] net: district 1 "{quote}"\n'
+                    self.assertEqual(self.check(log.replace(before, extra + before), **options), count)
+                for old, bad in ((before, '[2000] prof: late 2 vblanks\n' + before),
+                                 (before, '[1000]] stats: bad\n' + before),
+                                 ('cpu 4.00', 'cpu 4.0'), ('gpu 1.00', 'gpu ' + '9' * 41 + '.00'),
+                                 ('dur: 1.00)', 'dur: 1.00) extra')):
+                    with self.subTest(bad=bad, **options), self.assertRaises(ValueError):
+                        self.check(log.replace(old, bad, 1), **options)
+
     def test_bad_runs(self):
         original = capture(True)
         for old, new in [
                 ('late 0 longest 1', 'late 1 longest 2'),
-                ('[3000] pacing:', '[2000] pacing:'),
+                ('[3000] pacing:', '[1999] pacing:'),
                 ('starts 60', 'starts 0'), ('skipped 0', 'skipped 1'),
                 ('remote 48', 'remote 47'), ('remote 0', 'remote 48'),
                 ('from 2200', 'from 2226'), ('padnav:', 'missing:'),
