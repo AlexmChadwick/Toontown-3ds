@@ -166,7 +166,10 @@ class ThemeEval:
             if name == "rgb":
                 return [tuple(int(x, 0) for x in parts)]
             if name == "shopTrackFill":
-                return [self.shop_fill(self._int(parts[0], track), parts[1].strip() == "true")]
+                flag = parts[1].strip()
+                if flag not in ("true", "false"):
+                    raise ValueError("shopTrackFill flag must be a literal bool: " + flag)
+                return [self.shop_fill(self._int(parts[0], track), flag == "true")]
             if name == "shade":
                 scale = float(parts[1].rstrip("f"))
                 return [self.shade(c, scale) for c in self.colors(parts[0], track)]
@@ -217,12 +220,12 @@ class LcdContrast(unittest.TestCase):
                          region).group(1)
         ink = re.search(r"textCentered\(t, kBarX \+ kBarW \* 0\.5f, y \+ 0\.5f, 0\.38f, ([^,]+),",
                         region).group(1)
-        ink_rgb = ev.colors(ink, 0)[0]
         for track in range(7):
-            for part, expr in (("fill", fill), ("trough", trough)):
-                for bg in ev.colors(expr, track):
-                    with self.subTest(track=track, part=part, bg=bg):
-                        self.check_rgb(ink_rgb, bg)
+            for ink_rgb in ev.colors(ink, track):
+                for part, expr in (("fill", fill), ("trough", trough)):
+                    for bg in ev.colors(expr, track):
+                        with self.subTest(track=track, ink=ink_rgb, part=part, bg=bg):
+                            self.check_rgb(ink_rgb, bg)
 
     def test_sos_card_header(self):
         # The SOS card header strip carries the kInk track name on the track fill,
@@ -237,11 +240,11 @@ class LcdContrast(unittest.TestCase):
                            region).group(1)
         ink = re.search(r"centered\(cx \+ pad::battle::kCardW \* 0\.5f, cy \+ 1, 0\.36f, ([^,]+),",
                         region).group(1)
-        ink_rgb = ev.colors(ink, 0)[0]
         for track in range(7):
-            for bg in ev.colors(header, track):
-                with self.subTest(track=track, bg=bg):
-                    self.check_rgb(ink_rgb, bg)
+            for ink_rgb in ev.colors(ink, track):
+                for bg in ev.colors(header, track):
+                    with self.subTest(track=track, ink=ink_rgb, bg=bg):
+                        self.check_rgb(ink_rgb, bg)
 
     def test_battle(self):
         panel = (UI / "battle_panel.cpp").read_text()
