@@ -81,6 +81,28 @@ def _leaf_inks(expr):
     return [expr.replace("theme::", "").strip()]
 
 
+def _neg(cond):
+    """The negated form of a ternary condition, for branch pairing."""
+    cond = cond.strip()
+    if cond.startswith("not "):
+        return cond[4:].strip()
+    if cond.startswith("!"):
+        return cond[1:].strip()
+    return "not " + cond
+
+
+def _cond_branches(expr):
+    """Split a colour expression into [(condition or None, colour name), ...]."""
+    expr = expr.strip()
+    tern = _ternary(expr)
+    if not tern:
+        return [(None, expr.replace("theme::", "").strip())]
+    cond, a, b = tern
+    cond = re.sub(r"\s+", " ", cond.strip())
+    return ([(cond, name) for name in _leaf_inks(a)]
+            + [(_neg(cond), name) for name in _leaf_inks(b)])
+
+
 def _pill_ink(theme_cpp, style):
     """Resolve pillInk(style) to a colour name by walking its ternary chain."""
     m = re.search(r"u32 pillInk\(Pill style\)\s*\{\s*return (.+?);\s*\}", theme_cpp, re.S)
@@ -268,32 +290,32 @@ class LcdContrast(unittest.TestCase):
             with self.subTest(cog_card=fill_name):
                 self.check_pair(name_ink.group(1), COLORS[fill_name])
 
-    def check_ink_expr(self, expr, fills):
+    def check_ink_expr(self, expr, fill_expr):
         # Every ink a draw call can use must clear 4.5:1 on the fill it sits on,
-        # with the ink read from the call. A ternary pairs its branches with the
-        # fills in order; a single ink can sit on every fill listed.
+        # with both sides read from the calls. Ternary branches pair by condition:
+        # a branch whose condition negates a fill branch's condition never sits on
+        # that fill, so flipping either condition changes the pairs and fails here.
+        # A side without a ternary is checked against every branch of the other.
         self.assertNotIn("kInkSoft", expr, expr)
-        inks = re.findall(r"(?:theme::)?(k\w+)", expr)
-        if "?" in expr:
-            self.assertEqual(len(inks), len(fills), expr)
-            pairs = zip(inks, fills)
-        else:
-            pairs = [(ink, fill) for ink in inks for fill in fills]
-        for ink, fill in pairs:
-            with self.subTest(ink=ink, fill=fill):
-                self.check_pair(ink, COLORS[fill])
+        for icond, ink in _cond_branches(expr):
+            self.assertIn(ink, COLORS)
+            for fcond, fill in _cond_branches(fill_expr):
+                if icond is not None and fcond is not None and icond == _neg(fcond):
+                    continue
+                with self.subTest(ink=ink, fill=fill):
+                    self.check_pair(ink, COLORS[fill])
 
     def test_battle_grey_cards(self):
         # The level under an inactive Cog name, the name and calls left on an
         # uncallable SOS card and the laff count of a toon that ran all sit on a
         # kGrey card and must clear 4.5:1 there.
         panel = (UI / "battle_panel.cpp").read_text()
-        cog_card = re.search(r"c\.active \? theme::(k\w+) : theme::(k\w+)", panel).groups()
+        cog_card = re.search(r"!?c\.active \? theme::k\w+ : theme::k\w+", panel).group()
         level = re.search(r'text\(rx, kCogY \+ 10, 0\.32f, ([^,]+), "Level %d"', panel).group(1)
         self.check_ink_expr(level, cog_card)
         sos_card = re.search(r"roundRect\(cx \+ 1, cy \+ 1, pad::battle::kCardW - 2, "
-                             r"pad::battle::kCardH - 2, 5, ok \? theme::(k\w+) : theme::(k\w+)\)",
-                             panel).groups()
+                             r"pad::battle::kCardH - 2, 5, ((?:!)?ok \? theme::k\w+ : theme::k\w+)\)",
+                             panel).group(1)
         name = re.search(r"cy \+ 17, 0\.38f, ([^,]+),", panel).group(1)
         self.check_ink_expr(name, sos_card)
         left = re.search(r"cy \+ 47, 0\.34f, ([^,]+),", panel).group(1)
@@ -303,6 +325,7 @@ class LcdContrast(unittest.TestCase):
         hp = re.search(r"textCentered\(hpText, mx, kBtnY \+ ch \* 0\.68f, 0\.34f, ([^,]+),",
                        panel).group(1)
         self.assertNotIn("kInkSoft", hp, hp)
+        self.assertIn("!gone", hp, "the low-laff ink must be gated on the toon being present")
         gone_fill, present_fill = re.search(
             r"theme::paper\(x, kBtnY, cw, ch, 5\.0f, gone \? theme::(k\w+) : theme::(k\w+)",
             panel).groups()
