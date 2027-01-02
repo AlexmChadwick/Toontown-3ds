@@ -682,9 +682,12 @@ void BattlePanel::drawSos(const world::BattleView& v) {
         const bool ok = sosCallable(v, first + i);
         const float cx = pad::battle::kCardX + (i % 4) * (pad::battle::kCardW + pad::battle::kCardGap), cy = pad::battle::kCardY + (i / 4) * (pad::battle::kCardH + pad::battle::kCardGap);
         const u32 col = def && def->track < 7 ? theme::kTrackColors[def->track] : theme::rgb(0xF6, 0xD2, 0x60);
+        // The header strip carries the kInk track name, so it uses the lighter shop
+        // fill (Sound) instead of the raw track colour; the border keeps `col`.
+        const u32 head = def && def->track < 7 ? theme::shopTrackFill(def->track, true) : theme::rgb(0xF6, 0xD2, 0x60);
         theme::roundRect(cx, cy, pad::battle::kCardW, pad::battle::kCardH, 6, ok ? theme::shade(col, 0.6f) : theme::kGreyDark);
         theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, pad::battle::kCardH - 2, 5, ok ? theme::kPaper : theme::kGrey);
-        theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, 14, 5, ok ? col : theme::kGreyDark);
+        theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, 14, 5, ok ? head : theme::kGreyDark);
         centered(cx + pad::battle::kCardW * 0.5f, cy + 1, 0.36f, kInk, pad::battle::kCardW - 6, def ? sosTrackName(def->track, def->level) : "SOS");
         centered(cx + pad::battle::kCardW * 0.5f, cy + 17, 0.38f, kInk, pad::battle::kCardW - 6, def ? def->name : "Toon");
         const int stars = def ? def->stars : 1;

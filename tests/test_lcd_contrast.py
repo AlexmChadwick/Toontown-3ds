@@ -174,6 +174,25 @@ class LcdContrast(unittest.TestCase):
                     with self.subTest(track=track, part=part, bg=bg):
                         self.check_rgb(ink_rgb, bg)
 
+    def test_sos_card_header(self):
+        # The SOS card header strip carries the kInk track name on the track fill,
+        # the yellow fallback, or kGreyDark when the card is not callable, so the
+        # ink must clear 4.5:1 on each. The fill is read from the draw call, so
+        # reverting to the raw track colour (Sound 3.88:1) fails here.
+        panel = (UI / "battle_panel.cpp").read_text()
+        region = panel[panel.index("void BattlePanel::drawSos"):
+                       panel.index("void BattlePanel::drawFire")]
+        ev = self.theme_eval(region, ["col", "head"])
+        header = re.search(r"roundRect\(cx \+ 1, cy \+ 1, pad::battle::kCardW - 2, 14, 5, (.+?)\);",
+                           region).group(1)
+        ink = re.search(r"centered\(cx \+ pad::battle::kCardW \* 0\.5f, cy \+ 1, 0\.36f, ([^,]+),",
+                        region).group(1)
+        ink_rgb = ev.colors(ink, 0)[0]
+        for track in range(7):
+            for bg in ev.colors(header, track):
+                with self.subTest(track=track, bg=bg):
+                    self.check_rgb(ink_rgb, bg)
+
     def test_battle(self):
         panel = (UI / "battle_panel.cpp").read_text()
         for label in ("Fire", "Lured"):
