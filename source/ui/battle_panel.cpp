@@ -414,9 +414,9 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         gagDetail(detail, sizeof detail, t, l, g.exp[t], g.count[t][l]);
         C2D_Text d;
         textCache_.parse(&d, buf_, detail, 1024);
-        theme::textFit(d, 6, -1, 0.44f, kInk, kW - 12, 0.6f);
+        theme::textFit(d, 6, 0, 0.44f, kInk, kW - 12, 0.6f);
     } else {
-        text(6, -1, 0.44f, kInk, "%s", status);
+        text(6, 0, 0.44f, kInk, "%s", status);
     }
     // The round timer is TownBattle's ToontownTimer in the top screen's top-right corner (ui/hud).
 
@@ -429,7 +429,7 @@ void BattlePanel::draw(const world::BattleView& v, const BattleGags& g) {
         const bool target = v.phase == world::BattlePhase::Input && c.active && c.doId == target_.selected();
         theme::paper(x, kCogY, kCogW, kCogH, 5.0f, c.active ? theme::kPaper : theme::kGrey,
                      target ? theme::kRed : theme::kGreyDark);
-        if (target) theme::roundRect(x + 1, kCogY + 1, kCogW - 2, 3, 1, theme::kRed);
+        if (target) theme::roundRect(x + 1, kCogY + 1, kCogW - 2, 2, 1, theme::kRed);
         // The head on the left, then the name, the level (or Lured / Fire) and the health light.
         const int head = c.skelecog ? -1 : headIndex(c.code);
         float rx = x + 4;
@@ -686,10 +686,7 @@ void BattlePanel::drawSos(const world::BattleView& v) {
         const u32 col = def && def->track < 7 ? theme::shopTrackFill(def->track, true) : theme::rgb(0xF6, 0xD2, 0x60);
         theme::roundRect(cx, cy, pad::battle::kCardW, pad::battle::kCardH, 6, ok ? theme::shade(col, 0.6f) : theme::kGreyDark);
         theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, pad::battle::kCardH - 2, 5, ok ? theme::kPaper : theme::kGrey);
-        // Sound's blue is too dark under ink: its header stays paper over a line in the track colour.
-        const bool paperHeader = ok && def && def->track == world::kTrackSound;
-        theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, 14, 5, !ok ? theme::kGreyDark : paperHeader ? theme::kPaper : col);
-        if (paperHeader) theme::roundRect(cx + 3, cy + 14, pad::battle::kCardW - 6, 2, 1, col);
+        theme::roundRect(cx + 1, cy + 1, pad::battle::kCardW - 2, 14, 5, ok ? col : theme::kGreyDark);
         centered(cx + pad::battle::kCardW * 0.5f, cy + 1, 0.36f, kInk, pad::battle::kCardW - 6, def ? sosTrackName(def->track, def->level) : "SOS");
         centered(cx + pad::battle::kCardW * 0.5f, cy + 17, 0.38f, kInk, pad::battle::kCardW - 6, def ? def->name : "Toon");
         const int stars = def ? def->stars : 1;
