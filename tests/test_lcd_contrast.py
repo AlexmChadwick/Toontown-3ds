@@ -47,6 +47,49 @@ class LcdContrast(unittest.TestCase):
             with self.subTest(cog_card=fill_name):
                 self.check_pair("kInk", COLORS[fill_name])
 
+    def check_ink_expr(self, expr, fills):
+        # Every ink a draw call can use must clear 4.5:1 on the fill it sits on,
+        # with the ink read from the call. A ternary pairs its branches with the
+        # fills in order; a single ink can sit on every fill listed.
+        self.assertNotIn("kInkSoft", expr, expr)
+        inks = re.findall(r"(?:theme::)?(k\w+)", expr)
+        if "?" in expr:
+            self.assertEqual(len(inks), len(fills), expr)
+            pairs = zip(inks, fills)
+        else:
+            pairs = [(ink, fill) for ink in inks for fill in fills]
+        for ink, fill in pairs:
+            with self.subTest(ink=ink, fill=fill):
+                self.check_pair(ink, COLORS[fill])
+
+    def test_battle_grey_cards(self):
+        # The level under an inactive Cog name, the name and calls left on an
+        # uncallable SOS card and the laff count of a toon that ran all sit on a
+        # kGrey card and must clear 4.5:1 there.
+        panel = (UI / "battle_panel.cpp").read_text()
+        cog_card = re.search(r"c\.active \? theme::(k\w+) : theme::(k\w+)", panel).groups()
+        level = re.search(r'text\(rx, kCogY \+ 10, 0\.32f, ([^,]+), "Level %d"', panel).group(1)
+        self.check_ink_expr(level, cog_card)
+        sos_card = re.search(r"roundRect\(cx \+ 1, cy \+ 1, pad::battle::kCardW - 2, "
+                             r"pad::battle::kCardH - 2, 5, ok \? theme::(k\w+) : theme::(k\w+)\)",
+                             panel).groups()
+        name = re.search(r"cy \+ 17, 0\.38f, ([^,]+),", panel).group(1)
+        self.check_ink_expr(name, sos_card)
+        left = re.search(r"cy \+ 47, 0\.34f, ([^,]+),", panel).group(1)
+        self.check_ink_expr(left, sos_card)
+        # The laff count over the fallback card (the art case keeps its own tint):
+        # red only for a present low toon, the other ink on the gone and present card.
+        hp = re.search(r"textCentered\(hpText, mx, kBtnY \+ ch \* 0\.68f, 0\.34f, ([^,]+),",
+                       panel).group(1)
+        self.assertNotIn("kInkSoft", hp, hp)
+        gone_fill, present_fill = re.search(
+            r"theme::paper\(x, kBtnY, cw, ch, 5\.0f, gone \? theme::(k\w+) : theme::(k\w+)",
+            panel).groups()
+        low_ink, rest_ink = re.search(r"\? theme::(k\w+) : (?:theme::)?(k\w+)$", hp).groups()
+        self.check_pair(rest_ink, COLORS[gone_fill])
+        self.check_pair(rest_ink, COLORS[present_fill])
+        self.check_pair(low_ink, COLORS[present_fill])
+
     def test_shops(self):
         tracks = re.search(r"kTrackColors\[7\] = \{([^}]+)", THEME)[1]
         colors = [rgb(args) for args in re.findall(r"rgb\(([^)]+)\)", tracks)]
