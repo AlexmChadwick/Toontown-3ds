@@ -253,12 +253,35 @@ def _encode_chunk(blocks):
     return _pack(*best[1:])
 
 
+_SEEN = {}            # 48 block bytes -> word, for this process
+_SEEN_MAX = 1 << 20   # entries; cleared when full (about 150 MB)
+
+
 def encode_blocks(blocks, threads=None):
     """blocks: (N, 16, 3) uint8, texel i = x*4 + y. Returns (N,) uint64 spec words.
 
-    Chunks are independent, so the result does not depend on the thread count
-    (numpy releases the GIL inside the big array ops).
+    A word depends only on its own 16 texels, so each distinct block is encoded once per
+    process: the far mesh search packs the same tiles again for every voxel size, and at least
+    three blocks in four of a street bake are repeats.
     """
+    if not len(blocks):
+        return np.empty(0, dtype=np.uint64)
+    keys = np.ascontiguousarray(blocks, dtype=np.uint8).reshape(-1, 48).view('V48')[:, 0]
+    _, first, inverse = np.unique(keys, return_index=True, return_inverse=True)
+    names = [keys[i].tobytes() for i in first]
+    new = [k for k, name in enumerate(names) if name not in _SEEN]
+    if len(_SEEN) + len(new) > _SEEN_MAX:
+        _SEEN.clear()
+        new = range(len(names))
+    if len(new):
+        words = _encode_distinct(blocks[first[list(new)]], threads)
+        _SEEN.update(zip((names[k] for k in new), words.tolist()))
+    return np.array([_SEEN[name] for name in names], dtype=np.uint64)[inverse]
+
+
+def _encode_distinct(blocks, threads):
+    """Chunks are independent, so the result does not depend on the thread count
+    (numpy releases the GIL inside the big array ops)."""
     chunks = [blocks[s:s + _CHUNK] for s in range(0, len(blocks), _CHUNK)]
     threads = threads or min(len(chunks), os.cpu_count() or 1,
                              int(os.environ.get('TT_ETC1_THREADS', '4')))
@@ -267,7 +290,7 @@ def encode_blocks(blocks, threads=None):
     else:
         with ThreadPoolExecutor(threads) as ex:
             parts = list(ex.map(_encode_chunk, chunks))
-    return np.concatenate(parts) if parts else np.empty(0, dtype=np.uint64)
+    return np.concatenate(parts)
 
 
 def decode_blocks(words):

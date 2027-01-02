@@ -4,8 +4,14 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
+
+import numpy as np
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import etc1
+
 # Close colours leave many equal errors among the candidates.
 ENCODE = """
 import hashlib, sys
@@ -34,6 +40,19 @@ class Portable(unittest.TestCase):
     def test_same_blocks_with_and_without_vector_code(self):
         self.assertEqual(run(ENCODE), EXPECTED)
         self.assertEqual(run(ENCODE, NPY_DISABLE_CPU_FEATURES=run(DISPATCH)), EXPECTED)
+
+    def test_repeated_blocks_match_direct_encoding(self):
+        rng = np.random.default_rng(4)
+        tiles = np.clip(rng.integers(0, 256, (300, 1, 3)) + rng.integers(-30, 31, (300, 16, 3)), 0, 255)
+        blocks = tiles.astype(np.uint8)[rng.integers(0, 300, 2500)]
+        direct = np.concatenate([etc1._encode_chunk(blocks[s:s + 512]) for s in range(0, 2500, 512)])
+        etc1._SEEN.clear()
+        with patch.object(etc1, '_encode_chunk', wraps=etc1._encode_chunk) as encode:
+            np.testing.assert_array_equal(etc1.encode_blocks(blocks, 1), direct)
+            np.testing.assert_array_equal(etc1.encode_blocks(blocks[::-1], 1), direct[::-1])
+            self.assertEqual(sum(len(c.args[0]) for c in encode.call_args_list), 300)
+            with patch.object(etc1, '_SEEN_MAX', 10):       # a full table is dropped, not trusted
+                np.testing.assert_array_equal(etc1.encode_blocks(blocks, 2), direct)
 
 
 if __name__ == '__main__':
